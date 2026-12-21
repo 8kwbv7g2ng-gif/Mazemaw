@@ -1,0 +1,6 @@
+// ルールの入り口。ここから先は、画面（document など）や Node の機能を使わない（CLAUDE.md ルール1）。
+export * from "./rng";
+export * from "./cards";
+export * from "./map";
+export * from "./battle";
+export * from "./solo";

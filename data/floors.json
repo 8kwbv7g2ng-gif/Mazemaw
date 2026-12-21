@@ -1,0 +1,152 @@
+{
+ "bossHpScale": {
+  "base": 0.7,
+  "perPlayer": 0.15
+ },
+ "floors": [
+  {
+   "boss": {
+    "max": 95,
+    "name": "迷宮の顎",
+    "pat": [
+     [
+      14,
+      "one"
+     ],
+     [
+      14,
+      "one"
+     ],
+     [
+      9,
+      "all"
+     ]
+    ]
+   },
+   "cardScale": 1.0,
+   "name": "1階",
+   "solo": {
+    "max": 26,
+    "name": "小鬼",
+    "pat": [
+     [
+      7,
+      "self"
+     ],
+     [
+      7,
+      "self"
+     ],
+     [
+      11,
+      "self"
+     ]
+    ]
+   }
+  },
+  {
+   "boss": {
+    "max": 150,
+    "name": "迷宮の顎",
+    "pat": [
+     [
+      16,
+      "one"
+     ],
+     [
+      16,
+      "one"
+     ],
+     [
+      11,
+      "all"
+     ]
+    ]
+   },
+   "cardScale": 1.4,
+   "name": "2階",
+   "solo": {
+    "max": 36,
+    "name": "小鬼",
+    "pat": [
+     [
+      9,
+      "self"
+     ],
+     [
+      9,
+      "self"
+     ],
+     [
+      14,
+      "self"
+     ]
+    ]
+   }
+  },
+  {
+   "boss": {
+    "max": 240,
+    "name": "迷宮の顎",
+    "pat": [
+     [
+      18,
+      "one"
+     ],
+     [
+      18,
+      "one"
+     ],
+     [
+      13,
+      "all"
+     ]
+    ]
+   },
+   "cardScale": 1.8,
+   "name": "3階",
+   "solo": {
+    "max": 48,
+    "name": "小鬼",
+    "pat": [
+     [
+      11,
+      "self"
+     ],
+     [
+      11,
+      "self"
+     ],
+     [
+      17,
+      "self"
+     ]
+    ]
+   }
+  }
+ ],
+ "map": {
+  "sizeByPlayers": {
+   "2": 6,
+   "3": 7,
+   "4": 7
+  },
+  "tileRatio": {
+   "chest": 7,
+   "empty": 8,
+   "fight": 11,
+   "rest": 6,
+   "trap": 3
+  }
+ },
+ "player": {
+  "energy": 3,
+  "floorHeal": 12,
+  "hand": 5,
+  "heal": 12,
+  "hp": 40,
+  "mergeCost": 1,
+  "mergeRate": 1.25,
+  "trap": 5
+ }
+}

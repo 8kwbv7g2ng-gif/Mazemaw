@@ -1,0 +1,19 @@
+{
+  "name": "mazemaw",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/client/tsconfig.json",
+    "test": "vitest run",
+    "build": "esbuild src/client/main.ts --bundle --format=esm --outfile=dist/main.js && cp src/client/index.html dist/index.html",
+    "fixtures": "esbuild tools/gen-fixtures.ts --bundle --platform=node --format=esm --outfile=.tmp/gen-fixtures.mjs && node .tmp/gen-fixtures.mjs > fixtures/core_expected.json",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

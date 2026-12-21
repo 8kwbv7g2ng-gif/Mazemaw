@@ -18,14 +18,16 @@ P = dict(
     TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, empty=8),
     # 人数が増えるほどボスのHPを増やす：0.7 + 0.15 * 人数（2人で 1.0 倍、3人で 1.15 倍、4人で 1.3 倍）
     FLOORS=[
-        dict(name="1階", solo=dict(max=26, pat=[(7, "self"), (7, "self"), (11, "self")]),
-             boss=dict(max=95, pat=[(14, "one"), (14, "one"), (9, "all")]), card_scale=1.0),
-        dict(name="2階", solo=dict(max=36, pat=[(9, "self"), (9, "self"), (14, "self")]),
-             boss=dict(max=150, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.4),
-        dict(name="3階", solo=dict(max=48, pat=[(11, "self"), (11, "self"), (17, "self")]),
-             boss=dict(max=240, pat=[(18, "one"), (18, "one"), (13, "all")]), card_scale=1.8),
+        dict(name="1階", solo=dict(name="小鬼", max=26, pat=[(7, "self"), (7, "self"), (11, "self")]),
+             boss=dict(name="迷宮の顎", max=95, pat=[(14, "one"), (14, "one"), (9, "all")]), card_scale=1.0),
+        dict(name="2階", solo=dict(name="小鬼", max=36, pat=[(9, "self"), (9, "self"), (14, "self")]),
+             boss=dict(name="迷宮の顎", max=150, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.4),
+        dict(name="3階", solo=dict(name="小鬼", max=48, pat=[(11, "self"), (11, "self"), (17, "self")]),
+             boss=dict(name="迷宮の顎", max=240, pat=[(18, "one"), (18, "one"), (13, "all")]), card_scale=1.8),
     ],
 )
+P["BOSS_SCALE"] = (0.7, 0.15)   # ボスのHP倍率 = 0.7 + 0.15 * 人数
+P["SIZE_BY_PLAYERS"] = {2: 6, 3: 7, 4: 7}
 MIN_PER_STEP = 1.0  # 1歩あたりの分（試作2を遊んだ感覚：12歩で10〜15分。仮）
 # ==============================
 
@@ -83,7 +85,7 @@ def solo_fight(pl, spec, policy, rng):
         if turn > 60: return False
 
 def set_size(N):
-    P["W"] = P["H"] = 6 if N <= 2 else 7
+    P["W"] = P["H"] = P["SIZE_BY_PLAYERS"][N]
     area = P["W"] * P["H"] - 2; tot = sum(P["TILE_RATIO"].values())
     P["TILES"] = {k: rnd(v * area / tot) for k, v in P["TILE_RATIO"].items()}
     P["TILES"]["empty"] += area - sum(P["TILES"].values()); P["BOSS_MIN_DIST"] = P["W"] + P["H"] - 5
@@ -113,7 +115,7 @@ def run_floor(players, fl, policy, rng):
             p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append(t)
             if t["type"] == "boss":
                 if boss is None:
-                    boss = dict(hp=rnd(fl["boss"]["max"] * (0.7 + 0.15 * N)), turn=1, ps=[i], found=step)
+                    boss = dict(hp=rnd(fl["boss"]["max"] * (P["BOSS_SCALE"][0] + P["BOSS_SCALE"][1] * N)), turn=1, ps=[i], found=step)
                     p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
                 elif boss["found"] == step:
                     boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
@@ -159,9 +161,18 @@ def run_game(N, policy, rng):
             p.hp = min(P["HP"], p.hp + P["FLOOR_HEAL"]); p.deck = p.deck + [pick_chest(p.deck, chest_cards(fl["card_scale"], rng), policy)]
     return True, res, players
 
+def dump():
+    import json
+    fl = [dict(name=f["name"], cardScale=f["card_scale"], solo=dict(name=f["solo"].get("name", ""), max=f["solo"]["max"], pat=[list(x) for x in f["solo"]["pat"]]),
+               boss=dict(name=f["boss"].get("name", ""), max=f["boss"]["max"], pat=[list(x) for x in f["boss"]["pat"]])) for f in P["FLOORS"]]
+    print(json.dumps(dict(player=dict(hp=P["HP"], energy=P["ENERGY"], hand=P["HAND"], mergeCost=P["MERGE_COST"], mergeRate=P["MERGE_RATE"], trap=P["TRAP"], heal=P["HEAL"], floorHeal=P["FLOOR_HEAL"]),
+        map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}),
+        bossHpScale=dict(base=P["BOSS_SCALE"][0], perPlayer=P["BOSS_SCALE"][1]), floors=fl), ensure_ascii=False, indent=1, sort_keys=True))
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--runs", type=int, default=400); ap.add_argument("--players", type=int, nargs="+", default=[2, 3, 4]); ap.add_argument("--seed", type=int, default=1)
+    ap = argparse.ArgumentParser(); ap.add_argument("--runs", type=int, default=400); ap.add_argument("--players", type=int, nargs="+", default=[2, 3, 4]); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--dump", action="store_true", help="数値を data/floors.json と同じ形で出す（照合用）")
     a = ap.parse_args(); rng = random.Random(a.seed)
+    if a.dump: return dump()
     print("人数 腕前  | 全クリア | 1階 2階 3階 の突破率 | 歩数/階(平均) | 目安の長さ(分) | 終了時HP平均 | 止まった")
     for N in a.players:
         for pol in ("naive", "mid", "good"):

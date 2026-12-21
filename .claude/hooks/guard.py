@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse: CLAUDE.md の最重要ルールを機械的に守らせる。
-- Core に using UnityEngine を書かせない（ルール1）
-- シーン・プレハブをテキスト編集させない（ルール5）
-凍結したコードを守りたくなったら、末尾の「凍結の例」を参考に足す。
+- src/core に画面・Node の機能・Math.random を書かせない（ルール1・5）
+  ※ 型の面でも、tsconfig.json（DOM なし）が止める。これは書く前の早い警告
 """
 import json
 import re
@@ -19,16 +18,10 @@ def deny(reason):
     sys.exit(2)
 
 
-if re.search(r"\.(unity|prefab)$", path):
-    deny("シーン・プレハブはテキストで編集しない（CLAUDE.md ルール5）。UI はコードで組み立てる。")
-
-if "/Assets/Scripts/Core/" in path and re.search(r"^\s*using\s+UnityEngine", text, re.M):
-    deny("Assets/Scripts/Core/ に using UnityEngine は書けない（CLAUDE.md ルール1）。Unity 依存は Unity/ 側へ。")
-
-# 凍結の例（使うときはコメントを外し、パスの正規表現を直す）：
-# if re.search(r"/Assets/Scripts/Core/Legacy/.*\.cs$", path):
-#     print(json.dumps({"hookSpecificOutput": {
-#         "hookEventName": "PreToolUse",
-#         "permissionDecision": "ask",
-#         "permissionDecisionReason": "凍結中のコード。頼まれていない変更なら新しい場所に作る（CLAUDE.md）。",
-#     }}))
+if "/src/core/" in path and path.endswith(".ts"):
+    if re.search(r"\b(document|window|localStorage|navigator)\.", text) or re.search(r"\bfetch\(", text):
+        deny("src/core に画面・通信の機能は書けない（CLAUDE.md ルール1）。表示や送受信は src/client 側へ。")
+    if re.search(r"from\s+[\"']node:|require\(", text) or re.search(r"from\s+[\"'](fs|path|child_process|os)[\"']", text):
+        deny("src/core に Node の機能は書けない（CLAUDE.md ルール1）。ファイルを読む処理は tools/ か tests/ へ。")
+    if "Math.random" in text:
+        deny("core では Math.random を使わない（CLAUDE.md ルール5）。種つきの Rng を使う。")

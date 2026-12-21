@@ -1,6 +1,6 @@
 ---
 name: merge-pr
-description: ユーザーが指定した PR の条件（CI・レビュー・実機・Editor 確認）を確かめ、満たしていれば スカッシュでマージする
+description: ユーザーが指定した PR の条件（CI・レビュー・実機・ブラウザ確認）を確かめ、満たしていれば スカッシュでマージする
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ PR ごとに次を確認し、**1つでも満たさなければマージせず�
    ```bash
    gh api repos/8kwbv7g2ng-gif/mazemaw/pulls/<番号>/ccr/review_threads
    ```
-5. 画面・見た目を変えた PR（`Assets/Scripts/Unity` 配下）は、本文の「Editor で確かめてほしいこと」がユーザーに確認済みであること。**確認済みかどうかは、ユーザーがこのコマンドで明示したとき（例：`/merge-pr 12 Editor確認済み`）だけ「済み」とみなす**。引数に無ければ止めて聞く
+5. 画面・見た目を変えた PR（`src/client` 配下）は、本文の「確かめてほしいこと」がユーザーに確認済みであること。**確認済みかどうかは、ユーザーがこのコマンドで明示したとき（例：`/merge-pr 12 確認済み`）だけ「済み」とみなす**。引数に無ければ止めて聞く
 6. 満たしたら、スカッシュでマージする。このリポジトリは auto-merge が許可されていない（`Auto merge is not allowed`）ので、**手順3の CI 確認が済んだ直後に直接マージ**する
    ```bash
    gh api -X PUT repos/8kwbv7g2ng-gif/mazemaw/pulls/<番号>/merge -f merge_method=squash -f commit_title="<PR タイトル> (#<番号>)"

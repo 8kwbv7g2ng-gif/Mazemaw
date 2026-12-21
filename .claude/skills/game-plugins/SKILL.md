@@ -1,19 +1,17 @@
 ---
 name: game-plugins
-description: 入れているゲーム開発プラグイン（unity-development・input-systems・save-systems・ui-game-design・playtesting・audio-systems・procedural-generation・performance-optimization・libre-gamedev-hooks）の使い分け。Unity の設計、入力、セーブ、UI、バランス、音、最適化の作業を始めるときに読む
+description: ゲーム開発プラグインの使い分け。Web（TypeScript）で作る Mazemaw では、Unity 専用のものは使わない。入力、セーブ、UI、バランス、音、最適化の作業を始めるときに読む
 ---
 
-CLAUDE.md から移した内容。文言は変えていない。
+このゲームは Web（TypeScript）。ゲーム開発プラグイン集「HermeticOrmus/claude-code-game-development」は Unity 向けのものが多いので、**考え方だけ参考にし、Unity の API や手順は使わない。**
 
-- Claude Code にはゲーム開発プラグイン集「HermeticOrmus/claude-code-game-development」を入れている（2026-12-17）。関係する作業では、該当するプラグインのエージェント・コマンド・スキルを優先で使うこと
-- unity-development：Unity 6 のアーキテクチャ（MonoBehaviour / DOTS、URP / HDRP、Addressables、Input System、ScriptableObjects）
-- input-systems：タッチ操作・入力バッファ・リバインド（長押し選択など）
-- save-systems：セーブの版管理と移行
-- ui-game-design：HUD・メニュー・インベントリ
-- playtesting：テレメトリ・ファネル・A/B テスト（バランス見直し）
-- audio-systems：動的 BGM・空間オーディオ
-- procedural-generation：シード付きランダムと解ける配置の確認
-- performance-optimization：描画・負荷の最適化
-- libre-gamedev-hooks：秘密情報・署名キーに触る前と rm -rf・強制 push の前に確認を出す
-- プラグインのマニュアルとこのファイル・`docs/shared-decisions.md` が食い違うときは、このファイルと `docs/shared-decisions.md` を優先すること。Unity 公式プラグインと重なる指示は公式を優先すること
+- input-systems：入力バッファ・リバインドの考え方（マウス・タッチ・キーボード）
+- save-systems：セーブの版管理と移行の考え方（CLAUDE.md ルール4）
+- ui-game-design：HUD・メニュー・インベントリの考え方
+- playtesting：テレメトリ・ファネル・A/B テスト（バランス見直し）。`docs/playtest-sheet.md` と組み合わせる
+- audio-systems：動的 BGM の考え方
+- performance-optimization：描画・負荷の考え方（Web では、再描画の回数とデータの大きさ）
+- libre-gamedev-hooks：秘密情報・署名キーに触る前と `rm -rf`・強制 push の前に確認を出す（これはそのまま使える）
+- unity-development・procedural-generation の Unity 部分は使わない
 
+プラグインのマニュアルと `CLAUDE.md`・`docs/shared-decisions.md` が食い違うときは、後者を優先すること。

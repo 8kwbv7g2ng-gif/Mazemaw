@@ -1,0 +1,53 @@
+{
+ "note": "src/core の結果。他の言語へ移したら、同じ種・同じデッキでこの結果になるか確かめる",
+ "soloFights": [
+  {
+   "seed": 1,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 2,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 3,
+   "win": true,
+   "hp": 38,
+   "turns": 2
+  },
+  {
+   "seed": 4,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 5,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 6,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 7,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  },
+  {
+   "seed": 8,
+   "win": true,
+   "hp": 33,
+   "turns": 2
+  }
+ ]
+}

@@ -1,8 +1,6 @@
 name: core-tests
 
-# Unity Editor なしで Assets/Scripts/Core のロジックをビルド・テストする。
-# Core / Tests フォルダが無いうちは何もせず成功する（雛形の段階）。
-# Mazemaw は Tools/init-new-game.sh が置き換える。
+# 型・テスト・ビルドを通す（npm run check）。数値は Tools/balance_sim.py と照合する（python3 が要る）。
 on:
   push:
   pull_request:
@@ -14,22 +12,26 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DOTNET_NOLOGO: "1"
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-node@v4
         with:
-          dotnet-version: "8.0.x"
+          node-version: "22"
+          cache: npm
 
-      - name: Build Core (netstandard2.1, C# 9)
-        run: |
-          if [ ! -f Core/Mazemaw.Core.csproj ]; then echo "Core がまだ無いので何もしない"; exit 0; fi
-          dotnet build Core/Mazemaw.Core.csproj -c Release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Test
+      - name: Install
+        run: npm ci
+
+      - name: Check（型・テスト・ビルド）
+        run: npm run check
+
+      # 照合データが、いまのコードの結果と一致しているか（テストでも見るが、差分を見えるようにする）
+      - name: Fixtures are up to date
         run: |
-          if [ ! -d Tests/Mazemaw.Core.Tests ]; then echo "Tests がまだ無いので何もしない"; exit 0; fi
-          dotnet test Tests/Mazemaw.Core.Tests/Mazemaw.Core.Tests.csproj -c Release --logger "console;verbosity=normal"
+          npm run fixtures
+          git diff --exit-code -- fixtures || (echo "::warning::fixtures/core_expected.json が古い。npm run fixtures で作り直してコミットしてください" && exit 1)

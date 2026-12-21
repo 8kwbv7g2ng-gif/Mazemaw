@@ -1,6 +1,6 @@
 # Mazemaw — Claude Code 向けルール
 
-作業前にこのファイルを読むこと。（雛形。`Tools/init-new-game.sh` で名前を入れたあと、`【書く】` の所をゲームに合わせて埋める）
+作業前にこのファイルを読むこと。
 
 ## 新しいゲームを始める前に
 
@@ -10,47 +10,43 @@
 ## 仕様の正
 
 - 決まったこと全般：`docs/shared-decisions.md` が最優先。Issue 本文や README と食い違ったらこちらが正
-- 企画全体：`docs/design.md`【書く：作ったら】、フォルダ構成・ビルド・テスト：`README.md`、画面の見た目：`Tools/design-mock-*`（Claude Design 納品物）
+- 企画：`docs/design.md`、数値の骨組み：`docs/balance.md`、フォルダ構成・ビルド・テスト：`README.md`、画面の見た目：`Tools/design-mock-*`（Claude Design 納品物）
 - 決定が変わったら `docs/shared-decisions.md` を先に直す。決めるのはユーザーのみ。Claude が勝手に決定として書き足さない
 - 役割：実装＝Claude Code、UI デザイン＝Claude Design、仕様・Issue・PR レビュー＝ユーザー。Code と Design は記憶を共有していないので、共有したいことはリポジトリに書く
 
 ## 環境
 
-- Unity 6000.0.23f1（Unity 6）【書く：バージョンと対象プラットフォーム】
-- `Assets/Scripts/Core/` は .NET SDK 8 でビルド・テストできる（netstandard2.1 / C# 9）。C# 10 以降の書き方（file-scoped namespace、global using など）は使わない
-- Unity 側（`Assets/Scripts/Unity`）の動作確認はユーザーが Unity Editor で行う。Claude からは確認できないので、変更したら「Editor で確かめてほしいこと」を PR に書く
-
-## ゲーム開発プラグイン（優先で使う）
-
-- ゲーム開発プラグイン集「HermeticOrmus/claude-code-game-development」を入れる。関係する作業では該当プラグインを優先で使う。使い分けは skill `game-plugins`
-- プラグインのマニュアルとこのファイル・`docs/shared-decisions.md` が食い違うときは、このファイルと `docs/shared-decisions.md` を優先すること。Unity 公式プラグインと重なる指示は公式を優先すること
+- Web（TypeScript）。ブラウザで動かす。PC 向け（あとで Steam 版はブラウザを包んで出す案）。Node 22、`npm run check` で型・テスト・ビルドを通す
+- Unity などへ**移せる形**にしておく（2026-12-21 決定）。そのために、ルールとデータと照合データを分ける（下の「最重要ルール」）
+- ブラウザの動作確認は、Claude が Playwright で行える。実機（スマホ）や本物の仲間との確認は、ユーザーが行う。変更したら「確かめてほしいこと」を PR に書く
 
 ## フォルダ構成
 
-- `Assets/Scripts/Core/`：ゲームのルール。UnityEngine を使わない純粋な C#（`Mazemaw.Core`）
-- `Assets/Scripts/Unity`：MonoBehaviour・画面・音（`Mazemaw.UnitySide`）、`Assets/Resources/`：背景・アイコン・フォント・効果音など、`Assets/Editor/`：ビルド用スクリプト
-- `Core/`：Core ビルド用 csproj（`Assets/Scripts/Core/*.cs` をリンク参照するだけ）、`Tests/`：xUnit テスト、`Tools/`：数値の試算・UI プローブ・デザインのモック、`docs/`：仕様と決定事項
-- 【書く：凍結するコードができたら、頼まれない限り直さないと書く】
+- `src/core/`：ゲームのルール。画面（`document` など）にも Node の機能にも頼らない純粋な TypeScript。`tsconfig.json`（DOM なし）で型を確かめるので、書き間違えると止まる
+- `src/client/`：ブラウザの画面と入力。`tsconfig.json`（DOM あり）
+- `data/`：カード・敵・数値（JSON）。コードに数値を書かず、ここに置く。他のエンジンへ移すときも、そのまま読む
+- `fixtures/`：照合データ（`npm run fixtures` で作る。中身は読まず、変化は `git diff --stat` で見る）
+- `tests/`：テスト（vitest）、`tools/`：照合データを作る道具、`Tools/`：試算（`balance_sim.py`）・試作（`prototype-*`）・デザインのモック
+- `docs/`：仕様と決定事項
 
 ## 最重要ルール
 
-1. **`Assets/Scripts/Core/` に `using UnityEngine` を書かない。** ルールや数値の計算は Core に置き、Unity 側は表示と入力だけにする
-2. **Core を変えたら必ずビルドとテストを通す。** 新しいルールを足したらテストも `Tests/Mazemaw.Core.Tests/` に足す
+1. **`src/core/` に `document`・`window`・`fetch`・Node の機能（`fs` など）を書かない。** ルールと数値の計算は core に置き、client は表示と入力だけにする。通信も、core は「何が起きたか」を返すだけにして、送受信は別の層に置く
+2. **core を変えたら必ず `npm run check` を通す。** 新しいルールを足したらテストも `tests/core/` に足す
+3. **数値は `data/*.json` に置き、試算スクリプトと一緒に直す。** `Tools/balance_sim.py` と `data/floors.json` は同じ数値（テストが照合する）。ルールや数値を変えたら照合データを作り直してコミットする
    ```bash
-   dotnet build Core/Mazemaw.Core.csproj
-   dotnet test Tests/Mazemaw.Core.Tests
+   npm run fixtures
    ```
-3. **セーブの形を変えるときは古いデータが読めるようにする。** 版の番号を上げ、移行の処理を足し、その版で何が変わったかをコメントに書く。版を上げるのは、ほかの変更とまとめて1回にする
-4. **シーンやプレハブはテキストで編集しない。** UI はコードで組み立てる方式にする（画面の変更もコードで行う）
-5. 【書く：数値の試算スクリプトを持つなら「数値は試算スクリプトと C# を一緒に直す。照合データを作り直す」を、前のゲームの CLAUDE.md を参考に足す】
+4. **セーブ・通信の形を変えるときは古いデータが読めるようにする。** 版の番号を上げ、移行の処理を足し、その版で何が変わったかをコメントに書く。版を上げるのは、ほかの変更とまとめて1回にする
+5. **乱数は `Rng`（種つき）だけを使う。** `Math.random()` を core で使わない（同じ種で同じ結果にならず、照合・通信・再現ができなくなる）
 
-## C# の書き方
+## TypeScript の書き方
 
-- 詳細は skill `csharp-style`（.cs を書く前に読む）。要点：Allman スタイル、private は `_camelCase`、継承しないクラスは `sealed`、コメントは日本語で「なぜ」、調整値は定数か `*Defs` に置く
+- 詳細は skill `ts-style`（.ts を書く前に読む）。要点：型は厳しく（`strict`）、コメントは日本語で「なぜ」、調整値は `data/` に置く、core は状態を JSON にできる形（関数とただのデータ）にする
 
 ## 画面と文字
 
-- 詳細は skill `ui-rules`（画面を触る前に読む）。【書く：決まったら要点を3行で】
+- 詳細は skill `ui-rules`（画面を触る前に読む）。【書く：工程6で決める】
 
 ## 作業の進め方
 
@@ -69,7 +65,6 @@
 ## 読み方のコツ（トークン節約）
 
 - 仕様書（`docs/shared-decisions.md`・`docs/design.md` など）は大きくなる。全文を読まず、`Grep` や `Tools/spec-section.sh` で該当の章だけ読む
-- 60KB を超える .cs も同様に、`Grep` と範囲指定の `Read` を使う
-- 照合データ（`Fixtures/*.json`）の中身は読まない。変化は `git diff --stat` で見る
-- `Tools/design-mock-*` は画面ごとに増える。作る画面のモックだけを名前で指定して読む
-- 自動化：`.claude/hooks/`（Core のルール違反を止める・終了時にテスト）、`/pr-check`、`/finish-issue`、`ui-rules-reviewer`、skill `csharp-style`・`ui-rules`・`game-plugins`
+- 大きい .ts も同様に、`Grep` と範囲指定の `Read` を使う
+- 照合データ（`fixtures/*.json`）と `node_modules/`・`dist/` の中身は読まない
+- 自動化：`.claude/hooks/`（core のルール違反を止める・終了時にテスト）、`/pr-check`、`/finish-issue`、`ui-rules-reviewer`、skill `ts-style`・`ui-rules`・`game-plugins`
