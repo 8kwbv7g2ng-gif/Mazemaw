@@ -7,7 +7,7 @@ description: Issue 番号を受け取り、必要な所だけ読んでブラン�
 
 1. Issue 本文を読む（これだけは全文）
    ```bash
-   gh api repos/{{OWNER}}/{{REPO}}/issues/<番号> --jq '.title, .body'
+   gh api repos/8kwbv7g2ng-gif/mazemaw/issues/<番号> --jq '.title, .body'
    ```
 2. `docs/issue-order.md` を `Grep` して、その Issue の行（波・待つもの・注意）だけ見る。**待つものが未完了なら、ここで止めて報告する**（作業を始めない）
 3. `docs/handoff-board.md` に、その Issue 番号の記述があれば読む（40行以内の短いファイル）

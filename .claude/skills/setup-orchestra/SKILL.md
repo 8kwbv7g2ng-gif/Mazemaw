@@ -20,12 +20,12 @@ disable-model-invocation: true
    - `name`：`統括（待ちの無い Issue を子セッションで進める）`
    - `cron_expression`：回数3 は A が `CRON_TZ=Asia/Tokyo 13 10,14,18 * * *`、B が `CRON_TZ=Asia/Tokyo 43 11,15,19 * * *`。回数1 は A が `CRON_TZ=Asia/Tokyo 13 10 * * *`、B が `CRON_TZ=Asia/Tokyo 43 11 * * *`
    - `create_new_session_on_fire`：true
-   - `environment_id`：`{{REPO}}` の環境（.NET 8 入り。`list_environments` で探す）
+   - `environment_id`：`mazemaw` の環境（.NET 8 入り。`list_environments` で探す）
    - `notifications`：`{"push": true}`（メールは送らない）、`connectors`：`[]`
    - `initiation`：`human_request`
    - `prompt`（そのまま。`<ID>` だけ置き換える）：
      ```
-     orchestrate スキルを使って、リポジトリ {{OWNER}}/{{REPO}} の統括を1回行ってください。あなたの統括ID は <ID> です。
+     orchestrate スキルを使って、リポジトリ 8kwbv7g2ng-gif/mazemaw の統括を1回行ってください。あなたの統括ID は <ID> です。
 
      最初に docs/autonomy-policy.md を読み、許可の範囲と上限（autonomy-policy.md に書かれた数。2アカウントの合計）に従ってください。文書が無い、または許可が取り消されているときは、何も起こさず、その旨を報告して終わってください。
 

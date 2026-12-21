@@ -1,4 +1,4 @@
-# {{GAME_NAME}} — Claude Code 向けルール
+# Mazemaw — Claude Code 向けルール
 
 作業前にこのファイルを読むこと。（雛形。`Tools/init-new-game.sh` で名前を入れたあと、`【書く】` の所をゲームに合わせて埋める）
 
@@ -18,7 +18,7 @@
 
 - Unity 6000.0.23f1（Unity 6）【書く：バージョンと対象プラットフォーム】
 - `Assets/Scripts/Core/` は .NET SDK 8 でビルド・テストできる（netstandard2.1 / C# 9）。C# 10 以降の書き方（file-scoped namespace、global using など）は使わない
-- Unity 側（`{{UNITY_DIR}}`）の動作確認はユーザーが Unity Editor で行う。Claude からは確認できないので、変更したら「Editor で確かめてほしいこと」を PR に書く
+- Unity 側（`Assets/Scripts/Unity`）の動作確認はユーザーが Unity Editor で行う。Claude からは確認できないので、変更したら「Editor で確かめてほしいこと」を PR に書く
 
 ## ゲーム開発プラグイン（優先で使う）
 
@@ -27,18 +27,18 @@
 
 ## フォルダ構成
 
-- `Assets/Scripts/Core/`：ゲームのルール。UnityEngine を使わない純粋な C#（`{{NS}}.Core`）
-- `{{UNITY_DIR}}`：MonoBehaviour・画面・音（`{{NS}}.UnitySide`）、`Assets/Resources/`：背景・アイコン・フォント・効果音など、`Assets/Editor/`：ビルド用スクリプト
+- `Assets/Scripts/Core/`：ゲームのルール。UnityEngine を使わない純粋な C#（`Mazemaw.Core`）
+- `Assets/Scripts/Unity`：MonoBehaviour・画面・音（`Mazemaw.UnitySide`）、`Assets/Resources/`：背景・アイコン・フォント・効果音など、`Assets/Editor/`：ビルド用スクリプト
 - `Core/`：Core ビルド用 csproj（`Assets/Scripts/Core/*.cs` をリンク参照するだけ）、`Tests/`：xUnit テスト、`Tools/`：数値の試算・UI プローブ・デザインのモック、`docs/`：仕様と決定事項
 - 【書く：凍結するコードができたら、頼まれない限り直さないと書く】
 
 ## 最重要ルール
 
 1. **`Assets/Scripts/Core/` に `using UnityEngine` を書かない。** ルールや数値の計算は Core に置き、Unity 側は表示と入力だけにする
-2. **Core を変えたら必ずビルドとテストを通す。** 新しいルールを足したらテストも `Tests/{{NS}}.Core.Tests/` に足す
+2. **Core を変えたら必ずビルドとテストを通す。** 新しいルールを足したらテストも `Tests/Mazemaw.Core.Tests/` に足す
    ```bash
-   dotnet build Core/{{NS}}.Core.csproj
-   dotnet test Tests/{{NS}}.Core.Tests
+   dotnet build Core/Mazemaw.Core.csproj
+   dotnet test Tests/Mazemaw.Core.Tests
    ```
 3. **セーブの形を変えるときは古いデータが読めるようにする。** 版の番号を上げ、移行の処理を足し、その版で何が変わったかをコメントに書く。版を上げるのは、ほかの変更とまとめて1回にする
 4. **シーンやプレハブはテキストで編集しない。** UI はコードで組み立てる方式にする（画面の変更もコードで行う）

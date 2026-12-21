@@ -11,7 +11,7 @@ description: ユーザーがラベル `実行待ち` を付けた Issue を優�
 - 着手済みの印：Issue のラベル `作業中` と `統括:<自分のID>`
 - 取る手順
   1. その Issue に `作業中` が付いていない、open な PR が無い、`claude/` ブランチの関連作業が無いことを確かめる。付いていたら**選ばない**
-  2. ラベル `作業中` と `統括:<自分のID>` を付ける（`gh api -X POST repos/{{OWNER}}/{{REPO}}/issues/<番号>/labels -f 'labels[]=作業中' -f "labels[]=統括:<ID>"`）
+  2. ラベル `作業中` と `統括:<自分のID>` を付ける（`gh api -X POST repos/8kwbv7g2ng-gif/mazemaw/issues/<番号>/labels -f 'labels[]=作業中' -f "labels[]=統括:<ID>"`）
   3. すぐ Issue のラベルを読み直す。`統括:A` と `統括:B` の**両方**が付いていたら、ID が辞書順で小さい（A）が勝つ。負けた側は自分の2つのラベルを外して、その Issue をやめる
   4. 取れたら子セッションを起こす
 - 終わったら：PR がマージ・クローズされたら `作業中` と `統括:*` を外す。24 時間以上動きが無い `作業中` は、**奪わずに**ユーザーへ報告する
@@ -19,11 +19,11 @@ description: ユーザーがラベル `実行待ち` を付けた Issue を優�
 
 1. 状況を集める（全文は読まない）
    - `docs/issue-order.md`：待ちの無い項目、直列の注意
-   - open な PR：`gh api "repos/{{OWNER}}/{{REPO}}/pulls?state=open&per_page=100" --jq '.[]|"#\(.number) \(.head.ref) \(.title)"'`
+   - open な PR：`gh api "repos/8kwbv7g2ng-gif/mazemaw/pulls?state=open&per_page=100" --jq '.[]|"#\(.number) \(.head.ref) \(.title)"'`
    - 起動済みの子セッション：`list_sessions`（`children: true`）で同時の数を数える
 2. **選び方（`実行待ち` を優先）**：まず、ユーザーがラベル `実行待ち` を付けた Issue（「進めたい」と選んだ印）を着手の対象にする。**`実行待ち` が1件でもある間は、ラベルの無い Issue は自分で選ばない**。`実行待ち` が1件も無いときだけ、後述の「自動選択」で選ぶ
    ```bash
-   gh api -X GET repos/{{OWNER}}/{{REPO}}/issues -f labels=実行待ち -f state=open --jq '.[]|"#\(.number) \(.title)"'
+   gh api -X GET repos/8kwbv7g2ng-gif/mazemaw/issues -f labels=実行待ち -f state=open --jq '.[]|"#\(.number) \(.title)"'
    ```
    - 並びは Issue 番号が小さい順ではなく、`docs/issue-order.md` の波の順（前の波を先に）
    - **今日すでに始めた件数と、同時に動いている子の数が上限未満のときだけ**着手する。上限に達した分は `実行待ち` のまま残す（翌回に回す）

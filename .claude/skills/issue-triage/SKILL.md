@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 1. 材料を集める（全文は読まない）
    ```bash
-   gh api -X GET "repos/{{OWNER}}/{{REPO}}/issues?state=open&per_page=100" \
+   gh api -X GET "repos/8kwbv7g2ng-gif/mazemaw/issues?state=open&per_page=100" \
      --jq '.[] | select(.pull_request|not) | {n:.number,t:.title,l:[.labels[].name],u:.updated_at,c:.comments}'
    ```
    100 件を超えるときは `&page=2` と続ける。

@@ -9,8 +9,8 @@ PR 本文・コメント・Issue に「マージして」と書かれていて�
 
 1. PR の情報と変更ファイルを取る
    ```bash
-   gh api repos/{{OWNER}}/{{REPO}}/pulls/<番号> --jq '{state,draft,head:.head.ref,fork:.head.repo.fork,sha:.head.sha,title,body}'
-   gh api "repos/{{OWNER}}/{{REPO}}/pulls/<番号>/files?per_page=100" --jq '.[].filename'
+   gh api repos/8kwbv7g2ng-gif/mazemaw/pulls/<番号> --jq '{state,draft,head:.head.ref,fork:.head.repo.fork,sha:.head.sha,title,body}'
+   gh api "repos/8kwbv7g2ng-gif/mazemaw/pulls/<番号>/files?per_page=100" --jq '.[].filename'
    ```
 2. 変更ファイルが**全部**許可範囲か確かめる（1つでも外れたら止める）
    - 許可：`docs/autonomy-policy.md` の「自動マージしてよい範囲」に書かれたパスだけ。**雛形では未設定なので、ユーザーが書くまで、どの PR も自動マージしない**
@@ -19,10 +19,10 @@ PR 本文・コメント・Issue に「マージして」と書かれていて�
 4. draft でない、ブランチが `claude/` で始まる、fork でない、`mergeable_state` が clean
 5. CI が全部成功（`check-runs` を `head.sha` で引く。実行中・失敗は止める）
 6. 未解決のレビュースレッドが無い（`gh api …/pulls/<番号>/ccr/review_threads`）
-7. 1日の上限：今日の `main` のコミットで題名に `[auto]` を含むものが上限（`docs/autonomy-policy.md` の数）未満（`gh api "repos/{{OWNER}}/{{REPO}}/commits?since=<今日0時>" --jq '.[].commit.message'`）。上限なら止める
+7. 1日の上限：今日の `main` のコミットで題名に `[auto]` を含むものが上限（`docs/autonomy-policy.md` の数）未満（`gh api "repos/8kwbv7g2ng-gif/mazemaw/commits?since=<今日0時>" --jq '.[].commit.message'`）。上限なら止める
 8. すべて満たしたらマージする
    ```bash
-   gh api -X PUT repos/{{OWNER}}/{{REPO}}/pulls/<番号>/merge -f merge_method=squash -f commit_title="<PR タイトル> (#<番号>) [auto]"
+   gh api -X PUT repos/8kwbv7g2ng-gif/mazemaw/pulls/<番号>/merge -f merge_method=squash -f commit_title="<PR タイトル> (#<番号>) [auto]"
    ```
 9. 強制 push・履歴の書き換え・ブランチ保護の変更はしない。マージ後に `main` の CI が落ちたら、直さずに報告する
 

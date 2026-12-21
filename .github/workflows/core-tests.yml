@@ -2,7 +2,7 @@ name: core-tests
 
 # Unity Editor なしで Assets/Scripts/Core のロジックをビルド・テストする。
 # Core / Tests フォルダが無いうちは何もせず成功する（雛形の段階）。
-# {{NS}} は Tools/init-new-game.sh が置き換える。
+# Mazemaw は Tools/init-new-game.sh が置き換える。
 on:
   push:
   pull_request:
@@ -26,10 +26,10 @@ jobs:
 
       - name: Build Core (netstandard2.1, C# 9)
         run: |
-          if [ ! -f Core/{{NS}}.Core.csproj ]; then echo "Core がまだ無いので何もしない"; exit 0; fi
-          dotnet build Core/{{NS}}.Core.csproj -c Release
+          if [ ! -f Core/Mazemaw.Core.csproj ]; then echo "Core がまだ無いので何もしない"; exit 0; fi
+          dotnet build Core/Mazemaw.Core.csproj -c Release
 
       - name: Test
         run: |
-          if [ ! -d Tests/{{NS}}.Core.Tests ]; then echo "Tests がまだ無いので何もしない"; exit 0; fi
-          dotnet test Tests/{{NS}}.Core.Tests/{{NS}}.Core.Tests.csproj -c Release --logger "console;verbosity=normal"
+          if [ ! -d Tests/Mazemaw.Core.Tests ]; then echo "Tests がまだ無いので何もしない"; exit 0; fi
+          dotnet test Tests/Mazemaw.Core.Tests/Mazemaw.Core.Tests.csproj -c Release --logger "console;verbosity=normal"

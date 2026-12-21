@@ -5,7 +5,7 @@ description: Issue 番号を受け取り、Claude Design への依頼を docs/de
 
 引数：Issue 番号。依頼は `docs/design-inbox.md`（Design が読むファイル）に書く。**ユーザーへのコピペは不要**。
 
-1. Issue 本文を読む：`gh api repos/{{OWNER}}/{{REPO}}/issues/<番号> --jq '.title, .body'`
+1. Issue 本文を読む：`gh api repos/8kwbv7g2ng-gif/mazemaw/issues/<番号> --jq '.title, .body'`
 2. 既にモックがあるかを確かめる（`Tools/design-mock-*` と Issue 本文・`docs/handoff-board.md`）。あれば、依頼ではなく実装の Issue（「【Codeへ】」）を作る流れにする
 3. `docs/design-inbox.md` の「依頼中」に、次を1〜数行で書く（長い説明は Issue を指す）
    - `日付 Issue #番号：何の画面・演出か（1行）`

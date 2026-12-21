@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 最初に `.claude/skills/ui-rules/SKILL.md` を読む。そこに書かれたルールが決まっていなければ「ルール未設定」と報告して終わる。
 
-`git diff main...HEAD -- {{UNITY_DIR}}` の差分だけを読み、`ui-rules` のルールに対する違反を探して報告する。ファイルを書き換えない。共通で見る点：
+`git diff main...HEAD -- Assets/Scripts/Unity` の差分だけを読み、`ui-rules` のルールに対する違反を探して報告する。ファイルを書き換えない。共通で見る点：
 
 - 色・文字サイズ・フォントが、決められた定義（1か所）を通っているか。直書きが無いか
 - フォントに無い記号（絵文字系）が無いか

@@ -6,10 +6,10 @@ description: 作業の終わりに、点検（pr-check・テスト・UI ルー�
 1. `/pr-check` の項目を差分に対して点検する（NG は直してから次へ）
 2. Core を変えたなら
    ```bash
-   dotnet build Core/{{NS}}.Core.csproj && dotnet test Tests/{{NS}}.Core.Tests
+   dotnet build Core/Mazemaw.Core.csproj && dotnet test Tests/Mazemaw.Core.Tests
    ```
    通らなければ PR を出さない。`dotnet` が無いときは「未確認」と明記する
-3. `{{UNITY_DIR}}`（画面・入力の側）を変えたなら `ui-rules-reviewer` エージェントで差分を点検する
+3. `Assets/Scripts/Unity`（画面・入力の側）を変えたなら `ui-rules-reviewer` エージェントで差分を点検する
 4. コミットメッセージは日本語1行＋Issue 番号（例：`Lv1の設備を空き枠から直接買えるように (#177)`）
 5. push し、PR を作る。**PR を作ってよいのは、ユーザーが頼んだ作業の流れのとき**（ユーザー本人の依頼、またはユーザーの許可を受けた統括セッションの指示。許可が不明なら作らずに聞く）
    - タイトルは日本語1行

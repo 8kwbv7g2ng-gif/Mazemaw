@@ -2,7 +2,7 @@
 
 Code・Design・ユーザーのやりとりは、このファイルと Issue・PR で行う。チャットの貼り付けは、このファイルの URL だけでよい。
 
-URL：`https://raw.githubusercontent.com/{{OWNER}}/{{REPO}}/main/docs/handoff-board.md`
+URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handoff-board.md`
 
 ## ルール（トークン節約のため短く保つ）
 
