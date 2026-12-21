@@ -1,0 +1,41 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+crashlytics-build.properties
+ExportedObj/
+*.unitypackage
+*.apk
+*.aab
+*.ipa
+.idea/
+.vs/
+
+# Core のビルド・テスト基盤 (Unity の外に置く dotnet プロジェクト。上の *.csproj 除外の例外)
+!/Core/*.csproj
+!/Tests/**/*.csproj
+/Core/[Bb]in/
+/Tests/**/[Bb]in/
+
+# CI のビルドスクリプト (Assets/Editor/BuildWebGL.cs) が作るシーン。コミットしない
+/[Aa]ssets/CIBuild/
+/[Aa]ssets/CIBuild.meta
+
+# Python のキャッシュ (Tools/balance_sim.py を import したときにできる)
+__pycache__/
+*.pyc
