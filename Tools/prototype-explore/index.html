@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Mazemaw 試作2（マス進行・観戦・隠れたボス）</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#14121c;color:#ece8f4;font-family:sans-serif;font-size:15px;touch-action:manipulation}
+  #goal{padding:8px 12px;background:#221d33;font-size:14px}
+  #main{padding:8px 12px;max-width:760px;margin:0 auto}
+  h2{font-size:17px;margin:8px 0}
+  button{font-size:15px;padding:9px 12px;margin:3px;border:2px solid #7a6;border-radius:8px;background:#2a2a3a;color:#ece8f4}
+  button.p0{border-color:#5cd}button.p1{border-color:#f96}button.p2{border-color:#cd5}button.p3{border-color:#d7f}
+  button:disabled{opacity:.4}
+  .panel{border:2px solid #444;border-radius:10px;padding:8px;margin:8px 0}
+  .panel.p0{border-color:#5cd}.panel.p1{border-color:#f96}.panel.p2{border-color:#cd5}.panel.p3{border-color:#d7f}
+  .panel.ro{opacity:.85;border-style:dashed}
+  .card{display:inline-block;min-width:72px;min-height:58px;vertical-align:top;font-size:13px;line-height:1.3}
+  .card.sel{background:#554;border-color:#fd4}
+  .enemy{border:2px solid #c55;border-radius:10px;padding:8px;margin:8px 0}
+  .intent{color:#fc6}
+  .muted{color:#98a;font-size:13px}
+  .tabs button{padding:6px 10px;font-size:13px}.tabs button.on{background:#3a3a55}
+  #map{display:grid;gap:3px;margin:8px 0}
+  .cell{aspect-ratio:1;border:2px solid #333;border-radius:6px;background:#1c1a28;display:flex;align-items:center;justify-content:center;font-size:20px;position:relative;color:#bbb;padding:0}
+  .cell.seen{background:#25223a;color:#ece8f4}.cell.cleared{opacity:.55}
+  .cell.boss{border-color:#e55;color:#f88}.cell.go{border-color:#fd4;background:#3a3520}
+  .cell .mk{position:absolute;bottom:1px;left:2px;font-size:11px;font-weight:bold}
+  .mk span.p0{color:#5cd}.mk span.p1{color:#f96}.mk span.p2{color:#cd5}.mk span.p3{color:#d7f}
+  .cell .arrow{position:absolute;top:0;right:3px;font-size:11px;color:#fd4}
+  #log{padding:8px 12px;font-size:12px;color:#8aa;border-top:1px solid #334;margin-top:16px;white-space:pre-wrap}
+  pre{background:#0c0b12;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="goal">Mazemaw 試作2：マス進行・観戦・隠れたボス（見た目は仮）</div>
+<div id="main"></div>
+<div id="log"></div>
+<script>
+// ===== 設定（数値はここ。試作なので細かく詰めない） =====
+const CFG = {
+  W:5, H:5, N:2, HP:40, ENERGY:3, HAND:5, MERGE_COST:1, MERGE_RATE:1.25, TRAP:4, HEAL:12, BOSS_MIN_DIST:5,
+  SOLO:{name:"小鬼", max:24, pat:[{d:6,t:"self"},{d:6,t:"self"},{d:10,t:"self"}]},
+  BOSS:{name:"迷宮の顎", max:100, pat:[{d:14,t:"one"},{d:14,t:"one"},{d:9,t:"all"}]},
+  TILES:{fight:8, chest:5, rest:4, trap:2, empty:4}   // ボス1マスと合わせて、スタート以外の24マス
+};
+const START=[0,CFG.H-1];
+const ICON={fight:"戦",chest:"宝",rest:"休",trap:"罠",empty:"・",boss:"顎",start:"始"};
+// ======================================================
+
+function mk(a,g,n){ return {a:a,g:g,n:n||0}; }
+const STARTER=()=>[...Array(5)].map(()=>mk(6,0)).concat([...Array(4)].map(()=>mk(0,5)));
+function cname(c){ const base=c.a&&c.g?"反撃":c.a?(c.n?"強打":"打"):(c.n?"鉄壁":"守"); return base+(c.n?"+".repeat(c.n):""); }
+function clabel(c){ return cname(c)+"<br>"+(c.a?"攻"+c.a+" ":"")+(c.g?"守"+c.g:""); }
+function merge(x,y){ return {a:Math.round((x.a+y.a)*(x.a+y.a>0?CFG.MERGE_RATE:1)), g:Math.round((x.g+y.g)*(x.g+y.g>0?CFG.MERGE_RATE:1)), n:Math.max(x.n,y.n)+1}; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const $=id=>document.getElementById(id);
+const PN=i=>"P"+(i+1);
+
+// ----- 計測 -----
+let M={t0:0,first:null,taps:0,per:[0],merges:0,runs:0,specs:0,foundStep:null};
+function tap(){ const s=(performance.now()-M.t0)/1000; if(M.first==null) M.first=s; M.taps++; const i=Math.floor(s/10); while(M.per.length<=i) M.per.push(0); M.per[i]++; }
+function logLine(){ if(!G) return; const sec=(performance.now()-M.t0)/1000;
+  $("log").textContent="計測｜最初の操作まで: "+(M.first==null?"まだ":M.first.toFixed(1)+"秒")+"｜操作 "+M.taps+" 回｜10秒ごと: "+M.per.join(" / ")+"｜合成 "+M.merges+" 回｜観戦 "+M.specs+" 回｜ボス発見: "+(M.foundStep==null?"まだ":M.foundStep+"歩目")+"｜経過 "+sec.toFixed(0)+"秒｜遊んだ回数 "+M.runs; }
+
+// ----- 状態 -----
+let G=null;
+function genMap(){
+  const coords=[]; for(let y=0;y<CFG.H;y++)for(let x=0;x<CFG.W;x++) if(!(x===START[0]&&y===START[1])) coords.push([x,y]);
+  const far=coords.filter(([x,y])=>Math.abs(x-START[0])+Math.abs(y-START[1])>=CFG.BOSS_MIN_DIST);
+  const bossAt=far[Math.floor(Math.random()*far.length)];
+  const pool=[]; for(const k in CFG.TILES) for(let i=0;i<CFG.TILES[k];i++) pool.push(k); shuffle(pool);
+  const tiles=[...Array(CFG.H)].map(()=>[...Array(CFG.W)].map(()=>({type:"empty",seen:false,cleared:false})));
+  tiles[START[1]][START[0]]={type:"start",seen:true,cleared:true};
+  coords.forEach(([x,y])=>{ tiles[y][x].type=(x===bossAt[0]&&y===bossAt[1])?"boss":(pool.pop()||"empty"); });
+  return tiles;
+}
+function newGame(){
+  G={step:0,stepPhase:"move",tiles:genMap(),players:[],boss:null,viewer:0,result:null,entered:[],ans:[null,null,null,null,null,null],log:[]};
+  for(let i=0;i<CFG.N;i++) G.players.push({hp:CFG.HP,deck:STARTER(),pos:START.slice(),status:"move",move:null,ev:null,sb:null,inBoss:false,joinNext:false,spec:null});
+  M.t0=performance.now();M.first=null;M.taps=0;M.per=[0];M.merges=0;M.specs=0;M.foundStep=null;M.runs++;
+  startStep(); render();
+}
+const tile=pos=>G.tiles[pos[1]][pos[0]];
+
+// ----- 戦い（solo と boss 共通） -----
+function newBattle(enemy,ps,kind){
+  const b={kind:kind,enemy:{name:enemy.name,max:enemy.max,hp:enemy.max,pat:enemy.pat},ps:ps.slice(),turn:0,st:{},mode:null,sel:null,log:[]};
+  return b;
+}
+function drawN(s,n){ for(let i=0;i<n;i++){ if(!s.draw.length){ s.draw=shuffle(s.disc); s.disc=[]; } if(!s.draw.length) break; s.hand.push(s.draw.pop()); } }
+function initSt(b,p){ b.st[p]={draw:shuffle(G.players[p].deck.map(c=>({...c}))),disc:[],hand:[],energy:CFG.ENERGY,block:0,done:false}; }
+function beginRound(b){ b.turn++; b.mode=null; b.sel=null;
+  b.ps.forEach(p=>{ if(!b.st[p]) initSt(b,p); const s=b.st[p]; s.energy=CFG.ENERGY; s.block=0; s.done=false; drawN(s,CFG.HAND); }); }
+function intent(b){ return b.enemy.pat[(b.turn-1)%b.enemy.pat.length]; }
+function intentTargets(b){ const i=intent(b); return i.t==="all"?b.ps:i.t==="self"?[b.ps[0]]:[b.ps[(b.turn-1)%b.ps.length]]; }
+function intentText(b){ const i=intent(b); const t=intentTargets(b); return (i.t==="all"?"全員":t.map(PN).join("・"))+"に "+i.d; }
+function battleOf(p){ const pl=G.players[p]; return pl.inBoss?G.boss:pl.sb; }
+function play(b,p,idx){ const s=b.st[p]; if(!s||s.energy<1||s.done) return; const c=s.hand.splice(idx,1)[0]; s.energy--; b.enemy.hp-=c.a; s.block+=c.g; s.disc.push(c); checkWin(b,p); }
+function pickMerge(b,p,idx){ const s=b.st[p]; if(s.energy<CFG.MERGE_COST||s.done) return;
+  if(!b.sel||b.sel.p!==p){ b.sel={p:p,idx:idx}; return; }
+  if(b.sel.idx===idx){ b.sel=null; return; }
+  const x=s.hand[b.sel.idx],y=s.hand[idx]; const n=merge(x,y);
+  s.hand=s.hand.filter((_,i)=>i!==b.sel.idx&&i!==idx); s.hand.push(n); s.energy-=CFG.MERGE_COST; M.merges++; b.sel=null; b.mode=null; }
+function dealDamage(b){ const i=intent(b); intentTargets(b).forEach(p=>{ const dmg=Math.max(0,i.d-b.st[p].block); G.players[p].hp-=dmg; b.log.push(PN(p)+"が"+dmg+"ダメージ"); });
+  b.ps.forEach(p=>{ const s=b.st[p]; s.disc=s.disc.concat(s.hand); s.hand=[]; });
+  if(G.players.some(p=>p.hp<=0)) finish(false); }
+function endTurn(b,p){ b.st[p].done=true;
+  if(b.kind==="solo"){ if(b.ps.every(q=>b.st[q].done)){ dealDamage(b); if(G.result==null) beginRound(b); } }
+  else { G.players[p].status="wait"; checkStepDone(); } }
+function checkWin(b,p){ if(b.enemy.hp>0) return; b.enemy.hp=0;
+  if(b.kind==="boss") return finish(true);
+  const pl=G.players[p]; pl.sb=null; pl.ev=null; pl.status="wait"; checkStepDone(); }
+
+// ----- 1歩の流れ -----
+function startStep(){
+  G.step++; G.stepPhase="move"; G.entered=[];
+  G.players.forEach(p=>{ p.move=null; p.ev=null; p.status=p.inBoss?"moved":"move"; });
+  checkMovesDone();
+}
+function checkMovesDone(){ if(G.stepPhase==="move"&&G.players.every(p=>p.status!=="move")) beginEvents(); }
+function startBoss(p){ G.boss=newBattle(CFG.BOSS,[p],"boss"); G.boss.foundStep=G.step; G.players[p].inBoss=true; beginRound(G.boss); M.foundStep=G.step; }
+function beginEvents(){
+  G.stepPhase="event";
+  G.players.forEach((pl,i)=>{
+    if(pl.inBoss){ pl.status="bossturn"; return; }
+    pl.pos=pl.move; const t=tile(pl.pos); t.seen=true; G.entered.push(t);
+    if(t.type==="boss"){
+      if(!G.boss){ startBoss(i); pl.status="bossturn"; }
+      else if(G.boss.foundStep===G.step){ G.boss.ps.push(i); pl.inBoss=true; initSt(G.boss,i); drawN(G.boss.st[i],CFG.HAND); pl.status="bossturn"; }
+      else { pl.joinNext=true; pl.status="wait"; }
+      return;
+    }
+    const type=t.cleared?"empty":t.type;
+    if(type==="fight"){ pl.sb=newBattle(CFG.SOLO,[i],"solo"); beginRound(pl.sb); pl.ev={type:"fight"}; pl.status="event"; }
+    else if(type==="chest"){ pl.ev={type:"chest",reward:shuffle([mk(8,0),mk(0,8),mk(5,5),mk(10,0),mk(0,10)]).slice(0,3)}; pl.status="event"; }
+    else if(type==="rest"){ pl.ev={type:"rest"}; pl.status="event"; }
+    else if(type==="trap"){ pl.hp-=CFG.TRAP; pl.status="wait"; if(pl.hp<=0) finish(false); }
+    else pl.status="wait";
+  });
+  if(G.result==null) checkStepDone();
+}
+function checkStepDone(){ if(G.result==null&&G.stepPhase==="event"&&G.players.every(p=>p.status==="wait")) endStep(); }
+function endStep(){
+  G.entered.forEach(t=>{ if(t.type!=="boss") t.cleared=true; });
+  if(G.boss){ dealDamage(G.boss); if(G.result!=null) return;
+    G.players.forEach((pl,i)=>{ if(pl.joinNext){ pl.joinNext=false; pl.inBoss=true; G.boss.ps.push(i); } });
+    beginRound(G.boss); }
+  startStep();
+}
+function finish(win){ G.result=win; }
+
+// ----- 操作 -----
+function act(a,arg){
+  tap(); const q=String(arg).split(":"); const p=+q[0], pl=G.players[p];
+  if(a==="view"){ G.viewer=p; }
+  else if(a==="spec"){ pl.spec=+q[1]; M.specs++; }
+  else if(a==="move"){ const x=+q[1],y=+q[2]; if(pl.status==="move"&&Math.abs(x-pl.pos[0])+Math.abs(y-pl.pos[1])===1&&x>=0&&y>=0&&x<CFG.W&&y<CFG.H){ pl.move=[x,y]; pl.status="moved"; checkMovesDone(); } }
+  else if(a==="chest"){ pl.deck.push(pl.ev.reward[+q[1]]); pl.ev=null; pl.status="wait"; checkStepDone(); }
+  else if(a==="heal"){ pl.hp=Math.min(CFG.HP,pl.hp+CFG.HEAL); pl.ev=null; pl.status="wait"; checkStepDone(); }
+  else if(a==="restmerge"){ pl.ev={type:"mergepick",sel:[]}; }
+  else if(a==="pickdeck"){ const i=+q[1],s=pl.ev.sel,k=s.indexOf(i); if(k>=0) s.splice(k,1); else if(s.length<2) s.push(i); }
+  else if(a==="domerge"){ const s=pl.ev.sel; if(s.length===2){ const n=merge(pl.deck[s[0]],pl.deck[s[1]]); pl.deck=pl.deck.filter((_,i)=>!s.includes(i)); pl.deck.push(n); M.merges++; pl.ev=null; pl.status="wait"; checkStepDone(); } }
+  else if(a==="play"){ const b=battleOf(p); if(b){ if(b.mode===p) pickMerge(b,p,+q[1]); else play(b,p,+q[1]); } }
+  else if(a==="mergemode"){ const b=battleOf(p); if(b){ b.mode=(b.mode===p)?null:p; b.sel=null; } }
+  else if(a==="end"){ const b=battleOf(p); if(b) endTurn(b,p); }
+  else if(a==="ans"){ G.ans[+q[0]]=q[1]==="1"; }
+  else if(a==="again"){ return newGame(); }
+  render();
+}
+
+// ----- 表示 -----
+function hpText(p){ return PN(p)+" HP "+G.players[p].hp+"/"+CFG.HP; }
+const STAT={move:"進む先を選ぶ",moved:"進む先を決めた（待ち）",event:"イベント中",bossturn:"ボス戦（自分の番）",wait:"終了（待ち）"};
+function mapHtml(){
+  const v=G.players[G.viewer]; let h="<div id='map' style='grid-template-columns:repeat("+CFG.W+",1fr)'>";
+  for(let y=0;y<CFG.H;y++)for(let x=0;x<CFG.W;x++){
+    const t=G.tiles[y][x]; const adj=v.status==="move"&&Math.abs(x-v.pos[0])+Math.abs(y-v.pos[1])===1;
+    const marks=G.players.map((pl,i)=>(pl.pos[0]===x&&pl.pos[1]===y)?"<span class='p"+i+"'>"+(i+1)+"</span>":"").join("");
+    const arrow=G.players.map((pl,i)=>(pl.move&&pl.move[0]===x&&pl.move[1]===y&&i===G.viewer)?"→":"").join("");
+    h+="<button class='cell"+(t.seen?" seen":"")+(t.cleared&&t.type!=="start"?" cleared":"")+(t.seen&&t.type==="boss"?" boss":"")+(adj?" go":"")+"' "+(adj?"data-act='move' data-arg='"+G.viewer+":"+x+":"+y+"'":"disabled")+">"+(t.seen?ICON[t.type]:"？")+"<span class='mk'>"+marks+"</span><span class='arrow'>"+arrow+"</span></button>";
+  }
+  return h+"</div>";
+}
+function battleHtml(b,p,ro){
+  const e=b.enemy,s=b.st[p]; if(!s) return "";
+  let h="<div class='enemy'><b>"+e.name+"</b>　HP "+e.hp+"/"+e.max+"<div class='intent'>この番の終わりに：<b>"+intentText(b)+"</b></div>"+(b.kind==="boss"?"<div class='muted'>戦っている人："+b.ps.map(PN).join("・")+"</div>":"")+"</div>";
+  h+="<div class='panel p"+p+(ro?" ro":"")+"'><b>"+hpText(p)+"</b>　守り "+s.block+"　エネルギー "+s.energy+"　山札 "+s.draw.length+"<br>";
+  s.hand.forEach((c,i)=>{ const sel=b.sel&&b.sel.p===p&&b.sel.idx===i; h+="<button class='card p"+p+(sel?" sel":"")+"' "+(ro||s.done?"disabled":"data-act='play' data-arg='"+p+":"+i+"'")+">"+clabel(c)+"</button>"; });
+  if(!ro) h+="<div><button class='p"+p+"' data-act='mergemode' data-arg='"+p+"' "+(s.done||s.energy<CFG.MERGE_COST?"disabled":"")+">"+(b.mode===p?"合成中：2枚えらぶ":"合成（エネルギー"+CFG.MERGE_COST+"）")+"</button><button class='p"+p+"' data-act='end' data-arg='"+p+"' "+(s.done?"disabled":"")+">"+(s.done?"終了済み":"ターン終了")+"</button></div>";
+  if(b.log.length) h+="<div class='muted'>前の番："+b.log.slice(-3).join("／")+"</div>";
+  return h+"</div>";
+}
+function eventHtml(p,ro){
+  const pl=G.players[p],ev=pl.ev; if(!ev) return "";
+  if(ev.type==="fight") return battleHtml(pl.sb,p,ro);
+  let h="<div class='panel p"+p+(ro?" ro":"")+"'><b>"+hpText(p)+"</b><br>";
+  if(ev.type==="chest"){ h+="宝箱：1枚えらぶ<br>"; ev.reward.forEach((c,i)=>{ h+="<button class='card p"+p+"' "+(ro?"disabled":"data-act='chest' data-arg='"+p+":"+i+"'")+">"+clabel(c)+"</button>"; }); }
+  else if(ev.type==="rest"){ h+="休憩所<br><button class='p"+p+"' "+(ro?"disabled":"data-act='heal' data-arg='"+p+"'")+">体力を"+CFG.HEAL+"回復</button><button class='p"+p+"' "+(ro?"disabled":"data-act='restmerge' data-arg='"+p+"'")+">カード2枚を合成（ずっと残る）</button>"; }
+  else if(ev.type==="mergepick"){ h+="合成する2枚をえらぶ<br>"; pl.deck.forEach((c,i)=>{ h+="<button class='card p"+p+(ev.sel.includes(i)?" sel":"")+"' "+(ro?"disabled":"data-act='pickdeck' data-arg='"+p+":"+i+"'")+">"+clabel(c)+"</button>"; });
+    if(ev.sel.length===2){ const n=merge(pl.deck[ev.sel[0]],pl.deck[ev.sel[1]]); h+="<div>→ "+clabel(n)+"</div>"; }
+    if(!ro) h+="<div><button data-act='domerge' data-arg='"+p+"' "+(ev.sel.length===2?"":"disabled")+">合成する</button></div>"; }
+  return h+"</div>";
+}
+function playerHtml(p,ro){
+  const pl=G.players[p];
+  if(pl.status==="bossturn") return battleHtml(G.boss,p,ro);
+  if(pl.status==="event") return eventHtml(p,ro);
+  if(pl.status==="move") return "<div class='panel p"+p+(ro?" ro":"")+"'><b>"+hpText(p)+"</b><br>"+(ro?"進む先を選んでいる":"進む先を、光っている隣のマスからえらぶ")+"</div>";
+  if(pl.status==="moved") return "<div class='panel p"+p+(ro?" ro":"")+"'><b>"+hpText(p)+"</b><br>進む先を決めた。みんなが決めるまで待っている</div>";
+  return "<div class='panel p"+p+(ro?" ro":"")+"'><b>"+hpText(p)+"</b><br>"+(pl.joinNext?"ボスのマスに着いた。次の番から戦いに入る":"このマスのイベントは終わった。みんなを待っている")+"</div>";
+}
+function render(){
+  let h="";
+  if(G.result!=null){
+    const sec=((performance.now()-M.t0)/1000).toFixed(0);
+    h+="<h2>"+(G.result?"ボスを倒した！":"全滅…")+"</h2><div>"+G.step+"歩／遊んだ時間 "+sec+"秒／操作 "+M.taps+" 回／合成 "+M.merges+" 回／観戦 "+M.specs+" 回／ボス発見 "+(M.foundStep==null?"できず":M.foundStep+"歩目")+"</div><h2>質問（正直に押す）</h2>";
+    const Q=["30秒で、何をすればいいか分かった","終わったあと、もう1回やりたいと思った","次の自分の目標を、自分で思いついた","【追加】全員が進み終えるまで待つ形は面白かった","【追加】先に終わって、他の人の画面を観戦するのは面白かった","【追加】ボスを探す・見つけた人が先に戦う・仲間が途中参加、は面白かった"];
+    Q.forEach((q,i)=>{ h+="<div>"+q+"<br><button data-act='ans' data-arg='"+i+":1' "+(G.ans[i]===true?"style='background:#364'":"")+">はい</button><button data-act='ans' data-arg='"+i+":0' "+(G.ans[i]===false?"style='background:#644'":"")+">いいえ</button></div>"; });
+    const t=v=>v==null?"（未回答）":v?"はい":"いいえ";
+    h+="<h2>docs/playtest-sheet.md に貼る</h2><pre>日付：\n遊んだ版：Tools/prototype-explore\n遊んだ人：\n遊んだ時間：約"+sec+"秒（"+(G.result?"勝ち":"負け")+"／"+G.step+"歩／合成 "+M.merges+" 回／観戦 "+M.specs+" 回）\n\n【3つの質問】\n1. 30秒で、何をすればいいか分かったか："+t(G.ans[0])+"\n2. もう1回やりたいと思ったか："+t(G.ans[1])+"\n3. 次の自分の目標を、自分で思いついたか："+t(G.ans[2])+"\n\n【追加】\n- 全員が進み終えるまで待つ形："+t(G.ans[3])+"\n- 観戦："+t(G.ans[4])+"\n- ボス探索・先に戦う・途中参加："+t(G.ans[5])+"\n\n【観察】\n- 迷った所：\n- 待ち時間は長く感じたか：\n- 仲間が気になったか：</pre><button data-act='again' data-arg='0'>もう1回</button>";
+  } else {
+    h+="<div class='muted'>"+G.step+"歩目｜"+(G.stepPhase==="move"?"進む先を決める":"イベント")+"｜"+(G.boss?"ボスが見つかった（"+G.boss.ps.map(PN).join("・")+"が戦っている）":"ボスはまだ隠れている")+"</div>";
+    h+=mapHtml();
+    h+="<div class='tabs'>"+G.players.map((pl,i)=>"<button class='p"+i+(G.viewer===i?" on":"")+"' data-act='view' data-arg='"+i+"'>"+PN(i)+"：HP"+pl.hp+"・"+STAT[pl.status]+"</button>").join("")+"</div>";
+    h+=playerHtml(G.viewer,false);
+    const v=G.players[G.viewer];
+    if(v.status==="wait"||v.status==="moved"){
+      const others=G.players.map((_,i)=>i).filter(i=>i!==G.viewer);
+      if(v.status==="wait"){ h+="<div class='muted'>先に終わったので、他の人を観戦できます：</div>"+others.map(i=>"<button class='p"+i+"' data-act='spec' data-arg='"+G.viewer+":"+i+"'>"+PN(i)+"を観戦</button>").join("");
+        if(v.spec!=null) h+="<div class='muted'>観戦中："+PN(v.spec)+"の画面（見るだけ）</div>"+playerHtml(v.spec,true); }
+    }
+  }
+  $("main").innerHTML=h; logLine();
+}
+document.addEventListener("click",e=>{ const t=e.target.closest("[data-act]"); if(!t||t.disabled) return; act(t.dataset.act,t.dataset.arg); });
+setInterval(logLine,1000);
+newGame();
+</script>
+</body>
+</html>
