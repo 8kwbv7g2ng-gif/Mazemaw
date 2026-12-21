@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw 画面の並び方（3案）</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw の主要画面（地図の画面・戦いの画面）の並び方を、3つの案で比べる簡単な配置図。夜の迷宮の配色で、どこに何を置くかを四角と文字で示す。">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#14111a;color:#efe6d0;font-family:'Zen Maru Gothic',sans-serif;padding:12px;max-width:560px;margin:auto}
+h1{font-size:18px}h2{font-size:17px;margin:26px 0 2px;font-family:'Yusei Magic',sans-serif}h3{font-size:13px;margin:12px 0 4px;color:#ffb85c}
+p{font-size:13px;color:#c9c0b0;margin:3px 0 6px;line-height:1.6}svg{width:100%;height:auto;display:block;border-radius:6px}
+</style>
+</head>
+<body>
+<h1>画面の並び方（3案）</h1>
+<p>パソコンの横長の画面を基本にした配置図です（スマホは横向きか、あとで縦用を作ります）。四角と文字だけの簡単な図で、「どこに何があるか」を見るためのものです。</p>
+<div id="root"></div>
+<script>
+const PAPER="#1e1a24",PANEL="#2f2838",INK="#e8dcc0",FOG="#14111a",GOLD="#ffb85c";
+const W=480,H=270;
+const R=(x,y,w,h,t,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??4}" fill="${o.f??PANEL}" stroke="${o.s??INK}" stroke-width="${o.sw??1.2}" ${o.dash?'stroke-dasharray="4 3"':''}/>${t?`<text x="${x+w/2}" y="${y+h/2+(o.dy??4)}" text-anchor="middle" font-size="${o.fs??10}" fill="${o.c??INK}" font-family="Zen Maru Gothic">${t}</text>`:""}`;
+const T=(x,y,t,fs=10,c=INK,a="start")=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${fs}" fill="${c}" font-family="Zen Maru Gothic">${t}</text>`;
+const grid=(x,y,n,t)=>{let g="";for(let j=0;j<n;j++)for(let i=0;i<n;i++){const f=(i>3||j<1)&&!(i===0);g+=R(x+i*t,y+j*t,t-2,t-2,f?"？":"",{f:f?FOG:"#3a3244",r:2,fs:9,sw:.8});}
+ g+=`<circle cx="${x+t/2}" cy="${y+(n-1)*t+t/2}" r="5" fill="${GOLD}"/><circle cx="${x+2*t+t/2}" cy="${y+(n-3)*t+t/2}" r="5" fill="#5a88b8"/>`;return g;};
+const hand=(x,y,w)=>[0,1,2,3,4].map(i=>R(x+i*(w/5),y,w/5-4,54,["打 6","打 6","守 5","守 5","打 6"][i],{fs:10})).join("");
+const P={
+A:{name:"案A 地図とカードをどんと大きく（ひとり用の遊び方に近い）",d:"中央に大きな絵。仲間の様子は右の細い帯にだけ出す。すっきりしていて、絵を楽しめる。仲間の動きは見えにくい。",
+ map:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+T(10,16,"1階　体力 40/40",11)+T(W-10,16,"デッキ 9枚　≡",11,INK,"end")+grid(150,26,6,30)+R(10,30,120,170,"",{f:PANEL})+T(18,46,"いまの階",9,GOLD)+T(18,62,"？ 見つけていない",9)+T(18,76,"★ 自分",9)+T(18,90,"● 仲間",9)+R(W-130,30,120,170,"",{f:PANEL})+T(W-122,46,"仲間",9,GOLD)+T(W-122,62,"P2 進行中",9)+T(W-122,76,"P3 待っている",9)+T(W-122,90,"P4 待っている",9)+R(10,H-44,W-20,34,"全員が進むまで待つ…　（あなたは済み。観戦できる）",{fs:10,f:FOG}),
+ bat:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+T(10,16,"1階　小鬼戦",11)+R(170,28,140,100,"敵の絵",{f:FOG,fs:12})+T(240,146,"小鬼　体力 26/26",11,INK,"middle")+R(190,152,100,18,"次：7ダメージ",{fs:10,f:"#3a2a2a"})+R(W-86,30,76,100,"",{f:PANEL})+T(W-82,44,"仲間",9,GOLD)+T(W-82,60,"P2 体力 33",9)+T(W-82,74,"P3 体力 40",9)+T(W-82,88,"（まだ出していない）",8)+hand(30,184,300)+R(350,184,60,24,"合成",{f:"#3a3244"})+R(350,214,110,24,"ターン終了",{f:"#4a3a20",s:GOLD})+T(26,252,"自分　体力 40/40　エネルギー ●●●　守り 0",10)},
+B:{name:"案B 仲間が常に見える（協力ゲームらしい）",d:"画面の上に、全員の体力と状態を並べる。誰が何をしているか、すぐ分かる。観戦や合流の場面と相性がよい。その分、絵はやや小さい。",
+ map:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+[0,1,2,3].map(i=>R(8+i*118,6,112,40,"",{f:i===0?"#3a3020":PANEL,s:i===0?GOLD:INK})+T(14+i*118,22,["★自分 体力40","P2 体力38","P3 体力40","P4 体力35"][i],10)+T(14+i*118,38,["進行済み","進行中…","待っている","待っている"][i],9,i===1?GOLD:"#b9b0a0")).join("")+grid(150,54,5,40)+R(8,54,130,200,"",{f:PANEL})+T(16,72,"仲間の位置",9,GOLD)+T(16,90,"（小さい地図に",9)+T(16,104,"仲間の印が出る）",9)+R(16,114,114,60,"小地図",{f:FOG,fs:10})+R(16,184,114,26,"デッキ ≡",{f:"#3a3244"})+R(16,216,114,30,"観戦：P2",{f:"#3a3244"})+R(W-120,54,112,200,"",{f:PANEL})+T(W-114,72,"出来事",9,GOLD)+T(W-114,90,"P3 が宝箱を",9)+T(W-114,104,"見つけた",9)+T(W-114,124,"P2 が敵に",9)+T(W-114,138,"出会った",9),
+ bat:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+[0,1,2,3].map(i=>R(8+i*118,6,112,34,"",{f:i===0?"#3a3020":PANEL,s:i===0?GOLD:INK})+T(14+i*118,20,["★自分 体力40","P2 体力33","P3 体力40","P4 控え"][i],10)+T(14+i*118,34,["守り 0","カード済み","考え中…","観戦中"][i],9,"#b9b0a0")).join("")+R(160,50,160,96,"敵の絵",{f:FOG,fs:12})+T(240,164,"小鬼　体力 26/26　次：7ダメージ",10,INK,"middle")+hand(20,184,320)+R(350,184,60,24,"合成",{f:"#3a3244"})+R(350,214,110,24,"ターン終了",{f:"#4a3a20",s:GOLD})+T(20,252,"エネルギー ●●●　守り 0",10)},
+C:{name:"案C 1つずつ大きく（スマホにも移しやすい）",d:"画面の下に操作をまとめる。上から下へ見るだけで分かる、いちばん単純な形。縦向きのスマホにも直しやすい。仲間の情報は、押すと出る。",
+ map:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+T(10,16,"1階　体力 40/40",11)+grid(80,24,6,34)+R(300,24,170,204,"",{f:PANEL})+T(310,42,"この階",10,GOLD)+T(310,60,"人数 4人",10)+T(310,78,"進行済み 1/4",10)+T(310,96,"ボス？ 見つけていない",10)+R(310,150,150,30,"仲間を見る　▶",{f:"#3a3244"})+R(310,188,150,30,"デッキ ≡",{f:"#3a3244"})+R(8,H-34,W-16,26,"上下左右の1マスを選んで進む",{fs:10,f:FOG}),
+ bat:()=>R(0,0,W,H,"",{f:PAPER,s:"none",r:0})+T(10,16,"小鬼戦",11)+R(150,22,180,110,"敵の絵",{f:FOG,fs:12})+T(240,150,"体力 26/26　次：7ダメージ",10,INK,"middle")+R(8,22,92,26,"仲間 ▶",{f:"#3a3244"})+hand(20,168,330)+R(360,168,100,24,"合成",{f:"#3a3244"})+R(360,198,100,30,"ターン終了",{f:"#4a3a20",s:GOLD})+R(8,H-30,W-16,24,"体力 40/40　エネルギー ●●●　守り 0",{fs:10,f:FOG})}};
+document.getElementById("root").innerHTML=Object.values(P).map(p=>`<h2>${p.name}</h2><p>${p.d}</p><h3>地図の画面</h3><svg viewBox="0 0 ${W} ${H}">${p.map()}</svg><h3>戦いの画面</h3><svg viewBox="0 0 ${W} ${H}">${p.bat()}</svg>`).join("")+`<h2>勝ち負けの画面（3案共通の案）</h2><p>真ん中に「勝利」か「全滅」の大きな文字。下に、倒した敵・集めたカード・合成した回数。「もう一度」「やめる」のボタン。まだ簡単に決めただけで、あとで見本を作ります。</p>`;
+</script>
+</body>
+</html>
