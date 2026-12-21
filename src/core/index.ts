@@ -4,3 +4,5 @@ export * from "./cards";
 export * from "./map";
 export * from "./battle";
 export * from "./solo";
+export * from "./protocol";
+export * from "./lobby";
