@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Mazemaw 試作1（別れて進む＋合成）</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#14121c;color:#ece8f4;font-family:sans-serif;font-size:15px;touch-action:manipulation}
+  #goal{padding:8px 12px;background:#221d33;font-size:14px}
+  #main{padding:10px 12px;max-width:760px;margin:0 auto}
+  h2{font-size:18px;margin:8px 0}
+  button{font-size:15px;padding:10px 14px;margin:4px;border:2px solid #7a6;border-radius:8px;background:#2a2a3a;color:#ece8f4}
+  button.p0{border-color:#5cd}button.p1{border-color:#f96}
+  button:disabled{opacity:.4}
+  .panel{border:2px solid #444;border-radius:10px;padding:8px;margin:8px 0}
+  .panel.p0{border-color:#5cd}.panel.p1{border-color:#f96}
+  .card{display:inline-block;min-width:76px;min-height:60px;vertical-align:top;font-size:13px;line-height:1.3}
+  .card.sel{background:#554;border-color:#fd4}
+  .enemy{border:2px solid #c55;border-radius:10px;padding:8px;margin:8px 0}
+  .intent{color:#fc6}
+  .muted{color:#98a;font-size:13px}
+  #log{padding:8px 12px;font-size:12px;color:#8aa;border-top:1px solid #334;margin-top:16px;white-space:pre-wrap}
+  pre{background:#0c0b12;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="goal">Mazemaw 試作1：別れて進む＋合成（見た目は仮）</div>
+<div id="main"></div>
+<div id="log"></div>
+<script>
+// ===== 設定（数値はここ。試作なので細かく詰めない） =====
+const HP = 40, ENERGY = 3, HAND = 5, MERGE_COST = 1, MERGE_RATE = 1.25;
+const PNAME = ["P1","P2"];
+const ROUTES = { A:["fight","rest"], B:["chest","fight"] };
+const ROUTE_TEXT = { A:"A：戦い → 休憩所（回復か合成）", B:"B：宝箱（カードを1枚）→ 戦い" };
+const SOLO = { name:"小鬼", max:30, pat:[{d:8,t:"self"},{d:8,t:"self"},{d:13,t:"self"}] };
+const BOSS = { name:"迷宮の顎", max:160, pat:[{d:20,t:0},{d:20,t:1},{d:14,t:"all"}] };
+const STARTER = () => [...Array(5)].map(()=>mk(6,0)).concat([...Array(4)].map(()=>mk(0,5)));
+// ======================================================
+
+function mk(a,g,n){ return {a:a,g:g,n:n||0}; }
+function cname(c){ const base = c.a&&c.g ? "反撃" : c.a ? (c.n?"強打":"打") : (c.n?"鉄壁":"守"); return base+(c.n?"+".repeat(c.n):""); }
+function clabel(c){ return cname(c)+"<br>"+(c.a?"攻"+c.a+" ":"")+(c.g?"守"+c.g:""); }
+function merge(x,y){ return {a:Math.round((x.a+y.a)*(x.a+y.a>0?MERGE_RATE:1)), g:Math.round((x.g+y.g)*(x.g+y.g>0?MERGE_RATE:1)), n:Math.max(x.n,y.n)+1}; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const $ = id => document.getElementById(id);
+
+// ----- 計測 -----
+let M = {t0:0, first:null, taps:0, per:[0], merges:0, runs:0};
+function tap(){ const s=(performance.now()-M.t0)/1000; if(M.first==null) M.first=s; M.taps++; const i=Math.floor(s/10); while(M.per.length<=i) M.per.push(0); M.per[i]++; }
+function logLine(){ const sec=(performance.now()-M.t0)/1000;
+  $("log").textContent="計測｜最初の操作まで: "+(M.first==null?"まだ":M.first.toFixed(1)+"秒")+"｜操作 "+M.taps+" 回｜10秒ごと: "+M.per.join(" / ")+"｜合成 "+M.merges+" 回｜経過 "+sec.toFixed(0)+"秒｜遊んだ回数 "+M.runs; }
+
+// ----- ゲームの状態 -----
+let G, B;
+function newGame(){
+  G = {phase:"fork", chooser:0, route:[null,null], ptr:[0,0], runner:0, hp:[HP,HP], deck:[STARTER(),STARTER()], reward:null, sel:[], result:null, ans:[null,null,null], text:""};
+  B = null; M.t0=performance.now(); M.first=null; M.taps=0; M.per=[0]; M.merges=0; M.runs++; render();
+}
+
+// ----- 道の流れ -----
+function goNext(){
+  const p=G.runner, list=ROUTES[G.route[p]];
+  if(G.ptr[p]>=list.length){ if(p===0){ G.runner=1; return goNext(); } return startBattle(BOSS,[0,1],true); }
+  const node=list[G.ptr[p]];
+  if(node==="fight") return startBattle(SOLO,[p],false);
+  if(node==="chest"){ G.reward=[mk(8,0),mk(0,8),mk(5,5),mk(10,0),mk(0,10)].sort(()=>Math.random()-.5).slice(0,3); }
+  G.sel=[]; G.phase=node;
+}
+
+// ----- 戦い -----
+function startBattle(enemy,ps,isBoss){
+  B={enemy:{name:enemy.name,max:enemy.max,hp:enemy.max,pat:enemy.pat},ps:ps,isBoss:isBoss,turn:0,st:{},mode:null,sel:null,log:[]};
+  ps.forEach(p=>{ B.st[p]={draw:shuffle(G.deck[p].map(c=>({...c}))),disc:[],hand:[],energy:ENERGY,block:0,done:false}; });
+  G.phase="battle"; beginTurn();
+}
+function drawN(s,n){ for(let i=0;i<n;i++){ if(!s.draw.length){ s.draw=shuffle(s.disc); s.disc=[]; } if(!s.draw.length) break; s.hand.push(s.draw.pop()); } }
+function beginTurn(){ B.turn++; B.mode=null; B.sel=null; B.ps.forEach(p=>{ const s=B.st[p]; s.energy=ENERGY; s.block=0; s.done=false; drawN(s,HAND); }); }
+function intent(){ return B.enemy.pat[(B.turn-1)%B.enemy.pat.length]; }
+function intentText(){ const i=intent(); const who = i.t==="all"?"全員":(i.t==="self"?"あなた":PNAME[i.t]); return who+"に "+i.d; }
+function play(p,idx){ const s=B.st[p]; if(s.energy<1||s.done) return; const c=s.hand.splice(idx,1)[0]; s.energy--; B.enemy.hp-=c.a; s.block+=c.g; s.disc.push(c); checkWin(); }
+function pickMerge(p,idx){ const s=B.st[p]; if(s.energy<MERGE_COST||s.done) return;
+  if(!B.sel||B.sel.p!==p){ B.sel={p:p,idx:idx}; return; }
+  if(B.sel.idx===idx){ B.sel=null; return; }
+  const x=s.hand[B.sel.idx], y=s.hand[idx]; const n=merge(x,y);
+  s.hand=s.hand.filter((_,i)=>i!==B.sel.idx&&i!==idx); s.hand.push(n); s.energy-=MERGE_COST; M.merges++; B.sel=null; B.mode=null; }
+function endTurn(p){ B.st[p].done=true; if(B.ps.every(q=>B.st[q].done)) enemyAct(); }
+function enemyAct(){
+  const i=intent(); const targets = i.t==="all"?B.ps : i.t==="self"?[B.ps[0]] : [i.t];
+  targets.forEach(p=>{ const dmg=Math.max(0,i.d-B.st[p].block); G.hp[p]-=dmg; B.log.push(PNAME[p]+"が"+dmg+"ダメージ"); });
+  B.ps.forEach(p=>{ const s=B.st[p]; s.disc=s.disc.concat(s.hand); s.hand=[]; });
+  if(B.ps.some(p=>G.hp[p]<=0)){ return finish(false); }
+  beginTurn();
+}
+function checkWin(){ if(B.enemy.hp<=0){ B.enemy.hp=0; if(B.isBoss) return finish(true); const p=B.ps[0]; G.ptr[p]++; B=null; goNext(); } }
+function finish(win){ G.phase="end"; G.result=win; B=null; }
+
+// ----- 操作 -----
+function act(a,arg){
+  tap();
+  if(a==="route"){ G.route[G.chooser]=arg; G.chooser++; if(G.chooser>1){ G.runner=0; goNext(); } }
+  else if(a==="chest"){ G.deck[G.runner].push(G.reward[+arg]); G.ptr[G.runner]++; goNext(); }
+  else if(a==="heal"){ G.hp[G.runner]=Math.min(HP,G.hp[G.runner]+10); G.ptr[G.runner]++; goNext(); }
+  else if(a==="restmerge"){ G.phase="mergepick"; G.sel=[]; }
+  else if(a==="pickdeck"){ const i=+arg; const k=G.sel.indexOf(i); if(k>=0) G.sel.splice(k,1); else if(G.sel.length<2) G.sel.push(i); }
+  else if(a==="domerge"){ const d=G.deck[G.runner]; if(G.sel.length===2){ const n=merge(d[G.sel[0]],d[G.sel[1]]); G.deck[G.runner]=d.filter((_,i)=>!G.sel.includes(i)); G.deck[G.runner].push(n); M.merges++; G.ptr[G.runner]++; goNext(); } }
+  else if(a==="play"){ const [p,i]=arg.split(":").map(Number); if(B.mode===p) pickMerge(p,i); else play(p,i); }
+  else if(a==="mergemode"){ const p=+arg; B.mode=(B.mode===p)?null:p; B.sel=null; }
+  else if(a==="end"){ endTurn(+arg); }
+  else if(a==="ans"){ const [q,v]=arg.split(":"); G.ans[+q]=v==="1"; }
+  else if(a==="again"){ return newGame(); }
+  render();
+}
+
+// ----- 表示 -----
+function hpText(p){ return PNAME[p]+" HP "+G.hp[p]+"/"+HP; }
+function render(){
+  let h="";
+  if(G.phase==="fork"){
+    const p=G.chooser;
+    h+="<h2>分かれ道：<span style='color:"+(p?"#f96":"#5cd")+"'>"+PNAME[p]+"</span> はどちらへ？</h2><div class='muted'>2人は別々の道を進み、最後に合流してボス「迷宮の顎」と戦います。同じ道を選んでもかまいません。</div>";
+    ["A","B"].forEach(r=>{ h+="<div><button class='p"+p+"' data-act='route' data-arg='"+r+"'>"+ROUTE_TEXT[r]+"</button></div>"; });
+    if(p===1) h+="<div class='muted'>P1 は "+ROUTE_TEXT[G.route[0]]+" を選んだ</div>";
+  } else if(G.phase==="chest"){
+    const p=G.runner; h+="<h2>"+PNAME[p]+"：宝箱（1枚えらぶ）</h2><div class='muted'>"+hpText(p)+"</div>";
+    G.reward.forEach((c,i)=>{ h+="<button class='card p"+p+"' data-act='chest' data-arg='"+i+"'>"+clabel(c)+"</button>"; });
+  } else if(G.phase==="rest"){
+    const p=G.runner; h+="<h2>"+PNAME[p]+"：休憩所</h2><div class='muted'>"+hpText(p)+"</div>"+
+      "<button class='p"+p+"' data-act='heal'>体力を10回復する</button><button class='p"+p+"' data-act='restmerge'>カード2枚を合成する（ずっと残る）</button>";
+  } else if(G.phase==="mergepick"){
+    const p=G.runner, d=G.deck[p]; h+="<h2>"+PNAME[p]+"：合成する2枚をえらぶ</h2>";
+    d.forEach((c,i)=>{ h+="<button class='card p"+p+(G.sel.includes(i)?" sel":"")+"' data-act='pickdeck' data-arg='"+i+"'>"+clabel(c)+"</button>"; });
+    if(G.sel.length===2){ const n=merge(d[G.sel[0]],d[G.sel[1]]); h+="<div>→ できるカード："+clabel(n)+"</div>"; }
+    h+="<div><button data-act='domerge' "+(G.sel.length===2?"":"disabled")+">合成する</button></div>";
+  } else if(G.phase==="battle"){
+    const e=B.enemy;
+    h+="<div class='enemy'><b>"+e.name+"</b>　HP "+e.hp+"/"+e.max+"<div class='intent'>次の行動：<b>"+intentText()+"</b></div></div>";
+    if(!B.isBoss) h+="<div class='muted'>"+PNAME[B.ps[0]]+" は1人で戦う（もう1人は別の道にいる）</div>";
+    B.ps.forEach(p=>{ const s=B.st[p];
+      h+="<div class='panel p"+p+"'><b>"+hpText(p)+"</b>　守り "+s.block+"　エネルギー "+s.energy+"　山札 "+s.draw.length+"<br>";
+      s.hand.forEach((c,i)=>{ const sel=B.sel&&B.sel.p===p&&B.sel.idx===i; h+="<button class='card p"+p+(sel?" sel":"")+"' data-act='play' data-arg='"+p+":"+i+"' "+(s.done?"disabled":"")+">"+clabel(c)+"</button>"; });
+      h+="<div><button class='p"+p+"' data-act='mergemode' data-arg='"+p+"' "+(s.done||s.energy<MERGE_COST?"disabled":"")+">"+(B.mode===p?"合成中：2枚えらぶ":"合成（エネルギー"+MERGE_COST+"）")+"</button>"+
+        "<button class='p"+p+"' data-act='end' data-arg='"+p+"' "+(s.done?"disabled":"")+">"+(s.done?"終了済み":"ターン終了")+"</button></div></div>";
+    });
+    if(B.log.length) h+="<div class='muted'>前のターン："+B.log.slice(-3).join("／")+"</div>";
+  } else if(G.phase==="end"){
+    const sec=((performance.now()-M.t0)/1000).toFixed(0);
+    h+="<h2>"+(G.result?"ボスを倒した！":"全滅…")+"</h2><div>遊んだ時間 "+sec+"秒／操作 "+M.taps+" 回／合成 "+M.merges+" 回</div>"+
+      "<h2>3つの質問（正直に押す）</h2>";
+    ["30秒で、何をすればいいか分かった","終わったあと、もう1回やりたいと思った","次の自分の目標（もっと〜したい）を自分で思いついた"].forEach((q,i)=>{
+      h+="<div>"+q+"<br><button data-act='ans' data-arg='"+i+":1' "+(G.ans[i]===true?"style='background:#364'":"")+">はい</button><button data-act='ans' data-arg='"+i+":0' "+(G.ans[i]===false?"style='background:#644'":"")+">いいえ</button></div>"; });
+    const t=(v)=>v==null?"（未回答）":v?"はい":"いいえ";
+    h+="<h2>docs/playtest-sheet.md に貼る</h2><pre>日付：\n遊んだ版：Tools/prototype-split-merge\n遊んだ人：\n遊んだ時間：約"+sec+"秒（"+(G.result?"勝ち":"負け")+"／合成 "+M.merges+" 回）\n\n【3つの質問】\n1. 30秒で、何をすればいいか分かったか："+t(G.ans[0])+"\n2. もう1回やりたいと思ったか："+t(G.ans[1])+"\n3. 次の自分の目標を、自分で思いついたか："+t(G.ans[2])+"\n\n【観察】\n- 迷った所：\n- 別れて進んだのは面白かったか：\n- 合成は面白かったか：</pre>"+
+      "<button data-act='again'>もう1回</button>";
+  }
+  $("main").innerHTML=h; logLine();
+}
+document.addEventListener("click",e=>{ const t=e.target.closest("[data-act]"); if(!t||t.disabled) return; act(t.dataset.act,t.dataset.arg); });
+setInterval(()=>{ if(G) logLine(); },1000);
+newGame();
+</script>
+</body>
+</html>
