@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw 手描き風の混ぜ方見本</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw の手描き風を土台にした混ぜ方4案（暗めの色・図形の画面・ドット絵の画面など）を、同じ場面（迷宮の地図・小鬼・カード）で比べる見本ページ。見た目の方向を選ぶための仮の絵で、ゲームの完成品ではない。">
+<style>
+body{margin:0;background:#1b1a22;color:#eee;font-family:sans-serif;padding:12px;max-width:480px;margin:auto}
+h1{font-size:18px}h2{font-size:16px;margin:22px 0 4px}p{font-size:13px;color:#bbb;margin:4px 0 8px;line-height:1.5}
+svg{width:100%;height:auto;border-radius:10px;display:block}
+.tag{display:inline-block;background:#333;border-radius:10px;padding:1px 8px;font-size:12px;margin-right:4px}
+</style>
+</head>
+<body>
+<h1>手描き風の混ぜ方見本（同じ場面で比べる）</h1>
+<p>場面：迷宮の地図（霧の中を進む）／敵の小鬼／手札のカード3枚。仮の簡単な絵で、雰囲気を見るためのものです。</p>
+<div id="root"></div>
+<script>
+const S=[
+{n:"1. ドット絵（昔のゲーム風）",d:"四角い点で描く。小さくても見やすく、素材も作りやすい。文字もドット風。",bg:"#1d1830",fog:"#2c2548",floor:"#4a3f73",line:"#8a7fc0",pl:"#ffd54a",card:"#2e2850",cardL:"#8a7fc0",txt:"#f2ecff",font:"'Courier New',monospace",kind:"pixel"},
+{n:"2. 手描き風のイラスト",d:"線がゆれる、やわらかい絵。味があり、あたたかい。素材は描く手間が大きい。",bg:"#efe3c8",fog:"#d6c5a0",floor:"#f8efd9",line:"#5a4630",pl:"#d9534f",card:"#fbf3df",cardL:"#5a4630",txt:"#3b2d1d",font:"'Hiragino Maru Gothic ProN','Yu Gothic',sans-serif",kind:"hand"},
+{n:"3. なめらかなベクター風（シンプルな図形）",d:"丸と四角でシンプルに。軽くて、作り直しやすい。やさしい印象。",bg:"#e8f0f7",fog:"#c3d3e3",floor:"#ffffff",line:"#4a78a8",pl:"#ff8a3d",card:"#ffffff",cardL:"#4a78a8",txt:"#243b55",font:"sans-serif",kind:"vec"},
+{n:"4. 暗めの雰囲気重視",d:"闇の中に光が浮かぶ。迷宮の怖さとハラハラ感が出る。暗すぎると見えにくいので工夫が要る。",bg:"#07060a",fog:"#12101a",floor:"#241f30",line:"#5b4a78",pl:"#7fe3ff",card:"#14111c",cardL:"#a0345a",txt:"#d8cfe6",font:"serif",kind:"dark"}];
+const E=(s,x,y,sc)=>{ // 小鬼
+ const k=s.kind;let g=`<g transform="translate(${x},${y}) scale(${sc})">`;
+ if(k==="pixel"){const r=(a,b,w,h,c)=>`<rect x="${a}" y="${b}" width="${w}" height="${h}" fill="${c}"/>`;
+  g+=r(8,0,4,4,"#6ac259")+r(28,0,4,4,"#6ac259")+r(8,4,24,4,"#6ac259")+r(4,8,32,16,"#6ac259")+r(12,12,6,6,"#fff")+r(22,12,6,6,"#fff")+r(14,14,3,3,"#222")+r(24,14,3,3,"#222")+r(12,26,16,4,"#4a8f3d")+r(14,22,12,3,"#222")+r(0,30,8,8,"#6ac259")+r(32,30,8,8,"#6ac259");}
+ else if(k==="hand"){g+=`<path d="M6 8 L12 -4 L18 6 M34 6 L40 -4 L44 10" stroke="${s.line}" stroke-width="2.4" fill="#9bd28a" stroke-linecap="round"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="#9bd28a" stroke="${s.line}" stroke-width="2.4"/><circle cx="15" cy="20" r="5" fill="#fff" stroke="${s.line}" stroke-width="2"/><circle cx="31" cy="20" r="5" fill="#fff" stroke="${s.line}" stroke-width="2"/><circle cx="16" cy="21" r="2" fill="${s.line}"/><circle cx="30" cy="21" r="2" fill="${s.line}"/><path d="M13 32 Q23 38 33 31" stroke="${s.line}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;}
+ else if(k==="vec"){g+=`<circle cx="22" cy="22" r="20" fill="#7cc576"/><polygon points="6,10 10,-2 18,6" fill="#7cc576"/><polygon points="38,10 34,-2 26,6" fill="#7cc576"/><circle cx="14" cy="20" r="5" fill="#fff"/><circle cx="30" cy="20" r="5" fill="#fff"/><circle cx="14" cy="20" r="2.4" fill="#243b55"/><circle cx="30" cy="20" r="2.4" fill="#243b55"/><rect x="12" y="30" width="20" height="4" rx="2" fill="#243b55"/>`;}
+ else {g+=`<defs><radialGradient id="gl"><stop offset="0" stop-color="#a0345a" stop-opacity=".5"/><stop offset="1" stop-color="#a0345a" stop-opacity="0"/></radialGradient></defs><circle cx="22" cy="22" r="40" fill="url(#gl)"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="#0d0b12" stroke="#3a2f4d" stroke-width="1.5"/><polygon points="6,8 10,-4 17,5" fill="#0d0b12"/><polygon points="38,8 34,-4 27,5" fill="#0d0b12"/><ellipse cx="14" cy="20" rx="4" ry="2.4" fill="#ff4d6d"/><ellipse cx="31" cy="20" rx="4" ry="2.4" fill="#ff4d6d"/><path d="M12 31 L16 34 L20 30 L24 34 L28 30 L32 33" stroke="#d8cfe6" stroke-width="1.2" fill="none"/>`;}
+ return g+"</g>";};
+const M=(s,x,y,t)=>{ // 地図 5x5
+ const fogs=new Set(["3,0","4,0","3,1","4,1","4,2","2,0","1,0","0,0"]);let g="";
+ for(let j=0;j<5;j++)for(let i=0;i<5;i++){const f=fogs.has(i+","+j);const X=x+i*t,Y=y+j*t,p=2;
+  let sh;
+  if(s.kind==="pixel")sh=`<rect x="${X}" y="${Y}" width="${t-p}" height="${t-p}" fill="${f?s.fog:s.floor}"/>`;
+  else if(s.kind==="hand")sh=`<path d="M${X} ${Y+1} L${X+t-p} ${Y} L${X+t-p+1} ${Y+t-p} L${X+1} ${Y+t-p+1}Z" fill="${f?s.fog:s.floor}" stroke="${s.line}" stroke-width="1.6"/>`;
+  else if(s.kind==="vec")sh=`<rect x="${X}" y="${Y}" width="${t-p}" height="${t-p}" rx="7" fill="${f?s.fog:s.floor}"/>`;
+  else sh=`<rect x="${X}" y="${Y}" width="${t-p}" height="${t-p}" rx="2" fill="${f?s.fog:s.floor}" opacity="${f?1:.9}"/>`;
+  g+=sh;
+  if(f)g+=`<text x="${X+(t-p)/2}" y="${Y+(t-p)/2+5}" text-anchor="middle" font-size="13" fill="${s.line}" font-family="${s.font}" opacity=".7">？</text>`;}
+ // 自分
+ const px=x+0*t+(t-2)/2,py=y+4*t+(t-2)/2;
+ g+= s.kind==="pixel"?`<rect x="${px-5}" y="${py-5}" width="10" height="10" fill="${s.pl}"/>`:`<circle cx="${px}" cy="${py}" r="6" fill="${s.pl}" ${s.kind==="dark"?'style="filter:drop-shadow(0 0 5px #7fe3ff)"':s.kind==="hand"?`stroke="${s.line}" stroke-width="1.6"`:''}/>`;
+ // 仲間
+ const qx=x+2*t+(t-2)/2,qy=y+3*t+(t-2)/2;
+ g+= s.kind==="pixel"?`<rect x="${qx-5}" y="${qy-5}" width="10" height="10" fill="#6aa7ff"/>`:`<circle cx="${qx}" cy="${qy}" r="6" fill="#6aa7ff" ${s.kind==="dark"?'style="filter:drop-shadow(0 0 5px #6aa7ff)"':s.kind==="hand"?`stroke="${s.line}" stroke-width="1.6"`:''}/>`;
+ return g;};
+const C=(s,x,y,name,a,gd,col)=>{const w=88,h=104;let g="";
+ const r=s.kind==="pixel"?0:s.kind==="dark"?3:10;
+ const st=s.kind==="hand"?`stroke="${s.cardL}" stroke-width="2.4"`:s.kind==="dark"?`stroke="${s.cardL}" stroke-width="1.5" style="filter:drop-shadow(0 0 6px ${s.cardL})"`:s.kind==="pixel"?`stroke="${s.cardL}" stroke-width="4"`:`stroke="${s.cardL}" stroke-width="2"`;
+ g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${s.card}" ${st}/>`;
+ g+=`<text x="${x+w/2}" y="${y+20}" text-anchor="middle" font-size="14" font-weight="bold" fill="${s.txt}" font-family="${s.font}">${name}</text>`;
+ g+=`<circle cx="${x+w/2}" cy="${y+54}" r="18" fill="${col}" ${s.kind==="hand"?`stroke="${s.cardL}" stroke-width="2"`:''} ${s.kind==="pixel"?'style="display:none"':''}/>`;
+ if(s.kind==="pixel")g+=`<rect x="${x+w/2-16}" y="${y+38}" width="32" height="32" fill="${col}"/>`;
+ g+=`<text x="${x+w/2}" y="${y+60}" text-anchor="middle" font-size="18" fill="#fff" font-family="${s.font}" font-weight="bold">${a?"攻":"守"}</text>`;
+ g+=`<text x="${x+w/2}" y="${y+94}" text-anchor="middle" font-size="15" fill="${s.txt}" font-family="${s.font}">${a||gd}</text>`;return g;};
+const H=S[1],V=S[2],P=S[0];
+const Hd={...H,bg:"#16110d",fog:"#2b2118",floor:"#4a3a2a",line:"#d8b98a",pl:"#ff9d4d",card:"#2a2018",cardL:"#d8b98a",txt:"#f1e3c8"};
+const Vd={...V,bg:"#16110d",fog:"#2b2f3a",floor:"#3a4150",line:"#8fb0d8",pl:"#ff9d4d",card:"#262b36",cardL:"#8fb0d8",txt:"#e8eef8"};
+const MIX=[
+{n:"案1. 手描き風 × 暗めの色",d:"線も形も手描きのまま、色だけ夜の迷宮に。ろうそくの明かりのような暖かい暗さ。",e:Hd,u:Hd},
+{n:"案2. 手描きの敵と背景 × きれいな図形の地図とカード",d:"敵や背景は手描きの味、操作する部分（地図・カード・文字）は丸と四角で読みやすく。",e:H,u:V},
+{n:"案3. 手描きの敵 × ドット絵の地図と文字",d:"敵は手描き、地図・カード・文字は昔のゲーム風のドット。道具らしい見た目。",e:H,u:P},
+{n:"案4. 暗めの手描きの敵 × 暗めの図形の画面",d:"敵と背景は暗い手描き、操作の部分は暗い色のきれいな図形。いちばん読みやすさを保ちながら雰囲気も出す。",e:Hd,u:Vd}];
+let html="";
+for(const m of MIX){
+ const s=m.u,e=m.e;
+ let g=`<rect width="360" height="400" fill="${e.bg}"/>`;
+ g+=`<text x="12" y="22" font-size="13" fill="${e.txt}" font-family="${s.font}">1階　P1 ★　体力 40/40</text>`;
+ g+=M(s,14,34,40);
+ g+=E(e,212,62,2.8)+`<text x="262" y="212" font-size="13" text-anchor="middle" fill="${e.txt}" font-family="${s.font}">小鬼　体力 26</text><text x="262" y="230" font-size="12" text-anchor="middle" fill="${e.txt}" font-family="${s.font}" opacity=".8">次：7ダメージ</text>`;
+ g+=C(s,16,260,"打",6,0,"#d9534f")+C(s,136,260,"守",0,5,"#4a8fd9")+C(s,256,260,"強打+",15,0,"#e08a1e");
+ g+=`<text x="180" y="388" text-anchor="middle" font-size="11" fill="${e.txt}" opacity=".7" font-family="${s.font}">手札　エネルギー 3</text>`;
+ html+=`<h2>${m.n}</h2><p>${m.d}</p><svg viewBox="0 0 360 400" ${s.kind==="pixel"?'shape-rendering="crispEdges"':''}>${g}</svg>`;
+}
+document.getElementById("root").innerHTML=html;
+</script>
+</body>
+</html>

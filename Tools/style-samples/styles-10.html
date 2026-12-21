@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw 絵のタッチ見本10種</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw の絵のタッチを10種類（水彩絵本・切り絵・ステンドグラス・墨絵・ネオン・設計図・ゲームボーイ風・黒板・ポップ漫画・クレヨン）で、同じ場面（迷宮の地図・小鬼・カード）に当てはめて比べる見本ページ。仮の簡単な絵。">
+<style>
+body{margin:0;background:#1b1a22;color:#eee;font-family:sans-serif;padding:12px;max-width:480px;margin:auto}
+h1{font-size:18px}h2{font-size:16px;margin:22px 0 2px}p{font-size:13px;color:#bbb;margin:4px 0 8px;line-height:1.5}
+svg{width:100%;height:auto;border-radius:10px;display:block}
+</style>
+</head>
+<body>
+<h1>絵のタッチ見本 10種（同じ場面で比べる）</h1>
+<p>場面：迷宮の地図（霧の中を進む）／敵の小鬼／手札のカード3枚。仮の簡単な絵で、雰囲気を見るためのものです。</p>
+<div id="root"></div>
+<script>
+const SERIF="'Hiragino Mincho ProN','Yu Mincho',serif",SANS="'Hiragino Maru Gothic ProN','Yu Gothic',sans-serif",MONO="'Courier New',monospace";
+const T=[
+{n:"A. 水彩の絵本",d:"にじむ水彩。やさしく、物語の本のような雰囲気。",bg:"#fbf4e4",fog:"#e1d4ef",floor:"#fff9ec",ln:"#8b7aa8",lw:1.2,rad:10,f:"water",pl:"#e8736c",en:"#a8d5a2",enLn:"#6b8a68",card:"#fffaf0",txt:"#5a4a6a",font:SANS,ic:["#e8736c","#6fa8dc","#f0b45c"]},
+{n:"B. 切り絵（ペーパークラフト）",d:"紙を切って重ねた形。影がつき、立体的でかわいい。",bg:"#3b6ea5",fog:"#2c527d",floor:"#f4ecd8",ln:"none",lw:0,rad:4,f:"paper",pl:"#e8573b",en:"#6bbf59",enLn:"none",card:"#f9e07f",txt:"#2b3a55",font:SANS,ic:["#e8573b","#3b8fd0","#f08a2c"]},
+{n:"C. ステンドグラス",d:"太い黒線と宝石の色。教会の窓のよう。迷宮に神秘感。",bg:"#0d0d1a",fog:"#1c1c38",floor:["#2f6fb3","#b33a5a","#2f9a6a","#c9a227"],ln:"#07070c",lw:3.5,rad:2,f:"glow1",pl:"#ffe76a",en:"#2f9a6a",enLn:"#07070c",card:"#26264a",cardLn:"#c9a227",txt:"#f3ecd0",font:SERIF,ic:["#b33a5a","#2f6fb3","#c9a227"]},
+{n:"D. 墨絵・和風",d:"墨の線と余白、赤い印。静かで、ちょっと不気味。",bg:"#f2ece0",fog:"#cfc7b5",floor:"#faf6ec",ln:"#222",lw:1.8,rad:0,f:"ink",pl:"#c0392b",en:"#e6e0d0",enLn:"#111",card:"#faf6ec",txt:"#222",font:SERIF,ic:["#c0392b","#3a4a5a","#8a6a2a"],eye:"#c0392b"},
+{n:"E. ネオン・サイバー",d:"光る線。近未来の迷宮。派手で目立つ。",bg:"#0a0014",fog:"#17002b",floor:"none",ln:"#00e5ff",lw:1.6,rad:3,f:"neon",pl:"#ff2bd6",en:"none",enLn:"#39ff14",card:"none",cardLn:"#ff2bd6",txt:"#e8d8ff",font:MONO,ic:["#ff2bd6","#00e5ff","#39ff14"],eye:"#ff2bd6"},
+{n:"F. 設計図（ブループリント）",d:"青い紙に白い線。仕掛けの図面を読む感じ。",bg:"#0b3d91",fog:"#0a3180",floor:"none",ln:"#cfe6ff",lw:1.2,rad:0,f:"none",pl:"#ffe066",en:"none",enLn:"#fff",card:"none",cardLn:"#cfe6ff",txt:"#e8f3ff",font:MONO,ic:["#ffb3b3","#a8d4ff","#ffe066"],grid:1},
+{n:"G. ゲームボーイ風（4色）",d:"緑の4階調だけ。ものすごく昔っぽい。素材は最も作りやすい。",bg:"#9bbc0f",fog:"#306230",floor:"#8bac0f",ln:"#0f380f",lw:3,rad:0,f:"none",pl:"#0f380f",en:"#306230",enLn:"#0f380f",card:"#8bac0f",txt:"#0f380f",font:MONO,ic:["#0f380f","#306230","#0f380f"],pix:1,mono:1},
+{n:"H. 黒板とチョーク",d:"緑の黒板に白い線。先生が描いたような手作り感。",bg:"#2d4a3e",fog:"#233c32",floor:"none",ln:"#f0f0e0",lw:1.8,rad:3,f:"chalk",pl:"#ffd966",en:"none",enLn:"#f0f0e0",card:"none",cardLn:"#f0f0e0",txt:"#f0f0e0",font:SANS,ic:["#ffb3b3","#a8d4ff","#ffd966"],dash:1},
+{n:"I. ポップな漫画",d:"太い黒線と原色。元気で、見ただけでわかる。",bg:"#ffe14d",fog:"#ffb84d",floor:"#ffffff",ln:"#111",lw:3.5,rad:8,f:"hard",pl:"#ff3b6b",en:"#5ad15a",enLn:"#111",card:"#ffffff",txt:"#111",font:SANS,ic:["#ff3b6b","#2f8fff","#ff9f1a"],bold:1},
+{n:"J. クレヨンの落書き",d:"子どもが描いたような太いクレヨン。親しみやすく、かわいい。",bg:"#fff7e6",fog:"#f6d6a8",floor:"#ffffff",ln:"#8a5a3a",lw:3,rad:6,f:"crayon",pl:"#e0533a",en:"#7ac36a",enLn:"#3a6a30",card:"#fffdf5",txt:"#4a3a2a",font:SANS,ic:["#e0533a","#3a8fd0","#f0a030"]}];
+const FILT=`
+<filter id="water" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5"/><feGaussianBlur stdDeviation=".7"/></filter>
+<filter id="paper" x="-5%" y="-5%" width="115%" height="115%"><feDropShadow dx="2" dy="3" stdDeviation="1.5" flood-color="#000" flood-opacity=".45"/></filter>
+<filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence baseFrequency=".05" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+<filter id="neon" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="glow1" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="chalk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence baseFrequency=".9" numOctaves="2" seed="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/></filter>
+<filter id="crayon" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence baseFrequency=".06" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6"/></filter>
+<filter id="hard" x="-5%" y="-5%" width="115%" height="115%"><feDropShadow dx="3" dy="3" stdDeviation="0" flood-color="#111"/></filter>`;
+function enemy(p,x,y,sc){
+ if(p.pix){const c=(a,b,w,h,f)=>`<rect x="${a}" y="${b}" width="${w}" height="${h}" fill="${f}"/>`;const d="#0f380f",m="#306230",l="#8bac0f";
+  return `<g transform="translate(${x+10},${y}) scale(${sc*0.9})">`+c(8,0,4,4,m)+c(28,0,4,4,m)+c(8,4,24,4,m)+c(4,8,32,16,m)+c(12,12,6,6,l)+c(22,12,6,6,l)+c(14,14,3,3,d)+c(24,14,3,3,d)+c(12,26,16,4,d)+c(0,30,8,8,m)+c(32,30,8,8,m)+"</g>";}
+ const eyeW=p.f==="neon"||p.f==="none"&&p.en==="none"||p.f==="chalk"?"none":"#fff";
+ let g=`<g transform="translate(${x},${y}) scale(${sc})">`;
+ const fill=p.en,st=p.enLn==="none"?"":`stroke="${p.enLn}" stroke-width="${Math.max(1.2,p.lw*0.7)}" stroke-linejoin="round"`;
+ g+=`<path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="${fill}" ${st}/>`;
+ g+=`<path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="${fill}" ${st}/>`;
+ if(p.n.startsWith("C."))g+=`<path d="M22 3 L22 41 M4 22 L44 24" stroke="#07070c" stroke-width="2.5"/>`;
+ const es=p.enLn==="none"?"#222":p.enLn, eyeStroke=`stroke="${es}" stroke-width="${Math.max(1.4,p.lw*0.55)}"`;
+ g+=`<circle cx="15" cy="20" r="5.2" fill="${eyeW}" ${eyeStroke}/><circle cx="31" cy="20" r="5.2" fill="${eyeW}" ${eyeStroke}/>`;
+ const pc=p.eye||(eyeW==="none"?es:"#222");
+ g+=`<circle cx="16" cy="21" r="2.2" fill="${pc}"/><circle cx="30" cy="21" r="2.2" fill="${pc}"/>`;
+ g+=`<path d="M13 32 Q23 38 33 31" fill="none" ${eyeStroke} stroke-linecap="round"/>`;
+ return g+"</g>";}
+function tileFill(p,i,j,fog){return fog?p.fog:Array.isArray(p.floor)?p.floor[(i*2+j)%p.floor.length]:p.floor;}
+function map(p,x,y,t){const F=new Set(["3,0","4,0","3,1","4,1","4,2","2,0","1,0","0,0"]);let g="";
+ for(let j=0;j<5;j++)for(let i=0;i<5;i++){const f=F.has(i+","+j),X=x+i*t,Y=y+j*t,w=t-3;
+  const fl=tileFill(p,i,j,f);
+  g+=`<rect x="${X}" y="${Y}" width="${w}" height="${w}" rx="${p.rad}" fill="${fl}" ${p.ln==="none"?"":`stroke="${f&&p.floor==="none"?p.ln+'55':p.ln}" stroke-width="${p.lw}" ${p.dash?'stroke-dasharray="5 4"':''}`} ${f&&p.floor==="none"?'opacity=".5"':''}/>`;
+  if(f)g+=`<text x="${X+w/2}" y="${Y+w/2+5}" text-anchor="middle" font-size="13" fill="${p.txt}" opacity=".6" font-family="${p.font}">？</text>`;}
+ const me=(i,j,c)=>{const cx=x+i*t+(t-3)/2,cy=y+j*t+(t-3)/2;return p.pix?`<rect x="${cx-5}" y="${cy-5}" width="10" height="10" fill="${c}"/>`:`<circle cx="${cx}" cy="${cy}" r="6.5" fill="${c}" ${p.ln==="none"?"":`stroke="${p.ln==="none"?"":p.f==="neon"?"#fff":p.ln}" stroke-width="${Math.max(1,p.lw*0.5)}"`}/>`};
+ return g+me(0,4,p.pl)+me(2,3,p.mono?"#306230":"#6aa7ff");}
+function card(p,x,y,name,a,gd,k){const w=88,h=104,cl=p.cardLn||p.ln;let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${p.rad+2}" fill="${p.card}" ${cl==="none"?"":`stroke="${cl}" stroke-width="${Math.max(1.4,p.lw)}"`}/>`;
+ g+=`<circle cx="${x+w/2}" cy="${y+54}" r="19" fill="${p.ic[k]}" ${p.pix?'':''} ${p.f==="neon"||p.f==="none"&&p.card==="none"?`fill-opacity=".25" stroke="${p.ic[k]}" stroke-width="2"`:cl==="none"?"":`stroke="${cl}" stroke-width="${Math.max(1,p.lw*0.5)}"`}/>`;
+ const tc=p.mono?"#8bac0f":(p.card==="none"?p.txt:"#fff");
+ g+=`<text x="${x+w/2}" y="${y+61}" text-anchor="middle" font-size="19" font-weight="bold" fill="${p.card==="none"?p.ic[k]:tc}" font-family="${p.font}">${a?"攻":"守"}</text>`;
+ g+=`<text x="${x+w/2}" y="${y+21}" text-anchor="middle" font-size="14" font-weight="bold" fill="${p.txt}" font-family="${p.font}">${name}</text>`;
+ g+=`<text x="${x+w/2}" y="${y+94}" text-anchor="middle" font-size="15" font-weight="bold" fill="${p.txt}" font-family="${p.font}">${a||gd}</text>`;return g;}
+let html="";
+T.forEach((p,idx)=>{
+ let g=`<defs>${FILT}${p.grid?'<pattern id="gr" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#fff" stroke-opacity=".12"/></pattern>':''}</defs><rect width="360" height="400" fill="${p.bg}"/>${p.grid?'<rect width="360" height="400" fill="url(#gr)"/>':''}`;
+ const fid=p.f==="none"?"":`filter="url(#${p.f})"`;
+ g+=`<g ${fid}>${map(p,14,34,40)}${enemy(p,212,62,2.8)}${card(p,16,260,"打",6,0,0)}${card(p,136,260,"守",0,5,1)}${card(p,256,260,"強打+",15,0,2)}</g>`;
+ g+=`<text x="12" y="22" font-size="13" fill="${p.txt}" font-family="${p.font}">1階　P1 ★　体力 40/40</text>`;
+ g+=`<text x="262" y="212" font-size="13" text-anchor="middle" fill="${p.txt}" font-family="${p.font}">小鬼　体力 26</text><text x="262" y="230" font-size="12" text-anchor="middle" fill="${p.txt}" opacity=".8" font-family="${p.font}">次：7ダメージ</text>`;
+ g+=`<text x="180" y="388" text-anchor="middle" font-size="11" fill="${p.txt}" opacity=".7" font-family="${p.font}">手札　エネルギー 3</text>`;
+ html+=`<h2>${p.n}</h2><p>${p.d}</p><svg viewBox="0 0 360 400" ${p.pix?'shape-rendering="crispEdges"':''}>${g}</svg>`;
+});
+document.getElementById("root").innerHTML=html;
+</script>
+</body>
+</html>
