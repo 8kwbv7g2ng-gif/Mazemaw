@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw 練習戦（チュートリアル）モック</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw の最初の練習戦（チュートリアル）の動くモック。カードを出す、敵の次の行動と守り、カードの合成を、ひとことの説明つきで順に体験する。暗い迷宮の配色の手描き風の画面。">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14111a;color:#efe6d0;font-family:'Zen Maru Gothic',sans-serif;padding:10px;max-width:520px;margin:auto}
+.top{display:flex;gap:6px}.pl{flex:1;background:#2f2838;border:1.5px solid #e8dcc0;border-radius:6px;padding:4px 6px;font-size:11px;line-height:1.35}.pl.me{border-color:#ffb85c;background:#3a3020}
+.pl b{font-family:'Yusei Magic'}
+.stage{background:#1e1a24;border:1.5px solid #e8dcc0;border-radius:8px;margin:8px 0;padding:10px;text-align:center;min-height:210px;position:relative}
+.enemy{width:128px;height:96px;margin:2px auto 4px}.name{font-family:'Yusei Magic';font-size:17px}
+.bar{height:8px;background:#14111a;border:1px solid #e8dcc0;border-radius:4px;overflow:hidden;width:160px;margin:4px auto}.bar i{display:block;height:100%;background:#c0605a;transition:width .3s}
+.intent{display:inline-block;background:#3a2a2a;border:1.5px solid #c0605a;border-radius:6px;padding:4px 10px;margin-top:4px;font-size:14px}
+.intent b{font-family:'Yusei Magic';font-size:18px;color:#ffb85c}
+.hint{background:#4a3a20;border:2px solid #ffb85c;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px;line-height:1.55;min-height:48px}
+.hint b{font-family:'Yusei Magic';color:#ffb85c}
+.hand{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.card{width:70px;background:#2a2431;border:2px solid #e8dcc0;border-radius:8px;padding:6px 2px;text-align:center;cursor:pointer;font-family:inherit;color:inherit;transition:transform .15s}
+.card b{display:block;font-family:'Yusei Magic';font-size:15px}.card i{display:block;margin:4px auto;width:30px;height:30px;border-radius:50%;line-height:30px;font-style:normal;font-family:'Yusei Magic';font-size:15px;color:#fff}
+.card span{font-family:'Yusei Magic';font-size:16px}
+.card.hl{border-color:#ffb85c;box-shadow:0 0 10px 2px #ffb85c;animation:p 1s infinite alternate}@keyframes p{to{transform:translateY(-5px)}}
+.card.sel{outline:3px solid #7fe3ff}.card.dim{opacity:.4;pointer-events:none}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px}
+button.act{font-family:'Yusei Magic';font-size:15px;background:#3a3244;color:#efe6d0;border:2px solid #e8dcc0;border-radius:6px;padding:8px 12px}
+button.act.hl{border-color:#ffb85c;box-shadow:0 0 10px 2px #ffb85c;animation:p 1s infinite alternate}button.act.end{background:#4a3a20;border-color:#ffb85c}button.act.dim{opacity:.4;pointer-events:none}
+.fx{position:absolute;left:0;right:0;top:50%;font-family:'Yusei Magic';font-size:26px;color:#ffb85c;pointer-events:none;opacity:0;text-shadow:0 0 6px #000}.fx.on{animation:f 1.2s}@keyframes f{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-30px)}}
+label{font-size:12px;color:#b9b0a0}
+</style>
+</head>
+<body>
+<div class="top">
+ <div class="pl me"><b>★自分</b><br>体力 <span id="hp">40</span>/40</div>
+ <div class="pl"><b>P2</b><br>体力 40<br>（練習中）</div>
+ <div class="pl"><b>P3</b><br>体力 40<br>（練習中）</div>
+</div>
+<div class="stage">
+ <svg class="enemy" viewBox="-4 -8 56 56"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="#5f8a70" stroke="#e8dcc0" stroke-width="1.6"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="#5f8a70" stroke="#e8dcc0" stroke-width="1.6"/><circle cx="15" cy="20" r="5.2" fill="#fff" stroke="#e8dcc0"/><circle cx="31" cy="20" r="5.2" fill="#fff" stroke="#e8dcc0"/><circle cx="16" cy="21" r="2.2" fill="#222"/><circle cx="30" cy="21" r="2.2" fill="#222"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="#e8dcc0" stroke-width="1.6" stroke-linecap="round"/></svg>
+ <div class="name">小鬼（練習）　体力 <span id="ehp">30</span>/30</div>
+ <div class="bar"><i id="ebar" style="width:100%"></i></div>
+ <div class="intent">次の行動：<b id="idmg">5</b> ダメージ　<span id="icalc"></span></div>
+ <div class="fx" id="fx"></div>
+</div>
+<div class="hint" id="hint"></div>
+<div class="row"><span>エネルギー <b id="en" style="font-family:'Yusei Magic';font-size:17px;color:#ffb85c"></b>　守り <b id="blk" style="font-family:'Yusei Magic'">0</b></span><label><input type="checkbox" id="off"> 説明をオフ（経験者）</label></div>
+<div class="hand" id="hand"></div>
+<div class="row"><button class="act" id="merge">合成（エネルギー1）</button><button class="act end" id="endt">ターン終了</button></div>
+<div class="row" style="margin-top:10px"><span style="font-size:11px;color:#8a8090">これは練習戦のモックです。数値は仮です。</span><button class="act" id="reset" style="font-size:12px;padding:4px 8px">もう一度</button></div>
+<script>
+const $=id=>document.getElementById(id);
+let S;
+const mk=(a,g)=>({a,g});
+function init(){S={hp:40,ehp:30,emax:30,en:5,blk:0,step:0,turn:1,sel:null,over:false,
+ hand:[mk(6,0),mk(6,0),mk(6,0),mk(0,5),mk(0,5)],log:""};render();}
+const R=1.25,rh=x=>Math.floor(x+.5);
+const guided=()=>!$("off").checked&&S.step<4&&S.turn===1;
+function hintText(){
+ if(S.over)return S.ehp<=0?"<b>勝ち！</b>　練習は終わり。本番では、仲間と別れて迷宮を進み、カードを集めて合成します。":"<b>負けても大丈夫。</b>練習なので、「もう一度」でやり直せます。";
+ if(!guided())return S.turn>1||S.step>=4?"自由に遊んでみよう。敵の体力を0にすれば勝ち。":"説明オフ：自由に遊べます。";
+ return ["<b>① カードを出そう</b><br>光っている「打」を押すと、敵にダメージ。1枚出すと、エネルギーが1減る。",
+ "<b>② 敵の次の行動を見よう</b><br>敵は次に <b>5ダメージ</b> をくる。「守」を出すと、その分を防げる。光っている「守」を押そう。",
+ "<b>③ 合成してみよう</b><br>同じ種類の2枚を重ねると強くなる。光っている「打」を2枚えらんで、「合成」を押そう。（6＋6が、15になる）",
+ "<b>④ 合成したカードを出そう</b><br>強くなった「打」を出して、そのあと「ターン終了」を押そう。守りが敵の攻撃を防ぐ。"][S.step];}
+function fx(t){const e=$("fx");e.textContent=t;e.classList.remove("on");void e.offsetWidth;e.classList.add("on");}
+function render(){
+ $("hp").textContent=S.hp;$("ehp").textContent=Math.max(0,S.ehp);$("ebar").style.width=Math.max(0,S.ehp)/S.emax*100+"%";
+ $("en").textContent="●".repeat(Math.max(0,S.en))+"○".repeat(Math.max(0,5-S.en));$("blk").textContent=S.blk;
+ $("idmg").textContent=5;$("icalc").textContent=S.blk>0?"→ 守り"+S.blk+"で、受けるのは "+Math.max(0,5-S.blk):"";
+ $("hint").innerHTML=hintText();
+ const g=guided();
+ $("hand").innerHTML="";
+ S.hand.forEach((c,i)=>{const b=document.createElement("button");const atk=c.a>0&&c.g===0;
+  let cls="card";
+  if(g){ if(S.step===0&&atk)cls+=" hl"; else if(S.step===1&&c.g>0)cls+=" hl"; else if(S.step===2&&atk)cls+=" hl"; else if(S.step===3&&c.a>=12)cls+=" hl"; else if(S.step!==2||!atk)cls+=" dim";}
+  if(S.sel&&S.sel.includes(i))cls+=" sel";
+  b.className=cls;b.innerHTML=`<b>${c.n?"強打+":atk?"打":"守"}</b><i style="background:${atk?"#c0605a":"#5a88b8"}">${atk?"攻":"守"}</i><span>${c.a||c.g}</span>`;
+  b.onclick=()=>click(i);$("hand").appendChild(b);});
+ const m=$("merge");m.className="act"+(g&&S.step===2?" hl":g?" dim":"");
+ $("endt").className="act end"+(g&&S.step<3?" dim":g&&S.step===3?" hl":"");
+}
+function click(i){
+ if(S.over)return;const c=S.hand[i];const atk=c.a>0&&c.g===0;
+ if(S.step===2&&guided()&&atk){S.sel=S.sel||[];const k=S.sel.indexOf(i);if(k>=0)S.sel.splice(k,1);else if(S.sel.length<2)S.sel.push(i);render();return;}
+ if(S.en<1)return;
+ play(i);}
+function play(i){const c=S.hand.splice(i,1)[0];S.en--;S.ehp-=c.a;S.blk+=c.g;S.sel=null;
+ fx(c.a?"-"+c.a:"守り +"+c.g);
+ if(guided()){if(S.step===0&&c.a>0)S.step=1;else if(S.step===1&&c.g>0)S.step=2;}
+ if(S.ehp<=0){S.over=true;}render();}
+$("merge").onclick=()=>{
+ if(S.over||S.en<1)return;
+ let s=S.sel;if(!s||s.length<2){ if(!guided()){const idx=S.hand.map((c,i)=>i).filter(i=>S.hand[i].a>0&&!S.hand[i].g);s=idx.slice(0,2);} }
+ if(!s||s.length<2){$("hint").innerHTML="<b>合成</b>：同じ種類のカードを2枚えらんでから、「合成」を押します。";return;}
+ const [x,y]=[S.hand[s[0]],S.hand[s[1]]];const n={a:rh((x.a+y.a)*R),g:0,n:1};
+ S.hand=S.hand.filter((_,i)=>!s.includes(i));S.hand.push(n);S.en--;S.sel=null;fx(x.a+" + "+y.a+" → "+n.a);
+ if(guided()&&S.step===2)S.step=3;render();};
+$("endt").onclick=()=>{
+ if(S.over)return;const d=Math.max(0,5-S.blk);S.hp-=d;fx(d===0?"守りで 0 に！":"-"+d+" くらった");
+ if(S.hp<=0){S.over=true;render();return;}
+ S.turn++;S.blk=0;S.en=5;S.step=4;S.hand=[mk(6,0),mk(6,0),mk(0,5),mk(6,0),mk(0,5)];S.sel=null;render();};
+$("reset").onclick=init;$("off").onchange=render;init();
+</script>
+</body>
+</html>
