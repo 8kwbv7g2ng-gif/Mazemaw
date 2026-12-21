@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw 文字の見た目 見本</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw の画面に使う文字（フォント）6種を、カード名・敵の情報・説明文・数字で比べる見本ページ。夜の迷宮の暗い配色の上に、小さい文字と大きい文字で表示する。">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Yomogi&family=Klee+One:wght@400;600&family=Zen+Kurenaido&family=Zen+Maru+Gothic:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1e1a24;color:#efe6d0;font-family:sans-serif;padding:12px;max-width:480px;margin:auto}
+h1{font-size:18px}h2{font-size:15px;margin:0 0 2px;font-family:sans-serif}p.d{font-size:12px;color:#b9b0a0;margin:2px 0 8px;line-height:1.5;font-family:sans-serif}
+.box{background:#2f2838;border:2px solid #e8dcc0;border-radius:6px;padding:12px;margin:18px 0 0}
+.card{display:inline-block;width:78px;border:2px solid #e8dcc0;border-radius:8px;padding:6px 4px;text-align:center;margin:0 4px 6px 0;background:#2a2431;vertical-align:top}
+.card b{display:block;font-size:15px}.card i{display:block;font-style:normal;font-size:20px;margin:4px 0}.card span{font-size:15px}
+.sm{font-size:12px;line-height:1.7}.md{font-size:15px;line-height:1.7}.lg{font-size:24px;margin:6px 0}
+.hp{color:#ffb85c}
+</style>
+</head>
+<body>
+<h1>文字の見た目 見本（6種）</h1>
+<p class="d">夜の迷宮の色の上に、同じ文章を6種類の文字で並べています。見るところは、「小さい文字（12）が読めるか」と「雰囲気」です。</p>
+<div id="root"></div>
+<script>
+const F=[
+["① 読みやすい丸ゴシック","Zen Maru Gothic","まるくてやさしい。小さくてもいちばん読みやすい。手書きらしさは弱い。"],
+["② マジックペンの手書き","Yusei Magic","マジックで書いたような太い手書き。元気で、ペン画の絵とよく合う。長い文は少し疲れる。"],
+["③ やわらかい手書き","Yomogi","ゆるい手書き。かわいく、親しみやすい。迷宮の怖さは弱め。"],
+["④ 教科書風の手書き","Klee One","きれいなペン字。手書きの味があり、読みやすさも高い。"],
+["⑤ 筆ペン風","Zen Kurenaido","細い筆ペンの字。少し古風で、冒険の本のよう。小さい文字は線が細い。"],
+["⑥ ドット文字","DotGothic16","四角いドットの字。ゲームらしいが、ペン画の絵とは雰囲気がずれる。"]];
+document.getElementById("root").innerHTML=F.map(([n,f,d])=>`<div class="box" style="font-family:'${f}',sans-serif">
+<h2>${n}</h2><p class="d">${d}</p>
+<div><span class="card"><b>打</b><i>⚔</i><span>6</span></span><span class="card"><b>守</b><i>🛡</i><span>5</span></span><span class="card"><b>強打+</b><i>⚔</i><span>15</span></span></div>
+<div class="lg">小鬼　<span class="hp">体力 26</span></div>
+<div class="md">次の行動：全員に7ダメージ</div>
+<div class="sm">合成すると、攻撃も守りも＋25%になる。仲間と合流すると、1人では勝てない敵にも勝てる。ボスは、迷宮のどこかに隠れている。体力 40/40　エネルギー 3</div>
+</div>`).join("");
+</script>
+</body>
+</html>
