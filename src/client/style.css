@@ -23,7 +23,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan)}
 .btn.dim{opacity:.4;pointer-events:none}
 .btn.flow{position:static;padding:10px 24px}
-.card{position:absolute;width:96px;height:132px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
+.card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
 .card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
 .card.t-atk{border-color:var(--atk)}.card.t-def{border-color:var(--def)}.card.t-mix{border-color:var(--mix)}
@@ -55,3 +55,11 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
 @keyframes bflash{0%{opacity:.75}20%{opacity:.5}100%{opacity:0}}
 @keyframes bpop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+
+/* 説明が長いカード：絵を省き、文字を詰めて、下の「攻撃・スキル」の段と重ならないようにする */
+.card.lg .nm{font-size:14px;margin-bottom:2px}
+.card.lg .ds{padding-bottom:14px;margin-top:0}
+.card.lg .ds div{font-size:10px!important;line-height:1.2!important}
+.card.lg .ds b{font-size:15px}
+.card.lg .nm.s{font-size:12px;margin-top:4px}
+.card.lg .kd{font-size:9px!important;white-space:nowrap}
