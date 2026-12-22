@@ -22,6 +22,9 @@ export interface Battle
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: { dmg: number; turns: number }[];   // 敵の出血（番の終わりごとにダメージ。重なる）
+    luck?: Record<number, number>;      // 運まかせの成功率の上乗せ（％。人ごと）
+    coinGain?: Record<number, number>;  // 勝ったときにもらえる、カードで増えたコイン（人ごと）
+    noRevive?: number[];                // この階では蘇生できない人（命の献上をした人）
     poison?: number;                    // 敵の毒（番の終わりごとにその数だけダメージ。1ずつ減る）
     weak?: number;                      // 敵の攻撃が弱まる残り回数
     stun?: number;                      // 敵が動けない残り回数（ボスには効かない）
@@ -136,27 +139,47 @@ function usable(b: Battle, p: number): PlayerBattle | null
 export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
 {
     const s = usable(b, p);
-    if (!s || s.energy < 1) return false;
+    const c0 = s?.hand[idx], def0 = cardDef(c0?.id), cost = def0?.cost ?? 1;
+    if (!s || s.energy < cost) return false;
     const c = s.hand[idx];
     if (!c) return false;
+    const downed = b.down.filter(q => q !== p && !(b.noRevive ?? []).includes(q));
+    if ((def0?.revive || def0?.reviveAll) && downed.length === 0) return false;                  // 蘇生する仲間がいない
     s.hand.splice(idx, 1);
     const bo = b.bonus?.[p];
-    s.energy -= 1; s.disc.push(c);
+    s.energy -= cost; s.disc.push(c);
     const def = cardDef(c.id);
     const others = s.hand.filter(h => h.a > 0).length;                       // 手札に残っている、ほかの攻撃カード
     const rel = c.a > 0 ? (s.charge ?? 0) : 0;                               // ためた力は、次の攻撃で使い切る
     if (rel) s.charge = 0;
     const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) + (cardDef(c.id)?.scaleHand ?? 0) * others + rel : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
     if (!def) { b.enemy.hp -= dmg; s.block += grd; return true; }
-    const hit = def.gamble ? (rng ? rng.int(100) < def.gamble.pct : true) : true;
+    const pct = def.gamble ? Math.min(95, def.gamble.pct + (b.luck?.[p] ?? 0)) : 100;       // 成功率（運の上乗せ込み）
+    const hit = def.gamble ? (rng ? rng.int(100) < pct : true) : true;
     if (hit) b.enemy.hp -= dmg * (def.hits ?? 1);
     if (def.guardAll) { for (const q of alive(b)) (b.st[q] as PlayerBattle).block += grd; } else s.block += grd;
     if (def.bleed && hit) (b.bleed = b.bleed ?? []).push({ ...def.bleed });
+    if (def.hurtPct) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - Math.floor((b.hp[p] ?? 0) * def.hurtPct / 100));
+    if (def.luck) { b.luck = b.luck ?? {}; b.luck[p] = (b.luck[p] ?? 0) + def.luck; }
+    if (def.coin) { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) + def.coin; }
     if (def.hurt) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - def.hurt);
+    const healTo = (q: number, n: number): void => { b.hp[q] = Math.min(P.hp, (b.hp[q] ?? 0) + n); };
     if (def.heal)
     {
         const low = alive(b).reduce((m, q) => ((b.hp[q] ?? 0) < (b.hp[m] ?? 0) ? q : m), p);
-        b.hp[low] = Math.min(P.hp, (b.hp[low] ?? 0) + def.heal);
+        healTo(low, def.heal);
+        if (def.healBuffAtk || def.healBuffDef)                                                      // 回復するたびバフ：回復した人に
+        {
+            b.bonus = b.bonus ?? {}; const x = b.bonus[low] ?? { a: 0, g: 0 };
+            x.a += def.healBuffAtk ?? 0; x.g += def.healBuffDef ?? 0; b.bonus[low] = x;
+        }
+    }
+    if (def.healAll) for (const q of alive(b)) healTo(q, def.healAll);
+    if (def.revive || def.reviveAll)
+    {
+        const targets = def.reviveAll ? downed : [downed[0] as number];
+        for (const q of targets) { b.hp[q] = def.reviveAll ?? def.revive ?? 1; b.down = b.down.filter(x => x !== q); }          // 倒れた仲間が立ち上がる。手札は次の番から
+        if (def.sacrifice) { b.hp[p] = 0; b.down.push(p); b.noRevive = [...(b.noRevive ?? []), p]; s.done = true; }                  // 自分を犠牲にする
     }
     if (def.draw && rng) drawN(s, def.draw, rng);
     if (def.energy) s.energy += def.energy;

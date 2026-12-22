@@ -112,6 +112,7 @@ export function startBossBattle(run: Run, finder: number): Battle
 
 function openBattle(run: Run, b: Battle, ps: number[]): void
 {
+    b.noRevive = [...(run.floor.noRevive ?? [])];
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
@@ -180,6 +181,7 @@ export const canFight = (run: Run, p: number): boolean => (run.members[p] as Mem
 export function restHeal(run: Run, p: number): number
 {
     const m = run.members[p] as Member;
+    if (m.hp <= 0 && (run.floor.noRevive ?? []).includes(p)) return 0;        // 命の献上をした人は、この階では蘇生できない
     const before = m.hp;
     m.hp = Math.min(P.hp, m.hp + P.heal + relicSum(m.relics, "restPlus"));
     return m.hp - before;

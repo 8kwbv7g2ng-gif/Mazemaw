@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -37,8 +37,10 @@ function play(run: Run, p: number): boolean
         const b = battleOf(run, p)!, s = b.st[p]!;
         if (!s.done && s.energy > 0)
         {
-            let i = s.hand.findIndex(c => c.a > 0); if (i < 0) i = 0;
-            if (s.hand[i]) { act(run, p, { t: "card", i }); return true; }
+            const cost = (c: { id?: string }): number => CARD_DEFS.find(d => d.id === c.id)?.cost ?? 1;
+            const ok = s.hand.map((c, k) => k).filter(k => cost(s.hand[k]!) <= s.energy && !CARD_DEFS.find(d => d.id === s.hand[k]!.id && (d.revive || d.reviveAll)));
+            let i = ok.find(k => s.hand[k]!.a > 0) ?? ok[0] ?? -1;
+            if (i >= 0 && s.hand[i]) { act(run, p, { t: "card", i }); return true; }
         }
         if (!s.done) { act(run, p, { t: "end" }); return true; }
         return false;
@@ -886,9 +888,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは38種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは52種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(38); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(38);
+        expect(CARD_DEFS.length).toBe(52); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(52);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -906,7 +908,7 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
     {
         const { r, b } = duel();
         put(b, 0, "k3", 0, 4); act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.block).toBe(4); expect(b.st[1]!.block).toBe(4);
-        b.hp[1] = 10; put(b, 0, "k5", 0, 0); act(r, 0, { t: "card", i: 0 }); expect(b.hp[1]).toBe(17);
+        b.hp[1] = 10; put(b, 0, "k5", 0, 0); act(r, 0, { t: "card", i: 0 }); expect(b.hp[1]).toBe(22);
         put(b, 0, "k11", 0, 8); act(r, 0, { t: "card", i: 0 }); expect(b.taunt).toBe(0);
         b.enemy.pat = [[10, "one"]]; b.turn = 2;                                        // ふつうは、2番目の人（index 1）が狙われる番
         expect(intent(b).victims).toEqual([0]);
@@ -934,7 +936,7 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
     {
         for (const d of CARD_DEFS)
         {
-            const { r, b } = duel(); b.hp[0] = 20; put(b, 0, d.id, d.a, d.g);
+            const { r, b } = duel(); b.hp[0] = 20; if (d.revive || d.reviveAll) { b.hp[1] = 0; b.down.push(1); } put(b, 0, d.id, d.a, d.g);
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok, d.id).toBe(true);
         }
     });
@@ -947,7 +949,7 @@ describe("キャラごとのカード", () =>
     const r = newRun(3, 3);
     expect(r.members[0]!.char).toBe("zanku"); expect(r.members[1]!.char).toBe("toride"); expect(r.members[2]!.char).toBe("yuno");
     let mine = 0, total = 0;
-    for (let s = 1; s <= 80; s++) { const q = newRun(s, 3); for (const c of rewardChoices(q, 3, 2)) { total++; if (c.id && ["k5", "k6", "k19"].includes(c.id)) mine++; } }
+    for (let s = 1; s <= 80; s++) { const q = newRun(s, 3); for (const c of rewardChoices(q, 3, 2)) { total++; if (c.id && ["k5", "k6", "k39", "k40", "k41", "k42", "k43", "k44"].includes(c.id)) mine++; } }
     expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割
     const q = newRun(5, 3); expect(q.floor.players.flatMap(p => rewardChoices(q, 1, p)).length).toBe(3);
     expect(parseSave(serialize(r)).ok).toBe(true);
@@ -1038,5 +1040,70 @@ describe("補助のカード（バフ・ためる・エナジー・状態異常�
         const hq = q.b.hp[0]!; act(q.r, 0, { t: "end" }); expect(q.b.hp[0]).toBe(hq); expect(intent(q.b).dmg).toBe(10);       // 1回だけ
         const boss = newRun(3, 1); const bb = startSoloBattle(boss, 0); bb.kind = "boss"; bb.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; bb.st[0]!.energy = 3;
         act(boss, 0, { t: "card", i: 0 }); expect(bb.stun ?? 0).toBe(0);
+    });
+});
+
+describe("回復のカード（重い・全体・蘇生・犠牲・回復バフ）", () =>
+{
+    const mk = () => { const r = newRun(3, 2); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
+    const hand = (b: NonNullable<ReturnType<typeof battleOf>>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: 0, g: 0, n: 0, id })); b.st[0]!.energy = 3; };
+    it("エネルギーが重い：命の水は3、エネルギーが足りなければ出せない。癒しの雨は全員を回復", () =>
+    {
+        const { r, b } = mk(); b.hp[0] = 20; b.hp[1] = 20;
+        hand(b, "k40", "k39"); b.st[0]!.energy = 2;
+        expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(false);
+        b.st[0]!.energy = 3; act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.energy).toBe(0); expect(b.hp[0] + b.hp[1]).toBe(40 + 20);
+        const c = mk(); c.b.hp[0] = 20; c.b.hp[1] = 20; hand(c.b, "k39"); act(c.r, 0, { t: "card", i: 0 }); expect(c.b.hp[0]).toBe(28); expect(c.b.hp[1]).toBe(28);
+    });
+    it("蘇生：倒れた仲間を立ち上がらせる。仲間がいなければ出せない。回復バフ：回復した人の攻撃・守りが増える", () =>
+    {
+        const { r, b } = mk(); hand(b, "k41");
+        expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(false);
+        b.hp[1] = 0; b.down.push(1); act(r, 0, { t: "card", i: 0 });
+        expect(b.hp[1]).toBe(15); expect(b.down).not.toContain(1);
+        const c = mk(); c.b.hp[1] = 10; c.b.hp[0] = 40; hand(c.b, "k43"); act(c.r, 0, { t: "card", i: 0 });
+        expect(c.b.hp[1]).toBe(16); expect(c.b.bonus![1]!.a).toBe(2);
+    });
+    it("命の献上：自分が倒れ、倒れた仲間みんなを蘇生。その階では、休憩でも蘇生されない。次の階では起きられる", () =>
+    {
+        const { r, b } = mk(); const q = newRun(3, 3); const bb = startSoloBattle(q, 0); joinBattle(bb, 1, q.members[1]!.deck, new Rng(9), 40); joinBattle(bb, 2, q.members[2]!.deck, new Rng(9), 40);
+        bb.enemy.pat = [[0, "self"]]; bb.hp[1] = 0; bb.hp[2] = 0; bb.down.push(1, 2); bb.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k42" }]; bb.st[0]!.energy = 3; bb.st[1]!.done = true; bb.st[2]!.done = true;
+        act(q, 0, { t: "card", i: 0 });
+        expect(bb.hp[1]).toBe(20); expect(bb.hp[2]).toBe(20); expect(bb.hp[0]).toBe(0); expect(bb.down).toContain(0);
+        expect(q.floor.noRevive).toEqual([0]);
+        q.members[0]!.hp = 0; expect(restHeal(q, 0)).toBe(0); expect(q.members[0]!.hp).toBe(0);      // 休憩でも蘇生されない
+        nextFloor(q); expect(q.members[0]!.hp).toBeGreaterThan(0);                                    // 次の階では起きられる
+        void r; void b;
+    });
+});
+
+describe("運まかせのカード（確率・成功率アップ・コイン・体力を賭ける）", () =>
+{
+    const fresh = (seed: number) => { const r = newRun(seed, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; return { r, b }; };
+    const play = (r: Run, b: NonNullable<ReturnType<typeof battleOf>>, id: string, a: number) => { b.st[0]!.hand = [{ a, g: 0, n: 0, id }]; b.st[0]!.energy = 3; act(r, 0, { t: "card", i: 0 }); };
+    it("成功率は、だいたいその％。幸運のおまじないで上がる（上限95）", () =>
+    {
+        let hit = 0, hitLuck = 0; const N = 300;
+        for (let s = 1; s <= N; s++)
+        {
+            const { r, b } = fresh(s); play(r, b, "k45", 10); if (b.enemy.hp < 200) hit++;                // 70％
+            const q = fresh(s + 1000); q.b.luck = { 0: 100 }; play(q.r, q.b, "k45", 10); if (q.b.enemy.hp < 200) hitLuck++;
+        }
+        expect(hit / N).toBeGreaterThan(0.6); expect(hit / N).toBeLessThan(0.8);
+        expect(hitLuck / N).toBeGreaterThan(0.9); expect(hitLuck / N).toBeLessThan(1);                    // 95％で頭打ち
+    });
+    it("金のさいころ・福の神：勝つとコインが増える（はずれても）", () =>
+    {
+        const { r, b } = fresh(3); const c0 = r.members[0]!.coin;
+        play(r, b, "k47", 8); b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k49" }]; act(r, 0, { t: "card", i: 0 });
+        expect(b.luck![0]).toBe(10); expect(b.coinGain![0]).toBe(11);
+        b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 3; act(r, 0, { t: "card", i: 0 });
+        expect(r.members[0]!.coin - c0).toBe(10 + 11);                                                   // 1階の勝ちの収入10 + カードの11
+    });
+    it("体力を賭ける：体力が減る。身を削る大博打は半分、命懸けの一撃は1になる（0にはならない）", () =>
+    {
+        const { r, b } = fresh(4); b.hp[0] = 40; play(r, b, "k50", 30); expect(b.hp[0]).toBe(30);
+        const q = fresh(4); q.b.hp[0] = 40; play(q.r, q.b, "k51", 50); expect(q.b.hp[0]).toBe(20);
+        const w = fresh(4); w.b.hp[0] = 40; play(w.r, w.b, "k52", 70); expect(w.b.hp[0]).toBe(1);
     });
 });

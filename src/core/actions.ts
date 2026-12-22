@@ -188,11 +188,16 @@ function doCard(run: Run, p: number, i: number): ActResult
     if (!b || defeated(b)) return no("戦っていない");
     const s = b.st[p];
     if (!s || s.done) return no("この番は、もう終えている");
-    if (s.energy < 1) return no("エネルギーが足りない。ターン終了を押そう。");
     const c = s.hand[i];
+    if (s.energy < (cardDef(c?.id)?.cost ?? 1)) return no("エネルギーが足りない。ターン終了を押そう。");
     const hp0 = b.enemy.hp, g0 = s.block;
     if (!c || !withRng(run, rng => playCard(b, p, i, rng))) return no("そのカードは出せない");
     const dealt = hp0 - b.enemy.hp, def = cardDef(c.id);
+    if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
+    {
+        const fs = run.floor; fs.noRevive = [...(fs.noRevive ?? []), p];
+        if (!defeated(b) && allDone(b)) return resolveRound(run, b, p);
+    }
     const text = dealt > 0 ? "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
     const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : def?.text ?? ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
     if (defeated(b)) { const coin = win(run, b); if (coin) note.log = "戦いに勝った！ " + coin + " " + currencyName + "を手に入れた。"; }
@@ -220,6 +225,12 @@ function doEnd(run: Run, p: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     endTurn(b, p);
     if (!allDone(b)) return yes({ msg: MIN_PLAYERS_NOTE });
+    return resolveRound(run, b, p);
+}
+
+/** 全員が番を終えた：敵が行動して、次の番へ（または、勝ち・負け） */
+function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: number): ActResult
+{
     const r = endRound(b);
     if (defeated(b))                                                 // 出血や反撃で、敵が倒れた
     {
@@ -247,6 +258,7 @@ function doEnd(run: Run, p: number): ActResult
 /** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり */
 function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
 {
+    for (const q of b.ps) { const n = b.coinGain?.[q] ?? 0; if (n > 0) gainCoin(run, q, n); }        // カードで増えたコイン（金のさいころ・福の神）
     const fs = run.floor;
     if (b.kind === "boss")
     {
