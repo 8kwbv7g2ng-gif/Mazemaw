@@ -44,7 +44,7 @@ try
             const s = await screen(); seen.add(s);
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
-            if (s === "map") { const n = await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }
+            if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
             else if (s === "battle")
             {
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する

@@ -3,8 +3,9 @@
 import {
     Card, Entry, MAX_FLOOR, Run, canFight, defeated, endRound, endTurn, allDone, finishBoss, finishEvent, intent, mergeInHand, move, moves,
     newRun, nextBattleRound, nextFloor, nextRound, parseSave, playCard, restHeal, restUpgrade, retreat, rewardChoices, serialize, settleBattle,
-    startBossBattle, startSoloBattle, trapHit, visible, addCard, alive,
+    startBossBattle, startSoloBattle, trapHit, visible, addCard, alive, shown,
 } from "../core";
+import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 
 type Screen = "title" | "map" | "battle" | "event" | "floorclear" | "end";
@@ -22,11 +23,12 @@ interface App
     sel: number[];
     bmsg: string;
     fx: string;
+    fxSide: "me" | "enemy";
 }
 
 const SAVE_KEY = "mazemaw-save";
 const ME = 0;
-const app: App = { run: null, screen: "title", ev: null, msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "" };
+const app: App = { run: null, screen: "title", ev: null, msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", boss: "主", empty: "", start: "" };
@@ -108,7 +110,7 @@ function onCard(i: number): void
             if (mergeInHand(b, ME, a, c))
             {
                 const n = (b.st[ME]?.hand[(b.st[ME]?.hand.length ?? 1) - 1]) as Card;
-                app.bmsg = "合成！ " + (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g); app.fx = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g);
+                app.bmsg = "合成！ " + (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g); app.fx = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g); app.fxSide = "me";
             }
             app.mergeMode = false; app.sel = [];
         }
@@ -119,7 +121,7 @@ function onCard(i: number): void
     const c = s.hand[i]; if (!c) return;
     if (playCard(b, ME, i))
     {
-        app.bmsg = c.a ? c.a + " ダメージ！" : "守り ＋" + c.g; app.fx = c.a ? "－" + c.a : "守り ＋" + c.g;
+        app.bmsg = c.a ? c.a + " ダメージ！" : "守り ＋" + c.g; app.fx = c.a ? "－" + c.a : "守り ＋" + c.g; app.fxSide = c.a ? "enemy" : "me";
         if (defeated(b)) { winBattle(); return; }
     }
     render();
@@ -127,7 +129,7 @@ function onCard(i: number): void
 function onMerge(): void
 {
     const b = (app.run as Run).battle; if (!b || defeated(b) || (b.st[ME]?.energy ?? 0) < 1) return;
-    app.mergeMode = !app.mergeMode; app.sel = []; render();
+    app.mergeMode = !app.mergeMode; app.sel = []; app.bmsg = app.mergeMode ? "合成する2枚を選ぼう（同じ種類だと強くなる）" : ""; render();
 }
 function onEndTurn(): void
 {
@@ -136,7 +138,7 @@ function onEndTurn(): void
     if (!allDone(b)) { render(); return; }
     const r = endRound(b);
     const d = r.damage[ME] ?? 0;
-    app.bmsg = d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"; app.fx = d ? "－" + d : "防いだ！";
+    app.bmsg = d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"; app.fx = d ? "－" + d : "防いだ！"; app.fxSide = "me";
     if (r.lost) { settleBattle(run, false); app.screen = "end"; clearSave(); render(); return; }
     nextBattleRound(run); app.mergeMode = false; app.sel = []; render();
 }
@@ -204,41 +206,81 @@ function topbar(): string
 
 function mapHtml(): string
 {
-    const run = app.run as Run, fs = run.floor, W = fs.map.w, H = fs.map.h;
+    const run = app.run as Run, fs = run.floor;
     const near = moves(fs, ME);
-    const gx = 200 + Math.floor((308 - W * SIZE.tile) / 2), gy = 76;
+    // 通路のある範囲（壁だけの端は除く）を、地図の場所いっぱいに収める
+    let x0 = fs.map.w, x1 = -1, y0 = fs.map.h, y1 = -1;
+    for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (fs.map.tiles[y]?.[x]?.type !== "wall") { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const AREA = { x: 156, y: 70, w: 488, h: 328 };
+    const ts = Math.min(SIZE.tile, Math.floor(AREA.w / bw), Math.floor(AREA.h / bh));
+    const gx = AREA.x + Math.floor((AREA.w - bw * ts) / 2) - x0 * ts, gy = AREA.y + Math.floor((AREA.h - bh * ts) / 2) - y0 * ts;
     let t = "";
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
     {
+        if (!shown(fs, x, y)) continue;
         const v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
         const isNear = near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const label = v === "fog" ? "？" : tile?.cleared && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
-        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * SIZE.tile) + "px;top:" + (gy + y * SIZE.tile) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
+        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
     }
     const pos = fs.pos[ME] as [number, number];
-    const dot = '<div class="dot" style="background:' + SKIN.allies[0] + ";left:" + (gx + pos[0] * SIZE.tile + 15) + "px;top:" + (gy + pos[1] * SIZE.tile + 15) + 'px"></div>';
-    const logs = app.log.slice(-8).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.1) + '">・' + esc(l) + "</div>").join("");
+    const dot = '<div class="dot" style="background:' + SKIN.allies[0] + ";left:" + (gx + pos[0] * ts + ts / 2 - 6) + "px;top:" + (gy + pos[1] * ts + ts / 2 - 6) + 'px"></div>';
+    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:176px;height:326px"><h4>凡例</h4>？ まだ見ていない<br>敵 戦闘　箱 宝箱<br>憩 休憩　罠 罠<br>主 ボス　済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + " 階建て<br>ボスは、どこかに隠れている" +
-        '<button class="btn" data-act="deck" style="left:10px;bottom:10px;width:154px;height:40px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚 ≡</button></div>" +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+        '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + dot +
-        '<div class="panel" style="left:520px;top:70px;width:268px;height:326px;overflow:hidden"><h4>出来事</h4>' + logs + "</div>" +
+        '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" +
         '<div class="bar">' + esc(app.msg) + "</div>";
 }
 
-function cardHtml(c: Card, i: number, sel: boolean): string
+interface CardPos { left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
+
+/** カードの見た目：枠・費用・名前・絵・効果の説明。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方＝金） */
+function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
     const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0;
-    const name = (mix ? "反撃" : atk ? (c.n ? "強打" : "打") : (c.n ? "鉄壁" : "守")) + "＋".repeat(c.n);
-    const col = mix ? SKIN.mix : atk ? SKIN.atk : SKIN.def;
-    return '<button class="card ' + (sel ? "sel" : "") + '" data-act="card" data-i="' + i + '" style="left:' + (40 + i * 88) + 'px;top:296px"><span class="nm">' + name + '</span><span class="ic" style="background:' + col + '">' + (mix ? "両" : atk ? "攻" : "守") + '</span><span class="v">' + (c.a || "") + (c.a && c.g ? "／" : "") + (c.g || "") + "</span></button>";
+    const name = (mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御")) + "＋".repeat(c.n);
+    const sword = '<g><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="' + SKIN.steel + '" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="' + SKIN.gold + '" stroke-width="3" stroke-linecap="round"/></g>';
+    const shield = '<path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="' + SKIN.def + '" stroke="' + SKIN.steel + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="' + SKIN.steel + '" stroke-width="2"/>';
+    const art = mix ? '<svg width="64" height="48" viewBox="0 0 60 48"><g transform="translate(-6 2) scale(0.9)">' + shield + '</g><g transform="translate(14 -2) scale(0.9)">' + sword + "</g></svg>"
+        : atk ? '<svg width="64" height="48" viewBox="0 0 48 48"><g transform="translate(2 2)">' + sword + "</g></svg>" : '<svg width="64" height="48" viewBox="0 0 60 52">' + shield + "</svg>";
+    const rows = (c.a ? "<div><b>" + c.a + "</b> ダメージ</div>" : "") + (c.g ? "<div><b>" + c.g + "</b> 守り</div>" : "");
+    const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;z-index:" + (pos.z ?? 1);
+    return '<button class="card ' + (mix ? "t-mix" : atk ? "t-atk" : "t-def") + (sel ? " sel" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="cost">1</span><span class="nm">' + name + "</span>" + art + '<span class="ds">' + rows + "</span></button>";
 }
 
-function enemySvg(boss: boolean): string
+/** 手札を、扇のように並べる */
+function handHtml(hand: Card[]): string
+{
+    const n = hand.length, step = Math.min(84, Math.floor(430 / Math.max(1, n))), total = 96 + (n - 1) * step, x0 = 396 - total / 2;
+    return hand.map((c, i) =>
+    {
+        const m = i - (n - 1) / 2;
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 284, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1 });
+    }).join("");
+}
+
+function monsterSvg(boss: boolean): string
 {
     const f = boss ? SKIN.boss : SKIN.enemy;
-    return '<svg class="abs" style="left:300px;top:66px" width="200" height="150" viewBox="-4 -8 56 56"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    return '<svg class="abs" style="left:530px;top:66px" width="170" height="150" viewBox="-4 -8 56 56"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
+}
+
+/** 自分のキャラ（盾と剣を持った冒険者）。左を向いて、敵と向かい合う */
+function heroSvg(): string
+{
+    const ink = SKIN.ink;
+    return '<svg class="abs" style="left:100px;top:66px" width="170" height="150" viewBox="0 0 64 56">' +
+        '<path d="M16 52 C16 36 22 31 32 31 C42 31 48 36 48 52Z" fill="' + SKIN.def + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="32" cy="20" r="10.5" fill="' + SKIN.heroFace + '" stroke="' + ink + '" stroke-width="1.6"/>' +
+        '<path d="M21 19 C21 8 30 6 33 6 C43 6 44 14 43 19 C38 15 28 14 21 19Z" fill="' + SKIN.gold + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="36" cy="21" r="1.7" fill="' + SKIN.eyeDark + '"/><circle cx="43" cy="21" r="1.7" fill="' + SKIN.eyeDark + '"/><path d="M36 26 Q40 29 44 26" fill="none" stroke="' + ink + '" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<path d="M52 12 L57 17 L45 41 L41 41 L41 37Z" fill="' + SKIN.steel + '" stroke="' + ink + '" stroke-width="1.4" stroke-linejoin="round"/><path d="M38 36 L48 46" stroke="' + SKIN.gold + '" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M6 30 C12 33 18 33 22 32 C22 44 18 50 14 53 C8 50 5 44 6 30Z" fill="' + SKIN.mix + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        "</svg>";
 }
 
 function battleHtml(): string
@@ -246,21 +288,23 @@ function battleHtml(): string
     const run = app.run as Run, b = run.battle;
     if (!b) return "";
     const s = b.st[ME], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
-    const hand = (s?.hand ?? []).map((c, i) => cardHtml(c, i, app.sel.includes(i))).join("");
-    const allies = alive(b).filter(p => p !== ME);
-    return topbar() + enemySvg(b.kind === "boss") +
-        '<div class="abs hd" style="left:250px;width:300px;top:222px;text-align:center;font-size:18px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
-        '<div class="hpbar" style="left:310px;width:180px;top:248px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
-        '<div class="intent" style="left:240px;width:320px;top:260px">次の行動：<b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + (blk ? "　→ 守り " + blk + " で <b>" + take + "</b>" : "") + "</div>" +
-        '<div class="panel" style="left:12px;top:70px;width:200px;height:190px"><h4>仲間の戦況</h4>' + (allies.length ? "仲間が戦っている" : "ひとりで戦っている") + '<br><span style="color:' + SKIN.sub + ';font-size:12px">先に終えた人は、待ちながら見られる</span></div>' +
-        '<div class="panel" style="left:588px;top:70px;width:200px;height:190px"><h4>' + (app.mergeMode ? "合成" : "手のうち") + "</h4>" + (app.mergeMode ? "合成する2枚を選ぼう<br>（同じ種類だと強くなる）" : "カードを押して出す。<br>エネルギーが1減る。") +
-        '<br><br>エネルギー <b class="hd" style="font-size:18px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + '</b><br>守り <b class="hd" style="font-size:18px">' + blk + "</b></div>" +
-        hand +
-        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:596px;top:296px;width:190px;height:44px">合成（エネルギー1）</button>' +
-        '<button class="btn go" data-act="end" style="left:596px;top:350px;width:190px;height:44px">ターン終了</button>' +
-        '<div class="fx" id="fx" style="top:150px"></div>' +
-        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + esc(app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い") + "</div>";
+    const myHp = b.hp[ME] ?? 0, myMax = floorsPlayerHp();
+    const fxX = app.fxSide === "enemy" ? 530 : 100;
+    return topbar() + heroSvg() + monsterSvg(b.kind === "boss") +
+        '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">あなた　体力 ' + myHp + "／" + myMax + "</div>" +
+        '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
+        '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b></div>" +
+        '<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
+        '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
+        '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ あなた") + "</div></div>" +
+        handHtml(s?.hand ?? []) +
+        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
+        '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' +
+        '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
+        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc(app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い") + "</div>";
 }
+
+const floorsPlayerHp = (): number => floors.player.hp;
 
 function pic(type: EventType): string
 {
@@ -279,7 +323,7 @@ function eventHtml(): string
     if (ev.type === "chest" || ev.type === "reward")
     {
         body = ev.type === "chest" ? "中にはカードが3枚入っている。1枚だけ持っていける。" : "戦いのご褒美だ。カードを1枚えらぼう。";
-        btns = ev.choices.map((c, i) => cardHtml(c, i, false).replace('data-act="card"', 'data-act="pick"').replace(/left:\d+px;top:296px/, "left:" + (296 + i * 92) + "px;top:236px")).join("");
+        btns = ev.choices.map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: "pick" })).join("");
     }
     else if (ev.type === "rest")
     {
@@ -295,7 +339,7 @@ function eventHtml(): string
         '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
-        '<div class="panel" style="left:24px;top:330px;width:240px;height:60px;padding:6px 10px;font-size:12px">体力 ' + hp + "／40　デッキ " + (run.members[ME]?.deck.length ?? 0) + " 枚</div>" +
+        '<div class="panel" style="left:24px;top:330px;width:240px;height:60px;padding:6px 10px;font-size:12px">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[ME]?.deck.length ?? 0) + " 枚</div>" +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">選んだら、地図にもどります。</div>';
 }
 

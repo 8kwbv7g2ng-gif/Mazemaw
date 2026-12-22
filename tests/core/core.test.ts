@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import floors from "../../data/floors.json";
-import { Rng, genFloorMap, mergeCard, starterDeck, runSoloFight, roundHalfUp } from "../../src/core";
+import { Rng, genFloorMap, mapBox, mapSize, mergeCard, starterDeck, runSoloFight, roundHalfUp } from "../../src/core";
 
 describe("rng", () =>
 {
@@ -39,21 +39,51 @@ describe("map", () =>
         const a = genFloorMap(new Rng(5), 2), b = genFloorMap(new Rng(5), 2);
         expect(a).toEqual(b);
     });
-    it("2人は6×6、3〜4人は7×7。ボスはスタートから遠い", () =>
+    it("通れるマスの数は人数で決まり、箱からはみ出さない。壁は通れない", () =>
     {
-        for (const n of [2, 3, 4])
+        for (const n of [2, 3, 4]) for (let seed = 1; seed <= 20; seed++)
         {
-            const m = genFloorMap(new Rng(n), n);
-            expect(m.w).toBe(n === 2 ? 6 : 7);
-            expect(Math.abs(m.boss[0] - m.start[0]) + Math.abs(m.boss[1] - m.start[1])).toBeGreaterThanOrEqual(m.w + m.h - 5);
+            const m = genFloorMap(new Rng(seed), n);
+            const [w, h] = mapBox(n);
+            expect([m.w, m.h]).toEqual([w, h]);
+            const open = m.tiles.flat().filter(t => t.type !== "wall").length;
+            expect(open).toBeLessThanOrEqual(mapSize(n)); expect(open).toBeGreaterThanOrEqual(mapSize(n) - 4);
+            expect(m.tiles[m.start[1]]![m.start[0]]!.type).toBe("start");
             expect(m.tiles[m.boss[1]]![m.boss[0]]!.type).toBe("boss");
         }
     });
-    it("マスの数が、面積と一致する（スタートとボス以外）", () =>
+    it("すべての通路が、スタートから歩いてたどり着ける。ボスは道のりが遠い", () =>
+    {
+        for (const n of [2, 3, 4]) for (let seed = 1; seed <= 30; seed++)
+        {
+            const m = genFloorMap(new Rng(seed), n);
+            const dist = new Map<string, number>([[m.start.join(), 0]]); const q = [m.start];
+            for (let i = 0; i < q.length; i++)
+            {
+                const [x, y] = q[i]!;
+                for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+                {
+                    const t = m.tiles[y + b]?.[x + a];
+                    if (t && t.type !== "wall" && !dist.has([x + a, y + b].join())) { dist.set([x + a, y + b].join(), dist.get([x, y].join())! + 1); q.push([x + a, y + b]); }
+                }
+            }
+            expect(dist.size).toBe(m.tiles.flat().filter(t => t.type !== "wall").length);
+            expect(dist.get(m.boss.join())!).toBeGreaterThanOrEqual(Math.floor(Math.max(...dist.values()) * 3 / 4));
+        }
+    });
+    it("四角くない：箱の中に、壁がたくさんある。種が違えば、形も違う", () =>
+    {
+        const shape = (seed: number) => genFloorMap(new Rng(seed), 3).tiles.map(r => r.map(t => (t.type === "wall" ? "#" : ".")).join("")).join("/");
+        const shapes = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(shape));
+        expect(shapes.size).toBeGreaterThanOrEqual(7);
+        for (const s of shapes) expect(s.split("#").length - 1).toBeGreaterThanOrEqual(30);
+    });
+    it("マスの種類の数が、割合どおり（スタートとボス以外）", () =>
     {
         const m = genFloorMap(new Rng(9), 2);
-        const count = m.tiles.flat().filter(t => t.type !== "start" && t.type !== "boss").length;
-        expect(count).toBe(m.w * m.h - 2);
+        const rest = m.tiles.flat().filter(t => t.type !== "wall" && t.type !== "start" && t.type !== "boss");
+        const ratio = floors.map.tileRatio as Record<string, number>; const total = Object.values(ratio).reduce((a, b) => a + b, 0);
+        for (const k of ["fight", "chest", "rest", "trap"]) expect(Math.abs(rest.filter(t => t.type === k).length - ratio[k]! * rest.length / total)).toBeLessThanOrEqual(1);
     });
 });
 

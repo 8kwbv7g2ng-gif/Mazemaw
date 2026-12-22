@@ -126,10 +126,28 @@
   }
  ],
  "map": {
+  "boxByPlayers": {
+   "2": [
+    8,
+    6
+   ],
+   "3": [
+    9,
+    7
+   ],
+   "4": [
+    9,
+    7
+   ]
+  },
+  "grow": {
+   "loopPercent": 15,
+   "newestBias": 60
+  },
   "sizeByPlayers": {
-   "2": 6,
-   "3": 7,
-   "4": 7
+   "2": 24,
+   "3": 30,
+   "4": 30
   },
   "tileRatio": {
    "chest": 7,

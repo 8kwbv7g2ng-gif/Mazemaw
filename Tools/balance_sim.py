@@ -27,7 +27,9 @@ P = dict(
     ],
 )
 P["BOSS_SCALE"] = (0.7, 0.15)   # ボスのHP倍率 = 0.7 + 0.15 * 人数
-P["SIZE_BY_PLAYERS"] = {2: 6, 3: 7, 4: 7}
+P["SIZE_BY_PLAYERS"] = {2: 24, 3: 30, 4: 30}                 # 通れるマスの数（地図は、四角い箱の中に、枝分かれした通路として作る）
+P["BOX_BY_PLAYERS"] = {2: (8, 6), 3: (9, 7), 4: (9, 7)}   # 地図を作る箱の大きさ（横, 縦）
+P["GROW"] = dict(newestBias=60, loopPercent=15)               # 通路の伸ばし方：直前のマスから伸ばす割合(%)、輪になる分かれ道を許す割合(%)
 MIN_PER_STEP = 1.0  # 1歩あたりの分（試作2を遊んだ感覚：12歩で10〜15分。仮）
 # ==============================
 
@@ -89,18 +91,35 @@ def solo_fight(pl, spec, policy, rng):
         if turn > 60: return False
 
 def set_size(N):
-    P["W"] = P["H"] = P["SIZE_BY_PLAYERS"][N]
-    area = P["W"] * P["H"] - 2; tot = sum(P["TILE_RATIO"].values())
+    P["W"], P["H"] = P["BOX_BY_PLAYERS"][N]; P["CELLS"] = P["SIZE_BY_PLAYERS"][N]
+    area = P["CELLS"] - 2; tot = sum(P["TILE_RATIO"].values())
     P["TILES"] = {k: rnd(v * area / tot) for k, v in P["TILE_RATIO"].items()}
-    P["TILES"]["empty"] += area - sum(P["TILES"].values()); P["BOSS_MIN_DIST"] = P["W"] + P["H"] - 5
+    P["TILES"]["empty"] += area - sum(P["TILES"].values())
 
 def gen_tiles(rng):
-    W, H = P["W"], P["H"]; start = (0, H - 1)
-    coords = [(x, y) for y in range(H) for x in range(W) if (x, y) != start]
-    far = [c for c in coords if abs(c[0] - start[0]) + abs(c[1] - start[1]) >= P["BOSS_MIN_DIST"]]
-    boss = rng.choice(far); pool = [k for k, n in P["TILES"].items() for _ in range(n)]; rng.shuffle(pool)
+    """枝分かれした通路の地図（src/core/map.ts の鏡写し。乱数の並びは違うが、作り方は同じ）"""
+    W, H = P["W"], P["H"]; start = (0, H - 1); cells = [start]; opened = {start}; active = [start]; restarts = 0; guard = 0
+    def nb(c): return [(c[0] + dx, c[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= c[0] + dx < W and 0 <= c[1] + dy < H]
+    def oc(c): return sum(1 for n in nb(c) if n in opened)
+    while len(cells) < P["CELLS"] and guard < 20000:
+        guard += 1
+        if not active:
+            if restarts >= 3: break
+            restarts += 1; active = list(cells); rng.shuffle(active)
+        i = len(active) - 1 if rng.randrange(100) < P["GROW"]["newestBias"] else rng.randrange(len(active))
+        cand = [n for n in nb(active[i]) if n not in opened and (oc(n) <= 1 or (oc(n) == 2 and rng.randrange(100) < P["GROW"]["loopPercent"]))]
+        if not cand: active.pop(i); continue
+        c = rng.choice(cand); opened.add(c); cells.append(c); active.append(c)
+    dist = {start: 0}; q = [start]
+    for c in q:
+        for n in nb(c):
+            if n in opened and n not in dist: dist[n] = dist[c] + 1; q.append(n)
+    far_d = max(dist.values()); far = [c for c in cells if c != start and dist[c] >= max(1, far_d * 3 // 4)]
+    boss = rng.choice(far); rest = [c for c in cells if c != start and c != boss]
+    pool = [k for k, n in P["TILES"].items() for _ in range(n)]; pool = (pool + ["empty"] * len(rest))[:len(rest)]; rng.shuffle(pool)
     tiles = {start: dict(type="start", seen=True, cleared=True)}
-    for c in coords: tiles[c] = dict(type="boss" if c == boss else (pool.pop() if pool else "empty"), seen=False, cleared=False)
+    for c in rest: tiles[c] = dict(type=pool.pop(), seen=False, cleared=False)
+    tiles[boss] = dict(type="boss", seen=False, cleared=False)
     return tiles, boss
 
 def run_floor(players, fl, policy, rng):
@@ -170,7 +189,7 @@ def dump():
     fl = [dict(name=f["name"], cardScale=f["card_scale"], solo=dict(name=f["solo"].get("name", ""), max=f["solo"]["max"], pat=[list(x) for x in f["solo"]["pat"]]),
                boss=dict(name=f["boss"].get("name", ""), max=f["boss"]["max"], pat=[list(x) for x in f["boss"]["pat"]])) for f in P["FLOORS"]]
     print(json.dumps(dict(player=dict(hp=P["HP"], energy=P["ENERGY"], hand=P["HAND"], mergeCost=P["MERGE_COST"], mergeRate=P["MERGE_RATE"], trap=P["TRAP"], heal=P["HEAL"], floorHeal=P["FLOOR_HEAL"]),
-        map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}),
+        map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}, boxByPlayers={str(k): list(v) for k, v in P["BOX_BY_PLAYERS"].items()}, grow=P["GROW"]),
         bossHpScale=dict(base=P["BOSS_SCALE"][0], perPlayer=P["BOSS_SCALE"][1]), floors=fl), ensure_ascii=False, indent=1, sort_keys=True))
 
 def main():

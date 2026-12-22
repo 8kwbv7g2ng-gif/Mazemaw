@@ -1,47 +1,80 @@
 import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
-export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss";
+export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall";
 export interface Tile { type: TileType; seen: boolean; cleared: boolean }
-export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] } // tiles[y][x]
+/** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
+export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 
-export function mapSize(players: number): number
-{
-    const sizes = floors.map.sizeByPlayers as Record<string, number>;
-    const n = Math.min(4, Math.max(2, players));
-    return sizes[String(n)] as number;
-}
+const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; tileRatio: Record<string, number> };
+const clampN = (players: number): string => String(Math.min(4, Math.max(2, players)));
 
-/** 階の地図を作る。ボスはスタートから遠い所に隠れている */
+/** 通れるマスの数 */
+export const mapSize = (players: number): number => MAP.sizeByPlayers[clampN(players)] as number;
+/** 地図を作る箱の大きさ [横, 縦] */
+export const mapBox = (players: number): [number, number] => { const b = MAP.boxByPlayers[clampN(players)] as number[]; return [b[0] as number, b[1] as number]; };
+
+const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/**
+ * 階の地図を作る。スタートから、通路を枝のように伸ばしていく（行き止まりと分かれ道がある、四角くない形）。
+ * 直前のマスから伸ばしやすくして細長くし、ときどき輪になる分かれ道を許す。ボスは、スタートから歩く道のりが遠い所に隠れている。
+ * Tools/balance_sim.py の gen_tiles と同じ作り方（数値は data/floors.json の map.grow）。
+ */
 export function genFloorMap(rng: Rng, players: number): FloorMap
 {
-    const w = mapSize(players), h = w;
+    const [w, h] = mapBox(players), target = mapSize(players);
     const start: [number, number] = [0, h - 1];
-    const coords: [number, number][] = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x !== start[0] || y !== start[1]) coords.push([x, y]);
-    const minDist = w + h - 5;
-    const far = coords.filter(([x, y]) => Math.abs(x - start[0]) + Math.abs(y - start[1]) >= minDist);
+    const open = new Set<number>([start[1] * w + start[0]]);
+    const key = (x: number, y: number): number => y * w + x;
+    const nb = (x: number, y: number): [number, number][] => DIRS.map(([a, b]) => [x + a, y + b] as [number, number]).filter(([a, b]) => a >= 0 && a < w && b >= 0 && b < h);
+    const openNb = (x: number, y: number): number => nb(x, y).filter(([a, b]) => open.has(key(a, b))).length;
+
+    const cells: [number, number][] = [start];
+    let active: [number, number][] = [start];
+    let restarts = 0;
+    for (let guard = 0; cells.length < target && guard < 20000; guard++)
+    {
+        if (active.length === 0)
+        {
+            if (restarts >= 3) break;                       // これ以上伸ばせない（箱が狭い）。足りない分は諦める
+            restarts++; active = rng.shuffle(cells);
+        }
+        const i = rng.int(100) < MAP.grow.newestBias ? active.length - 1 : rng.int(active.length);
+        const [cx, cy] = active[i] as [number, number];
+        const cand = nb(cx, cy).filter(([a, b]) => { if (open.has(key(a, b))) return false; const n = openNb(a, b); return n <= 1 || (n === 2 && rng.int(100) < MAP.grow.loopPercent); });
+        if (cand.length === 0) { active.splice(i, 1); continue; }
+        const c = rng.pick(cand);
+        open.add(key(c[0], c[1])); cells.push(c); active.push(c);
+    }
+
+    // スタートからの道のり（幅優先）
+    const dist = new Map<number, number>([[key(start[0], start[1]), 0]]);
+    const queue: [number, number][] = [start];
+    for (let q = 0; q < queue.length; q++)
+    {
+        const [x, y] = queue[q] as [number, number];
+        for (const [a, b] of nb(x, y)) if (open.has(key(a, b)) && !dist.has(key(a, b))) { dist.set(key(a, b), (dist.get(key(x, y)) as number) + 1); queue.push([a, b]); }
+    }
+    const farD = Math.max(...dist.values());
+    const far = cells.filter(([x, y]) => !(x === start[0] && y === start[1]) && (dist.get(key(x, y)) as number) >= Math.max(1, Math.floor(farD * 3 / 4)));
     const boss = rng.pick(far);
 
-    // マスの数は、割合を（スタートとボスを除いた）マス数に合わせて丸め、端数は「空」に足す
-    const ratio = floors.map.tileRatio as Record<string, number>;
-    const total = Object.values(ratio).reduce((s, v) => s + v, 0);
-    const area = w * h - 2;
+    // マスの種類：割合を（スタートとボスを除いた）マス数に合わせて丸め、端数は「空」に足す
+    const rest = cells.filter(([x, y]) => !(x === start[0] && y === start[1]) && !(x === boss[0] && y === boss[1]));
+    const total = Object.values(MAP.tileRatio).reduce((s, v) => s + v, 0);
     const counts: Record<string, number> = {};
     let used = 0;
-    for (const k of Object.keys(ratio)) { counts[k] = Math.floor((ratio[k] as number) * area / total + 0.5); used += counts[k] as number; }
-    counts["empty"] = (counts["empty"] ?? 0) + (area - used);
+    for (const k of Object.keys(MAP.tileRatio)) { counts[k] = Math.floor((MAP.tileRatio[k] as number) * rest.length / total + 0.5); used += counts[k] as number; }
+    counts["empty"] = (counts["empty"] ?? 0) + (rest.length - used);
     const pool: TileType[] = [];
     for (const k of Object.keys(counts)) for (let i = 0; i < (counts[k] as number); i++) pool.push(k as TileType);
     const shuffled = rng.shuffle(pool);
 
     const tiles: Tile[][] = [];
-    for (let y = 0; y < h; y++) { tiles.push([]); for (let x = 0; x < w; x++) (tiles[y] as Tile[]).push({ type: "empty", seen: false, cleared: false }); }
+    for (let y = 0; y < h; y++) { tiles.push([]); for (let x = 0; x < w; x++) (tiles[y] as Tile[]).push({ type: "wall", seen: false, cleared: false }); }
     (tiles[start[1]] as Tile[])[start[0]] = { type: "start", seen: true, cleared: true };
-    for (const [x, y] of coords)
-    {
-        const isBoss = x === boss[0] && y === boss[1];
-        (tiles[y] as Tile[])[x] = { type: isBoss ? "boss" : (shuffled.pop() ?? "empty"), seen: false, cleared: false };
-    }
+    (tiles[boss[1]] as Tile[])[boss[0]] = { type: "boss", seen: false, cleared: false };
+    for (const [x, y] of rest) (tiles[y] as Tile[])[x] = { type: shuffled.pop() ?? "empty", seen: false, cleared: false };
     return { w, h, start, boss, tiles };
 }

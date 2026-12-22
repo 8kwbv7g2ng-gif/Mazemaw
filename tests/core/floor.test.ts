@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shown } from "../../src/core";
 import { Rng, allWaiting, canJoinBoss, canMove, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
 
 const fresh = (players = 2, seed = 3): FloorState => newFloorState(new Rng(seed), players);
@@ -9,7 +10,7 @@ function placeNext(fs: FloorState, p: number, type: string): [number, number]
     for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++)
         if (fs.map.tiles[y]![x]!.type === type)
             for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
-                if (fs.map.tiles[y + b]?.[x + a] && fs.map.tiles[y + b]![x + a]!.type !== type) { fs.pos[p] = [x + a, y + b]; return [x, y]; }
+                if (fs.map.tiles[y + b]?.[x + a] && fs.map.tiles[y + b]![x + a]!.type !== type && fs.map.tiles[y + b]![x + a]!.type !== "wall") { fs.pos[p] = [x + a, y + b]; return [x, y]; }
     throw new Error("無い：" + type);
 }
 
@@ -21,15 +22,19 @@ describe("floor（1マスずつ進む）", () =>
         for (const p of fs.players) { expect(fs.step[p]).toBe("move"); expect(fs.pos[p]).toEqual(fs.map.start); }
         expect(fs.round).toBe(1);
     });
-    it("動けるのは、上下左右の隣のマスだけ（斜め・2マス先・地図の外は不可）", () =>
+    it("動けるのは、上下左右の隣の通路だけ（斜め・2マス先・壁・地図の外は不可）", () =>
     {
         const fs = fresh(); const [sx, sy] = fs.map.start;
-        expect(canMove(fs, 0, sx + 1, sy)).toBe(true);
-        expect(canMove(fs, 0, sx, sy - 1)).toBe(true);
+        const t = (x: number, y: number) => fs.map.tiles[y]?.[x];
+        const walk = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => t(sx + a!, sy + b!) && t(sx + a!, sy + b!)!.type !== "wall");
+        expect(walk.length).toBeGreaterThanOrEqual(1);
+        expect(moves(fs, 0).length).toBe(walk.length);
+        for (const [a, b] of walk) expect(canMove(fs, 0, sx + a!, sy + b!)).toBe(true);
         expect(canMove(fs, 0, sx + 1, sy - 1)).toBe(false);
         expect(canMove(fs, 0, sx + 2, sy)).toBe(false);
         expect(canMove(fs, 0, sx - 1, sy)).toBe(false);
-        expect(moves(fs, 0).length).toBe(2);
+        // 壁へは、隣でも動けない
+        for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (t(x, y)!.type === "wall") expect(canMove(fs, 0, x, y)).toBe(false);
     });
     it("動いたら、その番は動けない。済んだ人は wait", () =>
     {
@@ -147,13 +152,34 @@ describe("floor（保存・通信）", () =>
     });
     it("通信で配る地図には、まだ見ていないマスの種類とボスの位置が入らない", () =>
     {
-        const fs = fresh(3); const [sx, sy] = fs.map.start; move(fs, 0, sx + 1, sy);
+        const fs = fresh(3); const [fx, fy] = moves(fs, 0)[0]!; move(fs, 0, fx, fy);
         const v = publicView(fs);
         expect(v.map.boss).toEqual([-1, -1]);
         for (let y = 0; y < v.map.h; y++) for (let x = 0; x < v.map.w; x++)
-            if (!v.map.tiles[y]![x]!.seen) expect(v.map.tiles[y]![x]!.type).toBe("empty");
+            if (!v.map.tiles[y]![x]!.seen) expect(v.map.tiles[y]![x]!.type).toBe(fs.map.tiles[y]![x]!.type === "wall" ? "wall" : "empty");
         // 元は変わらない
         expect(fs.map.boss[0]).toBeGreaterThanOrEqual(0);
     });
     it("同じ種なら、同じ階になる", () => expect(fresh(4, 9)).toEqual(fresh(4, 9)));
+});
+
+describe("floor（見える範囲）", () =>
+{
+    it("最初に描くのは、スタートと、その隣の通路だけ。遠いマスは描かない", () =>
+    {
+        const fs = fresh(); const [sx, sy] = fs.map.start;
+        let n = 0;
+        for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (shown(fs, x, y)) n++;
+        expect(n).toBe(1 + moves(fs, 0).length);
+        expect(shown(fs, sx, sy)).toBe(true);
+        const far = [fs.map.boss[0], fs.map.boss[1]] as [number, number];
+        expect(shown(fs, far[0], far[1])).toBe(false);
+    });
+    it("進むと、見たマスは残り、新しい隣が増える。壁は描かない", () =>
+    {
+        const fs = fresh(); const [fx, fy] = moves(fs, 0)[0]!; move(fs, 0, fx, fy);
+        expect(shown(fs, fs.map.start[0], fs.map.start[1])).toBe(true);
+        expect(shown(fs, fx, fy)).toBe(true);
+        for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (fs.map.tiles[y]![x]!.type === "wall") expect(shown(fs, x, y)).toBe(false);
+    });
 });

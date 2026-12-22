@@ -47,7 +47,7 @@ export function moves(fs: FloorState, p: number): [number, number][]
     const [x, y] = fs.pos[p] as [number, number];
     return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
         .map(([a, b]) => [x + a, y + b] as [number, number])
-        .filter(([a, b]) => tileAt(fs, a, b) !== undefined);
+        .filter(([a, b]) => { const t = tileAt(fs, a, b); return t !== undefined && t.type !== "wall"; });
 }
 
 export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => moves(fs, p).some(([a, b]) => a === x && b === y);
@@ -134,11 +134,23 @@ export function visible(fs: FloorState, x: number, y: number): Seen
     return t && t.seen ? t.type : "fog";
 }
 
-/** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ） */
+/**
+ * 画面に描くマスか。壁は描かない。見たことのあるマスと、いま誰かの隣にあるマス（進める先）だけを描き、
+ * それ以外は、真っ暗なまま（描かない）。進むと、周りが少しずつ広がる。
+ */
+export function shown(fs: FloorState, x: number, y: number): boolean
+{
+    const t = tileAt(fs, x, y);
+    if (!t || t.type === "wall") return false;
+    if (t.seen) return true;
+    return fs.players.some(p => { const q = fs.pos[p] as [number, number]; return Math.abs(q[0] - x) + Math.abs(q[1] - y) === 1; });
+}
+
+/** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ。壁はそのまま） */
 export function publicView(fs: FloorState): FloorState
 {
     const copy: FloorState = JSON.parse(JSON.stringify(fs));
-    for (const row of copy.map.tiles) for (const t of row) if (!t.seen) t.type = "empty";
+    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && t.type !== "wall") t.type = "empty";
     copy.map.boss = [-1, -1];
     return copy;
 }
