@@ -3,7 +3,7 @@
   "exclusivePercent": 60,
   "roles": {
     "attack": {
-      "name": "攻め",
+      "name": "Slayer",
       "cards": [
         "k1",
         "k2",
@@ -56,10 +56,11 @@
         "k94",
         "k95"
       ],
-      "noGuard": true
+      "noGuard": true,
+      "ja": "攻め"
     },
     "defense": {
-      "name": "守り",
+      "name": "Guardian",
       "cards": [
         "k11",
         "k12",
@@ -72,10 +73,11 @@
         "k28",
         "k29",
         "k30"
-      ]
+      ],
+      "ja": "守り"
     },
     "support": {
-      "name": "補助",
+      "name": "Tactician",
       "cards": [
         "k7",
         "k8",
@@ -90,10 +92,11 @@
         "k36",
         "k37",
         "k38"
-      ]
+      ],
+      "ja": "補助"
     },
     "heal": {
-      "name": "回復",
+      "name": "Cleric",
       "cards": [
         "k5",
         "k6",
@@ -103,10 +106,11 @@
         "k42",
         "k43",
         "k44"
-      ]
+      ],
+      "ja": "回復"
     },
     "luck": {
-      "name": "運まかせ",
+      "name": "Wildcard",
       "cards": [
         "k13",
         "k14",
@@ -118,7 +122,8 @@
         "k50",
         "k51",
         "k52"
-      ]
+      ],
+      "ja": "運まかせ"
     }
   },
   "characters": [
