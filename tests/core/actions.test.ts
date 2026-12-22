@@ -889,9 +889,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは234種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは242種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(234); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(234);
+        expect(CARD_DEFS.length).toBe(242); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(242);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1373,7 +1373,7 @@ describe("Tactician の補助カード", () =>
     {
         const rs = ["士気高揚|堅陣の号令", "勝負どころ|作戦指示", "蓄える手|満ちる刻", "天啓|満月の祈り", "毒針|腐食の薬", "痺れ薬|混合薬", "援護射撃|追い風", "合わせ技|剣の舞"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(24);
+        expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(32);
     });
 });
 
@@ -1411,5 +1411,17 @@ describe("Cleric の回復・蘇生・召喚獣・反転回復", () =>
     {
         const rs = ["癒しの祈り|大いなる癒し", "みんなの癒し|聖なる雨", "還る魂|全員を起こす", "墓掘りの一撃|弔いの刃", "大鷲を呼ぶ|森の主", "守りの亀|癒しの鳥", "反転の癒し|呪いの注射", "呪い返し|呪いの本"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
+    });
+});
+
+describe("Guardian のレシピ8つ", () =>
+{
+    const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
+    it("8つとも合成できて、できたカードは出せる", () =>
+    {
+        const rs = ["盾撃ち|鉄壁の拳", "破城の一撃|城壁", "反撃の嵐|とげの盾", "倍返し|痛み分け", "団結の盾|絆の盾", "守護の咆哮|身代わり", "見切り|柳の舞", "空振り誘い|返し技"];
+        for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
+        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.st[0]!.block = 10;
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: id("崩城") }]; playCard(b, 0, 0); expect(b.enemy.hp).toBe(270); expect(b.st[0]!.block).toBe(0);
     });
 });
