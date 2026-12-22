@@ -235,6 +235,8 @@ class Scene:
             A.append((x+nx,y+ny));B.append((x-nx,y-ny))
         g=Polygon(A+B[::-1]);g=g if g.is_valid else g.buffer(0)
         s.el.append(f'<path d="{poly_d(g,.2)}" fill="{c}"/>');return s
+    def wire(s,pts,w):
+        s.el.append(f'<path d="{s.d(s.mp(pts))}" fill="none" stroke="{INK}" stroke-width="{w}"/>');return s
     def limb(s,ch,fill,**k):
         """(x,y,半幅) の列から腕・足・棒を作る"""
         n=len(ch);A=[];B=[]

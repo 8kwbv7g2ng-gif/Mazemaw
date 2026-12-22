@@ -27,6 +27,7 @@
 | 4 | フォント（モックで使用中。製品にはまだ入れていない） | Yusei Magic（作者表記：Yusei Magic Project Authors）／Zen Maru Gothic（作者：The Zen Maru Gothic Authors） | https://github.com/tanukifont/YuseiMagic ／ https://github.com/googlefonts/zen-marugothic ／ Google Fonts | SIL Open Font License 1.1（Claude が Web 検索で確認、ユーザーが Google Fonts の公式ページで Open Font License を確認：2026-12-22） | 可（文字ファイル単体で売るのは不可） | 可（同じライセンスで） | 要（著作権表示とライセンス文を同梱） | 2026-12-22 ユーザー（Google Fonts のライセンス欄） | 製品に入れるときは、文字ファイルを同梱し、Google に毎回つながない。Yusei Magic の作者表記は、情報源で食い違いがあった（Google Fonts のページで確認） |
 | 5 | 外部サービス | PeerJS の公開の受付係（0.peerjs.com） | https://peerjs.com/server/cloud | 利用条件は、公式ページから取れなかった（Claude の Web 検索、2026-12-22） | 無料で使えるが、保証はない | — | — | Claude が検索。ユーザーの確認は未 | 分かったこと：無料・つなぎ始めだけを手伝う・中継（TURN）は無い。公式は、本番では自分で立てることを勧めている。「50接続まで」は本で見た数字のみで未確認。第三者の記事では「寄付で運営・保証なし」。**公開して人が増える前に、自前の受付係（`peer` を動かす）か有料の仕組みへ替える判断が要る** |
 | 6 | 絵・音・カードの名前など | （まだ作っていない） | — | — | — | — | — | — | 作るときに、この表へ1行ずつ足す。AI で作る場合は、使ったサービスと利用規約を書く |
+| 7 | 絵（モックで使用中。製品にはまだ入れていない） | キャラの絵4人：キリ・ノア・ヴィオ・ユノ（`Tools/design-mock-characters/characters/`） | ユーザーから受け取った画像を切り抜いた。作ったサービスは未確認 | 未確認 | 未確認 | 未確認 | 未確認 | 未（ユーザーの確認待ち） | AI で作った絵なら、サービス名と利用規約を書く。上の方針「AI の絵は下書きのみ」と食い違うので、使う前に決めが要る |
 
 ## クレジット表記（公開版に載せる文）
 
