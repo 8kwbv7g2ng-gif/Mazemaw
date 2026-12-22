@@ -1,0 +1,23 @@
+{
+  "_note": "キャラ10体（名前・役割・最初から使えるか）は、ユーザーの決定（Issue #37）。専用カードの分け方は仮の案で、ユーザーが「この分け方でいく」と選んだもの。cards は、その役割の専用カードの id（data/cards.json）。exclusivePercent は、宝箱・ご褒美・商人に出るカードのうち、専用カードになる割合（％）。残りは、共通（役割に関係ないふつうのカード）。",
+  "exclusivePercent": 60,
+  "roles": {
+    "attack":  { "name": "攻め",     "cards": ["k1", "k2", "k15", "k16", "k17"] },
+    "defense": { "name": "守り",     "cards": ["k11", "k12", "k18", "k3", "k4"] },
+    "support": { "name": "補助",     "cards": ["k7", "k8", "k9", "k10", "k20"] },
+    "heal":    { "name": "回復",     "cards": ["k5", "k6", "k19"] },
+    "luck":    { "name": "運まかせ", "cards": ["k13", "k14"] }
+  },
+  "characters": [
+    { "id": "zanku",  "name": "ザンク",   "role": "attack",  "start": true },
+    { "id": "hibana", "name": "ヒバナ",   "role": "attack",  "start": false },
+    { "id": "toride", "name": "トリデ",   "role": "defense", "start": true },
+    { "id": "kaname", "name": "カナメ",   "role": "defense", "start": false },
+    { "id": "michibi","name": "ミチビ",   "role": "support", "start": false },
+    { "id": "hari",   "name": "ハリ",     "role": "support", "start": false },
+    { "id": "yuno",   "name": "ユノ",     "role": "heal",    "start": true },
+    { "id": "sora",   "name": "ソラハ",   "role": "heal",    "start": false },
+    { "id": "saiko",  "name": "サイコ",   "role": "luck",    "start": false },
+    { "id": "utakata","name": "ウタカタ", "role": "luck",    "start": false }
+  ]
+}

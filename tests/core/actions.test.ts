@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -938,4 +938,18 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok, d.id).toBe(true);
         }
     });
+});
+
+describe("キャラごとのカード", () =>
+{
+  it("人ごとに、割り当てのキャラの専用カードが多めに出る。宝箱は人数分で、1人1枚ぶんずつ役割に合わせる", () =>
+  {
+    const r = newRun(3, 3);
+    expect(r.members[0]!.char).toBe("zanku"); expect(r.members[1]!.char).toBe("toride"); expect(r.members[2]!.char).toBe("yuno");
+    let mine = 0, total = 0;
+    for (let s = 1; s <= 80; s++) { const q = newRun(s, 3); for (const c of rewardChoices(q, 3, 2)) { total++; if (c.id && ["k5", "k6", "k19"].includes(c.id)) mine++; } }
+    expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割
+    const q = newRun(5, 3); expect(q.floor.players.flatMap(p => rewardChoices(q, 1, p)).length).toBe(3);
+    expect(parseSave(serialize(r)).ok).toBe(true);
+  });
 });

@@ -1,0 +1,39 @@
+import data from "../../data/characters.json";
+import { CARD_DEFS, Card, roundHalfUp } from "./cards";
+import type { Rng } from "./rng";
+import chestData from "../../data/cards.json";
+
+/**
+ * キャラ（10体）と、役割ごとの専用カード（data/characters.json）。
+ * 宝箱・ご褒美・商人に出るカードは、そのキャラの役割の専用カードが多め（exclusivePercent）で、残りは共通。
+ */
+export interface CharDef { id: string; name: string; role: string; start: boolean }
+export const CHARACTERS: readonly CharDef[] = data.characters as CharDef[];
+export const charDef = (id: string | undefined): CharDef | undefined => CHARACTERS.find(c => c.id === id);
+export const EXCLUSIVE_PERCENT = data.exclusivePercent;
+
+/** はじめから使えるキャラ（3体）の次に、順に割り当てる。いまは、キャラを選ぶ画面が無いので、人の番号から決める仮の割り当て */
+export const defaultChar = (p: number): string => (CHARACTERS.filter(c => c.start).concat(CHARACTERS.filter(c => !c.start))[p % CHARACTERS.length] as CharDef).id;
+
+/** その役割の専用カードの id */
+export const roleCardIds = (role: string): string[] => ((data.roles as Record<string, { cards: string[] }>)[role]?.cards ?? []);
+
+/**
+ * そのキャラ向けに、カードを n 枚選ぶ（重ならない）。専用カードは exclusivePercent の確率。
+ * 専用が尽きたら共通から、共通が尽きたら専用から。scale は階の強さ。
+ */
+export function cardsForChar(charId: string | undefined, n: number, scale: number, rng: Rng): Card[]
+{
+    const def = charDef(charId);
+    const mine = def ? roleCardIds(def.role) : [];
+    const ex = rng.shuffle(CARD_DEFS.filter(d => mine.includes(d.id)).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card)));
+    const common = rng.shuffle((chestData.chestPool as number[][]).map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 } as Card)));
+    const out: Card[] = [];
+    for (let k = 0; k < n; k++)
+    {
+        const wantEx = def !== undefined && rng.int(100) < EXCLUSIVE_PERCENT;
+        const c = (wantEx ? ex.pop() ?? common.pop() : common.pop() ?? ex.pop());
+        if (c) out.push(c);
+    }
+    return out;
+}

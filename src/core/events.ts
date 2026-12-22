@@ -43,7 +43,7 @@ export function runChoice(run: Run, p: number, c: EventChoice): string
         {
             if ("hp" in s) { const b = m.hp; m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(floors.player.hp, m.hp + s.hp)); const d = m.hp - b; if (d) out.push("体力 " + (d > 0 ? "＋" : "－") + Math.abs(d)); }
             else if ("coin" in s) { if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin); out.push(currencyName + " " + (s.coin > 0 ? "＋" : "－") + Math.abs(s.coin)); }
-            else if ("card" in s) { for (let k = 0; k < s.card; k++) { const cs = rewardChoices(run, 1); if (cs[0]) { addCard(run, p, cs[0]); out.push("カードを1枚手に入れた"); } } }
+            else if ("card" in s) { for (let k = 0; k < s.card; k++) { const cs = rewardChoices(run, 1, p); if (cs[0]) { addCard(run, p, cs[0]); out.push("カードを1枚手に入れた"); } } }
             else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) out.push(restUpgrade(run, p) ? "カードが強くなった" : "強くできるカードがなかった"); }
             else if ("relic" in s) { const l = RELICS.filter(r => !m.relics.includes(r.id)); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r) { m.relics.push(r.id); out.push("レリック「" + r.name + "」を手に入れた"); } else out.push("もらえるレリックが無かった"); }
             else if ("item" in s) { const l = gearList("item"); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r && m.items.length < ITEM_MAX) { m.items.push(r.id); out.push("「" + r.name + "」を手に入れた"); } else out.push("持ちきれなかった"); }

@@ -1,4 +1,5 @@
 import floors from "../../data/floors.json";
+import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor } from "./enemies";
 import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
@@ -20,14 +21,16 @@ import { Rng } from "./rng";
  *  4 …… 持ち物と装備を足した。各人に weapon・armor（装備中の id か null）と items（アイテムの id の並び。3個まで）。商品の形も増えた（kind が weapon/armor/item の商品）。
  *  5 …… レリックを足した。各人に relics（持っているレリックの id の並び）。商品に kind が relic のものが増えた。
  *        （4 → 5 の変換：全員の relics を空にする）
+ *  6 …… キャラを足した。各人に char（キャラの id）。宝箱・ご褒美・商人のカードは、そのキャラの役割で変わる。
+ *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[] }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
@@ -57,7 +60,7 @@ export function newRun(seed: number, players: number): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [] };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p) };
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], status: "playing" };
 }
@@ -162,9 +165,10 @@ export const allDown = (run: Run): boolean => run.floor.players.every(p => ((run
 // ---- 報酬・イベント ----
 
 /** ご褒美に出る3枚の候補、または宝箱の中身（n 枚。階ごとに強くなる） */
-export function rewardChoices(run: Run, n = 3): Card[]
+export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 {
     const scale = (floors.floors[run.floorIndex] as { cardScale: number }).cardScale;
+    if (p !== undefined) return withRng(run, rng => cardsForChar((run.members[p] as Member).char, n, scale, rng));     // そのキャラ向けのカード
     return withRng(run, rng => chestCards(scale, pool => rng.shuffle(pool).slice(0, n)));
 }
 
@@ -235,6 +239,12 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
     },
+    5: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, char: defaultChar(Number(k)) };
+        return { ...old, v: 6, members };
+    },
     4: old =>
     {
         const members: Record<string, unknown> = {};
@@ -286,7 +296,7 @@ function validate(x: Record<string, unknown>): Run | null
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
-        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || !Array.isArray(m.deck)) return null;
+        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.deck)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;

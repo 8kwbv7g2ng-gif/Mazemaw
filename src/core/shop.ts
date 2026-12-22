@@ -1,6 +1,7 @@
 import economy from "../../data/economy.json";
 import { Good } from "./map";
-import { chestCards, roundHalfUp } from "./cards";
+import { roundHalfUp } from "./cards";
+import { cardsForChar } from "./characters";
 import { RELICS, relicDef, relicSum } from "./relic";
 import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
@@ -30,7 +31,8 @@ export function makeStock(run: Run): Good[]
     const n = economy.shop.cardsPerShop;
     return withRng(run, rng =>
     {
-        const cards = chestCards(scale, pool => rng.shuffle(pool).slice(0, n));
+        const party = run.floor.players;
+        const cards = Array.from({ length: n }, (_, i) => cardsForChar((run.members[party[i % party.length] as number] as { char: string }).char, 1, scale, rng)[0]).filter((c): c is NonNullable<typeof c> => c !== undefined);   // 人ごとの役割を順に回して並べる
         const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
         const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
         for (const kind of ["weapon", "armor", "item"] as GearKind[])

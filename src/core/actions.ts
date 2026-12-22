@@ -162,7 +162,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     if (e.tile === "chest" && (ev.type as string) === "chest")
     {
         const t = fs.map.tiles[y]![x]!;
-        if (!t.loot) t.loot = rewardChoices(run, run.players);        // 最初に開けた人が、中身（人数分）を決める
+        if (!t.loot) t.loot = fs.players.flatMap(q => rewardChoices(run, 1, q));        // 最初に開けた人が、中身（人数分）を決める
     }
     run.ev[p] = ev;
     return yes({ msg: "", log });
@@ -251,7 +251,7 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
     }
     const p = b.ps[0] as number;
     settleBattle(run, b, true);
-    run.ev[p] = { type: "reward", choices: rewardChoices(run), back: [...(fs.pos[p] as [number, number])] as [number, number] };
+    run.ev[p] = { type: "reward", choices: rewardChoices(run, 3, p), back: [...(fs.pos[p] as [number, number])] as [number, number] };
     const coin = income(run, "fightWin") + relicSum((run.members[p] as Member).relics, "winCoin"); gainCoin(run, p, coin);
     { const mw = run.members[p] as Member; if (mw.hp > 0) mw.hp = Math.min(floors.player.hp, mw.hp + relicSum(mw.relics, "winHeal")); }   // 傷薬の瓶
     return coin;
