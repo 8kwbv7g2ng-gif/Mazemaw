@@ -7,3 +7,4 @@ export * from "./solo";
 export * from "./protocol";
 export * from "./lobby";
 export * from "./floor";
+export * from "./run";

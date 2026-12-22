@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import floors from "../../data/floors.json";
+import { MAX_FLOOR, Migration, REVIVE_HP, Rng, SAVE_VERSION, addCard, allDone, beginRound, defeated, endRound, endTurn, joinRunBattle, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
+
+describe("run（新しい挑戦）", () =>
+{
+    it("全員が最初のデッキ9枚と体力40で、1階から始まる", () =>
+    {
+        const r = newRun(5, 3);
+        expect(r.floorIndex).toBe(0); expect(r.status).toBe("playing"); expect(r.v).toBe(SAVE_VERSION);
+        for (let p = 0; p < 3; p++) { expect(r.members[p]!.deck.length).toBe(9); expect(r.members[p]!.hp).toBe(floors.player.hp); }
+    });
+    it("同じ種なら、同じ挑戦", () => expect(newRun(9, 4)).toEqual(newRun(9, 4)));
+    it("全員のデッキは別の入れ物（1人に足しても、他の人は増えない）", () =>
+    {
+        const r = newRun(1, 2); addCard(r, 0, { a: 8, g: 0, n: 0 });
+        expect(r.members[0]!.deck.length).toBe(10); expect(r.members[1]!.deck.length).toBe(9);
+    });
+});
+
+describe("run（戦いとのつなぎ）", () =>
+{
+    it("戦いに入ると、デッキと体力が戦いに渡り、手札が配られる", () =>
+    {
+        const r = newRun(2, 2); r.members[0]!.hp = 30;
+        const b = startSoloBattle(r, 0);
+        expect(r.battle).toBe(b); expect(b.hp[0]).toBe(30); expect(b.st[0]!.hand.length).toBe(floors.player.hand);
+    });
+    it("勝つと体力が書き戻り、倒れていた人は REVIVE_HP で戻る。戦いは閉じる", () =>
+    {
+        const r = newRun(2, 2); const b = startBossBattle(r, 0);
+        joinRunBattle(r, 1);
+        b.hp[0] = 12; b.hp[1] = 0; b.down.push(1);
+        settleBattle(r, true);
+        expect(r.members[0]!.hp).toBe(12); expect(r.members[1]!.hp).toBe(REVIVE_HP); expect(r.battle).toBeNull(); expect(r.status).toBe("playing");
+    });
+    it("負けると挑戦が終わる", () =>
+    {
+        const r = newRun(2, 2); startSoloBattle(r, 0); r.battle!.hp[0] = 0;
+        settleBattle(r, false);
+        expect(r.status).toBe("lost");
+    });
+    it("通しで1回、戦いを最後まで動かせる（番の終わり→次の番→勝ち）", () =>
+    {
+        const r = newRun(3, 2); const b = startSoloBattle(r, 0);
+        for (let i = 0; i < 40 && !defeated(b); i++)
+        {
+            const s = b.st[0]!;
+            while (s.energy > 0 && s.hand.length > 0 && !defeated(b)) playCard(b, 0, s.hand.findIndex(c => c.a > 0) >= 0 ? s.hand.findIndex(c => c.a > 0) : 0);
+            if (defeated(b)) break;
+            endTurn(b, 0); expect(allDone(b)).toBe(true);
+            if (endRound(b).lost) break;
+            nextBattleRound(r);
+        }
+        expect(defeated(b)).toBe(true);
+        settleBattle(r, true);
+        expect(r.members[0]!.hp).toBeGreaterThan(0);
+    });
+});
+
+describe("run（報酬・イベント）", () =>
+{
+    it("報酬の候補は3枚。階が上がるほど強い", () =>
+    {
+        const a = newRun(4, 2); const c1 = rewardChoices(a);
+        expect(c1.length).toBe(3);
+        const b = newRun(4, 2); b.floorIndex = 2; const c3 = rewardChoices(b);
+        const sum = (cs: { a: number; g: number }[]) => cs.reduce((s, c) => s + c.a + c.g, 0);
+        expect(sum(c3)).toBeGreaterThan(sum(c1));
+    });
+    it("報酬を引くと乱数が進む。同じ操作を同じ順にすれば、同じ結果になる", () =>
+    {
+        const a = newRun(4, 2), b = newRun(4, 2);
+        const start = a.rngState;
+        const a1 = rewardChoices(a), b1 = rewardChoices(b);
+        expect(a1).toEqual(b1);
+        expect(a.rngState).not.toBe(start);
+        expect(rewardChoices(a)).toEqual(rewardChoices(b));   // 2回目も同じ
+    });
+    it("休憩：回復は40まで。強化は、弱い攻撃カードを1枚25%強くする", () =>
+    {
+        const r = newRun(6, 2); r.members[0]!.hp = 35;
+        expect(restHeal(r, 0)).toBe(5); expect(r.members[0]!.hp).toBe(40);
+        const up = restUpgrade(r, 1)!;
+        expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
+        expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+    });
+    it("罠：体力を失うが、倒れはしない", () =>
+    {
+        const r = newRun(6, 2); expect(trapHit(r, 0)).toBe(floors.player.trap);
+        r.members[1]!.hp = 3; expect(trapHit(r, 1)).toBe(2); expect(r.members[1]!.hp).toBe(1);
+    });
+});
+
+describe("run（階の進み）", () =>
+{
+    it("次の階へ進むと、新しい階の地図になり、全員が少し回復する", () =>
+    {
+        const r = newRun(7, 2); r.members[0]!.hp = 20; const first = JSON.stringify(r.floor.map);
+        nextFloor(r);
+        expect(r.floorIndex).toBe(1); expect(JSON.stringify(r.floor.map)).not.toBe(first);
+        expect(r.members[0]!.hp).toBe(20 + floors.player.floorHeal);
+        expect(r.members[1]!.hp).toBe(floors.player.hp);
+    });
+    it("最後の階のあとは、挑戦に勝つ", () =>
+    {
+        const r = newRun(7, 2); r.floorIndex = MAX_FLOOR - 1; nextFloor(r);
+        expect(r.status).toBe("won"); expect(r.floorIndex).toBe(MAX_FLOOR - 1);
+    });
+});
+
+describe("save（版つきのセーブ）", () =>
+{
+    it("保存して読むと、同じ状態に戻る（戦いの最中も）", () =>
+    {
+        const r = newRun(8, 3); startBossBattle(r, 1); playCard(r.battle!, 1, 0);
+        const res = parseSave(serialize(r));
+        expect(res.ok).toBe(true);
+        if (res.ok) expect(res.run).toEqual(r);
+    });
+    it("読んだあとの続きが、読む前と同じ結果になる（乱数の状態が戻る）", () =>
+    {
+        const r = newRun(8, 2);
+        const res = parseSave(serialize(r)); if (!res.ok) throw new Error("読めない");
+        expect(rewardChoices(res.run)).toEqual(rewardChoices(r));
+    });
+    it("古い版は、変換して読める", () =>
+    {
+        // 版1→2 の変換の例（仮の版2：「名前」の項目が増えた）
+        const r = newRun(1, 2); const old = { ...JSON.parse(serialize(r)), v: 1 };
+        const mig: Record<number, Migration> = { 1: o => ({ ...o, v: 2, extra: "既定" }) };
+        const res = parseSave(JSON.stringify(old), mig, 2);
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(2); expect((res.run as unknown as { extra: string }).extra).toBe("既定"); }
+    });
+    it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
+    {
+        const base = JSON.parse(serialize(newRun(1, 2)));
+        const noMig = parseSave(JSON.stringify({ ...base, v: 1 }), {}, 2);
+        expect(noMig.ok).toBe(false);
+        const future = parseSave(JSON.stringify({ ...base, v: 99 }));
+        expect(future.ok).toBe(false); if (!future.ok) expect(future.reason).toContain("新しい版");
+        for (const bad of ["", "{", "null", "[]", JSON.stringify({ v: 1 }), JSON.stringify({ ...base, players: 9 }), JSON.stringify({ ...base, members: {} }), JSON.stringify({ ...base, status: "なぞ" })])
+            expect(parseSave(bad).ok).toBe(false);
+    });
+    it("いまの版は SAVE_VERSION と一致する", () => expect(JSON.parse(serialize(newRun(1, 2))).v).toBe(SAVE_VERSION));
+});
