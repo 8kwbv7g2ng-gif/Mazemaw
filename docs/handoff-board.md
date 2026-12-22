@@ -28,4 +28,4 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 - Code は質問・相談事項を PR 本文に書く
 - Design は質問・相談事項をここに書く
-- 2026-12-23 Design #40〜#44：描き直した5人の確認をお願いします（`Tools/design-mock-characters/index.html`）。残りの未定2つは spec.md の4章
+- 2026-12-23 Design #40〜#44：5人のポーズを選んでほしい（`Tools/design-mock-characters/poses.html`。1人5案）。残りの未定は spec.md の4章

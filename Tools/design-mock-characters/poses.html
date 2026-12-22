@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazemaw ポーズを選ぶ（5人×5案）</title>
+<meta name="claude:search" content="Mazemaw のキャラクター5人のポーズを、1人5案のラフから選ぶページ。絵を押すと選べて、選んだ番号をまとめてコピーできる。">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f0e1;color:#1c1714;font-family:"Hiragino Sans","Yu Gothic",system-ui,sans-serif;line-height:1.55}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}p{font-size:14px;margin:0}
+.r{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.r button{font:inherit;color:inherit;text-align:left;padding:0;background:#fbf7ec;border:2px solid #1c1714;border-radius:6px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.r button[aria-pressed=true]{outline:5px solid #b5482f;outline-offset:-1px}
+.r button:focus-visible{outline:4px solid #3c6e9c}
+.r img{width:100%;aspect-ratio:260/380;display:block;background:#ece4d0;border-bottom:2px solid #1c1714}
+.r span{padding:7px 10px 9px;font-size:14px}.r b{font-size:16px;margin-right:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#1c1714;color:#f6f0e1;padding:12px 16px;display:flex;gap:14px;align-items:center;justify-content:center;font-size:15px;flex-wrap:wrap}
+.bar button{font:inherit;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#f0c36a;color:#1c1714;font-weight:700;cursor:pointer}
+@media(max-width:760px){.r{display:flex;overflow-x:auto;padding:4px}.r button{flex:0 0 46%}main{padding-bottom:150px}}
+</style></head><body><main>
+<h1>ポーズを選ぶ</h1>
+<p>1人1つずつ、絵を押して選んでください。動きを見るためのラフなので、服や装備の描き込みは、決まってから仕上げます。</p>
+<div id="list"></div>
+</main>
+<div class="bar"><span id="out" aria-live="polite">まだ選んでいません</span><button id="copy">選んだ番号をコピー</button></div>
+<script>
+const D=[['kiri','キリ','Slayer（攻め）',['しゃがんで潜む（今の構図）','低い姿勢で走る','背を向け、肩ごしに見る','まっすぐ立ち、小刀を顔の横に','跳びかかる']],
+['noa','ノア','Guardian（守り）',['盾を構え、後ろの仲間を手で止める（今の構図）','盾を立て、上に両手を重ねて仁王立ち','盾ごと体当たりする','盾を背負い、腕を組む','ひざをつき、大きな盾の陰で守る']],
+['vio','ヴィオ','Tactician（補助）',['敵を指さし、地図が床まで垂れる（今の構図）','地図を両手で大きく広げる','眼鏡に手をやり、地図を脇に抱える','箱に足をのせ、地図に書きこむ','巻いた地図をふり上げて号令']],
+['yuno','ユノ','Cleric（回復）',['両手でつえにしがみつく（今の構図）','ひざをつき、包帯を差し出す','つえを高くかかげる','包帯を持って駆けつける','つえを背に、手を合わせて祈る']],
+['jack','ジャック','Wildcard（運まかせ）',['片足を上げてコインをはじく（今の構図）','帽子をとって深くおじぎ','箱に腰かけ、足を組む','両腕を広げてコインをばらまく','足を交差し、帽子に手。背中にコインを隠す']]];
+const pick={},$=i=>document.getElementById(i);
+$('list').innerHTML=D.map(([id,n,r,p])=>`<h2>${n}　${r}</h2><div class="r">${p.map((t,i)=>`<button data-c="${n}" data-n="${i+1}" aria-pressed="false"><img src="poses/${id}-${i+1}.svg" alt=""><span><b>${i+1}</b>${t}</span></button>`).join('')}</div>`).join('');
+const text=()=>D.filter(d=>pick[d[1]]).map(d=>d[1]+pick[d[1]]).join('・');
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {c,n}=b.dataset;pick[c]=pick[c]===n?undefined:n;
+b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.n===pick[c]));$('out').textContent=text()||'まだ選んでいません'};
+$('copy').onclick=()=>{const t=text();if(!t)return;navigator.clipboard.writeText(t).then(()=>$('copy').textContent='コピーしました',()=>$('copy').textContent='上の文字を写してください');setTimeout(()=>$('copy').textContent='選んだ番号をコピー',2000)};
+</script></body></html>
