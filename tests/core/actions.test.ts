@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
+import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
 import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
@@ -1461,5 +1461,24 @@ describe("Wildcard の運まかせカード", () =>
         const rs = ["大当たり|乾坤一擲", "二度打ち|三連賭け", "願掛け|四つ葉の祈り", "幸運の鈴|笑う運命", "大儲け|金のさいころ・改", "賭場の常連|貯めて増やす", "仲間の命を賭ける|全員の運命", "運命の逆転|死中に活"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
         expect(roleCardIds("luck").length).toBe(50); expect(roleCardIds("attack").length).toBe(50);
+    });
+});
+
+describe("レアリティ：強いカードほど報酬に出にくい", () =>
+{
+    it("コスト3は超レア・コスト2か1戦1回はレア・ほかは通常。重みつきの並べ替えは、重ならず、軽いものが多く先頭に来る", () =>
+    {
+        const nm = (n: string) => CARD_DEFS.find(c => c.name === n)!;
+        expect(rarityOf(nm("乾坤一擲"))).toBe(3); expect(rarityOf(nm("大当たり"))).toBe(2); expect(rarityOf(nm("お守り"))).toBe(1); expect(rarityOf({ a: 5, g: 0, n: 0 })).toBe(1);
+        const items = [{ id: "a", w: 100 }, { id: "b", w: 10 }]; let first = 0;
+        for (let s = 1; s <= 200; s++) { const o = weightedOrder(items, x => x.w, new Rng(s)); expect(o.length).toBe(2); expect(new Set(o.map(x => x.id)).size).toBe(2); if (o[0]!.id === "a") first++; }
+        expect(first).toBeGreaterThan(160);
+    });
+    it("報酬に出るカードの、超レアの割合が、全体の割合より低い", () =>
+    {
+        let rare = 0, total = 0;
+        for (let s = 1; s <= 150; s++) { const q = newRun(s, 4); for (const c of rewardChoices(q, 3, 1)) { total++; if (rarityOf(c) === 3) rare++; } }
+        const pool = CARD_DEFS.filter(c => !c.mergeOnly && roleCardIds("attack").includes(c.id)); const share = pool.filter(c => rarityOf(c) === 3).length / pool.length;
+        expect(rare / total).toBeLessThan(share);
     });
 });

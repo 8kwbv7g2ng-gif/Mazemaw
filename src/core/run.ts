@@ -5,7 +5,7 @@ import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
-import { Card, chestCards, roundHalfUp, starterDeck } from "./cards";
+import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 
@@ -188,7 +188,7 @@ export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 {
     const scale = (floors.floors[run.floorIndex] as { cardScale: number }).cardScale;
     if (p !== undefined) return withRng(run, rng => cardsForChar((run.members[p] as Member).char, n, scale, rng));     // そのキャラ向けのカード
-    return withRng(run, rng => chestCards(scale, pool => rng.shuffle(pool).slice(0, n)));
+    return withRng(run, rng => chestCards(scale, pool => weightedOrder(pool, rarityWeight, rng).slice(0, n)));
 }
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }

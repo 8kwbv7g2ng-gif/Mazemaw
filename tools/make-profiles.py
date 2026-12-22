@@ -170,11 +170,12 @@ for c in chars:
     cfg = S[c["id"]]; rn, rc = ROLE[c["role"]]
     trait = c.get("trait", "").split("：")[0]
     ps = c.get("trait", "").split("：", 1)[-1]
+    unl = ('<dt>解放条件</dt><dd>' + html.escape(c['unlock']) + '</dd>') if c.get('unlock') else ''
     cards.append(f'''<article class="card" data-role="{c["role"]}">
 <div class="pic" style="--rc:{rc}">{avatar(c)}</div>
 <div class="body"><h2>{html.escape(c["name"])}{'<span class="star" title="最初から使える">★</span>' if c.get("start") else ''}</h2>
 <p class="tags"><span style="background:{rc}">{rn}</span><span class="t">{html.escape(trait)}</span></p>
-<dl><dt>性格</dt><dd>{html.escape(ps)}</dd><dt>見た目</dt><dd>{html.escape(cfg["look"])}</dd><dt>過去</dt><dd>{html.escape(cfg["story"])}</dd><dt>つながり</dt><dd>{html.escape(cfg["ties"])}</dd></dl></div></article>''')
+<dl><dt>性格</dt><dd>{html.escape(ps)}</dd><dt>見た目</dt><dd>{html.escape(cfg["look"])}</dd><dt>過去</dt><dd>{html.escape(cfg["story"])}</dd><dt>つながり</dt><dd>{html.escape(cfg["ties"])}</dd>{unl}</dl></div></article>''')
 TABS = "".join(f'<button data-f="{k}">{v[0]}</button>' for k, v in ROLE.items())
 page = f'''<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

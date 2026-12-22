@@ -1,5 +1,5 @@
 import data from "../../data/characters.json";
-import { CARD_DEFS, Card, roundHalfUp } from "./cards";
+import { CARD_DEFS, Card, rarityWeight, roundHalfUp, weightedOrder } from "./cards";
 import type { Rng } from "./rng";
 import chestData from "../../data/cards.json";
 
@@ -26,14 +26,14 @@ export function cardsForChar(charId: string | undefined, n: number, scale: numbe
 {
     const def = charDef(charId);
     const mine = def ? roleCardIds(def.role) : [];
-    const ex = rng.shuffle(CARD_DEFS.filter(d => mine.includes(d.id)).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card)));
+    const ex = weightedOrder(CARD_DEFS.filter(d => mine.includes(d.id)).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card)), rarityWeight, rng);   // 強いカードほど出にくい
     const noGuard = def !== undefined && !!(data.roles as Record<string, { noGuard?: boolean }>)[def.role]?.noGuard;   // 攻めは、守りだけのカードが出ない
     const common = rng.shuffle((chestData.chestPool as number[][]).filter(([, g]) => !noGuard || g === 0).map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 } as Card)));
     const out: Card[] = [];
     for (let k = 0; k < n; k++)
     {
         const wantEx = def !== undefined && rng.int(100) < EXCLUSIVE_PERCENT;
-        const c = (wantEx ? ex.pop() ?? common.pop() : common.pop() ?? ex.pop());
+        const c = (wantEx ? ex.shift() ?? common.pop() : common.pop() ?? ex.shift());
         if (c) out.push(c);
     }
     return out;

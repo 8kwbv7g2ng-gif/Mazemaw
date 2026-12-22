@@ -1,6 +1,7 @@
 import cardsData from "../../data/cards.json";
 import floors from "../../data/floors.json";
 import recipesData from "../../data/recipes.json";
+import type { Rng } from "./rng";
 
 /** a=攻撃 g=守り n=合成の回数 */
 export interface Card { a: number; g: number; n: number; id?: string }
@@ -49,7 +50,7 @@ export function starterDeck(): Card[]
 }
 
 /** 宝箱・ご褒美に出るカードの候補（階ごとに強くなる） */
-export function chestCards(scale: number, pick3: <T>(a: readonly T[]) => T[]): Card[]
+export function chestCards(scale: number, pick3: (a: Card[]) => Card[]): Card[]
 {
     const pool = cardsData.chestPool.map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 }));
     const fx = CARD_DEFS.filter(d => !d.mergeOnly).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card));   // 効果つきのカードも混ざる（数値だけ階の強さで増える）
@@ -66,3 +67,29 @@ export function cardName(c: Card): string
 
 /** カードの種類：攻撃（ダメージがある）／強化（その戦いの間ずっと効く）／スキル（それ以外） */
 export const cardKind = (c: Card): "attack" | "skill" | "power" => (effDef(c)?.power ? "power" : c.a > 0 ? "attack" : "skill");
+
+/** レアリティ：強いカードほど高い（1＝通常・2＝レア・3＝超レア）。コスト3は超レア、コスト2か「1戦1回」はレア、ほかは通常。id の無いふつうのカードは通常 */
+export function rarityOf(c: Card | CardDef | undefined): 1 | 2 | 3
+{
+    const d = c && "name" in c ? c : cardDef(c?.id);
+    if (!d) return 1;
+    const cost = d.cost ?? 1;
+    return cost >= 3 ? 3 : cost === 2 || d.once ? 2 : 1;
+}
+export const RARITY_NAMES: readonly string[] = (cardsData as unknown as { rarity: { names: string[] } }).rarity.names;
+const RARITY_WEIGHTS: readonly number[] = (cardsData as unknown as { rarity: { weights: number[] } }).rarity.weights;
+export const rarityWeight = (c: Card): number => RARITY_WEIGHTS[rarityOf(c) - 1] as number;
+
+/** 重みつきで、重ならないように並べる（先頭ほど出やすい）。ご褒美・商人で、強いカードを出にくくする */
+export function weightedOrder<T>(items: readonly T[], weight: (x: T) => number, rng: Rng): T[]
+{
+    const rest = [...items], out: T[] = [];
+    while (rest.length)
+    {
+        const total = rest.reduce((n, x) => n + weight(x), 0);
+        let r = rng.int(total), i = 0;
+        while (i < rest.length - 1 && r >= weight(rest[i] as T)) { r -= weight(rest[i] as T); i++; }
+        out.push(rest.splice(i, 1)[0] as T);
+    }
+    return out;
+}
