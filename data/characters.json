@@ -190,7 +190,7 @@
       "id": "vio",
       "name": "ヴィオ",
       "role": "support",
-      "start": false,
+      "start": true,
       "trait": "バフ付与：落ち着いた指揮官。作戦を立てる",
       "look": "眼鏡と大きな地図。羽根つき帽子（藍）"
     },
@@ -222,13 +222,33 @@
       "id": "yuno",
       "name": "ユノ",
       "role": "heal",
-      "start": true
+      "start": true,
+      "trait": "回復（単体・全体。回復でバフ）：優しくてまじめ。ちょっと泣き虫",
+      "look": "杖を持つ若い僧。白いローブ（白と桃）"
     },
     {
-      "id": "sora",
-      "name": "ソラハ",
+      "id": "carlo",
+      "name": "カルロ",
       "role": "heal",
-      "start": false
+      "start": false,
+      "trait": "蘇生：無口な墓守。どんな人も忘れない",
+      "look": "黒い外套。ランタンとシャベル（黒）"
+    },
+    {
+      "id": "marin",
+      "name": "マリン",
+      "role": "heal",
+      "start": false,
+      "trait": "召喚獣：笛吹きの少女。ゆったりした口調",
+      "look": "木の笛。風になびく長い布（青緑）"
+    },
+    {
+      "id": "nero",
+      "name": "ネロ",
+      "role": "heal",
+      "start": false,
+      "trait": "反転回復（回復するとダメージ）：口の悪い少年。呪いの本を持つ",
+      "look": "黒い本と短い杖（黒）"
     },
     {
       "id": "saiko",
