@@ -20,7 +20,11 @@ Claude Design への指示と、ユーザーからの決定はここに書く。
 
 ## 依頼中
 
-- （なし）
+- 2026-12-22 Issue #40〜#44：キャラクター20人の全身イラスト（役割ごとに4人）
+  - 依頼文の全文：`docs/design-prompt-characters.md`（Design はこれを読む）
+  - 背景：絵のタッチは「手描きの太い線・ベタ塗り・少しデフォルメ」（描き方と役割ごとのシルエットの型だけを借り、形は独自）。キャラの設定は `data/characters.json`、見本（仮）は `docs/kiri-new.html`
+  - 進め方：まず最初の5人（キリ・ノア・ヴィオ・ユノ・ジャック）を納品 → ユーザーが確認 → 残り15人
+  - 成果物：`Tools/design-mock-characters/`（`index.html`・`characters/<id>.svg`・`spec.md`）、ブランチ `claude/design-characters`
 
 ## 済み
 
