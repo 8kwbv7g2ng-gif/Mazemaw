@@ -337,7 +337,7 @@ function lobbyHtml(): string
 {
     const r = app.room as Room;
     const list = app.lobbyNames.map(p => (p.i === app.me ? "★" : "") + esc(p.name)).join("　／　");
-    return '<div class="over" style="background:' + SKIN.paper + '"><div>部屋のコード</div><div class="t" style="font-size:54px;letter-spacing:8px">' + esc(r.code) + "</div>" +
+    return '<div class="over" style="background:' + SKIN.paper + '"><div>部屋のコード</div><div class="t" style="font-size:54px;letter-spacing:8px;user-select:text;-webkit-user-select:text">' + esc(r.code) + '</div><button class="btn flow" data-act="copy" style="min-height:36px;padding:6px 16px;font-size:14px">コードをコピー</button>' +
         '<div style="font-size:13px;color:' + SKIN.sub + '">友だちに、このコードを教えてください（4人まで）</div><div>いま：' + list + "</div>" +
         '<div style="color:' + SKIN.sub + ';font-size:13px;min-height:20px">' + esc(app.status) + '</div>' +
         (r.isHost ? '<button class="btn flow go' + (app.lobbyNames.length >= 2 ? "" : " dim") + '" data-act="go">始める（2人から）</button>' : "<div>ホストが始めるのを待っています…</div>") +
@@ -417,6 +417,15 @@ function roomEvents(resumeRun: Run | null)
     };
 }
 
+/** 部屋のコードをコピーする。クリップボードが使えない環境では、選択して手でコピーできるよう知らせる */
+function copyCode(): void
+{
+    const code = app.room?.code; if (!code) return;
+    const done = (ok: boolean): void => { app.status = ok ? "コードをコピーした。友だちに送ろう（" + code + "）" : "コピーできなかった。コードを長押しして、コピーしてください"; render(); };
+    if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(code).then(() => done(true), () => done(false)); return; }
+    try { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); done(ok); } catch { done(false); }
+}
+
 function leaveRoom(): void
 {
     app.room?.close(); app.room = null; app.run = null; app.view = "title"; app.paused = null; app.status = ""; app.lobbyNames = []; app.names = []; app.me = ME = 0; pendingBefore = "map";
@@ -438,6 +447,7 @@ function onClick(ev: Event): void
         app.status = "部屋に入っている…"; app.room = joinRoom(code, myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render();
     }
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
+    else if (a === "copy") copyCode();
     else if (a === "leave") leaveRoom();
     else if (a === "mpresume")
     {
