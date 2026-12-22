@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS } from "../../src/core/characters.js";
 import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
@@ -888,9 +889,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは100種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは139種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(100); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(100);
+        expect(CARD_DEFS.length).toBe(139); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(139);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1299,5 +1300,44 @@ describe("Slayer のレシピ8つ", () =>
         const g = play("k98", 30); expect(g.b.enemy.hp).toBe(270); expect(g.b.hp[0]).toBe(34); expect(g.b.bleed!.length).toBe(1);
         const s = play("k99", 25); expect(s.b.enemy.hp).toBe(275); expect(s.b.hp[0]).toBe(30);
         const e = play("k100", 30, b => { b.hp[0] = 10; }); expect(e.b.enemy.hp).toBe(300 - 90);
+    });
+});
+
+describe("Guardian の守りで攻撃するカード", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[10, "one"]]; r.members[0]!.hp = 40; b.hp[0] = 40; b.st[0]!.energy = 9; return b; };
+    const give = (b: ReturnType<typeof fresh>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id })); };
+    it("盾撃ち・破城の一撃・盾突進・重い一撃", () =>
+    {
+        const b = fresh(); b.st[0]!.block = 12; give(b, "k101"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(288); expect(b.st[0]!.block).toBe(12);
+        const c = fresh(); c.st[0]!.block = 10; give(c, "k102"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(280); expect(c.st[0]!.block).toBe(0);
+        const d = fresh(); d.st[0]!.block = 6; give(d, "k104"); playCard(d, 0, 0); expect(d.enemy.hp).toBe(295);
+        const e = fresh(); e.st[0]!.block = 4; give(e, "k103"); playCard(e, 0, 0); expect(e.enemy.hp).toBe(288);
+        const f = fresh(); f.st[0]!.block = 1; give(f, "k103"); playCard(f, 0, 0); expect(f.enemy.hp).toBe(300);
+    });
+    it("鉄壁の拳は番の終わりに、守りの半分を敵に与える／守りの力で攻撃が増える", () =>
+    {
+        const b = fresh(); give(b, "k105", "k109"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.st[0]!.block).toBe(10); endRound(b); expect(b.enemy.hp).toBe(300 - 6 - 5);
+        const c = fresh(); c.st[0]!.block = 10; give(c, "k106", "k112"); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 5 - 3);
+    });
+    it("構えて撃つ・盾の嵐・守りを力に", () =>
+    {
+        const b = fresh(); give(b, "k107", "k112"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.enemy.hp).toBe(300 - 9);
+        const c = fresh(); give(c, "k111", "k114", "k114"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 10);
+        const d = fresh(); give(d, "k110", "k114", "k112"); playCard(d, 0, 0); playCard(d, 0, 0); playCard(d, 0, 0); expect(d.enemy.hp).toBe(300 - 7);
+    });
+    it("倍返し・返し技・怒りの盾・揺れる羽織・全体防御・かばう・城壁の砲撃", () =>
+    {
+        const b = fresh(); give(b, "k115"); playCard(b, 0, 0); endRound(b); expect(b.enemy.hp).toBe(280);
+        const c = fresh(); give(c, "k135"); playCard(c, 0, 0); endRound(c); expect(c.enemy.hp).toBe(290); expect(c.hp[0]).toBe(40);
+        const d = fresh(); give(d, "k136"); playCard(d, 0, 0); endRound(d); expect(d.hp[0]).toBe(36);
+        const e = fresh(); give(e, "k132"); playCard(e, 0, 0); endRound(e); expect(e.hp[0]).toBe(40);
+        const f = fresh(); give(f, "k134"); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(0); f.hp[0] = 20; give(f, "k134"); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(10);
+        const g = fresh(); g.st[0]!.block = 7; g.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; give(g, "k108"); playCard(g, 0, 0); expect(g.enemy.hp).toBe(293); expect(g.mobs![0]!.hp).toBe(43);
+    });
+    it("育つ盾は合成で守りが増える。専用カードは50枚", () =>
+    {
+        const x = { a: 0, g: 6, n: 1, id: "k137" }; const b = fresh(); b.st[0]!.hand = [x]; playCard(b, 0, 0); expect(b.st[0]!.block).toBe(10);
+        expect(CHARACTERS.length).toBe(20);
     });
 });
