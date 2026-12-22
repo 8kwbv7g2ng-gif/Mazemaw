@@ -1,12 +1,13 @@
 import economy from "../../data/economy.json";
 import { Good } from "./map";
 import { chestCards, roundHalfUp } from "./cards";
+import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
 /**
  * 通貨と商人。通貨は人ごとに持ち、商人の在庫は全員で共通（1人が買えば、その分は無くなる）。
- * 数値は仮（data/economy.json）。名前・額・値段は、カードと一緒に決める（docs/shared-decisions.md「通貨と商人」）。
- * いまの商品はカードだけ。アイテム・武器・防具は、L2〜L4 で足す。
+ * 数値は仮（data/economy.json・data/gear.json）。名前・額・値段は、カードと一緒に決める（docs/shared-decisions.md「通貨と商人」）。
+ * 商品は、カード・武器・防具・アイテム。
  */
 export const currencyName: string = economy.currency;
 
@@ -21,26 +22,64 @@ export function income(run: Run, kind: IncomeKind): number
 
 export function gainCoin(run: Run, p: number, n: number): void { (run.members[p] as Member).coin += n; }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。階が深いほど、強いカードが並ぶ） */
+/** 商人の在庫を作る（最初に店に入った人が決める。カード2枚・武器・防具・アイテムが1つずつ。階が深いほど、強いカードが並ぶ） */
 export function makeStock(run: Run): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
-    const n = economy.shop.goodsPerShop;
-    const cards = withRng(run, rng => chestCards(scale, pool => rng.shuffle(pool).slice(0, n)));
-    return cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
+    const n = economy.shop.cardsPerShop;
+    return withRng(run, rng =>
+    {
+        const cards = chestCards(scale, pool => rng.shuffle(pool).slice(0, n));
+        const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
+        for (const kind of ["weapon", "armor", "item"] as GearKind[])
+        {
+            const d = rng.shuffle([...gearList(kind)])[0];
+            if (d) goods.push({ sid: kind[0] + "0", kind, id: d.id, price: d.price });
+        }
+        return goods;
+    });
 }
 
-export type BuyResult = { ok: true; good: Good } | { ok: false; reason: string };
+export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
 
-/** 買う。通貨が足りない・もう売り切れ、のときは断る。買えたら、在庫から無くなる（ほかの人も、もう買えない） */
+/** 買う。通貨が足りない・もう売り切れ・持ちきれない、のときは断る。買えたら、在庫から無くなる（ほかの人も、もう買えない） */
 export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
 {
     const i = stock.findIndex(g => g.sid === sid);
     if (i < 0) return { ok: false, reason: "その商品は、もう売り切れ" };
     const good = stock[i] as Good, m = run.members[p] as Member;
     if (m.coin < good.price) return { ok: false, reason: currencyName + "が足りない（あと " + (good.price - m.coin) + "）" };
+    let msg: string;
+    if (good.kind === "card")
+    {
+        m.deck.push({ ...good.card }); msg = "カードを買った";
+    }
+    else if (good.kind === "item")
+    {
+        if (m.items.length >= ITEM_MAX) return { ok: false, reason: "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう" };
+        m.items.push(good.id); msg = (gearDef("item", good.id)?.name ?? "アイテム") + "を買った";
+    }
+    else
+    {
+        const old = gearDef(good.kind, good.kind === "weapon" ? m.weapon : m.armor);
+        const refund = old ? sellPrice(old) : 0;                           // 買い替えると、前のは半値で売れる
+        if (good.kind === "weapon") m.weapon = good.id; else m.armor = good.id;
+        m.coin += refund;
+        msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
+    }
     m.coin -= good.price;
     stock.splice(i, 1);
-    m.deck.push({ ...good.card });
-    return { ok: true, good };
+    return { ok: true, good, msg: msg + "（-" + good.price + " " + currencyName + "）" };
+}
+
+/** 売る。武器・防具・アイテムを、半値で。店の中だけ */
+export function sell(run: Run, p: number, slot: GearKind, i = 0): { ok: true; msg: string } | { ok: false; reason: string }
+{
+    const m = run.members[p] as Member;
+    const id = slot === "weapon" ? m.weapon : slot === "armor" ? m.armor : m.items[i] ?? null;
+    const d = gearDef(slot, id);
+    if (!d) return { ok: false, reason: "売るものがない" };
+    if (slot === "weapon") m.weapon = null; else if (slot === "armor") m.armor = null; else m.items.splice(i, 1);
+    const g = sellPrice(d); m.coin += g;
+    return { ok: true, msg: d.name + "を売った（+" + g + " " + currencyName + "）" };
 }

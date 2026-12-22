@@ -1,7 +1,7 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
 import { dotDamage } from "./pressure";
-import { gainCoin, income, makeStock, buy, currencyName } from "./shop";
+import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { finishBoss, finishEvent, move, nextRound, publicView, retreat, spectators } from "./floor";
 
@@ -16,6 +16,7 @@ export type Action =
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
+    | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
     | { t: "next" };
 
@@ -53,6 +54,7 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
         case "buy": return doBuy(run, p, a.sid);
+        case "sell": return doSell(run, p, a.slot, a.i ?? 0);
         default: return no("知らない操作");
     }
 }
@@ -210,8 +212,15 @@ function doBuy(run: Run, p: number, sid: string): ActResult
     if (!t?.stock) return no("店にいない");
     const r = buy(run, p, t.stock, sid);
     if (!r.ok) return no(r.reason);
-    const msg = "カードを買った（-" + r.good.price + " " + currencyName + "。デッキ " + (run.members[p] as Member).deck.length + " 枚）";
-    return yes({ msg, log: msg });
+    return yes({ msg: r.msg, log: r.msg });
+}
+
+function doSell(run: Run, p: number, slot: "weapon" | "armor" | "item", i: number): ActResult
+{
+    const ev = run.ev[p];
+    if (!ev || ev.type !== "shop") return no("店にいない");
+    const r = sell(run, p, slot, i);
+    return r.ok ? yes({ msg: r.msg, log: r.msg }) : no(r.reason);
 }
 
 function doNext(run: Run, p: number): ActResult

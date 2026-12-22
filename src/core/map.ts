@@ -4,7 +4,9 @@ import { Rng } from "./rng";
 export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall" | "shop";
 
 /** 商人の商品1つ。sid は、その商人の中で重ならない名前（買う操作は sid で指す。他の人が先に買っても、取り違えないため） */
-export interface Good { sid: string; kind: "card"; card: { a: number; g: number; n: number }; price: number }
+export type Good =
+    | { sid: string; kind: "card"; card: { a: number; g: number; n: number }; price: number }
+    | { sid: string; kind: "weapon" | "armor" | "item"; id: string; price: number }
 /**
  * seen：誰かが見た。cleared：片づいた（戦闘・ボス・空き・スタートは、みんなで共有）。
  * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない

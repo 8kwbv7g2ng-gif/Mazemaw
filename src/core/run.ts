@@ -1,4 +1,5 @@
 import floors from "../../data/floors.json";
+import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
 import { Battle, Target, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
 import { Card, chestCards, roundHalfUp, starterDeck } from "./cards";
@@ -14,13 +15,15 @@ import { Rng } from "./rng";
  *        人ごとの出来事 ev（宝箱・休憩・罠・ご褒美の選びかけ）と、階の終わりの「次へ」の返事 ready を足した。
  *        （1 → 2 の変換：battle が boss なら boss に、小鬼なら solo[その人] に移す。ev は空、ready は空）
  *  3 …… 通貨と商人を足した。各人に coin（持っている通貨）。地図のマスに商人 shop と、その在庫 stock（最初に入ったとき作る）が増えた。
+ *  4 …… 持ち物と装備を足した。各人に weapon・armor（装備中の id か null）と items（アイテムの id の並び。3個まで）。商品の形も増えた（kind が weapon/armor/item の商品）。
+ *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
-export interface Member { deck: Card[]; hp: number; coin: number }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[] }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
@@ -50,7 +53,7 @@ export function newRun(seed: number, players: number): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0 };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [] };
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], status: "playing" };
 }
@@ -100,11 +103,19 @@ export function startBossBattle(run: Run, finder: number): Battle
 
 function openBattle(run: Run, b: Battle, ps: number[]): void
 {
+    for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
         for (const p of ps) joinBattle(b, p, (run.members[p] as Member).deck, rng, (run.members[p] as Member).hp);
         beginRound(b, rng, {});
     });
+}
+
+/** 武器・防具の＋を、戦いに入れる */
+function setBonus(run: Run, b: Battle, p: number): void
+{
+    const bo = bonusOf(run.members[p] as Member);
+    if (bo.a || bo.g) (b.bonus = b.bonus ?? {})[p] = bo;
 }
 
 /** ボス戦に途中参加する。次の番の始まりに手札が配られる */
@@ -113,6 +124,7 @@ export function joinRunBattle(run: Run, p: number): void
     const b = run.boss;
     if (!b) return;
     const m = run.members[p] as Member;
+    setBonus(run, b, p);
     withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp));
 }
 
@@ -210,6 +222,12 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
     },
+    3: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
+        return { ...old, v: 4, members };
+    },
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -249,7 +267,7 @@ function validate(x: Record<string, unknown>): Run | null
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
-        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.deck)) return null;
+        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.deck)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;

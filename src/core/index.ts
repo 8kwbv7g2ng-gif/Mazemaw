@@ -11,3 +11,4 @@ export * from "./run";
 export * from "./actions";
 export * from "./shop";
 export * from "./pressure";
+export * from "./gear";

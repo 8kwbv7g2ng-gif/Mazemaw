@@ -20,6 +20,7 @@ export interface Battle
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
+    bonus?: Record<number, { a: number; g: number }>;   // 武器・防具の＋（攻撃のダメージに a、守りに g。無ければ 0）
 }
 
 const P = floors.player;
@@ -125,7 +126,8 @@ export function playCard(b: Battle, p: number, idx: number): boolean
     const c = s.hand[idx];
     if (!c) return false;
     s.hand.splice(idx, 1);
-    s.energy -= 1; b.enemy.hp -= c.a; s.block += c.g; s.disc.push(c);
+    const bo = b.bonus?.[p];
+    s.energy -= 1; b.enemy.hp -= c.a > 0 ? c.a + (bo?.a ?? 0) : 0; s.block += c.g > 0 ? c.g + (bo?.g ?? 0) : 0; s.disc.push(c);
     return true;
 }
 
