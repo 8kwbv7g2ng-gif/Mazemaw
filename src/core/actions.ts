@@ -4,7 +4,7 @@ import { gearDef } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { finishBoss, finishEvent, move, nextRound, publicView, retreat, spectators } from "./floor";
+import { finishBoss, finishEvent, move, nextRound, publicView, reach, retreat, shown, spectators, startPos } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -18,6 +18,7 @@ export type Action =
     | { t: "end" }
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
+    | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
     | { t: "next" };
@@ -55,6 +56,7 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
+        case "use": return doUse(run, p, a);
         case "drop": return doDrop(run, p, a.i);
         case "buy": return doBuy(run, p, a.sid);
         case "sell": return doSell(run, p, a.slot, a.i ?? 0);
@@ -216,6 +218,54 @@ function doBuy(run: Run, p: number, sid: string): ActResult
     const r = buy(run, p, t.stock, sid);
     if (!r.ok) return no(r.reason);
     return yes({ msg: r.msg, log: r.msg });
+}
+
+/** マップで使うアイテム。自分の番（歩ける状態）で、戦闘・出来事の最中でないときだけ。使ったアイテムは無くなる */
+function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
+{
+    const fs = run.floor, m = run.members[p] as Member;
+    const id = Number.isInteger(a.i) ? m.items[a.i] : undefined;
+    const d = id === undefined ? undefined : gearDef("item", id);
+    if (!d) return no("そのアイテムはない");
+    if (!d.use) return no("これは、いまは使えない");
+    if (fs.step[p] !== "move" || run.ev[p] || battleOf(run, p) || fs.cleared) return no("いまは使えない（自分が歩く番のときだけ）");
+    /** 呼ばれる・入れ替わる相手：戦闘や出来事の最中でない仲間 */
+    const free = (q: number): boolean => q !== p && !!run.members[q] && fs.players.includes(q) && !run.ev[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q));
+    const here = fs.pos[p] as [number, number];
+    let msg: string;
+    if (d.use === "warp")
+    {
+        fs.pos[p] = startPos(fs); msg = "スタートのマスへ戻った。";
+    }
+    else if (d.use === "gatherAll")
+    {
+        const who = fs.players.filter(free);
+        if (who.length === 0) return no("呼べる仲間がいない");
+        for (const q of who) fs.pos[q] = [...here] as [number, number];
+        msg = "仲間 " + who.length + " 人を、このマスに呼んだ。";
+    }
+    else if (d.use === "gatherOne" || d.use === "swap")
+    {
+        if (a.to === undefined || !Number.isInteger(a.to) || !free(a.to)) return no("その仲間には使えない");
+        const there = fs.pos[a.to] as [number, number];
+        if (d.use === "swap") fs.pos[p] = [...there] as [number, number];
+        fs.pos[a.to] = [...here] as [number, number];
+        msg = d.use === "swap" ? "仲間とマスを入れ替えた。" : "仲間を、このマスに呼んだ。";
+    }
+    else   // move：range マス以内の、見えているマスへ。途中のマスでは何も起きず、着いたマスは、ふつうに入ったのと同じ
+    {
+        if (!Number.isInteger(a.x) || !Number.isInteger(a.y)) return no("行き先を選ぼう");
+        const x = a.x as number, y = a.y as number, r = reach(fs, here, d.range ?? 3).get(x + "," + y);
+        if (!r || r.d === 0 || !r.prev) return no("そこへは行けない");
+        if (!shown(fs, x, y)) return no("まだ見えていないマスには行けない");
+        const prev = r.prev;
+        m.items.splice(a.i, 1);
+        fs.pos[p] = [...prev] as [number, number];                      // 手前のマスまで一気に進み、最後の一歩は、ふつうに入る
+        const res = doMove(run, p, x, y);
+        return res.ok ? yes({ msg: d.name + "を使った。" + res.note.msg, log: d.name + "を使った。" + (res.note.log ?? "") }) : (fs.pos[p] = here, m.items.splice(a.i, 0, id as string), res);
+    }
+    m.items.splice(a.i, 1);
+    return yes({ msg, log: d.name + "を使った。" + msg });
 }
 
 function doDrop(run: Run, p: number, i: number): ActResult

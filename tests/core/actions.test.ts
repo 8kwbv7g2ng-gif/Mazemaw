@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, playCard } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -462,5 +462,76 @@ describe("drop（アイテムを捨てる）", () =>
         act(r, 0, { t: "drop", i: 0 }); expect(m.items).toEqual(["i3"]);
         expect(applyAction(r, 0, { t: "drop", i: 5 }).ok).toBe(false);
         expect(applyAction(r, 0, { t: "drop", i: -1 }).ok).toBe(false);
+    });
+});
+
+describe("use（マップで使うアイテム）", () =>
+{
+    /** 3人。全員を、スタートのマスに置く */
+    function three(): Run
+    {
+        const r = newRun(5, 3);
+        return r;
+    }
+    const open = (r: Run, p: number, fn: (x: number, y: number) => boolean): [number, number] | null =>
+    {
+        const [px, py] = r.floor.pos[p]!;
+        let best: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type !== "wall" && fn(x, y)) { if (!best || Math.abs(x - px) + Math.abs(y - py) < Math.abs(best[0] - px) + Math.abs(best[1] - py)) best = [x, y]; }
+        return best;
+    };
+    it("帰還の石：スタートのマスへ戻る。使ったら無くなる。使い道のないアイテム・無いものは使えない", () =>
+    {
+        const r = three(); const start: [number, number] = [...r.floor.pos[0]!];
+        r.floor.pos[0] = open(r, 0, (x, y) => r.floor.map.tiles[y]![x]!.type === "empty" && (x !== start[0] || y !== start[1]))!;
+        r.members[0]!.items = ["m2", "i1"];
+        expect(applyAction(r, 0, { t: "use", i: 1 }).ok).toBe(false);                       // 回復薬は、マップでは使えない
+        expect(applyAction(r, 0, { t: "use", i: 5 }).ok).toBe(false);
+        act(r, 0, { t: "use", i: 0 });
+        expect(r.floor.pos[0]).toEqual(start); expect(r.members[0]!.items).toEqual(["i1"]);
+    });
+    it("集いの笛：全員を自分のマスに呼ぶ。戦闘や出来事の最中の人は、呼ばれない", () =>
+    {
+        const r = three();
+        const there = open(r, 0, (x, y) => r.floor.map.tiles[y]![x]!.type === "empty")!;
+        r.floor.pos[0] = there; r.members[0]!.items = ["m3"];
+        r.ev[2] = { type: "rest", choices: [], back: [0, 0] }; r.floor.step[2] = "event"; const p2 = [...r.floor.pos[2]!];
+        act(r, 0, { t: "use", i: 0 });
+        expect(r.floor.pos[1]).toEqual(there); expect(r.floor.pos[2]).toEqual(p2);
+    });
+    it("呼び鈴：指名した1人を呼ぶ。入れ替えの札：マスを入れ替える。自分や、いない人は指名できない", () =>
+    {
+        const r = three(); const a = open(r, 0, (x, y) => r.floor.map.tiles[y]![x]!.type === "empty")!;
+        r.floor.pos[0] = a; const b: [number, number] = [...r.floor.pos[1]!];
+        r.members[0]!.items = ["m4", "m5"];
+        expect(applyAction(r, 0, { t: "use", i: 0, to: 0 }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "use", i: 0, to: 3 }).ok).toBe(false);
+        act(r, 0, { t: "use", i: 0, to: 1 }); expect(r.floor.pos[1]).toEqual(a);
+        r.floor.pos[1] = b;
+        act(r, 0, { t: "use", i: 0, to: 1 });                                               // 入れ替えの札（呼び鈴は使い終わった）
+        expect(r.floor.pos[0]).toEqual(b); expect(r.floor.pos[1]).toEqual(a);
+    });
+    it("風の靴：3マス以内の見えているマスへ移動。着いたマスは、ふつうに入る。遠い・壁・見えないマスは断る", () =>
+    {
+        const r = three(); r.members[0]!.items = ["m1"];
+        const [sx, sy] = r.floor.pos[0]!;
+        const reachable = [...reach(r.floor, [sx, sy], 3).entries()].filter(([, v]) => v.d >= 2).map(([k]) => k.split(",").map(Number) as [number, number]);
+        const seen = reachable.find(([x, y]) => shown(r.floor, x, y));
+        const unseen = reachable.find(([x, y]) => !shown(r.floor, x, y));
+        if (unseen) expect(applyAction(r, 0, { t: "use", i: 0, x: unseen[0], y: unseen[1] }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "use", i: 0, x: sx, y: sy }).ok).toBe(false);          // いまのマス
+        expect(applyAction(r, 0, { t: "use", i: 0, x: 99, y: 99 }).ok).toBe(false);
+        expect(r.members[0]!.items).toEqual(["m1"]);                                          // 失敗したら、使ったことにならない
+        // 見えているマスまで届くか、確かめる（無ければ、隣の1マス先を見せて確かめる）
+        let tgt = seen;
+        if (!tgt) { tgt = reachable[0]!; r.floor.map.tiles[tgt[1]]![tgt[0]]!.seen = true; }
+        const res = applyAction(r, 0, { t: "use", i: 0, x: tgt[0], y: tgt[1] });
+        expect(res.ok).toBe(true); expect(r.floor.pos[0]).toEqual(tgt); expect(r.members[0]!.items).toEqual([]);
+    });
+    it("自分の番でないとき（待っている・出来事の最中）は使えない", () =>
+    {
+        const r = three(); r.members[0]!.items = ["m2"]; r.floor.step[0] = "wait";
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
     });
 });

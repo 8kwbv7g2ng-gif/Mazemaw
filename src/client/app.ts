@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    reach, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -30,6 +30,8 @@ interface App
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
     inv: boolean;                 // 持ち物の画面を開いているか
     invFor: number;               // 持ち物の画面で見ている人（自分か、仲間）
+    pickTile: number | null;      // 風の靴の行き先を選んでいる（アイテムの番号）
+    useSel: number | null;        // 仲間を指名するアイテムを選んでいる（アイテムの番号）
     invTab: number;               // 持ち物の画面の段（0 持ち物／1 デッキ）
     fx: string;
     fxSide: "me" | "enemy";
@@ -39,7 +41,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0 };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0, pickTile: null, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", shop: "商", boss: "主", empty: "", start: "" };
@@ -90,7 +92,8 @@ function dispatch(a: Action): void
     if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
     const r = applyAction(run, ME, a);
-    if (!r.ok) { app.bmsg = r.reason; render(); return; }
+    if (!r.ok) { app.bmsg = r.reason; app.pickTile = null; if (sceneOf(run, ME) === "map") app.msg = r.reason; render(); return; }
+    app.pickTile = null; app.useSel = null;
     afterAction(before, r.note);
     if (app.room) { saveMp(); app.room.publish(run, ME, r.note); }
 }
@@ -188,6 +191,13 @@ function mapHtml(): string
 {
     const run = app.run as Run, fs = run.floor;
     const near = moves(fs, ME);
+    // 風の靴の行き先を選んでいるとき：届く範囲の、見えているマスを光らせる
+    const pickReach = new Set<string>();
+    if (app.pickTile !== null)
+    {
+        const d = gearDef("item", (app.run as Run).members[ME]?.items[app.pickTile] ?? null), here = fs.pos[ME] as [number, number];
+        for (const [k, v] of reach(fs, here, d?.range ?? 3)) { const [kx, ky] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && shown(fs, kx, ky)) pickReach.add(k); }
+    }
     // 通路のある範囲（壁だけの端は除く）を、地図の場所いっぱいに収める
     let x0 = fs.map.w, x1 = -1, y0 = fs.map.h, y1 = -1;
     for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (fs.map.tiles[y]?.[x]?.type !== "wall") { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -200,7 +210,7 @@ function mapHtml(): string
     {
         if (!shown(fs, x, y)) continue;
         const v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
-        const isNear = near.some(([a, b]) => a === x && b === y);
+        const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const label = v === "fog" ? "？" : isDoneFor(fs, x, y, ME) && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
         t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
@@ -417,6 +427,12 @@ function inventoryHtml(): string
 {
     const run = app.run as Run, who = app.invFor, m = run.members[who];
     if (!m) return "";
+    if (app.useSel !== null && who === ME)
+    {
+        const d = gearDef("item", m.items[app.useSel] ?? null);
+        const names = [0, 1, 2, 3].filter(q => q !== ME && run.members[q]).map(q => '<button class="btn flow go" data-act="usewho" data-i="' + q + '" style="min-height:0">' + esc(nameOf(q)) + "</button>").join("");
+        return '<div class="over" style="background:var(--dark)"><div class="t" style="font-size:30px">' + esc(d?.name ?? "") + '</div><div>' + esc(d?.text ?? "") + "<br>だれに使う？</div>" + names + '<button class="btn flow" data-act="usecancel">やめる</button></div>';
+    }
     const mine = who === ME;
     const who_ = (mine ? "★" : "") + esc(nameOf(who));
     const pick = [0, 1, 2, 3].filter(p => run.members[p]).map(p => '<button class="btn flow' + (p === who ? " go" : "") + '" data-act="invwho" data-i="' + p + '" style="min-height:0;padding:4px 12px;font-size:13px">' + (p === ME ? "★" : "") + esc(nameOf(p)) + "</button>").join("");
@@ -424,8 +440,11 @@ function inventoryHtml(): string
     let body: string;
     if (app.invTab === 0)
     {
-        const rows = m.items.length ? m.items.map((id, i) => '<div style="display:flex;gap:12px;align-items:center;justify-content:center"><span style="min-width:150px;text-align:left">' + esc(gearDef("item", id)?.name ?? "？") + "</span>" +
-            (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 18px;font-size:13px">捨てる</button>' : "") + "</div>").join("") : "<div>アイテムは持っていない。</div>";
+        const myTurn = mine && sceneOf(run, ME) === "map" && run.floor.step[ME] === "move";
+        const rows = m.items.length ? m.items.map((id, i) => { const d = gearDef("item", id);
+            return '<div style="display:flex;gap:10px;align-items:center;justify-content:center"><span style="width:300px;text-align:left;line-height:1.3"><b>' + esc(d?.name ?? "？") + '</b><br><small>' + esc(d?.text ?? "") + "</small></span>" +
+            (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
+            (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
         body = "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
             "<div>武器 " + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "</div>" +
             "<div>レリック：まだ無い（これから足す）</div><div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows;
@@ -594,6 +613,16 @@ function onClick(ev: Event): void
     else if (a === "watch") { app.watch = i; render(); }
     else if (a === "tab") { app.shopTab = i; render(); }
     else if (a === "inv") { app.inv = true; app.invFor = i >= 0 ? i : ME; app.invTab = 0; render(); }
+    else if (a === "use")
+    {
+        const run = app.run as Run, d = gearDef("item", run.members[ME]?.items[i] ?? null);
+        if (!d?.use) return;
+        if (d.use === "move") { app.pickTile = i; app.inv = false; app.msg = "行き先のマスを押そう（" + (d.range ?? 3) + "マス以内の、見えているマス）"; render(); }
+        else if (d.use === "gatherOne" || d.use === "swap") { app.useSel = i; render(); }
+        else { app.inv = false; dispatch({ t: "use", i }); }
+    }
+    else if (a === "usewho") { const k = app.useSel; app.useSel = null; app.inv = false; if (k !== null) dispatch({ t: "use", i: k, to: i }); }
+    else if (a === "usecancel") { app.useSel = null; app.pickTile = null; render(); }
     else if (a === "invwho") { app.invFor = i; render(); }
     else if (a === "invtab") { app.invTab = i; render(); }
     else if (a === "invclose") { app.inv = false; render(); }
@@ -613,7 +642,7 @@ function onClick(ev: Event): void
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
     else if (a === "next") dispatch({ t: "next" });
-    else if (a === "tile") dispatch({ t: "move", x: Number(t.dataset.x), y: Number(t.dataset.y) });
+    else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y }); else dispatch({ t: "move", x, y }); }
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
     else if (a === "end") dispatch({ t: "end" });

@@ -47,6 +47,14 @@ export function parseAction(x: unknown): Action | null
             return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
         case "sell": return (x.slot === "weapon" || x.slot === "armor" || x.slot === "item") && (x.i === undefined || (Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10)) ? { t: "sell", slot: x.slot, ...(x.i === undefined ? {} : { i: x.i as number }) } : null;
+        case "use":
+        {
+            if (!Number.isInteger(x.i) || (x.i as number) < 0 || (x.i as number) >= 10) return null;
+            const out: Extract<Action, { t: "use" }> = { t: "use", i: x.i as number };
+            if (x.to !== undefined) { if (!Number.isInteger(x.to) || (x.to as number) < 0 || (x.to as number) > 3) return null; out.to = x.to as number; }
+            if (x.x !== undefined || x.y !== undefined) { if (!Number.isInteger(x.x) || !Number.isInteger(x.y)) return null; out.x = x.x as number; out.y = x.y as number; }
+            return out;
+        }
         case "drop": return Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10 ? { t: "drop", i: x.i as number } : null;
         case "buy": return typeof x.sid === "string" && x.sid.length > 0 && x.sid.length <= 20 ? { t: "buy", sid: x.sid } : null;
         default: return null;

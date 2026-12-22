@@ -6,11 +6,13 @@ import gear from "../../data/gear.json";
  * 数値・名前は仮の見本（data/gear.json）。種類と効果は、カードと一緒に決める。
  */
 export type GearKind = "weapon" | "armor" | "item";
-export interface GearDef { id: string; name: string; price: number; bonus?: number }
+export type ItemUse = "move" | "warp" | "gatherAll" | "gatherOne" | "swap";
+/** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明 */
+export interface GearDef { id: string; name: string; price: number; bonus?: number; use?: ItemUse; range?: number; text?: string }
 export interface Carry { weapon: string | null; armor: string | null; items: string[] }
 
 export const ITEM_MAX: number = gear.itemMax;
-const TABLE: Record<GearKind, readonly GearDef[]> = { weapon: gear.weapons, armor: gear.armors, item: gear.items };
+const TABLE: Record<GearKind, readonly GearDef[]> = { weapon: gear.weapons as readonly GearDef[], armor: gear.armors as readonly GearDef[], item: gear.items as readonly GearDef[] };
 
 export const gearList = (kind: GearKind): readonly GearDef[] => TABLE[kind];
 export const gearDef = (kind: GearKind, id: string | null): GearDef | undefined => id === null ? undefined : TABLE[kind].find(g => g.id === id);

@@ -170,3 +170,30 @@ export function publicView(fs: FloorState): FloorState
     if (fs.bossFinder === null) copy.map.boss = [-1, -1];
     return copy;
 }
+
+/** 道をたどって、range マス以内で行ける場所（壁は通れない）。から数えた歩数と、1つ手前のマスを返す */
+export function reach(fs: FloorState, from: [number, number], range: number): Map<string, { d: number; prev: [number, number] | null }>
+{
+    const out = new Map<string, { d: number; prev: [number, number] | null }>();
+    out.set(from[0] + "," + from[1], { d: 0, prev: null });
+    let frontier: [number, number][] = [from];
+    for (let d = 1; d <= range; d++)
+    {
+        const next: [number, number][] = [];
+        for (const [x, y] of frontier) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+        {
+            const nx = x + a, ny = y + b, k = nx + "," + ny, t = tileAt(fs, nx, ny);
+            if (!t || t.type === "wall" || out.has(k)) continue;
+            out.set(k, { d, prev: [x, y] }); next.push([nx, ny]);
+        }
+        frontier = next;
+    }
+    return out;
+}
+
+/** スタートのマスの場所 */
+export function startPos(fs: FloorState): [number, number]
+{
+    for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if ((fs.map.tiles[y] as Tile[])[x]?.type === "start") return [x, y];
+    return [0, 0];
+}
