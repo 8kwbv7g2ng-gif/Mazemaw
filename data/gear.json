@@ -2,7 +2,66 @@
   "_note": "仮の見本。種類・効果・値段は、カードと一緒に決める（docs/shared-decisions.md「通貨と商人」）。武器は攻撃のダメージに＋、防具は守りに＋。",
   "itemMax": 3,
   "sellPercent": 50,
-  "weapons": [ { "id": "w1", "name": "鉄の剣", "bonus": 2, "price": 20 }, { "id": "w2", "name": "鋼の剣", "bonus": 4, "price": 40 } ],
-  "armors":  [ { "id": "a1", "name": "革の鎧", "bonus": 2, "price": 20 }, { "id": "a2", "name": "鋼の鎧", "bonus": 4, "price": 40 } ],
-  "items":   [ { "id": "i1", "name": "回復薬", "price": 10 }, { "id": "i2", "name": "力の薬", "price": 14 } ]
+  "weapons": [
+    {
+      "id": "w1",
+      "name": "鉄の剣",
+      "bonus": 2,
+      "price": 20
+    },
+    {
+      "id": "w2",
+      "name": "鋼の剣",
+      "bonus": 4,
+      "price": 40
+    },
+    {
+      "id": "w3",
+      "name": "古びた短剣",
+      "bonus": 1,
+      "price": 10
+    }
+  ],
+  "armors": [
+    {
+      "id": "a1",
+      "name": "革の鎧",
+      "bonus": 2,
+      "price": 20
+    },
+    {
+      "id": "a2",
+      "name": "鋼の鎧",
+      "bonus": 4,
+      "price": 40
+    },
+    {
+      "id": "a3",
+      "name": "木の盾",
+      "bonus": 1,
+      "price": 10
+    }
+  ],
+  "items": [
+    {
+      "id": "i1",
+      "name": "回復薬",
+      "price": 10
+    },
+    {
+      "id": "i2",
+      "name": "力の薬",
+      "price": 14
+    },
+    {
+      "id": "i3",
+      "name": "守りの薬",
+      "price": 14
+    },
+    {
+      "id": "i4",
+      "name": "ふしぎな石",
+      "price": 18
+    }
+  ]
 }

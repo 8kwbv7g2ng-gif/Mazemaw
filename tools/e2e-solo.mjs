@@ -62,7 +62,7 @@ try
                 }
                 if ((await screen()) === "battle") await page.click("[data-act=end]", F);
             }
-            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]", F); }
+            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab])", F); }
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;

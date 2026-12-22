@@ -22,7 +22,7 @@ export function income(run: Run, kind: IncomeKind): number
 
 export function gainCoin(run: Run, p: number, n: number): void { (run.members[p] as Member).coin += n; }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。カード2枚・武器・防具・アイテムが1つずつ。階が深いほど、強いカードが並ぶ） */
+/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
 export function makeStock(run: Run): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
@@ -31,11 +31,9 @@ export function makeStock(run: Run): Good[]
     {
         const cards = chestCards(scale, pool => rng.shuffle(pool).slice(0, n));
         const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
+        const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
         for (const kind of ["weapon", "armor", "item"] as GearKind[])
-        {
-            const d = rng.shuffle([...gearList(kind)])[0];
-            if (d) goods.push({ sid: kind[0] + "0", kind, id: d.id, price: d.price });
-        }
+            rng.shuffle([...gearList(kind)]).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
         return goods;
     });
 }

@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    gearDef, sellPrice, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -27,6 +27,8 @@ interface App
     mergeMode: boolean;
     sel: number[];
     bmsg: string;
+    shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
+    inv: boolean;                 // 持ち物の画面を開いているか
     fx: string;
     fxSide: "me" | "enemy";
 }
@@ -35,7 +37,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", shop: "商", boss: "主", empty: "", start: "" };
@@ -166,6 +168,7 @@ function topbar(): string
         if (!m) { h += '<div class="pl" style="left:' + (12 + p * 196) + 'px;opacity:.35"><b>空き</b></div>'; continue; }
         const s = stateOf(p);
         h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
+        if (p === ME && app.view === "play") h += '<button class="btn" data-act="inv" style="left:' + (12 + p * 196 + 116) + 'px;top:34px;width:70px;height:24px;min-height:0;font-size:12px;padding:0;z-index:5">持ち物</button>';
     }
     return h;
 }
@@ -243,15 +246,15 @@ function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: numbe
 }
 
 /** 持ち物を半値で売るボタン */
-function sellButtons(m: { weapon: string | null; armor: string | null; items: string[] }): string
+function sellButtons(m: { weapon: string | null; armor: string | null; items: string[] }, tab: number): string
 {
     const out: string[] = [];
     const add = (label: string, slot: string, i: number, d: GearDef | undefined): void =>
     {
-        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (288 + out.length * 102) + 'px;top:370px;width:96px;height:36px;font-size:11px;line-height:1.2">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
+        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (288 + out.length * 102) + 'px;top:376px;width:96px;height:32px;min-height:0;font-size:11px;line-height:1.15;padding:0">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
     };
-    add("武器", "weapon", 0, gearDef("weapon", m.weapon)); add("防具", "armor", 0, gearDef("armor", m.armor));
-    m.items.forEach((id, i) => add("道具", "item", i, gearDef("item", id)));
+    if (tab === 1) { add("武器", "weapon", 0, gearDef("weapon", m.weapon)); add("防具", "armor", 0, gearDef("armor", m.armor)); }
+    if (tab === 2) m.items.forEach((id, i) => add("道具", "item", i, gearDef("item", id)));
     return out.join("");
 }
 
@@ -371,15 +374,21 @@ function eventHtml(pl: number = ME): string
     {
         const stock = ev.at ? run.floor.map.tiles[ev.at[1]]?.[ev.at[0]]?.stock ?? [] : [];
         const coin = run.members[pl]?.coin ?? 0;
-        body = stock.length ? "「いらっしゃい。品物は、みんなで分け合ってくれ。先に買った人の分は、もう無いよ」" : "「すまないね、品物は全部売れてしまった」";
+        body = stock.length ? "「いらっしゃい。先に買った人の分は、もう無いよ」" : "「すまないね、品物は全部売れてしまった」";
         const me = run.members[pl];
-        btns = stock.map((g, i) =>
+        const TABS: { name: string; kinds: string[] }[] = [{ name: "カード", kinds: ["card"] }, { name: "武器・防具", kinds: ["weapon", "armor"] }, { name: "アイテム", kinds: ["item"] }];
+        const tab = Math.min(app.shopTab, TABS.length - 1), cur = TABS[tab] as { name: string; kinds: string[] };
+        // 段ごとに分けて見せる（品物が多くて1画面に収まらないので、段を切り替える）
+        const tabsHtml = TABS.map((t, k) => '<button class="btn' + (k === tab ? " go" : "") + '" data-act="tab" data-i="' + k + '" style="left:' + (288 + k * 136) + 'px;top:176px;width:130px;height:32px;min-height:0;font-size:14px">' + t.name + "（" + stock.filter(g => t.kinds.includes(g.kind)).length + "）</button>").join("");
+        const shown = stock.filter(g => cur.kinds.includes(g.kind));
+        const goods = shown.map((g, i) =>
         {
             const left = 288 + i * 102, can = !ro && coin >= g.price;
-            return (g.kind === "card" ? cardHtml(g.card, i, false, { left, top: 200, act: "noop" }) : gearCardHtml(g.kind, g.id, left, 200)) +
-                '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + left + 'px;top:330px;width:96px;height:32px;font-size:13px">' + g.price + currencyName + "</button>";
-        }).join("") +
-            (ro || !me ? "" : '<button class="btn go" data-act="shopout" style="left:660px;top:96px;width:120px;height:40px">店を出る</button>' + sellButtons(me));
+            return (g.kind === "card" ? cardHtml(g.card, i, false, { left, top: 214, act: "noop" }) : gearCardHtml(g.kind, g.id, left, 214)) +
+                '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + left + 'px;top:346px;width:96px;height:28px;min-height:0;font-size:13px">' + g.price + currencyName + "</button>";
+        }).join("");
+        btns = tabsHtml + (shown.length ? goods : '<div class="abs" style="left:288px;top:260px;font-size:14px">この段の品物は、売り切れ。</div>') +
+            (ro || !me ? "" : '<button class="btn go" data-act="shopout" style="left:660px;top:96px;width:120px;height:40px">店を出る</button>' + sellButtons(me, tab));
     }
     else if (ev.type === "rest")
     {
@@ -399,6 +408,16 @@ function eventHtml(pl: number = ME): string
         '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "<br>" + gearLine(run.members[pl]) + "</div>" +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
+}
+
+/** 持ち物の画面（いつでも開ける。アイテムを捨てられる） */
+function inventoryHtml(): string
+{
+    const run = app.run as Run, m = run.members[ME];
+    if (!m) return "";
+    const rows = m.items.length ? m.items.map((id, i) => '<div style="display:flex;gap:12px;align-items:center;justify-content:center"><span style="min-width:150px;text-align:left">' + esc(gearDef("item", id)?.name ?? "？") + '</span><button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 18px;font-size:13px">捨てる</button></div>').join("") : "<div>アイテムは持っていない。</div>";
+    return '<div class="over" style="background:var(--dark)"><div class="t">持ち物</div><div>武器 ' + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "　" + currencyName + " " + m.coin + "</div>" +
+        "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows + '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
 }
 
 function overlay(title: string, text: string, act: string, label: string): string
@@ -472,6 +491,7 @@ function render(): void
     }
     if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
     if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
+    if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     stageEl.innerHTML = h;
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; e.classList.add("on"); } app.fx = ""; }
@@ -548,6 +568,10 @@ function onClick(ev: Event): void
     }
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
     else if (a === "watch") { app.watch = i; render(); }
+    else if (a === "tab") { app.shopTab = i; render(); }
+    else if (a === "inv") { app.inv = true; render(); }
+    else if (a === "invclose") { app.inv = false; render(); }
+    else if (a === "drop") dispatch({ t: "drop", i });
     else if (a === "unwatch") { app.watch = null; render(); }
     else if (a === "noop") { /* 観戦中は、見るだけ */ }
     else if (a === "copy") copyCode();

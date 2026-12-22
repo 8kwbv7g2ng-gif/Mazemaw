@@ -1,5 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
+import { gearDef } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
@@ -17,6 +18,7 @@ export type Action =
     | { t: "end" }
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
+    | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
     | { t: "next" };
 
@@ -53,6 +55,7 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
+        case "drop": return doDrop(run, p, a.i);
         case "buy": return doBuy(run, p, a.sid);
         case "sell": return doSell(run, p, a.slot, a.i ?? 0);
         default: return no("知らない操作");
@@ -213,6 +216,16 @@ function doBuy(run: Run, p: number, sid: string): ActResult
     const r = buy(run, p, t.stock, sid);
     if (!r.ok) return no(r.reason);
     return yes({ msg: r.msg, log: r.msg });
+}
+
+function doDrop(run: Run, p: number, i: number): ActResult
+{
+    const m = run.members[p] as Member;
+    const id = Number.isInteger(i) ? m.items[i] : undefined;
+    if (id === undefined) return no("そのアイテムはない");
+    m.items.splice(i, 1);                                              // 売らずに、捨てる（通貨は戻らない）
+    const msg = (gearDef("item", id)?.name ?? "アイテム") + "を捨てた。";
+    return yes({ msg, log: msg });
 }
 
 function doSell(run: Run, p: number, slot: "weapon" | "armor" | "item", i: number): ActResult
