@@ -200,7 +200,7 @@ function validate(x: Record<string, unknown>): Run | null
     const num = (k: string): boolean => typeof x[k] === "number" && Number.isFinite(x[k] as number);
     if (!num("v") || !num("seed") || !num("rngState") || !num("players") || !num("floorIndex")) return null;
     const players = x.players as number, fi = x.floorIndex as number;
-    if (!Number.isInteger(players) || players < 2 || players > 4) return null;
+    if (!Number.isInteger(players) || players < 1 || players > 4) return null;
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;

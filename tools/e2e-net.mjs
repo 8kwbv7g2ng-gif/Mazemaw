@@ -18,7 +18,7 @@ const web = http.createServer((req, res) =>
     res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
 }).listen(WEB_PORT, "127.0.0.1");
 
-const url = `http://127.0.0.1:${WEB_PORT}/?broker=127.0.0.1:${PEER_PORT}`;
+const url = `http://127.0.0.1:${WEB_PORT}/lobby.html?broker=127.0.0.1:${PEER_PORT}`;
 const results = []; const ok = (name, cond, extra = "") => { results.push([name, !!cond, extra]); };
 const browser = await chromium.launch();
 try

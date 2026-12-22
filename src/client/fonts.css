@@ -1,0 +1,8 @@
+/* 文字ファイルは、ゲームに同梱する（Google に毎回つながない）。どちらも SIL Open Font License 1.1（docs/assets-licenses.md）。
+   使う太さと文字の範囲（日本語・英数字）だけを読み込む。ブラウザは、必要な部分だけを取りにいく。 */
+@import "@fontsource/yusei-magic/japanese-400.css";
+@import "@fontsource/yusei-magic/latin-400.css";
+@import "@fontsource/zen-maru-gothic/japanese-400.css";
+@import "@fontsource/zen-maru-gothic/japanese-700.css";
+@import "@fontsource/zen-maru-gothic/latin-400.css";
+@import "@fontsource/zen-maru-gothic/latin-700.css";

@@ -1,0 +1,92 @@
+// ひとり用の画面を、実際のブラウザで最後まで遊ばせて確かめる（地図・戦闘・イベントを通る）。
+// 使い方：npm run build && node tools/e2e-solo.mjs   （playwright が入っている環境で。CI の npm run check には含めない）
+import http from "node:http";
+import { readFileSync, existsSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
+
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+const web = http.createServer((req, res) =>
+{
+    const u = req.url.split("?")[0];
+    const p = "dist" + (u === "/" ? "/index.html" : u);
+    if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
+}).listen(8172, "127.0.0.1");
+
+const shots = process.env.SHOTS || "";
+if (shots) mkdirSync(shots, { recursive: true });
+const browser = await chromium.launch();
+const out = []; const ok = (n, c, x = "") => out.push([n, !!c, x]);
+try
+{
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => m.type() === "error" && errors.push(m.text()));
+    await page.goto("http://127.0.0.1:8172/index.html", { waitUntil: "load" });
+    await page.waitForTimeout(500);
+    const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
+    const F = { force: true };
+    ok("最初はタイトルの画面", (await screen()) === "title");
+    if (shots) await page.screenshot({ path: shots + "/0-title.png" });
+
+    const seen = new Set(); const endings = [];
+    let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
+    for (let game = 0; game < 6 && endings.length < 3; game++)
+    {
+        await page.click("[data-act=new],[data-act=again]", F);
+        let steps = 0, last = "";
+        while (steps++ < 600)
+        {
+            const s = await screen(); seen.add(s);
+            if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
+            if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
+            if (s === "map") { const n = await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }
+            else if (s === "battle")
+            {
+                // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
+                const cards = await page.$$(".card");
+                if (cards.length >= 2 && Math.random() < 0.3)
+                {
+                    await page.click("[data-act=merge]", F);
+                    const c2 = await page.$$(".card"); await c2[0].click(F); const c3 = await page.$$(".card"); await c3[1].click(F);
+                }
+                for (let k = 0; k < 4; k++)
+                {
+                    const c4 = await page.$$(".card");
+                    if (!c4.length || (await screen()) !== "battle") break;
+                    await c4[0].click(F);
+                }
+                if ((await screen()) === "battle") await page.click("[data-act=end]", F);
+            }
+            else if (s === "event") { const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit]"); if (a) await a.click(F); else await page.click("[data-act]", F); }
+            else if (s === "floorclear") await page.click("[data-act=next]", F);
+            if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
+            last = s;
+        }
+        if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
+    }
+    ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
+    ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
+    ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+    // 保存と続き
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
+    await page.click("[data-act=new]", F);
+    for (let i = 0; i < 3; i++) { const n = await page.$$(".tile.near"); if (!n.length) break; await n[0].click(F); if ((await screen()) !== "map") break; }
+    if ((await screen()) === "map")
+    {
+        await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
+        ok("遊びの途中でページを開き直すと「つづきから」が出る", (await page.$("[data-act=resume]")) !== null);
+        if (await page.$("[data-act=resume]")) { await page.click("[data-act=resume]", F); ok("つづきから、地図の画面に戻る", (await screen()) === "map"); }
+    }
+}
+catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 300)); }
+finally
+{
+    await browser.close(); web.close();
+    let bad = 0; for (const [n, c, x] of out) { console.log((c ? "OK  " : "NG  ") + n + (x ? "：" + x : "")); if (!c) bad++; }
+    process.exit(bad ? 1 : 0);
+}

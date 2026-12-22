@@ -37,3 +37,6 @@
 | 名前の案 | 近い既存作・商標 | 検索した日 | 結果 |
 |---|---|---|---|
 | Mazemaw | Web 検索で同名のゲームは見つからなかった（Claude）。ユーザーが商標などを確認し「近いものは無かった」 | 2026-12-21 | 工程2を通過。**公開前に、もう一度確認する**（特許庁の商標検索と、ストアの検索） |
+
+## 文字ファイルの同梱（2026-12-22）
+`@fontsource/yusei-magic` と `@fontsource/zen-maru-gothic`（どちらも SIL Open Font License 1.1）を npm から入れ、ビルドで `dist/assets/` に .woff2 だけを同梱する。公開前に、`node_modules/@fontsource/*/LICENSE` の文面を、ゲーム内の「クレジット」に載せること。

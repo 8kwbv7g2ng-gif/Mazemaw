@@ -6,10 +6,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/client/tsconfig.json",
     "test": "vitest run",
-    "build": "esbuild src/client/main.ts --bundle --format=esm --outfile=dist/main.js && cp src/client/index.html dist/index.html",
+    "build": "node tools/build.mjs",
     "fixtures": "esbuild tools/gen-fixtures.ts --bundle --platform=node --format=esm --outfile=.tmp/gen-fixtures.mjs && node .tmp/gen-fixtures.mjs > fixtures/core_expected.json",
     "check": "npm run typecheck && npm test && npm run build",
-    "e2e:net": "npm run build && node tools/e2e-net.mjs"
+    "e2e:net": "npm run build && node tools/e2e-net.mjs",
+    "e2e:solo": "node tools/e2e-solo.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -19,6 +20,8 @@
     "vitest": "^3.2.0"
   },
   "dependencies": {
+    "@fontsource/yusei-magic": "^5.3.1",
+    "@fontsource/zen-maru-gothic": "^5.3.2",
     "peerjs": "^1.5.5"
   }
 }

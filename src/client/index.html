@@ -2,31 +2,13 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mazemaw</title>
-<style>
-  body{margin:0;background:#14121c;color:#ece8f4;font-family:sans-serif;padding:16px;max-width:560px}
-  button,input{font-size:16px;padding:10px 12px;margin:4px;border-radius:8px;border:2px solid #7a6;background:#2a2a3a;color:#ece8f4}
-  input{width:9em;text-transform:uppercase}
-  .row{margin:10px 0}.muted{color:#98a;font-size:13px}.big{font-size:28px;letter-spacing:4px}
-  pre{white-space:pre-wrap;background:#0c0b12;padding:8px;border-radius:6px;font-size:13px}
-</style>
+<link rel="stylesheet" href="./main.css">
 </head>
 <body>
-<h1>Mazemaw（通信の骨組み）</h1>
-<div class="row">名前：<input id="name" value="" maxlength="12" placeholder="なまえ" style="text-transform:none"></div>
-<div class="row" id="menu">
-  <button id="create">部屋を作る</button>
-  <span class="muted">または</span>
-  <input id="code" placeholder="コード" maxlength="5"><button id="join">入る</button>
-</div>
-<div class="row" id="room" hidden>
-  <div>部屋のコード：<span class="big" id="roomcode"></span></div>
-  <div id="players"></div>
-  <button id="start" hidden>始める</button>
-</div>
-<div class="row muted" id="status"></div>
-<pre id="out" hidden></pre>
+<div id="rot">スマホは横向きにして、画面を回してください</div>
+<div id="stage"></div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
