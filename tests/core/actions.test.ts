@@ -229,4 +229,16 @@ describe("actions（観戦とボスの発見）", () =>
         delete r.ev[1]; r.floor.step[1] = "wait";
         expect(watchable(r, 0)).toEqual([]);                                             // 全員が済んだ
     });
+    it("倒れている人（体力0）は、自分の番でも、ほかの人の戦いや選びを観戦できる", () =>
+    {
+        const r = newRun(5, 3);
+        r.floor.step[1] = "event"; r.ev[1] = { type: "rest", choices: [], back: [0, 0] };
+        expect(watchable(r, 0)).toEqual([]);                                             // 元気で、まだ動く番の人は、観戦できない
+        r.members[0]!.hp = 0;
+        expect(watchable(r, 0)).toEqual([1]);
+        expect(watchable(r, 2)).toEqual([]);
+        r.members[2]!.hp = 0;
+        expect(watchable(r, 2)).toEqual([1]);
+        r.status = "lost"; expect(watchable(r, 0)).toEqual([]);
+    });
 });

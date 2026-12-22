@@ -17,6 +17,8 @@ interface App
     lobbyNames: { i: number; name: string }[];
     status: string;               // 部屋の画面のひとこと
     paused: string | null;        // 通信が切れて止まったときの理由
+    flashBoss: boolean;           // ボスが見つかった瞬間の演出を、次の描画で出す
+    bossAnnounced: number;        // 演出を出した階（-1 = まだ）
     watch: number | null;         // 観戦している相手（待っている間だけ）
     myName: string;
     code: string;                 // 部屋のコードの入力欄
@@ -33,7 +35,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", boss: "主", empty: "", start: "" };
@@ -198,8 +200,20 @@ function mapHtml(): string
         const label = v === "fog" ? "？" : tile?.cleared && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
         t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
     }
-    // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる
-    const bossMsg = fs.bossFinder !== null && !fs.cleared ? "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印のマスへ向かおう" : "";
+    // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる。方向と、直線のマス数も教える（道のりではない）
+    let bossMsg = "", arrow = "";
+    if (fs.bossFinder !== null && !fs.cleared)
+    {
+        const [bx, by] = fs.map.boss, [mx, my] = fs.pos[ME] as [number, number];
+        const dx = bx - mx, dy = by - my;
+        const words = [dx > 0 ? "右に" + dx : dx < 0 ? "左に" + -dx : "", dy > 0 ? "下に" + dy : dy < 0 ? "上に" + -dy : ""].filter(Boolean).join("・");
+        bossMsg = "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印は、ここから（" + (words || "ここ") + "）";
+        if (dx || dy)
+        {
+            const ang = Math.atan2(dy, dx) * 180 / Math.PI, ax = gx + mx * ts + ts / 2, ay = gy + my * ts + ts / 2;
+            arrow = '<svg class="abs" style="left:' + Math.round(ax - 20) + "px;top:" + Math.round(ay - 20) + 'px;pointer-events:none;z-index:4" width="40" height="40" viewBox="-20 -20 40 40"><g transform="rotate(' + Math.round(ang) + ')"><path d="M10 0 L20 0 M20 0 L14 -5 M20 0 L14 5" stroke="' + SKIN.atk + '" stroke-width="3" stroke-linecap="round" fill="none"/></g></svg>';
+        }
+    }
     let dot = "";
     for (const q of fs.players)
     {
@@ -210,7 +224,7 @@ function mapHtml(): string
     return topbar() +
         '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
-        t + dot +
+        t + dot + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
         '<div class="bar' + (bossMsg ? " alert" : "") + '">' + esc(bossMsg || app.msg) + "</div>";
 }
@@ -395,6 +409,8 @@ function render(): void
         h = (won ? overlay("クリア！", "3つの階をぬけて、大ボスを倒した。", "again", "もう一度") : overlay("全滅…", "体力が0になった。", "again", "もう一度"));
         if (app.room) h = h.replace('data-act="again"', 'data-act="leave"').replace("もう一度", "タイトルへ");
     }
+    if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
+    if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     stageEl.innerHTML = h;
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; e.classList.add("on"); } app.fx = ""; }

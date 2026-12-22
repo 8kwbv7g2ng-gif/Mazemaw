@@ -169,10 +169,15 @@ function doNext(run: Run, p: number): ActResult
     return yes({ msg: "新しい階だ。進みたいマスを押そう。", log: n + " 階に進んだ。体力が少し戻った。" });
 }
 
-/** 観戦できる相手。自分が先に済んで待っているとき、まだ戦ったり選んだりしている人（その人の画面を、見るだけで見られる） */
+/**
+ * 観戦できる相手。まだ戦ったり選んだりしている人（その人の画面を、見るだけで見られる）。
+ * 観戦できるのは、①自分が先に済んで待っている人、②倒れている人（体力0。次の回復までの間、仲間の様子を見られる）。
+ */
 export function watchable(run: Run, p: number): number[]
 {
-    if (run.status !== "playing" || !spectators(run.floor).includes(p)) return [];
+    if (run.status !== "playing") return [];
+    const down = (run.members[p]?.hp ?? 1) <= 0;
+    if (!down && !spectators(run.floor).includes(p)) return [];
     return run.floor.players.filter(q => q !== p && (sceneOf(run, q) === "battle" || sceneOf(run, q) === "event"));
 }
 

@@ -51,3 +51,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .tile.boss{border-color:var(--atk);background:var(--atkBg);color:var(--text);box-shadow:0 0 10px var(--atk);animation:bossglow 1.2s infinite alternate}
 @keyframes bossglow{to{box-shadow:0 0 18px 3px var(--atk)}}
 .bar.alert{border-color:var(--atk);color:var(--gold)}
+.bossflash{position:absolute;inset:0;background:var(--atk);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;animation:bflash 1.6s forwards}
+.bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
+@keyframes bflash{0%{opacity:.75}20%{opacity:.5}100%{opacity:0}}
+@keyframes bpop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
