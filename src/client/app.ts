@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -410,9 +410,9 @@ function eventHtml(pl: number = ME): string
         const shown = stock.filter(g => cur.kinds.includes(g.kind));
         const goods = shown.map((g, i) =>
         {
-            const left = 288 + i * 102, can = !ro && coin >= g.price;
+            const left = 288 + i * 102, price = priceFor(run.members[pl] ?? { relics: [] }, g.price), can = !ro && coin >= price;
             return (g.kind === "card" ? cardHtml(g.card, i, false, { left, top: 214, act: "noop" }) : g.kind === "relic" ? relicCardHtml(g.id, left, 214) : gearCardHtml(g.kind, g.id, left, 214)) +
-                '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + left + 'px;top:346px;width:96px;height:28px;min-height:0;font-size:13px">' + g.price + currencyName + "</button>";
+                '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + left + 'px;top:346px;width:96px;height:28px;min-height:0;font-size:13px">' + price + currencyName + "</button>";
         }).join("");
         btns = tabsHtml + (shown.length ? goods : '<div class="abs" style="left:288px;top:260px;font-size:14px">この段の品物は、売り切れ。</div>') +
             (ro || !me ? "" : '<button class="btn go" data-act="shopout" style="left:660px;top:96px;width:120px;height:40px">店を出る</button>' + sellButtons(me, tab));

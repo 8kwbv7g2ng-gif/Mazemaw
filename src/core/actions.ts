@@ -45,7 +45,7 @@ const advance = (run: Run): void =>
     if (dot > 0) for (const p of run.floor.players)
     {
         const m = run.members[p] as Member;
-        if (run.boss?.ps.includes(p)) continue;
+        if (run.boss?.ps.includes(p) || relicSum(m.relics, "noDot") > 0) continue;       // 砂時計の欠片は、継続ダメージを受けない
         m.hp = Math.max(0, m.hp - dot);
     }
     if (allDown(run)) { run.status = "lost"; return; }
@@ -213,6 +213,7 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
     settleBattle(run, b, true);
     run.ev[p] = { type: "reward", choices: rewardChoices(run), back: [...(fs.pos[p] as [number, number])] as [number, number] };
     const coin = income(run, "fightWin") + relicSum((run.members[p] as Member).relics, "winCoin"); gainCoin(run, p, coin);
+    { const mw = run.members[p] as Member; if (mw.hp > 0) mw.hp = Math.min(floors.player.hp, mw.hp + relicSum(mw.relics, "winHeal")); }   // 傷薬の瓶
     return coin;
 }
 
@@ -234,7 +235,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     const done = (msg: string, kind?: "chest" | "rest" | "trap"): ActResult =>
     {
         let text = msg;
-        if (kind) { const coin = income(run, kind); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
+        if (kind) { const coin = income(run, kind) + (kind === "chest" ? relicSum((run.members[p] as Member).relics, "chestCoin") : 0); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
         finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg: text, log: text });
     };
     if (c === "pick")

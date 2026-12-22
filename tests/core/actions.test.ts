@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, itemTargets, playCard, reach } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -746,5 +746,36 @@ describe("relic（レリック）", () =>
         const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });                                                      // 勝つ
         expect(r.members[0]!.coin - c0).toBe(10 + 5);                                        // 1階の勝ちの収入 + 金の指輪
+    });
+});
+
+describe("relic（追加の7つ）", () =>
+{
+    it("守り＋1・最初の番のエネルギー＋1・罠が半分・傷薬・砂時計", () =>
+    {
+        const r = newRun(3, 1); const m = r.members[0]!;
+        m.relics = ["r7", "r8", "r9", "r10", "r11"];
+        const b = startSoloBattle(r, 0);
+        expect(b.bonus![0]!.g).toBe(1);
+        expect(b.st[0]!.energy).toBe(4);                                                    // ふつうは3
+        const t = newRun(3, 1); t.members[0]!.relics = ["r10"]; t.members[0]!.hp = 30;
+        expect(trapHit(t, 0)).toBe(3); expect(t.members[0]!.hp).toBe(27);                    // 罠5が、半分（切り上げて3）
+        b.hp[0] = 30; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(m.hp).toBe(33);                                                              // 勝って、3回復
+        // 砂時計の欠片：継続ダメージを受けない
+        const q = newRun(3, 2); q.floor.round = 20; q.members[0]!.relics = ["r11"];
+        const hp0 = q.members[0]!.hp, hp1 = q.members[1]!.hp;
+        q.floor.step[0] = "event"; q.floor.step[1] = "event"; q.ev[0] = { type: "rest", choices: [], back: [0, 0] }; q.ev[1] = { type: "rest", choices: [], back: [0, 0] };
+        act(q, 0, { t: "event", c: "up" }); act(q, 1, { t: "event", c: "up" });
+        expect(q.members[0]!.hp).toBe(hp0); expect(q.members[1]!.hp).toBe(hp1 - 2);
+    });
+    it("拾い屋の袋：宝箱でコイン。商人の友：1割安い（足りなければ買えない・払うのは安くなった値段）", () =>
+    {
+        const r = newRun(5, 2); r.members[0]!.relics = ["r5", "r6"];
+        expect(priceFor(r.members[0]!, 20)).toBe(18); expect(priceFor(r.members[1]!, 20)).toBe(20); expect(priceFor(r.members[0]!, 1)).toBe(1);
+        r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
+        const c0 = r.members[0]!.coin; act(r, 0, { t: "event", c: "pick", i: 0 });
+        expect(r.members[0]!.coin - c0).toBe(4 + 6);                                        // 1階の宝箱の収入4 + 袋6
     });
 });

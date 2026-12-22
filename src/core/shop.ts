@@ -1,7 +1,7 @@
 import economy from "../../data/economy.json";
 import { Good } from "./map";
 import { chestCards, roundHalfUp } from "./cards";
-import { RELICS, relicDef } from "./relic";
+import { RELICS, relicDef, relicSum } from "./relic";
 import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
@@ -40,6 +40,13 @@ export function makeStock(run: Run): Good[]
     });
 }
 
+/** 商人の値段（レリックの値引きを入れる）。1つは必ず払う */
+export function priceFor(m: { relics: string[] }, price: number): number
+{
+    const off = relicSum(m.relics, "shopDiscount");
+    return off > 0 ? Math.max(1, Math.round(price * (100 - off) / 100)) : price;
+}
+
 export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
 
 /** 買う。通貨が足りない・もう売り切れ・持ちきれない、のときは断る。買えたら、在庫から無くなる（ほかの人も、もう買えない） */
@@ -48,7 +55,8 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     const i = stock.findIndex(g => g.sid === sid);
     if (i < 0) return { ok: false, reason: "その商品は、もう売り切れ" };
     const good = stock[i] as Good, m = run.members[p] as Member;
-    if (m.coin < good.price) return { ok: false, reason: currencyName + "が足りない（あと " + (good.price - m.coin) + "）" };
+    const price = priceFor(m, good.price);
+    if (m.coin < price) return { ok: false, reason: currencyName + "が足りない（あと " + (price - m.coin) + "）" };
     let msg: string;
     if (good.kind === "card")
     {
@@ -72,9 +80,9 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
         m.coin += refund;
         msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
     }
-    m.coin -= good.price;
+    m.coin -= price;
     stock.splice(i, 1);
-    return { ok: true, good, msg: msg + "（-" + good.price + " " + currencyName + "）" };
+    return { ok: true, good, msg: msg + "（-" + price + " " + currencyName + "）" };
 }
 
 /** 売る。武器・防具・アイテムを、半値で。店の中だけ */

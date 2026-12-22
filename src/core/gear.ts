@@ -28,5 +28,5 @@ export const sellPrice = (g: GearDef): number => Math.floor(g.price * gear.sellP
 /** 戦闘に入る＋の値。a = 攻撃カードのダメージに足す分、g = 守りカードの守りに足す分 */
 export function bonusOf(m: Carry): { a: number; g: number }
 {
-    return { a: (gearDef("weapon", m.weapon)?.bonus ?? 0) + relicSum(m.relics ?? [], "atkPlus"), g: gearDef("armor", m.armor)?.bonus ?? 0 };
+    return { a: (gearDef("weapon", m.weapon)?.bonus ?? 0) + relicSum(m.relics ?? [], "atkPlus"), g: (gearDef("armor", m.armor)?.bonus ?? 0) + relicSum(m.relics ?? [], "defPlus") };
 }

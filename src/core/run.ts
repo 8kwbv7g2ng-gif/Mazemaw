@@ -112,7 +112,7 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
         for (const p of ps) joinBattle(b, p, (run.members[p] as Member).deck, rng, (run.members[p] as Member).hp);
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; }   // 戦闘のはじめの守り（レリック）
+    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
 }
 
 /** 武器・防具の＋を、戦いに入れる */
@@ -197,7 +197,8 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    m.hp = Math.max(1, m.hp - P.trap);
+    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }
 
