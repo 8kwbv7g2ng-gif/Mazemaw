@@ -225,13 +225,14 @@ def eye(S,pl,x,y,w,h,iris,look=0,lid=3,side=1,skin='#e3b98f',lidc=INK):
     """目：白目・瞳・光・まぶた・二重の線。side=1 は手前の目"""
     q=lambda s:[(x+a*side,y+b,c) for a,b,c in P(s)]
     k=f'{-w},{.4*h} {-w*.4},{-h*.8} {w*.4},{-h*.9} {w},{.1*h} {w*.4},{h*.75} {-w*.5},{h*.8}'
-    S.flat(pl(q(f'{-w*1.45},{.3*h} {-w*.7},{-h*1.7} {w*.7},{-h*1.7} {w*1.35},{0} {w*.9},{h*1.7} {-w*.5},{h*2}')),dark(skin,.62))
-    S.flat(pl(q(f'{-w*1.1},{.9*h} {0},{h*1.2} {w},{h*.9} {w*.5},{h*1.8} {-w*.5},{h*1.9}')),dark(skin,.44))
-    S.flat(pl(q(k)),'#e4dec2')
+    S.flat(pl(q(f'{-w*1.45},{.3*h} {-w*.7},{-h*1.7} {w*.7},{-h*1.7} {w*1.35},{0} {w*.9},{h*1.5} {-w*.5},{h*1.7}')),dark(skin,.86))
+    S.flat(pl(q(f'{-w*1.1},{.9*h} {0},{h*1.2} {w},{h*.9} {w*.5},{h*1.5} {-w*.5},{h*1.6}')),dark(skin,.7))
+    S.flat(pl(q(k)),'#ece6d2')
     g=S.geom(pl(q(k)));cx,cy=pl([(x+look,y-.1*h,0)])[0][:2];z=math.dist(pl([(0,0,0)])[0][:2],pl([(1,0,0)])[0][:2])
-    for r,c in((h*.62,iris),(h*.3,INK)):
+    for r,c in((h*.86,iris),(h*.46,INK)):
         S.el.append(f'<path d="{poly_d(Point(cx,cy).buffer(r*z,6).intersection(g),.05)}" fill="{c}"/>')
     
+    S.dot(cx+h*.3*z,cy-h*.32*z,h*.22*z,'#fbf6ea')
     S.ink(pl(q(f'{-w*1.2},{.7*h} {-w*.5},{-h*.75} {w*.4},{-h*.95} {w*1.1},{.1*h}')),lid,lidc,(.3,.3))
     S.ink(pl(q(f'{-w*.8},{h*.75} {0},{h*1.05} {w*.8},{h*.5}')),1.5,dark(skin,.45))
     S.ink(pl(q(f'{-w*.9},{-h*.7} {0},{-h*1.75} {w},{-h*1.1}')),1.5,dark(skin,.55))
