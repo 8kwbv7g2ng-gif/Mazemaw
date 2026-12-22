@@ -187,16 +187,36 @@
       "look": "揺れる羽織（橙と白）"
     },
     {
-      "id": "michibi",
-      "name": "ミチビ",
+      "id": "vio",
+      "name": "ヴィオ",
       "role": "support",
-      "start": false
+      "start": false,
+      "trait": "バフ付与：落ち着いた指揮官。作戦を立てる",
+      "look": "眼鏡と大きな地図。羽根つき帽子（藍）"
     },
     {
-      "id": "hari",
-      "name": "ハリ",
+      "id": "kuroe",
+      "name": "クロエ",
       "role": "support",
-      "start": false
+      "start": false,
+      "trait": "ためる＋エネルギー付与：ゆったりした占い師。時を読む",
+      "look": "水晶玉を持つ女。長いローブ（紫）"
+    },
+    {
+      "id": "yohan",
+      "name": "ヨハン",
+      "role": "support",
+      "start": false,
+      "trait": "状態異常：皮肉屋の薬売り。毒にくわしい",
+      "look": "針と小瓶を並べた腰袋。細い目（紫）"
+    },
+    {
+      "id": "tomoe",
+      "name": "トモエ",
+      "role": "support",
+      "start": false,
+      "trait": "アシスト：落ち着いた剣士。静かに横に立つ",
+      "look": "長い髪を束ねた女。細い剣（白）"
     },
     {
       "id": "yuno",
