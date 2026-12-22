@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -374,5 +374,32 @@ describe("shop（通貨と商人）", () =>
         act(r, 0, { t: "move", x, y }); r.members[0]!.coin = 50;
         const res = parseSave(serialize(r)); if (!res.ok) throw new Error(res.reason);
         expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]!.stock!.length).toBe(4);
+    });
+});
+
+describe("pressure（階が長引くと、きびしくなる）", () =>
+{
+    it("10回までは変わらず、超えると小鬼が強くなる。15回を超えると継続ダメージ。ボスは変わらない", () =>
+    {
+        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(110); expect(enemyPercent(15)).toBe(150);
+        expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
+        const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
+        const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
+        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
+        expect(lb.enemy.pat[0]![0]).toBeGreaterThan(bb.enemy.pat[0]![0]);
+        const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
+        expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
+        expect(pressureNote(1)).toBe(""); expect(pressureNote(12)).not.toBe(""); expect(pressureNote(20)).toContain("ダメージ");
+    });
+    it("階が変わると、数え直し（round は 1）。継続ダメージは全員に入り、体力は0より下がらない", () =>
+    {
+        const r = newRun(4, 2); r.floor.round = 16;
+        r.members[1]!.hp = 1; r.floor.step[0] = "wait"; r.floor.step[1] = "wait";
+        const hp0 = r.members[0]!.hp;
+        // 全員が済むと次の一歩へ（move の続きで advance が呼ばれる）
+        r.floor.step[0] = "event"; r.floor.step[1] = "event"; r.ev[0] = { type: "rest", choices: [], back: [0, 0] }; r.ev[1] = { type: "rest", choices: [], back: [0, 0] };
+        act(r, 0, { t: "event", c: "up" }); act(r, 1, { t: "event", c: "up" });
+        expect(r.floor.round).toBe(17);
+        expect(r.members[0]!.hp).toBe(hp0 - 2); expect(r.members[1]!.hp).toBe(0);
     });
 });

@@ -1,0 +1,7 @@
+{
+  "_note": "仮の数値。階の中で、イベント（戦闘を含む）を通った数（round）が startRound を超えると、小鬼が強くなる。さらに dotStartRound を超えると、毎回、全員に継続ダメージ。ボスは強くならない。数え方は階ごと（2026-12-22 ユーザー決定）",
+  "startRound": 10,
+  "enemyPercentPerRound": 10,
+  "dotStartRound": 15,
+  "dotDamage": 2
+}

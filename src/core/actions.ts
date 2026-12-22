@@ -1,5 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
+import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { finishBoss, finishEvent, move, nextRound, publicView, retreat, spectators } from "./floor";
@@ -27,7 +28,17 @@ const yes = (note: Note): ActResult => ({ ok: true, note });
 const MIN_PLAYERS_NOTE = "ほかの人を待っている";
 
 /** 全員が片づけ終わっていたら、次の一歩へ */
-const advance = (run: Run): void => { nextRound(run.floor); };
+const advance = (run: Run): void =>
+{
+    if (!nextRound(run.floor)) return;
+    const dot = dotDamage(run.floor.round);                         // 階が長引くと、毎回、全員に継続ダメージ（ボス戦の最中の人は除く）
+    if (dot > 0) for (const p of run.floor.players)
+    {
+        const m = run.members[p] as Member;
+        if (run.boss?.ps.includes(p)) continue;
+        m.hp = Math.max(0, m.hp - dot);
+    }
+};
 
 export function applyAction(run: Run, p: number, a: Action): ActResult
 {

@@ -1,5 +1,6 @@
 import floors from "../../data/floors.json";
-import { Battle, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
+import { enemyPercent } from "./pressure";
+import { Battle, Target, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
 import { Card, chestCards, roundHalfUp, starterDeck } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -76,6 +77,13 @@ export function battleOf(run: Run, p: number): Battle | null
 export function startSoloBattle(run: Run, p: number): Battle
 {
     const b = newSoloBattle(run.floorIndex, p);
+    const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）
+    if (pct !== 100)
+    {
+        const hp = Math.floor((b.enemy.max * pct + 50) / 100);
+        b.enemy.max = hp; b.enemy.hp = hp;
+        b.enemy.pat = b.enemy.pat.map(([d, t]) => [d > 0 ? Math.floor((d * pct + 50) / 100) : d, t] as [number, Target]);
+    }
     openBattle(run, b, [p]);
     run.solo[p] = b;
     return b;
