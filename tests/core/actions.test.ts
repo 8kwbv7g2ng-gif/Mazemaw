@@ -215,7 +215,7 @@ describe("actions（観戦とボスの発見）", () =>
         expect(shown(v.floor, f.floor.map.boss[0], f.floor.map.boss[1])).toBe(true);     // 遠くの人にも、描かれる
         expect(f.floor.bossFinder).toBe(0);
     });
-    it("あとからボスのマスに着いた人は、戦いの途中から入れる。倒れている人は入れない", () =>
+    it("あとからボスのマスに着いた人は、戦いの途中から入れる。倒れている人は歩けず、入れない", () =>
     {
         const f = bossFight();
         const [bx, by] = f.floor.map.boss;
@@ -223,7 +223,7 @@ describe("actions（観戦とボスの発見）", () =>
         f.floor.pos[1] = [near[0], near[1]]; f.floor.pos[2] = [near[0], near[1]]; f.members[2]!.hp = 0;
         act(f, 1, { t: "move", x: bx, y: by });
         expect(f.boss!.ps).toEqual([0, 1]); expect(f.floor.bossJoined).toEqual([1]);
-        act(f, 2, { t: "move", x: bx, y: by });                                          // 倒れている人は、戦えず、引き返す
+        expect(applyAction(f, 2, { t: "move", x: bx, y: by }).ok).toBe(false);          // 倒れている人は、歩けない（運んでもらう）
         expect(f.boss!.ps).toEqual([0, 1]);
     });
     it("先に済んだ人は、まだ戦っている・選んでいる人の画面を観戦できる。全員が済んだら、観戦先は無い", () =>
@@ -608,5 +608,67 @@ describe("use（みんな用を増やす）", () =>
         expect(applyAction(r, 0, { t: "use", i: 0, x: tgt[0], y: tgt[1] }).ok).toBe(false);   // 仲間を指名していない
         act(r, 0, { t: "use", i: 0, x: tgt[0], y: tgt[1], to: 1 });
         expect(r.floor.pos[0]).toEqual(tgt); expect(r.floor.pos[1]).toEqual(tgt);
+    });
+});
+
+describe("carry（倒れた仲間を運ぶ）", () =>
+{
+    /** 3人。2番が倒れている。0番と2番は同じマス。休憩所の隣まで、0番を連れて行く */
+    function setup(): { r: Run; rest: [number, number]; nb: [number, number] } 
+    {
+        const r = newRun(5, 3); let rest: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !rest; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "rest") { rest = [x, y]; break; }
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [rest![0] + a, rest![1] + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        r.floor.pos[0] = nb; r.floor.pos[2] = nb; r.members[2]!.hp = 0; r.floor.step[2] = "wait";
+        return { r, rest: rest!, nb };
+    }
+    it("倒れた人は、自分では歩けない。運ぶには、同じマスにいる倒れた仲間だけ。元気な仲間・別のマスの仲間は運べない", () =>
+    {
+        const { r, rest } = setup();
+        expect(applyAction(r, 2, { t: "move", x: rest[0], y: rest[1] }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "carry", to: 1 }).ok).toBe(false);                    // 元気
+        r.floor.pos[2] = [0, 0];
+        expect(applyAction(r, 0, { t: "carry", to: 2 }).ok).toBe(false);                    // 別のマス
+    });
+    it("運ぶと、運ぶ人が進むたびに、いっしょに動く。降ろすと、そこに残る", () =>
+    {
+        const { r, rest, nb } = setup();
+        act(r, 0, { t: "carry", to: 2 });
+        expect(applyAction(r, 1, { t: "carry", to: 2 }).ok).toBe(false);                    // もう運ばれている
+        const other = r.floor.map.tiles.flatMap((row, y) => row.map((t, x) => [t, x, y] as const)).find(([t, x, y]) => t.type === "empty" && Math.abs(x - nb[0]) + Math.abs(y - nb[1]) === 1)?.slice(1) as [number, number] | undefined;
+        if (other) { act(r, 0, { t: "move", x: other[0], y: other[1] }); expect(r.floor.pos[2]).toEqual(other); }
+        act(r, 0, { t: "putdown" }); const at = [...r.floor.pos[2]!];
+        r.floor.pos[0] = r.floor.pos[0]!; expect(r.floor.carrying![0]).toBeUndefined();
+        expect(at).toEqual(r.floor.pos[0]);
+        void rest;
+    });
+    it("休憩所に着くと、運ばれた人だけが回復する。運んだ人は何も起きない（休憩は残る）", () =>
+    {
+        const { r, rest } = setup();
+        act(r, 0, { t: "carry", to: 2 });
+        const hp0 = r.members[0]!.hp = 20;
+        act(r, 0, { t: "move", x: rest[0], y: rest[1] });
+        expect(r.members[2]!.hp).toBe(12); expect(r.members[0]!.hp).toBe(hp0);
+        expect(r.floor.carrying![0]).toBeUndefined(); expect(r.ev[0]).toBeUndefined(); expect(r.floor.step[0]).toBe("move");
+        expect(r.floor.map.tiles[rest[1]]![rest[0]]!.done ?? []).not.toContain(0);          // 運んだ人は、あとで自分の休憩を使える
+        expect(r.floor.pos[2]).toEqual(rest);
+    });
+    it("運ぶ人が倒れると、降ろされる。次の一歩でも、倒れた人は歩かない", () =>
+    {
+        const { r } = setup(); act(r, 0, { t: "carry", to: 2 });
+        r.members[0]!.hp = 0;
+        const [mx, my] = moves(r.floor, 1)[0]!; act(r, 1, { t: "move", x: mx, y: my });       // 何か1つ操作が通ると、降ろされる
+        expect(r.floor.carrying![0]).toBeUndefined();
+    });
+    it("仲間がいるとき、ひとりの戦いで倒れると、その人は倒れたまま、ほかの人は続ける", () =>
+    {
+        const r = newRun(5, 2); let t: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !t; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "fight") { t = [x, y]; break; }
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [t![0] + a, t![1] + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        r.floor.pos[0] = nb; act(r, 0, { t: "move", x: t![0], y: t![1] });
+        const b = battleOf(r, 0)!; b.hp[0] = 1; b.enemy.pat = [[99, "self"]]; b.st[0]!.block = 0;
+        act(r, 0, { t: "end" });
+        expect(r.status).toBe("playing"); expect(r.members[0]!.hp).toBe(0); expect(battleOf(r, 0) ?? null).toBeNull();
+        expect(r.floor.step[0]).toBe("wait");
     });
 });

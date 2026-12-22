@@ -42,10 +42,19 @@ describe("run（戦いとのつなぎ）", () =>
         const q = newRun(2, 2); q.members[1]!.hp = 0; nextFloor(q);
         expect(q.members[1]!.hp).toBe(floors.player.floorHeal);
     });
-    it("負けると挑戦が終わる", () =>
+    it("ひとりで遊んでいて負けると、挑戦が終わる", () =>
+    {
+        const r = newRun(2, 1); const b = startSoloBattle(r, 0); b.hp[0] = 0;
+        settleBattle(r, b, false);
+        expect(r.status).toBe("lost");
+    });
+    it("仲間がいるとき、ひとりの戦いに負けても、その人が倒れるだけ。全員が倒れたら、終わり", () =>
     {
         const r = newRun(2, 2); const b = startSoloBattle(r, 0); b.hp[0] = 0;
         settleBattle(r, b, false);
+        expect(r.status).toBe("playing"); expect(r.members[0]!.hp).toBe(0); expect(r.solo[0]).toBeUndefined();
+        const b2 = startSoloBattle(r, 1); b2.hp[1] = 0;
+        settleBattle(r, b2, false);
         expect(r.status).toBe("lost");
     });
     it("通しで1回、戦いを最後まで動かせる（番の終わり→次の番→勝ち）", () =>

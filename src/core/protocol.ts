@@ -55,6 +55,8 @@ export function parseAction(x: unknown): Action | null
             if (x.x !== undefined || x.y !== undefined) { if (!Number.isInteger(x.x) || !Number.isInteger(x.y)) return null; out.x = x.x as number; out.y = x.y as number; }
             return out;
         }
+        case "carry": return Number.isInteger(x.to) && (x.to as number) >= 0 && (x.to as number) <= 3 ? { t: "carry", to: x.to as number } : null;
+        case "putdown": return { t: "putdown" };
         case "drop": return Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10 ? { t: "drop", i: x.i as number } : null;
         case "buy": return typeof x.sid === "string" && x.sid.length > 0 && x.sid.length <= 20 ? { t: "buy", sid: x.sid } : null;
         default: return null;

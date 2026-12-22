@@ -162,7 +162,7 @@ function topbar(): string
     const run = app.run as Run;
     const stateOf = (p: number): string =>
     {
-        const m = run.members[p]; if (m && m.hp <= 0) return "倒れている";
+        const m = run.members[p]; if (m && m.hp <= 0) return Object.values(run.floor.carrying ?? {}).includes(p) ? "倒れている（運ばれている）" : "倒れている";
         if (sceneOf(run, p) === "battle") return battleOf(run, p)?.st[p]?.done ? "待っている" : "戦っている…";
         const st = run.floor.step[p];
         return st === "wait" ? "待っている" : st === "event" ? "選んでいる…" : (p === ME ? "進行中…（あなたの番）" : "進行中…");
@@ -183,6 +183,13 @@ function topbar(): string
 function actionButtons(run: Run): string
 {
     const btns: string[] = [];
+    const fs = run.floor, me = run.members[ME];
+    if (me && me.hp > 0 && fs.step[ME] === "move" && !run.ev[ME] && !battleOf(run, ME))
+    {
+        const here = fs.pos[ME] as [number, number], carried = fs.carrying?.[ME];
+        if (carried !== undefined) btns.push('<button class="btn" data-act="putdown" style="font-size:14px;padding:6px 4px">' + esc(nameOf(carried)) + " を降ろす</button>");
+        else for (const q of fs.players) { const mq = run.members[q], at = fs.pos[q] as [number, number] | undefined; if (q !== ME && mq && mq.hp <= 0 && at && at[0] === here[0] && at[1] === here[1] && !Object.values(fs.carrying ?? {}).includes(q)) btns.push('<button class="btn go" data-act="carry" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を運ぶ</button>"); }
+    }
     for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
     if (!btns.length) return "";
     return '<div style="position:absolute;left:658px;bottom:' + 12 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
@@ -613,6 +620,8 @@ function onClick(ev: Event): void
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
     else if (a === "watch") { app.watch = i; render(); }
     else if (a === "tab") { app.shopTab = i; render(); }
+    else if (a === "carry") dispatch({ t: "carry", to: i });
+    else if (a === "putdown") dispatch({ t: "putdown" });
     else if (a === "inv") { app.inv = true; app.invFor = i >= 0 ? i : ME; app.invTab = 0; render(); }
     else if (a === "use")
     {

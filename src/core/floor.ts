@@ -18,6 +18,7 @@ export interface FloorState
     bossFinder: number | null;     // ボスのマスに最初に入った人
     bossJoined: number[];          // 戦いに途中参加した人
     cleared: boolean;              // ボスを倒した
+    carrying?: Record<number, number>;   // 運んでいる人 → 運ばれている人（倒れた仲間）。運ぶ人が動くと、いっしょに動く
 }
 
 /** マスに入った結果。画面は、これを見て戦闘やイベントを開く */

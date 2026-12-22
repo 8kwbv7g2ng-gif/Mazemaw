@@ -137,15 +137,20 @@ export function nextBattleRound(run: Run, b: Battle): void
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：挑戦が終わる（status = "lost"）。どちらも、その戦いを閉じる。
+ * 負け：ひとりでの挑戦か、ボス戦の全滅なら、挑戦が終わる（status = "lost"）。仲間がいるときのひとりの戦いの負けは、その人が倒れるだけ（全員が倒れたら終わり）。どちらも、その戦いを閉じる。
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
-    if (!won) run.status = "lost";
+    // 負け：ひとりの戦いで、仲間がほかにもいるときは、その人だけが倒れる（挑戦は続く）。ボス戦の全滅や、ひとりで遊んでいるときは、挑戦が終わる
+    if (!won && !(b.kind === "solo" && run.players > 1)) run.status = "lost";
+    if (allDown(run)) run.status = "lost";
 }
+
+/** 全員が倒れた（体力0）か */
+export const allDown = (run: Run): boolean => run.floor.players.every(p => ((run.members[p] as Member | undefined)?.hp ?? 0) <= 0);
 
 // ---- 報酬・イベント ----
 

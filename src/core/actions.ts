@@ -1,6 +1,7 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
+import { allDown } from "./run";
 import { gearDef } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
@@ -20,6 +21,8 @@ export type Action =
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
+    | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
+    | { t: "putdown" }              // 運んでいる仲間を、そのマスに降ろす
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
     | { t: "next" };
@@ -35,7 +38,8 @@ const MIN_PLAYERS_NOTE = "ほかの人を待っている";
 /** 全員が片づけ終わっていたら、次の一歩へ */
 const advance = (run: Run): void =>
 {
-    if (!nextRound(run.floor)) return;
+    const fs = run.floor;
+    if (!nextRound(fs)) return;
     const dot = dotDamage(run.floor.round);                         // 階が長引くと、毎回、全員に継続ダメージ（ボス戦の最中の人は除く）
     if (dot > 0) for (const p of run.floor.players)
     {
@@ -43,9 +47,31 @@ const advance = (run: Run): void =>
         if (run.boss?.ps.includes(p)) continue;
         m.hp = Math.max(0, m.hp - dot);
     }
+    if (allDown(run)) { run.status = "lost"; return; }
+    for (const p of fs.players) if ((run.members[p] as Member).hp <= 0) fs.step[p] = "wait";   // 倒れた人は歩けない（運ばれるのを待つ）
 };
 
+/** 運ばれている人を、運ぶ人と同じマスに置く（運ぶ人が倒れたら、そこで降ろす） */
+function syncCarried(run: Run): void
+{
+    const fs = run.floor;
+    if (!fs.carrying) return;
+    for (const c of Object.keys(fs.carrying).map(Number))
+    {
+        const q = fs.carrying[c] as number;
+        if (((run.members[c] as Member | undefined)?.hp ?? 0) <= 0) { delete fs.carrying[c]; continue; }
+        fs.pos[q] = [...(fs.pos[c] as [number, number])] as [number, number];
+    }
+}
+
 export function applyAction(run: Run, p: number, a: Action): ActResult
+{
+    const r = applyInner(run, p, a);
+    if (r.ok) syncCarried(run);
+    return r;
+}
+
+function applyInner(run: Run, p: number, a: Action): ActResult
 {
     if (run.status !== "playing") return no("挑戦は終わっている");
     if (!run.members[p]) return no("その人はいない");
@@ -58,6 +84,8 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
         case "use": return doUse(run, p, a);
+        case "carry": return doCarry(run, p, a.to);
+        case "putdown": return doPutdown(run, p);
         case "drop": return doDrop(run, p, a.i);
         case "buy": return doBuy(run, p, a.sid);
         case "sell": return doSell(run, p, a.slot, a.i ?? 0);
@@ -69,10 +97,19 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
 {
     const fs = run.floor;
     if (!Number.isInteger(x) || !Number.isInteger(y)) return no("場所が正しくない");
+    if ((run.members[p] as Member).hp <= 0) return no("倒れているので歩けない。仲間に運んでもらおう");
     if (run.ev[p] || battleOf(run, p)) return no("いまは動けない");
     const back = [...(fs.pos[p] as [number, number])] as [number, number];
     const e = move(fs, p, x, y);
     if (!e) return no("そこへは動けない");
+    if (e.tile === "rest" && fs.carrying?.[p] !== undefined)           // 倒れた仲間を連れて、休憩所に着いた：運ばれた人だけが回復する。運んだ人は、何も起きない（休憩はそのまま残る）
+    {
+        const q = fs.carrying[p] as number;
+        const healed = restHeal(run, q);
+        fs.pos[q] = [x, y]; delete fs.carrying[p]; fs.step[p] = "move";
+        const msg = "休憩所に着いた。" + "仲間の体力が " + healed + " 戻った。";
+        return yes({ msg, log: msg });
+    }
     if (!e.event)
     {
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
@@ -145,7 +182,17 @@ function doEnd(run: Run, p: number): ActResult
     const r = endRound(b);
     const d = r.damage[p] ?? 0;
     const note: Note = { msg: d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
-    if (r.lost) { settleBattle(run, b, false); return yes(note); }
+    if (r.lost)
+    {
+        settleBattle(run, b, false);
+        if (run.status === "playing")                                // 仲間がいる：この人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
+        {
+            const fs = run.floor;
+            if (fs.step[p] === "event") fs.step[p] = "wait";
+            advance(run);
+        }
+        return yes(note);
+    }
     nextBattleRound(run, b);
     return yes(note);
 }
@@ -303,6 +350,32 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
     }
     m.items.splice(a.i, 1);
     return yes({ msg, log: d.name + "を使った。" + msg });
+}
+
+function doCarry(run: Run, p: number, q: number): ActResult
+{
+    const fs = run.floor, m = run.members[p] as Member;
+    if (m.hp <= 0) return no("倒れているので、運べない");
+    if (fs.step[p] !== "move" || run.ev[p] || battleOf(run, p)) return no("いまは運べない（自分が歩く番のときだけ）");
+    if (!Number.isInteger(q) || !run.members[q] || !fs.players.includes(q) || q === p) return no("その仲間は運べない");
+    if ((run.members[q] as Member).hp > 0) return no("元気な仲間は運べない（倒れた仲間だけ）");
+    const a = fs.pos[p] as [number, number], b = fs.pos[q] as [number, number];
+    if (a[0] !== b[0] || a[1] !== b[1]) return no("同じマスにいる、倒れた仲間だけ運べる");
+    fs.carrying = fs.carrying ?? {};
+    if (fs.carrying[p] !== undefined) return no("もう1人、運んでいる");
+    if (Object.values(fs.carrying).includes(q)) return no("その仲間は、もう運ばれている");
+    fs.carrying[p] = q;
+    const msg = "倒れた仲間を運び始めた。休憩所まで連れて行こう。";
+    return yes({ msg, log: msg });
+}
+
+function doPutdown(run: Run, p: number): ActResult
+{
+    const c = run.floor.carrying;
+    if (!c || c[p] === undefined) return no("誰も運んでいない");
+    delete c[p];
+    const msg = "運んでいた仲間を、このマスに降ろした。";
+    return yes({ msg, log: msg });
 }
 
 function doDrop(run: Run, p: number, i: number): ActResult
