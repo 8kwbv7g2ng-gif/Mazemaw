@@ -46,6 +46,7 @@ export function parseAction(x: unknown): Action | null
         case "event":
             return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
+        case "join": return { t: "join" };
         default: return null;
     }
 }

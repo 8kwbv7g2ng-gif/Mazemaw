@@ -1,6 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { finishBoss, finishEvent, move, nextRound, publicView, retreat } from "./floor";
+import { canJoinBoss, finishBoss, finishEvent, joinBoss, move, nextRound, publicView, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -13,7 +13,8 @@ export type Action =
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip"; i?: number }
-    | { t: "next" };
+    | { t: "next" }
+    | { t: "join" };            // ボスが見つかっているとき、待っている人が、ボスのもとへ駆けつける
 
 /** 操作した本人に見せる知らせ（状態には入らない。画面のひとことと、ふわっと出る文字） */
 export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy" } }
@@ -38,6 +39,7 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
+        case "join": return doJoin(run, p);
         default: return no("知らない操作");
     }
 }
@@ -168,6 +170,27 @@ function doNext(run: Run, p: number): ActResult
     const n = run.floorIndex + 1;
     return yes({ msg: "新しい階だ。進みたいマスを押そう。", log: n + " 階に進んだ。体力が少し戻った。" });
 }
+
+function doJoin(run: Run, p: number): ActResult
+{
+    if (!run.boss) return no("ボスは、まだ見つかっていない");
+    if (!canFight(run, p)) return no("倒れているので、戦えない");
+    if (run.ev[p] || battleOf(run, p)) return no("いまは、行けない");
+    if (!canJoinBoss(run.floor, p) || !joinBoss(run.floor, p)) return no("いまは、ボスのもとへ行けない");
+    joinRunBattle(run, p);
+    return yes({ msg: "ボスの戦いに加わった！ 次の番から、手札が配られる。", log: "ボスのもとへ駆けつけた。" });
+}
+
+/** 観戦できる相手。自分が先に済んで待っているとき、まだ戦ったり選んだりしている人（その人の画面を、見るだけで見られる） */
+export function watchable(run: Run, p: number): number[]
+{
+    if (run.status !== "playing" || !spectators(run.floor).includes(p)) return [];
+    return run.floor.players.filter(q => q !== p && (sceneOf(run, q) === "battle" || sceneOf(run, q) === "event"));
+}
+
+/** ボスの戦いに、駆けつけられるか（画面に、ボタンを出すかの判断） */
+export const canRush = (run: Run, p: number): boolean =>
+    run.status === "playing" && run.boss !== null && canFight(run, p) && !run.ev[p] && !battleOf(run, p) && canJoinBoss(run.floor, p);
 
 /** 画面が見る場面。状態から決まる（保存・通信で状態を渡せば、画面も同じになる） */
 export type Scene = "end" | "floorclear" | "battle" | "event" | "map";

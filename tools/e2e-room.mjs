@@ -77,15 +77,23 @@ try
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
 
     // 両方がしばらく遊ぶ
-    let rounds = 0;
-    for (let i = 0; i < 24; i++)
+    let rounds = 0, watched = false, watchText = "";
+    for (let i = 0; i < 30; i++)
     {
         await bot(host); await bot(guest); await sleep(120);
         const [a, b] = [await screen(host.page), await screen(guest.page)];
+        if (!watched)
+            for (const u of [host, guest])
+            {
+                const w = await u.page.$("[data-act=watch]");
+                if (w) { await w.click(F); await sleep(200); const t = await u.page.evaluate(() => document.querySelector(".bar")?.textContent || ""); watched = t.includes("観戦中"); watchText = t; if (watched && process.env.SHOT) await u.page.screenshot({ path: process.env.SHOT });
+                if (watched) await u.page.click("[data-act=unwatch]", F).catch(() => {}); break; }
+            }
         if (process.env.DBG) console.log(i, a, b, await bar(host.page));
         if (a === "end" || b === "end") break;
         rounds++;
     }
+    ok("待っている間に、ほかの人の画面を観戦できた（見るだけの表示）", watched, watchText);
     await sleep(600);
     const [hb, gb] = [await bar(host.page), await bar(guest.page)];
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);

@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    Action, Note, Card, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
+    Action, Note, Card, canRush, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -17,6 +17,7 @@ interface App
     lobbyNames: { i: number; name: string }[];
     status: string;               // 部屋の画面のひとこと
     paused: string | null;        // 通信が切れて止まったときの理由
+    watch: number | null;         // 観戦している相手（待っている間だけ）
     myName: string;
     code: string;                 // 部屋のコードの入力欄
     msg: string;
@@ -32,7 +33,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", boss: "主", empty: "", start: "" };
@@ -144,6 +145,8 @@ function onMerge(): void
 // ---------- 表示 ----------
 const esc = (s: string): string => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
+const nameOf = (p: number): string => app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1));
+
 function topbar(): string
 {
     const run = app.run as Run;
@@ -163,6 +166,16 @@ function topbar(): string
         h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
     }
     return h;
+}
+
+/** 待っている間にできること：ボスのもとへ駆けつける・ほかの人の画面を観戦する */
+function actionButtons(run: Run): string
+{
+    const btns: string[] = [];
+    if (canRush(run, ME)) btns.push('<button class="btn go" data-act="rush" style="font-size:14px;padding:6px 4px">ボスのもとへ<br>駆けつける</button>');
+    for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
+    if (!btns.length) return "";
+    return '<div style="position:absolute;left:658px;bottom:' + 12 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
 }
 
 function mapHtml(): string
@@ -197,7 +210,7 @@ function mapHtml(): string
         '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + dot +
-        '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" +
+        '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
         '<div class="bar">' + esc(app.msg) + "</div>";
 }
 
@@ -218,13 +231,13 @@ function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 }
 
 /** 手札を、扇のように並べる */
-function handHtml(hand: Card[]): string
+function handHtml(hand: Card[], ro = false): string
 {
     const n = hand.length, step = Math.min(84, Math.floor(430 / Math.max(1, n))), total = 96 + (n - 1) * step, x0 = 396 - total / 2;
     return hand.map((c, i) =>
     {
         const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 284, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1 });
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 284, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card" });
     }).join("");
 }
 
@@ -248,25 +261,27 @@ function heroSvg(): string
         "</svg>";
 }
 
-function battleHtml(): string
+function battleHtml(pl: number = ME): string
 {
-    const run = app.run as Run, b = battleOf(run, ME);
+    const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
     if (!b) return "";
-    const s = b.st[ME], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
-    const myHp = b.hp[ME] ?? 0, myMax = floorsPlayerHp();
+    const s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
+    const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
     const fxX = app.fxSide === "enemy" ? 530 : 100;
     return topbar() + heroSvg() + monsterSvg(b.kind === "boss") +
-        '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">あなた　体力 ' + myHp + "／" + myMax + "</div>" +
+        '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b></div>" +
         '<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
         '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
-        '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ あなた") + "</div></div>" +
-        handHtml(s?.hand ?? []) +
+        '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>" +
+        handHtml(s?.hand ?? [], ro) +
+        (ro ? '<button class="btn go" data-act="unwatch" style="left:652px;top:330px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
-        '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' +
+        '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' 
+        )) +
         '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
-        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc(app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い") + "</div>";
+        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
 const floorsPlayerHp = (): number => floors.player.hp;
@@ -280,15 +295,15 @@ function pic(type: PendingEvent["type"]): string
     return '<path d="M40 150 L70 100 L100 150 L130 100 L160 150 L190 100 L200 150Z" fill="' + SKIN.stone + '" stroke="' + ink + '" stroke-width="3"/><rect x="30" y="150" width="180" height="14" fill="' + SKIN.stoneDark + '"/>';
 }
 
-function eventHtml(): string
+function eventHtml(pl: number = ME): string
 {
-    const run = app.run as Run, ev = run.ev[ME] as PendingEvent, hp = run.members[ME]?.hp ?? 0;
+    const run = app.run as Run, ev = run.ev[pl] as PendingEvent, hp = run.members[pl]?.hp ?? 0, ro = pl !== ME;
     const title = { chest: "宝箱を見つけた！", reward: "ご褒美のカード", rest: "休める場所だ", trap: "罠だ！" }[ev.type];
     let body = "", btns = "";
     if (ev.type === "chest" || ev.type === "reward")
     {
         body = ev.type === "chest" ? "中にはカードが3枚入っている。1枚だけ持っていける。" : "戦いのご褒美だ。カードを1枚えらぼう。";
-        btns = ev.choices.map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: "pick" })).join("");
+        btns = ev.choices.map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: ro ? "noop" : "pick" })).join("");
     }
     else if (ev.type === "rest")
     {
@@ -300,12 +315,14 @@ function eventHtml(): string
         body = "床に、仕掛けが見える。さあどうする？";
         btns = '<button class="btn" data-act="hit" style="left:300px;top:220px;width:250px;height:48px">走り抜ける（体力－5）</button><button class="btn" data-act="skip" style="left:300px;top:278px;width:250px;height:48px">引き返す（このマスは、あとで）</button>';
     }
+    if (ro && ev.type !== "chest" && ev.type !== "reward") btns = '';
     return topbar() +
         '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
-        '<div class="panel" style="left:24px;top:330px;width:240px;height:60px;padding:6px 10px;font-size:12px">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[ME]?.deck.length ?? 0) + " 枚</div>" +
-        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">選んだら、地図にもどります。</div>';
+        '<div class="panel" style="left:24px;top:330px;width:240px;height:60px;padding:6px 10px;font-size:12px">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚</div>" +
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : "選んだら、地図にもどります。") + "</div>" +
+        (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
 }
 
 function overlay(title: string, text: string, act: string, label: string): string
@@ -358,7 +375,12 @@ function render(): void
     if (sc === "title") h = titleHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
-    else if (sc === "map") h = mapHtml();
+    else if (sc === "map")
+    {
+        const run = app.run as Run;
+        if (app.watch !== null && watchable(run, ME).includes(app.watch)) h = sceneOf(run, app.watch) === "battle" ? battleHtml(app.watch) : eventHtml(app.watch);
+        else { app.watch = null; h = mapHtml(); }
+    }
     else if (sc === "battle") h = battleHtml();
     else if (sc === "event") h = eventHtml();
     else if (sc === "floorclear")
@@ -447,6 +469,10 @@ function onClick(ev: Event): void
         app.status = "部屋に入っている…"; app.room = joinRoom(code, myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render();
     }
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
+    else if (a === "watch") { app.watch = i; render(); }
+    else if (a === "unwatch") { app.watch = null; render(); }
+    else if (a === "rush") dispatch({ t: "join" });
+    else if (a === "noop") { /* 観戦中は、見るだけ */ }
     else if (a === "copy") copyCode();
     else if (a === "leave") leaveRoom();
     else if (a === "mpresume")
