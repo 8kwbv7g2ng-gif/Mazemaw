@@ -140,6 +140,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
 {
     const s = usable(b, p);
     const c0 = s?.hand[idx], def0 = cardDef(c0?.id), cost = s?.free ? 0 : (def0?.cost ?? 1);
+    if (def0?.hpHits && (b.hp[p] ?? 0) <= 1) return false;                                   // 体力が1しかないと出せない
     if (!s || s.energy < cost) return false;
     const c = s.hand[idx];
     if (!c) return false;
@@ -156,7 +157,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     if (rel) s.charge = 0;
     const addBlock = (q: PlayerBattle, n: number): void => { if (!q.noBlock) q.block += n; };
     const grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
-    let baseA = c.a;
+    let baseA = c.a + ((def?.noBlockBonus ?? 0) > 0 && s.block === 0 ? def!.noBlockBonus! : 0);
     if (def?.allAttackA && def.a > 0 && s.hand.every(h => h.a > 0)) baseA = Math.floor(c.a * def.allAttackA / def.a);    // 手札が全部攻撃カード
     let dmg = c.a > 0 ? baseA + (bo?.a ?? 0) + (def?.scaleHand ?? 0) * others + (def?.perBleed ?? 0) * (b.bleed?.length ?? 0) + (def?.growA ?? 0) * c.n + rel : 0;
     if (dmg > 0 && def)
@@ -167,7 +168,8 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     }
     if (dmg > 0 && s.dbl) dmg *= 2;                                          // 狂戦士の咆哮：この番の攻撃は2倍
     if (!def) { b.enemy.hp -= dmg; if (dmg > 0 && s.pwBleed) (b.bleed = b.bleed ?? []).push({ ...s.pwBleed }); addBlock(s, grd); return true; }
-    const hits = (def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n;
+    const hits = def.hpHits ? Math.max(0, (b.hp[p] ?? 0) - 1) : (def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n;
+    if (def.hpHits) b.hp[p] = 1;                                                              // 千本桜：1回ごとに体力－1、最後は1
     const pct = def.gamble ? Math.min(95, def.gamble.pct + (b.luck?.[p] ?? 0)) : 100;       // 成功率（運の上乗せ込み）
     const hit = def.gamble ? (rng ? rng.int(100) < pct : true) : true;
     if (hit && dmg > 0)
@@ -187,6 +189,17 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
         if (def.power.energy) s.powerEnergy = (s.powerEnergy ?? 0) + def.power.energy;
         if (def.power.bleedOnAttack) s.pwBleed = { ...def.power.bleedOnAttack };
         if (def.power.atk) { b.bonus = b.bonus ?? {}; const x = b.bonus[p] ?? { a: 0, g: 0 }; x.a += def.power.atk; b.bonus[p] = x; }
+    }
+    if (def.guardToAttack && rng)
+    {
+        const gs = s.hand.filter(h => h.g > 0 && h.a === 0);
+        s.hand = s.hand.filter(h => !(h.g > 0 && h.a === 0)); s.disc.push(...gs);
+        for (let k = 0; k < gs.length; k++)
+        {
+            if (!s.draw.some(x => x.a > 0) && s.disc.length) { s.draw = rng.shuffle(s.draw.concat(s.disc)); s.disc = []; }
+            const i = s.draw.findIndex(x => x.a > 0);
+            if (i >= 0) s.hand.push(...s.draw.splice(i, 1));
+        }
     }
     if (def.drawAttack && rng)
     {

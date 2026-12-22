@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardKind, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -888,9 +888,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは77種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは86種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(77); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(77);
+        expect(CARD_DEFS.length).toBe(86); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(86);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1164,4 +1164,44 @@ describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
     });
 });
 
-const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77"];
+const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77","k78","k79","k80","k81","k82","k83"];
+
+describe("攻めのカード追加・メインとサブの合成・レシピ", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const hand = (b: ReturnType<typeof fresh>["b"], ...cs: { id?: string; a: number; g?: number; n?: number }[]) => { b.st[0]!.hand = cs.map(c => ({ a: c.a, g: c.g ?? 0, n: c.n ?? 0, ...(c.id ? { id: c.id } : {}) })); b.st[0]!.energy = 6; };
+    it("千本桜：体力が1になるまで1ずつ。体力1では出せない", () =>
+    {
+        const t = fresh(); hand(t.b, { id: "k83", a: 1 }); act(t.r, 0, { t: "card", i: 0 });
+        expect(t.b.enemy.hp).toBe(300 - 39); expect(t.b.hp[0]).toBe(1);
+        const u = fresh(); u.b.hp[0] = 1; hand(u.b, { id: "k83", a: 1 }); expect(() => act(u.r, 0, { t: "card", i: 0 })).toThrow();
+    });
+    it("百裂拳・刃の舞・守りなき刃・剣の極み・全力の構え", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k78", a: 2 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(284);
+        t = fresh(); hand(t.b, { id: "k80", a: 3 }, { a: 6 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(300 - 9);
+        t = fresh(); hand(t.b, { id: "k81", a: 8 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(284);
+        t = fresh(); hand(t.b, { id: "k81", a: 8 }); t.b.st[0]!.block = 3; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(292);
+        t = fresh(); hand(t.b, { id: "k79", a: 0 }, { a: 0, g: 5 }, { a: 0, g: 5 }); t.b.st[0]!.draw = [{ a: 4, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }, { a: 4, g: 0, n: 0 }];
+        act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.hand.filter(c => c.a > 0).length).toBe(2); expect(t.b.st[0]!.hand.some(c => c.g > 0)).toBe(false);
+    });
+    it("合成：最初に選んだほうがメイン（番号が増える・IDはメインのまま）", () =>
+    {
+        const t = fresh(); hand(t.b, { id: "k76", a: 6, n: 2 }, { id: "k76", a: 6, n: 0 });
+        act(t.r, 0, { t: "merge", a: 0, b: 1 }); const m = t.b.st[0]!.hand.at(-1)!; expect(m.id).toBe("k76"); expect(m.n).toBe(3);
+        const u = fresh(); hand(u.b, { id: "k76", a: 6, n: 0 }, { id: "k76", a: 6, n: 2 });
+        act(u.r, 0, { t: "merge", a: 0, b: 1 }); expect(u.b.st[0]!.hand.at(-1)!.n).toBe(1);
+    });
+    it("レシピ：血の誓い×紅い月→血月の契り（どちらがメインでも同じ）。レシピのない別カードは合成できない。できたカードは宝箱に出ない", () =>
+    {
+        for (const [x, y] of [["k62", "k66"], ["k66", "k62"]] as const)
+        {
+            const t = fresh(); hand(t.b, { id: x, a: 0 }, { id: y, a: 0 }); act(t.r, 0, { t: "merge", a: 0, b: 1 });
+            expect(t.b.st[0]!.hand.at(-1)!.id).toBe("k84");
+        }
+        const u = fresh(); hand(u.b, { id: "k62", a: 0 }, { id: "k58", a: 0 }); expect(() => act(u.r, 0, { t: "merge", a: 0, b: 1 })).toThrow();
+        const ids = new Set<string>(); for (let i = 0; i < 300; i++) for (const c of chestCards(1, pool => pool.slice(i % 50, (i % 50) + 3))) if (c.id) ids.add(c.id);
+        expect(["k84", "k85", "k86"].some(i => ids.has(i))).toBe(false);
+        expect(canMerge({ a: 0, g: 0, n: 0, id: "k58" }, { a: 0, g: 0, n: 0, id: "k61" })).toBe(true);
+    });
+});
