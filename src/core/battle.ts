@@ -172,3 +172,25 @@ export function endRound(b: Battle): RoundResult
     for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
     return { damage, fallen, lost: partyDown(b) };
 }
+
+/**
+ * 戦闘で使うアイテムの効果（自分の番のあいだ、何度でも。エネルギーは使わない）。使えたら true。
+ * healSelf＝自分の体力を回復（上限まで。倒れた人は起こせない）／buffAtk・buffDef＝この戦いの間、攻撃のダメージ・守りに＋／hitEnemy＝敵にダメージ／energy＝この番のエネルギーを増やす
+ */
+export function useBattleItem(b: Battle, p: number, use: string, amount: number): boolean
+{
+    const s = usable(b, p);
+    if (!s) return false;
+    if (use === "healSelf") b.hp[p] = Math.min(P.hp, (b.hp[p] ?? 0) + amount);
+    else if (use === "buffAtk" || use === "buffDef")
+    {
+        b.bonus = b.bonus ?? {};
+        const bo = b.bonus[p] ?? { a: 0, g: 0 };
+        if (use === "buffAtk") bo.a += amount; else bo.g += amount;
+        b.bonus[p] = bo;
+    }
+    else if (use === "hitEnemy") b.enemy.hp -= amount;
+    else if (use === "energy") s.energy += amount;
+    else return false;
+    return true;
+}

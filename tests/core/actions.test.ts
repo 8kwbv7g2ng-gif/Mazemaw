@@ -672,3 +672,45 @@ describe("carry（倒れた仲間を運ぶ）", () =>
         expect(r.floor.step[0]).toBe("wait");
     });
 });
+
+describe("battle items（戦闘で使うアイテム）", () =>
+{
+    function fight(items: string[]): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> } 
+    {
+        const r = newRun(3, 1); r.members[0]!.items = items;
+        const b = startSoloBattle(r, 0);
+        return { r, b };
+    }
+    it("回復薬：自分の体力を回復（上限まで）。強化は、その戦いの間ずっと。火炎びんは敵にダメージ。ひらめきの粉はエネルギー", () =>
+    {
+        const { r, b } = fight(["i1", "b1", "b2", "b3", "b4"]);
+        b.hp[0] = 20; act(r, 0, { t: "use", i: 0 }); expect(b.hp[0]).toBe(35);
+        b.hp[0] = 38; r.members[0]!.items.unshift("i1"); act(r, 0, { t: "use", i: 0 }); expect(b.hp[0]).toBe(40);
+        act(r, 0, { t: "use", i: 0 });                                                       // 力の薬
+        act(r, 0, { t: "use", i: 0 });                                                       // 鉄の薬
+        expect(b.bonus![0]).toEqual({ a: 3, g: 3 });
+        const e0 = b.enemy.hp; act(r, 0, { t: "use", i: 0 }); expect(b.enemy.hp).toBe(e0 - 12);
+        const en = b.st[0]!.energy; act(r, 0, { t: "use", i: 0 }); expect(b.st[0]!.energy).toBe(en + 2);
+        expect(r.members[0]!.items).toEqual([]);
+        // 強化は、カードに入る
+        const s = b.st[0]!; s.hand = [{ a: 5, g: 0, n: 0 }, { a: 0, g: 4, n: 0 }]; s.energy = 3; s.block = 0; const h = b.enemy.hp;
+        act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(h - 8);
+        act(r, 0, { t: "card", i: 0 }); expect(s.block).toBe(7);
+    });
+    it("戦闘中のアイテムは、マップでは使えず、番を終えたあとも使えない。使えなかったら、減らない。火炎びんで敵が倒れると勝ち", () =>
+    {
+        const r = newRun(3, 1); r.members[0]!.items = ["b3", "b1"];
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false); expect(r.members[0]!.items.length).toBe(2);
+        const b = startSoloBattle(r, 0);
+        b.st[0]!.done = true;
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false); expect(r.members[0]!.items.length).toBe(2);
+        b.st[0]!.done = false; b.enemy.hp = 5;
+        act(r, 0, { t: "use", i: 0 });
+        expect(battleOf(r, 0) ?? null).toBeNull(); expect(r.ev[0]!.type).toBe("reward");   // 勝って、ご褒美へ
+    });
+    it("倒れている人は、使えない", () =>
+    {
+        const { r } = fight(["i1"]); r.members[0]!.hp = 0;
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
+    });
+});

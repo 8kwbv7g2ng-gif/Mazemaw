@@ -6,12 +6,16 @@ import gear from "../../data/gear.json";
  * 数値・名前は仮の見本（data/gear.json）。種類と効果は、カードと一緒に決める。
  */
 export type GearKind = "weapon" | "armor" | "item";
-export type ItemUse = "move" | "jump" | "warpSeen" | "gatherAll" | "gatherOne" | "swap" | "healOne" | "healAll" | "giveCoin" | "moveWith";
+export type ItemUse = "move" | "jump" | "warpSeen" | "gatherAll" | "gatherOne" | "swap" | "healOne" | "healAll" | "giveCoin" | "moveWith"
+    | "healSelf" | "buffAtk" | "buffDef" | "hitEnemy" | "energy";   // 後ろの5つは、戦闘で使う
 /** solo＝ひとり用（自分だけが動く。ひとりで遊ぶときも買える）、multi＝みんな用（仲間に効く。ひとりで遊ぶときは売られない）、無ければ、どちらでも */
 export type ItemGroup = "solo" | "multi";
 /** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明 */
 export interface GearDef { id: string; name: string; price: number; bonus?: number; use?: ItemUse; range?: number; amount?: number; group?: ItemGroup; text?: string }
 export interface Carry { weapon: string | null; armor: string | null; items: string[] }
+
+/** 戦闘で使うアイテムか */
+export const isBattleUse = (u: ItemUse | undefined): boolean => u === "healSelf" || u === "buffAtk" || u === "buffDef" || u === "hitEnemy" || u === "energy";
 
 export const ITEM_MAX: number = gear.itemMax;
 const TABLE: Record<GearKind, readonly GearDef[]> = { weapon: gear.weapons as readonly GearDef[], armor: gear.armors as readonly GearDef[], item: gear.items as readonly GearDef[] };

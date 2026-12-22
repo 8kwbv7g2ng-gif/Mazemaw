@@ -1,8 +1,8 @@
-import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
+import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleItem } from "./battle";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
-import { gearDef } from "./gear";
+import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
@@ -276,6 +276,7 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
     const d = id === undefined ? undefined : gearDef("item", id);
     if (!d) return no("そのアイテムはない");
     if (!d.use) return no("これは、いまは使えない");
+    if (isBattleUse(d.use)) return doBattleItem(run, p, a.i, d.use, d.amount ?? 0, d.name);
     if (fs.step[p] !== "move" || run.ev[p] || battleOf(run, p) || fs.cleared) return no("いまは使えない（自分が歩く番のときだけ）");
     /** 呼ばれる・入れ替わる相手：戦闘や出来事の最中でない仲間 */
     const free = (q: number): boolean => q !== p && !!run.members[q] && fs.players.includes(q) && !run.ev[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q));
@@ -376,6 +377,19 @@ function doPutdown(run: Run, p: number): ActResult
     delete c[p];
     const msg = "運んでいた仲間を、このマスに降ろした。";
     return yes({ msg, log: msg });
+}
+
+/** 戦闘で使うアイテム。自分の番のあいだだけ。使ったら無くなる。敵が倒れたら、そのまま勝ち */
+function doBattleItem(run: Run, p: number, i: number, use: string, amount: number, name: string): ActResult
+{
+    const b = battleOf(run, p), m = run.members[p] as Member;
+    if (!b || defeated(b)) return no("これは、戦闘中に使うアイテム");
+    if (m.hp <= 0 || !useBattleItem(b, p, use, amount)) return no("いまは使えない（自分の番のあいだだけ）");
+    m.items.splice(i, 1);
+    const note: Note = { msg: name + "を使った。" + ({ healSelf: "体力が回復した。", buffAtk: "攻撃が強くなった。", buffDef: "守りが強くなった。", hitEnemy: amount + " ダメージ！", energy: "エネルギーが増えた。" } as Record<string, string>)[use], fx: use === "hitEnemy" ? { text: "－" + amount, side: "enemy" } : use === "healSelf" ? { text: "＋" + amount, side: "me" } : undefined };
+    note.log = note.msg;
+    if (defeated(b)) { const coin = win(run, b); if (coin) note.log = "戦いに勝った！ " + coin + " " + currencyName + "を手に入れた。"; }
+    return yes(note);
 }
 
 function doDrop(run: Run, p: number, i: number): ActResult
