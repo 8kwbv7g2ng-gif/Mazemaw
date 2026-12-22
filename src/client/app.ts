@@ -31,6 +31,7 @@ interface App
     inv: boolean;                 // 持ち物の画面を開いているか
     invFor: number;               // 持ち物の画面で見ている人（自分か、仲間）
     pickWith: number | undefined; // 道連れの靴：いっしょに行く仲間
+    memo: string | null;          // 地図のメモを書くモード（null＝書かない／safe・danger・fight・clear）
     pickTile: number | null;      // 風の靴の行き先を選んでいる（アイテムの番号）
     useSel: number | null;        // 仲間を指名するアイテムを選んでいる（アイテムの番号）
     invTab: number;               // 持ち物の画面の段（0 持ち物／1 デッキ）
@@ -42,7 +43,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", mystery: "謎", shop: "商", boss: "主", empty: "", start: "" };
@@ -190,9 +191,26 @@ function actionButtons(run: Run): string
         if (carried !== undefined) btns.push('<button class="btn" data-act="putdown" style="font-size:14px;padding:6px 4px">' + esc(nameOf(carried)) + " を降ろす</button>");
         else for (const q of fs.players) { const mq = run.members[q], at = fs.pos[q] as [number, number] | undefined; if (q !== ME && mq && mq.hp <= 0 && at && at[0] === here[0] && at[1] === here[1] && !Object.values(fs.carrying ?? {}).includes(q)) btns.push('<button class="btn go" data-act="carry" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を運ぶ</button>"); }
     }
+    if (run.status === "playing")
+    {
+        btns.push('<button class="btn' + (app.memo ? " go" : "") + '" data-act="memomode" style="font-size:14px;padding:6px 4px;min-height:0;height:30px">メモ' + (app.memo ? "をやめる" : "") + "</button>");
+        if (app.memo) for (const [k, n] of [["safe", "安全"], ["danger", "危険"], ["fight", "戦闘"], ["clear", "消す"]]) btns.push('<button class="btn' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" style="font-size:13px;padding:2px 4px;min-height:0;height:26px">' + n + "</button>");
+    }
     for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
     if (!btns.length) return "";
-    return '<div style="position:absolute;left:658px;bottom:' + 12 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
+    return '<div style="position:absolute;left:658px;bottom:' + 46 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
+}
+
+const MEMO_TEXT: Record<string, string> = { safe: "安", danger: "危", fight: "戦" };
+const MEMO_COLOR: Record<string, string> = { safe: SKIN.enemy, danger: SKIN.atk, fight: SKIN.mix };
+
+/** そのマスに、みんなが書いたメモの印（書いた人の色の枠つき） */
+function memoBadges(fs: Run["floor"], x: number, y: number, ts: number): string
+{
+    const cell = fs.memos?.[x + "," + y];
+    if (!cell) return "";
+    const w = Math.max(12, Math.floor(ts * 0.3));
+    return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:1px;left:' + (1 + k * (w + 1)) + "px;width:" + w + "px;height:" + w + "px;line-height:" + (w - 2) + "px;font-size:" + Math.floor(w * 0.75) + "px;border-radius:3px;border:1px solid " + (SKIN.allies[Number(p)] ?? SKIN.ink) + ";background:" + (MEMO_COLOR[m] ?? SKIN.dark) + ";color:" + SKIN.onColor + ';pointer-events:none">' + (MEMO_TEXT[m] ?? "") + "</span>").join("");
 }
 
 function mapHtml(): string
@@ -221,7 +239,7 @@ function mapHtml(): string
         const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const label = v === "fog" ? "？" : isDoneFor(fs, x, y, ME) && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
-        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
+        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + memoBadges(fs, x, y, ts) + "</button>";
     }
     // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる。方向と、直線のマス数も教える（道のりではない）
     let bossMsg = "", arrow = "";
@@ -676,7 +694,9 @@ function onClick(ev: Event): void
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
     else if (a === "next") dispatch({ t: "next" });
-    else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y, ...(app.pickWith === undefined ? {} : { to: app.pickWith }) }); else dispatch({ t: "move", x, y }); }
+    else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
+    else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
+    else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.memo) { const cur = (app.run as Run).floor.memos?.[x + "," + y]?.[ME]; dispatch({ t: "memo", x, y, m: app.memo === "clear" || cur === app.memo ? null : app.memo }); return; } if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y, ...(app.pickWith === undefined ? {} : { to: app.pickWith }) }); else dispatch({ t: "move", x, y }); }
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
     else if (a === "end") dispatch({ t: "end" });

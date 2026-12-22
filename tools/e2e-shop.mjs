@@ -81,6 +81,7 @@ try
     // ゲストが、別のカードを買う
     await guest.page.click("[data-act=buy]:not([disabled])", F);
     await host.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("2"), null, { timeout: 8000 });
+    await sleep(500);
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 

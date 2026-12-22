@@ -831,3 +831,46 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
         if (back.ok) expect(back.run.ev[0]!.eid).toBe(r.ev[0]!.eid);
     });
 });
+
+describe("地図のメモ・イベントは全員同じ", () =>
+{
+    it("メモ：安全・危険・戦闘の印を、いつでも付けられ、消せる。全員の地図に見える。壁や変な印は不可", () =>
+    {
+        const r = newRun(5, 2); const [x, y] = r.floor.map.start;
+        act(r, 0, { t: "memo", x, y: y, m: "danger" }); act(r, 1, { t: "memo", x, y, m: "safe" });
+        expect(r.floor.memos![x + "," + y]).toEqual({ 0: "danger", 1: "safe" });
+        expect(viewFor(r, 1).floor.memos![x + "," + y]![0]).toBe("danger");                    // 他の人のメモも見える
+        act(r, 0, { t: "memo", x, y, m: "fight" }); expect(r.floor.memos![x + "," + y]![0]).toBe("fight");
+        act(r, 0, { t: "memo", x, y, m: null }); act(r, 1, { t: "memo", x, y, m: null });
+        expect(r.floor.memos![x + "," + y]).toBeUndefined();
+        expect(applyAction(r, 0, { t: "memo", x, y, m: "x" }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "memo", x: -5, y: 0, m: "safe" }).ok).toBe(false);
+        expect(parseSaveRoundTrip(r)).toBe(true);
+    });
+    it("？イベントは、最初に踏んだ人が決め、あとの人も同じイベントになる", () =>
+    {
+        const r = newRun(5, 3); let f: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "mystery") { f = [x, y]; break; }
+        const [x, y] = f!;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        for (const p of [0, 1, 2]) { r.floor.pos[p] = nb; act(r, p, { t: "move", x, y }); }
+        expect(r.ev[0]!.eid).toBeTruthy(); expect(r.ev[1]!.eid).toBe(r.ev[0]!.eid); expect(r.ev[2]!.eid).toBe(r.ev[0]!.eid);
+    });
+    it("宝箱の一部は呪いの宝箱になる（割合は表）。なったマスは、全員が呪いの宝箱", () =>
+    {
+        let cursed = 0, normal = 0;
+        for (let s = 1; s <= 60; s++)
+        {
+            const r = newRun(s, 2); let f: [number, number] | null = null;
+            for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "chest") { f = [x, y]; break; }
+            const [x, y] = f!;
+            const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+            r.floor.pos[0] = nb; r.floor.pos[1] = nb; act(r, 0, { t: "move", x, y }); act(r, 1, { t: "move", x, y });
+            if (r.ev[0]!.type === "mystery") { cursed++; expect(r.ev[1]!.type).toBe("mystery"); expect(r.ev[0]!.eid).toBe("e4"); }
+            else { normal++; expect(r.ev[1]!.type).toBe("chest"); }
+        }
+        expect(cursed).toBeGreaterThan(3); expect(normal).toBeGreaterThan(30);
+    });
+});
+
+function parseSaveRoundTrip(r: Run): boolean { const b = parseSave(serialize(r)); return b.ok && JSON.stringify(b.run.floor.memos) === JSON.stringify(r.floor.memos); }

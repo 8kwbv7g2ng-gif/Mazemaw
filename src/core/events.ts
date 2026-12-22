@@ -17,6 +17,8 @@ export type EventStep =
 export interface EventChoice { label: string; need?: { coin?: number }; steps: EventStep[] }
 export interface EventDef { id: string; name: string; text: string; solo?: boolean; floors?: number[]; choices: EventChoice[] }
 
+export const CURSED_CHEST_PERCENT = (data as { cursedChestPercent?: number }).cursedChestPercent ?? 0;
+export const CURSED_CHEST_ID = "e4";
 export const EVENTS: readonly EventDef[] = data.events as unknown as EventDef[];
 export const eventDef = (id: string | undefined): EventDef | undefined => EVENTS.find(e => e.id === id);
 
@@ -50,5 +52,5 @@ export function runChoice(run: Run, p: number, c: EventChoice): string
         }
     };
     go(c.steps);
-    return out.join("。") + "。";
+    return out.map(t => t.replace(/。$/, "")).join("。") + "。";
 }

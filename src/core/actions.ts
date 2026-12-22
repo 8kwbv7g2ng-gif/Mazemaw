@@ -2,13 +2,13 @@ import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleI
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
-import { choiceBlock, eventDef, eventsFor, runChoice } from "./events";
+import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
 import { relicSum } from "./relic";
 import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { MEMO_MARKS, MemoMark, finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -24,6 +24,7 @@ export type Action =
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
+    | { t: "memo"; x: number; y: number; m: string | null }   // 地図のメモ（m が null なら消す）。いつでも書ける・全員に見える
     | { t: "putdown" }              // 運んでいる仲間を、そのマスに降ろす
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
@@ -88,6 +89,7 @@ function applyInner(run: Run, p: number, a: Action): ActResult
         case "use": return doUse(run, p, a);
         case "carry": return doCarry(run, p, a.to);
         case "putdown": return doPutdown(run, p);
+        case "memo": return doMemo(run, p, a.x, a.y, a.m);
         case "drop": return doDrop(run, p, a.i);
         case "buy": return doBuy(run, p, a.sid);
         case "sell": return doSell(run, p, a.slot, a.i ?? 0);
@@ -137,20 +139,46 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
         const t = fs.map.tiles[y]![x]!;
         if (!t.stock) t.stock = makeStock(run);                        // 最初に入った人が、在庫を決める（以後は全員で共通）
     }
-    if (e.tile === "chest")
+    // ？イベント（と、一部の宝箱が変わった「呪いの宝箱」）：どのイベントかは、そのマスを最初に踏んだ人が決め、あとの人も同じ（全員同じ出来事が起きる）
+    if (e.tile === "mystery" || e.tile === "chest")
+    {
+        const t = fs.map.tiles[y]![x]!;
+        if (e.tile === "chest" && t.eid === undefined)
+        {
+            if (eventDef(CURSED_CHEST_ID) && withRng(run, rng => rng.int(100)) < CURSED_CHEST_PERCENT) t.eid = CURSED_CHEST_ID; else t.eid = "";
+        }
+        if (e.tile === "mystery" && t.eid === undefined)
+        {
+            const list = eventsFor(run.floorIndex + 1, run.players);
+            t.eid = list.length ? withRng(run, rng => rng.pick(list)).id : "";
+        }
+        if (t.eid)
+        {
+            ev.type = "mystery"; ev.eid = t.eid;
+        }
+        else if (e.tile === "mystery") { finishEvent(fs, p); advance(run); return yes({ msg: "何も起きなかった。", log: "何も起きなかった。" }); }
+    }
+    if (e.tile === "chest" && (ev.type as string) === "chest")
     {
         const t = fs.map.tiles[y]![x]!;
         if (!t.loot) t.loot = rewardChoices(run, run.players);        // 最初に開けた人が、中身（人数分）を決める
     }
-    if (e.tile === "mystery")
-    {
-        const list = eventsFor(run.floorIndex + 1, run.players);
-        const pick = list.length ? withRng(run, rng => rng.pick(list)) : undefined;
-        if (!pick) { finishEvent(fs, p); advance(run); return yes({ msg: "何も起きなかった。", log: "何も起きなかった。" }); }
-        ev.eid = pick.id;
-    }
     run.ev[p] = ev;
     return yes({ msg: "", log });
+}
+
+/** 地図のメモ：安全・危険・戦闘の印を付ける／消す。歩く番かどうかに関係なく、いつでも。印は全員に見える */
+function doMemo(run: Run, p: number, x: number, y: number, m: string | null): ActResult
+{
+    const fs = run.floor, t = fs.map.tiles[y]?.[x];
+    if (!Number.isInteger(x) || !Number.isInteger(y) || !t || t.type === "wall") return no("そのマスには、メモを書けない");
+    if (m !== null && !(MEMO_MARKS as readonly string[]).includes(m)) return no("その印は使えない");
+    const k = x + "," + y;
+    fs.memos = fs.memos ?? {};
+    const cell = fs.memos[k] ?? {};
+    if (m === null) delete cell[p]; else cell[p] = m as MemoMark;
+    if (Object.keys(cell).length) fs.memos[k] = cell; else delete fs.memos[k];
+    return yes({ msg: "" });
 }
 
 function doCard(run: Run, p: number, i: number): ActResult

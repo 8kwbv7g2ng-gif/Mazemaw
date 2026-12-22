@@ -8,6 +8,10 @@ import { Rng } from "./rng";
  */
 export type Step = "move" | "event" | "wait";
 
+/** 地図のメモの印：安全・危険・戦闘がありそう */
+export type MemoMark = "safe" | "danger" | "fight";
+export const MEMO_MARKS: readonly MemoMark[] = ["safe", "danger", "fight"];
+
 export interface FloorState
 {
     map: FloorMap;
@@ -18,6 +22,7 @@ export interface FloorState
     bossFinder: number | null;     // ボスのマスに最初に入った人
     bossJoined: number[];          // 戦いに途中参加した人
     cleared: boolean;              // ボスを倒した
+    memos?: Record<string, Record<number, MemoMark>>;   // 地図のメモ：マス（"x,y"）→ 書いた人 → 印。全員に見える（共有）
     carrying?: Record<number, number>;   // 運んでいる人 → 運ばれている人（倒れた仲間）。運ぶ人が動くと、いっしょに動く
 }
 
