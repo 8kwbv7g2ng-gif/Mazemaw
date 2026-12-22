@@ -99,7 +99,7 @@ try
         ok("ホストは、みんなで遊ぶ保存を持っている", saved);
         // ゲストの通信が切れる
         await guest.ctx.close();
-        await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("止まった"), null, { timeout: 30000 });
+        await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("止まった"), null, { timeout: 70000 });
         const t = await host.page.evaluate(() => document.querySelector(".over").textContent);
         ok("ゲストが切れると、ホストの画面が「止まった」になり、理由が出る", t.includes("ゲスト") && t.includes("保存"), t);
         // 続きから

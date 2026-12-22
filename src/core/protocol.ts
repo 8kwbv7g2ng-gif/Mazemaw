@@ -26,7 +26,7 @@ export interface StateMsg { v: 1; t: "state"; run: unknown; note?: Note }
 export interface PauseMsg { v: 1; t: "pause"; text: string }
 
 /** 生きているかの合図（数秒おきに、お互いに送る。一定時間とだえたら、切れたとみなす） */
-export interface PingMsg { v: 1; t: "ping" }
+export interface PingMsg { v: 1; t: "ping" | "pong" }
 
 export type Msg = PingMsg | HelloMsg | LobbyMsg | StartMsg | FullMsg | VersionMsg | ActMsg | StateMsg | PauseMsg;
 
@@ -79,10 +79,12 @@ export function parseMsg(x: unknown): Msg | null
         case "full": return { v: 1, t: "full" };
         case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
         case "ping": return { v: 1, t: "ping" };
+        case "pong": return { v: 1, t: "pong" };
         case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
         case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
         case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
         case "ping": return { v: 1, t: "ping" };
+        case "pong": return { v: 1, t: "pong" };
         case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
         case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
         case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;

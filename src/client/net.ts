@@ -7,7 +7,7 @@ import { Action, Lobby, Msg, Note, Run, parseMsg, PROTOCOL_VERSION, LobbyPlayer,
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 紛らわしい文字（O/0/I/1）を除く
 const PREFIX = "mazemaw-";
 /** 生きているかの合図の間隔と、これだけとだえたら切れたとみなす時間（ミリ秒）。タブが裏に回って止まったときも、これで検出する */
-const PING_MS = 3000, DEAD_MS = 15000;
+const PING_MS = 3000, DEAD_MS = 30000;
 
 export interface RoomEvents
 {
@@ -73,7 +73,8 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
             lastSeen.set(c.peer, Date.now());
             const m = parseMsg(d);
             if (!m) { c.send({ v: PROTOCOL_VERSION, t: "version", host: PROTOCOL_VERSION }); return; }
-            if (m.t === "ping") return;
+            if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
+            if (m.t === "pong") return;
             if (m.t === "act")
             {
                 const p = lobby.indexOf(c.peer);
@@ -156,7 +157,9 @@ export function joinRoom(code: string, name: string, ev: RoomEvents): Room
         {
             lastSeen = Date.now();
             const m: Msg | null = parseMsg(d);
-            if (!m || m.t === "ping") return;
+            if (!m) return;
+            if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
+            if (m.t === "pong") return;
             if (m.t === "lobby") { ev.onStatus("部屋に入った"); ev.onLobby(m.players, m.you); }
             else if (m.t === "start") { started = true; ev.onStart(m); }
             else if (m.t === "state") ev.onState?.(m.run, m.note);
