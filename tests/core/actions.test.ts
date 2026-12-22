@@ -889,9 +889,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは139種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは184種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(139); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(139);
+        expect(CARD_DEFS.length).toBe(184); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(184);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1339,5 +1339,40 @@ describe("Guardian の守りで攻撃するカード", () =>
     {
         const x = { a: 0, g: 6, n: 1, id: "k137" }; const b = fresh(); b.st[0]!.hand = [x]; playCard(b, 0, 0); expect(b.st[0]!.block).toBe(10);
         expect(CHARACTERS.length).toBe(20);
+    });
+});
+
+describe("Tactician の補助カード", () =>
+{
+    const fresh = (n = 1) => { const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return b; };
+    const give = (b: ReturnType<typeof fresh>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id })); };
+    const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
+    it("次の攻撃＋・流星の一撃・全員の次の攻撃", () =>
+    {
+        const b = fresh(); give(b, id("蓄える手"), id("流星の一撃")); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.enemy.hp).toBe(300 - 6 - 28);
+        const c = fresh(); give(c, id("作戦指示"), id("指揮棒")); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 5 - 7);
+    });
+    it("毒：腐食の薬・毒爆発・蝕む刃・毒の霧", () =>
+    {
+        const b = fresh(); give(b, id("猛毒の瓶"), id("腐食の薬"), id("毒爆発"), id("蝕む刃")); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.enemy.hp).toBe(294); playCard(b, 0, 0); expect(b.enemy.hp).toBe(282); expect(b.poison).toBe(0);
+        const c = fresh(); give(c, id("毒針"), id("蝕む刃")); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 3 - 12);
+        const d = fresh(); d.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; give(d, id("毒の霧")); playCard(d, 0, 0); expect(d.poison).toBe(4); expect(d.mobs![0]!.poison).toBe(4);
+    });
+    it("アシスト：一人のときは自分の攻撃に追撃／隙を突く／合わせ技", () =>
+    {
+        const b = fresh(); give(b, id("援護射撃"), id("指揮棒")); playCard(b, 0, 0); expect(b.enemy.hp).toBe(294); playCard(b, 0, 0); expect(b.enemy.hp).toBe(294 - 4 - 3);
+        const c = fresh(); give(c, id("追い風"), id("指揮棒"), id("指揮棒")); playCard(c, 0, 0); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 14);
+        const d = fresh(); give(d, id("隙を突く"), id("隙を突く")); playCard(d, 0, 0); expect(d.enemy.hp).toBe(293); playCard(d, 0, 0); expect(d.enemy.hp).toBe(293 - 14);
+        const e = fresh(); give(e, id("指揮棒"), id("合わせ技")); playCard(e, 0, 0); playCard(e, 0, 0); expect(e.enemy.hp).toBe(300 - 4 - 18);
+    });
+    it("エネルギー付与・次の番のエネルギー", () =>
+    {
+        const b = fresh(); give(b, id("満月の祈り")); const e0 = b.st[0]!.energy; playCard(b, 0, 0); expect(b.st[0]!.energy).toBe(e0 - 3 + 2 + 2); expect(b.st[0]!.charge).toBe(8);
+    });
+    it("8つのレシピと、Tactician の専用カード50枚", () =>
+    {
+        const rs = ["士気高揚|堅陣の号令", "勝負どころ|作戦指示", "蓄える手|満ちる刻", "天啓|満月の祈り", "毒針|腐食の薬", "痺れ薬|混合薬", "援護射撃|追い風", "合わせ技|剣の舞"];
+        for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
+        expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(16);
     });
 });
