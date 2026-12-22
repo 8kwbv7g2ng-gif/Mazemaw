@@ -251,16 +251,36 @@
       "look": "黒い本と短い杖（黒）"
     },
     {
-      "id": "saiko",
-      "name": "サイコ",
+      "id": "jack",
+      "name": "ジャック",
       "role": "luck",
-      "start": false
+      "start": true,
+      "trait": "確率の一撃：陽気な男。勝っても負けても笑う",
+      "look": "派手なコートと帽子（緑）"
     },
     {
-      "id": "utakata",
-      "name": "ウタカタ",
+      "id": "tobi",
+      "name": "トビ",
       "role": "luck",
-      "start": false
+      "start": false,
+      "trait": "成功率アップ：ひょうきんな道化。何でも笑いに変える",
+      "look": "赤い鼻と派手な衣装（赤と白）"
+    },
+    {
+      "id": "lotta",
+      "name": "ロッタ",
+      "role": "luck",
+      "start": false,
+      "trait": "コイン獲得＋ギャンブルマス強化：金好きな少女。「貯めて、増やして」",
+      "look": "小さな金色の財布（金）"
+    },
+    {
+      "id": "noel",
+      "name": "ノエル",
+      "role": "luck",
+      "start": false,
+      "trait": "大博打（自分と仲間の体力を賭ける）：おとなしい少年。勝負になると豹変する",
+      "look": "眼鏡と大きなマフラー（灰青）"
     }
   ]
 }
