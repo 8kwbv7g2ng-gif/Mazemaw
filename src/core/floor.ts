@@ -1,0 +1,144 @@
+import { FloorMap, Tile, TileType, genFloorMap } from "./map";
+import { Rng } from "./rng";
+
+/**
+ * 1つの階の進み具合。ただのデータ（JSON にできる）。
+ * 進み方：全員が同時に「1マス動く」→ それぞれがマスの中身を片づける → 全員が済んだら次の一歩、を繰り返す。
+ * 先に済んだ人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
+ */
+export type Step = "move" | "event" | "wait";
+
+export interface FloorState
+{
+    map: FloorMap;
+    players: number[];
+    pos: Record<number, [number, number]>;
+    step: Record<number, Step>;
+    round: number;                 // 何歩目か（1から）
+    bossFinder: number | null;     // ボスのマスに最初に入った人
+    bossJoined: number[];          // 戦いに途中参加した人
+    cleared: boolean;              // ボスを倒した
+}
+
+/** マスに入った結果。画面は、これを見て戦闘やイベントを開く */
+export interface Entry
+{
+    tile: TileType;
+    /** 片づける中身があるか。無ければ（空・来たことのある所・スタート）、そのまま wait になる */
+    event: boolean;
+    first: boolean;                // その階で初めて、誰かがこのマスを見た
+}
+
+export function newFloorState(rng: Rng, players: number): FloorState
+{
+    const map = genFloorMap(rng, players);
+    const ps = Array.from({ length: players }, (_, i) => i);
+    const pos: Record<number, [number, number]> = {}, step: Record<number, Step> = {};
+    for (const p of ps) { pos[p] = [map.start[0], map.start[1]]; step[p] = "move"; }
+    return { map, players: ps, pos, step, round: 1, bossFinder: null, bossJoined: [], cleared: false };
+}
+
+const tileAt = (fs: FloorState, x: number, y: number): Tile | undefined => fs.map.tiles[y]?.[x];
+
+/** 動ける隣のマス（上下左右）。動ける番でなければ空 */
+export function moves(fs: FloorState, p: number): [number, number][]
+{
+    if (fs.step[p] !== "move" || fs.cleared) return [];
+    const [x, y] = fs.pos[p] as [number, number];
+    return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+        .map(([a, b]) => [x + a, y + b] as [number, number])
+        .filter(([a, b]) => tileAt(fs, a, b) !== undefined);
+}
+
+export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => moves(fs, p).some(([a, b]) => a === x && b === y);
+
+/** 1マス動く。動けなければ null */
+export function move(fs: FloorState, p: number, x: number, y: number): Entry | null
+{
+    if (!canMove(fs, p, x, y)) return null;
+    const t = tileAt(fs, x, y) as Tile;
+    fs.pos[p] = [x, y];
+    const first = !t.seen;
+    t.seen = true;
+    const event = !t.cleared && t.type !== "empty" && t.type !== "start";
+    if (t.type === "empty" || t.type === "start") t.cleared = true;
+    if (t.type === "boss" && event && fs.bossFinder === null) fs.bossFinder = p;
+    fs.step[p] = event ? "event" : "wait";
+    return { tile: t.type, event, first };
+}
+
+/** マスの中身を片づけた（戦いに勝った・イベントを選び終えた）。マスは「済み」になり、その人は wait になる */
+export function finishEvent(fs: FloorState, p: number): void
+{
+    if (fs.step[p] !== "event") return;
+    const [x, y] = fs.pos[p] as [number, number];
+    const t = tileAt(fs, x, y) as Tile;
+    t.cleared = true;
+    fs.step[p] = "wait";
+    if (t.type === "boss") fs.cleared = true;
+}
+
+/** 引き返す（罠の「引き返す」など）。マスは未済のまま、その人は wait になり、元の場所へ戻る */
+export function retreat(fs: FloorState, p: number, back: [number, number]): void
+{
+    if (fs.step[p] !== "event") return;
+    fs.pos[p] = [back[0], back[1]];
+    fs.step[p] = "wait";
+}
+
+/** ボスの戦いに途中から入れるか。ボスが見つかっていて、倒されておらず、本人がいまイベント中でない */
+export function canJoinBoss(fs: FloorState, p: number): boolean
+{
+    return fs.bossFinder !== null && !fs.cleared && p !== fs.bossFinder && !fs.bossJoined.includes(p) && fs.step[p] !== "event";
+}
+
+/** ボスの戦いに入る。その人は event になる（戦いに勝つと finishEvent で全員が済み、階が終わる） */
+export function joinBoss(fs: FloorState, p: number): boolean
+{
+    if (!canJoinBoss(fs, p)) return false;
+    fs.bossJoined.push(p);
+    fs.pos[p] = [fs.map.boss[0], fs.map.boss[1]];
+    fs.step[p] = "event";
+    return true;
+}
+
+/** ボスの戦いが終わったとき、途中参加した人も含めて全員を済みにする */
+export function finishBoss(fs: FloorState): void
+{
+    const t = tileAt(fs, fs.map.boss[0], fs.map.boss[1]) as Tile;
+    t.cleared = true; fs.cleared = true;
+    for (const p of fs.players) fs.step[p] = "wait";
+}
+
+/** 全員が済んだか */
+export const allWaiting = (fs: FloorState): boolean => fs.players.every(p => fs.step[p] === "wait");
+
+/** 先に済んで、待っている人（他の人の画面を観戦できる） */
+export const spectators = (fs: FloorState): number[] => allWaiting(fs) ? [] : fs.players.filter(p => fs.step[p] === "wait");
+
+/** 全員が済んでいたら、次の一歩を始める。始めたら true。階が終わっていれば始めない */
+export function nextRound(fs: FloorState): boolean
+{
+    if (fs.cleared || !allWaiting(fs)) return false;
+    fs.round++;
+    for (const p of fs.players) fs.step[p] = "move";
+    return true;
+}
+
+export type Seen = TileType | "fog";
+
+/** 画面に出すマスの種類。まだ誰も見ていないマスは "fog" で、種類を渡さない（通信で隠れたマスの中身を漏らさないため） */
+export function visible(fs: FloorState, x: number, y: number): Seen
+{
+    const t = tileAt(fs, x, y);
+    return t && t.seen ? t.type : "fog";
+}
+
+/** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ） */
+export function publicView(fs: FloorState): FloorState
+{
+    const copy: FloorState = JSON.parse(JSON.stringify(fs));
+    for (const row of copy.map.tiles) for (const t of row) if (!t.seen) t.type = "empty";
+    copy.map.boss = [-1, -1];
+    return copy;
+}
