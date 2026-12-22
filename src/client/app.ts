@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -193,24 +193,47 @@ function actionButtons(run: Run): string
     }
     if (run.status === "playing")
     {
-        btns.push('<button class="btn' + (app.memo ? " go" : "") + '" data-act="memomode" style="font-size:14px;padding:6px 4px;min-height:0;height:30px">メモ' + (app.memo ? "をやめる" : "") + "</button>");
-        if (app.memo) for (const [k, n] of [["safe", "安全"], ["danger", "危険"], ["fight", "戦闘"], ["clear", "消す"]]) btns.push('<button class="btn' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" style="font-size:13px;padding:2px 4px;min-height:0;height:26px">' + n + "</button>");
+        btns.push('<button class="btn' + (app.memo ? " go" : "") + '" data-act="memomode" style="font-size:14px;padding:2px 2px;min-height:0;height:28px">メモ' + (app.memo ? "をやめる" : "") + "</button>");
+        if (app.memo)
+        {
+            const cell = (k: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="width:58px;height:28px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center">' + (k === "clear" ? '<span style="font-size:13px">消す</span>' : memoIcon(k, 22)) + "</button>";
+            btns.push('<div style="display:grid;grid-template-columns:58px 58px;gap:4px">' + [...MEMO_MARKS, "clear"].map(cell).join("") + "</div>");
+        }
     }
     for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
     if (!btns.length) return "";
     return '<div style="position:absolute;left:658px;bottom:' + 46 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
 }
 
-const MEMO_TEXT: Record<string, string> = { safe: "安", danger: "危", fight: "戦" };
-const MEMO_COLOR: Record<string, string> = { safe: SKIN.enemy, danger: SKIN.atk, fight: SKIN.mix };
+const MEMO_NAME: Record<string, string> = { safe: "安全", danger: "危険", fight: "戦闘", chest: "宝箱", shop: "商人", rest: "休憩", boss: "ボス", trap: "罠", rally: "集合", avoid: "行かない" };
+const MEMO_COLOR: Record<string, string> = { safe: SKIN.enemy, danger: SKIN.atk, fight: SKIN.mix, chest: SKIN.wood, shop: SKIN.gold, rest: SKIN.fire, boss: SKIN.boss, trap: SKIN.stoneDark, rally: SKIN.def, avoid: SKIN.atkBg };
+
+/** メモの印の絵（24×24の小さな手書き風）。色は SKIN だけ */
+function memoIcon(m: string, size: number): string
+{
+    const i = SKIN.ink, w = 'fill="none" stroke="' + i + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    const body: Record<string, string> = {
+        safe: '<path d="M6 12 L10.5 16.5 L18 7.5" ' + w + "/>",
+        danger: '<path d="M12 5 L20 19 L4 19Z" ' + w + '/><path d="M12 10 V14.5" ' + w + '/><circle cx="12" cy="17" r="1" fill="' + i + '"/>',
+        fight: '<path d="M5 5 L19 19 M19 5 L5 19" ' + w + '/><path d="M5 5 L8 5 M5 5 L5 8 M19 5 L16 5 M19 5 L19 8" ' + w + "/>",
+        chest: '<rect x="4" y="10" width="16" height="9" rx="1.5" ' + w + '/><path d="M4 10 Q12 3 20 10" ' + w + '/><rect x="10.5" y="12.5" width="3" height="3" fill="' + i + '"/>',
+        shop: '<path d="M8 8 Q12 4 16 8 L17 9 Q20 12 19 17 Q12 20 5 17 Q4 12 7 9Z" ' + w + '/><path d="M9 11 H15" ' + w + '/><path d="M12 12 V16" ' + w + "/>",
+        rest: '<path d="M12 4 C8 9 7 13 12 18 C17 13 16 9 12 4Z" ' + w + '/><path d="M6 20 L18 17 M6 17 L18 20" ' + w + "/>",
+        boss: '<path d="M6 13 Q6 5 12 5 Q18 5 18 13 L16 15 V18 H8 V15Z" ' + w + '/><circle cx="9.5" cy="11.5" r="1.4" fill="' + i + '"/><circle cx="14.5" cy="11.5" r="1.4" fill="' + i + '"/>',
+        trap: '<path d="M3 19 L7 8 L11 19 L15 8 L19 19 Z" ' + w + '/><path d="M3 19 H21" ' + w + "/>",
+        rally: '<path d="M7 20 V4" ' + w + '/><path d="M7 5 L19 8 L7 12Z" ' + w + "/>",
+        avoid: '<circle cx="12" cy="12" r="8" ' + w + '/><path d="M6.5 6.5 L17.5 17.5" ' + w + "/>"
+    };
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="display:block;pointer-events:none">' + (body[m] ?? "") + "</svg>";
+}
 
 /** そのマスに、みんなが書いたメモの印（書いた人の色の枠つき） */
 function memoBadges(fs: Run["floor"], x: number, y: number, ts: number): string
 {
     const cell = fs.memos?.[x + "," + y];
     if (!cell) return "";
-    const w = Math.max(12, Math.floor(ts * 0.3));
-    return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:1px;left:' + (1 + k * (w + 1)) + "px;width:" + w + "px;height:" + w + "px;line-height:" + (w - 2) + "px;font-size:" + Math.floor(w * 0.75) + "px;border-radius:3px;border:1px solid " + (SKIN.allies[Number(p)] ?? SKIN.ink) + ";background:" + (MEMO_COLOR[m] ?? SKIN.dark) + ";color:" + SKIN.onColor + ';pointer-events:none">' + (MEMO_TEXT[m] ?? "") + "</span>").join("");
+    const w = Math.max(16, Math.floor(ts * 0.46));
+    return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:1px;left:' + (1 + k * (w + 1)) + "px;width:" + w + "px;height:" + w + "px;border-radius:4px;border:2px solid " + (SKIN.allies[Number(p)] ?? SKIN.ink) + ";background:" + (MEMO_COLOR[m] ?? SKIN.dark) + ';pointer-events:none;box-sizing:border-box;padding:0">' + memoIcon(m, w - 4) + "</span>").join("");
 }
 
 function mapHtml(): string

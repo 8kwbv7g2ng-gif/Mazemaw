@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -843,6 +843,8 @@ describe("地図のメモ・イベントは全員同じ", () =>
         act(r, 0, { t: "memo", x, y, m: "fight" }); expect(r.floor.memos![x + "," + y]![0]).toBe("fight");
         act(r, 0, { t: "memo", x, y, m: null }); act(r, 1, { t: "memo", x, y, m: null });
         expect(r.floor.memos![x + "," + y]).toBeUndefined();
+        for (const m of MEMO_MARKS) expect(applyAction(r, 0, { t: "memo", x, y, m }).ok, m).toBe(true);   // 10種類の印
+        expect(MEMO_MARKS.length).toBe(10);
         expect(applyAction(r, 0, { t: "memo", x, y, m: "x" }).ok).toBe(false);
         expect(applyAction(r, 0, { t: "memo", x: -5, y: 0, m: "safe" }).ok).toBe(false);
         expect(parseSaveRoundTrip(r)).toBe(true);

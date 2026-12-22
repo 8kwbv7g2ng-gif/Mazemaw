@@ -8,9 +8,9 @@ import { Rng } from "./rng";
  */
 export type Step = "move" | "event" | "wait";
 
-/** 地図のメモの印：安全・危険・戦闘がありそう */
-export type MemoMark = "safe" | "danger" | "fight";
-export const MEMO_MARKS: readonly MemoMark[] = ["safe", "danger", "fight"];
+/** 地図のメモの印（文字のメモは作らない）：安全・危険・戦闘／宝箱・商人・休憩・ボス・罠／集合・行かない */
+export const MEMO_MARKS = ["safe", "danger", "fight", "chest", "shop", "rest", "boss", "trap", "rally", "avoid"] as const;
+export type MemoMark = typeof MEMO_MARKS[number];
 
 export interface FloorState
 {
