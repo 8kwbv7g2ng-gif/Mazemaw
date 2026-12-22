@@ -1,5 +1,5 @@
 {
-  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻め・守り・補助の12キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
+  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻め・守り・補助・回復の16キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
   "passives": [
     {
       "id": "kiri-1A",
@@ -864,6 +864,294 @@
       "slot": "C",
       "name": "絆の刃",
       "text": "体力が減るほど、追い打ちが強くなる"
+    },
+    {
+      "id": "yuno-1A",
+      "char": "yuno",
+      "floor": 1,
+      "slot": "A",
+      "name": "癒し手",
+      "text": "回復カードの回復量＋2"
+    },
+    {
+      "id": "yuno-1B",
+      "char": "yuno",
+      "floor": 1,
+      "slot": "B",
+      "name": "薬草の知識",
+      "text": "戦いに勝つたび、体力が3回復"
+    },
+    {
+      "id": "yuno-1C",
+      "char": "yuno",
+      "floor": 1,
+      "slot": "C",
+      "name": "祈りの手",
+      "text": "回復カードのコスト－1（最低1）"
+    },
+    {
+      "id": "yuno-2A",
+      "char": "yuno",
+      "floor": 2,
+      "slot": "A",
+      "name": "慈愛",
+      "text": "仲間を回復すると、自分も2回復"
+    },
+    {
+      "id": "yuno-2B",
+      "char": "yuno",
+      "floor": 2,
+      "slot": "B",
+      "name": "回復の加護",
+      "text": "回復するたび、その人に守り3"
+    },
+    {
+      "id": "yuno-2C",
+      "char": "yuno",
+      "floor": 2,
+      "slot": "C",
+      "name": "穏やかな心",
+      "text": "毎番の始まりに、体力が1回復"
+    },
+    {
+      "id": "yuno-3A",
+      "char": "yuno",
+      "floor": 3,
+      "slot": "A",
+      "name": "命の輝き",
+      "text": "回復カードを出すたび、次の攻撃＋3"
+    },
+    {
+      "id": "yuno-3B",
+      "char": "yuno",
+      "floor": 3,
+      "slot": "B",
+      "name": "満ちる癒し",
+      "text": "体力が満タンの人への回復は、守りになる"
+    },
+    {
+      "id": "yuno-3C",
+      "char": "yuno",
+      "floor": 3,
+      "slot": "C",
+      "name": "奇跡の手",
+      "text": "1戦に1回、回復カード1枚の効果が2倍"
+    },
+    {
+      "id": "carlo-1A",
+      "char": "carlo",
+      "floor": 1,
+      "slot": "A",
+      "name": "墓守の知恵",
+      "text": "蘇生した仲間の体力＋10"
+    },
+    {
+      "id": "carlo-1B",
+      "char": "carlo",
+      "floor": 1,
+      "slot": "B",
+      "name": "墓守の体",
+      "text": "体力の上限＋6"
+    },
+    {
+      "id": "carlo-1C",
+      "char": "carlo",
+      "floor": 1,
+      "slot": "C",
+      "name": "静かな手",
+      "text": "蘇生カードのコスト－1（最低1）"
+    },
+    {
+      "id": "carlo-2A",
+      "char": "carlo",
+      "floor": 2,
+      "slot": "A",
+      "name": "命の灯",
+      "text": "戦闘の最初に、自分に守り6"
+    },
+    {
+      "id": "carlo-2B",
+      "char": "carlo",
+      "floor": 2,
+      "slot": "B",
+      "name": "弔いの力",
+      "text": "仲間が倒れるたび、攻撃＋3（その戦いの間）"
+    },
+    {
+      "id": "carlo-2C",
+      "char": "carlo",
+      "floor": 2,
+      "slot": "C",
+      "name": "生き返りの術",
+      "text": "1戦に1回、自分が倒れても、体力10で立ち上がる"
+    },
+    {
+      "id": "carlo-3A",
+      "char": "carlo",
+      "floor": 3,
+      "slot": "A",
+      "name": "命の番人",
+      "text": "蘇生した仲間に守り10"
+    },
+    {
+      "id": "carlo-3B",
+      "char": "carlo",
+      "floor": 3,
+      "slot": "B",
+      "name": "死者の囁き",
+      "text": "蘇生カードを出すたび、カードを2枚引く"
+    },
+    {
+      "id": "carlo-3C",
+      "char": "carlo",
+      "floor": 3,
+      "slot": "C",
+      "name": "不滅",
+      "text": "1戦に1回、倒れる攻撃を体力1で耐える"
+    },
+    {
+      "id": "marin-1A",
+      "char": "marin",
+      "floor": 1,
+      "slot": "A",
+      "name": "小さな友",
+      "text": "召喚獣の攻撃＋2"
+    },
+    {
+      "id": "marin-1B",
+      "char": "marin",
+      "floor": 1,
+      "slot": "B",
+      "name": "笛の音",
+      "text": "戦闘の最初から、召喚獣が1体いる"
+    },
+    {
+      "id": "marin-1C",
+      "char": "marin",
+      "floor": 1,
+      "slot": "C",
+      "name": "懐いた獣",
+      "text": "召喚獣がいるあいだ、受けるダメージ－2"
+    },
+    {
+      "id": "marin-2A",
+      "char": "marin",
+      "floor": 2,
+      "slot": "A",
+      "name": "群れの絆",
+      "text": "召喚獣の数が増えるほど、自分の攻撃＋1"
+    },
+    {
+      "id": "marin-2B",
+      "char": "marin",
+      "floor": 2,
+      "slot": "B",
+      "name": "長い笛",
+      "text": "召喚獣が戦う番が＋1"
+    },
+    {
+      "id": "marin-2C",
+      "char": "marin",
+      "floor": 2,
+      "slot": "C",
+      "name": "獣の毛皮",
+      "text": "召喚獣がいると、毎番守り3"
+    },
+    {
+      "id": "marin-3A",
+      "char": "marin",
+      "floor": 3,
+      "slot": "A",
+      "name": "獣の王",
+      "text": "召喚獣の攻撃が2倍"
+    },
+    {
+      "id": "marin-3B",
+      "char": "marin",
+      "floor": 3,
+      "slot": "B",
+      "name": "笛の合奏",
+      "text": "召喚カードを出すと、エネルギー＋1"
+    },
+    {
+      "id": "marin-3C",
+      "char": "marin",
+      "floor": 3,
+      "slot": "C",
+      "name": "野生の呼び声",
+      "text": "1戦に1回、召喚獣を全回復して2体にする"
+    },
+    {
+      "id": "nero-1A",
+      "char": "nero",
+      "floor": 1,
+      "slot": "A",
+      "name": "呪いの書",
+      "text": "反転回復のダメージ＋3"
+    },
+    {
+      "id": "nero-1B",
+      "char": "nero",
+      "floor": 1,
+      "slot": "B",
+      "name": "書の知恵",
+      "text": "毎番、カードを1枚多く引く"
+    },
+    {
+      "id": "nero-1C",
+      "char": "nero",
+      "floor": 1,
+      "slot": "C",
+      "name": "苦い薬",
+      "text": "戦闘の最初に、敵に毒2"
+    },
+    {
+      "id": "nero-2A",
+      "char": "nero",
+      "floor": 2,
+      "slot": "A",
+      "name": "痛い薬",
+      "text": "毒の敵への反転ダメージが、毒1つにつき＋1"
+    },
+    {
+      "id": "nero-2B",
+      "char": "nero",
+      "floor": 2,
+      "slot": "B",
+      "name": "反転の力",
+      "text": "回復カードを出すたび、次の攻撃＋3"
+    },
+    {
+      "id": "nero-2C",
+      "char": "nero",
+      "floor": 2,
+      "slot": "C",
+      "name": "黒い本の加護",
+      "text": "回復カードを出すと、守り3"
+    },
+    {
+      "id": "nero-3A",
+      "char": "nero",
+      "floor": 3,
+      "slot": "A",
+      "name": "全反転",
+      "text": "回復カードの効果が、回復とダメージの両方になる"
+    },
+    {
+      "id": "nero-3B",
+      "char": "nero",
+      "floor": 3,
+      "slot": "B",
+      "name": "呪いの連鎖",
+      "text": "反転回復で敵を倒すと、体力が5回復"
+    },
+    {
+      "id": "nero-3C",
+      "char": "nero",
+      "floor": 3,
+      "slot": "C",
+      "name": "禁忌の術",
+      "text": "1戦に1回、回復カードを出すと、敵全体にもそのダメージ"
     }
   ]
 }
