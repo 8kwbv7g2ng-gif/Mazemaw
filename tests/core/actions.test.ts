@@ -1013,7 +1013,7 @@ describe("補助のカード（バフ・ためる・エナジー・状態異常�
     it("鼓舞：仲間みんなの攻撃が、この戦いの間＋2。守りの号令も同じ", () =>
     {
         const { r, b } = mk();
-        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k31" }, { a: 0, g: 0, n: 0, id: "k32" }]; b.st[0]!.energy = 3;
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k31" }, { a: 0, g: 0, n: 0, id: "k32" }]; b.st[0]!.energy = 6;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
         expect(b.bonus![0]).toEqual({ a: 2, g: 2 }); expect(b.bonus![1]).toEqual({ a: 2, g: 2 });
     });
@@ -1142,7 +1142,7 @@ describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
     it("狂戦士の咆哮：この番の攻撃が2倍。紅い月：コスト0。無防備の一撃：守りが0。攻撃の構え：攻撃を引く", () =>
     {
         let t = fresh(); hand(t.b, { id: "k64", a: 0 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(188);
-        t = fresh(); hand(t.b, { id: "k66", a: 0 }, { a: 6 }); t.b.st[0]!.energy = 1; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.energy).toBe(0); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(194);
+        t = fresh(); hand(t.b, { id: "k66", a: 0 }, { a: 6 }); t.b.st[0]!.energy = 2; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.energy).toBe(0); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(194);
         t = fresh(); hand(t.b, { id: "k69", a: 20 }, { a: 0, id: "k18" }); t.b.st[0]!.block = 7; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.block).toBe(0);
         t = fresh(); t.b.st[0]!.draw = [{ a: 0, g: 5, n: 0 }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }]; hand(t.b, { id: "k68", a: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.hand.filter(c => c.a > 0).length).toBe(2);
     });
