@@ -1,10 +1,10 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
-import { enemiesFor } from "./enemies";
+import { enemiesFor, groupRule } from "./enemies";
 import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
-import { Battle, Target, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
+import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
 import { Card, chestCards, roundHalfUp, starterDeck } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -84,17 +84,35 @@ export function battleOf(run: Run, p: number): Battle | null
 }
 
 /** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る */
-export function startSoloBattle(run: Run, p: number): Battle
+export function startSoloBattle(run: Run, p: number, group = false): Battle
 {
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
+    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力は少なめ）
+    {
+        const g = groupRule();
+        const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
+        const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
+        if (more.length)
+        {
+            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const first = mk(spec ?? list[0] as EnemySpec);
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
+            b.mobs = more.map(mk);
+            const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
+            names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
+        }
+    }
     const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）
     if (pct !== 100)
     {
-        const hp = Math.floor((b.enemy.max * pct + 50) / 100);
-        b.enemy.max = hp; b.enemy.hp = hp;
-        b.enemy.pat = b.enemy.pat.map(([d, t]) => [d > 0 ? Math.floor((d * pct + 50) / 100) : d, t] as [number, Target]);
+        for (let i = 0; i < foeCount(b); i++)
+        {
+            const f = foeHp(b, i);
+            f.max = Math.floor((f.max * pct + 50) / 100); f.hp = f.max;
+            f.pat = f.pat.map(([d, t]) => [d > 0 ? Math.floor((d * pct + 50) / 100) : d, t] as [number, Target]);
+        }
     }
     openBattle(run, b, [p]);
     run.solo[p] = b;

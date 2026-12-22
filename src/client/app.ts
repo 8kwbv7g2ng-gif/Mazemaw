@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    cardKind, cardDef, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    cardKind, cardDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -25,6 +25,7 @@ interface App
     msg: string;
     log: string[];
     mergeMode: boolean;
+    target: number;               // 戦闘で狙う敵（敵が複数のとき）
     sel: number[];
     bmsg: string;
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
@@ -43,7 +44,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -146,7 +147,7 @@ function onCard(i: number): void
         if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
         render(); return;
     }
-    dispatch({ t: "card", i });
+    dispatch({ t: "card", i, e: targetFoe(b) });
 }
 function onMerge(): void
 {
@@ -356,10 +357,42 @@ function handHtml(hand: Card[], ro = false, bo: { a: number; g: number } = { a: 
     }).join("");
 }
 
-function monsterSvg(boss: boolean): string
+function monsterSvg(boss: boolean, left = 530, top = 66, w = 170, h = 150): string
 {
     const f = boss ? SKIN.boss : SKIN.enemy;
-    return '<svg class="abs" style="left:530px;top:66px" width="170" height="150" viewBox="-4 -8 56 56"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    return '<svg class="abs" style="left:' + left + 'px;top:' + top + 'px" width="' + w + '" height="' + h + '" viewBox="-4 -8 56 56"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
+}
+
+/** 狙う敵（押して選んだ敵。倒れていたら、生きている最初の敵） */
+const targetFoe = (b: Battle): number => pickFoe(b, app.target);
+
+/** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態・次の行動を、敵ごとに出す */
+function foesHtml(b: Battle): string
+{
+    const n = foeCount(b), w = Math.floor(290 / n), tg = targetFoe(b);
+    let h = "";
+    for (let i = 0; i < n; i++)
+    {
+        const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
+        const size = Math.min(w - 8, 120);
+        const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)) +
+            '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
+            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
+            '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
+            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:226px;text-align:center;font-size:11px;color:' + SKIN.mix + '">' + esc(stat) + "</div>" +
+            (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:242px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
+            "</div>" +
+            (dead ? "" : '<button class="btn" data-act="foe" data-i="' + i + '" style="left:' + x + 'px;top:72px;width:' + w + 'px;height:200px;background:transparent;border:' + (i === tg ? "3px solid " + SKIN.gold : "1px dashed " + SKIN.sub) + ';box-shadow:none;opacity:' + (i === tg ? 1 : 0.5) + '"></button>');
+    }
+    return h;
+}
+
+/** 敵が複数のとき：中央の「敵の次の行動」の枠。敵ごとの行動を並べる */
+function intentsHtml(b: Battle, blk: number): string
+{
+    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + "　<b>" + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : ""); });
+    return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk : "") + "</div></div>";
 }
 
 /** 自分のキャラ（盾と剣を持った冒険者）。左を向いて、敵と向かい合う */
@@ -380,18 +413,18 @@ function battleHtml(pl: number = ME): string
 {
     const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
     if (!b) return "";
-    const s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
+    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
     const fxX = app.fxSide === "enemy" ? 530 : 100;
-    return topbar() + heroSvg() + monsterSvg(b.kind === "boss") +
+    return topbar() + heroSvg() + (multi ? "" : monsterSvg(b.kind === "boss")) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b>" + (b.counter?.[pl] ? '<br><span style="color:' + SKIN.atk + '">反撃 ' + b.counter[pl] + "</span>" : "") + (b.parry?.includes(pl) ? '<br><span style="color:' + SKIN.def + '">受け流し</span>' : "") + (b.taunt === pl ? '<br><span style="color:' + SKIN.def + '">かばい中</span>' : "") + "</div>" +
-        '<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
+        (multi ? foesHtml(b) : ('<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
         '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
         ((b.poison ?? 0) > 0 || (b.weak ?? 0) > 0 || (b.stun ?? 0) > 0 ? '<div class="abs" style="left:510px;width:210px;top:270px;text-align:center;font-size:12px;color:' + SKIN.mix + '">' + [(b.poison ?? 0) > 0 ? "毒 " + b.poison : "", (b.weak ?? 0) > 0 ? "弱体 " + b.weak + "回" : "", (b.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join("　") + "</div>" : "") +
-        (b.bleed?.length ? '<div class="abs" style="left:510px;width:210px;top:254px;text-align:center;font-size:12px;color:' + SKIN.atk + '">出血 ' + b.bleed.reduce((n, x) => n + x.dmg, 0) + " ダメージ／番（あと " + Math.max(...b.bleed.map(x => x.turns)) + " 回）</div>" : "") +
-        '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>" +
+        (b.bleed?.length ? '<div class="abs" style="left:510px;width:210px;top:254px;text-align:center;font-size:12px;color:' + SKIN.atk + '">出血 ' + b.bleed.reduce((n, x) => n + x.dmg, 0) + " ダメージ／番（あと " + Math.max(...b.bleed.map(x => x.turns)) + " 回）</div>" : ""))) +
+        (multi ? intentsHtml(b, blk) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
         handHtml(s?.hand ?? [], ro, b.bonus?.[pl]) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:652px;top:330px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
@@ -728,6 +761,7 @@ function onClick(ev: Event): void
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
     else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.memo) { const cur = (app.run as Run).floor.memos?.[x + "," + y]?.[ME]; dispatch({ t: "memo", x, y, m: app.memo === "clear" || cur === app.memo ? null : app.memo }); return; } if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y, ...(app.pickWith === undefined ? {} : { to: app.pickWith }) }); else dispatch({ t: "move", x, y }); }
+    else if (a === "foe") { app.target = i; render(); }
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
     else if (a === "end") dispatch({ t: "end" });

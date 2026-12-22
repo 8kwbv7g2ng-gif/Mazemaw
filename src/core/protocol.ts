@@ -40,7 +40,7 @@ export function parseAction(x: unknown): Action | null
     switch (x.t)
     {
         case "move": return int(x.x) && int(x.y) ? { t: "move", x: x.x, y: x.y } : null;
-        case "card": return int(x.i) ? { t: "card", i: x.i } : null;
+        case "card": return int(x.i) ? { t: "card", i: x.i, ...(int(x.e) && x.e >= 0 ? { e: x.e } : {}) } : null;
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
         case "event":

@@ -3,10 +3,13 @@ import cardsData from "../../data/cards.json";
 import { Card, canMerge, cardDef, mergeCard } from "./cards";
 import { Rng } from "./rng";
 
+/** 出血・毒・弱体・しびれは、敵ごとに持つ（1体目の分は、昔どおり Battle に持つ） */
+export interface Bleed { dmg: number; turns: number; by?: number; leech?: boolean }
+export interface Foe { name: string; max: number; hp: number; pat: [number, Target][]; bleed?: Bleed[]; poison?: number; weak?: number; stun?: number }
 export type Target = "self" | "one" | "all";
 /** pat は [ダメージ, 狙い方] の並び。JSON から読んだものをそのまま渡せるように、型はゆるくしてある */
 export interface EnemySpec { name: string; max: number; pat: readonly (readonly (number | string)[])[] }
-export interface PlayerBattle { draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
+export interface PlayerBattle { splash?: number; draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -15,13 +18,14 @@ export interface PlayerBattle { draw: Card[]; disc: Card[]; hand: Card[]; energy
 export interface Battle
 {
     kind: "solo" | "boss";
-    enemy: { name: string; max: number; hp: number; pat: [number, Target][] };
+    enemy: Foe;
+    mobs?: Foe[];                       // ほかの敵（敵が複数のとき。enemy が1体目、mobs が2体目から）
     ps: number[];                       // 戦いに入っている人（途中参加で増える）
     turn: number;                       // 1から。敵の次の行動は pat[(turn-1) % 長さ]
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
-    bleed?: { dmg: number; turns: number; by?: number; leech?: boolean }[];   // 敵の出血（番の終わりごとにダメージ。重なる）
+    bleed?: Bleed[];   // 敵の出血（番の終わりごとにダメージ。重なる）
     luck?: Record<number, number>;      // 運まかせの成功率の上乗せ（％。人ごと）
     coinGain?: Record<number, number>;  // 勝ったときにもらえる、カードで増えたコイン（人ごと）
     noRevive?: number[];                // この階では蘇生できない人（命の献上をした人）
@@ -74,6 +78,17 @@ export function newSoloBattle(floorIndex: number, p: number, spec: EnemySpec = f
 }
 
 const isUp = (b: Battle, p: number): boolean => b.hp[p] !== undefined && b.hp[p] > 0 && !b.down.includes(p);
+// ---- 敵が複数のとき：0 が1体目（Battle.enemy）、1以降が Battle.mobs ----
+export const foeCount = (b: Battle): number => 1 + (b.mobs?.length ?? 0);
+export const foeHp = (b: Battle, i: number): Foe => (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe);
+/** 出血・毒・弱体・しびれの入れもの（1体目は Battle 自身） */
+export const foeSt = (b: Battle, i: number): { bleed?: Bleed[]; poison?: number; weak?: number; stun?: number } => (i === 0 ? b : (b.mobs as Foe[])[i - 1] as Foe);
+export const liveFoes = (b: Battle): number[] => Array.from({ length: foeCount(b) }, (_, i) => i).filter(i => foeHp(b, i).hp > 0);
+/** 狙う敵：指定があって生きていればその敵、でなければ生きている最初の敵 */
+export const pickFoe = (b: Battle, e?: number): number => (e !== undefined && e >= 0 && e < foeCount(b) && foeHp(b, e).hp > 0 ? e : (liveFoes(b)[0] ?? 0));
+/** 敵全員の残り体力の合計 */
+export const totalFoeHp = (b: Battle): number => Array.from({ length: foeCount(b) }, (_, i) => Math.max(0, foeHp(b, i).hp)).reduce((n, x) => n + x, 0);
+
 /** 戦える人（入っていて、倒れていない） */
 export const alive = (b: Battle): number[] => b.ps.filter(p => isUp(b, p));
 
@@ -114,17 +129,20 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
     }
 }
 
-/** 敵の次の行動。victims は狙われる人。「one」は、番ごとに生きている人を順に狙う */
-export function intent(b: Battle): { dmg: number; target: Target; victims: number[] }
+/** 敵の次の行動（i 番目の敵）。victims は狙われる人。「one」は、番ごとに生きている人を順に狙う（敵ごとに1人ずつずらす） */
+export function intentOf(b: Battle, i: number): { dmg: number; target: Target; victims: number[] }
 {
-    const [base, target] = b.enemy.pat[(b.turn - 1) % b.enemy.pat.length] as [number, Target];
-    const dmg = (b.stun ?? 0) > 0 ? 0 : (b.weak ?? 0) > 0 ? Math.floor((base * (cardsData as { status: { weakPercent: number } }).status.weakPercent + 50) / 100) : base;     // 麻痺＝動けない／弱体＝弱まる
+    const f = foeHp(b, i), st = foeSt(b, i);
+    const [base, target] = f.pat[(b.turn - 1) % f.pat.length] as [number, Target];
+    const dmg = (st.stun ?? 0) > 0 ? 0 : (st.weak ?? 0) > 0 ? Math.floor((base * (cardsData as { status: { weakPercent: number } }).status.weakPercent + 50) / 100) : base;     // 麻痺＝動けない／弱体＝弱まる
     const up = alive(b);
     if (up.length === 0) return { dmg, target, victims: [] };
-    let victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1) % up.length] as number];
+    let victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1 + i) % up.length] as number];
     if (target !== "all" && dmg > 0 && b.taunt !== undefined && up.includes(b.taunt)) victims = [b.taunt];     // かばう：1人を狙う攻撃は、かばった人が受ける
     return { dmg, target, victims };
 }
+/** 生きている最初の敵の行動（敵が1体のときは、その敵の行動） */
+export const intent = (b: Battle): { dmg: number; target: Target; victims: number[] } => intentOf(b, liveFoes(b)[0] ?? 0);
 
 function usable(b: Battle, p: number): PlayerBattle | null
 {
@@ -136,7 +154,7 @@ function usable(b: Battle, p: number): PlayerBattle | null
  * カードを出す。出せたら true。効果つきのカード（id あり）は、cards.json の定義の効果も行う。
  * 乱数が要る効果（引く・運まかせ）は rng を渡したときだけ働く（渡さなければ、引かない・運まかせは当たる）
  */
-export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
+export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: number): boolean
 {
     const s = usable(b, p);
     const c0 = s?.hand[idx], def0 = cardDef(c0?.id), cost = s?.free ? 0 : (def0?.cost ?? 1);
@@ -149,6 +167,8 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     s.hand.splice(idx, 1);
     const bo = b.bonus?.[p];
     const def = cardDef(c.id);
+    const tgt = pickFoe(b, e), tf = foeHp(b, tgt), ts = foeSt(b, tgt);
+    const targets = def?.aoe ? liveFoes(b) : [tgt];                          // 全体攻撃なら、生きている敵みんな
     s.energy -= cost;
     if (!def?.once) s.disc.push(c);                                          // 「1戦1回」のカードは、捨て札に行かず、この戦いの間は消える
     const first = (s.played ?? 0) === 0; s.played = (s.played ?? 0) + 1;
@@ -159,27 +179,38 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     const grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
     let baseA = c.a + ((def?.noBlockBonus ?? 0) > 0 && s.block === 0 ? def!.noBlockBonus! : 0);
     if (def?.allAttackA && def.a > 0 && s.hand.every(h => h.a > 0)) baseA = Math.floor(c.a * def.allAttackA / def.a);    // 手札が全部攻撃カード
-    let dmg = c.a > 0 ? baseA + (bo?.a ?? 0) + (def?.scaleHand ?? 0) * others + (def?.perBleed ?? 0) * (b.bleed?.length ?? 0) + (def?.growA ?? 0) * c.n + rel : 0;
+    let dmg = c.a > 0 ? baseA + (bo?.a ?? 0) + (def?.scaleHand ?? 0) * others + (def?.perBleed ?? 0) * (ts.bleed?.length ?? 0) + (def?.lostHpAdd ?? 0) * Math.max(0, P.hp - (b.hp[p] ?? 0)) + (def?.growA ?? 0) * c.n + rel : 0;
     if (dmg > 0 && def)
     {
         if (def.lowHpMult && (b.hp[p] ?? 0) * 2 <= P.hp) dmg *= def.lowHpMult;
-        if (def.halfMult && b.enemy.hp * 2 <= b.enemy.max) dmg *= def.halfMult;
+        if (def.halfMult && tf.hp * 2 <= tf.max) dmg *= def.halfMult;
         if (def.firstMult && first) dmg *= def.firstMult;
     }
     if (dmg > 0 && s.dbl) dmg *= 2;                                          // 狂戦士の咆哮：この番の攻撃は2倍
-    if (!def) { b.enemy.hp -= dmg; if (dmg > 0 && s.pwBleed) (b.bleed = b.bleed ?? []).push({ ...s.pwBleed }); addBlock(s, grd); return true; }
+    const strike = (q: number, total: number): void =>                       // 1体に当てる（強化の出血・ほかの敵への飛び火も）
+    {
+        const f = foeHp(b, q), before = f.hp;
+        f.hp -= total;
+        if (def?.chain && before > 0 && f.hp <= 0) { const nx = liveFoes(b).find(k => k !== q); if (nx !== undefined) foeHp(b, nx).hp += f.hp; }   // 倒したら、余りが次の敵へ
+        if (s.pwBleed) { const st = foeSt(b, q); st.bleed = st.bleed ?? []; st.bleed.push({ ...s.pwBleed }); }
+        if (s.splash && !def?.aoe) for (const k of liveFoes(b)) if (k !== q) foeHp(b, k).hp -= Math.floor(total * s.splash / 100);
+    };
+    if (!def) { if (dmg > 0) strike(tgt, dmg); addBlock(s, grd); return true; }
     const hits = def.hpHits ? Math.max(0, (b.hp[p] ?? 0) - 1) : (def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n;
     if (def.hpHits) b.hp[p] = 1;                                                              // 千本桜：1回ごとに体力－1、最後は1
     const pct = def.gamble ? Math.min(95, def.gamble.pct + (b.luck?.[p] ?? 0)) : 100;       // 成功率（運の上乗せ込み）
     const hit = def.gamble ? (rng ? rng.int(100) < pct : true) : true;
     if (hit && dmg > 0)
     {
-        if (def.killEnergy && b.enemy.hp > 0 && b.enemy.hp - dmg <= 0) s.energy += def.killEnergy;   // 1回で倒せたら
-        b.enemy.hp -= dmg * hits;
-        if (s.pwBleed) (b.bleed = b.bleed ?? []).push({ ...s.pwBleed });                                // 強化：攻撃のたび出血
+        for (const q of targets)
+        {
+            const f = foeHp(b, q);
+            if (def.killEnergy && f.hp > 0 && f.hp - dmg <= 0) s.energy += def.killEnergy;   // 1回で倒せたら
+            strike(q, dmg * hits);
+        }
     }
-    if (def.bleedBurst) { b.enemy.hp -= (b.bleed ?? []).reduce((n, x) => n + x.dmg * x.turns, 0); b.bleed = []; }
-    if (def.extendBleed) for (const x of b.bleed ?? []) x.turns += def.extendBleed;
+    if (def.bleedBurst) for (const q of targets) { const st = foeSt(b, q); foeHp(b, q).hp -= (st.bleed ?? []).reduce((n, x) => n + x.dmg * x.turns, 0); st.bleed = []; }
+    if (def.extendBleed) for (const q of targets) for (const x of foeSt(b, q).bleed ?? []) x.turns += def.extendBleed;
     if (def.selfAtk) { b.bonus = b.bonus ?? {}; const x = b.bonus[p] ?? { a: 0, g: 0 }; x.a += def.selfAtk; b.bonus[p] = x; }
     if (def.dbl) s.dbl = true;
     if (def.free) s.free = true;
@@ -188,6 +219,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     {
         if (def.power.energy) s.powerEnergy = (s.powerEnergy ?? 0) + def.power.energy;
         if (def.power.bleedOnAttack) s.pwBleed = { ...def.power.bleedOnAttack };
+        if (def.power.splash) s.splash = Math.max(s.splash ?? 0, def.power.splash);
         if (def.power.atk) { b.bonus = b.bonus ?? {}; const x = b.bonus[p] ?? { a: 0, g: 0 }; x.a += def.power.atk; b.bonus[p] = x; }
     }
     if (def.guardToAttack && rng)
@@ -211,7 +243,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
         }
     }
     if (def.guardAll) { for (const q of alive(b)) addBlock(b.st[q] as PlayerBattle, grd); } else addBlock(s, grd);
-    if (def.bleed && hit) (b.bleed = b.bleed ?? []).push(def.leech ? { ...def.bleed, by: p, leech: true } : { ...def.bleed });
+    if (def.bleed && hit) for (const q of targets) { const st = foeSt(b, q); st.bleed = st.bleed ?? []; st.bleed.push(def.leech ? { ...def.bleed, by: p, leech: true } : { ...def.bleed }); }
     if (def.hurtPct) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - Math.floor((b.hp[p] ?? 0) * def.hurtPct / 100));
     if (def.luck) { b.luck = b.luck ?? {}; b.luck[p] = (b.luck[p] ?? 0) + def.luck; }
     if (def.coin) { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) + def.coin; }
@@ -241,9 +273,9 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     if (def.charge) s.charge = (s.charge ?? 0) + def.charge;
     if (def.nextEnergy) s.nextEnergy = (s.nextEnergy ?? 0) + def.nextEnergy;
     if (def.giveEnergy) for (const q of alive(b)) if (q !== p) (b.st[q] as PlayerBattle).energy += def.giveEnergy;
-    if (def.poison) b.poison = (b.poison ?? 0) + def.poison;
-    if (def.weak) b.weak = Math.max(b.weak ?? 0, def.weak);
-    if (def.stun && b.kind !== "boss") b.stun = Math.max(b.stun ?? 0, def.stun);
+    if (def.poison) for (const q of targets) { const st = foeSt(b, q); st.poison = (st.poison ?? 0) + def.poison; }
+    if (def.weak) for (const q of targets) { const st = foeSt(b, q); st.weak = Math.max(st.weak ?? 0, def.weak); }
+    if (def.stun && b.kind !== "boss") for (const q of targets) { const st = foeSt(b, q); st.stun = Math.max(st.stun ?? 0, def.stun); }
     if (def.counter) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + def.counter; }
     if (def.parry) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
     return true;
@@ -265,7 +297,7 @@ export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
 export function endTurn(b: Battle, p: number): void { const s = b.st[p]; if (s && isUp(b, p)) s.done = true; }
 /** 戦える人が全員、番を終えたか（戦える人がいなければ true） */
 export const allDone = (b: Battle): boolean => alive(b).every(p => (b.st[p] as PlayerBattle).done);
-export const defeated = (b: Battle): boolean => b.enemy.hp <= 0;
+export const defeated = (b: Battle): boolean => liveFoes(b).length === 0;
 /** 全員が倒れた（負け） */
 export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).length === 0;
 
@@ -277,31 +309,39 @@ export interface RoundResult { damage: Record<number, number>; fallen: number[];
  */
 export function endRound(b: Battle): RoundResult
 {
-    // 敵の出血：番の終わりに、敵が行動する前にダメージ。それで倒れたら、敵は行動しない
-    const bled = (b.bleed ?? []).reduce((n, x) => n + x.dmg, 0) + (b.poison ?? 0);
-    if (bled > 0)
+    // 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない
+    let bled = 0;
+    for (let i = 0; i < foeCount(b); i++)
     {
-        b.enemy.hp -= bled;
-        for (const x of b.bleed ?? []) if (x.leech && x.by !== undefined && isUp(b, x.by)) b.hp[x.by] = Math.min(P.hp, (b.hp[x.by] ?? 0) + Math.floor(x.dmg / 2));     // 血を吸う刃
-        if (b.poison) b.poison = Math.max(0, b.poison - 1);
-        b.bleed = (b.bleed ?? []).map(x => ({ dmg: x.dmg, turns: x.turns - 1 })).filter(x => x.turns > 0);
-        if (defeated(b))
-        {
-            for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
-            return { damage: {}, fallen: [], lost: false, bled };
-        }
+        const f = foeHp(b, i), st = foeSt(b, i);
+        if (f.hp <= 0) continue;
+        const d = (st.bleed ?? []).reduce((n, x) => n + x.dmg, 0) + (st.poison ?? 0);
+        if (d <= 0) continue;
+        bled += d; f.hp -= d;
+        for (const x of st.bleed ?? []) if (x.leech && x.by !== undefined && isUp(b, x.by)) b.hp[x.by] = Math.min(P.hp, (b.hp[x.by] ?? 0) + Math.floor(x.dmg / 2));     // 血を吸う刃
+        if (st.poison) st.poison = Math.max(0, st.poison - 1);
+        st.bleed = (st.bleed ?? []).map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
     }
-    const { dmg, victims } = intent(b);
-    if ((b.stun ?? 0) > 0) b.stun = (b.stun as number) - 1; else if ((b.weak ?? 0) > 0) b.weak = (b.weak as number) - 1;
+    if (bled > 0 && defeated(b))
+    {
+        for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
+        return { damage: {}, fallen: [], lost: false, bled };
+    }
     const damage: Record<number, number> = {};
     const fallen: number[] = [];
-    for (const p of victims)
+    for (const i of liveFoes(b))
     {
-        const d = b.parry?.includes(p) ? 0 : Math.max(0, dmg - (b.st[p] as PlayerBattle).block);          // 受け流しは、ダメージ0
-        if (dmg > 0 && b.counter?.[p]) b.enemy.hp -= b.counter[p] as number;                             // 反撃
-        damage[p] = d;
-        b.hp[p] = Math.max(0, (b.hp[p] as number) - d);
-        if (b.hp[p] === 0) { b.down.push(p); fallen.push(p); }
+        const { dmg, victims } = intentOf(b, i), st = foeSt(b, i);
+        if ((st.stun ?? 0) > 0) st.stun = (st.stun as number) - 1; else if ((st.weak ?? 0) > 0) st.weak = (st.weak as number) - 1;
+        for (const p of victims)
+        {
+            if (!isUp(b, p)) continue;
+            const d = b.parry?.includes(p) ? 0 : Math.max(0, dmg - (b.st[p] as PlayerBattle).block);          // 受け流しは、ダメージ0
+            if (dmg > 0 && b.counter?.[p]) foeHp(b, i).hp -= b.counter[p] as number;                          // 反撃（殴ってきた敵に）
+            damage[p] = (damage[p] ?? 0) + d;
+            b.hp[p] = Math.max(0, (b.hp[p] as number) - d);
+            if (b.hp[p] === 0) { b.down.push(p); fallen.push(p); }
+        }
     }
     for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
     return { damage, fallen, lost: partyDown(b), ...(bled > 0 ? { bled } : {}) };
@@ -323,7 +363,7 @@ export function useBattleItem(b: Battle, p: number, use: string, amount: number)
         if (use === "buffAtk") bo.a += amount; else bo.g += amount;
         b.bonus[p] = bo;
     }
-    else if (use === "hitEnemy") b.enemy.hp -= amount;
+    else if (use === "hitEnemy") foeHp(b, pickFoe(b)).hp -= amount;
     else if (use === "energy") s.energy += amount;
     else return false;
     return true;

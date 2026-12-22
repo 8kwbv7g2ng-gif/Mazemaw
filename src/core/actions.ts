@@ -1,4 +1,4 @@
-import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleItem } from "./battle";
+import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem } from "./battle";
 import { cardDef } from "./cards";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
@@ -18,7 +18,7 @@ import { MEMO_MARKS, MemoMark, finishBoss, finishEvent, move, nextRound, publicV
  */
 export type Action =
     | { t: "move"; x: number; y: number }
-    | { t: "card"; i: number }
+    | { t: "card"; i: number; e?: number }
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
     | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt"; i?: number }
@@ -82,7 +82,7 @@ function applyInner(run: Run, p: number, a: Action): ActResult
     switch (a.t)
     {
         case "move": return doMove(run, p, a.x, a.y);
-        case "card": return doCard(run, p, a.i);
+        case "card": return doCard(run, p, a.i, a.e);
         case "merge": return doMerge(run, p, a.a, a.b);
         case "end": return doEnd(run, p);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
@@ -129,7 +129,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
             retreat(fs, p, back); fs.step[p] = "move";            // 戦えないので、引き返して、続きを進める
             return yes({ msg: "倒れているので、戦えない（引き返した）。", log: "倒れているので戦えない。休憩か次の階で戻ろう。" });
         }
-        if (e.tile === "fight") startSoloBattle(run, p);
+        if (e.tile === "fight") startSoloBattle(run, p, true);
         else if (!run.boss) startBossBattle(run, p);
         else { joinRunBattle(run, p); if (!fs.bossJoined.includes(p) && fs.bossFinder !== p) fs.bossJoined.push(p); }
         return yes({ msg: "", log });
@@ -182,7 +182,7 @@ function doMemo(run: Run, p: number, x: number, y: number, m: string | null): Ac
     return yes({ msg: "" });
 }
 
-function doCard(run: Run, p: number, i: number): ActResult
+function doCard(run: Run, p: number, i: number, e?: number): ActResult
 {
     const b = battleOf(run, p);
     if (!b || defeated(b)) return no("戦っていない");
@@ -190,9 +190,9 @@ function doCard(run: Run, p: number, i: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
     if (s.energy < (s.free ? 0 : (cardDef(c?.id)?.cost ?? 1))) return no("エネルギーが足りない。ターン終了を押そう。");
-    const hp0 = b.enemy.hp, g0 = s.block;
-    if (!c || !withRng(run, rng => playCard(b, p, i, rng))) return no("そのカードは出せない");
-    const dealt = hp0 - b.enemy.hp, def = cardDef(c.id);
+    const hp0 = totalFoeHp(b), g0 = s.block;
+    if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
+    const dealt = hp0 - totalFoeHp(b), def = cardDef(c.id);
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
     {
         const fs = run.floor; fs.noRevive = [...(fs.noRevive ?? []), p];
