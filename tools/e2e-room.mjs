@@ -35,7 +35,8 @@ async function open(name)
     return { page, ctx, name };
 }
 async function enterMenu(u) { await u.page.click("[data-act=menu]", F); await u.page.fill("#nm", u.name); }
-async function bot(u)
+async function bot(u) { try { await bot0(u); } catch (e) { if (!/not attached|detached|Timeout|closed/i.test(String(e))) throw e; } }   // 画面が切り替わる瞬間に押そうとして外れるのは、ボットの都合。無視してやり直す
+async function bot0(u)
 {
     const p = u.page, s = await screen(p);
     if (s === "map") { const fog = await p.$$(".tile.near.fog"); const n = fog.length ? fog : await p.$$(".tile.near"); if (n.length) await n[Math.floor(Math.random() * n.length)].click(F); }
