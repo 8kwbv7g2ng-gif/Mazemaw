@@ -1,5 +1,5 @@
 import { Card } from "./cards";
-import { Battle, EnemySpec, beginRound, defeated, endTurn, enemyAct, mergeInHand, newBattle, playCard } from "./battle";
+import { Battle, EnemySpec, beginRound, defeated, endRound, endTurn, mergeInHand, newBattle, playCard, joinBattle } from "./battle";
 import { Rng } from "./rng";
 import floors from "../../data/floors.json";
 
@@ -14,7 +14,7 @@ export function runSoloFight(seed: number, deck: readonly Card[], spec: EnemySpe
 {
     const rng = new Rng(seed);
     const b: Battle = newBattle("solo", spec, [0]);
-    let hp = startHp;
+    joinBattle(b, 0, deck, rng, startHp);
     for (let guard = 0; guard < 60; guard++)
     {
         beginRound(b, rng, { 0: deck });
@@ -28,10 +28,10 @@ export function runSoloFight(seed: number, deck: readonly Card[], spec: EnemySpe
             if (best <= 0) k = 0;
             playCard(b, 0, k);
         }
-        if (defeated(b)) return { win: true, hp, turns: b.turn };
+        if (defeated(b)) return { win: true, hp: b.hp[0] as number, turns: b.turn };
         endTurn(b, 0);
-        hp -= enemyAct(b)[0] ?? 0;
-        if (hp <= 0) return { win: false, hp, turns: b.turn };
+        const r = endRound(b);
+        if (r.lost) return { win: false, hp: 0, turns: b.turn };
     }
-    return { win: false, hp, turns: b.turn };
+    return { win: false, hp: b.hp[0] as number, turns: b.turn };
 }

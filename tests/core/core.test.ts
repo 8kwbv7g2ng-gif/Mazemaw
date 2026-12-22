@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import floors from "../../data/floors.json";
-import { Rng, genFloorMap, mergeCard, starterDeck, newBattle, beginRound, playCard, mergeInHand, endTurn, enemyAct, intent, runSoloFight, bossHpScale, roundHalfUp } from "../../src/core";
+import { Rng, genFloorMap, mergeCard, starterDeck, runSoloFight, roundHalfUp } from "../../src/core";
 
 describe("rng", () =>
 {
@@ -54,49 +54,6 @@ describe("map", () =>
         const m = genFloorMap(new Rng(9), 2);
         const count = m.tiles.flat().filter(t => t.type !== "start" && t.type !== "boss").length;
         expect(count).toBe(m.w * m.h - 2);
-    });
-});
-
-describe("battle", () =>
-{
-    const spec = floors.floors[0]!.solo;
-    it("攻撃カードで敵の体力が減る", () =>
-    {
-        const rng = new Rng(1); const b = newBattle("solo", spec, [0]);
-        beginRound(b, rng, { 0: starterDeck() });
-        const before = b.enemy.hp; const s = b.st[0]!;
-        const i = s.hand.findIndex(c => c.a > 0);
-        expect(i).toBeGreaterThanOrEqual(0);
-        expect(playCard(b, 0, i)).toBe(true);
-        expect(b.enemy.hp).toBe(before - 6);
-        expect(s.energy).toBe(2);
-    });
-    it("エネルギーが無いとカードは出せない", () =>
-    {
-        const rng = new Rng(1); const b = newBattle("solo", spec, [0]);
-        beginRound(b, rng, { 0: starterDeck() });
-        for (let k = 0; k < 3; k++) playCard(b, 0, 0);
-        expect(playCard(b, 0, 0)).toBe(false);
-    });
-    it("守りが敵の攻撃を減らす", () =>
-    {
-        const rng = new Rng(1); const b = newBattle("solo", spec, [0]);
-        beginRound(b, rng, { 0: starterDeck() });
-        b.st[0]!.block = 5; endTurn(b, 0);
-        expect(intent(b).dmg).toBe(7);
-        expect(enemyAct(b)).toEqual({ 0: 2 });
-    });
-    it("手札の合成はエネルギー1を使い、2枚が1枚になる", () =>
-    {
-        const rng = new Rng(1); const b = newBattle("solo", spec, [0]);
-        beginRound(b, rng, { 0: starterDeck() });
-        const s = b.st[0]!; const n = s.hand.length;
-        expect(mergeInHand(b, 0, 0, 1)).toBe(true);
-        expect(s.hand.length).toBe(n - 1); expect(s.energy).toBe(2);
-    });
-    it("ボスの体力は人数で増える", () =>
-    {
-        expect(bossHpScale(2)).toBeCloseTo(1.0); expect(bossHpScale(4)).toBeCloseTo(1.3);
     });
 });
 

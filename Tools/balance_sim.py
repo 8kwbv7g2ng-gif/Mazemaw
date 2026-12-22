@@ -32,6 +32,10 @@ MIN_PER_STEP = 1.0  # 1歩あたりの分（試作2を遊んだ感覚：12歩で
 # ==============================
 
 def rnd(x): return int(x + 0.5)
+def boss_hp(mx, n):
+    # 小数のまま掛けると 0.7+0.15*4 が 1.2999… になり、TypeScript 側と丸めがずれる。整数のパーセントで計算する（src/core/battle.ts の bossHpPercent と同じ）
+    pct = int(round((P["BOSS_SCALE"][0] + P["BOSS_SCALE"][1] * n) * 100))
+    return (mx * pct + 50) // 100
 def merge(x, y):
     a = x[0] + y[0]; g = x[1] + y[1]
     return (rnd(a * (P["MERGE_RATE"] if a > 0 else 1)), rnd(g * (P["MERGE_RATE"] if g > 0 else 1)), max(x[2], y[2]) + 1)
@@ -115,7 +119,7 @@ def run_floor(players, fl, policy, rng):
             p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append(t)
             if t["type"] == "boss":
                 if boss is None:
-                    boss = dict(hp=rnd(fl["boss"]["max"] * (P["BOSS_SCALE"][0] + P["BOSS_SCALE"][1] * N)), turn=1, ps=[i], found=step)
+                    boss = dict(hp=boss_hp(fl["boss"]["max"], N), turn=1, ps=[i], found=step)
                     p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
                 elif boss["found"] == step:
                     boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)

@@ -6,27 +6,64 @@ export type Target = "self" | "one" | "all";
 /** pat は [ダメージ, 狙い方] の並び。JSON から読んだものをそのまま渡せるように、型はゆるくしてある */
 export interface EnemySpec { name: string; max: number; pat: readonly (readonly (number | string)[])[] }
 export interface PlayerBattle { draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean }
+
+/**
+ * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
+ * 戦いの中の体力は hp に持ち、戦いが終わったら呼ぶ側が挑戦の状態へ書き戻す（#4）。
+ */
 export interface Battle
 {
     kind: "solo" | "boss";
     enemy: { name: string; max: number; hp: number; pat: [number, Target][] };
-    ps: number[];                       // 戦っている人（プレイヤー番号）
+    ps: number[];                       // 戦いに入っている人（途中参加で増える）
     turn: number;                       // 1から。敵の次の行動は pat[(turn-1) % 長さ]
     st: Record<number, PlayerBattle>;
+    hp: Record<number, number>;         // 人ごとの体力
+    down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
 }
 
 const P = floors.player;
 
-export function newBattle(kind: "solo" | "boss", spec: EnemySpec, ps: number[], hpScale = 1): Battle
+export function bossHpScale(players: number): number { return floors.bossHpScale.base + floors.bossHpScale.perPlayer * players; }
+
+/**
+ * ボスの体力の倍率を、整数のパーセントで返す（人数2 → 100、4 → 130）。
+ * 小数のまま掛けると 0.7+0.15*4 が 1.2999… になり、丸めが他の言語とずれるので、整数で計算する。
+ */
+export function bossHpPercent(players: number): number { return Math.round(bossHpScale(players) * 100); }
+
+/** 階ごとの敵の定義（data/floors.json）。floorIndex は 0 から */
+export function floorEnemy(floorIndex: number, kind: "solo" | "boss"): EnemySpec
 {
+    const f = floors.floors[floorIndex];
+    if (!f) throw new Error("そんな階は無い：" + floorIndex);
+    return f[kind];
+}
+
+export function newBattle(kind: "solo" | "boss", spec: EnemySpec, ps: number[], hpPercent = 100): Battle
+{
+    const max = Math.floor((spec.max * hpPercent + 50) / 100);
     return {
         kind,
-        enemy: { name: spec.name, max: Math.floor(spec.max * hpScale + 0.5), hp: Math.floor(spec.max * hpScale + 0.5), pat: spec.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) },
-        ps: [...ps], turn: 0, st: {},
+        enemy: { name: spec.name, max, hp: max, pat: spec.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) },
+        ps: [...ps], turn: 0, st: {}, hp: {}, down: [],
     };
 }
 
-export function bossHpScale(players: number): number { return floors.bossHpScale.base + floors.bossHpScale.perPlayer * players; }
+/** ボス戦を作る。体力は人数で増える。人数は最初に戦いに入る人数ではなく、パーティの人数 */
+export function newBossBattle(floorIndex: number, partySize: number, ps: number[]): Battle
+{
+    return newBattle("boss", floorEnemy(floorIndex, "boss"), ps, bossHpPercent(partySize));
+}
+
+export function newSoloBattle(floorIndex: number, p: number): Battle
+{
+    return newBattle("solo", floorEnemy(floorIndex, "solo"), [p]);
+}
+
+const isUp = (b: Battle, p: number): boolean => b.hp[p] !== undefined && b.hp[p] > 0 && !b.down.includes(p);
+/** 戦える人（入っていて、倒れていない） */
+export const alive = (b: Battle): number[] => b.ps.filter(p => isUp(b, p));
 
 function drawN(s: PlayerBattle, n: number, rng: Rng): void
 {
@@ -39,38 +76,52 @@ function drawN(s: PlayerBattle, n: number, rng: Rng): void
     }
 }
 
-/** 途中から戦いに入る人を足す（次の番の始まりに手札が配られる） */
-export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng): void
+/**
+ * 戦いに入る。途中から入る人も同じ。
+ * 途中参加の人は、いまの番では何もせず（done = true）、次の番の始まりに手札が配られる。
+ */
+export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng, hp: number = P.hp): void
 {
     if (!b.ps.includes(p)) b.ps.push(p);
-    b.st[p] = { draw: rng.shuffle(deck.map(c => ({ ...c }))), disc: [], hand: [], energy: P.energy, block: 0, done: false };
+    b.hp[p] = hp;
+    b.st[p] = { draw: rng.shuffle(deck.map(c => ({ ...c }))), disc: [], hand: [], energy: P.energy, block: 0, done: b.turn > 0 };
 }
 
-/** 新しい番を始める（手札を配り、エネルギーを戻し、守りを消す） */
-export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>): void
+/** 新しい番を始める（手札を配り、エネルギーを戻し、守りを消す）。まだ入っていない人は入れる */
+export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>, hps: Record<number, number> = {}): void
 {
     b.turn++;
     for (const p of b.ps)
     {
-        if (!b.st[p]) joinBattle(b, p, decks[p] ?? [], rng);
+        if (!b.st[p]) joinBattle(b, p, decks[p] ?? [], rng, hps[p] ?? P.hp);
         const s = b.st[p] as PlayerBattle;
+        if (!isUp(b, p)) { s.done = true; continue; }
         s.energy = P.energy; s.block = 0; s.done = false;
         drawN(s, P.hand, rng);
     }
 }
 
+/** 敵の次の行動。victims は狙われる人。「one」は、番ごとに生きている人を順に狙う */
 export function intent(b: Battle): { dmg: number; target: Target; victims: number[] }
 {
     const [dmg, target] = b.enemy.pat[(b.turn - 1) % b.enemy.pat.length] as [number, Target];
-    const victims = target === "all" ? [...b.ps] : target === "self" ? [b.ps[0] as number] : [b.ps[(b.turn - 1) % b.ps.length] as number];
+    const up = alive(b);
+    if (up.length === 0) return { dmg, target, victims: [] };
+    const victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1) % up.length] as number];
     return { dmg, target, victims };
+}
+
+function usable(b: Battle, p: number): PlayerBattle | null
+{
+    const s = b.st[p];
+    return s && !s.done && isUp(b, p) && !defeated(b) ? s : null;
 }
 
 /** カードを出す。出せたら true */
 export function playCard(b: Battle, p: number, idx: number): boolean
 {
-    const s = b.st[p];
-    if (!s || s.done || s.energy < 1) return false;
+    const s = usable(b, p);
+    if (!s || s.energy < 1) return false;
     const c = s.hand[idx];
     if (!c) return false;
     s.hand.splice(idx, 1);
@@ -81,8 +132,8 @@ export function playCard(b: Battle, p: number, idx: number): boolean
 /** 手札の2枚を合成する（エネルギーを使う。その戦いの間だけ）。できたら true */
 export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
 {
-    const s = b.st[p];
-    if (!s || s.done || i === j || s.energy < P.mergeCost) return false;
+    const s = usable(b, p);
+    if (!s || i === j || s.energy < P.mergeCost) return false;
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y) return false;
     s.hand = s.hand.filter((_, k) => k !== i && k !== j);
@@ -91,16 +142,31 @@ export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
     return true;
 }
 
-export function endTurn(b: Battle, p: number): void { const s = b.st[p]; if (s) s.done = true; }
-export const allDone = (b: Battle): boolean => b.ps.every(p => (b.st[p] as PlayerBattle).done);
+export function endTurn(b: Battle, p: number): void { const s = b.st[p]; if (s && isUp(b, p)) s.done = true; }
+/** 戦える人が全員、番を終えたか（戦える人がいなければ true） */
+export const allDone = (b: Battle): boolean => alive(b).every(p => (b.st[p] as PlayerBattle).done);
 export const defeated = (b: Battle): boolean => b.enemy.hp <= 0;
+/** 全員が倒れた（負け） */
+export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).length === 0;
 
-/** 敵の行動。守りで減らしたあとのダメージを人ごとに返す（体力を減らすのは呼ぶ側） */
-export function enemyAct(b: Battle): Record<number, number>
+export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean }
+
+/**
+ * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
+ * 体力が0になった人は down に入る。全員が倒れたら lost。次の番は beginRound で始める（敵が倒れていれば呼ばない）。
+ */
+export function endRound(b: Battle): RoundResult
 {
     const { dmg, victims } = intent(b);
-    const out: Record<number, number> = {};
-    for (const p of victims) out[p] = Math.max(0, dmg - (b.st[p] as PlayerBattle).block);
+    const damage: Record<number, number> = {};
+    const fallen: number[] = [];
+    for (const p of victims)
+    {
+        const d = Math.max(0, dmg - (b.st[p] as PlayerBattle).block);
+        damage[p] = d;
+        b.hp[p] = Math.max(0, (b.hp[p] as number) - d);
+        if (b.hp[p] === 0) { b.down.push(p); fallen.push(p); }
+    }
     for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
-    return out;
+    return { damage, fallen, lost: partyDown(b) };
 }
