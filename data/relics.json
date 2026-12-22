@@ -1,0 +1,9 @@
+{
+  "_note": "仮の見本。種類・効果・値段は、カードと一緒に決める。owner が null のものは共通。キャラ専用は、キャラができてから足す（Issue #36 #37）。",
+  "relics": [
+    { "id": "r1", "name": "古い護符", "price": 30, "owner": null, "effect": "startBlock", "amount": 5, "text": "戦闘のはじめに、守りが5ある" },
+    { "id": "r2", "name": "鋭い目", "price": 36, "owner": null, "effect": "atkPlus", "amount": 1, "text": "攻撃のダメージが、いつも＋1される" },
+    { "id": "r3", "name": "金の指輪", "price": 28, "owner": null, "effect": "winCoin", "amount": 5, "text": "戦いに勝つたび、コインが5多くもらえる" },
+    { "id": "r4", "name": "薬草の袋", "price": 26, "owner": null, "effect": "restPlus", "amount": 6, "text": "休憩での回復が、6多くなる" }
+  ]
+}

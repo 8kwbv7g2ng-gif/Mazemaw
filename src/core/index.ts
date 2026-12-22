@@ -12,3 +12,4 @@ export * from "./actions";
 export * from "./shop";
 export * from "./pressure";
 export * from "./gear";
+export * from "./relic";

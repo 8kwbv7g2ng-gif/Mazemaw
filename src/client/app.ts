@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -265,6 +265,13 @@ function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: numbe
     return '<div class="card ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm" style="margin-left:4px">' + mark + '</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:14px">' + eff + "</span></div>";
 }
 
+/** レリックの見た目（カードと同じ大きさ） */
+function relicCardHtml(id: string, left: number, top: number): string
+{
+    const d = relicDef(id);
+    return '<div class="card t-mix" style="left:' + left + "px;top:" + top + 'px;border-color:' + SKIN.gold + '"><span class="nm" style="margin-left:4px">レリック</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:12px;font-size:11px">' + esc(d?.text ?? "") + "</span></div>";
+}
+
 /** 持ち物を半値で売るボタン */
 function sellButtons(m: { weapon: string | null; armor: string | null; items: string[] }, tab: number): string
 {
@@ -396,15 +403,15 @@ function eventHtml(pl: number = ME): string
         const coin = run.members[pl]?.coin ?? 0;
         body = stock.length ? "「いらっしゃい。先に買った人の分は、もう無いよ」" : "「すまないね、品物は全部売れてしまった」";
         const me = run.members[pl];
-        const TABS: { name: string; kinds: string[] }[] = [{ name: "カード", kinds: ["card"] }, { name: "武器・防具", kinds: ["weapon", "armor"] }, { name: "アイテム", kinds: ["item"] }];
+        const TABS: { name: string; kinds: string[] }[] = [{ name: "カード", kinds: ["card"] }, { name: "装備", kinds: ["weapon", "armor"] }, { name: "アイテム", kinds: ["item"] }, { name: "レリック", kinds: ["relic"] }];
         const tab = Math.min(app.shopTab, TABS.length - 1), cur = TABS[tab] as { name: string; kinds: string[] };
         // 段ごとに分けて見せる（品物が多くて1画面に収まらないので、段を切り替える）
-        const tabsHtml = TABS.map((t, k) => '<button class="btn' + (k === tab ? " go" : "") + '" data-act="tab" data-i="' + k + '" style="left:' + (288 + k * 136) + 'px;top:176px;width:130px;height:32px;min-height:0;font-size:14px">' + t.name + "（" + stock.filter(g => t.kinds.includes(g.kind)).length + "）</button>").join("");
+        const tabsHtml = TABS.map((t, k) => '<button class="btn' + (k === tab ? " go" : "") + '" data-act="tab" data-i="' + k + '" style="left:' + (288 + k * 102) + 'px;top:176px;width:98px;height:32px;min-height:0;font-size:14px">' + t.name + "（" + stock.filter(g => t.kinds.includes(g.kind)).length + "）</button>").join("");
         const shown = stock.filter(g => cur.kinds.includes(g.kind));
         const goods = shown.map((g, i) =>
         {
             const left = 288 + i * 102, can = !ro && coin >= g.price;
-            return (g.kind === "card" ? cardHtml(g.card, i, false, { left, top: 214, act: "noop" }) : gearCardHtml(g.kind, g.id, left, 214)) +
+            return (g.kind === "card" ? cardHtml(g.card, i, false, { left, top: 214, act: "noop" }) : g.kind === "relic" ? relicCardHtml(g.id, left, 214) : gearCardHtml(g.kind, g.id, left, 214)) +
                 '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + left + 'px;top:346px;width:96px;height:28px;min-height:0;font-size:13px">' + g.price + currencyName + "</button>";
         }).join("");
         btns = tabsHtml + (shown.length ? goods : '<div class="abs" style="left:288px;top:260px;font-size:14px">この段の品物は、売り切れ。</div>') +
@@ -456,7 +463,7 @@ function inventoryHtml(): string
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
         body = "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
             "<div>武器 " + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "</div>" +
-            "<div>レリック：まだ無い（これから足す）</div><div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows;
+            "<div style=\"max-width:560px;line-height:1.5\">レリック：" + (m.relics.length ? m.relics.map(id => "<b>" + esc(relicDef(id)?.name ?? "？") + "</b>（" + esc(relicDef(id)?.text ?? "") + "）").join("　") : "まだ無い") + "</div><div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows;
     }
     else
     {

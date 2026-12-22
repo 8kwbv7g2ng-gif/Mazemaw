@@ -1,6 +1,7 @@
 import economy from "../../data/economy.json";
 import { Good } from "./map";
 import { chestCards, roundHalfUp } from "./cards";
+import { RELICS, relicDef } from "./relic";
 import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
@@ -22,7 +23,7 @@ export function income(run: Run, kind: IncomeKind): number
 
 export function gainCoin(run: Run, p: number, n: number): void { (run.members[p] as Member).coin += n; }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
+/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
 export function makeStock(run: Run): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
@@ -34,6 +35,7 @@ export function makeStock(run: Run): Good[]
         const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
         for (const kind of ["weapon", "armor", "item"] as GearKind[])
             rng.shuffle(gearList(kind).filter(d => run.players > 1 || d.group !== "multi")).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
+        rng.shuffle([...RELICS]).slice(0, economy.shop.relicsPerShop).forEach((d, i) => goods.push({ sid: "r" + i, kind: "relic", id: d.id, price: d.price }));
         return goods;
     });
 }
@@ -56,6 +58,11 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     {
         if (m.items.length >= ITEM_MAX) return { ok: false, reason: "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう" };
         m.items.push(good.id); msg = (gearDef("item", good.id)?.name ?? "アイテム") + "を買った";
+    }
+    else if (good.kind === "relic")
+    {
+        if (m.relics.includes(good.id)) return { ok: false, reason: "そのレリックは、もう持っている" };
+        m.relics.push(good.id); msg = (relicDef(good.id)?.name ?? "レリック") + "を買った";
     }
     else
     {

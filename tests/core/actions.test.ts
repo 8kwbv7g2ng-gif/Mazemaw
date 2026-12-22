@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, itemTargets, playCard, reach } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -342,12 +342,12 @@ describe("shop（通貨と商人）", () =>
         const { r, x, y } = nearShop(2);
         act(r, 0, { t: "move", x, y }); act(r, 1, { t: "move", x, y });
         const stock = r.floor.map.tiles[y]![x]!.stock!;
-        expect(stock.length).toBe(11);
+        expect(stock.length).toBe(13);
         const g = stock[0]!;
         r.members[0]!.coin = 100; r.members[1]!.coin = 100;
         act(r, 0, { t: "buy", sid: g.sid });
         expect(r.members[0]!.coin).toBe(100 - g.price); expect(r.members[0]!.deck.length).toBe(10);
-        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(10);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(12);
         const again = applyAction(r, 1, { t: "buy", sid: g.sid });
         expect(again.ok).toBe(false); expect(r.members[1]!.coin).toBe(100);                // 売り切れ（通貨は減らない）
         act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
@@ -360,7 +360,7 @@ describe("shop（通貨と商人）", () =>
         const g = r.floor.map.tiles[y]![x]!.stock![0]!;
         r.members[0]!.coin = g.price - 1;
         expect(applyAction(r, 0, { t: "buy", sid: g.sid }).ok).toBe(false);
-        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(11);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(13);
         expect(applyAction(r, 0, { t: "buy", sid: "なぞ" }).ok).toBe(false);
         act(r, 0, { t: "event", c: "leave" });
         expect(sceneOf(r, 0)).toBe("map");
@@ -381,7 +381,7 @@ describe("shop（通貨と商人）", () =>
         const { r, x, y } = nearShop(2);
         act(r, 0, { t: "move", x, y }); r.members[0]!.coin = 50;
         const res = parseSave(serialize(r)); if (!res.ok) throw new Error(res.reason);
-        expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]!.stock!.length).toBe(11);
+        expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]!.stock!.length).toBe(13);
     });
 });
 
@@ -424,10 +424,10 @@ describe("gear（持ち物と装備）", () =>
         r.members[0]!.coin = 500; act(r, 0, { t: "move", x, y });
         return { r, x, y, stock: r.floor.map.tiles[y]![x]!.stock! };
     }
-    it("商品は、カード4・武器2・防具2・アイテム3。買うと、装備や持ち物になる", () =>
+    it("商品は、カード4・武器2・防具2・アイテム3・レリック2。買うと、装備や持ち物になる", () =>
     {
         const { r, stock } = shopAt();
-        expect(stock.map(g => g.kind)).toEqual(["card", "card", "card", "card", "weapon", "weapon", "armor", "armor", "item", "item", "item"]);
+        expect(stock.map(g => g.kind)).toEqual(["card", "card", "card", "card", "weapon", "weapon", "armor", "armor", "item", "item", "item", "relic", "relic"]);
         for (const g of [...stock]) if (g.kind === "weapon" || g.kind === "armor" || g.kind === "item") act(r, 0, { t: "buy", sid: g.sid });
         const m = r.members[0]!;
         expect(m.weapon).not.toBeNull(); expect(m.armor).not.toBeNull(); expect(m.items.length).toBe(3);
@@ -712,5 +712,39 @@ describe("battle items（戦闘で使うアイテム）", () =>
     {
         const { r } = fight(["i1"]); r.members[0]!.hp = 0;
         expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
+    });
+});
+
+describe("relic（レリック）", () =>
+{
+    function shopAt2(): { r: Run; stock: NonNullable<ReturnType<typeof newRun>["floor"]["map"]["tiles"][0][0]["stock"]> }
+    {
+        const r = newRun(5, 2); let f: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "shop") { f = [x, y]; break; }
+        const [x, y] = f!;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        r.floor.pos[0] = nb; r.floor.pos[1] = nb; r.members[0]!.coin = 500; r.members[1]!.coin = 500; act(r, 0, { t: "move", x, y }); act(r, 1, { t: "move", x, y });
+        return { r, stock: r.floor.map.tiles[y]![x]!.stock! };
+    }
+    it("商人でレリックが買える。同じ店の同じレリックは、先に買った人だけ。もう持っているものは買えない", () =>
+    {
+        const { r, stock } = shopAt2();
+        const rel = stock.filter(g => g.kind === "relic");
+        expect(rel.length).toBe(2);
+        act(r, 0, { t: "buy", sid: rel[0]!.sid });
+        expect(r.members[0]!.relics.length).toBe(1);
+        expect(applyAction(r, 1, { t: "buy", sid: rel[0]!.sid }).ok).toBe(false);          // 売り切れ
+        r.members[0]!.relics = [(rel[1] as { id: string }).id];
+        expect(applyAction(r, 0, { t: "buy", sid: rel[1]!.sid }).ok).toBe(false);          // もう持っている
+    });
+    it("効果：戦闘のはじめの守り・攻撃＋・勝ったときのコイン・休憩の回復", () =>
+    {
+        const r = newRun(3, 1); r.members[0]!.relics = ["r1", "r2", "r3", "r4"];
+        const b = startSoloBattle(r, 0);
+        expect(b.st[0]!.block).toBe(5); expect(b.bonus![0]!.a).toBe(1);
+        r.members[0]!.hp = 10; expect(restHeal(r, 0)).toBe(12 + 6);
+        const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });                                                      // 勝つ
+        expect(r.members[0]!.coin - c0).toBe(10 + 5);                                        // 1階の勝ちの収入 + 金の指輪
     });
 });

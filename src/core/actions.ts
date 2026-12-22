@@ -2,6 +2,7 @@ import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleI
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
+import { relicSum } from "./relic";
 import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
@@ -211,7 +212,7 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
     const p = b.ps[0] as number;
     settleBattle(run, b, true);
     run.ev[p] = { type: "reward", choices: rewardChoices(run), back: [...(fs.pos[p] as [number, number])] as [number, number] };
-    const coin = income(run, "fightWin"); gainCoin(run, p, coin);
+    const coin = income(run, "fightWin") + relicSum((run.members[p] as Member).relics, "winCoin"); gainCoin(run, p, coin);
     return coin;
 }
 

@@ -1,4 +1,5 @@
 import gear from "../../data/gear.json";
+import { relicSum } from "./relic";
 
 /**
  * 持ち物と装備。アイテムは3個まで。武器と防具は1つずつ装備する（買い替えると、前のは半値で売れる）。
@@ -12,7 +13,7 @@ export type ItemUse = "move" | "jump" | "warpSeen" | "gatherAll" | "gatherOne" |
 export type ItemGroup = "solo" | "multi";
 /** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明 */
 export interface GearDef { id: string; name: string; price: number; bonus?: number; use?: ItemUse; range?: number; amount?: number; group?: ItemGroup; text?: string }
-export interface Carry { weapon: string | null; armor: string | null; items: string[] }
+export interface Carry { weapon: string | null; armor: string | null; items: string[]; relics?: string[] }
 
 /** 戦闘で使うアイテムか */
 export const isBattleUse = (u: ItemUse | undefined): boolean => u === "healSelf" || u === "buffAtk" || u === "buffDef" || u === "hitEnemy" || u === "energy";
@@ -27,5 +28,5 @@ export const sellPrice = (g: GearDef): number => Math.floor(g.price * gear.sellP
 /** 戦闘に入る＋の値。a = 攻撃カードのダメージに足す分、g = 守りカードの守りに足す分 */
 export function bonusOf(m: Carry): { a: number; g: number }
 {
-    return { a: gearDef("weapon", m.weapon)?.bonus ?? 0, g: gearDef("armor", m.armor)?.bonus ?? 0 };
+    return { a: (gearDef("weapon", m.weapon)?.bonus ?? 0) + relicSum(m.relics ?? [], "atkPlus"), g: gearDef("armor", m.armor)?.bonus ?? 0 };
 }
