@@ -29,6 +29,8 @@ interface App
     bmsg: string;
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
     inv: boolean;                 // 持ち物の画面を開いているか
+    invFor: number;               // 持ち物の画面で見ている人（自分か、仲間）
+    invTab: number;               // 持ち物の画面の段（0 持ち物／1 デッキ）
     fx: string;
     fxSide: "me" | "enemy";
 }
@@ -37,7 +39,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0 };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", shop: "商", boss: "主", empty: "", start: "" };
@@ -168,7 +170,7 @@ function topbar(): string
         if (!m) { h += '<div class="pl" style="left:' + (12 + p * 196) + 'px;opacity:.35"><b>空き</b></div>'; continue; }
         const s = stateOf(p);
         h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
-        if (p === ME && app.view === "play") h += '<button class="btn" data-act="inv" style="left:' + (12 + p * 196 + 116) + 'px;top:34px;width:70px;height:24px;min-height:0;font-size:12px;padding:0;z-index:5">持ち物</button>';
+        if (app.view === "play") h += '<button class="btn" data-act="inv" data-i="' + p + '" style="left:' + (12 + p * 196 + 116) + 'px;top:34px;width:70px;height:24px;min-height:0;font-size:12px;padding:0;z-index:5">' + (p === ME ? "持ち物" : "見る") + "</button>";
     }
     return h;
 }
@@ -410,14 +412,36 @@ function eventHtml(pl: number = ME): string
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
 }
 
-/** 持ち物の画面（いつでも開ける。アイテムを捨てられる） */
+/** 持ち物の画面（いつでも開ける。仲間の分も見られる。捨てられるのは、自分のアイテムだけ） */
 function inventoryHtml(): string
 {
-    const run = app.run as Run, m = run.members[ME];
+    const run = app.run as Run, who = app.invFor, m = run.members[who];
     if (!m) return "";
-    const rows = m.items.length ? m.items.map((id, i) => '<div style="display:flex;gap:12px;align-items:center;justify-content:center"><span style="min-width:150px;text-align:left">' + esc(gearDef("item", id)?.name ?? "？") + '</span><button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 18px;font-size:13px">捨てる</button></div>').join("") : "<div>アイテムは持っていない。</div>";
-    return '<div class="over" style="background:var(--dark)"><div class="t">持ち物</div><div>武器 ' + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "　" + currencyName + " " + m.coin + "</div>" +
-        "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows + '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
+    const mine = who === ME;
+    const who_ = (mine ? "★" : "") + esc(nameOf(who));
+    const pick = [0, 1, 2, 3].filter(p => run.members[p]).map(p => '<button class="btn flow' + (p === who ? " go" : "") + '" data-act="invwho" data-i="' + p + '" style="min-height:0;padding:4px 12px;font-size:13px">' + (p === ME ? "★" : "") + esc(nameOf(p)) + "</button>").join("");
+    const tabs = ["持ち物", "デッキ（" + m.deck.length + "）"].map((t, k) => '<button class="btn flow' + (k === app.invTab ? " go" : "") + '" data-act="invtab" data-i="' + k + '" style="min-height:0;padding:4px 14px;font-size:13px">' + t + "</button>").join("");
+    let body: string;
+    if (app.invTab === 0)
+    {
+        const rows = m.items.length ? m.items.map((id, i) => '<div style="display:flex;gap:12px;align-items:center;justify-content:center"><span style="min-width:150px;text-align:left">' + esc(gearDef("item", id)?.name ?? "？") + "</span>" +
+            (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 18px;font-size:13px">捨てる</button>' : "") + "</div>").join("") : "<div>アイテムは持っていない。</div>";
+        body = "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
+            "<div>武器 " + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "</div>" +
+            "<div>レリック：まだ無い（これから足す）</div><div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows;
+    }
+    else
+    {
+        const count = new Map<string, { c: Card; n: number }>();
+        for (const c of m.deck) { const k = c.a + "/" + c.g + "/" + c.n; const e = count.get(k); if (e) e.n++; else count.set(k, { c, n: 1 }); }
+        const chips = [...count.values()].sort((x, y) => (y.c.a + y.c.g) - (x.c.a + x.c.g)).map(({ c, n }) =>
+            '<span style="display:inline-block;margin:3px;padding:3px 8px;border:2px solid ' + (c.a > 0 && c.g > 0 ? SKIN.gold : c.a > 0 ? SKIN.atk : SKIN.def) + ';border-radius:6px;font-size:13px">' +
+            (c.a > 0 && c.g > 0 ? "反撃 " + c.a + "／" + c.g : c.a > 0 ? "攻撃 " + c.a : "守り " + c.g) + "＋".repeat(c.n) + (n > 1 ? " ×" + n : "") + "</span>").join("");
+        body = '<div style="max-width:620px;line-height:1.9">' + chips + "</div>";
+    }
+    return '<div class="over" style="background:var(--dark);gap:10px"><div class="t" style="font-size:30px">' + who_ + " の持ち物</div>" +
+        '<div style="display:flex;gap:8px">' + pick + '</div><div style="display:flex;gap:8px">' + tabs + "</div>" + body +
+        '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
 }
 
 function overlay(title: string, text: string, act: string, label: string): string
@@ -569,7 +593,9 @@ function onClick(ev: Event): void
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
     else if (a === "watch") { app.watch = i; render(); }
     else if (a === "tab") { app.shopTab = i; render(); }
-    else if (a === "inv") { app.inv = true; render(); }
+    else if (a === "inv") { app.inv = true; app.invFor = i >= 0 ? i : ME; app.invTab = 0; render(); }
+    else if (a === "invwho") { app.invFor = i; render(); }
+    else if (a === "invtab") { app.invTab = i; render(); }
     else if (a === "invclose") { app.inv = false; render(); }
     else if (a === "drop") dispatch({ t: "drop", i });
     else if (a === "unwatch") { app.watch = null; render(); }
