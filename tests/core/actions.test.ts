@@ -889,9 +889,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは290種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは330種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(290); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(290);
+        expect(CARD_DEFS.length).toBe(330); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(330);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1460,7 +1460,7 @@ describe("Wildcard の運まかせカード", () =>
     {
         const rs = ["大当たり|乾坤一擲", "二度打ち|三連賭け", "願掛け|四つ葉の祈り", "幸運の鈴|笑う運命", "大儲け|金のさいころ・改", "賭場の常連|貯めて増やす", "仲間の命を賭ける|全員の運命", "運命の逆転|死中に活"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        expect(roleCardIds("luck").length).toBe(50); expect(roleCardIds("attack").length).toBe(50);
+        expect(roleCardIds("luck").length).toBe(58); expect(roleCardIds("attack").length).toBe(58);
     });
 });
 
@@ -1480,5 +1480,18 @@ describe("レアリティ：強いカードほど報酬に出にくい", () =>
         for (let s = 1; s <= 150; s++) { const q = newRun(s, 4); for (const c of rewardChoices(q, 3, 1)) { total++; if (rarityOf(c) === 3) rare++; } }
         const pool = CARD_DEFS.filter(c => !c.mergeOnly && roleCardIds("attack").includes(c.id)); const share = pool.filter(c => rarityOf(c) === 3).length / pool.length;
         expect(rare / total).toBeLessThan(share);
+    });
+});
+
+describe("引くカード（キャラごとに2枚）", () =>
+{
+    it("20キャラ×2枚。どれも1枚以上引く。どのキャラ用かが決まっている", () =>
+    {
+        const ds = CARD_DEFS.filter(c => c.by);
+        expect(ds.length).toBe(40);
+        for (const c of ds) expect((c.draw ?? 0) + (c.drawAttack ?? 0) + (c.onHit?.draw ?? 0)).toBeGreaterThan(0);
+        for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
+        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);
     });
 });
