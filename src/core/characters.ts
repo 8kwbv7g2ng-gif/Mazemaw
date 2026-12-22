@@ -4,7 +4,7 @@ import type { Rng } from "./rng";
 import chestData from "../../data/cards.json";
 
 /**
- * キャラ（10体）と、役割ごとの専用カード（data/characters.json）。
+ * キャラと、役割ごとの専用カード（data/characters.json）。
  * 宝箱・ご褒美・商人に出るカードは、そのキャラの役割の専用カードが多め（exclusivePercent）で、残りは共通。
  */
 export interface CharDef { id: string; name: string; role: string; start: boolean }
