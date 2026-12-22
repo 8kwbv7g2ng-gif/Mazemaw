@@ -1,5 +1,6 @@
 """ユーザーから受け取った画像からキャラクターを切り抜き、characters/<id>.svg にする
-使い方：python3 cutout.py 画像 id 名前 左 上 右 下 [id 名前 左 上 右 下 …]
+使い方：python3 cutout.py [--h 高さ] 画像 id 名前 左 上 右 下 [id 名前 左 上 右 下 …]
+--h は、1人だけの大きな画像のとき。キャラの高さ（260×380 の絵の中での値。ユノは 347）に合わせて縮める
 要 pip install "rembg[cpu]" opencv-python-headless shapely"""
 import sys, io, base64, pathlib
 sys.dont_write_bytecode=True
@@ -33,6 +34,11 @@ def svg(id,name,rgba):
       f'<image id="{id}-clear" width="260" height="380" href="data:image/webp;base64,{b64(bg,74)}"/><filter id="{id}-b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><use href="#{id}-sil" style="fill:{paint.GLOW[id]}" opacity=".5" filter="url(#{id}-b)"/><path id="{id}-sil" fill-rule="evenodd" d="{d}"/>'
       f'<image x="{X:.1f}" y="{Y:.1f}" width="{W:.1f}" height="{H:.1f}" href="data:image/webp;base64,{b64(Image.fromarray(rgba),86)}"/></svg>')
 if __name__=='__main__':
-    im=Image.open(sys.argv[1]).convert('RGB');v=sys.argv[2:]
+    a=sys.argv[1:];hh=None
+    if a[0]=='--h':hh=float(a[1]);a=a[2:]
+    im=Image.open(a[0]).convert('RGB');v=a[1:]
     for i in range(0,len(v),6):
-        id,name=v[i:i+2];t=svg(id,name,cut(im,tuple(map(int,v[i+2:i+6]))));(OUT/f'{id}.svg').write_text(t,encoding='utf-8');print(id,len(t))
+        id,name=v[i:i+2];box=tuple(map(int,v[i+2:i+6]));p=im.crop(box)
+        if hh:   # 1あたり3ピクセルになる大きさへ
+            m=np.asarray(remove(p,session=S[0],only_mask=True));y=np.where((m>128).sum(1)>2)[0];s=hh*3/(y.max()-y.min()+1);p=p.resize((round(p.width*s),round(p.height*s)),Image.LANCZOS);K=1/3
+        t=svg(id,name,cut(p,(0,0,*p.size)));(OUT/f'{id}.svg').write_text(t,encoding='utf-8');print(id,len(t))
