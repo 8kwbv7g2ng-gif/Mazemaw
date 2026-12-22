@@ -30,6 +30,13 @@ export const SKIN = {
     stoneDark: "#4a4452",  // 罠の土台
     heroFace: "#e8c9a0",   // 自分のキャラの顔
     steel: "#c8ccd8",      // 剣・盾のふち
+    tileFight: "#4d3135",   // 地図：戦闘のマス（赤みのある暗色）
+    tileChest: "#4c3a22",   // 地図：宝箱のマス（茶）
+    tileRest: "#4d3a26",    // 地図：休憩のマス（たき火のだいだい）
+    tileTrap: "#3d3d4c",    // 地図：罠のマス（青灰）
+    tileMystery: "#45324f", // 地図：？イベントのマス（紫）
+    tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
+    tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 

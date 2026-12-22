@@ -46,6 +46,7 @@ let ME = 0;
 const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
+const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", mystery: "謎", shop: "商", boss: "主", empty: "", start: "" };
 
 // ---------- 保存 ----------
@@ -222,7 +223,8 @@ function memoIcon(m: string, size: number): string
         boss: '<path d="M6 13 Q6 5 12 5 Q18 5 18 13 L16 15 V18 H8 V15Z" ' + w + '/><circle cx="9.5" cy="11.5" r="1.4" fill="' + i + '"/><circle cx="14.5" cy="11.5" r="1.4" fill="' + i + '"/>',
         trap: '<path d="M3 19 L7 8 L11 19 L15 8 L19 19 Z" ' + w + '/><path d="M3 19 H21" ' + w + "/>",
         rally: '<path d="M7 20 V4" ' + w + '/><path d="M7 5 L19 8 L7 12Z" ' + w + "/>",
-        avoid: '<circle cx="12" cy="12" r="8" ' + w + '/><path d="M6.5 6.5 L17.5 17.5" ' + w + "/>"
+        avoid: '<circle cx="12" cy="12" r="8" ' + w + '/><path d="M6.5 6.5 L17.5 17.5" ' + w + "/>",
+        mystery: '<path d="M8.5 9 Q8.5 5 12 5 Q15.5 5 15.5 8.5 Q15.5 11 12 12.5 V14.5" ' + w + '/><circle cx="12" cy="18.5" r="1.2" fill="' + i + '"/>'
     };
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="display:block;pointer-events:none">' + (body[m] ?? "") + "</svg>";
 }
@@ -261,8 +263,11 @@ function mapHtml(): string
         const v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
         const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
-        const label = v === "fog" ? "？" : isDoneFor(fs, x, y, ME) && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
-        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + memoBadges(fs, x, y, ts) + "</button>";
+        const doneHere = isDoneFor(fs, x, y, ME) && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery");
+        const iconKey = doneHere ? "safe" : (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery" || v === "shop") ? v : "";
+        const label = v === "fog" ? "？" : iconKey ? '<span style="opacity:' + (doneHere ? 0.45 : 1) + '">' + memoIcon(iconKey, Math.floor(ts * 0.58)) + "</span>" : "";
+        const bg = v === "fog" || here || (v === "boss" && !tile?.cleared) ? "" : doneHere ? SKIN.tileDone : (TILE_BG[v] ?? "");
+        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="' + (bg ? "background:" + bg + ";" : "") + "left:" + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + memoBadges(fs, x, y, ts) + "</button>";
     }
     // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる。方向と、直線のマス数も教える（道のりではない）
     let bossMsg = "", arrow = "";
@@ -286,7 +291,7 @@ function mapHtml(): string
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>謎 ？イベント<br>商 商人<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>' + [["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + memoIcon(k as string, 14) + n + "</span>").join("") + '<span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + dot + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
