@@ -11,7 +11,8 @@
     "check": "npm run typecheck && npm test && npm run build",
     "e2e:net": "npm run build && node tools/e2e-net.mjs",
     "e2e:solo": "node tools/e2e-solo.mjs",
-    "e2e:room": "node tools/e2e-room.mjs"
+    "e2e:room": "node tools/e2e-room.mjs",
+    "e2e:shop": "node tools/e2e-shop.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
