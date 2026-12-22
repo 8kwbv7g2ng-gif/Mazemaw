@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { cardKind, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -888,9 +888,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは52種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは77種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(52); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(52);
+        expect(CARD_DEFS.length).toBe(77); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(77);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -980,7 +980,7 @@ describe("攻めのカード（出血・手札で強くなる・守りなし）"
     it("攻めのキャラには、守りだけのカードは出ない。専用カードも多い", () =>
     {
         let guard = 0, k = 0, total = 0;
-        for (let s = 1; s <= 80; s++) { const q = newRun(s, 1); for (const c of rewardChoices(q, 3, 0)) { total++; if (c.a === 0 && c.g > 0 && !c.id) guard++; if (c.id && ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25"].includes(c.id)) k++; } }
+        for (let s = 1; s <= 80; s++) { const q = newRun(s, 1); for (const c of rewardChoices(q, 3, 0)) { total++; if (c.a === 0 && c.g > 0 && !c.id) guard++; if (c.id && (CARD_DEFS.filter(d => d.id === c.id).length > 0 && ATTACK_IDS.includes(c.id))) k++; } }
         expect(guard).toBe(0); expect(k / total).toBeGreaterThan(0.4);
     });
 });
@@ -1107,3 +1107,61 @@ describe("運まかせのカード（確率・成功率アップ・コイン・�
         const w = fresh(4); w.b.hp[0] = 40; play(w.r, w.b, "k52", 70); expect(w.b.hp[0]).toBe(1);
     });
 });
+
+describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const hand = (b: NonNullable<ReturnType<typeof battleOf>>, ...cs: { id?: string; a: number; n?: number }[]) => { b.st[0]!.hand = cs.map(c => ({ a: c.a, g: 0, n: c.n ?? 0, ...(c.id ? { id: c.id } : {}) })); b.st[0]!.energy = 5; };
+    it("1戦1回のカードは、出すと捨て札に行かず、その戦いの間は消える（デッキは減らない）", () =>
+    {
+        const { r, b } = fresh(); hand(b, { id: "k62", a: 0 }); const d0 = r.members[0]!.deck.length;
+        act(r, 0, { t: "card", i: 0 });
+        expect(b.st[0]!.disc.some(c => c.id === "k62")).toBe(false); expect(b.st[0]!.draw.some(c => c.id === "k62")).toBe(false);
+        expect(r.members[0]!.deck.length).toBe(d0);
+        expect(b.hp[0]).toBe(34); expect(b.bonus![0]!.a).toBe(4);
+    });
+    it("連続攻撃・二刀乱舞・燕返し・先手必勝・とどめ・瀕死・剣の山", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k53", a: 2 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(190);
+        t = fresh(); hand(t.b, { id: "k54", a: 5 }, { a: 6 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(200 - 5 * 4);
+        t = fresh(); hand(t.b, { id: "k56", a: 7 }); t.b.enemy.hp = 7; const e = t.b.st[0]!.energy; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBeLessThan(1); void e;
+        t = fresh(); hand(t.b, { id: "k71", a: 9 }, { id: "k71", a: 9 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(182); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(173);
+        t = fresh(); t.b.enemy.hp = 90; hand(t.b, { id: "k70", a: 10 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(70);
+        t = fresh(); t.b.hp[0] = 20; hand(t.b, { id: "k65", a: 12 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(200 - 36);
+        t = fresh(); hand(t.b, { id: "k67", a: 6 }, { a: 4 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(180);
+        t = fresh(); hand(t.b, { id: "k67", a: 6 }, { a: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(194);
+    });
+    it("出血爆発・傷口をえぐる・止まらぬ出血・血を吸う刃", () =>
+    {
+        let t = fresh(); t.b.bleed = [{ dmg: 3, turns: 3 }, { dmg: 4, turns: 2 }]; hand(t.b, { id: "k58", a: 0 }); act(t.r, 0, { t: "card", i: 0 });
+        expect(t.b.enemy.hp).toBe(200 - 9 - 8); expect(t.b.bleed).toEqual([]);
+        t = fresh(); t.b.bleed = [{ dmg: 1, turns: 1 }, { dmg: 1, turns: 1 }]; hand(t.b, { id: "k59", a: 4 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(200 - 10);
+        t = fresh(); t.b.bleed = [{ dmg: 1, turns: 1 }]; hand(t.b, { id: "k61", a: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.bleed![0]!.turns).toBe(3);
+        t = fresh(); t.b.hp[0] = 20; hand(t.b, { id: "k60", a: 6 }); act(t.r, 0, { t: "card", i: 0 }); act(t.r, 0, { t: "end" }); expect(t.b.hp[0]).toBe(20 - 1 + 1);   // 敵の攻撃1・出血3の半分
+    });
+    it("狂戦士の咆哮：この番の攻撃が2倍。紅い月：コスト0。無防備の一撃：守りが0。攻撃の構え：攻撃を引く", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k64", a: 0 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(188);
+        t = fresh(); hand(t.b, { id: "k66", a: 0 }, { a: 6 }); t.b.st[0]!.energy = 1; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.energy).toBe(0); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(194);
+        t = fresh(); hand(t.b, { id: "k69", a: 20 }, { a: 0, id: "k18" }); t.b.st[0]!.block = 7; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.block).toBe(0);
+        t = fresh(); t.b.st[0]!.draw = [{ a: 0, g: 5, n: 0 }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }]; hand(t.b, { id: "k68", a: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.hand.filter(c => c.a > 0).length).toBe(2);
+    });
+    it("強化：闘気の目覚めは毎番エネルギー＋1、血の流儀は攻撃のたびに出血、鍛錬は攻撃＋3。種類の表示", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k73", a: 0 }); act(t.r, 0, { t: "card", i: 0 });
+        act(t.r, 0, { t: "end" }); expect(t.b.st[0]!.energy).toBe(4);
+        t = fresh(); hand(t.b, { id: "k74", a: 0 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.bleed!.length).toBe(1);
+        t = fresh(); hand(t.b, { id: "k75", a: 0 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(191);
+        expect(cardKind({ a: 0, g: 0, n: 0, id: "k73" })).toBe("power"); expect(cardKind({ a: 6, g: 0, n: 0 })).toBe("attack"); expect(cardKind({ a: 0, g: 5, n: 0 })).toBe("skill");
+    });
+    it("合成で成長：成長する刃は合成のたび＋3（合成したカードは、同じカードどうし）", () =>
+    {
+        const base = { id: "k76", a: 6, g: 0, n: 0 };
+        const t = fresh(); hand(t.b, base, { ...base }); act(t.r, 0, { t: "merge", a: 0, b: 1 });
+        const m = t.b.st[0]!.hand.at(-1)!; expect(m.n).toBe(1); expect(m.a).toBe(15);
+        const q = fresh(); hand(q.b, { ...m }); act(q.r, 0, { t: "card", i: 0 }); expect(q.b.enemy.hp).toBe(200 - (15 + 3));
+        const w = fresh(); hand(w.b, { id: "k77", a: 2, n: 2 }); act(w.r, 0, { t: "card", i: 0 }); expect(w.b.enemy.hp).toBe(200 - 2 * 5);
+    });
+});
+
+const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77"];

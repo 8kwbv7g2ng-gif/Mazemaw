@@ -189,7 +189,7 @@ function doCard(run: Run, p: number, i: number): ActResult
     const s = b.st[p];
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
-    if (s.energy < (cardDef(c?.id)?.cost ?? 1)) return no("エネルギーが足りない。ターン終了を押そう。");
+    if (s.energy < (s.free ? 0 : (cardDef(c?.id)?.cost ?? 1))) return no("エネルギーが足りない。ターン終了を押そう。");
     const hp0 = b.enemy.hp, g0 = s.block;
     if (!c || !withRng(run, rng => playCard(b, p, i, rng))) return no("そのカードは出せない");
     const dealt = hp0 - b.enemy.hp, def = cardDef(c.id);
