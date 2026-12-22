@@ -1,11 +1,12 @@
 import floors from "../../data/floors.json";
+import cardsData from "../../data/cards.json";
 import { Card, canMerge, cardDef, mergeCard } from "./cards";
 import { Rng } from "./rng";
 
 export type Target = "self" | "one" | "all";
 /** pat は [ダメージ, 狙い方] の並び。JSON から読んだものをそのまま渡せるように、型はゆるくしてある */
 export interface EnemySpec { name: string; max: number; pat: readonly (readonly (number | string)[])[] }
-export interface PlayerBattle { draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean }
+export interface PlayerBattle { draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -21,6 +22,9 @@ export interface Battle
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: { dmg: number; turns: number }[];   // 敵の出血（番の終わりごとにダメージ。重なる）
+    poison?: number;                    // 敵の毒（番の終わりごとにその数だけダメージ。1ずつ減る）
+    weak?: number;                      // 敵の攻撃が弱まる残り回数
+    stun?: number;                      // 敵が動けない残り回数（ボスには効かない）
     counter?: Record<number, number>;   // この番、敵に攻撃されたら敵に返すダメージ（人ごと）
     parry?: number[];                   // この番、敵の攻撃を受け流す人
     taunt?: number;                     // 「かばう」を出した人。この番、敵の攻撃（1人狙い）を引き受ける
@@ -102,7 +106,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (!b.st[p]) joinBattle(b, p, decks[p] ?? [], rng, hps[p] ?? P.hp);
         const s = b.st[p] as PlayerBattle;
         if (!isUp(b, p)) { s.done = true; continue; }
-        s.energy = P.energy; s.block = 0; s.done = false;
+        s.energy = P.energy + (s.nextEnergy ?? 0); s.nextEnergy = 0; s.block = 0; s.done = false;
         drawN(s, P.hand, rng);
     }
 }
@@ -110,7 +114,8 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
 /** 敵の次の行動。victims は狙われる人。「one」は、番ごとに生きている人を順に狙う */
 export function intent(b: Battle): { dmg: number; target: Target; victims: number[] }
 {
-    const [dmg, target] = b.enemy.pat[(b.turn - 1) % b.enemy.pat.length] as [number, Target];
+    const [base, target] = b.enemy.pat[(b.turn - 1) % b.enemy.pat.length] as [number, Target];
+    const dmg = (b.stun ?? 0) > 0 ? 0 : (b.weak ?? 0) > 0 ? Math.floor((base * (cardsData as { status: { weakPercent: number } }).status.weakPercent + 50) / 100) : base;     // 麻痺＝動けない／弱体＝弱まる
     const up = alive(b);
     if (up.length === 0) return { dmg, target, victims: [] };
     let victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1) % up.length] as number];
@@ -139,7 +144,9 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     s.energy -= 1; s.disc.push(c);
     const def = cardDef(c.id);
     const others = s.hand.filter(h => h.a > 0).length;                       // 手札に残っている、ほかの攻撃カード
-    const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) + (cardDef(c.id)?.scaleHand ?? 0) * others : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
+    const rel = c.a > 0 ? (s.charge ?? 0) : 0;                               // ためた力は、次の攻撃で使い切る
+    if (rel) s.charge = 0;
+    const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) + (cardDef(c.id)?.scaleHand ?? 0) * others + rel : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
     if (!def) { b.enemy.hp -= dmg; s.block += grd; return true; }
     const hit = def.gamble ? (rng ? rng.int(100) < def.gamble.pct : true) : true;
     if (hit) b.enemy.hp -= dmg * (def.hits ?? 1);
@@ -154,6 +161,13 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     if (def.draw && rng) drawN(s, def.draw, rng);
     if (def.energy) s.energy += def.energy;
     if (def.taunt) b.taunt = p;
+    if (def.allyAtk || def.allyDef) { b.bonus = b.bonus ?? {}; for (const q of alive(b)) { const x = b.bonus[q] ?? { a: 0, g: 0 }; x.a += def.allyAtk ?? 0; x.g += def.allyDef ?? 0; b.bonus[q] = x; } }
+    if (def.charge) s.charge = (s.charge ?? 0) + def.charge;
+    if (def.nextEnergy) s.nextEnergy = (s.nextEnergy ?? 0) + def.nextEnergy;
+    if (def.giveEnergy) for (const q of alive(b)) if (q !== p) (b.st[q] as PlayerBattle).energy += def.giveEnergy;
+    if (def.poison) b.poison = (b.poison ?? 0) + def.poison;
+    if (def.weak) b.weak = Math.max(b.weak ?? 0, def.weak);
+    if (def.stun && b.kind !== "boss") b.stun = Math.max(b.stun ?? 0, def.stun);
     if (def.counter) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + def.counter; }
     if (def.parry) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
     return true;
@@ -188,10 +202,11 @@ export interface RoundResult { damage: Record<number, number>; fallen: number[];
 export function endRound(b: Battle): RoundResult
 {
     // 敵の出血：番の終わりに、敵が行動する前にダメージ。それで倒れたら、敵は行動しない
-    const bled = (b.bleed ?? []).reduce((n, x) => n + x.dmg, 0);
+    const bled = (b.bleed ?? []).reduce((n, x) => n + x.dmg, 0) + (b.poison ?? 0);
     if (bled > 0)
     {
         b.enemy.hp -= bled;
+        if (b.poison) b.poison = Math.max(0, b.poison - 1);
         b.bleed = (b.bleed ?? []).map(x => ({ dmg: x.dmg, turns: x.turns - 1 })).filter(x => x.turns > 0);
         if (defeated(b))
         {
@@ -200,6 +215,7 @@ export function endRound(b: Battle): RoundResult
         }
     }
     const { dmg, victims } = intent(b);
+    if ((b.stun ?? 0) > 0) b.stun = (b.stun as number) - 1; else if ((b.weak ?? 0) > 0) b.weak = (b.weak as number) - 1;
     const damage: Record<number, number> = {};
     const fallen: number[] = [];
     for (const p of victims)

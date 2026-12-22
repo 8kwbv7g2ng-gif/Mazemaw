@@ -886,9 +886,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは30種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは38種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(30); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(30);
+        expect(CARD_DEFS.length).toBe(38); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(38);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1002,5 +1002,41 @@ describe("守りのカード（反撃・受け流し・全体防御）", () =>
         b.st[0]!.hand = [{ a: 0, g: 6, n: 0, id: "k27" }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "end" });
         expect(battleOf(r, 0) ?? null).toBeNull(); expect(r.ev[0]!.type).toBe("reward");
+    });
+});
+
+describe("補助のカード（バフ・ためる・エナジー・状態異常）", () =>
+{
+    const mk = (n = 2) => { const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; if (n > 1) joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
+    it("鼓舞：仲間みんなの攻撃が、この戦いの間＋2。守りの号令も同じ", () =>
+    {
+        const { r, b } = mk();
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k31" }, { a: 0, g: 0, n: 0, id: "k32" }]; b.st[0]!.energy = 3;
+        act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
+        expect(b.bonus![0]).toEqual({ a: 2, g: 2 }); expect(b.bonus![1]).toEqual({ a: 2, g: 2 });
+    });
+    it("力をためる：次の攻撃に足されて、使い切る。気を集める：次の番のエネルギー＋2。エナジー分与：仲間のエネルギー＋1", () =>
+    {
+        const { r, b } = mk();
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k33" }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }, { a: 0, g: 0, n: 0, id: "k34" }, { a: 0, g: 0, n: 0, id: "k35" }]; b.st[0]!.energy = 5;
+        act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(100 - 14);
+        act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(100 - 14 - 6);
+        const e1 = b.st[1]!.energy; act(r, 0, { t: "card", i: 1 }); expect(b.st[1]!.energy).toBe(e1 + 1);
+        act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.nextEnergy).toBe(2);
+        b.st[0]!.done = true; b.st[1]!.done = true; b.enemy.pat = [[1, "self"]];
+    });
+    it("毒：番の終わりごとにダメージ、1ずつ減る。弱体：敵の攻撃が7割・2回。痺れ：動けない（ボスには効かない）", () =>
+    {
+        const { r, b } = mk(1); b.enemy.pat = [[10, "self"]];
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k36" }, { a: 0, g: 0, n: 0, id: "k37" }]; b.st[0]!.energy = 3;
+        act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
+        expect(intent(b).dmg).toBe(7);
+        const h = b.hp[0]!; act(r, 0, { t: "end" });
+        expect(b.enemy.hp).toBe(96); expect(b.hp[0]).toBe(h - 7); expect(b.poison).toBe(3); expect(b.weak).toBe(1);
+        const q = mk(1); q.b.enemy.pat = [[10, "self"]]; q.b.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; q.b.st[0]!.energy = 3;
+        act(q.r, 0, { t: "card", i: 0 }); expect(intent(q.b).dmg).toBe(0);
+        const hq = q.b.hp[0]!; act(q.r, 0, { t: "end" }); expect(q.b.hp[0]).toBe(hq); expect(intent(q.b).dmg).toBe(10);       // 1回だけ
+        const boss = newRun(3, 1); const bb = startSoloBattle(boss, 0); bb.kind = "boss"; bb.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; bb.st[0]!.energy = 3;
+        act(boss, 0, { t: "card", i: 0 }); expect(bb.stun ?? 0).toBe(0);
     });
 });
