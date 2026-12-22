@@ -1,0 +1,6 @@
+{
+  "_note": "仮の数値。通貨の名前・額・値段は、カードと一緒に決める（docs/shared-decisions.md「通貨と商人」）。",
+  "currency": "コイン",
+  "income": { "fightWin": [10, 14, 18], "chest": [4, 6, 8], "rest": [3, 4, 5], "trap": [6, 8, 10] },
+  "shop": { "goodsPerShop": 4, "cardPriceRate": 1.6 }
+}

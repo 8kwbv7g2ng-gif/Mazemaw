@@ -46,7 +46,7 @@ function play(run: Run, p: number): boolean
     if (sc === "event")
     {
         const ev = run.ev[p]!;
-        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : "pick", i: 0 });
+        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : "pick", i: 0 });
         return true;
     }
     if (sc === "floorclear") { if (run.ready.includes(p)) return false; act(run, p, { t: "next" }); return true; }
@@ -297,5 +297,82 @@ describe("actions（宝箱は人数分・戦闘か出来事まで進む）", () 
         expect(sceneOf(r, 0)).not.toBe("map");                                    // 戦闘か出来事で止まった
         expect(r.floor.step[0]).toBe("event");
         expect(r.floor.step[1]).toBe("move");                                     // もう1人は、まだ動ける（待たされない）
+    });
+});
+
+describe("shop（通貨と商人）", () =>
+{
+    /** 商人のマスの隣に、全員を置く（テスト用） */
+    function nearShop(players: number, seed = 5): { r: Run; x: number; y: number }
+    {
+        const r = newRun(seed, players);
+        let found: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !found; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "shop") { found = [x, y]; break; }
+        const [x, y] = found!;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        for (let p = 0; p < players; p++) r.floor.pos[p] = [nb[0], nb[1]];
+        return { r, x, y };
+    }
+    it("地図には、各階1〜3か所の商人マスがある", () =>
+    {
+        for (const n of [2, 3, 4]) for (let seed = 1; seed <= 30; seed++)
+        {
+            const cnt = newRun(seed, n).floor.map.tiles.flat().filter(t => t.type === "shop").length;
+            expect(cnt).toBeGreaterThanOrEqual(1); expect(cnt).toBeLessThanOrEqual(3);
+        }
+        const counts = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(sd => newRun(sd, 2).floor.map.tiles.flat().filter(t => t.type === "shop").length));
+        expect(counts.size).toBeGreaterThanOrEqual(2);                                        // 数もランダム
+    });
+    it("通貨は人ごと。戦闘に勝つと増える", () =>
+    {
+        const r = newRun(3, 2); expect(r.members[0]!.coin).toBe(0);
+        for (let i = 0; i < 400 && r.members[0]!.coin === 0 && r.status === "playing"; i++) play(r, 0);
+        expect(r.members[0]!.coin).toBeGreaterThan(0); expect(r.members[1]!.coin).toBe(0);
+    });
+    it("商人の在庫は、全員で共通。1人が買うと、その分は無くなり、あとの人は買えない", () =>
+    {
+        const { r, x, y } = nearShop(2);
+        act(r, 0, { t: "move", x, y }); act(r, 1, { t: "move", x, y });
+        const stock = r.floor.map.tiles[y]![x]!.stock!;
+        expect(stock.length).toBe(4);
+        const g = stock[0]!;
+        r.members[0]!.coin = 100; r.members[1]!.coin = 100;
+        act(r, 0, { t: "buy", sid: g.sid });
+        expect(r.members[0]!.coin).toBe(100 - g.price); expect(r.members[0]!.deck.length).toBe(10);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(3);
+        const again = applyAction(r, 1, { t: "buy", sid: g.sid });
+        expect(again.ok).toBe(false); expect(r.members[1]!.coin).toBe(100);                // 売り切れ（通貨は減らない）
+        act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
+        expect(r.members[1]!.deck.length).toBe(10);
+    });
+    it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
+    {
+        const { r, x, y } = nearShop(2);
+        act(r, 0, { t: "move", x, y });
+        const g = r.floor.map.tiles[y]![x]!.stock![0]!;
+        r.members[0]!.coin = g.price - 1;
+        expect(applyAction(r, 0, { t: "buy", sid: g.sid }).ok).toBe(false);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(4);
+        expect(applyAction(r, 0, { t: "buy", sid: "なぞ" }).ok).toBe(false);
+        act(r, 0, { t: "event", c: "leave" });
+        expect(sceneOf(r, 0)).toBe("map");
+        r.floor.step[0] = "move"; r.floor.pos[0] = r.floor.pos[1]!;
+        act(r, 0, { t: "move", x, y });                                                    // もう一度入れる
+        expect(sceneOf(r, 0)).toBe("event");
+    });
+    it("店の外では、買えない。宝箱・休憩・罠・戦闘に勝ったときに、通貨が増える", () =>
+    {
+        const r = newRun(2, 2);
+        expect(applyAction(r, 0, { t: "buy", sid: "c0" }).ok).toBe(false);
+        r.ev[0] = { type: "rest", choices: [], back: [0, 0] }; r.floor.step[0] = "event";
+        const before = r.members[0]!.coin; act(r, 0, { t: "event", c: "heal" });
+        expect(r.members[0]!.coin).toBeGreaterThan(before);
+    });
+    it("保存して読んでも、通貨と在庫が戻る", () =>
+    {
+        const { r, x, y } = nearShop(2);
+        act(r, 0, { t: "move", x, y }); r.members[0]!.coin = 50;
+        const res = parseSave(serialize(r)); if (!res.ok) throw new Error(res.reason);
+        expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]!.stock!.length).toBe(4);
     });
 });

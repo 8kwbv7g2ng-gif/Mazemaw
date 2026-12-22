@@ -71,7 +71,8 @@ export function move(fs: FloorState, p: number, x: number, y: number): Entry | n
     fs.pos[p] = [x, y];
     const first = !t.seen;
     t.seen = true;
-    const event = isPerPlayer(t.type) ? !(t.done ?? []).includes(p) && !t.cleared : !t.cleared && t.type !== "empty" && t.type !== "start";
+    // 商人のマスは、入るたびに店が開く（何度でも）。ほかは、片づくまで／人ごとに一度
+    const event = t.type === "shop" ? true : isPerPlayer(t.type) ? !(t.done ?? []).includes(p) && !t.cleared : !t.cleared && t.type !== "empty" && t.type !== "start";
     if (t.type === "empty" || t.type === "start") t.cleared = true;
     if (t.type === "boss" && event && fs.bossFinder === null) fs.bossFinder = p;
     // 何も起きないマス（空き・来たことのある所・済みのマス）では、番が終わらない。戦闘や出来事が起きるまで、続けて進める（2026-12-22 ユーザー決定）
@@ -85,7 +86,8 @@ export function finishEvent(fs: FloorState, p: number): void
     if (fs.step[p] !== "event") return;
     const [x, y] = fs.pos[p] as [number, number];
     const t = tileAt(fs, x, y) as Tile;
-    if (isPerPlayer(t.type)) { t.done = t.done ?? []; if (!t.done.includes(p)) t.done.push(p); }
+    if (t.type === "shop") { /* 店を出ただけ。マスは、何も変わらない */ }
+    else if (isPerPlayer(t.type)) { t.done = t.done ?? []; if (!t.done.includes(p)) t.done.push(p); }
     else t.cleared = true;
     fs.step[p] = "wait";
     if (t.type === "boss") fs.cleared = true;

@@ -144,6 +144,8 @@
    "loopPercent": 15,
    "newestBias": 60
   },
+  "shopMax": 3,
+  "shopMin": 1,
   "sizeByPlayers": {
    "2": 24,
    "3": 30,

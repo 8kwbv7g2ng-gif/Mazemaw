@@ -1,17 +1,21 @@
 import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
-export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall";
+export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall" | "shop";
+
+/** 商人の商品1つ。sid は、その商人の中で重ならない名前（買う操作は sid で指す。他の人が先に買っても、取り違えないため） */
+export interface Good { sid: string; kind: "card"; card: { a: number; g: number; n: number }; price: number }
 /**
  * seen：誰かが見た。cleared：片づいた（戦闘・ボス・空き・スタートは、みんなで共有）。
  * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない
+ * stock：商人の在庫（全員で共通。最初に入った人が、中身を決める。1人が買えば、その分は無くなる）
  * loot：宝箱の中身（最初に開けたときに、人数分のカードが入る。1人が1枚ずつ取り、全員が取ると空になって、宝箱は無くなる）
  */
-export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; loot?: { a: number; g: number; n: number }[] }
+export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[] }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 
-const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; tileRatio: Record<string, number> };
+const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number> };
 const clampN = (players: number): string => String(Math.min(4, Math.max(2, players)));
 
 /** 通れるマスの数 */
@@ -69,9 +73,15 @@ export function genFloorMap(rng: Rng, players: number): FloorMap
     const rest = cells.filter(([x, y]) => !(x === start[0] && y === start[1]) && !(x === boss[0] && y === boss[1]));
     const total = Object.values(MAP.tileRatio).reduce((s, v) => s + v, 0);
     const counts: Record<string, number> = {};
+    const nShops = MAP.shopMin + rng.int(MAP.shopMax - MAP.shopMin + 1);      // 商人マスの数も、ランダム（各階1〜3か所）
     let used = 0;
     for (const k of Object.keys(MAP.tileRatio)) { counts[k] = Math.floor((MAP.tileRatio[k] as number) * rest.length / total + 0.5); used += counts[k] as number; }
     counts["empty"] = (counts["empty"] ?? 0) + (rest.length - used);
+    for (let i = 0; i < nShops; i++)                                           // 商人マスは、空きのマスから置き換える（足りなければ、いちばん多い種類から）
+    {
+        const from = (counts["empty"] ?? 0) > 0 ? "empty" : Object.keys(counts).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))[0] as string;
+        counts[from] = (counts[from] ?? 0) - 1; counts["shop"] = (counts["shop"] ?? 0) + 1;
+    }
     const pool: TileType[] = [];
     for (const k of Object.keys(counts)) for (let i = 0; i < (counts[k] as number); i++) pool.push(k as TileType);
     const shuffled = rng.shuffle(pool);

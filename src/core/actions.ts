@@ -1,5 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
+import { gainCoin, income, makeStock, buy, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { finishBoss, finishEvent, move, nextRound, publicView, retreat, spectators } from "./floor";
 
@@ -13,7 +14,8 @@ export type Action =
     | { t: "card"; i: number }
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
-    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip"; i?: number }
+    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
+    | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
     | { t: "next" };
 
 /** 操作した本人に見せる知らせ（状態には入らない。画面のひとことと、ふわっと出る文字） */
@@ -39,6 +41,7 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
+        case "buy": return doBuy(run, p, a.sid);
         default: return no("知らない操作");
     }
 }
@@ -71,6 +74,11 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
         return yes({ msg: "", log });
     }
     const ev: PendingEvent = { type: e.tile as PendingEvent["type"], choices: [], back, at: [x, y] };
+    if (e.tile === "shop")
+    {
+        const t = fs.map.tiles[y]![x]!;
+        if (!t.stock) t.stock = makeStock(run);                        // 最初に入った人が、在庫を決める（以後は全員で共通）
+    }
     if (e.tile === "chest")
     {
         const t = fs.map.tiles[y]![x]!;
@@ -90,7 +98,7 @@ function doCard(run: Run, p: number, i: number): ActResult
     const c = s.hand[i];
     if (!c || !playCard(b, p, i)) return no("そのカードは出せない");
     const note: Note = { msg: c.a ? c.a + " ダメージ！" : "守り ＋" + c.g, fx: { text: c.a ? "－" + c.a : "守り ＋" + c.g, side: c.a ? "enemy" : "me" } };
-    if (defeated(b)) win(run, b);
+    if (defeated(b)) { const coin = win(run, b); if (coin) note.log = "戦いに勝った！ " + coin + " " + currencyName + "を手に入れた。"; }
     return yes(note);
 }
 
@@ -124,7 +132,7 @@ function doEnd(run: Run, p: number): ActResult
 }
 
 /** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり */
-function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): void
+function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
 {
     const fs = run.floor;
     if (b.kind === "boss")
@@ -132,11 +140,13 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): void
         settleBattle(run, b, true);
         finishBoss(fs);
         run.solo = {}; run.ev = {};                    // 階が終わった。途中だった出来事は、そのまま閉じる
-        return;
+        return 0;
     }
     const p = b.ps[0] as number;
     settleBattle(run, b, true);
     run.ev[p] = { type: "reward", choices: rewardChoices(run), back: [...(fs.pos[p] as [number, number])] as [number, number] };
+    const coin = income(run, "fightWin"); gainCoin(run, p, coin);
+    return coin;
 }
 
 /** 宝箱の、いま残っている中身（取るたびに減る） */
@@ -146,7 +156,7 @@ export function chestLoot(run: Run, ev: PendingEvent): Card[]
     return t?.loot ?? [];
 }
 
-const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"] };
+const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"] };
 
 function doEvent(run: Run, p: number, c: string, i: number): ActResult
 {
@@ -154,7 +164,12 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     if (!ev) return no("選ぶ出来事がない");
     if (!(ALLOWED[ev.type] as string[]).includes(c)) return no("いまは、それは選べない");
     const fs = run.floor;
-    const done = (msg: string): ActResult => { finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg, log: msg }); };
+    const done = (msg: string, kind?: "chest" | "rest" | "trap"): ActResult =>
+    {
+        let text = msg;
+        if (kind) { const coin = income(run, kind); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
+        finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg: text, log: text });
+    };
     if (c === "pick")
     {
         const loot = ev.type === "chest" ? chestLoot(run, ev) : ev.choices;
@@ -166,13 +181,26 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
             if (loot.length === 0) (fs.map.tiles[ev.at![1]]![ev.at![0]] as { cleared: boolean }).cleared = true;   // 全員が取ったら、宝箱は無くなる
         }
         addCard(run, p, card);
-        return done("カードを手に入れた（デッキ " + (run.members[p] as Member).deck.length + " 枚）");
+        return done("カードを手に入れた（デッキ " + (run.members[p] as Member).deck.length + " 枚）", ev.type === "chest" ? "chest" : undefined);
     }
-    if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。");
-    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。"); }
-    if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。"); }
+    if (c === "leave") return done("店を出た。");
+    if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
+    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
+    if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。", "trap"); }
     retreat(fs, p, ev.back); delete run.ev[p]; advance(run);       // skip（引き返す）
     return yes({ msg: "引き返した。このマスは、あとで。", log: "引き返した。" });
+}
+
+function doBuy(run: Run, p: number, sid: string): ActResult
+{
+    const ev = run.ev[p];
+    if (!ev || ev.type !== "shop" || !ev.at) return no("店にいない");
+    const t = run.floor.map.tiles[ev.at[1]]?.[ev.at[0]];
+    if (!t?.stock) return no("店にいない");
+    const r = buy(run, p, t.stock, sid);
+    if (!r.ok) return no(r.reason);
+    const msg = "カードを買った（-" + r.good.price + " " + currencyName + "。デッキ " + (run.members[p] as Member).deck.length + " 枚）";
+    return yes({ msg, log: msg });
 }
 
 function doNext(run: Run, p: number): ActResult

@@ -12,14 +12,16 @@ import { Rng } from "./rng";
  *  2 …… 仲間と遊ぶため、戦いを「ひとりの戦い solo（人ごと）」と「みんなのボス戦 boss」に分け、
  *        人ごとの出来事 ev（宝箱・休憩・罠・ご褒美の選びかけ）と、階の終わりの「次へ」の返事 ready を足した。
  *        （1 → 2 の変換：battle が boss なら boss に、小鬼なら solo[その人] に移す。ev は空、ready は空）
+ *  3 …… 通貨と商人を足した。各人に coin（持っている通貨）。地図のマスに商人 shop と、その在庫 stock（最初に入ったとき作る）が増えた。
+ *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
-export interface Member { deck: Card[]; hp: number }
+export interface Member { deck: Card[]; hp: number; coin: number }
 export type RunStatus = "playing" | "won" | "lost";
-export type EventType = "chest" | "reward" | "rest" | "trap";
+export type EventType = "chest" | "reward" | "rest" | "trap" | "shop";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
 export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number] }
@@ -47,7 +49,7 @@ export function newRun(seed: number, players: number): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0 };
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], status: "playing" };
 }
@@ -194,6 +196,12 @@ export const MIGRATIONS: Record<number, Migration> = {
         if (battle) { if (battle.kind === "boss") boss = battle; else for (const p of battle.ps ?? [0]) solo[p] = battle; }
         return { ...rest, v: 2, solo, boss, ev: {}, ready: [] };
     },
+    2: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
+        return { ...old, v: 3, members };
+    },
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -233,7 +241,7 @@ function validate(x: Record<string, unknown>): Run | null
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
-        if (!isObj(m) || typeof m.hp !== "number" || !Array.isArray(m.deck)) return null;
+        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.deck)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;

@@ -44,8 +44,9 @@ export function parseAction(x: unknown): Action | null
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
         case "event":
-            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
+        case "buy": return typeof x.sid === "string" && x.sid.length > 0 && x.sid.length <= 20 ? { t: "buy", sid: x.sid } : null;
         default: return null;
     }
 }

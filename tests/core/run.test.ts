@@ -142,14 +142,14 @@ describe("save（版つきのセーブ）", () =>
         expect(res.ok).toBe(true);
         if (res.ok) { expect(res.run.v).toBe(2); expect((res.run as unknown as { extra: string }).extra).toBe("既定"); }
     });
-    it("版1（戦いが1つだけの形）のセーブを、版2に変換して読める", () =>
+    it("版1（戦いが1つだけの形）のセーブを、いまの版に変換して読める", () =>
     {
         const r = newRun(3, 2); const b = startSoloBattle(r, 0);
         const { solo: _s, boss: _b, ev: _e, ready: _r, ...rest } = JSON.parse(serialize(r));
         const v1 = { ...rest, v: 1, battle: b };
         const res = parseSave(JSON.stringify(v1));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(2); expect(res.run.solo[0]).toEqual(b); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        if (res.ok) { expect(res.run.v).toBe(3); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
         const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
