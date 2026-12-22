@@ -4,7 +4,7 @@ sys.dont_write_bytecode=True
 import ink, chars
 from ink import *
 SRC=pathlib.Path(chars.__file__).read_text(encoding='utf-8')
-END=dict(kiri='# 手前の腕',noa='# 盾：',vio='# 腕から床まで',yuno='# うで',jack='# 前の腕')
+END=dict(kiri='# 手前の腕',noa='# 右の肩当て',vio='# 腕から床まで',yuno='# うで',jack='# 前の腕')
 SC=dict(kiri=.94,noa=.78,vio=.9,yuno=.85,jack=.95)
 def parts(id):
     b=SRC.split(f'def {id}():')[1].split('\ndef ')[0].split('\n')

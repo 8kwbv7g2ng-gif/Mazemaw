@@ -242,3 +242,16 @@ def patch(S,x,y,rot,s,c,th='#d8b98a'):
     """つぎ当て：布と、大きめの縫い目"""
     S.shape(place("-8,-9! 8,-7! 9,7! -7,9!",x,y,rot,s),c,sh=2,lw=2.2,sil=False)
     for q in("-10,-5 -5,-5","-10,1 -5,1","-9,6 -4,6","-4,-11 -4,-6","2,-11 2,-6","6,-4 11,-4","6,2 11,2","-2,6 -2,11","4,5 4,10"):S.ink(place(q,x,y,rot,s),1.7,th,(.7,.7))
+
+class Tr:
+    """部品をまとめて動かす・傾ける・縮める（線の太さは変えない）"""
+    def __init__(s,S,c,to,rot=0,k=1):s.S,s.c,s.t,s.r,s.k=S,c,to,rot,k
+    def q(s,p):return place([(x-s.c[0],y-s.c[1],e) for x,y,e in (P(p) if isinstance(p,str) else p)],*s.t,s.r,s.k)
+    def m(s,ls):return '|'.join(' '.join(f'{x:.1f},{y:.1f}'+'!'*e for x,y,e in s.q(q)) for q in ls.split('|'))
+    def shape(s,p,*a,**k):s.S.shape(s.q(p),*a,**k)
+    def shade(s,p,*a):s.S.shade(s.q(p),*a)
+    def ink(s,p,*a,**k):s.S.ink(s.q(p),*a,**k)
+    def lines(s,p,*a):s.S.lines(s.m(p),*a)
+    def scratch(s,p,*a):s.S.scratch(s.m(p),*a)
+    def stitch(s,p,*a):s.S.stitch(s.q(p),*a)
+    def rivet(s,x,y,*a):s.S.rivet(*s.q([(x,y,0)])[0][:2],*a)
