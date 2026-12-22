@@ -947,7 +947,7 @@ describe("キャラごとのカード", () =>
   it("人ごとに、割り当てのキャラの専用カードが多めに出る。宝箱は人数分で、1人1枚ぶんずつ役割に合わせる", () =>
   {
     const r = newRun(3, 3);
-    expect(r.members[0]!.char).toBe("kiri"); expect(r.members[1]!.char).toBe("toride"); expect(r.members[2]!.char).toBe("yuno");
+    expect(r.members[0]!.char).toBe("kiri"); expect(r.members[1]!.char).toBe("noa"); expect(r.members[2]!.char).toBe("yuno");
     let mine = 0, total = 0;
     for (let s = 1; s <= 80; s++) { const q = newRun(s, 3); for (const c of rewardChoices(q, 3, 2)) { total++; if (c.id && ["k5", "k6", "k39", "k40", "k41", "k42", "k43", "k44"].includes(c.id)) mine++; } }
     expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割

@@ -155,16 +155,36 @@
       "look": "大きな剣を背負った戦士。傷だらけの腕（赤茶）"
     },
     {
-      "id": "toride",
-      "name": "トリデ",
+      "id": "noa",
+      "name": "ノア",
       "role": "defense",
-      "start": true
+      "start": true,
+      "trait": "高い守り・体力増強：頼れる兄貴分。仲間が最優先",
+      "look": "大柄で、体より大きな盾を持つ（青）"
     },
     {
-      "id": "kaname",
-      "name": "カナメ",
+      "id": "dario",
+      "name": "ダリオ",
       "role": "defense",
-      "start": false
+      "start": false,
+      "trait": "反撃：短気。殴られると倍にして返す",
+      "look": "角のある兜。赤い盾（朱）"
+    },
+    {
+      "id": "berta",
+      "name": "ベルタ",
+      "role": "defense",
+      "start": false,
+      "trait": "かばう・全体防御：面倒見がいい世話焼き。心配性",
+      "look": "丸い兜の中年の騎士。槍と小さめの盾（紺）"
+    },
+    {
+      "id": "rei",
+      "name": "レイ",
+      "role": "defense",
+      "start": false,
+      "trait": "受け流し：つかめない。敵がいつも空振りする",
+      "look": "揺れる羽織（橙と白）"
     },
     {
       "id": "michibi",
