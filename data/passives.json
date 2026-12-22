@@ -1,0 +1,293 @@
+{
+  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻めの4キャラだけ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
+  "passives": [
+    {
+      "id": "kiri-1A",
+      "char": "kiri",
+      "floor": 1,
+      "slot": "A",
+      "name": "手数の達人",
+      "text": "2回以上当たる攻撃カードは、1回ごとに＋1"
+    },
+    {
+      "id": "kiri-1B",
+      "char": "kiri",
+      "floor": 1,
+      "slot": "B",
+      "name": "先手の連撃",
+      "text": "戦闘の最初の番、カードを1枚多く引く"
+    },
+    {
+      "id": "kiri-1C",
+      "char": "kiri",
+      "floor": 1,
+      "slot": "C",
+      "name": "軽業",
+      "text": "毎番、最初に出す攻撃カードのコスト－1（最低0）"
+    },
+    {
+      "id": "kiri-2A",
+      "char": "kiri",
+      "floor": 2,
+      "slot": "A",
+      "name": "疾風",
+      "text": "1つの番に攻撃カードを3枚以上出すと、エネルギー＋1"
+    },
+    {
+      "id": "kiri-2B",
+      "char": "kiri",
+      "floor": 2,
+      "slot": "B",
+      "name": "影走り",
+      "text": "攻撃カードを出すたび、次の攻撃＋1（その番の間）"
+    },
+    {
+      "id": "kiri-2C",
+      "char": "kiri",
+      "floor": 2,
+      "slot": "C",
+      "name": "連撃の極意",
+      "text": "合成した攻撃カードは、攻撃回数＋1"
+    },
+    {
+      "id": "kiri-3A",
+      "char": "kiri",
+      "floor": 3,
+      "slot": "A",
+      "name": "千の刃",
+      "text": "連続攻撃の回数が＋1"
+    },
+    {
+      "id": "kiri-3B",
+      "char": "kiri",
+      "floor": 3,
+      "slot": "B",
+      "name": "残像",
+      "text": "1戦に1回、受けるダメージを0にする"
+    },
+    {
+      "id": "kiri-3C",
+      "char": "kiri",
+      "floor": 3,
+      "slot": "C",
+      "name": "疾風迅雷",
+      "text": "1つの番に攻撃カードを5枚以上出すと、次の番エネルギー＋2"
+    },
+    {
+      "id": "zakuro-1A",
+      "char": "zakuro",
+      "floor": 1,
+      "slot": "A",
+      "name": "血の味",
+      "text": "出血の1回あたりのダメージ＋1"
+    },
+    {
+      "id": "zakuro-1B",
+      "char": "zakuro",
+      "floor": 1,
+      "slot": "B",
+      "name": "鋭い刃",
+      "text": "毎番、最初の攻撃で出血1×2を付ける"
+    },
+    {
+      "id": "zakuro-1C",
+      "char": "zakuro",
+      "floor": 1,
+      "slot": "C",
+      "name": "毒の刃",
+      "text": "攻撃のたび、敵に毒1"
+    },
+    {
+      "id": "zakuro-2A",
+      "char": "zakuro",
+      "floor": 2,
+      "slot": "A",
+      "name": "傷口を笑う",
+      "text": "出血中の敵への攻撃＋2"
+    },
+    {
+      "id": "zakuro-2B",
+      "char": "zakuro",
+      "floor": 2,
+      "slot": "B",
+      "name": "吸血",
+      "text": "敵の出血ダメージの4分の1を、自分が回復"
+    },
+    {
+      "id": "zakuro-2C",
+      "char": "zakuro",
+      "floor": 2,
+      "slot": "C",
+      "name": "血の収穫",
+      "text": "出血中の敵を倒すと、コイン＋3"
+    },
+    {
+      "id": "zakuro-3A",
+      "char": "zakuro",
+      "floor": 3,
+      "slot": "A",
+      "name": "血の宴",
+      "text": "出血を付けるたび、残り回数＋1"
+    },
+    {
+      "id": "zakuro-3B",
+      "char": "zakuro",
+      "floor": 3,
+      "slot": "B",
+      "name": "流れる血",
+      "text": "敵を倒すと、残っていた出血がほかの敵に移る"
+    },
+    {
+      "id": "zakuro-3C",
+      "char": "zakuro",
+      "floor": 3,
+      "slot": "C",
+      "name": "赤い霧",
+      "text": "戦闘の最初に、全員に出血2×3"
+    },
+    {
+      "id": "kanna-1A",
+      "char": "kanna",
+      "floor": 1,
+      "slot": "A",
+      "name": "痛みを知らず",
+      "text": "体力を減らすカードの消費が－1（最低1）"
+    },
+    {
+      "id": "kanna-1B",
+      "char": "kanna",
+      "floor": 1,
+      "slot": "B",
+      "name": "包帯",
+      "text": "休憩所の回復量＋3"
+    },
+    {
+      "id": "kanna-1C",
+      "char": "kanna",
+      "floor": 1,
+      "slot": "C",
+      "name": "鈍い痛み",
+      "text": "敵から受けるダメージ－1（最低0）"
+    },
+    {
+      "id": "kanna-2A",
+      "char": "kanna",
+      "floor": 2,
+      "slot": "A",
+      "name": "痛みの力",
+      "text": "体力を減らすカードを出すと、次の攻撃＋3"
+    },
+    {
+      "id": "kanna-2B",
+      "char": "kanna",
+      "floor": 2,
+      "slot": "B",
+      "name": "再生",
+      "text": "毎番の始まりに、体力が2回復"
+    },
+    {
+      "id": "kanna-2C",
+      "char": "kanna",
+      "floor": 2,
+      "slot": "C",
+      "name": "流血の包帯",
+      "text": "自傷で減らした体力の半分を、守りにする"
+    },
+    {
+      "id": "kanna-3A",
+      "char": "kanna",
+      "floor": 3,
+      "slot": "A",
+      "name": "不死身",
+      "text": "1戦に1回、倒れる攻撃を体力1で耐える"
+    },
+    {
+      "id": "kanna-3B",
+      "char": "kanna",
+      "floor": 3,
+      "slot": "B",
+      "name": "血の代償",
+      "text": "体力を減らすカードを出すと、エネルギー＋1（1番に1回）"
+    },
+    {
+      "id": "kanna-3C",
+      "char": "kanna",
+      "floor": 3,
+      "slot": "C",
+      "name": "痛みの記憶",
+      "text": "戦いで失った体力の分、攻撃が増える（最大＋8）"
+    },
+    {
+      "id": "zanku-1A",
+      "char": "zanku",
+      "floor": 1,
+      "slot": "A",
+      "name": "荒ぶる力",
+      "text": "体力が半分以下なら、攻撃＋2"
+    },
+    {
+      "id": "zanku-1B",
+      "char": "zanku",
+      "floor": 1,
+      "slot": "B",
+      "name": "戦いの高揚",
+      "text": "攻撃カードを出すたび、攻撃＋1（その戦いの間・最大＋5）"
+    },
+    {
+      "id": "zanku-1C",
+      "char": "zanku",
+      "floor": 1,
+      "slot": "C",
+      "name": "血気",
+      "text": "戦闘の最初に体力－3。その戦いの間、攻撃＋3"
+    },
+    {
+      "id": "zanku-2A",
+      "char": "zanku",
+      "floor": 2,
+      "slot": "A",
+      "name": "暴走",
+      "text": "2番目以降の番、エネルギー＋1。ただし守りが0になる"
+    },
+    {
+      "id": "zanku-2B",
+      "char": "zanku",
+      "floor": 2,
+      "slot": "B",
+      "name": "狂気の連打",
+      "text": "1戦に1回、攻撃カード1枚を2回出せる"
+    },
+    {
+      "id": "zanku-2C",
+      "char": "zanku",
+      "floor": 2,
+      "slot": "C",
+      "name": "怒りの蓄積",
+      "text": "受けたダメージの分、次の攻撃が増える（最大＋10）"
+    },
+    {
+      "id": "zanku-3A",
+      "char": "zanku",
+      "floor": 3,
+      "slot": "A",
+      "name": "修羅",
+      "text": "体力が4分の1以下なら、攻撃が2倍"
+    },
+    {
+      "id": "zanku-3B",
+      "char": "zanku",
+      "floor": 3,
+      "slot": "B",
+      "name": "死の覚悟",
+      "text": "倒れる攻撃を受けたとき、1戦に1回、受けたダメージの2倍を敵に返す"
+    },
+    {
+      "id": "zanku-3C",
+      "char": "zanku",
+      "floor": 3,
+      "slot": "C",
+      "name": "狂戦士の血",
+      "text": "体力を減らすカードを出すと、カードを1枚引く"
+    }
+  ]
+}
