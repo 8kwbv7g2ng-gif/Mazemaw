@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -888,9 +888,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは93種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは95種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(93); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(93);
+        expect(CARD_DEFS.length).toBe(95); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(95);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1164,7 +1164,7 @@ describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
     });
 });
 
-const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77","k78","k79","k80","k81","k82","k83","k87","k88","k89","k90","k91","k92","k93"];
+const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77","k78","k79","k80","k81","k82","k83","k87","k88","k89","k90","k91","k92","k93","k94","k95"];
 
 describe("攻めのカード追加・メインとサブの合成・レシピ", () =>
 {
@@ -1257,5 +1257,23 @@ describe("敵が複数の戦闘・全体攻撃", () =>
         for (let s = 1; s <= 60; s++) { const r = newRun(s, 1); const b = startSoloBattle(r, 0, true); sizes.add(1 + (b.mobs?.length ?? 0)); if (b.mobs) expect(b.enemy.max).toBeLessThan(40); }
         expect([...sizes].sort()).toEqual([1, 2, 3]);
         expect(newBossBattle(0, 2, [0]).mobs).toBeUndefined();
+    });
+});
+
+describe("合成で能力が変わるカード", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[1, "self"]]; b.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; return { r, b }; };
+    const hand = (b: ReturnType<typeof fresh>["b"], ...cs: { id: string; a: number; n: number }[]) => { b.st[0]!.hand = cs.map(c => ({ g: 0, ...c })); b.st[0]!.energy = 6; };
+    it("変幻の刃：n=0 は攻撃だけ、n=1 で出血が付き、n=2 で全体になる", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k94", a: 6, n: 0 }); act(t.r, 0, { t: "card", i: 0, e: 0 }); expect(t.b.enemy.hp).toBe(94); expect(t.b.bleed).toBeUndefined(); expect(t.b.mobs![0]!.hp).toBe(50);
+        t = fresh(); hand(t.b, { id: "k94", a: 9, n: 1 }); act(t.r, 0, { t: "card", i: 0, e: 0 }); expect(t.b.bleed!.length).toBe(1); expect(t.b.mobs![0]!.hp).toBe(50);
+        t = fresh(); hand(t.b, { id: "k94", a: 12, n: 2 }); act(t.r, 0, { t: "card", i: 0, e: 0 }); expect(t.b.mobs![0]!.hp).toBe(38); expect(t.b.mobs![0]!.bleed!.length).toBe(1);
+    });
+    it("覚醒の構え：合成するとエネルギーを増やすだけでなく、次の攻撃を強くする", () =>
+    {
+        let t = fresh(); hand(t.b, { id: "k95", a: 0, n: 1 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.charge).toBe(8);
+        t = fresh(); hand(t.b, { id: "k95", a: 0, n: 2 }); t.b.st[0]!.energy = 3; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.energy).toBe(3 - 2 + 2); expect(t.b.st[0]!.charge).toBe(14);
+        expect(effDef({ a: 0, g: 0, n: 2, id: "k95" })!.text).toContain("合成");
     });
 });

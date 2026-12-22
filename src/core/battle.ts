@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import cardsData from "../../data/cards.json";
-import { Card, canMerge, cardDef, mergeCard } from "./cards";
+import { Card, canMerge, cardDef, effDef, mergeCard } from "./cards";
 import { Rng } from "./rng";
 
 /** 出血・毒・弱体・しびれは、敵ごとに持つ（1体目の分は、昔どおり Battle に持つ） */
@@ -157,7 +157,7 @@ function usable(b: Battle, p: number): PlayerBattle | null
 export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: number): boolean
 {
     const s = usable(b, p);
-    const c0 = s?.hand[idx], def0 = cardDef(c0?.id), cost = s?.free ? 0 : (def0?.cost ?? 1);
+    const c0 = s?.hand[idx], def0 = effDef(c0), cost = s?.free ? 0 : (def0?.cost ?? 1);
     if (def0?.hpHits && (b.hp[p] ?? 0) <= 1) return false;                                   // 体力が1しかないと出せない
     if (!s || s.energy < cost) return false;
     const c = s.hand[idx];
@@ -166,7 +166,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     if ((def0?.revive || def0?.reviveAll) && downed.length === 0) return false;                  // 蘇生する仲間がいない
     s.hand.splice(idx, 1);
     const bo = b.bonus?.[p];
-    const def = cardDef(c.id);
+    const def = effDef(c);
     const tgt = pickFoe(b, e), tf = foeHp(b, tgt), ts = foeSt(b, tgt);
     const targets = def?.aoe ? liveFoes(b) : [tgt];                          // 全体攻撃なら、生きている敵みんな
     s.energy -= cost;

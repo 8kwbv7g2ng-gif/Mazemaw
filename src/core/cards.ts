@@ -6,9 +6,19 @@ import recipesData from "../../data/recipes.json";
 export interface Card { a: number; g: number; n: number; id?: string }
 
 /** 効果つきカードの定義（data/cards.json の cards）。a・g は基本の数値。効果は、出したときに battle.ts が行う */
-export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number }; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: boolean; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number }
+export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number }; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: boolean; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[] }
 export const CARD_DEFS: readonly CardDef[] = (cardsData as unknown as { cards: CardDef[] }).cards;
 export const cardDef = (id: string | undefined): CardDef | undefined => (id === undefined ? undefined : CARD_DEFS.find(c => c.id === id));
+/** そのカード（合成した回数 n を含む）の、いまの能力。合成で能力が変わるカード（evolve）は、n に応じて上書きする */
+export function effDef(c: Card | undefined): CardDef | undefined
+{
+    const d = cardDef(c?.id);
+    if (!d || !d.evolve || !c) return d;
+    let m: CardDef = { ...d };
+    for (const st of d.evolve) if (c.n >= st.n) m = { ...m, ...st.set, text: st.text };
+    return m;
+}
+
 /** 合成のレシピ（data/recipes.json）：この2枚（順番は問わない）を合成すると、新しいカードになる */
 export const recipeFor = (x: Card, y: Card): string | undefined =>
     x.id === undefined || y.id === undefined ? undefined
@@ -55,4 +65,4 @@ export function cardName(c: Card): string
 }
 
 /** カードの種類：攻撃（ダメージがある）／強化（その戦いの間ずっと効く）／スキル（それ以外） */
-export const cardKind = (c: Card): "attack" | "skill" | "power" => (cardDef(c.id)?.power ? "power" : c.a > 0 ? "attack" : "skill");
+export const cardKind = (c: Card): "attack" | "skill" | "power" => (effDef(c)?.power ? "power" : c.a > 0 ? "attack" : "skill");
