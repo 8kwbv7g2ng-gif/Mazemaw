@@ -80,6 +80,7 @@ class Scene:
         return cx+(x-cx)*sx,(356-(356-y)*k if y>=ny else t1+(y-t0)*(n-t1)/(ny-t0))
     def body(s,off=None):
         s.hs=1
+        if not s.fg:return
         if off is None:s.map=s._b
         else:
             ox,oy,y0,y1=off   # y1 より上ほど (ox,oy) へ寄せる（頭に触れる手のため）
