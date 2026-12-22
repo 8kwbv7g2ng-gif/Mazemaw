@@ -243,8 +243,8 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
     }
     else if (d.use === "healAll")
     {
-        const hp = floors.player.hp;                                  // 倒れている仲間も、少し起きる。戦闘中の人は、戦闘の体力が別にあるので除く
-        const who = fs.players.filter(q => !!run.members[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q)));
+        const hp = floors.player.hp;                                  // 倒れている人（体力0）は起こさない（蘇生はしない）。戦闘中の人は、戦闘の体力が別にあるので除く
+        const who = fs.players.filter(q => !!run.members[q] && (run.members[q] as Member).hp > 0 && !battleOf(run, q) && !(run.boss?.ps.includes(q)));
         for (const q of who) { const mq = run.members[q] as Member; mq.hp = Math.min(hp, mq.hp + (d.amount ?? 0)); }
         msg = "みんなの体力を " + (d.amount ?? 0) + " 回復した。";
     }
@@ -255,6 +255,7 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
         if (d.use === "healOne")
         {
             if (battleOf(run, a.to) || run.boss?.ps.includes(a.to)) return no("戦っている仲間には使えない");
+            if (mq.hp <= 0) return no("倒れている仲間は、回復では起こせない");                    // 蘇生はしない（休憩か、次の階で戻る）
             const before = mq.hp; mq.hp = Math.min(floors.player.hp, mq.hp + (d.amount ?? 0));
             msg = "仲間の体力を " + (mq.hp - before) + " 回復した。";
         }

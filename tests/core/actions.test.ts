@@ -569,17 +569,19 @@ describe("use（マップで使うアイテム）", () =>
 
 describe("use（みんな用を増やす）", () =>
 {
-    it("癒しの鈴：指名した仲間を回復（倒れていても起きる）。癒しの鐘：全員を回復。上限は超えない", () =>
+    it("癒しの鈴：指名した仲間を回復。癒しの鐘：全員を回復。倒れている人（体力0）には効かず、蘇生はしない。上限は超えない", () =>
     {
         const r = newRun(5, 3); const top = r.members[0]!.hp;
         r.members[1]!.hp = 0; r.members[2]!.hp = top - 3; r.members[0]!.hp = top - 10;
         r.members[0]!.items = ["m9", "m10"];
         expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
         expect(applyAction(r, 0, { t: "use", i: 0, to: 0 }).ok).toBe(false);
-        act(r, 0, { t: "use", i: 0, to: 1 }); expect(r.members[1]!.hp).toBe(12);
-        act(r, 0, { t: "use", i: 0 });                                                       // 鐘
-        expect(r.members[0]!.hp).toBe(top - 4); expect(r.members[1]!.hp).toBe(18); expect(r.members[2]!.hp).toBe(top);
-        expect(r.members[0]!.items).toEqual([]);
+        expect(applyAction(r, 0, { t: "use", i: 0, to: 1 }).ok).toBe(false);                 // 倒れている仲間には使えない（使ったことにならない）
+        expect(r.members[0]!.items.length).toBe(2); expect(r.members[1]!.hp).toBe(0);
+        act(r, 0, { t: "use", i: 1 });                                                       // 鐘：倒れている人は、そのまま
+        expect(r.members[0]!.hp).toBe(top - 4); expect(r.members[1]!.hp).toBe(0); expect(r.members[2]!.hp).toBe(top);
+        expect(r.members[0]!.items).toEqual(["m9"]);
+        r.members[1]!.hp = 5; act(r, 0, { t: "use", i: 0, to: 1 }); expect(r.members[1]!.hp).toBe(17);
     });
     it("分け合いの袋：コインを渡す。足りないと断る（使ったことにならない）", () =>
     {
