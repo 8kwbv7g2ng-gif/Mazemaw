@@ -32,8 +32,6 @@ export interface Run
 
 const P = floors.player;
 export const MAX_FLOOR = floors.floors.length;
-/** 戦いに勝ったとき、倒れていた人が戻る体力（仮。決めるのはユーザー。docs/tech.md に相談として残す） */
-export const REVIVE_HP = 1;
 
 export function newRun(seed: number, players: number): Run
 {
@@ -98,13 +96,14 @@ export function nextBattleRound(run: Run): void
 
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
- * 勝ち：体力を書き戻し、倒れていた人は REVIVE_HP で戻る。負け：挑戦が終わる（status = "lost"）。
+ * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
+ * 負け：挑戦が終わる（status = "lost"）。
  */
 export function settleBattle(run: Run, won: boolean): void
 {
     const b = run.battle;
     if (!b) return;
-    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = won ? Math.max(b.hp[p] ?? m.hp, REVIVE_HP) : (b.hp[p] ?? m.hp); }
+    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     run.battle = null;
     if (!won) run.status = "lost";
 }
@@ -119,6 +118,9 @@ export function rewardChoices(run: Run): Card[]
 }
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }
+
+/** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
+export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
 export function restHeal(run: Run, p: number): number
 {
@@ -141,10 +143,11 @@ export function restUpgrade(run: Run, p: number): Card | null
     return up;
 }
 
-/** 罠：体力を失う。ただし、これで倒れはしない（1は残る） */
+/** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */
 export function trapHit(run: Run, p: number): number
 {
     const m = run.members[p] as Member;
+    if (m.hp <= 0) return 0;
     const before = m.hp;
     m.hp = Math.max(1, m.hp - P.trap);
     return before - m.hp;
@@ -152,7 +155,7 @@ export function trapHit(run: Run, p: number): number
 
 // ---- 階の進み ----
 
-/** 次の階へ。全員が体力を少し回復する。最後の階なら、挑戦に勝つ */
+/** 次の階へ。全員が体力を少し回復する（倒れていた人もこれで戻る）。最後の階なら、挑戦に勝つ */
 export function nextFloor(run: Run): void
 {
     if (run.floorIndex + 1 >= MAX_FLOOR) { run.status = "won"; return; }

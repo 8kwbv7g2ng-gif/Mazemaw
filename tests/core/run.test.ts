@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { MAX_FLOOR, Migration, REVIVE_HP, Rng, SAVE_VERSION, addCard, allDone, beginRound, defeated, endRound, endTurn, joinRunBattle, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
+import { MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -26,13 +26,21 @@ describe("run（戦いとのつなぎ）", () =>
         const b = startSoloBattle(r, 0);
         expect(r.battle).toBe(b); expect(b.hp[0]).toBe(30); expect(b.st[0]!.hand.length).toBe(floors.player.hand);
     });
-    it("勝つと体力が書き戻り、倒れていた人は REVIVE_HP で戻る。戦いは閉じる", () =>
+    it("勝つと体力が書き戻る。倒れていた人は、倒れたまま（体力0）。戦いは閉じる", () =>
     {
         const r = newRun(2, 2); const b = startBossBattle(r, 0);
         joinRunBattle(r, 1);
         b.hp[0] = 12; b.hp[1] = 0; b.down.push(1);
         settleBattle(r, true);
-        expect(r.members[0]!.hp).toBe(12); expect(r.members[1]!.hp).toBe(REVIVE_HP); expect(r.battle).toBeNull(); expect(r.status).toBe("playing");
+        expect(r.members[0]!.hp).toBe(12); expect(r.members[1]!.hp).toBe(0); expect(r.battle).toBeNull(); expect(r.status).toBe("playing");
+        expect(canFight(r, 1)).toBe(false); expect(canFight(r, 0)).toBe(true);
+    });
+    it("倒れた人は、休憩の回復と、次の階の回復で戻る", () =>
+    {
+        const r = newRun(2, 2); r.members[1]!.hp = 0;
+        expect(restHeal(r, 1)).toBe(floors.player.heal); expect(canFight(r, 1)).toBe(true);
+        const q = newRun(2, 2); q.members[1]!.hp = 0; nextFloor(q);
+        expect(q.members[1]!.hp).toBe(floors.player.floorHeal);
     });
     it("負けると挑戦が終わる", () =>
     {
@@ -89,6 +97,7 @@ describe("run（報酬・イベント）", () =>
     {
         const r = newRun(6, 2); expect(trapHit(r, 0)).toBe(floors.player.trap);
         r.members[1]!.hp = 3; expect(trapHit(r, 1)).toBe(2); expect(r.members[1]!.hp).toBe(1);
+        r.members[0]!.hp = 0; expect(trapHit(r, 0)).toBe(0); expect(r.members[0]!.hp).toBe(0);   // 倒れている人は、罠で戻らない
     });
 });
 
