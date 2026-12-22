@@ -949,7 +949,7 @@ describe("キャラごとのカード", () =>
     const r = newRun(3, 3);
     expect(r.members[0]!.char).toBe("kiri"); expect(r.members[1]!.char).toBe("noa"); expect(r.members[2]!.char).toBe("vio");
     let mine = 0, total = 0;
-    for (let s = 1; s <= 80; s++) { const q = newRun(s, 3); for (const c of rewardChoices(q, 3, 2)) { total++; if (c.id && ["k5", "k6", "k39", "k40", "k41", "k42", "k43", "k44"].includes(c.id)) mine++; } }
+    for (let s = 1; s <= 80; s++) { const q = newRun(s, 4); for (const c of rewardChoices(q, 3, 3)) { total++; if (c.id && ["k5", "k6", "k39", "k40", "k41", "k42", "k43", "k44"].includes(c.id)) mine++; } }
     expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割
     const q = newRun(5, 3); expect(q.floor.players.flatMap(p => rewardChoices(q, 1, p)).length).toBe(3);
     expect(parseSave(serialize(r)).ok).toBe(true);
