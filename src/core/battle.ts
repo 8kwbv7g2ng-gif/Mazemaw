@@ -21,6 +21,8 @@ export interface Battle
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: { dmg: number; turns: number }[];   // 敵の出血（番の終わりごとにダメージ。重なる）
+    counter?: Record<number, number>;   // この番、敵に攻撃されたら敵に返すダメージ（人ごと）
+    parry?: number[];                   // この番、敵の攻撃を受け流す人
     taunt?: number;                     // 「かばう」を出した人。この番、敵の攻撃（1人狙い）を引き受ける
     bonus?: Record<number, { a: number; g: number }>;   // 武器・防具の＋（攻撃のダメージに a、守りに g。無ければ 0）
 }
@@ -94,7 +96,7 @@ export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng
 export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>, hps: Record<number, number> = {}): void
 {
     b.turn++;
-    delete b.taunt;
+    delete b.taunt; delete b.counter; delete b.parry;
     for (const p of b.ps)
     {
         if (!b.st[p]) joinBattle(b, p, decks[p] ?? [], rng, hps[p] ?? P.hp);
@@ -152,6 +154,8 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     if (def.draw && rng) drawN(s, def.draw, rng);
     if (def.energy) s.energy += def.energy;
     if (def.taunt) b.taunt = p;
+    if (def.counter) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + def.counter; }
+    if (def.parry) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
     return true;
 }
 
@@ -200,7 +204,8 @@ export function endRound(b: Battle): RoundResult
     const fallen: number[] = [];
     for (const p of victims)
     {
-        const d = Math.max(0, dmg - (b.st[p] as PlayerBattle).block);
+        const d = b.parry?.includes(p) ? 0 : Math.max(0, dmg - (b.st[p] as PlayerBattle).block);          // 受け流しは、ダメージ0
+        if (dmg > 0 && b.counter?.[p]) b.enemy.hp -= b.counter[p] as number;                             // 反撃
         damage[p] = d;
         b.hp[p] = Math.max(0, (b.hp[p] as number) - d);
         if (b.hp[p] === 0) { b.down.push(p); fallen.push(p); }

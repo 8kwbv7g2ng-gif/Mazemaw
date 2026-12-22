@@ -886,9 +886,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは25種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは30種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(25); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(25);
+        expect(CARD_DEFS.length).toBe(30); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(30);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -980,5 +980,27 @@ describe("攻めのカード（出血・手札で強くなる・守りなし）"
         let guard = 0, k = 0, total = 0;
         for (let s = 1; s <= 80; s++) { const q = newRun(s, 1); for (const c of rewardChoices(q, 3, 0)) { total++; if (c.a === 0 && c.g > 0 && !c.id) guard++; if (c.id && ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25"].includes(c.id)) k++; } }
         expect(guard).toBe(0); expect(k / total).toBeGreaterThan(0.4);
+    });
+});
+
+describe("守りのカード（反撃・受け流し・全体防御）", () =>
+{
+    it("反撃の盾：守りで防いでも、敵に6ダメージ。受け流し：この番の攻撃のダメージは0。次の番には残らない", () =>
+    {
+        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[10, "self"]];
+        b.st[0]!.hand = [{ a: 0, g: 8, n: 0, id: "k26" }, { a: 0, g: 3, n: 0, id: "k28" }]; b.st[0]!.energy = 3;
+        act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
+        const hp0 = r.members[0]!.hp; const bh = b.hp[0]!;
+        act(r, 0, { t: "end" });
+        expect(b.enemy.hp).toBe(94); expect(b.hp[0]).toBe(bh);                           // 反撃6・ダメージ0
+        expect(b.counter).toBeUndefined(); expect(b.parry).toBeUndefined();               // 次の番に持ち越さない
+        void hp0;
+    });
+    it("反撃で敵が倒れたら、勝ち", () =>
+    {
+        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = 4; b.enemy.pat = [[10, "self"]];
+        b.st[0]!.hand = [{ a: 0, g: 6, n: 0, id: "k27" }]; b.st[0]!.energy = 3;
+        act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "end" });
+        expect(battleOf(r, 0) ?? null).toBeNull(); expect(r.ev[0]!.type).toBe("reward");
     });
 });

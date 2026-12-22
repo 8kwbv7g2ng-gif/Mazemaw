@@ -5,7 +5,7 @@ import floors from "../../data/floors.json";
 export interface Card { a: number; g: number; n: number; id?: string }
 
 /** 効果つきカードの定義（data/cards.json の cards）。a・g は基本の数値。効果は、出したときに battle.ts が行う */
-export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number }
+export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean }
 export const CARD_DEFS: readonly CardDef[] = (cardsData as unknown as { cards: CardDef[] }).cards;
 export const cardDef = (id: string | undefined): CardDef | undefined => (id === undefined ? undefined : CARD_DEFS.find(c => c.id === id));
 /** 2枚が合成できるか：効果つきカードは、同じカードどうしだけ。ふつうのカードどうしは自由 */
