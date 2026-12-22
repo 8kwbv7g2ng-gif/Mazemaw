@@ -888,9 +888,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは95種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは100種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(95); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(95);
+        expect(CARD_DEFS.length).toBe(100); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(100);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -1275,5 +1275,29 @@ describe("合成で能力が変わるカード", () =>
         let t = fresh(); hand(t.b, { id: "k95", a: 0, n: 1 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.charge).toBe(8);
         t = fresh(); hand(t.b, { id: "k95", a: 0, n: 2 }); t.b.st[0]!.energy = 3; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.st[0]!.energy).toBe(3 - 2 + 2); expect(t.b.st[0]!.charge).toBe(14);
         expect(effDef({ a: 0, g: 0, n: 2, id: "k95" })!.text).toContain("合成");
+    });
+});
+
+describe("Slayer のレシピ8つ", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const RECIPES: [string, string, string][] = [["k62", "k66", "k84"], ["k58", "k61", "k85"], ["k67", "k80", "k86"], ["k55", "k53", "k96"], ["k60", "k59", "k97"], ["k24", "k15", "k98"], ["k16", "k64", "k99"], ["k65", "k69", "k100"]];
+    it("8つとも、どちらの順番でも、合成すると新しいカードになる。新しいカードは出せる", () =>
+    {
+        for (const [x, y, z] of RECIPES) for (const [m, s] of [[x, y], [y, x]] as const)
+        {
+            const t = fresh(); t.b.st[0]!.energy = 6; t.b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: m }, { a: 0, g: 0, n: 0, id: s }];
+            act(t.r, 0, { t: "merge", a: 0, b: 1 }); expect(t.b.st[0]!.hand.at(-1)!.id).toBe(z);
+        }
+        expect(RECIPES.length).toBe(8);
+    });
+    it("万刃乱舞：1×20。吸血鬼の牙・贖罪の刃・修羅の太刀・捨て身の極致", () =>
+    {
+        const play = (id: string, a: number, setup?: (b: ReturnType<typeof fresh>["b"]) => void) => { const t = fresh(); setup?.(t.b); t.b.st[0]!.energy = 6; t.b.st[0]!.hand = [{ a, g: 0, n: 0, id }]; act(t.r, 0, { t: "card", i: 0 }); return t; };
+        expect(play("k96", 1).b.enemy.hp).toBe(280);
+        const m = play("k97", 6, b => { b.bleed = [{ dmg: 1, turns: 1 }, { dmg: 1, turns: 1 }]; }); expect(m.b.enemy.hp).toBe(300 - (6 + 8)); expect(m.b.bleed!.length).toBe(3);
+        const g = play("k98", 30); expect(g.b.enemy.hp).toBe(270); expect(g.b.hp[0]).toBe(34); expect(g.b.bleed!.length).toBe(1);
+        const s = play("k99", 25); expect(s.b.enemy.hp).toBe(275); expect(s.b.hp[0]).toBe(30);
+        const e = play("k100", 30, b => { b.hp[0] = 10; }); expect(e.b.enemy.hp).toBe(300 - 90);
     });
 });
