@@ -174,12 +174,20 @@ describe("actions（仲間といっしょ）", () =>
 
 describe("actions（通信に出す形）", () =>
 {
+    it("休憩所は、はじめから、全員の地図に見える（まだ見ていなくても）", () =>
+    {
+        const r = newRun(5, 2);
+        const real = r.floor.map.tiles.flat().filter(t => t.type === "rest").length, seen = viewFor(r, 1).floor.map.tiles.flat().filter(t => t.type === "rest").length;
+        expect(real).toBeGreaterThan(0); expect(seen).toBe(real);
+        const [x, y] = r.floor.map.tiles.flatMap((row, yy) => row.map((t, xx) => [t, xx, yy] as const)).find(([t]) => t.type === "rest")!.slice(1) as [number, number];
+        expect(shown(r.floor, x, y)).toBe(true);
+    });
     it("配る状態から、乱数の状態・見ていないマスの種類・ボスの場所を取り除く。元は変えない", () =>
     {
         const r = newRun(5, 3); const before = serialize(r);
         const v = viewFor(r, 1);
         expect(v.seed).toBe(0); expect(v.rngState).toBe(0); expect(v.floor.map.boss).toEqual([-1, -1]);
-        for (const row of v.floor.map.tiles) for (const t of row) if (!t.seen) expect(["empty", "wall"]).toContain(t.type);
+        for (const row of v.floor.map.tiles) for (const t of row) if (!t.seen) expect(["empty", "wall", "rest"]).toContain(t.type);
         expect(serialize(r)).toBe(before);
         expect(canMove(v.floor, 0, 0, 0) || true).toBe(true);
     });

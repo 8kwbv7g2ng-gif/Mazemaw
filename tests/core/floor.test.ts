@@ -177,7 +177,7 @@ describe("floor（保存・通信）", () =>
         const v = publicView(fs);
         expect(v.map.boss).toEqual([-1, -1]);
         for (let y = 0; y < v.map.h; y++) for (let x = 0; x < v.map.w; x++)
-            if (!v.map.tiles[y]![x]!.seen) expect(v.map.tiles[y]![x]!.type).toBe(fs.map.tiles[y]![x]!.type === "wall" ? "wall" : "empty");
+            if (!v.map.tiles[y]![x]!.seen) expect(v.map.tiles[y]![x]!.type).toBe(fs.map.tiles[y]![x]!.type === "wall" || fs.map.tiles[y]![x]!.type === "rest" ? fs.map.tiles[y]![x]!.type : "empty");   // 壁と休憩所は、そのまま
         // 元は変わらない
         expect(fs.map.boss[0]).toBeGreaterThanOrEqual(0);
     });
@@ -191,7 +191,9 @@ describe("floor（見える範囲）", () =>
         const fs = fresh(); const [sx, sy] = fs.map.start;
         let n = 0;
         for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (shown(fs, x, y)) n++;
-        expect(n).toBe(1 + moves(fs, 0).length);
+        const rests = fs.map.tiles.flat().filter(t => t.type === "rest" && !t.seen).length;     // 休憩所は、はじめから見える
+        const restNear = moves(fs, 0).filter(([a, b]) => fs.map.tiles[b]![a]!.type === "rest").length;
+        expect(n).toBe(1 + moves(fs, 0).length + rests - restNear);
         expect(shown(fs, sx, sy)).toBe(true);
         const far = [fs.map.boss[0], fs.map.boss[1]] as [number, number];
         expect(shown(fs, far[0], far[1])).toBe(false);
