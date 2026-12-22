@@ -1,4 +1,5 @@
 import floors from "../../data/floors.json";
+import { enemiesFor } from "./enemies";
 import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
@@ -82,7 +83,9 @@ export function battleOf(run: Run, p: number): Battle | null
 /** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る */
 export function startSoloBattle(run: Run, p: number): Battle
 {
-    const b = newSoloBattle(run.floorIndex, p);
+    const list = enemiesFor(run.floorIndex);
+    const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
+    const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
     const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）
     if (pct !== 100)
     {

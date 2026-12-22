@@ -1,4 +1,5 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleItem } from "./battle";
+import { cardDef } from "./cards";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
@@ -189,8 +190,11 @@ function doCard(run: Run, p: number, i: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     if (s.energy < 1) return no("エネルギーが足りない。ターン終了を押そう。");
     const c = s.hand[i];
-    if (!c || !playCard(b, p, i)) return no("そのカードは出せない");
-    const note: Note = { msg: c.a ? c.a + " ダメージ！" : "守り ＋" + c.g, fx: { text: c.a ? "－" + c.a : "守り ＋" + c.g, side: c.a ? "enemy" : "me" } };
+    const hp0 = b.enemy.hp, g0 = s.block;
+    if (!c || !withRng(run, rng => playCard(b, p, i, rng))) return no("そのカードは出せない");
+    const dealt = hp0 - b.enemy.hp, def = cardDef(c.id);
+    const text = dealt > 0 ? "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
+    const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : def?.text ?? ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
     if (defeated(b)) { const coin = win(run, b); if (coin) note.log = "戦いに勝った！ " + coin + " " + currencyName + "を手に入れた。"; }
     return yes(note);
 }

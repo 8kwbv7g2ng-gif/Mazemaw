@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -876,3 +876,66 @@ describe("地図のメモ・イベントは全員同じ", () =>
 });
 
 function parseSaveRoundTrip(r: Run): boolean { const b = parseSave(serialize(r)); return b.ok && JSON.stringify(b.run.floor.memos) === JSON.stringify(r.floor.memos); }
+
+describe("効果つきカードと、1階の敵5種（J1）", () =>
+{
+    function duel(n = 2): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> }
+    {
+        const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100;
+        if (n > 1) joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40);
+        return { r, b };
+    }
+    const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
+    it("カードは20種、敵は5種。全部、数値と文章がある", () =>
+    {
+        expect(CARD_DEFS.length).toBe(20); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(20);
+        for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
+        expect(enemiesFor(0).length).toBe(5);
+        for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
+    });
+    it("連斬は2回当たる／運まかせは、当たりとはずれがある／捨て身は体力が減る（0にはならない）", () =>
+    {
+        const { r, b } = duel(1);
+        put(b, 0, "k1", 4, 0); act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(92);
+        const seen = new Set<number>();
+        for (let s = 1; s <= 30; s++) { const q = newRun(s, 1); const bb = startSoloBattle(q, 0); bb.enemy.hp = 100; put(bb, 0, "k13", 14, 0); act(q, 0, { t: "card", i: 0 }); seen.add(bb.enemy.hp); }
+        expect([...seen].sort((x, y) => x - y)).toEqual([86, 100]);
+        const { r: r2, b: b2 } = duel(1); b2.hp[0] = 3; put(b2, 0, "k15", 14, 0); act(r2, 0, { t: "card", i: 0 }); expect(b2.hp[0]).toBe(1);
+    });
+    it("皆の盾は全員に守り／手当ては体力のいちばん低い仲間を回復／かばうは1人狙いを引き受ける", () =>
+    {
+        const { r, b } = duel();
+        put(b, 0, "k3", 0, 4); act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.block).toBe(4); expect(b.st[1]!.block).toBe(4);
+        b.hp[1] = 10; put(b, 0, "k5", 0, 0); act(r, 0, { t: "card", i: 0 }); expect(b.hp[1]).toBe(17);
+        put(b, 0, "k11", 0, 8); act(r, 0, { t: "card", i: 0 }); expect(b.taunt).toBe(0);
+        b.enemy.pat = [[10, "one"]]; b.turn = 2;                                        // ふつうは、2番目の人（index 1）が狙われる番
+        expect(intent(b).victims).toEqual([0]);
+    });
+    it("先読みは2枚引き、気合いはエネルギーが戻る。効果つきは、同じカードどうしだけ合成できる", () =>
+    {
+        const { r, b } = duel(1);
+        b.st[0]!.draw = [{ a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }]; put(b, 0, "k7", 3, 0);
+        act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.hand.length).toBe(2);
+        put(b, 0, "k9", 2, 0); act(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.energy).toBe(3);   // 3 - 1 + 1
+        b.st[0]!.hand = [{ a: 4, g: 0, n: 0, id: "k1" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }]; b.st[0]!.energy = 3;
+        expect(applyAction(r, 0, { t: "merge", a: 0, b: 2 }).ok).toBe(false);          // 効果つき×ふつう
+        act(r, 0, { t: "merge", a: 0, b: 1 });
+        expect(b.st[0]!.hand.at(-1)).toEqual({ a: 10, g: 0, n: 1, id: "k1" });
+    });
+    it("敵5種は、1階で出会うたびにランダムに出る。保存して読んでも同じ", () =>
+    {
+        const names = new Set<string>();
+        for (let s = 1; s <= 40; s++) { const r = newRun(s, 1); names.add(startSoloBattle(r, 0).enemy.name); }
+        expect(names.size).toBe(5);
+        const r = newRun(5, 1); startSoloBattle(r, 0);
+        const back = parseSave(serialize(r)); expect(back.ok && back.run.solo[0]!.enemy.name).toBe(r.solo[0]!.enemy.name);
+    });
+    it("全カードが、実際に出せる（止まらない）", () =>
+    {
+        for (const d of CARD_DEFS)
+        {
+            const { r, b } = duel(); b.hp[0] = 20; put(b, 0, d.id, d.a, d.g);
+            expect(applyAction(r, 0, { t: "card", i: 0 }).ok, d.id).toBe(true);
+        }
+    });
+});

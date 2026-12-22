@@ -14,3 +14,4 @@ export * from "./pressure";
 export * from "./gear";
 export * from "./relic";
 export * from "./events";
+export * from "./enemies";

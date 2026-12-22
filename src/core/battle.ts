@@ -1,5 +1,5 @@
 import floors from "../../data/floors.json";
-import { Card, mergeCard } from "./cards";
+import { Card, canMerge, cardDef, mergeCard } from "./cards";
 import { Rng } from "./rng";
 
 export type Target = "self" | "one" | "all";
@@ -20,6 +20,7 @@ export interface Battle
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
+    taunt?: number;                     // 「かばう」を出した人。この番、敵の攻撃（1人狙い）を引き受ける
     bonus?: Record<number, { a: number; g: number }>;   // 武器・防具の＋（攻撃のダメージに a、守りに g。無ければ 0）
 }
 
@@ -57,9 +58,9 @@ export function newBossBattle(floorIndex: number, partySize: number, ps: number[
     return newBattle("boss", floorEnemy(floorIndex, "boss"), ps, bossHpPercent(partySize));
 }
 
-export function newSoloBattle(floorIndex: number, p: number): Battle
+export function newSoloBattle(floorIndex: number, p: number, spec: EnemySpec = floorEnemy(floorIndex, "solo")): Battle
 {
-    return newBattle("solo", floorEnemy(floorIndex, "solo"), [p]);
+    return newBattle("solo", spec, [p]);
 }
 
 const isUp = (b: Battle, p: number): boolean => b.hp[p] !== undefined && b.hp[p] > 0 && !b.down.includes(p);
@@ -92,6 +93,7 @@ export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng
 export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>, hps: Record<number, number> = {}): void
 {
     b.turn++;
+    delete b.taunt;
     for (const p of b.ps)
     {
         if (!b.st[p]) joinBattle(b, p, decks[p] ?? [], rng, hps[p] ?? P.hp);
@@ -108,7 +110,8 @@ export function intent(b: Battle): { dmg: number; target: Target; victims: numbe
     const [dmg, target] = b.enemy.pat[(b.turn - 1) % b.enemy.pat.length] as [number, Target];
     const up = alive(b);
     if (up.length === 0) return { dmg, target, victims: [] };
-    const victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1) % up.length] as number];
+    let victims = target === "all" ? [...up] : target === "self" ? [up[0] as number] : [up[(b.turn - 1) % up.length] as number];
+    if (target !== "all" && dmg > 0 && b.taunt !== undefined && up.includes(b.taunt)) victims = [b.taunt];     // かばう：1人を狙う攻撃は、かばった人が受ける
     return { dmg, target, victims };
 }
 
@@ -118,8 +121,11 @@ function usable(b: Battle, p: number): PlayerBattle | null
     return s && !s.done && isUp(b, p) && !defeated(b) ? s : null;
 }
 
-/** カードを出す。出せたら true */
-export function playCard(b: Battle, p: number, idx: number): boolean
+/**
+ * カードを出す。出せたら true。効果つきのカード（id あり）は、cards.json の定義の効果も行う。
+ * 乱数が要る効果（引く・運まかせ）は rng を渡したときだけ働く（渡さなければ、引かない・運まかせは当たる）
+ */
+export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
 {
     const s = usable(b, p);
     if (!s || s.energy < 1) return false;
@@ -127,7 +133,22 @@ export function playCard(b: Battle, p: number, idx: number): boolean
     if (!c) return false;
     s.hand.splice(idx, 1);
     const bo = b.bonus?.[p];
-    s.energy -= 1; b.enemy.hp -= c.a > 0 ? c.a + (bo?.a ?? 0) : 0; s.block += c.g > 0 ? c.g + (bo?.g ?? 0) : 0; s.disc.push(c);
+    s.energy -= 1; s.disc.push(c);
+    const def = cardDef(c.id);
+    const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
+    if (!def) { b.enemy.hp -= dmg; s.block += grd; return true; }
+    const hit = def.gamble ? (rng ? rng.int(100) < def.gamble.pct : true) : true;
+    if (hit) b.enemy.hp -= dmg * (def.hits ?? 1);
+    if (def.guardAll) { for (const q of alive(b)) (b.st[q] as PlayerBattle).block += grd; } else s.block += grd;
+    if (def.hurt) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - def.hurt);
+    if (def.heal)
+    {
+        const low = alive(b).reduce((m, q) => ((b.hp[q] ?? 0) < (b.hp[m] ?? 0) ? q : m), p);
+        b.hp[low] = Math.min(P.hp, (b.hp[low] ?? 0) + def.heal);
+    }
+    if (def.draw && rng) drawN(s, def.draw, rng);
+    if (def.energy) s.energy += def.energy;
+    if (def.taunt) b.taunt = p;
     return true;
 }
 
@@ -137,7 +158,7 @@ export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
     const s = usable(b, p);
     if (!s || i === j || s.energy < P.mergeCost) return false;
     const x = s.hand[i], y = s.hand[j];
-    if (!x || !y) return false;
+    if (!x || !y || !canMerge(x, y)) return false;
     s.hand = s.hand.filter((_, k) => k !== i && k !== j);
     s.hand.push(mergeCard(x, y));
     s.energy -= P.mergeCost;

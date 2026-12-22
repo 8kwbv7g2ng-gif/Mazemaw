@@ -1,0 +1,5 @@
+import data from "../../data/enemies.json";
+import type { EnemySpec } from "./battle";
+
+/** 階ごとの、ふつうの敵の種類（data/enemies.json）。無い階は空（その階は floors.json の solo を使う） */
+export const enemiesFor = (floorIndex: number): EnemySpec[] => ((data.floors[floorIndex] ?? []) as unknown as EnemySpec[]);
