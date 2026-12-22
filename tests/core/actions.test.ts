@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS } from "../../src/core/characters.js";
+import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
 import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
@@ -889,9 +889,9 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは184種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは234種、敵は5種。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(184); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(184);
+        expect(CARD_DEFS.length).toBe(234); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(234);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         expect(enemiesFor(0).length).toBe(5);
         for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
@@ -950,7 +950,7 @@ describe("キャラごとのカード", () =>
     const r = newRun(3, 3);
     expect(r.members[0]!.char).toBe("kiri"); expect(r.members[1]!.char).toBe("noa"); expect(r.members[2]!.char).toBe("vio");
     let mine = 0, total = 0;
-    for (let s = 1; s <= 80; s++) { const q = newRun(s, 4); for (const c of rewardChoices(q, 3, 3)) { total++; if (c.id && ["k5", "k6", "k39", "k40", "k41", "k42", "k43", "k44"].includes(c.id)) mine++; } }
+    for (let s = 1; s <= 80; s++) { const q = newRun(s, 4); for (const c of rewardChoices(q, 3, 3)) { total++; if (c.id && roleCardIds("heal").includes(c.id)) mine++; } }
     expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割
     const q = newRun(5, 3); expect(q.floor.players.flatMap(p => rewardChoices(q, 1, p)).length).toBe(3);
     expect(parseSave(serialize(r)).ok).toBe(true);
@@ -1373,6 +1373,43 @@ describe("Tactician の補助カード", () =>
     {
         const rs = ["士気高揚|堅陣の号令", "勝負どころ|作戦指示", "蓄える手|満ちる刻", "天啓|満月の祈り", "毒針|腐食の薬", "痺れ薬|混合薬", "援護射撃|追い風", "合わせ技|剣の舞"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(16);
+        expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(24);
+    });
+});
+
+describe("Cleric の回復・蘇生・召喚獣・反転回復", () =>
+{
+    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.hp[0] = 20; return b; };
+    const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
+    const give = (b: ReturnType<typeof fresh>, ...names: string[]) => { b.st[0]!.hand = names.map(n => ({ a: cardDef(id(n))!.a, g: cardDef(id(n))!.g, n: 0, id: id(n) })); };
+    it("回復・反転回復（敵へのダメージ）・呪い返し・呪いの本", () =>
+    {
+        const b = fresh(); give(b, "癒しの祈り"); playCard(b, 0, 0); expect(b.hp[0]).toBe(28);
+        const c = fresh(); give(c, "呪いの注射"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(288); expect(c.hp[0]).toBe(20);
+        const d = fresh(); give(d, "呪い返し", "癒しの祈り"); playCard(d, 0, 0); playCard(d, 0, 0); expect(d.enemy.hp).toBe(297);
+        const e = fresh(); give(e, "呪いの本", "反転の癒し"); playCard(e, 0, 0); playCard(e, 0, 0); expect(e.enemy.hp).toBe(288);
+        const f = fresh(); give(f, "反転の盾", "癒しの祈り"); playCard(f, 0, 0); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(9);
+    });
+    it("蘇生・倒れた仲間の数で強くなる", () =>
+    {
+        const b = fresh(); b.down = [1]; b.hp[1] = 0; give(b, "墓掘りの一撃"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(286);
+        const c = fresh(); c.down = [1]; c.hp[1] = 0; give(c, "命の灯火"); playCard(c, 0, 0); expect(c.down.length).toBe(0); expect(c.hp[1]).toBe(4);
+        const d = fresh(); d.down = [1]; d.hp[1] = 0; give(d, "弔い火"); playCard(d, 0, 0); expect(d.st[0]!.block).toBe(16);
+    });
+    it("召喚獣：番の終わりに攻撃・守り・回復。残り番数がなくなると消える。最大3体", () =>
+    {
+        const b = fresh(); give(b, "子狼を呼ぶ", "獣の咆哮"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.enemy.hp).toBe(300 - 10); endRound(b); expect(b.enemy.hp).toBe(300 - 13); expect(b.summons![0]!.turns).toBe(2);
+        const c = fresh(); give(c, "癒しの鳥を呼ぶ".replace("を呼ぶ", ""), "守りの亀"); playCard(c, 0, 0); endRound(c); expect(c.hp[0]).toBe(23 - 1);
+        const d = fresh(); for (const n of ["子狼を呼ぶ", "子狼を呼ぶ", "子狼を呼ぶ", "大鷲を呼ぶ"]) { give(d, n); d.st[0]!.energy = 9; playCard(d, 0, 0); } expect(d.summons!.length).toBe(3);
+        const e = fresh(); give(e, "子狼を呼ぶ", "呼び寄せ", "獣笛"); playCard(e, 0, 0); playCard(e, 0, 0); playCard(e, 0, 0); expect(e.summons![0]!.turns).toBe(5); expect(e.summons![0]!.a).toBe(5);
+    });
+    it("最後の灯：倒れるはずが体力1で立ち上がる（1度だけ）", () =>
+    {
+        const b = fresh(); b.enemy.pat = [[99, "one"]]; give(b, "最後の灯"); playCard(b, 0, 0); endRound(b); expect(b.hp[0]).toBe(1); expect(b.down.length).toBe(0); endRound(b); expect(b.down.length).toBe(1);
+    });
+    it("8つのレシピと、Cleric の専用カード50枚", () =>
+    {
+        const rs = ["癒しの祈り|大いなる癒し", "みんなの癒し|聖なる雨", "還る魂|全員を起こす", "墓掘りの一撃|弔いの刃", "大鷲を呼ぶ|森の主", "守りの亀|癒しの鳥", "反転の癒し|呪いの注射", "呪い返し|呪いの本"];
+        for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
     });
 });
