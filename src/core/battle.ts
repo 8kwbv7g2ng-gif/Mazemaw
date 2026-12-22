@@ -20,6 +20,7 @@ export interface Battle
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
+    bleed?: { dmg: number; turns: number }[];   // 敵の出血（番の終わりごとにダメージ。重なる）
     taunt?: number;                     // 「かばう」を出した人。この番、敵の攻撃（1人狙い）を引き受ける
     bonus?: Record<number, { a: number; g: number }>;   // 武器・防具の＋（攻撃のダメージに a、守りに g。無ければ 0）
 }
@@ -135,11 +136,13 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng): boolean
     const bo = b.bonus?.[p];
     s.energy -= 1; s.disc.push(c);
     const def = cardDef(c.id);
-    const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
+    const others = s.hand.filter(h => h.a > 0).length;                       // 手札に残っている、ほかの攻撃カード
+    const dmg = c.a > 0 ? c.a + (bo?.a ?? 0) + (cardDef(c.id)?.scaleHand ?? 0) * others : 0, grd = c.g > 0 ? c.g + (bo?.g ?? 0) : 0;
     if (!def) { b.enemy.hp -= dmg; s.block += grd; return true; }
     const hit = def.gamble ? (rng ? rng.int(100) < def.gamble.pct : true) : true;
     if (hit) b.enemy.hp -= dmg * (def.hits ?? 1);
     if (def.guardAll) { for (const q of alive(b)) (b.st[q] as PlayerBattle).block += grd; } else s.block += grd;
+    if (def.bleed && hit) (b.bleed = b.bleed ?? []).push({ ...def.bleed });
     if (def.hurt) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - def.hurt);
     if (def.heal)
     {
@@ -172,7 +175,7 @@ export const defeated = (b: Battle): boolean => b.enemy.hp <= 0;
 /** 全員が倒れた（負け） */
 export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).length === 0;
 
-export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean }
+export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean; bled?: number }
 
 /**
  * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
@@ -180,6 +183,18 @@ export interface RoundResult { damage: Record<number, number>; fallen: number[];
  */
 export function endRound(b: Battle): RoundResult
 {
+    // 敵の出血：番の終わりに、敵が行動する前にダメージ。それで倒れたら、敵は行動しない
+    const bled = (b.bleed ?? []).reduce((n, x) => n + x.dmg, 0);
+    if (bled > 0)
+    {
+        b.enemy.hp -= bled;
+        b.bleed = (b.bleed ?? []).map(x => ({ dmg: x.dmg, turns: x.turns - 1 })).filter(x => x.turns > 0);
+        if (defeated(b))
+        {
+            for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
+            return { damage: {}, fallen: [], lost: false, bled };
+        }
+    }
     const { dmg, victims } = intent(b);
     const damage: Record<number, number> = {};
     const fallen: number[] = [];
@@ -191,7 +206,7 @@ export function endRound(b: Battle): RoundResult
         if (b.hp[p] === 0) { b.down.push(p); fallen.push(p); }
     }
     for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; }
-    return { damage, fallen, lost: partyDown(b) };
+    return { damage, fallen, lost: partyDown(b), ...(bled > 0 ? { bled } : {}) };
 }
 
 /**

@@ -221,6 +221,12 @@ function doEnd(run: Run, p: number): ActResult
     endTurn(b, p);
     if (!allDone(b)) return yes({ msg: MIN_PLAYERS_NOTE });
     const r = endRound(b);
+    if (defeated(b))                                                 // 出血で、敵が倒れた
+    {
+        const coin = win(run, b);
+        const t = "出血で、敵が倒れた！" + (coin ? " " + coin + " " + currencyName + "を手に入れた。" : "");
+        return yes({ msg: t, log: t });
+    }
     const d = r.damage[p] ?? 0;
     const note: Note = { msg: d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
     if (r.lost)

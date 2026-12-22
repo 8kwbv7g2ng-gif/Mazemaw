@@ -27,7 +27,8 @@ export function cardsForChar(charId: string | undefined, n: number, scale: numbe
     const def = charDef(charId);
     const mine = def ? roleCardIds(def.role) : [];
     const ex = rng.shuffle(CARD_DEFS.filter(d => mine.includes(d.id)).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card)));
-    const common = rng.shuffle((chestData.chestPool as number[][]).map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 } as Card)));
+    const noGuard = def !== undefined && !!(data.roles as Record<string, { noGuard?: boolean }>)[def.role]?.noGuard;   // 攻めは、守りだけのカードが出ない
+    const common = rng.shuffle((chestData.chestPool as number[][]).filter(([, g]) => !noGuard || g === 0).map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 } as Card)));
     const out: Card[] = [];
     for (let k = 0; k < n; k++)
     {
