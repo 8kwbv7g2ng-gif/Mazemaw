@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    reach, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -196,7 +196,7 @@ function mapHtml(): string
     if (app.pickTile !== null)
     {
         const d = gearDef("item", (app.run as Run).members[ME]?.items[app.pickTile] ?? null), here = fs.pos[ME] as [number, number];
-        for (const [k, v] of reach(fs, here, d?.range ?? 3)) { const [kx, ky] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && shown(fs, kx, ky)) pickReach.add(k); }
+        if (d?.use) for (const k of itemTargets(fs, here, d.use, d.range ?? 0)) pickReach.add(k);
     }
     // 通路のある範囲（壁だけの端は除く）を、地図の場所いっぱいに収める
     let x0 = fs.map.w, x1 = -1, y0 = fs.map.h, y1 = -1;
@@ -253,7 +253,7 @@ function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: numbe
     const d = gearDef(kind, id);
     const cls = kind === "weapon" ? "t-atk" : kind === "armor" ? "t-def" : "t-mix";
     const mark = kind === "weapon" ? "武器" : kind === "armor" ? "防具" : "道具";
-    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : "（使い方は、あとで）";
+    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.group === "solo" ? "ひとり用<br>" + (d.use === "move" ? d.range + "マス移動" : d.use === "jump" ? "2マス跳ぶ" : "ワープ") : d?.group === "multi" ? "みんな用<br>仲間に効く" : "戦闘用<br>（あとで）");
     return '<div class="card ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm" style="margin-left:4px">' + mark + '</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:14px">' + eff + "</span></div>";
 }
 
@@ -617,7 +617,7 @@ function onClick(ev: Event): void
     {
         const run = app.run as Run, d = gearDef("item", run.members[ME]?.items[i] ?? null);
         if (!d?.use) return;
-        if (d.use === "move") { app.pickTile = i; app.inv = false; app.msg = "行き先のマスを押そう（" + (d.range ?? 3) + "マス以内の、見えているマス）"; render(); }
+        if (d.use === "move" || d.use === "jump" || d.use === "warpSeen") { app.pickTile = i; app.inv = false; app.msg = "行き先のマスを押そう（光っているマス）"; render(); }
         else if (d.use === "gatherOne" || d.use === "swap") { app.useSel = i; render(); }
         else { app.inv = false; dispatch({ t: "use", i }); }
     }

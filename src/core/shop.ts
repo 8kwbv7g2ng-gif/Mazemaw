@@ -33,7 +33,7 @@ export function makeStock(run: Run): Good[]
         const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
         const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
         for (const kind of ["weapon", "armor", "item"] as GearKind[])
-            rng.shuffle([...gearList(kind)]).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
+            rng.shuffle(gearList(kind).filter(d => run.players > 1 || d.group !== "multi")).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
         return goods;
     });
 }

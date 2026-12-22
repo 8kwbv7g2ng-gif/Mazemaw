@@ -4,7 +4,7 @@ import { gearDef } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { finishBoss, finishEvent, move, nextRound, publicView, reach, retreat, shown, spectators, startPos } from "./floor";
+import { finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -233,11 +233,7 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
     const free = (q: number): boolean => q !== p && !!run.members[q] && fs.players.includes(q) && !run.ev[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q));
     const here = fs.pos[p] as [number, number];
     let msg: string;
-    if (d.use === "warp")
-    {
-        fs.pos[p] = startPos(fs); msg = "スタートのマスへ戻った。";
-    }
-    else if (d.use === "gatherAll")
+    if (d.use === "gatherAll")
     {
         const who = fs.players.filter(free);
         if (who.length === 0) return no("呼べる仲間がいない");
@@ -252,17 +248,20 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
         fs.pos[a.to] = [...here] as [number, number];
         msg = d.use === "swap" ? "仲間とマスを入れ替えた。" : "仲間を、このマスに呼んだ。";
     }
-    else   // move：range マス以内の、見えているマスへ。途中のマスでは何も起きず、着いたマスは、ふつうに入ったのと同じ
+    else   // 行き先を選ぶ（移動・跳躍・来たことのあるマスへ）。途中のマスでは何も起きず、着いたマスは、ふつうに入ったのと同じ
     {
         if (!Number.isInteger(a.x) || !Number.isInteger(a.y)) return no("行き先を選ぼう");
-        const x = a.x as number, y = a.y as number, r = reach(fs, here, d.range ?? 3).get(x + "," + y);
-        if (!r || r.d === 0 || !r.prev) return no("そこへは行けない");
-        if (!shown(fs, x, y)) return no("まだ見えていないマスには行けない");
-        const prev = r.prev;
+        const x = a.x as number, y = a.y as number;
+        if (!itemTargets(fs, here, d.use, d.range ?? 0).has(x + "," + y)) return no("そこへは行けない（見えている、届くマスを選ぼう）");
+        // 行き先のとなりの道まで一気に進み、最後の一歩は、ふつうに入る
+        const via = d.use === "move" ? [reach(fs, here, d.range ?? 3).get(x + "," + y)?.prev ?? here] : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([u, v]) => [x + u, y + v] as [number, number]).filter(([u, v]) => { const t = fs.map.tiles[v]?.[u]; return !!t && t.type !== "wall"; });
+        const stage = via[0];
+        if (!stage) return no("そこへは行けない");
         m.items.splice(a.i, 1);
-        fs.pos[p] = [...prev] as [number, number];                      // 手前のマスまで一気に進み、最後の一歩は、ふつうに入る
+        fs.pos[p] = [...stage] as [number, number];
         const res = doMove(run, p, x, y);
-        return res.ok ? yes({ msg: d.name + "を使った。" + res.note.msg, log: d.name + "を使った。" + (res.note.log ?? "") }) : (fs.pos[p] = here, m.items.splice(a.i, 0, id as string), res);
+        if (!res.ok) { fs.pos[p] = here; m.items.splice(a.i, 0, id as string); return res; }
+        return yes({ msg: d.name + "を使った。" + res.note.msg, log: d.name + "を使った。" + (res.note.log ?? "") });
     }
     m.items.splice(a.i, 1);
     return yes({ msg, log: d.name + "を使った。" + msg });

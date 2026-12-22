@@ -55,20 +55,40 @@
       "price": 16,
       "use": "move",
       "range": 3,
-      "text": "3マス以内の見えているマスへ、一気に移動する"
+      "group": "solo",
+      "text": "3マス以内の、見えているマスへ一気に移動する"
     },
     {
-      "id": "m2",
-      "name": "帰還の石",
-      "price": 12,
-      "use": "warp",
-      "text": "スタートのマスへ戻る"
+      "id": "m6",
+      "name": "疾風の靴",
+      "price": 30,
+      "use": "move",
+      "range": 5,
+      "group": "solo",
+      "text": "5マス以内の、見えているマスへ一気に移動する"
+    },
+    {
+      "id": "m7",
+      "name": "跳躍の羽",
+      "price": 18,
+      "use": "jump",
+      "group": "solo",
+      "text": "上下左右に、ちょうど2マス先へ跳ぶ（間が壁でもよい）"
+    },
+    {
+      "id": "m8",
+      "name": "道しるべの石",
+      "price": 24,
+      "use": "warpSeen",
+      "group": "solo",
+      "text": "来たことのあるマスへ、どこでも一瞬で移動する"
     },
     {
       "id": "m3",
       "name": "集いの笛",
       "price": 20,
       "use": "gatherAll",
+      "group": "multi",
       "text": "全員を、自分のマスに呼ぶ"
     },
     {
@@ -76,6 +96,7 @@
       "name": "呼び鈴",
       "price": 14,
       "use": "gatherOne",
+      "group": "multi",
       "text": "指名した仲間1人を、自分のマスに呼ぶ"
     },
     {
@@ -83,6 +104,7 @@
       "name": "入れ替えの札",
       "price": 14,
       "use": "swap",
+      "group": "multi",
       "text": "指名した仲間と、マスを入れ替える"
     }
   ]
