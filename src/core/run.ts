@@ -8,14 +8,20 @@ import { Rng } from "./rng";
  * 1回の挑戦（階・位置・デッキ・体力・報酬・乱数）。ただのデータ（JSON にできる）で、保存・通信・照合に使う。
  *
  * セーブの版（SAVE_VERSION）：
- *  1 …… 最初の形（2026-12-22）。
+ *  1 …… 最初の形（2026-12-22）。戦いは battle 1つだけ。
+ *  2 …… 仲間と遊ぶため、戦いを「ひとりの戦い solo（人ごと）」と「みんなのボス戦 boss」に分け、
+ *        人ごとの出来事 ev（宝箱・休憩・罠・ご褒美の選びかけ）と、階の終わりの「次へ」の返事 ready を足した。
+ *        （1 → 2 の変換：battle が boss なら boss に、小鬼なら solo[その人] に移す。ev は空、ready は空）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface Member { deck: Card[]; hp: number }
 export type RunStatus = "playing" | "won" | "lost";
+export type EventType = "chest" | "reward" | "rest" | "trap";
+/** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number] }
 
 export interface Run
 {
@@ -26,7 +32,10 @@ export interface Run
     floorIndex: number;                     // 0 から。3階建てなら 0〜2
     floor: FloorState;
     members: Record<number, Member>;
-    battle: Battle | null;                  // 戦っている最中のとき
+    solo: Record<number, Battle>;           // ひとりで戦っている最中（人ごと）
+    boss: Battle | null;                    // みんなで戦っているボス戦
+    ev: Record<number, PendingEvent>;       // 出来事を選んでいる最中（人ごと）
+    ready: number[];                        // 階を倒したあと「次へ」と返事をした人
     status: RunStatus;
 }
 
@@ -39,7 +48,7 @@ export function newRun(seed: number, players: number): Run
     const members: Record<number, Member> = {};
     for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp };
     const floor = newFloorState(rng, players);
-    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, battle: null, status: "playing" };
+    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], status: "playing" };
 }
 
 /** 乱数を使う処理を、状態の保存つきで包む（呼ぶ側が rngState を戻し忘れないように） */
@@ -53,58 +62,65 @@ export function withRng<T>(run: Run, f: (rng: Rng) => T): T
 
 // ---- 戦い ----
 
+/** その人がいま戦っている戦い（ボス戦に入っていればボス戦、でなければひとりの戦い） */
+export function battleOf(run: Run, p: number): Battle | null
+{
+    if (run.boss && run.boss.ps.includes(p)) return run.boss;
+    return run.solo[p] ?? null;
+}
+
 /** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る */
 export function startSoloBattle(run: Run, p: number): Battle
 {
     const b = newSoloBattle(run.floorIndex, p);
-    return openBattle(run, b, [p]);
+    openBattle(run, b, [p]);
+    run.solo[p] = b;
+    return b;
 }
 
 /** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
     const b = newBossBattle(run.floorIndex, run.players, [finder]);
-    return openBattle(run, b, [finder]);
+    openBattle(run, b, [finder]);
+    run.boss = b;
+    return b;
 }
 
-function openBattle(run: Run, b: Battle, ps: number[]): Battle
+function openBattle(run: Run, b: Battle, ps: number[]): void
 {
     withRng(run, rng =>
     {
         for (const p of ps) joinBattle(b, p, (run.members[p] as Member).deck, rng, (run.members[p] as Member).hp);
         beginRound(b, rng, {});
     });
-    run.battle = b;
-    return b;
 }
 
-/** 戦いに途中参加する（ボス戦）。次の番の始まりに手札が配られる */
+/** ボス戦に途中参加する。次の番の始まりに手札が配られる */
 export function joinRunBattle(run: Run, p: number): void
 {
-    const b = run.battle;
+    const b = run.boss;
     if (!b) return;
     const m = run.members[p] as Member;
     withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
-export function nextBattleRound(run: Run): void
+export function nextBattleRound(run: Run, b: Battle): void
 {
-    const b = run.battle;
-    if (b) withRng(run, rng => beginRound(b, rng, {}));
+    withRng(run, rng => beginRound(b, rng, {}));
 }
 
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：挑戦が終わる（status = "lost"）。
+ * 負け：挑戦が終わる（status = "lost"）。どちらも、その戦いを閉じる。
  */
-export function settleBattle(run: Run, won: boolean): void
+export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
-    const b = run.battle;
-    if (!b) return;
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
-    run.battle = null;
+    if (run.boss === b) run.boss = null;
+    else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
     if (!won) run.status = "lost";
 }
 
@@ -168,7 +184,16 @@ export function nextFloor(run: Run): void
 
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+    1: old =>
+    {
+        const { battle, ...rest } = old as { battle?: { kind?: string; ps?: number[] } | null } & Record<string, unknown>;
+        const solo: Record<number, unknown> = {};
+        let boss: unknown = null;
+        if (battle) { if (battle.kind === "boss") boss = battle; else for (const p of battle.ps ?? [0]) solo[p] = battle; }
+        return { ...rest, v: 2, solo, boss, ev: {}, ready: [] };
+    },
+};
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
@@ -210,6 +235,7 @@ function validate(x: Record<string, unknown>): Run | null
         if (!isObj(m) || typeof m.hp !== "number" || !Array.isArray(m.deck)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
-    if (x.battle !== null && !isObj(x.battle)) return null;
+    if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;
+    if (x.boss !== null && !isObj(x.boss)) return null;
     return x as unknown as Run;
 }

@@ -8,3 +8,4 @@ export * from "./protocol";
 export * from "./lobby";
 export * from "./floor";
 export * from "./run";
+export * from "./actions";

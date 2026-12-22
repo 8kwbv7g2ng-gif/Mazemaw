@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
+import { MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -24,15 +24,15 @@ describe("run（戦いとのつなぎ）", () =>
     {
         const r = newRun(2, 2); r.members[0]!.hp = 30;
         const b = startSoloBattle(r, 0);
-        expect(r.battle).toBe(b); expect(b.hp[0]).toBe(30); expect(b.st[0]!.hand.length).toBe(floors.player.hand);
+        expect(r.solo[0]).toBe(b); expect(battleOf(r, 0)).toBe(b); expect(b.hp[0]).toBe(30); expect(b.st[0]!.hand.length).toBe(floors.player.hand);
     });
     it("勝つと体力が書き戻る。倒れていた人は、倒れたまま（体力0）。戦いは閉じる", () =>
     {
         const r = newRun(2, 2); const b = startBossBattle(r, 0);
         joinRunBattle(r, 1);
         b.hp[0] = 12; b.hp[1] = 0; b.down.push(1);
-        settleBattle(r, true);
-        expect(r.members[0]!.hp).toBe(12); expect(r.members[1]!.hp).toBe(0); expect(r.battle).toBeNull(); expect(r.status).toBe("playing");
+        settleBattle(r, b, true);
+        expect(r.members[0]!.hp).toBe(12); expect(r.members[1]!.hp).toBe(0); expect(r.boss).toBeNull(); expect(r.status).toBe("playing");
         expect(canFight(r, 1)).toBe(false); expect(canFight(r, 0)).toBe(true);
     });
     it("倒れた人は、休憩の回復と、次の階の回復で戻る", () =>
@@ -44,8 +44,8 @@ describe("run（戦いとのつなぎ）", () =>
     });
     it("負けると挑戦が終わる", () =>
     {
-        const r = newRun(2, 2); startSoloBattle(r, 0); r.battle!.hp[0] = 0;
-        settleBattle(r, false);
+        const r = newRun(2, 2); const b = startSoloBattle(r, 0); b.hp[0] = 0;
+        settleBattle(r, b, false);
         expect(r.status).toBe("lost");
     });
     it("通しで1回、戦いを最後まで動かせる（番の終わり→次の番→勝ち）", () =>
@@ -58,10 +58,10 @@ describe("run（戦いとのつなぎ）", () =>
             if (defeated(b)) break;
             endTurn(b, 0); expect(allDone(b)).toBe(true);
             if (endRound(b).lost) break;
-            nextBattleRound(r);
+            nextBattleRound(r, b);
         }
         expect(defeated(b)).toBe(true);
-        settleBattle(r, true);
+        settleBattle(r, b, true);
         expect(r.members[0]!.hp).toBeGreaterThan(0);
     });
 });
@@ -122,7 +122,7 @@ describe("save（版つきのセーブ）", () =>
 {
     it("保存して読むと、同じ状態に戻る（戦いの最中も）", () =>
     {
-        const r = newRun(8, 3); startBossBattle(r, 1); playCard(r.battle!, 1, 0);
+        const r = newRun(8, 3); startBossBattle(r, 1); playCard(r.boss!, 1, 0);
         const res = parseSave(serialize(r));
         expect(res.ok).toBe(true);
         if (res.ok) expect(res.run).toEqual(r);
@@ -141,6 +141,19 @@ describe("save（版つきのセーブ）", () =>
         const res = parseSave(JSON.stringify(old), mig, 2);
         expect(res.ok).toBe(true);
         if (res.ok) { expect(res.run.v).toBe(2); expect((res.run as unknown as { extra: string }).extra).toBe("既定"); }
+    });
+    it("版1（戦いが1つだけの形）のセーブを、版2に変換して読める", () =>
+    {
+        const r = newRun(3, 2); const b = startSoloBattle(r, 0);
+        const { solo: _s, boss: _b, ev: _e, ready: _r, ...rest } = JSON.parse(serialize(r));
+        const v1 = { ...rest, v: 1, battle: b };
+        const res = parseSave(JSON.stringify(v1));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(2); expect(res.run.solo[0]).toEqual(b); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
+        const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
+        const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
+        expect(res2.ok && res2.run.boss).toEqual(bb);
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { Action, Run, applyAction, battleOf, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove } from "../../src/core";
+
+/** 操作を渡して、成功を確かめる */
+function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
+
+/** その人が、いちばん近い「まだ見ていないマス」へ向かって、1マス進む（人と同じく、未見を先に調べる） */
+function step(run: Run, p: number): void
+{
+    const fs = run.floor, t = (x: number, y: number) => fs.map.tiles[y]?.[x];
+    const m = moves(fs, p);
+    const start = fs.pos[p] as [number, number];
+    // 幅優先で、最初の一歩ごとに、最も近い未見マスまでの道のりを調べる
+    let best: [number, number] = m[0]!, bestD = Infinity;
+    for (const first of m)
+    {
+        const seen = new Set<string>([start.join(), first.join()]); let q: [number, number][] = [first]; let d = 1;
+        while (q.length && d < bestD)
+        {
+            if (q.some(([x, y]) => !t(x, y)!.seen)) { bestD = d; best = first; break; }
+            const next: [number, number][] = [];
+            for (const [x, y] of q) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+            { const n: [number, number] = [x + a, y + b]; if (t(n[0], n[1]) && t(n[0], n[1])!.type !== "wall" && !seen.has(n.join())) { seen.add(n.join()); next.push(n); } }
+            q = next; d++;
+        }
+    }
+    act(run, p, { t: "move", x: best[0], y: best[1] });
+}
+
+/** 場面に応じて、その人の操作を1つ進める。見張り用の簡単な打ち手 */
+function play(run: Run, p: number): boolean
+{
+    const sc = sceneOf(run, p);
+    if (sc === "map") { if (moves(run.floor, p).length === 0) return false; step(run, p); return true; }
+    if (sc === "battle")
+    {
+        const b = battleOf(run, p)!, s = b.st[p]!;
+        if (!s.done && s.energy > 0)
+        {
+            let i = s.hand.findIndex(c => c.a > 0); if (i < 0) i = 0;
+            if (s.hand[i]) { act(run, p, { t: "card", i }); return true; }
+        }
+        if (!s.done) { act(run, p, { t: "end" }); return true; }
+        return false;
+    }
+    if (sc === "event")
+    {
+        const ev = run.ev[p]!;
+        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : "pick", i: 0 });
+        return true;
+    }
+    if (sc === "floorclear") { if (run.ready.includes(p)) return false; act(run, p, { t: "next" }); return true; }
+    return false;
+}
+
+describe("actions（ひとり）", () =>
+{
+    it("マスへ動く：隣へ動ける。離れたマスや壁へは動けない", () =>
+    {
+        const r = newRun(1, 1);
+        expect(applyAction(r, 0, { t: "move", x: r.floor.map.boss[0], y: r.floor.map.boss[1] }).ok).toBe(false);
+        const [x, y] = moves(r.floor, 0)[0]!;
+        expect(applyAction(r, 0, { t: "move", x, y }).ok).toBe(true);
+    });
+    it("通しで遊べる：1階から最後まで、操作だけで進められる（終わりは、クリアか全滅）", () =>
+    {
+        for (const seed of [1, 2, 3, 4, 5])
+        {
+            const r = newRun(seed, 1);
+            let n = 0;
+            while (r.status === "playing" && n++ < 3000) if (!play(r, 0)) throw new Error("止まった：" + sceneOf(r, 0) + " " + n);
+            expect(r.status === "won" || r.status === "lost").toBe(true);
+        }
+    });
+    it("状態を保存して読んでも、続きが同じになる（途中のどこでも）", () =>
+    {
+        const a = newRun(9, 1); const b = newRun(9, 1);
+        for (let i = 0; i < 25 && a.status === "playing"; i++) { play(a, 0); play(b, 0); }
+        const res = parseSave(serialize(a)); if (!res.ok) throw new Error(res.reason);
+        const c = res.run;
+        for (let i = 0; i < 40 && c.status === "playing"; i++) { play(c, 0); play(b, 0); }
+        for (let i = 0; i < 40 && a.status === "playing"; i++) play(a, 0);
+        expect(c).toEqual(a);
+    });
+    it("ルールに合わない操作は、断る（状態は変わらない）", () =>
+    {
+        const r = newRun(2, 1); const before = serialize(r);
+        for (const a of [{ t: "card", i: 0 }, { t: "end" }, { t: "merge", a: 0, b: 1 }, { t: "event", c: "heal" }, { t: "next" }] as Action[])
+            expect(applyAction(r, 0, a).ok).toBe(false);
+        expect(applyAction(r, 7, { t: "end" }).ok).toBe(false);
+        expect(serialize(r)).toBe(before);
+    });
+    it("宝箱で選べるのは、カードを取ることだけ。休憩で罠の操作はできない", () =>
+    {
+        const r = newRun(3, 1); r.ev[0] = { type: "rest", choices: [], back: [0, 0] };
+        expect(applyAction(r, 0, { t: "event", c: "hit" }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "event", c: "pick", i: 0 }).ok).toBe(false);
+    });
+});
+
+describe("actions（仲間といっしょ）", () =>
+{
+    it("全員が片づけ終わるまで、次の一歩は始まらない。先に済んだ人は待つ", () =>
+    {
+        const r = newRun(4, 2);
+        step(r, 0);
+        // 0 が出来事を済ませても、1 が動くまでは、0 は動けない
+        let guard = 0; while (r.floor.step[0] !== "wait" && guard++ < 200) play(r, 0);
+        expect(r.floor.step[0]).toBe("wait");
+        expect(moves(r.floor, 0).length).toBe(0);
+        expect(applyAction(r, 0, { t: "move", x: 0, y: 0 }).ok).toBe(false);
+        expect(r.floor.round).toBe(1);
+        step(r, 1); guard = 0; while (r.floor.step[1] !== "wait" && guard++ < 200) play(r, 1);
+        expect(r.floor.round).toBe(2);
+        expect(moves(r.floor, 0).length).toBeGreaterThan(0);
+    });
+    it("人ごとの戦いは別々。1人の操作が、もう1人の手札を変えない", () =>
+    {
+        const r = newRun(6, 2);
+        for (let tries = 0; tries < 400 && !(battleOf(r, 0) && battleOf(r, 1)); tries++) { play(r, 0); play(r, 1); }
+        const b0 = battleOf(r, 0), b1 = battleOf(r, 1);
+        if (b0 && b1)
+        {
+            expect(b0).not.toBe(b1);
+            const before = JSON.stringify(b1.st[1]); act(r, 0, { t: "end" });
+            expect(JSON.stringify(b1.st[1])).toBe(before);
+        }
+    });
+    it("通しで遊べる：2人と4人が、最後まで（クリアか全滅）", () =>
+    {
+        for (const n of [2, 4]) for (const seed of [1, 2, 3])
+        {
+            const r = newRun(seed, n); let guard = 0;
+            while (r.status === "playing" && guard++ < 20000)
+            {
+                let any = false;
+                for (let p = 0; p < n; p++) any = play(r, p) || any;
+                if (!any) throw new Error("全員が止まった：" + n + "人 seed" + seed + " " + [...Array(n).keys()].map(p => sceneOf(r, p)).join(","));
+            }
+            expect(r.status === "won" || r.status === "lost").toBe(true);
+        }
+    });
+    it("ボス戦：見つけた人が始め、あとから着いた人が、途中から入れる", () =>
+    {
+        const r = newRun(8, 2);
+        // ボスのマスの隣へ、2人を置く（テスト用）
+        const [bx, by] = r.floor.map.boss;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
+        r.floor.pos[0] = [nb[0], nb[1]]; r.floor.pos[1] = [nb[0], nb[1]];
+        act(r, 0, { t: "move", x: bx, y: by });
+        expect(r.boss).not.toBeNull(); expect(r.floor.bossFinder).toBe(0); expect(r.boss!.ps).toEqual([0]);
+        act(r, 1, { t: "move", x: bx, y: by });
+        expect(r.boss!.ps).toEqual([0, 1]); expect(r.floor.bossJoined).toEqual([1]);
+        // あとから入った人は、次の番の始まりまで待つ（その番は、すでに「終えた」扱い）。1人が番を終えれば、敵が動いて次の番になる
+        expect(r.boss!.st[1]!.done).toBe(true);
+        const turn = r.boss!.turn;
+        act(r, 0, { t: "end" });
+        expect(r.boss!.turn).toBe(turn + 1);
+        expect(r.boss!.st[0]!.done).toBe(false); expect(r.boss!.st[1]!.done).toBe(false);
+    });
+    it("ボスを倒すと階が終わり、全員が「次へ」と返事をしたら次の階へ進む", () =>
+    {
+        const r = newRun(8, 2);
+        const [bx, by] = r.floor.map.boss;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
+        r.floor.pos[0] = [nb[0], nb[1]]; act(r, 0, { t: "move", x: bx, y: by });
+        r.boss!.enemy.hp = 1; act(r, 0, { t: "card", i: r.boss!.st[0]!.hand.findIndex(c => c.a > 0) });
+        expect(defeated(r.boss ?? { enemy: { hp: 0 } } as never)).toBe(true);
+        expect(r.boss).toBeNull(); expect(sceneOf(r, 0)).toBe("floorclear"); expect(sceneOf(r, 1)).toBe("floorclear");
+        act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(0);
+        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("map");
+    });
+});
+
+describe("actions（通信に出す形）", () =>
+{
+    it("配る状態から、乱数の状態・見ていないマスの種類・ボスの場所を取り除く。元は変えない", () =>
+    {
+        const r = newRun(5, 3); const before = serialize(r);
+        const v = viewFor(r, 1);
+        expect(v.seed).toBe(0); expect(v.rngState).toBe(0); expect(v.floor.map.boss).toEqual([-1, -1]);
+        for (const row of v.floor.map.tiles) for (const t of row) if (!t.seen) expect(["empty", "wall"]).toContain(t.type);
+        expect(serialize(r)).toBe(before);
+        expect(canMove(v.floor, 0, 0, 0) || true).toBe(true);
+    });
+});

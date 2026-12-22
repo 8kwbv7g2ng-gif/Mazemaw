@@ -1,22 +1,15 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // いまは1人用（ひとり用の試し遊び）。仲間との通信は #7 以降で、ここに重ねる。
 import {
-    Card, Entry, MAX_FLOOR, Run, canFight, defeated, endRound, endTurn, allDone, finishBoss, finishEvent, intent, mergeInHand, move, moves,
-    newRun, nextBattleRound, nextFloor, nextRound, parseSave, playCard, restHeal, restUpgrade, retreat, rewardChoices, serialize, settleBattle,
-    startBossBattle, startSoloBattle, trapHit, visible, addCard, alive, shown,
+    Action, Card, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 
-type Screen = "title" | "map" | "battle" | "event" | "floorclear" | "end";
-type EventType = "chest" | "reward" | "rest" | "trap";
-interface EventState { type: EventType; choices: Card[]; back: [number, number] }
-
 interface App
 {
     run: Run | null;
-    screen: Screen;
-    ev: EventState | null;
+    title: boolean;               // タイトルの画面を出している
     msg: string;
     log: string[];
     mergeMode: boolean;
@@ -28,11 +21,10 @@ interface App
 
 const SAVE_KEY = "mazemaw-save";
 const ME = 0;
-const app: App = { run: null, screen: "title", ev: null, msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
+const app: App = { run: null, title: true, msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", boss: "主", empty: "", start: "" };
-const TILE_NAME: Record<string, string> = { fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス", empty: "何もない", start: "スタート" };
 
 // ---------- 保存 ----------
 function readSave(): Run | null
@@ -47,137 +39,55 @@ function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { 
 function newGame(): void
 {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
-    app.run = newRun(seed, 1);
+    app.run = newRun(seed, 1); app.title = false;
     app.log = ["迷宮に入った。1マスずつ進もう。"];
     app.msg = "進みたいマスを押してください（光っているマス）";
-    toMap(); save();
+    app.bmsg = ""; app.mergeMode = false; app.sel = [];
+    save(); render();
 }
 function resume(run: Run): void
 {
-    app.run = run; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; toMap();
+    app.run = run; app.title = false; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; app.bmsg = ""; app.mergeMode = false; app.sel = [];
+    render();
 }
-function toMap(): void { app.screen = "map"; app.ev = null; app.mergeMode = false; app.sel = []; render(); }
 
-/** 済んだ人が全員なら、次の一歩へ。地図の画面に戻して保存 */
-function afterStep(): void
+/** 操作を、ルール（core）に渡す。結果は状態に入っているので、画面は描き直すだけ */
+function dispatch(a: Action): void
 {
     const run = app.run as Run;
-    nextRound(run.floor);
-    app.msg = "次のマスを選ぼう。";
-    toMap(); save();
+    const before = sceneOf(run, ME);
+    const r = applyAction(run, ME, a);
+    if (!r.ok) { app.bmsg = r.reason; render(); return; }
+    const n = r.note;
+    if (n.log) app.log.push(n.log);
+    const after = sceneOf(run, ME);
+    if (after === "battle") app.bmsg = n.msg || app.bmsg;
+    else if (n.msg) app.msg = n.msg;
+    if (n.fx) { app.fx = n.fx.text; app.fxSide = n.fx.side; }
+    if (after === "battle" && before !== "battle") app.bmsg = "";
+    if (after !== "battle") { app.mergeMode = false; app.sel = []; }
+    if (after === "map" || after === "floorclear") save();
+    if (after === "end") clearSave();
+    render();
 }
 
-function onTile(x: number, y: number): void
-{
-    const run = app.run as Run;
-    const back = [...(run.floor.pos[ME] as [number, number])] as [number, number];
-    const e: Entry | null = move(run.floor, ME, x, y);
-    if (!e) return;
-    if (!e.event)
-    {
-        app.log.push(e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。");
-        app.msg = e.tile === "empty" ? "何もなかった。次のマスへ。" : "次のマスへ。";
-        afterStep(); return;
-    }
-    app.log.push("「" + TILE_NAME[e.tile] + "」のマスに入った。");
-    if (e.tile === "fight" || e.tile === "boss")
-    {
-        if (!canFight(run, ME))
-        {
-            retreat(run.floor, ME, back); app.log.push("倒れているので戦えない。休憩か次の階で戻ろう。");
-            app.msg = "倒れているので、戦えない（引き返した）。"; afterStep(); return;
-        }
-        if (e.tile === "boss") startBossBattle(run, ME); else startSoloBattle(run, ME);
-        app.screen = "battle"; app.mergeMode = false; app.sel = []; app.bmsg = ""; render(); return;
-    }
-    app.ev = { type: e.tile as EventType, choices: e.tile === "chest" ? rewardChoices(run) : [], back };
-    app.screen = "event"; render();
-}
-
-// ---------- 戦闘 ----------
+// ---------- 操作 ----------
 function onCard(i: number): void
 {
-    const run = app.run as Run, b = run.battle;
-    if (!b || defeated(b)) return;
+    const b = battleOf(app.run as Run, ME); if (!b) return;
     if (app.mergeMode)
     {
         const k = app.sel.indexOf(i);
         if (k >= 0) app.sel.splice(k, 1); else if (app.sel.length < 2) app.sel.push(i);
-        if (app.sel.length === 2)
-        {
-            const [a, c] = app.sel as [number, number];
-            const x = (b.st[ME]?.hand[a]) as Card, y = (b.st[ME]?.hand[c]) as Card;
-            if (mergeInHand(b, ME, a, c))
-            {
-                const n = (b.st[ME]?.hand[(b.st[ME]?.hand.length ?? 1) - 1]) as Card;
-                app.bmsg = "合成！ " + (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g); app.fx = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g); app.fxSide = "me";
-            }
-            app.mergeMode = false; app.sel = [];
-        }
+        if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
         render(); return;
     }
-    const s = b.st[ME]; if (!s) return;
-    if (s.energy < 1) { app.bmsg = "エネルギーが足りない。ターン終了を押そう。"; render(); return; }
-    const c = s.hand[i]; if (!c) return;
-    if (playCard(b, ME, i))
-    {
-        app.bmsg = c.a ? c.a + " ダメージ！" : "守り ＋" + c.g; app.fx = c.a ? "－" + c.a : "守り ＋" + c.g; app.fxSide = c.a ? "enemy" : "me";
-        if (defeated(b)) { winBattle(); return; }
-    }
-    render();
+    dispatch({ t: "card", i });
 }
 function onMerge(): void
 {
-    const b = (app.run as Run).battle; if (!b || defeated(b) || (b.st[ME]?.energy ?? 0) < 1) return;
+    const b = battleOf(app.run as Run, ME); if (!b || (b.st[ME]?.energy ?? 0) < 1) return;
     app.mergeMode = !app.mergeMode; app.sel = []; app.bmsg = app.mergeMode ? "合成する2枚を選ぼう（同じ種類だと強くなる）" : ""; render();
-}
-function onEndTurn(): void
-{
-    const run = app.run as Run, b = run.battle; if (!b || defeated(b)) return;
-    endTurn(b, ME);
-    if (!allDone(b)) { render(); return; }
-    const r = endRound(b);
-    const d = r.damage[ME] ?? 0;
-    app.bmsg = d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"; app.fx = d ? "－" + d : "防いだ！"; app.fxSide = "me";
-    if (r.lost) { settleBattle(run, false); app.screen = "end"; clearSave(); render(); return; }
-    nextBattleRound(run); app.mergeMode = false; app.sel = []; render();
-}
-function winBattle(): void
-{
-    const run = app.run as Run, b = run.battle; if (!b) return;
-    const boss = b.kind === "boss";
-    settleBattle(run, true);
-    app.log.push("戦いに勝った！");
-    if (boss) { finishBoss(run.floor); app.screen = "floorclear"; render(); return; }
-    app.ev = { type: "reward", choices: rewardChoices(run), back: run.floor.pos[ME] as [number, number] };
-    app.screen = "event"; render();
-}
-function onFloorClear(): void
-{
-    const run = app.run as Run;
-    nextFloor(run);
-    if (run.status === "won") { app.screen = "end"; clearSave(); render(); return; }
-    app.log.push((run.floorIndex + 1) + " 階に進んだ。体力が少し戻った。"); app.msg = "新しい階だ。進みたいマスを押そう。"; toMap(); save();
-}
-
-// ---------- イベント ----------
-function finishEv(msg: string): void
-{
-    const run = app.run as Run;
-    finishEvent(run.floor, ME); app.log.push(msg); app.msg = msg; afterStep();
-}
-function onEvent(action: string, i: number): void
-{
-    const run = app.run as Run, ev = app.ev; if (!ev) return;
-    if (action === "pick") { const c = ev.choices[i]; if (c) { addCard(run, ME, c); finishEv("カードを手に入れた（デッキ " + (run.members[ME]?.deck.length ?? 0) + " 枚）"); } return; }
-    if (action === "heal") { const n = restHeal(run, ME); finishEv("体力を " + n + " 回復した。"); return; }
-    if (action === "up")
-    {
-        const u = restUpgrade(run, ME);
-        finishEv(u ? "カードが「強打＋ " + u.a + "」になった。" : "強くできるカードがなかった。"); return;
-    }
-    if (action === "hit") { const n = trapHit(run, ME); finishEv(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。"); return; }
-    if (action === "skip") { retreat(run.floor, ME, ev.back); app.log.push("引き返した。"); app.msg = "引き返した。このマスは、あとで。"; afterStep(); return; }
 }
 
 // ---------- 表示 ----------
@@ -189,7 +99,7 @@ function topbar(): string
     const stateOf = (p: number): string =>
     {
         const m = run.members[p]; if (m && m.hp <= 0) return "倒れている";
-        if (app.screen === "battle") return p === ME ? "あなたの番…" : "";
+        if (sceneOf(run, p) === "battle") return battleOf(run, p)?.st[p]?.done ? "待っている" : "戦っている…";
         const st = run.floor.step[p];
         return st === "wait" ? "待っている" : st === "event" ? "選んでいる…" : "進行中…（あなたの番）";
     };
@@ -285,7 +195,7 @@ function heroSvg(): string
 
 function battleHtml(): string
 {
-    const run = app.run as Run, b = run.battle;
+    const run = app.run as Run, b = battleOf(run, ME);
     if (!b) return "";
     const s = b.st[ME], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[ME] ?? 0, myMax = floorsPlayerHp();
@@ -306,7 +216,7 @@ function battleHtml(): string
 
 const floorsPlayerHp = (): number => floors.player.hp;
 
-function pic(type: EventType): string
+function pic(type: PendingEvent["type"]): string
 {
     const ink = SKIN.ink;
     if (type === "chest") return '<rect x="60" y="90" width="120" height="70" rx="6" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M60 90 Q120 40 180 90Z" fill="' + SKIN.woodLight + '" stroke="' + ink + '" stroke-width="3"/><rect x="108" y="100" width="24" height="26" fill="' + SKIN.gold + '" stroke="' + SKIN.dark + '" stroke-width="2"/>';
@@ -317,7 +227,7 @@ function pic(type: EventType): string
 
 function eventHtml(): string
 {
-    const run = app.run as Run, ev = app.ev as EventState, hp = run.members[ME]?.hp ?? 0;
+    const run = app.run as Run, ev = run.ev[ME] as PendingEvent, hp = run.members[ME]?.hp ?? 0;
     const title = { chest: "宝箱を見つけた！", reward: "ご褒美のカード", rest: "休める場所だ", trap: "罠だ！" }[ev.type];
     let body = "", btns = "";
     if (ev.type === "chest" || ev.type === "reward")
@@ -355,15 +265,25 @@ function titleHtml(): string
         (has ? '<button class="btn flow go" data-act="resume">つづきから</button>' : "") + '<button class="btn flow ' + (has ? "" : "go") + '" data-act="new">' + (has ? "はじめから" : "はじめる") + "</button></div>";
 }
 
+function currentScene(): Scene | "title"
+{
+    return app.title || !app.run ? "title" : sceneOf(app.run, ME);
+}
+
 function render(): void
 {
-    stageEl.dataset.screen = app.screen;
+    const sc = currentScene();
+    stageEl.dataset.screen = sc;
     let h = "";
-    if (app.screen === "title") h = titleHtml();
-    else if (app.screen === "map") h = mapHtml();
-    else if (app.screen === "battle") h = battleHtml();
-    else if (app.screen === "event") h = eventHtml();
-    else if (app.screen === "floorclear") h = (app.run ? battleHtml() : "") + overlay("勝利！", (app.run as Run).floorIndex + 1 + " 階のボスを倒した！", "next", "次の階へ");
+    if (sc === "title") h = titleHtml();
+    else if (sc === "map") h = mapHtml();
+    else if (sc === "battle") h = battleHtml();
+    else if (sc === "event") h = eventHtml();
+    else if (sc === "floorclear")
+    {
+        const run = app.run as Run, waiting = run.ready.includes(ME);
+        h = mapHtml() + overlay("勝利！", run.floorIndex + 1 + " 階のボスを倒した！" + (waiting ? "<br>ほかの人を待っている…" : ""), "next", waiting ? "待っている…" : "次の階へ");
+    }
     else
     {
         const won = (app.run as Run).status === "won";
@@ -381,13 +301,14 @@ function onClick(ev: Event): void
     if (a === "new") { clearSave(); newGame(); }
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
-    else if (a === "next") onFloorClear();
-    else if (a === "tile") onTile(Number(t.dataset.x), Number(t.dataset.y));
+    else if (a === "next") dispatch({ t: "next" });
+    else if (a === "tile") dispatch({ t: "move", x: Number(t.dataset.x), y: Number(t.dataset.y) });
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
-    else if (a === "end") onEndTurn();
+    else if (a === "end") dispatch({ t: "end" });
     else if (a === "deck") { const run = app.run as Run; window.alert("デッキ：" + (run.members[ME]?.deck ?? []).map(c => (c.a ? "打" + c.a : "") + (c.g ? "守" + c.g : "")).join("　")); }
-    else onEvent(a, i);
+    else if (a === "pick") dispatch({ t: "event", c: "pick", i });
+    else if (a === "heal" || a === "up" || a === "hit" || a === "skip") dispatch({ t: "event", c: a });
 }
 
 function fit(): void
