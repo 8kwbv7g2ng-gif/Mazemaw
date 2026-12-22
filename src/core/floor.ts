@@ -3,8 +3,8 @@ import { Rng } from "./rng";
 
 /**
  * 1つの階の進み具合。ただのデータ（JSON にできる）。
- * 進み方：全員が同時に「1マス動く」→ それぞれがマスの中身を片づける → 全員が済んだら次の一歩、を繰り返す。
- * 先に済んだ人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
+ * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
+ * 先に片づけた人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
  */
 export type Step = "move" | "event" | "wait";
 
@@ -48,7 +48,7 @@ export function isDoneFor(fs: FloorState, x: number, y: number, p: number): bool
 {
     const t = tileAt(fs, x, y);
     if (!t) return false;
-    return isPerPlayer(t.type) ? (t.done ?? []).includes(p) : t.cleared;
+    return isPerPlayer(t.type) ? (t.done ?? []).includes(p) || t.cleared : t.cleared;
 }
 
 /** 動ける隣のマス（上下左右）。動ける番でなければ空 */
@@ -71,10 +71,11 @@ export function move(fs: FloorState, p: number, x: number, y: number): Entry | n
     fs.pos[p] = [x, y];
     const first = !t.seen;
     t.seen = true;
-    const event = isPerPlayer(t.type) ? !(t.done ?? []).includes(p) : !t.cleared && t.type !== "empty" && t.type !== "start";
+    const event = isPerPlayer(t.type) ? !(t.done ?? []).includes(p) && !t.cleared : !t.cleared && t.type !== "empty" && t.type !== "start";
     if (t.type === "empty" || t.type === "start") t.cleared = true;
     if (t.type === "boss" && event && fs.bossFinder === null) fs.bossFinder = p;
-    fs.step[p] = event ? "event" : "wait";
+    // 何も起きないマス（空き・来たことのある所・済みのマス）では、番が終わらない。戦闘や出来事が起きるまで、続けて進める（2026-12-22 ユーザー決定）
+    fs.step[p] = event ? "event" : "move";
     return { tile: t.type, event, first };
 }
 

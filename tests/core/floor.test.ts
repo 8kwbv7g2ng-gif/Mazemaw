@@ -89,11 +89,11 @@ describe("floor（マスの中身）", () =>
             expect(move(fs, 0, x, y)!.event).toBe(false);
         }
     });
-    it("空のマスと、来たことのあるマスは、片づけることが無く、そのまま wait", () =>
+    it("空のマスと、来たことのあるマスは、片づけることが無く、番が終わらない（続けて進める）", () =>
     {
         const fs = fresh(2, 5); const [x, y] = placeNext(fs, 0, "empty");
         const e = move(fs, 0, x, y)!;
-        expect(e.event).toBe(false); expect(fs.step[0]).toBe("wait");
+        expect(e.event).toBe(false); expect(fs.step[0]).toBe("move"); expect(moves(fs, 0).length).toBeGreaterThan(0);
         // 済みになった戦闘のマスに、別の人が入っても何も起きない
         const fs2 = fresh(2, 5); const [fx, fy] = placeNext(fs2, 0, "fight"); placeNext(fs2, 1, "fight");
         move(fs2, 0, fx, fy); finishEvent(fs2, 0);

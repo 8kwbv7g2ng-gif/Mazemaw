@@ -21,7 +21,8 @@ export interface Member { deck: Card[]; hp: number }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number] }
+/** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number] }
 
 export interface Run
 {
@@ -126,11 +127,11 @@ export function settleBattle(run: Run, b: Battle, won: boolean): void
 
 // ---- 報酬・イベント ----
 
-/** 宝箱・ご褒美に出る、3枚の候補（階ごとに強くなる） */
-export function rewardChoices(run: Run): Card[]
+/** ご褒美に出る3枚の候補、または宝箱の中身（n 枚。階ごとに強くなる） */
+export function rewardChoices(run: Run, n = 3): Card[]
 {
     const scale = (floors.floors[run.floorIndex] as { cardScale: number }).cardScale;
-    return withRng(run, rng => chestCards(scale, pool => rng.shuffle(pool).slice(0, 3)));
+    return withRng(run, rng => chestCards(scale, pool => rng.shuffle(pool).slice(0, n)));
 }
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }

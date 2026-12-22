@@ -1,4 +1,5 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
+import type { Card } from "./cards";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { finishBoss, finishEvent, move, nextRound, publicView, retreat, spectators } from "./floor";
 
@@ -53,8 +54,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     if (!e.event)
     {
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
-        advance(run);
-        return yes({ msg: msg + "次のマスへ。", log: msg });
+        return yes({ msg: msg + "次のマスへ進もう。", log: msg });
     }
     const name = ({ fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス" } as Record<string, string>)[e.tile] ?? e.tile;
     const log = "「" + name + "」のマスに入った。";
@@ -62,7 +62,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     {
         if (!canFight(run, p))
         {
-            retreat(fs, p, back); advance(run);
+            retreat(fs, p, back); fs.step[p] = "move";            // 戦えないので、引き返して、続きを進める
             return yes({ msg: "倒れているので、戦えない（引き返した）。", log: "倒れているので戦えない。休憩か次の階で戻ろう。" });
         }
         if (e.tile === "fight") startSoloBattle(run, p);
@@ -70,7 +70,12 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
         else { joinRunBattle(run, p); if (!fs.bossJoined.includes(p) && fs.bossFinder !== p) fs.bossJoined.push(p); }
         return yes({ msg: "", log });
     }
-    const ev: PendingEvent = { type: e.tile as PendingEvent["type"], choices: e.tile === "chest" ? rewardChoices(run) : [], back };
+    const ev: PendingEvent = { type: e.tile as PendingEvent["type"], choices: [], back, at: [x, y] };
+    if (e.tile === "chest")
+    {
+        const t = fs.map.tiles[y]![x]!;
+        if (!t.loot) t.loot = rewardChoices(run, run.players);        // 最初に開けた人が、中身（人数分）を決める
+    }
     run.ev[p] = ev;
     return yes({ msg: "", log });
 }
@@ -134,6 +139,13 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): void
     run.ev[p] = { type: "reward", choices: rewardChoices(run), back: [...(fs.pos[p] as [number, number])] as [number, number] };
 }
 
+/** 宝箱の、いま残っている中身（取るたびに減る） */
+export function chestLoot(run: Run, ev: PendingEvent): Card[]
+{
+    const t = ev.at ? run.floor.map.tiles[ev.at[1]]?.[ev.at[0]] : undefined;
+    return t?.loot ?? [];
+}
+
 const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"] };
 
 function doEvent(run: Run, p: number, c: string, i: number): ActResult
@@ -145,8 +157,14 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     const done = (msg: string): ActResult => { finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg, log: msg }); };
     if (c === "pick")
     {
-        const card = ev.choices[i];
+        const loot = ev.type === "chest" ? chestLoot(run, ev) : ev.choices;
+        const card = loot[i];
         if (!card) return no("そのカードはない");
+        if (ev.type === "chest")
+        {
+            loot.splice(i, 1);                                           // 取ったカードは、宝箱から無くなる
+            if (loot.length === 0) (fs.map.tiles[ev.at![1]]![ev.at![0]] as { cleared: boolean }).cleared = true;   // 全員が取ったら、宝箱は無くなる
+        }
         addCard(run, p, card);
         return done("カードを手に入れた（デッキ " + (run.members[p] as Member).deck.length + " 枚）");
     }

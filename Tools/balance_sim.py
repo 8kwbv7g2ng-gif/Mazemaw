@@ -75,9 +75,9 @@ def play_turn(st, enemy, incoming, hp, policy):
 def pick_chest(deck, cards, policy):
     if policy == "naive": return cards[0]
     return max(cards, key=lambda c: c[0] + 0.8 * c[1])
-def chest_cards(scale, rng):
+def chest_cards(scale, rng, n=3):
     base = [(8, 0), (0, 8), (5, 5), (10, 0), (0, 10)]; rng.shuffle(base)
-    return [(rnd(a * scale), rnd(g * scale), 0) for a, g in base[:3]]
+    return [(rnd(a * scale), rnd(g * scale), 0) for a, g in base[:n]]
 
 def solo_fight(pl, spec, policy, rng):
     e = dict(hp=spec["max"]); st = new_st(pl.deck, rng); turn = 0
@@ -129,35 +129,41 @@ def run_floor(players, fl, policy, rng):
         step += 1; entered = []
         for i, p in enumerate(players):
             if p.in_boss: continue
-            adj = [(p.pos[0] + dx, p.pos[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-            adj = [c for c in adj if c in tiles]
-            if boss:
-                adj.sort(key=lambda c: abs(c[0] - boss_pos[0]) + abs(c[1] - boss_pos[1])); mv = adj[0]
-            else:
-                un = [c for c in adj if not tiles[c]["seen"]]; mv = rng.choice(un or adj)
-            p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append((i, t))
-            if t["type"] == "boss":
-                if boss is None:
-                    boss = dict(hp=boss_hp(fl["boss"]["max"], N), turn=1, ps=[i], found=step)
-                    p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
-                elif boss["found"] == step:
-                    boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
-                else: p.join_next = True
-                continue
-            per = t["type"] in ("chest", "rest", "trap")   # 宝箱・休憩・罠は人ごとに取れる（戦闘は共有）
-            typ = "empty" if ((i in t.get("done", ())) if per else t["cleared"]) else t["type"]
-            if typ == "fight":
-                if not solo_fight(p, fl["solo"], policy, rng): return False, step, boss
-            elif typ == "chest": p.deck = p.deck + [pick_chest(p.deck, chest_cards(fl["card_scale"], rng), policy)]
-            elif typ == "rest":
-                low = p.hp < (0.7 if policy == "good" else 0.6) * P["HP"]
-                atk = sorted([c for c in p.deck if c[0] > 0 and c[1] == 0], key=lambda c: -c[0])
-                if policy == "naive" or low or len(atk) < 2: p.hp = min(P["HP"], p.hp + P["HEAL"])
+            for _ in range(200):   # 戦闘や出来事が起きるマスに着くまで、続けて進む（何も起きないマスでは、番が終わらない）
+                adj = [(p.pos[0] + dx, p.pos[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+                adj = [c for c in adj if c in tiles]
+                if boss:
+                    adj.sort(key=lambda c: abs(c[0] - boss_pos[0]) + abs(c[1] - boss_pos[1])); mv = adj[0]
                 else:
-                    x, y = atk[0], atk[1]; d = list(p.deck); d.remove(x); d.remove(y); d.append(merge(x, y)); p.deck = d
-            elif typ == "trap":
-                p.hp -= P["TRAP"]
-                if p.hp <= 0: return False, step, boss
+                    un = [c for c in adj if not tiles[c]["seen"]]; mv = rng.choice(un or adj)
+                p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append((i, t))
+                if t["type"] == "boss":
+                    if boss is None:
+                        boss = dict(hp=boss_hp(fl["boss"]["max"], N), turn=1, ps=[i], found=step)
+                        p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
+                    elif boss["found"] == step:
+                        boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
+                    else: p.join_next = True
+                    break
+                per = t["type"] in ("chest", "rest", "trap")   # 宝箱・休憩・罠は人ごとに取れる（戦闘は共有）
+                typ = "empty" if ((i in t.get("done", ())) or t["cleared"] if per else t["cleared"]) else t["type"]
+                if typ in ("empty", "start"): continue
+                if typ == "fight":
+                    if not solo_fight(p, fl["solo"], policy, rng): return False, step, boss
+                elif typ == "chest":
+                    if "loot" not in t: t["loot"] = chest_cards(fl["card_scale"], rng, N)   # 中身は人数分。1枚ずつ取り、全員が取ると宝箱が無くなる
+                    c = pick_chest(p.deck, t["loot"], policy); t["loot"].remove(c); p.deck = p.deck + [c]
+                    if not t["loot"]: t["cleared"] = True
+                elif typ == "rest":
+                    low = p.hp < (0.7 if policy == "good" else 0.6) * P["HP"]
+                    atk = sorted([c for c in p.deck if c[0] > 0 and c[1] == 0], key=lambda c: -c[0])
+                    if policy == "naive" or low or len(atk) < 2: p.hp = min(P["HP"], p.hp + P["HEAL"])
+                    else:
+                        x, y = atk[0], atk[1]; d = list(p.deck); d.remove(x); d.remove(y); d.append(merge(x, y)); p.deck = d
+                elif typ == "trap":
+                    p.hp -= P["TRAP"]
+                    if p.hp <= 0: return False, step, boss
+                break
         if boss:
             pat = fl["boss"]["pat"]; d, kind = pat[(boss["turn"] - 1) % len(pat)]
             targets = boss["ps"] if kind == "all" else [boss["ps"][(boss["turn"] - 1) % len(boss["ps"])]]

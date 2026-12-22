@@ -242,3 +242,60 @@ describe("actions（観戦とボスの発見）", () =>
         r.status = "lost"; expect(watchable(r, 0)).toEqual([]);
     });
 });
+
+describe("actions（宝箱は人数分・戦闘か出来事まで進む）", () =>
+{
+    /** 宝箱のマスの隣に、全員を置く（テスト用） */
+    function nearChest(players: number, seed = 5): { r: Run; x: number; y: number }
+    {
+        const r = newRun(seed, players);
+        let found: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !found; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "chest") { found = [x, y]; break; }
+        const [x, y] = found!;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        for (let p = 0; p < players; p++) r.floor.pos[p] = [nb[0], nb[1]];
+        return { r, x, y };
+    }
+    it("宝箱の中身は、人数分。1枚ずつ取り、取ったカードは無くなる。全員が取ると、宝箱が無くなる", () =>
+    {
+        for (const n of [2, 3, 4])
+        {
+            const { r, x, y } = nearChest(n);
+            for (let p = 0; p < n; p++) act(r, p, { t: "move", x, y });
+            const loot = r.floor.map.tiles[y]![x]!.loot!;
+            expect(loot.length).toBe(n);
+            const decks = (p: number) => r.members[p]!.deck.length;
+            for (let p = 0; p < n; p++)
+            {
+                expect(r.floor.map.tiles[y]![x]!.loot!.length).toBe(n - p);
+                const pick = r.floor.map.tiles[y]![x]!.loot![0]!;
+                act(r, p, { t: "event", c: "pick", i: 0 });
+                expect(decks(p)).toBe(10);
+                expect(r.members[p]!.deck.some(c => c.a === pick.a && c.g === pick.g)).toBe(true);
+            }
+            expect(r.floor.map.tiles[y]![x]!.loot!.length).toBe(0);
+            expect(r.floor.map.tiles[y]![x]!.cleared).toBe(true);              // 全員が取って、宝箱は無くなった
+        }
+    });
+    it("あとから来た人は、残りの中から選ぶ。空になった宝箱は、もう開けられない", () =>
+    {
+        const { r, x, y } = nearChest(2);
+        act(r, 0, { t: "move", x, y }); act(r, 0, { t: "event", c: "pick", i: 1 });
+        expect(r.floor.map.tiles[y]![x]!.loot!.length).toBe(1);
+        act(r, 1, { t: "move", x, y });
+        expect(applyAction(r, 1, { t: "event", c: "pick", i: 1 }).ok).toBe(false);   // もう無い
+        act(r, 1, { t: "event", c: "pick", i: 0 });
+        expect(r.floor.map.tiles[y]![x]!.cleared).toBe(true);
+        r.floor.step[1] = "move"; r.floor.pos[1] = r.floor.pos[0]!;
+    });
+    it("戦闘や出来事が起きないマスでは、番が終わらず、続けて進める。起きたら、そこで止まる", () =>
+    {
+        const r = newRun(7, 2);
+        let moved = 0, guard = 0;
+        while (r.floor.step[0] === "move" && guard++ < 400) { step(r, 0); moved++; if (sceneOf(r, 0) !== "map") break; }
+        expect(moved).toBeGreaterThanOrEqual(1);
+        expect(sceneOf(r, 0)).not.toBe("map");                                    // 戦闘か出来事で止まった
+        expect(r.floor.step[0]).toBe("event");
+        expect(r.floor.step[1]).toBe("move");                                     // もう1人は、まだ動ける（待たされない）
+    });
+});
