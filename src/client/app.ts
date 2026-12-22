@@ -263,7 +263,7 @@ function mapHtml(): string
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.35"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>謎 ？イベント<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>謎 ？イベント<br>商 商人<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + dot + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
