@@ -1,19 +1,21 @@
 import math, random, re
-from shapely.geometry import Polygon, MultiPolygon
+from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
 from shapely import affinity
 INK='#1c1714'; PAPER='#ece4d0'
 OUT=7.6; LW=4.0   # 外側の縁（この半分が見える）／内側の線
 # 描き方の設定。line=内側の線の倍率 out=外側の縁 sh=影の広さの倍率 dark=影の濃さ
 # wob=揺れ off=縁のずれ（線の強弱） hatch=影を斜線で描く mute=色を紙に近づける割合
-ST0=dict(line=.8,out=8.5,sh=2.2,dark=.52,wob=2.4,off=(-3.2,2.8),hatch=False,mute=0)
+ST0=dict(line=.72,out=7.4,sh=2.2,dark=.52,wob=2.4,off=(-2.7,2.4),hatch=False,mute=.13,jit=.55,sketch=1.1,
+         deep=.32,feather=5.2,hi=.2)   # deep=いちばん奥の影の濃さ feather=影の境目のペン目の間隔 hi=光の当たる縁の明るさ
 ST=dict(ST0)
 def col(h):
     m=ST['mute']
     if not m or h==INK:return h
-    c=[int(h[i:i+2],16) for i in(1,3,5)];g=sum(c)/3;p=(236,228,208)
-    return '#%02x%02x%02x'%tuple(int((v*.72+g*.28)*(1-m)+q*m) for v,q in zip(c,p))
+    c=[int(h[i:i+2],16) for i in(1,3,5)];g=sum(c)/3;p=(104,104,72)
+    return '#%02x%02x%02x'%tuple(int((v*.74+g*.26)*(1-m)+q*m) for v,q in zip(c,p))
 def warm(h): return '#%02x%02x%02x'%tuple(int(int(h[i:i+2],16)*.8) for i in(1,3,5))   # 白い服の影
+def light(h,k): return '#%02x%02x%02x'%tuple(int(int(h[i:i+2],16)*(1-k)+q*k) for i,q in((1,255),(3,246),(5,222)))
 def P(s):
     r=[]
     for t in s.split():
@@ -45,15 +47,20 @@ def bez(s,t):
     a,b,c,d=s;u=1-t
     return tuple(u**3*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k] for k in(0,1))
 f=lambda v:('%.1f'%v).rstrip('0').rstrip('.') if '%.1f'%v not in('-0.0',) else '0'
-def poly_d(g,tol=.16):
+def poly_d(g,tol=.2):
     if g.is_empty: return ''
-    gs=g.geoms if hasattr(g,'geoms') else [g];d=''
-    for p in gs:
-        if p.geom_type!='Polygon' or p.area<2: continue
+    d=''
+    for p in (g.geoms if hasattr(g,'geoms') else [g]):
+        if p.geom_type!='Polygon' or p.area<1.2: continue
         p=p.simplify(tol)
         for r in [p.exterior,*p.interiors]:
-            c=list(r.coords)[:-1]
-            d+='M'+'L'.join(f(x)+' '+f(y) for x,y in c)+'Z'
+            c=[(round(x*10),round(y*10)) for x,y in list(r.coords)[:-1]];a,b=c[0];o=[]
+            for x,y in c[1:]:
+                if (x,y)!=(a,b):o+=[(x-a)/10,(y-b)/10];a,b=x,y
+            q=''
+            for v in o:
+                v=f(v).replace('0.','.',1) if abs(v)<1 else f(v);q+=('' if v[0]=='-' or not q else ' ')+v
+            d+=f'M{f(c[0][0]/10)} {f(c[0][1]/10)}l{q}Z'
     return d
 def dark(h,k=None):
     k=k or ST['dark']
@@ -64,7 +71,7 @@ class Scene:
         s.id=id
         s.r=random.Random(seed);s.el=[];s.sil=[];s.last=None;s.wob=wob
     def wobble(s,pts,closed=True):
-        o=[];sg=segs(pts,closed)
+        j=ST['jit'];pts=[(x+s.r.uniform(-j,j),y+s.r.uniform(-j,j),e) for x,y,e in pts];o=[];sg=segs(pts,closed)
         for i,q in enumerate(sg):
             L=math.dist(q[0],q[3]);o.append(pts[i]);n=int(L//26)
             for k in range(1,n+1):
@@ -99,9 +106,61 @@ class Scene:
             k=g.difference(affinity.translate(g,sh,-sh*.55)).buffer(-.8).buffer(.8).intersection(inn)
             dd=poly_d(k)
             if dd and ST['hatch']:s.hatch(k)
-            elif dd:s.el.append(f'<path d="{dd}" '+(f'fill="{INK}" fill-opacity=".32"' if parts else f'fill="{shc or dark(fill)}"')+'/>')
+            elif dd:
+                c=shc or dark(fill);s.el.append(f'<path d="{dd}" '+(f'fill="{INK}" fill-opacity=".32"' if parts else f'fill="{c}"')+'/>')
+                if not parts:s.feather(k,inn,c,min(1,sh/11))
+                e=g.difference(affinity.translate(g,sh*.36,-sh*.2)).buffer(-.7).buffer(.7).intersection(inn);dd=poly_d(e)
+                if dd and sh>4 and not parts:s.el.append(f'<path d="{dd}" fill="{dark(fill,ST["deep"]) if not shc else warm(c)}"/>')
+            if sh>6 and not parts:s.cross(e.buffer(-.6))
+            w=min(3.2,sh*.32);i2=g.buffer(-lw/2-1.1)
+            if sh>3 and not i2.is_empty:
+                dd=poly_d(i2.difference(affinity.translate(i2,-w,w*.75)).buffer(-.45).buffer(.45))
+                if dd:s.el.append(f'<path d="{dd}" fill="{light(fill,ST["hi"])}"/>')
+        if sil and g.area>500:   # なぞり直したような、ずれた細い線
+            s.el.append(f'<path d="{s.d([(x+s.r.uniform(-1.9,1.9),y+s.r.uniform(-1.9,1.9),e) for x,y,e in pts])}" class="k"/>')
         if sil:s.sil.append(g)
         return s
+    def cross(s,k):
+        """いちばん奥の影に、銅版画のような逆向きの線を重ねる"""
+        if k.is_empty:return
+        x0,y0,x1,y1=k.bounds;h=y1-y0;d='';x=x0-h*.7
+        while x<x1:
+            g=LineString([(x,y0),(x+h*.7,y1)]).intersection(k);x+=s.r.uniform(4,6.4)
+            for q in (g.geoms if hasattr(g,'geoms') else [g]):
+                if q.geom_type=='LineString' and q.length>3:
+                    (a,b),(c,e)=q.coords[0],q.coords[-1];d+=f'M{f(a)} {f(b)}l{f(c-a)} {f(e-b)}'
+        if d:s.el.append(f'<path d="{d}" class="k"/>')
+    def feather(s,k,inn,c,z=1):
+        """影の境目に、光の方へ抜ける短いペン目を入れる"""
+        d='';lim=inn.buffer(-1.4);b=inn.boundary
+        for p in (k.geoms if hasattr(k,'geoms') else [k]):
+            if p.geom_type!='Polygon' or p.area<25:continue
+            L=p.exterior.length;q=0
+            while q<L:
+                a=p.exterior.interpolate(q);q+=ST['feather']*s.r.uniform(.6,1.4)
+                if b.distance(a)<2:continue
+                n=s.r.uniform(4,10.5)*z;x,y=n*.9,-n*s.r.uniform(.42,.62)
+                if not lim.contains(Point(a.x+x,a.y+y)):continue
+                d+=f'M{f(a.x-x*.2)} {f(a.y-y*.2)}l{f(x*1.2)} {f(y*1.2)}'
+        if d:s.el.append(f'<path d="{d}" class="h" stroke="{c}"/>')
+    def fold(s,pts,w=3.4,side=1,k=2.6):
+        """布のしわ：線のわきに影の面を添える"""
+        c=dark(s.last[1]) if s.last[1] not in('#f4eedf','#f3ecda') else '#9e9993'
+        q=P(pts) if isinstance(pts,str) else pts
+        s.ink([(x-1.6*side,y+1.1,e) for x,y,e in q],w*k,c);return s.ink(q,w)
+    def lines(s,ls,w=2,c=INK):
+        for q in ls.split('|'):s.ink(q.strip(),w,c)
+        return s
+    def stitch(s,pts,c='#d8b98a',w=1.5,dash='3.4 3'):
+        q=P(pts) if isinstance(pts,str) else pts
+        s.el.append(f'<path d="{s.d(q,False)}" fill="none" stroke="{dark(col(c),.86)}" stroke-width="{w}" stroke-dasharray="{dash}"/>');return s
+    def scratch(s,ls,c):
+        """金属や革の傷：暗い線のとなりに明るい線"""
+        for q in ls.split('|'):
+            q=P(q.strip());s.ink(q,1.7);s.ink([(x+1.3,y+1,e) for x,y,e in q],1.5,c)
+        return s
+    def rivet(s,x,y,r,c):
+        return s.dot(x,y,r+1.3).dot(x,y,r,c).dot(x+r*.3,y-r*.35,r*.42,light(c,.6))
     def hatch(s,k):
         x0,y0,x1,y1=k.bounds;q=[];h=y1-y0;x=x0-h-(x0-h)%5.5
         while x<x1:q.append(Polygon([(x,y1),(x+1.7,y1),(x+h+1.7,y0),(x+h,y0)]));x+=5.5
@@ -128,7 +187,7 @@ class Scene:
             nx,ny=-(b[1]-a[1])/L*h,(b[0]-a[0])/L*h
             A.append((x+nx,y+ny));B.append((x-nx,y-ny))
         g=Polygon(A+B[::-1]);g=g if g.is_valid else g.buffer(0)
-        s.el.append(f'<path d="{poly_d(g,.15)}" fill="{c}"/>');return s
+        s.el.append(f'<path d="{poly_d(g,.2)}" fill="{c}"/>');return s
     def limb(s,ch,fill,**k):
         """(x,y,半幅) の列から腕・足・棒を作る"""
         n=len(ch);A=[];B=[]
@@ -144,7 +203,7 @@ class Scene:
         ox,oy=ST['off'];u=unary_union([affinity.translate(u,ox*q,oy*q) for q in(.4,.7,1)])
         d=poly_d(u,.12);gx,gw=ground
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 380" role="img" aria-label="{id_}">'
-         f'<style>.l{{stroke:{INK};stroke-width:{LW*ST['line']:.3g}}}#{k}-clear:target{{display:none}}#{k}-sil:target~*{{display:none}}</style>'
+         f'<style>.l{{stroke:{INK};stroke-width:{LW*ST['line']:.3g}}}\n.h{{fill:none;stroke-width:1.5}}.k{{fill:none;stroke:{INK};stroke-width:1.1;stroke-linejoin:round}}#{k}-clear:target{{display:none}}#{k}-sil:target~*{{display:none}}</style>'
          f'<defs><path id="{k}-o" d="{d}"/></defs>'
          f'<rect id="{k}-clear" width="260" height="380" fill="{PAPER}"/>'
          f'<g transform="translate({dx} {dy})" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="round">'
@@ -154,6 +213,31 @@ class Scene:
          +''.join(s.el)+'</g></svg>')
 def fist(S,x,y,rot,skin,s=1,flip=False,sh=4):
     """握った手。棒は手の後ろに先に描く。指の側が +x"""
-    S.shape(place("-11,-9 0,-12 10,-9 13,0 11,9 0,12 -11,9 -13,0",x,y,rot,s,flip),skin,sh=sh)
-    for q in("12,-4 5,-4 1,-3","13,2 6,2 1,3"):S.ink(place(q,x,y,rot,s,flip),2.6*s)
-    S.ink(place("-8,-7 -1,-5 1,1",x,y,rot,s,flip),2.8*s)
+    S.shape(place("-12,-8 -4,-11.5 5,-12! 11,-10 13,-6! 14,-1 13.4,0! 14,5 12,8! 8,12 -2,12 -11,9 -13,0",x,y,rot,s,flip),skin,sh=sh*.7)
+    c=dark(skin,.62)
+    for q in("13,-6 7,-6.4 3,-5.4","13.6,0 7,0 3,.6","12.6,6 7,6 2,6.4"):S.ink(place(q,x,y,rot,s,flip),2.1*s)
+    for q in("4,-9.6 3,-7","5,-3.8 4,-2","5,2.4 4,4.2"):S.ink(place(q,x,y,rot,s,flip),1.8*s,c)
+    S.shape(place("-10,-9! -3,-9 3,-5 5,1 2,4 -2,1 -6,-1! ",x,y,rot,s,flip),skin,sh=1.2,lw=2.6,sil=False)
+    S.ink(place("1.4,1.8 3.2,0 2.2,-1.6",x,y,rot,s,flip),1.3*s,light(skin,.5))
+    S.ink(place("-10,5 -7,6.4 -4,6",x,y,rot,s,flip),1.6*s,c)
+
+def eye(S,pl,x,y,w,h,iris,look=0,lid=3,side=1,skin='#e3b98f',lidc=INK):
+    """目：白目・瞳・光・まぶた・二重の線。side=1 は手前の目"""
+    q=lambda s:[(x+a*side,y+b,c) for a,b,c in P(s)]
+    k=f'{-w},{.4*h} {-w*.4},{-h*.8} {w*.4},{-h*.9} {w},{.1*h} {w*.4},{h*.75} {-w*.5},{h*.8}'
+    S.flat(pl(q(f'{-w*1.45},{.3*h} {-w*.7},{-h*1.7} {w*.7},{-h*1.7} {w*1.35},{0} {w*.9},{h*1.7} {-w*.5},{h*2}')),dark(skin,.62))
+    S.flat(pl(q(f'{-w*1.1},{.9*h} {0},{h*1.2} {w},{h*.9} {w*.5},{h*1.8} {-w*.5},{h*1.9}')),dark(skin,.44))
+    S.flat(pl(q(k)),'#e4dec2')
+    g=S.geom(pl(q(k)));cx,cy=pl([(x+look,y-.1*h,0)])[0][:2];z=math.dist(pl([(0,0,0)])[0][:2],pl([(1,0,0)])[0][:2])
+    for r,c in((h*.62,iris),(h*.3,INK)):
+        S.el.append(f'<path d="{poly_d(Point(cx,cy).buffer(r*z,6).intersection(g),.05)}" fill="{c}"/>')
+    
+    S.ink(pl(q(f'{-w*1.2},{.7*h} {-w*.5},{-h*.75} {w*.4},{-h*.95} {w*1.1},{.1*h}')),lid,lidc,(.3,.3))
+    S.ink(pl(q(f'{-w*.8},{h*.75} {0},{h*1.05} {w*.8},{h*.5}')),1.5,dark(skin,.45))
+    S.ink(pl(q(f'{-w*.9},{-h*.7} {0},{-h*1.75} {w},{-h*1.1}')),1.5,dark(skin,.55))
+
+def J(pl,ls): return '|'.join(' '.join(f'{x:.1f},{y:.1f}' for x,y,_ in pl(q)) for q in ls.split('|'))
+def patch(S,x,y,rot,s,c,th='#d8b98a'):
+    """つぎ当て：布と、大きめの縫い目"""
+    S.shape(place("-8,-9! 8,-7! 9,7! -7,9!",x,y,rot,s),c,sh=2,lw=2.2,sil=False)
+    for q in("-10,-5 -5,-5","-10,1 -5,1","-9,6 -4,6","-4,-11 -4,-6","2,-11 2,-6","6,-4 11,-4","6,2 11,2","-2,6 -2,11","4,5 4,10"):S.ink(place(q,x,y,rot,s),1.7,th,(.7,.7))
