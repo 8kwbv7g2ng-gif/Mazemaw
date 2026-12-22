@@ -1,5 +1,5 @@
 {
-  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻め・守り・補助・回復の16キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
+  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。全20キャラ（5役割×4体）。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
   "passives": [
     {
       "id": "kiri-1A",
@@ -1152,6 +1152,294 @@
       "slot": "C",
       "name": "禁忌の術",
       "text": "1戦に1回、回復カードを出すと、敵全体にもそのダメージ"
+    },
+    {
+      "id": "jack-1A",
+      "char": "jack",
+      "floor": 1,
+      "slot": "A",
+      "name": "強運",
+      "text": "運まかせの成功率＋5％"
+    },
+    {
+      "id": "jack-1B",
+      "char": "jack",
+      "floor": 1,
+      "slot": "B",
+      "name": "先手の賭け",
+      "text": "戦闘の最初の番、最初の運まかせの成功率＋20％"
+    },
+    {
+      "id": "jack-1C",
+      "char": "jack",
+      "floor": 1,
+      "slot": "C",
+      "name": "勝負勘",
+      "text": "運まかせに成功するたび、次の攻撃＋2"
+    },
+    {
+      "id": "jack-2A",
+      "char": "jack",
+      "floor": 2,
+      "slot": "A",
+      "name": "二度目の正直",
+      "text": "外れた次の運まかせは、成功率＋20％"
+    },
+    {
+      "id": "jack-2B",
+      "char": "jack",
+      "floor": 2,
+      "slot": "B",
+      "name": "笑顔の余裕",
+      "text": "運まかせが外れても、守り3"
+    },
+    {
+      "id": "jack-2C",
+      "char": "jack",
+      "floor": 2,
+      "slot": "C",
+      "name": "連勝の勢い",
+      "text": "成功が続くほど、ダメージが増える（最大＋8）"
+    },
+    {
+      "id": "jack-3A",
+      "char": "jack",
+      "floor": 3,
+      "slot": "A",
+      "name": "勝負師の目",
+      "text": "成功率の上限が95％から100％になる"
+    },
+    {
+      "id": "jack-3B",
+      "char": "jack",
+      "floor": 3,
+      "slot": "B",
+      "name": "大当たり",
+      "text": "運まかせが成功すると、エネルギー＋1"
+    },
+    {
+      "id": "jack-3C",
+      "char": "jack",
+      "floor": 3,
+      "slot": "C",
+      "name": "必中の一撃",
+      "text": "1戦に1回、運まかせを必ず成功させる"
+    },
+    {
+      "id": "tobi-1A",
+      "char": "tobi",
+      "floor": 1,
+      "slot": "A",
+      "name": "お守り",
+      "text": "戦闘の最初に、成功率＋10％（その戦いの間）"
+    },
+    {
+      "id": "tobi-1B",
+      "char": "tobi",
+      "floor": 1,
+      "slot": "B",
+      "name": "道化の技",
+      "text": "運まかせが外れても、カードを1枚引く"
+    },
+    {
+      "id": "tobi-1C",
+      "char": "tobi",
+      "floor": 1,
+      "slot": "C",
+      "name": "ひょうきん",
+      "text": "毎番、最初の運まかせのコスト－1（最低1）"
+    },
+    {
+      "id": "tobi-2A",
+      "char": "tobi",
+      "floor": 2,
+      "slot": "A",
+      "name": "幸運の鈴",
+      "text": "成功率アップのカードの効果＋5％"
+    },
+    {
+      "id": "tobi-2B",
+      "char": "tobi",
+      "floor": 2,
+      "slot": "B",
+      "name": "福の気配",
+      "text": "運まかせが外れるたび、成功率＋5％（その戦いの間）"
+    },
+    {
+      "id": "tobi-2C",
+      "char": "tobi",
+      "floor": 2,
+      "slot": "C",
+      "name": "笑う門",
+      "text": "成功率アップのカードを出すと、守り4"
+    },
+    {
+      "id": "tobi-3A",
+      "char": "tobi",
+      "floor": 3,
+      "slot": "A",
+      "name": "大道芸",
+      "text": "成功率が80％以上のとき、ダメージ＋30％"
+    },
+    {
+      "id": "tobi-3B",
+      "char": "tobi",
+      "floor": 3,
+      "slot": "B",
+      "name": "福を呼ぶ",
+      "text": "成功率アップのカードを出すたび、エネルギー＋1（1番に1回）"
+    },
+    {
+      "id": "tobi-3C",
+      "char": "tobi",
+      "floor": 3,
+      "slot": "C",
+      "name": "悪運の逆転",
+      "text": "1戦に1回、外れを成功に変える"
+    },
+    {
+      "id": "lotta-1A",
+      "char": "lotta",
+      "floor": 1,
+      "slot": "A",
+      "name": "貯め込み",
+      "text": "戦いに勝つたび、コイン＋3"
+    },
+    {
+      "id": "lotta-1B",
+      "char": "lotta",
+      "floor": 1,
+      "slot": "B",
+      "name": "目ざとい",
+      "text": "宝箱から出るコイン＋30％"
+    },
+    {
+      "id": "lotta-1C",
+      "char": "lotta",
+      "floor": 1,
+      "slot": "C",
+      "name": "財布の守り",
+      "text": "持っているコイン10ごとに、毎番の守り＋1（最大＋5）"
+    },
+    {
+      "id": "lotta-2A",
+      "char": "lotta",
+      "floor": 2,
+      "slot": "A",
+      "name": "ギャンブルの名手",
+      "text": "ギャンブルマスの成功率＋15％"
+    },
+    {
+      "id": "lotta-2B",
+      "char": "lotta",
+      "floor": 2,
+      "slot": "B",
+      "name": "儲け話",
+      "text": "ギャンブルマスで勝つと、報酬が2倍"
+    },
+    {
+      "id": "lotta-2C",
+      "char": "lotta",
+      "floor": 2,
+      "slot": "C",
+      "name": "商人泣かせ",
+      "text": "商人での買い物が10％安くなる"
+    },
+    {
+      "id": "lotta-3A",
+      "char": "lotta",
+      "floor": 3,
+      "slot": "A",
+      "name": "大儲け",
+      "text": "持っているコイン10につき、攻撃＋1（最大＋8）"
+    },
+    {
+      "id": "lotta-3B",
+      "char": "lotta",
+      "floor": 3,
+      "slot": "B",
+      "name": "投資",
+      "text": "休憩所でコイン5を払うと、体力が5回復"
+    },
+    {
+      "id": "lotta-3C",
+      "char": "lotta",
+      "floor": 3,
+      "slot": "C",
+      "name": "黄金の勘",
+      "text": "ギャンブルマスで外れても、賭けたコインが半分戻る"
+    },
+    {
+      "id": "noel-1A",
+      "char": "noel",
+      "floor": 1,
+      "slot": "A",
+      "name": "度胸",
+      "text": "体力を賭けるカードの賭ける量が－2（最低1）"
+    },
+    {
+      "id": "noel-1B",
+      "char": "noel",
+      "floor": 1,
+      "slot": "B",
+      "name": "豹変",
+      "text": "体力が半分以下なら、運まかせのダメージ＋30％"
+    },
+    {
+      "id": "noel-1C",
+      "char": "noel",
+      "floor": 1,
+      "slot": "C",
+      "name": "静かな勝負",
+      "text": "戦闘の最初に体力－3。その戦いの間、攻撃＋3"
+    },
+    {
+      "id": "noel-2A",
+      "char": "noel",
+      "floor": 2,
+      "slot": "A",
+      "name": "賭け事の才",
+      "text": "体力を賭けて成功すると、賭けた体力が戻る"
+    },
+    {
+      "id": "noel-2B",
+      "char": "noel",
+      "floor": 2,
+      "slot": "B",
+      "name": "大胆",
+      "text": "体力を賭けるカードのダメージ＋20％"
+    },
+    {
+      "id": "noel-2C",
+      "char": "noel",
+      "floor": 2,
+      "slot": "C",
+      "name": "眼鏡の奥",
+      "text": "体力を賭けるカードのコスト－1（最低1）"
+    },
+    {
+      "id": "noel-3A",
+      "char": "noel",
+      "floor": 3,
+      "slot": "A",
+      "name": "全てを賭ける",
+      "text": "賭けた体力の分、次の番の守りになる"
+    },
+    {
+      "id": "noel-3B",
+      "char": "noel",
+      "floor": 3,
+      "slot": "B",
+      "name": "死線",
+      "text": "体力が1のとき、運まかせの成功率＋30％"
+    },
+    {
+      "id": "noel-3C",
+      "char": "noel",
+      "floor": 3,
+      "slot": "C",
+      "name": "不敗",
+      "text": "1戦に1回、体力を賭けて外れたら、体力を全部戻す"
     }
   ]
 }
