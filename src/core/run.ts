@@ -30,7 +30,7 @@ import { Rng } from "./rng";
  */
 export const SAVE_VERSION = 6;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */

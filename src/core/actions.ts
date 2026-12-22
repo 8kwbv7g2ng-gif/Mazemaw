@@ -258,7 +258,7 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
 /** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり */
 function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
 {
-    for (const q of b.ps) { const n = b.coinGain?.[q] ?? 0; if (n > 0) gainCoin(run, q, n); }        // カードで増えたコイン（金のさいころ・福の神）
+    for (const q of b.ps) { const n = b.coinGain?.[q] ?? 0; if (n > 0) gainCoin(run, q, n); const m = run.members[q]; if (m && b.gl?.[q]) m.gl = Math.min(30, (m.gl ?? 0) + (b.gl[q] as number)); if (m && b.gx?.[q]) m.gx = true; }        // カードで増えたコイン（金のさいころ・福の神）
     const fs = run.floor;
     if (b.kind === "boss")
     {
