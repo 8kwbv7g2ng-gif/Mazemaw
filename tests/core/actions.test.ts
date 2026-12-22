@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, playCard, reach } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -509,10 +509,10 @@ describe("use（マップで使うアイテム）", () =>
         act(r, 0, { t: "use", i: 0, x: to![0], y: to![1] });
         expect(r.floor.pos[0]).toEqual(to!); expect(r.members[0]!.items).toEqual([]);
     });
-    it("ひとり用の移動アイテムは4種、みんな用は3種。ひとりで遊ぶときは、みんな用は店に並ばない", () =>
+    it("ひとり用の移動アイテムは4種、みんな用は7種。ひとりで遊ぶときは、みんな用は店に並ばない", () =>
     {
         const solo = gearList("item").filter(d => d.group === "solo"), multi = gearList("item").filter(d => d.group === "multi");
-        expect(solo.length).toBe(4); expect(multi.length).toBe(3);
+        expect(solo.length).toBe(4); expect(multi.length).toBe(7);
         for (let seed = 1; seed <= 40; seed++)
         {
             const r = newRun(seed, 1);
@@ -564,5 +564,39 @@ describe("use（マップで使うアイテム）", () =>
     {
         const r = three(); r.members[0]!.items = ["m2"]; r.floor.step[0] = "wait";
         expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
+    });
+});
+
+describe("use（みんな用を増やす）", () =>
+{
+    it("癒しの鈴：指名した仲間を回復（倒れていても起きる）。癒しの鐘：全員を回復。上限は超えない", () =>
+    {
+        const r = newRun(5, 3); const top = r.members[0]!.hp;
+        r.members[1]!.hp = 0; r.members[2]!.hp = top - 3; r.members[0]!.hp = top - 10;
+        r.members[0]!.items = ["m9", "m10"];
+        expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false);
+        expect(applyAction(r, 0, { t: "use", i: 0, to: 0 }).ok).toBe(false);
+        act(r, 0, { t: "use", i: 0, to: 1 }); expect(r.members[1]!.hp).toBe(12);
+        act(r, 0, { t: "use", i: 0 });                                                       // 鐘
+        expect(r.members[0]!.hp).toBe(top - 4); expect(r.members[1]!.hp).toBe(18); expect(r.members[2]!.hp).toBe(top);
+        expect(r.members[0]!.items).toEqual([]);
+    });
+    it("分け合いの袋：コインを渡す。足りないと断る（使ったことにならない）", () =>
+    {
+        const r = newRun(5, 2); r.members[0]!.items = ["m11"]; r.members[0]!.coin = 9;
+        expect(applyAction(r, 0, { t: "use", i: 0, to: 1 }).ok).toBe(false); expect(r.members[0]!.items.length).toBe(1);
+        r.members[0]!.coin = 25; act(r, 0, { t: "use", i: 0, to: 1 });
+        expect(r.members[0]!.coin).toBe(15); expect(r.members[1]!.coin).toBe(10);
+    });
+    it("道連れの靴：指名した仲間と2人で、同じマスへ移動する", () =>
+    {
+        const r = newRun(5, 2); r.members[0]!.items = ["m12"];
+        const [sx, sy] = r.floor.pos[0]!;
+        const tgt = [...itemTargets(r.floor, [sx, sy], "move", 3)].map(k => k.split(",").map(Number) as [number, number]).find(([x, y]) => r.floor.map.tiles[y]![x]!.type === "empty");
+        if (!tgt) { return; }                                                                // 3マス以内に空きマスが無い地図は、飛ばす
+        r.floor.map.tiles[tgt[1]]![tgt[0]]!.seen = true;
+        expect(applyAction(r, 0, { t: "use", i: 0, x: tgt[0], y: tgt[1] }).ok).toBe(false);   // 仲間を指名していない
+        act(r, 0, { t: "use", i: 0, x: tgt[0], y: tgt[1], to: 1 });
+        expect(r.floor.pos[0]).toEqual(tgt); expect(r.floor.pos[1]).toEqual(tgt);
     });
 });

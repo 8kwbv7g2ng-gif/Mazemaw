@@ -1,5 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard } from "./battle";
 import type { Card } from "./cards";
+import floors from "../../data/floors.json";
 import { gearDef } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
@@ -240,6 +241,31 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
         for (const q of who) fs.pos[q] = [...here] as [number, number];
         msg = "仲間 " + who.length + " 人を、このマスに呼んだ。";
     }
+    else if (d.use === "healAll")
+    {
+        const hp = floors.player.hp;                                  // 倒れている仲間も、少し起きる。戦闘中の人は、戦闘の体力が別にあるので除く
+        const who = fs.players.filter(q => !!run.members[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q)));
+        for (const q of who) { const mq = run.members[q] as Member; mq.hp = Math.min(hp, mq.hp + (d.amount ?? 0)); }
+        msg = "みんなの体力を " + (d.amount ?? 0) + " 回復した。";
+    }
+    else if (d.use === "healOne" || d.use === "giveCoin")
+    {
+        if (a.to === undefined || !Number.isInteger(a.to) || a.to === p || !run.members[a.to] || !fs.players.includes(a.to)) return no("その仲間には使えない");
+        const mq = run.members[a.to] as Member;
+        if (d.use === "healOne")
+        {
+            if (battleOf(run, a.to) || run.boss?.ps.includes(a.to)) return no("戦っている仲間には使えない");
+            const before = mq.hp; mq.hp = Math.min(floors.player.hp, mq.hp + (d.amount ?? 0));
+            msg = "仲間の体力を " + (mq.hp - before) + " 回復した。";
+        }
+        else
+        {
+            const n = d.amount ?? 0;
+            if (m.coin < n) return no(currencyName + "が足りない（" + n + " 要る）");
+            m.coin -= n; mq.coin += n;
+            msg = "仲間に " + n + " " + currencyName + "を渡した。";
+        }
+    }
     else if (d.use === "gatherOne" || d.use === "swap")
     {
         if (a.to === undefined || !Number.isInteger(a.to) || !free(a.to)) return no("その仲間には使えない");
@@ -257,10 +283,21 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
         const via = d.use === "move" ? [reach(fs, here, d.range ?? 3).get(x + "," + y)?.prev ?? here] : ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([u, v]) => [x + u, y + v] as [number, number]).filter(([u, v]) => { const t = fs.map.tiles[v]?.[u]; return !!t && t.type !== "wall"; });
         const stage = via[0];
         if (!stage) return no("そこへは行けない");
+        let mate: number | undefined;
+        if (d.use === "moveWith")
+        {
+            if (a.to === undefined || !Number.isInteger(a.to) || !free(a.to)) return no("その仲間には使えない");
+            mate = a.to;
+        }
         m.items.splice(a.i, 1);
         fs.pos[p] = [...stage] as [number, number];
         const res = doMove(run, p, x, y);
         if (!res.ok) { fs.pos[p] = here; m.items.splice(a.i, 0, id as string); return res; }
+        if (mate !== undefined)                                         // 仲間も、同じマスにふつうに入る
+        {
+            fs.pos[mate] = [...stage] as [number, number];
+            if (!doMove(run, mate, x, y).ok) fs.pos[mate] = [x, y];
+        }
         return yes({ msg: d.name + "を使った。" + res.note.msg, log: d.name + "を使った。" + (res.note.log ?? "") });
     }
     m.items.splice(a.i, 1);

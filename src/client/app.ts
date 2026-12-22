@@ -30,6 +30,7 @@ interface App
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
     inv: boolean;                 // 持ち物の画面を開いているか
     invFor: number;               // 持ち物の画面で見ている人（自分か、仲間）
+    pickWith: number | undefined; // 道連れの靴：いっしょに行く仲間
     pickTile: number | null;      // 風の靴の行き先を選んでいる（アイテムの番号）
     useSel: number | null;        // 仲間を指名するアイテムを選んでいる（アイテムの番号）
     invTab: number;               // 持ち物の画面の段（0 持ち物／1 デッキ）
@@ -41,7 +42,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0, pickTile: null, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", shop: "商", boss: "主", empty: "", start: "" };
@@ -92,8 +93,8 @@ function dispatch(a: Action): void
     if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
     const r = applyAction(run, ME, a);
-    if (!r.ok) { app.bmsg = r.reason; app.pickTile = null; if (sceneOf(run, ME) === "map") app.msg = r.reason; render(); return; }
-    app.pickTile = null; app.useSel = null;
+    if (!r.ok) { app.bmsg = r.reason; app.pickTile = null; app.pickWith = undefined; if (sceneOf(run, ME) === "map") app.msg = r.reason; render(); return; }
+    app.pickTile = null; app.pickWith = undefined; app.useSel = null;
     afterAction(before, r.note);
     if (app.room) { saveMp(); app.room.publish(run, ME, r.note); }
 }
@@ -253,7 +254,7 @@ function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: numbe
     const d = gearDef(kind, id);
     const cls = kind === "weapon" ? "t-atk" : kind === "armor" ? "t-def" : "t-mix";
     const mark = kind === "weapon" ? "武器" : kind === "armor" ? "防具" : "道具";
-    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.use === "move" ? (d.range ?? 0) + "マス移動" : d?.use === "jump" ? "2マス先へ跳ぶ" : d?.use === "warpSeen" ? "行った所へ" : d?.use === "gatherAll" ? "全員を呼ぶ" : d?.use === "gatherOne" ? "1人を呼ぶ" : d?.use === "swap" ? "場所を交換" : "（あとで）");
+    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.use === "move" ? (d.range ?? 0) + "マス移動" : d?.use === "jump" ? "2マス先へ跳ぶ" : d?.use === "warpSeen" ? "行った所へ" : d?.use === "gatherAll" ? "全員を呼ぶ" : d?.use === "gatherOne" ? "1人を呼ぶ" : d?.use === "swap" ? "場所を交換" : d?.use === "healOne" ? "仲間を回復" : d?.use === "healAll" ? "みんなを回復" : d?.use === "giveCoin" ? "コインを渡す" : d?.use === "moveWith" ? "2人で移動" : "（あとで）");
     return '<div class="card ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm" style="margin-left:4px">' + mark + '</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:14px">' + eff + "</span></div>";
 }
 
@@ -618,11 +619,18 @@ function onClick(ev: Event): void
         const run = app.run as Run, d = gearDef("item", run.members[ME]?.items[i] ?? null);
         if (!d?.use) return;
         if (d.use === "move" || d.use === "jump" || d.use === "warpSeen") { app.pickTile = i; app.inv = false; app.msg = "行き先のマスを押そう（光っているマス）"; render(); }
-        else if (d.use === "gatherOne" || d.use === "swap") { app.useSel = i; render(); }
+        else if (d.use === "gatherOne" || d.use === "swap" || d.use === "healOne" || d.use === "giveCoin" || d.use === "moveWith") { app.useSel = i; render(); }
         else { app.inv = false; dispatch({ t: "use", i }); }
     }
-    else if (a === "usewho") { const k = app.useSel; app.useSel = null; app.inv = false; if (k !== null) dispatch({ t: "use", i: k, to: i }); }
-    else if (a === "usecancel") { app.useSel = null; app.pickTile = null; render(); }
+    else if (a === "usewho")
+    {
+        const k = app.useSel; app.useSel = null; app.inv = false;
+        if (k === null) return;
+        const run = app.run as Run;
+        if (gearDef("item", run.members[ME]?.items[k] ?? null)?.use === "moveWith") { app.pickTile = k; app.pickWith = i; app.msg = "行き先のマスを押そう（光っているマス。仲間もいっしょに行く）"; render(); }
+        else dispatch({ t: "use", i: k, to: i });
+    }
+    else if (a === "usecancel") { app.useSel = null; app.pickTile = null; app.pickWith = undefined; render(); }
     else if (a === "invwho") { app.invFor = i; render(); }
     else if (a === "invtab") { app.invTab = i; render(); }
     else if (a === "invclose") { app.inv = false; render(); }
@@ -642,7 +650,7 @@ function onClick(ev: Event): void
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
     else if (a === "next") dispatch({ t: "next" });
-    else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y }); else dispatch({ t: "move", x, y }); }
+    else if (a === "tile") { const x = Number(t.dataset.x), y = Number(t.dataset.y); if (app.pickTile !== null) dispatch({ t: "use", i: app.pickTile, x, y, ...(app.pickWith === undefined ? {} : { to: app.pickWith }) }); else dispatch({ t: "move", x, y }); }
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
     else if (a === "end") dispatch({ t: "end" });

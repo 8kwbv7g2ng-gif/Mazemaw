@@ -203,7 +203,7 @@ export function itemTargets(fs: FloorState, from: [number, number], use: string,
 {
     const out = new Set<string>();
     const open = (x: number, y: number): boolean => { const t = tileAt(fs, x, y); return t !== undefined && t.type !== "wall"; };
-    if (use === "move") { for (const [k, v] of reach(fs, from, range)) { const [x, y] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && shown(fs, x, y)) out.add(k); } }
+    if (use === "move" || use === "moveWith") { for (const [k, v] of reach(fs, from, range)) { const [x, y] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && shown(fs, x, y)) out.add(k); } }
     else if (use === "jump") { for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as [number, number][]) { const x = from[0] + a, y = from[1] + b; if (open(x, y) && shown(fs, x, y)) out.add(x + "," + y); } }
     else if (use === "warpSeen") { for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) { const t = tileAt(fs, x, y); if (t && t.type !== "wall" && t.seen && !(x === from[0] && y === from[1])) out.add(x + "," + y); } }
     return out;

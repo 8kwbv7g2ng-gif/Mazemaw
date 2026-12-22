@@ -106,6 +106,42 @@
       "use": "swap",
       "group": "multi",
       "text": "指名した仲間と、マスを入れ替える"
+    },
+    {
+      "id": "m9",
+      "name": "癒しの鈴",
+      "price": 16,
+      "use": "healOne",
+      "amount": 12,
+      "group": "multi",
+      "text": "指名した仲間の体力を12回復する（倒れている仲間も起きる）"
+    },
+    {
+      "id": "m10",
+      "name": "癒しの鐘",
+      "price": 22,
+      "use": "healAll",
+      "amount": 6,
+      "group": "multi",
+      "text": "全員（自分を含む）の体力を6回復する"
+    },
+    {
+      "id": "m11",
+      "name": "分け合いの袋",
+      "price": 8,
+      "use": "giveCoin",
+      "amount": 10,
+      "group": "multi",
+      "text": "指名した仲間に、コインを10渡す"
+    },
+    {
+      "id": "m12",
+      "name": "道連れの靴",
+      "price": 26,
+      "use": "moveWith",
+      "range": 3,
+      "group": "multi",
+      "text": "指名した仲間と2人で、3マス以内の見えているマスへ一気に移動する"
     }
   ]
 }
