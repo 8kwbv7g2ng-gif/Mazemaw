@@ -5,7 +5,7 @@ import json, html, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 chars = json.load(open(root / "data/characters.json", encoding="utf-8"))["characters"]
 INK = "#2b2118"
-ROLE = {"attack": ("Slayer／攻め", "#b5473a"), "defense": ("Guardian／守り", "#3f6fa8"), "support": ("Tactician／補助", "#8a6bb0"), "heal": ("Cleric／回復", "#4f9a7a"), "luck": ("Wildcard／運まかせ", "#c28f2c")}
+ROLE = {"attack": ("Slayer", "#b5473a"), "defense": ("Guardian", "#3f6fa8"), "support": ("Tactician", "#8a6bb0"), "heal": ("Cleric", "#4f9a7a"), "luck": ("Wildcard", "#c28f2c")}
 
 # id: 絵の設定（bg 背景色／skin 肌／hair 髪色／style 髪型／cloth 服／extras 持ち物など）と、物語
 S = {
