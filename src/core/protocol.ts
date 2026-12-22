@@ -44,7 +44,7 @@ export function parseAction(x: unknown): Action | null
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
         case "event":
-            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
         case "sell": return (x.slot === "weapon" || x.slot === "armor" || x.slot === "item") && (x.i === undefined || (Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10)) ? { t: "sell", slot: x.slot, ...(x.i === undefined ? {} : { i: x.i as number }) } : null;
         case "use":

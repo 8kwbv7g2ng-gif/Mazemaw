@@ -155,6 +155,7 @@
    "chest": 7,
    "empty": 8,
    "fight": 11,
+   "mystery": 3,
    "rest": 6,
    "trap": 3
   }

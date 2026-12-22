@@ -13,3 +13,4 @@ export * from "./shop";
 export * from "./pressure";
 export * from "./gear";
 export * from "./relic";
+export * from "./events";

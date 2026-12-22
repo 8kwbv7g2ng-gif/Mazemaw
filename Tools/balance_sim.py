@@ -15,7 +15,7 @@ P = dict(
     W=6, H=6, HP=40, ENERGY=3, HAND=5, MERGE_COST=1, MERGE_RATE=1.25,
     TRAP=5, HEAL=12, FLOOR_HEAL=12,
     # マスの割合（スタートとボス以外）。地図の大きさは人数で変える（2人=6×6、3〜4人=7×7）。ボスの最小距離は 横+縦-5
-    TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, empty=8),
+    TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, mystery=3, empty=8),
     # 人数が増えるほどボスのHPを増やす：0.7 + 0.15 * 人数（2人で 1.0 倍、3人で 1.15 倍、4人で 1.3 倍）
     FLOORS=[
         dict(name="1階", solo=dict(name="小鬼", max=26, pat=[(7, "self"), (7, "self"), (11, "self")]),
@@ -150,7 +150,7 @@ def run_floor(players, fl, policy, rng):
                         boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
                     else: p.join_next = True
                     break
-                per = t["type"] in ("chest", "rest", "trap")   # 宝箱・休憩・罠は人ごとに取れる（戦闘は共有）
+                per = t["type"] in ("chest", "rest", "trap", "mystery")   # 宝箱・休憩・罠は人ごとに取れる（戦闘は共有）
                 typ = "empty" if ((i in t.get("done", ())) or t["cleared"] if per else t["cleared"]) else t["type"]
                 if typ in ("empty", "start"): continue
                 if typ == "fight":
@@ -184,7 +184,7 @@ def run_floor(players, fl, policy, rng):
             boss["turn"] += 1
             for i in boss["ps"]: begin_round(players[i].st, rng)
         for i, t in entered:
-            if t["type"] in ("chest", "rest", "trap"): t.setdefault("done", set()).add(i)
+            if t["type"] in ("chest", "rest", "trap", "mystery"): t.setdefault("done", set()).add(i)
             elif t["type"] != "boss": t["cleared"] = True
     return False, step, boss  # 300歩で終わらない＝止まった
 

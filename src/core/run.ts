@@ -28,10 +28,10 @@ export const SAVE_VERSION = 5;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[] }
 export type RunStatus = "playing" | "won" | "lost";
-export type EventType = "chest" | "reward" | "rest" | "trap" | "shop";
+export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number] }
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string }
 
 export interface Run
 {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -46,7 +46,7 @@ function play(run: Run, p: number): boolean
     if (sc === "event")
     {
         const ev = run.ev[p]!;
-        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : "pick", i: 0 });
+        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : ev.type === "mystery" ? "opt" : "pick", i: ev.type === "mystery" ? (eventDef(ev.eid)!.choices.length - 1) : 0 });
         return true;
     }
     if (sc === "floorclear") { if (run.ready.includes(p)) return false; act(run, p, { t: "next" }); return true; }
@@ -777,5 +777,57 @@ describe("relic（追加の7つ）", () =>
         r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
         const c0 = r.members[0]!.coin; act(r, 0, { t: "event", c: "pick", i: 0 });
         expect(r.members[0]!.coin - c0).toBe(4 + 6);                                        // 1階の宝箱の収入4 + 袋6
+    });
+});
+
+describe("？イベント（data/events.json の表で増やせる）", () =>
+{
+    function enter(r: Run, p: number): void
+    {
+        let f: [number, number] | null = null;
+        for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "mystery") { f = [x, y]; break; }
+        const [x, y] = f!;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
+        r.floor.pos[p] = nb; act(r, p, { t: "move", x, y });
+    }
+    it("？イベントのマスがあり、踏むと、表のどれかのイベントが起きる。選ぶと済みになる（人ごと）", () =>
+    {
+        const r = newRun(5, 2); enter(r, 0);
+        const ev = r.ev[0]!; expect(ev.type).toBe("mystery"); expect(eventDef(ev.eid)).toBeDefined();
+        expect(applyAction(r, 0, { t: "event", c: "opt", i: 99 }).ok).toBe(false);
+        act(r, 0, { t: "event", c: "opt", i: eventDef(ev.eid)!.choices.length - 1 });
+        expect(r.ev[0]).toBeUndefined();
+    });
+    it("全イベントの全選択肢が、最後まで動く（体力は0にならない・コインは負にならない）", () =>
+    {
+        for (const def of EVENTS) for (let k = 0; k < def.choices.length; k++) for (let seed = 1; seed <= 20; seed++)
+        {
+            const r = newRun(seed, 2); const m = r.members[0]!; m.coin = 50; m.hp = 5;
+            enter(r, 0); r.ev[0]!.eid = def.id;
+            const res = applyAction(r, 0, { t: "event", c: "opt", i: k });
+            expect(res.ok, def.id + "/" + k).toBe(true);
+            expect(m.hp).toBeGreaterThanOrEqual(1); expect(m.coin).toBeGreaterThanOrEqual(0);
+        }
+    });
+    it("コインが足りない選択肢は選べない。選べないときは何も起きない", () =>
+    {
+        const r = newRun(5, 2); enter(r, 0); r.ev[0]!.eid = "e2"; r.members[0]!.coin = 3;
+        expect(applyAction(r, 0, { t: "event", c: "opt", i: 0 }).ok).toBe(false);
+        expect(r.ev[0]).toBeDefined(); expect(r.members[0]!.coin).toBe(3);
+    });
+    it("確かめ：呪いの宝箱は体力－8でカード1枚／賭けは当たりで＋10・外れで－10", () =>
+    {
+        const r = newRun(5, 2); enter(r, 0); r.ev[0]!.eid = "e4"; const d0 = r.members[0]!.deck.length, h0 = r.members[0]!.hp;
+        act(r, 0, { t: "event", c: "opt", i: 0 });
+        expect(r.members[0]!.deck.length).toBe(d0 + 1); expect(r.members[0]!.hp).toBe(h0 - 8);
+        const outcomes = new Set<number>();
+        for (let s = 1; s <= 30; s++) { const q = newRun(s, 2); enter(q, 0); q.ev[0]!.eid = "e5"; q.members[0]!.coin = 50; act(q, 0, { t: "event", c: "opt", i: 0 }); outcomes.add(q.members[0]!.coin); }
+        expect([...outcomes].sort()).toEqual([40, 60]);
+    });
+    it("保存して読んでも、イベントの途中が戻る", () =>
+    {
+        const r = newRun(5, 2); enter(r, 0);
+        const back = parseSave(serialize(r)); expect(back.ok).toBe(true);
+        if (back.ok) expect(back.run.ev[0]!.eid).toBe(r.ev[0]!.eid);
     });
 });

@@ -42,7 +42,7 @@ export function newFloorState(rng: Rng, players: number): FloorState
 const tileAt = (fs: FloorState, x: number, y: number): Tile | undefined => fs.map.tiles[y]?.[x];
 
 /** 人ごとに取れるマス（宝箱・休憩・罠）。誰かが取っても、ほかの人はまた取れる */
-export const isPerPlayer = (type: TileType): boolean => type === "chest" || type === "rest" || type === "trap";
+export const isPerPlayer = (type: TileType): boolean => type === "chest" || type === "rest" || type === "trap" || type === "mystery";
 
 /** その人にとって、このマスの中身は片づいているか（画面の「済」の表示に使う） */
 export function isDoneFor(fs: FloorState, x: number, y: number, p: number): boolean

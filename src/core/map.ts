@@ -1,7 +1,7 @@
 import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
-export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall" | "shop";
+export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall" | "shop" | "mystery";
 
 /** 商人の商品1つ。sid は、その商人の中で重ならない名前（買う操作は sid で指す。他の人が先に買っても、取り違えないため） */
 export type Good =

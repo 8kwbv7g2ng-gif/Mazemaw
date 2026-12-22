@@ -2,11 +2,12 @@ import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, useBattleI
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
+import { choiceBlock, eventDef, eventsFor, runChoice } from "./events";
 import { relicSum } from "./relic";
 import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
-import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
@@ -19,7 +20,7 @@ export type Action =
     | { t: "card"; i: number }
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
-    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave"; i?: number }
+    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt"; i?: number }
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
@@ -116,7 +117,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
         return yes({ msg: msg + "次のマスへ進もう。", log: msg });
     }
-    const name = ({ fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス" } as Record<string, string>)[e.tile] ?? e.tile;
+    const name = ({ fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス", mystery: "？イベント" } as Record<string, string>)[e.tile] ?? e.tile;
     const log = "「" + name + "」のマスに入った。";
     if (e.tile === "fight" || e.tile === "boss")
     {
@@ -140,6 +141,13 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     {
         const t = fs.map.tiles[y]![x]!;
         if (!t.loot) t.loot = rewardChoices(run, run.players);        // 最初に開けた人が、中身（人数分）を決める
+    }
+    if (e.tile === "mystery")
+    {
+        const list = eventsFor(run.floorIndex + 1, run.players);
+        const pick = list.length ? withRng(run, rng => rng.pick(list)) : undefined;
+        if (!pick) { finishEvent(fs, p); advance(run); return yes({ msg: "何も起きなかった。", log: "何も起きなかった。" }); }
+        ev.eid = pick.id;
     }
     run.ev[p] = ev;
     return yes({ msg: "", log });
@@ -224,7 +232,7 @@ export function chestLoot(run: Run, ev: PendingEvent): Card[]
     return t?.loot ?? [];
 }
 
-const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"] };
+const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"] };
 
 function doEvent(run: Run, p: number, c: string, i: number): ActResult
 {
@@ -238,6 +246,14 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
         if (kind) { const coin = income(run, kind) + (kind === "chest" ? relicSum((run.members[p] as Member).relics, "chestCoin") : 0); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
         finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg: text, log: text });
     };
+    if (c === "opt")                                                // ？イベントの選択肢（data/events.json）
+    {
+        const def = eventDef(ev.eid), ch = def?.choices[i];
+        if (!def || !ch) return no("その選択肢はない");
+        const why = choiceBlock(run.members[p] as Member, ch);
+        if (why) return no(why);
+        return done(def.name + "：" + runChoice(run, p, ch));
+    }
     if (c === "pick")
     {
         const loot = ev.type === "chest" ? chestLoot(run, ev) : ev.choices;

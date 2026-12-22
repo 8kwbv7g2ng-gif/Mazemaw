@@ -50,7 +50,7 @@ async function bot(u)
         }
         if ((await screen(p)) === "battle") await p.click("[data-act=end]", F).catch(() => {});
     }
-    else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
 
