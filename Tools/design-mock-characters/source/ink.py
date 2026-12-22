@@ -6,13 +6,14 @@ INK='#1c1714'; PAPER='#ece4d0'
 OUT=7.6; LW=4.0   # 外側の縁（この半分が見える）／内側の線
 # 描き方の設定。line=内側の線の倍率 out=外側の縁 sh=影の広さの倍率 dark=影の濃さ
 # wob=揺れ off=縁のずれ（線の強弱） hatch=影を斜線で描く mute=色を紙に近づける割合
-ST0=dict(line=1,out=OUT,sh=1,dark=.68,wob=.8,off=(-.6,1),hatch=False,mute=0)
+ST0=dict(line=.8,out=8.5,sh=2.2,dark=.52,wob=2.4,off=(-3.2,2.8),hatch=False,mute=0)
 ST=dict(ST0)
 def col(h):
     m=ST['mute']
     if not m or h==INK:return h
     c=[int(h[i:i+2],16) for i in(1,3,5)];g=sum(c)/3;p=(236,228,208)
     return '#%02x%02x%02x'%tuple(int((v*.72+g*.28)*(1-m)+q*m) for v,q in zip(c,p))
+def warm(h): return '#%02x%02x%02x'%tuple(int(int(h[i:i+2],16)*.8) for i in(1,3,5))   # 白い服の影
 def P(s):
     r=[]
     for t in s.split():
@@ -86,8 +87,10 @@ class Scene:
     def shape(s,pts,fill,sh=6,lw=LW,sil=True,shc=None,parts=()):
         """面＋1段の影＋線。光は右上の前から＝影は左と下。parts=[(pts,色)] は面の中だけに塗る柄"""
         if isinstance(pts,str):pts=P(pts)
-        same=lw==LW;lw*=ST['line'];sh*=ST['sh'];fill=col(fill);shc=shc and (col(shc) if ST['dark']>.6 else None)
+        same=lw==LW;lw*=ST['line'];sh*=ST['sh'];fill=col(fill);shc=shc and (col(shc) if ST['dark']>.6 else warm(shc))
         pts=s.wobble(pts);g=s.geom(pts);s.last=(g,fill)
+        if sh:   # 細い物が影だけにならないように
+            m=g.minimum_rotated_rectangle.exterior.coords;sh=min(sh,.36*min(math.dist(m[0],m[1]),math.dist(m[1],m[2])))
         d=s.d(pts);inn=g.buffer(-lw/2+.5)
         s.el.append(f'<path d="{d}" class="l" fill="{fill}"'+(f' style="stroke-width:{lw}"' if not same else '')+'/>')
         for q,c in parts:
@@ -138,6 +141,7 @@ class Scene:
         s.el.append(f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(r)}" ry="{f(ry or r)}" fill="{col(c)}"/>');return s
     def svg(s,ground,id_,paper=True,dx=0,dy=0):
         u=unary_union([g.buffer(.4) for g in s.sil]);k=s.id
+        ox,oy=ST['off'];u=unary_union([affinity.translate(u,ox*q,oy*q) for q in(.4,.7,1)])
         d=poly_d(u,.12);gx,gw=ground
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 380" role="img" aria-label="{id_}">'
          f'<style>.l{{stroke:{INK};stroke-width:{LW*ST['line']:.3g}}}#{k}-clear:target{{display:none}}#{k}-sil:target~*{{display:none}}</style>'
@@ -146,7 +150,7 @@ class Scene:
          f'<g transform="translate({dx} {dy})" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="round">'
          f'<use href="#{k}-o" fill="none" stroke="{PAPER}" stroke-width="{ST['out']+7.4:.3g}" stroke-linejoin="round"/>'
          f'<ellipse cx="{gx}" cy="{353-dy}" rx="{gw}" ry="9" fill="#bdb29f"/>'
-         f'<use id="{k}-sil" href="#{k}-o" fill="{INK}" stroke="{INK}" stroke-width="{ST['out']:.3g}" transform="translate({ST['off'][0]} {ST['off'][1]})"/>'
+         f'<use id="{k}-sil" href="#{k}-o" fill="{INK}" stroke="{INK}" stroke-width="{ST['out']:.3g}"/>'
          +''.join(s.el)+'</g></svg>')
 def fist(S,x,y,rot,skin,s=1,flip=False,sh=4):
     """握った手。棒は手の後ろに先に描く。指の側が +x"""
