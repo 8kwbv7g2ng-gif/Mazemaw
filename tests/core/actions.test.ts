@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Action, Run, applyAction, battleOf, canRush, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove } from "../../src/core";
+import { Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -185,7 +185,7 @@ describe("actions（通信に出す形）", () =>
     });
 });
 
-describe("actions（観戦と駆けつけ）", () =>
+describe("actions（観戦とボスの発見）", () =>
 {
     /** 2人。0 がボスのマスの隣から入って戦い、1 は待っている状態にする（テスト用） */
     function bossFight(): Run
@@ -196,23 +196,27 @@ describe("actions（観戦と駆けつけ）", () =>
         r.floor.pos[0] = [nb[0], nb[1]]; act(r, 0, { t: "move", x: bx, y: by });
         return r;
     }
-    it("ボスが見つかるまでは、駆けつけられない。見つかったら、待っている人も、まだ動いていない人も行ける", () =>
+    it("ボスが見つかると、ボスのマスが全員の地図に出る（見つかるまでは隠れている）", () =>
     {
         const r = newRun(8, 3);
-        expect(applyAction(r, 1, { t: "join" }).ok).toBe(false); expect(canRush(r, 1)).toBe(false);
+        expect(viewFor(r, 1).floor.map.boss).toEqual([-1, -1]);
         const f = bossFight();
-        expect(canRush(f, 1)).toBe(true); expect(canRush(f, 0)).toBe(false);           // 見つけた本人は、すでに戦っている
-        act(f, 1, { t: "join" });
-        expect(f.boss!.ps).toEqual([0, 1]); expect(f.floor.pos[1]).toEqual(f.floor.map.boss); expect(f.floor.bossJoined).toEqual([1]);
-        expect(sceneOf(f, 1)).toBe("battle"); expect(canRush(f, 1)).toBe(false);
-        expect(applyAction(f, 1, { t: "join" }).ok).toBe(false);                        // 二重には入れない
+        const v = viewFor(f, 1);
+        expect(v.floor.map.boss).toEqual(f.floor.map.boss);
+        expect(v.floor.map.tiles[f.floor.map.boss[1]]![f.floor.map.boss[0]]!.type).toBe("boss");
+        expect(shown(v.floor, f.floor.map.boss[0], f.floor.map.boss[1])).toBe(true);     // 遠くの人にも、描かれる
+        expect(f.floor.bossFinder).toBe(0);
     });
-    it("倒れている人は、駆けつけられない。出来事を選んでいる最中の人も、まだ行けない", () =>
+    it("あとからボスのマスに着いた人は、戦いの途中から入れる。倒れている人は入れない", () =>
     {
-        const f = bossFight(); f.members[1]!.hp = 0;
-        expect(canRush(f, 1)).toBe(false); expect(applyAction(f, 1, { t: "join" }).ok).toBe(false);
-        f.members[1]!.hp = 20; f.ev[2] = { type: "rest", choices: [], back: [0, 0] }; f.floor.step[2] = "event";
-        expect(canRush(f, 2)).toBe(false);
+        const f = bossFight();
+        const [bx, by] = f.floor.map.boss;
+        const near = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => f.floor.map.tiles[y]?.[x] && f.floor.map.tiles[y]![x]!.type !== "wall")!;
+        f.floor.pos[1] = [near[0], near[1]]; f.floor.pos[2] = [near[0], near[1]]; f.members[2]!.hp = 0;
+        act(f, 1, { t: "move", x: bx, y: by });
+        expect(f.boss!.ps).toEqual([0, 1]); expect(f.floor.bossJoined).toEqual([1]);
+        act(f, 2, { t: "move", x: bx, y: by });                                          // 倒れている人は、戦えず、引き返す
+        expect(f.boss!.ps).toEqual([0, 1]);
     });
     it("先に済んだ人は、まだ戦っている・選んでいる人の画面を観戦できる。全員が済んだら、観戦先は無い", () =>
     {

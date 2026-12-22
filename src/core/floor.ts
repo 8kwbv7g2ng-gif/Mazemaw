@@ -146,11 +146,12 @@ export function shown(fs: FloorState, x: number, y: number): boolean
     return fs.players.some(p => { const q = fs.pos[p] as [number, number]; return Math.abs(q[0] - x) + Math.abs(q[1] - y) === 1; });
 }
 
-/** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ。壁はそのまま） */
+/** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ。壁はそのまま）。ボスの場所は、見つかるまで隠す */
 export function publicView(fs: FloorState): FloorState
 {
     const copy: FloorState = JSON.parse(JSON.stringify(fs));
     for (const row of copy.map.tiles) for (const t of row) if (!t.seen && t.type !== "wall") t.type = "empty";
-    copy.map.boss = [-1, -1];
+    // ボスは、誰かが見つけたら、全員の地図に出る（見つけるまでは隠す）
+    if (fs.bossFinder === null) copy.map.boss = [-1, -1];
     return copy;
 }

@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    Action, Note, Card, canRush, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
+    Action, Note, Card, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -168,11 +168,10 @@ function topbar(): string
     return h;
 }
 
-/** 待っている間にできること：ボスのもとへ駆けつける・ほかの人の画面を観戦する */
+/** 待っている間にできること：ほかの人の画面を観戦する */
 function actionButtons(run: Run): string
 {
     const btns: string[] = [];
-    if (canRush(run, ME)) btns.push('<button class="btn go" data-act="rush" style="font-size:14px;padding:6px 4px">ボスのもとへ<br>駆けつける</button>');
     for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
     if (!btns.length) return "";
     return '<div style="position:absolute;left:658px;bottom:' + 12 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
@@ -197,8 +196,10 @@ function mapHtml(): string
         const isNear = near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const label = v === "fog" ? "？" : tile?.cleared && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
-        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
+        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
     }
+    // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる
+    const bossMsg = fs.bossFinder !== null && !fs.cleared ? "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印のマスへ向かおう" : "";
     let dot = "";
     for (const q of fs.players)
     {
@@ -211,7 +212,7 @@ function mapHtml(): string
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + dot +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
-        '<div class="bar">' + esc(app.msg) + "</div>";
+        '<div class="bar' + (bossMsg ? " alert" : "") + '">' + esc(bossMsg || app.msg) + "</div>";
 }
 
 interface CardPos { left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
@@ -471,7 +472,6 @@ function onClick(ev: Event): void
     else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
     else if (a === "watch") { app.watch = i; render(); }
     else if (a === "unwatch") { app.watch = null; render(); }
-    else if (a === "rush") dispatch({ t: "join" });
     else if (a === "noop") { /* 観戦中は、見るだけ */ }
     else if (a === "copy") copyCode();
     else if (a === "leave") leaveRoom();

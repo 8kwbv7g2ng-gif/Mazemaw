@@ -48,3 +48,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.t-mix .ds{line-height:1.2}
 .inp{font-family:var(--font-body);font-size:16px;background:var(--dark);color:var(--text);border:2px solid var(--ink);border-radius:6px;padding:8px 10px;width:170px;user-select:text;-webkit-user-select:text}
 .btn.flow.dim{opacity:.4}
+.tile.boss{border-color:var(--atk);background:var(--atkBg);color:var(--text);box-shadow:0 0 10px var(--atk);animation:bossglow 1.2s infinite alternate}
+@keyframes bossglow{to{box-shadow:0 0 18px 3px var(--atk)}}
+.bar.alert{border-color:var(--atk);color:var(--gold)}
