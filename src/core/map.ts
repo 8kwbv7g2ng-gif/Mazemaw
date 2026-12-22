@@ -2,7 +2,11 @@ import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
 export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall";
-export interface Tile { type: TileType; seen: boolean; cleared: boolean }
+/**
+ * seen：誰かが見た。cleared：片づいた（戦闘・ボス・空き・スタートは、みんなで共有）。
+ * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない
+ */
+export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[] }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 

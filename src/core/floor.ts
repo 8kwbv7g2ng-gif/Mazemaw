@@ -40,6 +40,17 @@ export function newFloorState(rng: Rng, players: number): FloorState
 
 const tileAt = (fs: FloorState, x: number, y: number): Tile | undefined => fs.map.tiles[y]?.[x];
 
+/** 人ごとに取れるマス（宝箱・休憩・罠）。誰かが取っても、ほかの人はまた取れる */
+export const isPerPlayer = (type: TileType): boolean => type === "chest" || type === "rest" || type === "trap";
+
+/** その人にとって、このマスの中身は片づいているか（画面の「済」の表示に使う） */
+export function isDoneFor(fs: FloorState, x: number, y: number, p: number): boolean
+{
+    const t = tileAt(fs, x, y);
+    if (!t) return false;
+    return isPerPlayer(t.type) ? (t.done ?? []).includes(p) : t.cleared;
+}
+
 /** 動ける隣のマス（上下左右）。動ける番でなければ空 */
 export function moves(fs: FloorState, p: number): [number, number][]
 {
@@ -60,7 +71,7 @@ export function move(fs: FloorState, p: number, x: number, y: number): Entry | n
     fs.pos[p] = [x, y];
     const first = !t.seen;
     t.seen = true;
-    const event = !t.cleared && t.type !== "empty" && t.type !== "start";
+    const event = isPerPlayer(t.type) ? !(t.done ?? []).includes(p) : !t.cleared && t.type !== "empty" && t.type !== "start";
     if (t.type === "empty" || t.type === "start") t.cleared = true;
     if (t.type === "boss" && event && fs.bossFinder === null) fs.bossFinder = p;
     fs.step[p] = event ? "event" : "wait";
@@ -73,7 +84,8 @@ export function finishEvent(fs: FloorState, p: number): void
     if (fs.step[p] !== "event") return;
     const [x, y] = fs.pos[p] as [number, number];
     const t = tileAt(fs, x, y) as Tile;
-    t.cleared = true;
+    if (isPerPlayer(t.type)) { t.done = t.done ?? []; if (!t.done.includes(p)) t.done.push(p); }
+    else t.cleared = true;
     fs.step[p] = "wait";
     if (t.type === "boss") fs.cleared = true;
 }

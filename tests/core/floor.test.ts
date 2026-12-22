@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shown } from "../../src/core";
+import { shown, isDoneFor } from "../../src/core";
 import { Rng, allWaiting, canJoinBoss, canMove, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
 
 const fresh = (players = 2, seed = 3): FloorState => newFloorState(new Rng(seed), players);
@@ -65,7 +65,28 @@ describe("floor（マスの中身）", () =>
             const e = move(fs, 0, x, y)!;
             expect(e.tile).toBe(type); expect(e.event).toBe(true); expect(fs.step[0]).toBe("event");
             finishEvent(fs, 0);
-            expect(fs.step[0]).toBe("wait"); expect(fs.map.tiles[y]![x]!.cleared).toBe(true);
+            expect(fs.step[0]).toBe("wait");
+            expect(isDoneFor(fs, x, y, 0)).toBe(true);
+            // 戦闘は、みんなで共有（済み）。宝箱・休憩・罠は、取った本人だけが済み
+            expect(fs.map.tiles[y]![x]!.cleared).toBe(type === "fight");
+            expect(isDoneFor(fs, x, y, 1)).toBe(type === "fight");
+        }
+    });
+    it("宝箱・休憩・罠は人ごとに取れる：1人が取っても、もう1人は取れる。同じ人は2回取れない", () =>
+    {
+        for (const type of ["chest", "rest", "trap"] as const)
+        {
+            const fs = fresh(2, 5); const [x, y] = placeNext(fs, 0, type); placeNext(fs, 1, type);
+            const back1 = [...fs.pos[1]!] as [number, number];
+            move(fs, 0, x, y); finishEvent(fs, 0);
+            fs.pos[1] = back1; 
+            const e1 = move(fs, 1, x, y)!;
+            expect(e1.event).toBe(true);                                                // 2人目も、取れる
+            finishEvent(fs, 1);
+            expect(fs.map.tiles[y]![x]!.done).toEqual([0, 1]);
+            // 取った人が、もう一度入っても、何も起きない
+            fs.pos[0] = [...back1] as [number, number]; fs.step[0] = "move";
+            expect(move(fs, 0, x, y)!.event).toBe(false);
         }
     });
     it("空のマスと、来たことのあるマスは、片づけることが無く、そのまま wait", () =>

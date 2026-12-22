@@ -135,7 +135,7 @@ def run_floor(players, fl, policy, rng):
                 adj.sort(key=lambda c: abs(c[0] - boss_pos[0]) + abs(c[1] - boss_pos[1])); mv = adj[0]
             else:
                 un = [c for c in adj if not tiles[c]["seen"]]; mv = rng.choice(un or adj)
-            p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append(t)
+            p.pos = mv; t = tiles[mv]; t["seen"] = True; entered.append((i, t))
             if t["type"] == "boss":
                 if boss is None:
                     boss = dict(hp=boss_hp(fl["boss"]["max"], N), turn=1, ps=[i], found=step)
@@ -144,7 +144,8 @@ def run_floor(players, fl, policy, rng):
                     boss["ps"].append(i); p.in_boss = True; p.st = new_st(p.deck, rng); begin_round(p.st, rng)
                 else: p.join_next = True
                 continue
-            typ = "empty" if t["cleared"] else t["type"]
+            per = t["type"] in ("chest", "rest", "trap")   # 宝箱・休憩・罠は人ごとに取れる（戦闘は共有）
+            typ = "empty" if ((i in t.get("done", ())) if per else t["cleared"]) else t["type"]
             if typ == "fight":
                 if not solo_fight(p, fl["solo"], policy, rng): return False, step, boss
             elif typ == "chest": p.deck = p.deck + [pick_chest(p.deck, chest_cards(fl["card_scale"], rng), policy)]
@@ -171,8 +172,9 @@ def run_floor(players, fl, policy, rng):
                 if p.join_next: p.join_next = False; p.in_boss = True; boss["ps"].append(i); p.st = new_st(p.deck, rng)
             boss["turn"] += 1
             for i in boss["ps"]: begin_round(players[i].st, rng)
-        for t in entered:
-            if t["type"] != "boss": t["cleared"] = True
+        for i, t in entered:
+            if t["type"] in ("chest", "rest", "trap"): t.setdefault("done", set()).add(i)
+            elif t["type"] != "boss": t["cleared"] = True
     return False, step, boss  # 300歩で終わらない＝止まった
 
 def run_game(N, policy, rng):
