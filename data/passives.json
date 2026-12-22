@@ -1,5 +1,5 @@
 {
-  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻めの4キャラだけ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
+  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻めと守りの8キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
   "passives": [
     {
       "id": "kiri-1A",
@@ -288,6 +288,294 @@
       "slot": "C",
       "name": "狂戦士の血",
       "text": "体力を減らすカードを出すと、カードを1枚引く"
+    },
+    {
+      "id": "noa-1A",
+      "char": "noa",
+      "floor": 1,
+      "slot": "A",
+      "name": "頑丈",
+      "text": "体力の上限＋8"
+    },
+    {
+      "id": "noa-1B",
+      "char": "noa",
+      "floor": 1,
+      "slot": "B",
+      "name": "石の肌",
+      "text": "毎番、守り2から始まる"
+    },
+    {
+      "id": "noa-1C",
+      "char": "noa",
+      "floor": 1,
+      "slot": "C",
+      "name": "鉄壁の構え",
+      "text": "守りカードの守り＋2"
+    },
+    {
+      "id": "noa-2A",
+      "char": "noa",
+      "floor": 2,
+      "slot": "A",
+      "name": "受け継ぐ盾",
+      "text": "余った守りの半分を、次の番に持ち越す"
+    },
+    {
+      "id": "noa-2B",
+      "char": "noa",
+      "floor": 2,
+      "slot": "B",
+      "name": "守りの力",
+      "text": "守りが10以上あるあいだ、攻撃＋3"
+    },
+    {
+      "id": "noa-2C",
+      "char": "noa",
+      "floor": 2,
+      "slot": "C",
+      "name": "休まぬ体",
+      "text": "休憩所の回復量＋5"
+    },
+    {
+      "id": "noa-3A",
+      "char": "noa",
+      "floor": 3,
+      "slot": "A",
+      "name": "不動",
+      "text": "守りが15以上あるあいだ、受けるダメージが半分"
+    },
+    {
+      "id": "noa-3B",
+      "char": "noa",
+      "floor": 3,
+      "slot": "B",
+      "name": "盾で殴る",
+      "text": "番の終わりに、残った守りの半分を敵に与える"
+    },
+    {
+      "id": "noa-3C",
+      "char": "noa",
+      "floor": 3,
+      "slot": "C",
+      "name": "不屈",
+      "text": "1戦に1回、倒れる攻撃を体力1で耐える"
+    },
+    {
+      "id": "dario-1A",
+      "char": "dario",
+      "floor": 1,
+      "slot": "A",
+      "name": "倍返し",
+      "text": "反撃のダメージ＋3"
+    },
+    {
+      "id": "dario-1B",
+      "char": "dario",
+      "floor": 1,
+      "slot": "B",
+      "name": "怒りの鎧",
+      "text": "攻撃を受けるたび、攻撃＋1（その戦いの間・最大＋5）"
+    },
+    {
+      "id": "dario-1C",
+      "char": "dario",
+      "floor": 1,
+      "slot": "C",
+      "name": "とげの肌",
+      "text": "毎番、反撃2が最初からついている"
+    },
+    {
+      "id": "dario-2A",
+      "char": "dario",
+      "floor": 2,
+      "slot": "A",
+      "name": "痛み返し",
+      "text": "攻撃を受けるたび、敵に3ダメージ"
+    },
+    {
+      "id": "dario-2B",
+      "char": "dario",
+      "floor": 2,
+      "slot": "B",
+      "name": "血気",
+      "text": "体力が半分以下なら、反撃＋5"
+    },
+    {
+      "id": "dario-2C",
+      "char": "dario",
+      "floor": 2,
+      "slot": "C",
+      "name": "反撃の達人",
+      "text": "反撃のカードの守り＋3"
+    },
+    {
+      "id": "dario-3A",
+      "char": "dario",
+      "floor": 3,
+      "slot": "A",
+      "name": "報復",
+      "text": "受けたダメージの半分を、敵に返す"
+    },
+    {
+      "id": "dario-3B",
+      "char": "dario",
+      "floor": 3,
+      "slot": "B",
+      "name": "逆襲",
+      "text": "反撃で敵にダメージを与えると、カードを1枚引く"
+    },
+    {
+      "id": "dario-3C",
+      "char": "dario",
+      "floor": 3,
+      "slot": "C",
+      "name": "荒ぶる魂",
+      "text": "反撃が当たるたび、エネルギー＋1（1番に1回）"
+    },
+    {
+      "id": "berta-1A",
+      "char": "berta",
+      "floor": 1,
+      "slot": "A",
+      "name": "母の盾",
+      "text": "かばうカードの守り＋4"
+    },
+    {
+      "id": "berta-1B",
+      "char": "berta",
+      "floor": 1,
+      "slot": "B",
+      "name": "世話焼きの鎧",
+      "text": "自分に守りが付くたび、体力が1回復"
+    },
+    {
+      "id": "berta-1C",
+      "char": "berta",
+      "floor": 1,
+      "slot": "C",
+      "name": "心配性",
+      "text": "戦闘の最初に守り5"
+    },
+    {
+      "id": "berta-2A",
+      "char": "berta",
+      "floor": 2,
+      "slot": "A",
+      "name": "広がる守り",
+      "text": "全体に守りを与えるカードは、自分に付く守りが1.5倍"
+    },
+    {
+      "id": "berta-2B",
+      "char": "berta",
+      "floor": 2,
+      "slot": "B",
+      "name": "引き受ける",
+      "text": "かばっている番は、受けるダメージ－3"
+    },
+    {
+      "id": "berta-2C",
+      "char": "berta",
+      "floor": 2,
+      "slot": "C",
+      "name": "鍛えられた腕",
+      "text": "守りカードを出すたび、次の攻撃＋2"
+    },
+    {
+      "id": "berta-3A",
+      "char": "berta",
+      "floor": 3,
+      "slot": "A",
+      "name": "守護の誓い",
+      "text": "かばうを出した番、エネルギー＋1"
+    },
+    {
+      "id": "berta-3B",
+      "char": "berta",
+      "floor": 3,
+      "slot": "B",
+      "name": "堅牢",
+      "text": "失った体力の半分が、毎番の守りになる"
+    },
+    {
+      "id": "berta-3C",
+      "char": "berta",
+      "floor": 3,
+      "slot": "C",
+      "name": "最後の砦",
+      "text": "1戦に1回、倒れる攻撃を体力1で耐え、守り10を得る"
+    },
+    {
+      "id": "rei-1A",
+      "char": "rei",
+      "floor": 1,
+      "slot": "A",
+      "name": "見切り",
+      "text": "受け流しカードのコスト－1（最低0）"
+    },
+    {
+      "id": "rei-1B",
+      "char": "rei",
+      "floor": 1,
+      "slot": "B",
+      "name": "身軽",
+      "text": "毎番、最初に受ける攻撃のダメージ－4"
+    },
+    {
+      "id": "rei-1C",
+      "char": "rei",
+      "floor": 1,
+      "slot": "C",
+      "name": "流れる構え",
+      "text": "戦闘の最初の番、受け流しの状態で始まる"
+    },
+    {
+      "id": "rei-2A",
+      "char": "rei",
+      "floor": 2,
+      "slot": "A",
+      "name": "空振り誘い",
+      "text": "受け流すたび、敵に5ダメージ"
+    },
+    {
+      "id": "rei-2B",
+      "char": "rei",
+      "floor": 2,
+      "slot": "B",
+      "name": "呼吸",
+      "text": "受け流すたび、エネルギー＋1"
+    },
+    {
+      "id": "rei-2C",
+      "char": "rei",
+      "floor": 2,
+      "slot": "C",
+      "name": "揺れる羽織",
+      "text": "1人を狙う攻撃のダメージが、25％減る"
+    },
+    {
+      "id": "rei-3A",
+      "char": "rei",
+      "floor": 3,
+      "slot": "A",
+      "name": "完全回避",
+      "text": "1戦に1回、受ける攻撃を全部無効にする"
+    },
+    {
+      "id": "rei-3B",
+      "char": "rei",
+      "floor": 3,
+      "slot": "B",
+      "name": "返し技",
+      "text": "受け流した攻撃のダメージを、敵に返す"
+    },
+    {
+      "id": "rei-3C",
+      "char": "rei",
+      "floor": 3,
+      "slot": "C",
+      "name": "残り香",
+      "text": "受け流した番、次の攻撃＋6"
     }
   ]
 }
