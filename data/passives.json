@@ -1,5 +1,5 @@
 {
-  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻めと守りの8キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
+  "_note": "キャラのパッシブ（仮）。各階に A・B・C の3つがあり、階の最初に1つ選ぶ。選んだらその階の間は変えられず、前の階で選んだものは残る。いまは攻め・守り・補助の12キャラ。効果はまだゲームに入っていない（選ぶ仕組みと一緒に作る）",
   "passives": [
     {
       "id": "kiri-1A",
@@ -576,6 +576,294 @@
       "slot": "C",
       "name": "残り香",
       "text": "受け流した番、次の攻撃＋6"
+    },
+    {
+      "id": "vio-1A",
+      "char": "vio",
+      "floor": 1,
+      "slot": "A",
+      "name": "指揮の心得",
+      "text": "バフカードの効果＋1"
+    },
+    {
+      "id": "vio-1B",
+      "char": "vio",
+      "floor": 1,
+      "slot": "B",
+      "name": "作戦会議",
+      "text": "戦闘の最初に、自分と仲間の攻撃＋1（その戦いの間）"
+    },
+    {
+      "id": "vio-1C",
+      "char": "vio",
+      "floor": 1,
+      "slot": "C",
+      "name": "軍配",
+      "text": "毎番、最初に出すバフカードのコスト－1（最低0）"
+    },
+    {
+      "id": "vio-2A",
+      "char": "vio",
+      "floor": 2,
+      "slot": "A",
+      "name": "鼓舞の達人",
+      "text": "バフカードを出すたび、自分の次の攻撃＋3"
+    },
+    {
+      "id": "vio-2B",
+      "char": "vio",
+      "floor": 2,
+      "slot": "B",
+      "name": "守りの号令",
+      "text": "守りのバフを出すと、自分に守り3"
+    },
+    {
+      "id": "vio-2C",
+      "char": "vio",
+      "floor": 2,
+      "slot": "C",
+      "name": "先読みの戦術",
+      "text": "毎番、カードを1枚多く引く"
+    },
+    {
+      "id": "vio-3A",
+      "char": "vio",
+      "floor": 3,
+      "slot": "A",
+      "name": "総指揮",
+      "text": "1つの番にバフカードを2枚以上出すと、エネルギー＋1"
+    },
+    {
+      "id": "vio-3B",
+      "char": "vio",
+      "floor": 3,
+      "slot": "B",
+      "name": "士気高揚",
+      "text": "自分の攻撃バフの半分が、守りにも付く"
+    },
+    {
+      "id": "vio-3C",
+      "char": "vio",
+      "floor": 3,
+      "slot": "C",
+      "name": "軍師の知恵",
+      "text": "1戦に1回、カード1枚をコスト0で出せる"
+    },
+    {
+      "id": "kuroe-1A",
+      "char": "kuroe",
+      "floor": 1,
+      "slot": "A",
+      "name": "貯め上手",
+      "text": "余ったエネルギー1を、次の番に持ち越す"
+    },
+    {
+      "id": "kuroe-1B",
+      "char": "kuroe",
+      "floor": 1,
+      "slot": "B",
+      "name": "時の流れ",
+      "text": "戦闘の最初の番、エネルギー＋1"
+    },
+    {
+      "id": "kuroe-1C",
+      "char": "kuroe",
+      "floor": 1,
+      "slot": "C",
+      "name": "溜めた力",
+      "text": "「力をためる」系のカードの数値＋4"
+    },
+    {
+      "id": "kuroe-2A",
+      "char": "kuroe",
+      "floor": 2,
+      "slot": "A",
+      "name": "満ちる力",
+      "text": "ためた攻撃が使われると、エネルギー＋1"
+    },
+    {
+      "id": "kuroe-2B",
+      "char": "kuroe",
+      "floor": 2,
+      "slot": "B",
+      "name": "運命の流れ",
+      "text": "持ち越したエネルギーが2以上なら、攻撃＋3"
+    },
+    {
+      "id": "kuroe-2C",
+      "char": "kuroe",
+      "floor": 2,
+      "slot": "C",
+      "name": "分け与える心",
+      "text": "仲間にエネルギーを渡すと、自分にも同じだけ入る"
+    },
+    {
+      "id": "kuroe-3A",
+      "char": "kuroe",
+      "floor": 3,
+      "slot": "A",
+      "name": "満ちた器",
+      "text": "エネルギーの持ち越しが、最大3まで"
+    },
+    {
+      "id": "kuroe-3B",
+      "char": "kuroe",
+      "floor": 3,
+      "slot": "B",
+      "name": "力の解放",
+      "text": "ためた力を使うとき、ダメージが1.5倍"
+    },
+    {
+      "id": "kuroe-3C",
+      "char": "kuroe",
+      "floor": 3,
+      "slot": "C",
+      "name": "時の巻き戻し",
+      "text": "1戦に1回、手札を全部引き直す"
+    },
+    {
+      "id": "yohan-1A",
+      "char": "yohan",
+      "floor": 1,
+      "slot": "A",
+      "name": "毒の達人",
+      "text": "毒を付けるたび、毒＋1"
+    },
+    {
+      "id": "yohan-1B",
+      "char": "yohan",
+      "floor": 1,
+      "slot": "B",
+      "name": "弱らせる",
+      "text": "弱体の効果が1回増える"
+    },
+    {
+      "id": "yohan-1C",
+      "char": "yohan",
+      "floor": 1,
+      "slot": "C",
+      "name": "小瓶の知識",
+      "text": "戦闘の最初に、敵に毒2"
+    },
+    {
+      "id": "yohan-2A",
+      "char": "yohan",
+      "floor": 2,
+      "slot": "A",
+      "name": "蝕む毒",
+      "text": "毒を受けている敵への攻撃＋2"
+    },
+    {
+      "id": "yohan-2B",
+      "char": "yohan",
+      "floor": 2,
+      "slot": "B",
+      "name": "痺れ薬",
+      "text": "しびれの敵への攻撃＋4"
+    },
+    {
+      "id": "yohan-2C",
+      "char": "yohan",
+      "floor": 2,
+      "slot": "C",
+      "name": "薬の調合",
+      "text": "状態異常のカードのコスト－1（最低0）"
+    },
+    {
+      "id": "yohan-3A",
+      "char": "yohan",
+      "floor": 3,
+      "slot": "A",
+      "name": "毒の連鎖",
+      "text": "敵を倒すと、毒がほかの敵に移る"
+    },
+    {
+      "id": "yohan-3B",
+      "char": "yohan",
+      "floor": 3,
+      "slot": "B",
+      "name": "弱点を突く",
+      "text": "状態異常の敵から受けるダメージ－3"
+    },
+    {
+      "id": "yohan-3C",
+      "char": "yohan",
+      "floor": 3,
+      "slot": "C",
+      "name": "薬売りの勘",
+      "text": "状態異常を付けるたび、コイン＋2"
+    },
+    {
+      "id": "tomoe-1A",
+      "char": "tomoe",
+      "floor": 1,
+      "slot": "A",
+      "name": "追い打ち",
+      "text": "自分が攻撃したあと、敵に2ダメージ"
+    },
+    {
+      "id": "tomoe-1B",
+      "char": "tomoe",
+      "floor": 1,
+      "slot": "B",
+      "name": "手伝いの癖",
+      "text": "攻撃カードを出すたび、次の攻撃＋1（最大＋4）"
+    },
+    {
+      "id": "tomoe-1C",
+      "char": "tomoe",
+      "floor": 1,
+      "slot": "C",
+      "name": "立ち回り",
+      "text": "毎番、最初の攻撃カードのコスト－1"
+    },
+    {
+      "id": "tomoe-2A",
+      "char": "tomoe",
+      "floor": 2,
+      "slot": "A",
+      "name": "連携の構え",
+      "text": "仲間が攻撃すると、敵に3ダメージ（1人のときは自分の攻撃のたび3）"
+    },
+    {
+      "id": "tomoe-2B",
+      "char": "tomoe",
+      "floor": 2,
+      "slot": "B",
+      "name": "隙を作る",
+      "text": "攻撃のたび、敵が次の番に受けるダメージ＋1"
+    },
+    {
+      "id": "tomoe-2C",
+      "char": "tomoe",
+      "floor": 2,
+      "slot": "C",
+      "name": "横に立つ",
+      "text": "攻撃カードを出すたび、守り2"
+    },
+    {
+      "id": "tomoe-3A",
+      "char": "tomoe",
+      "floor": 3,
+      "slot": "A",
+      "name": "流れる剣",
+      "text": "攻撃カードを3枚出すと、カードを1枚引く"
+    },
+    {
+      "id": "tomoe-3B",
+      "char": "tomoe",
+      "floor": 3,
+      "slot": "B",
+      "name": "阿吽の呼吸",
+      "text": "追い打ちのダメージが2倍"
+    },
+    {
+      "id": "tomoe-3C",
+      "char": "tomoe",
+      "floor": 3,
+      "slot": "C",
+      "name": "絆の刃",
+      "text": "体力が減るほど、追い打ちが強くなる"
     }
   ]
 }
