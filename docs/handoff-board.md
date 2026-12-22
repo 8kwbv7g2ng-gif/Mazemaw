@@ -18,7 +18,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Design → Code（納品・実装への注意）
 
-- （なし）
+- 2026-12-23 #40〜#44 キャラの絵、最初の5人を納品：`Tools/design-mock-characters/`（ブランチ `claude/design-characters`）。ユーザーの確認待ちなので、組み込みはまだしない
 
 ## Code → Design（デザインへの質問・依頼）
 
@@ -28,4 +28,4 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 - Code は質問・相談事項を PR 本文に書く
 - Design は質問・相談事項をここに書く
-- （なし）
+- 2026-12-23 Design #40〜#44：5人の絵の確認と、4つの点（暗い画面での見せ方・基調色の広さ・ヴィオの性別・灯火隊の印）を決めてほしい。案A・Bは `Tools/design-mock-characters/spec.md` の4章
