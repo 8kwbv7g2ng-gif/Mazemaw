@@ -49,3 +49,46 @@ describe("protocol（相手を信用しない）", () =>
     it("名前は12文字までに切る", () => expect((parseMsg({ v: 1, t: "hello", name: "あ".repeat(50) }) as { name: string }).name.length).toBe(12));
     it("種は符号なし32bitにそろえる", () => expect((parseMsg({ v: 1, t: "start", seed: -1, players: 2 }) as { seed: number }).seed).toBe(4294967295));
 });
+
+describe("lobby（続きから）", () =>
+{
+    it("前の名前の席に、同じ名前の人が戻る。席が埋まるまで始められない", () =>
+    {
+        const l = new Lobby("ホスト", ["ホスト", "A", "B"]);
+        expect(l.canStart()).toBe(false);
+        expect(l.join("x2", "B")).toBe(2);           // 後から来ても、前と同じ席（番号2）
+        expect(l.canStart()).toBe(false);
+        expect(l.join("x1", "A")).toBe(1);
+        expect(l.canStart()).toBe(true);
+        expect(l.join("x3", "C")).toBeNull();        // 席が無い
+    });
+    it("名前が違う人は、空いている席に入る", () =>
+    {
+        const l = new Lobby("ホスト", ["ホスト", "A", "B"]);
+        expect(l.join("x1", "べつの人")).toBe(1);
+    });
+    it("通常の部屋は、2人から始められる", () =>
+    {
+        const l = new Lobby("ホスト"); expect(l.canStart()).toBe(false); l.join("a", "A"); expect(l.canStart()).toBe(true);
+    });
+});
+
+describe("protocol（操作と状態のメッセージ）", () =>
+{
+    it("正しい操作は読め、おかしな操作は断る", () =>
+    {
+        expect(parseMsg({ v: 1, t: "act", a: { t: "move", x: 2, y: 3 } })).toEqual({ v: 1, t: "act", a: { t: "move", x: 2, y: 3 } });
+        expect(parseMsg({ v: 1, t: "act", a: { t: "event", c: "heal" } })).toEqual({ v: 1, t: "act", a: { t: "event", c: "heal", i: 0 } });
+        for (const bad of [{ t: "move", x: "1", y: 2 }, { t: "move", x: 1.5, y: 2 }, { t: "event", c: "なぞ" }, { t: "card" }, { t: "ぜんぶ消す" }, null, 5])
+            expect(parseMsg({ v: 1, t: "act", a: bad })).toBeNull();
+        expect(parseMsg({ v: 2, t: "act", a: { t: "end" } })).toBeNull();
+    });
+    it("状態・止まった・合図を読める。状態の中身は、受け取った側が検証する", () =>
+    {
+        expect(parseMsg({ v: 1, t: "ping" })).toEqual({ v: 1, t: "ping" });
+        expect(parseMsg({ v: 1, t: "pause", text: "x" })).toEqual({ v: 1, t: "pause", text: "x" });
+        expect(parseMsg({ v: 1, t: "state", run: 5 })).toBeNull();
+        const m = parseMsg({ v: 1, t: "state", run: { a: 1 }, note: { msg: "あ", fx: { text: "t", side: "me" } } });
+        expect(m && m.t === "state" && m.note).toEqual({ msg: "あ", fx: { text: "t", side: "me" } });
+    });
+});

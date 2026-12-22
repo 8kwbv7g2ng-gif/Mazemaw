@@ -10,7 +10,8 @@
     "fixtures": "esbuild tools/gen-fixtures.ts --bundle --platform=node --format=esm --outfile=.tmp/gen-fixtures.mjs && node .tmp/gen-fixtures.mjs > fixtures/core_expected.json",
     "check": "npm run typecheck && npm test && npm run build",
     "e2e:net": "npm run build && node tools/e2e-net.mjs",
-    "e2e:solo": "node tools/e2e-solo.mjs"
+    "e2e:solo": "node tools/e2e-solo.mjs",
+    "e2e:room": "node tools/e2e-room.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

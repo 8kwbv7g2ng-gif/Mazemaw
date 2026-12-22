@@ -2,6 +2,9 @@
 // 形を変えるときは PROTOCOL_VERSION を上げ、古い版の相手をどう扱うかを書く（CLAUDE.md ルール4）。
 export const PROTOCOL_VERSION = 1;
 
+import type { Action } from "./actions";
+import type { Note } from "./actions";
+
 export interface LobbyPlayer { i: number; name: string }
 
 /** 友達 → 部屋を作った人：入りたい */
@@ -15,9 +18,47 @@ export interface FullMsg { v: 1; t: "full" }
 /** 版が合わない */
 export interface VersionMsg { v: 1; t: "version"; host: number }
 
-export type Msg = HelloMsg | LobbyMsg | StartMsg | FullMsg | VersionMsg;
+/** 仲間 → 部屋を作った人：この操作をしたい（誰の操作かは、受け取った側が通信の相手から決める） */
+export interface ActMsg { v: 1; t: "act"; a: Action }
+/** 部屋を作った人 → 全員：いまの状態（秘密は取り除いてある）。note は操作した本人にだけ付く */
+export interface StateMsg { v: 1; t: "state"; run: unknown; note?: Note }
+/** 部屋を作った人 → 全員：通信が切れて、止まった（text は画面に出す理由） */
+export interface PauseMsg { v: 1; t: "pause"; text: string }
+
+/** 生きているかの合図（数秒おきに、お互いに送る。一定時間とだえたら、切れたとみなす） */
+export interface PingMsg { v: 1; t: "ping" }
+
+export type Msg = PingMsg | HelloMsg | LobbyMsg | StartMsg | FullMsg | VersionMsg | ActMsg | StateMsg | PauseMsg;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
+const int = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= -1000 && x <= 1000;
+
+/** 受け取った操作を読む。形が違えば null（相手を信用しない） */
+export function parseAction(x: unknown): Action | null
+{
+    if (!isObj(x) || typeof x.t !== "string") return null;
+    switch (x.t)
+    {
+        case "move": return int(x.x) && int(x.y) ? { t: "move", x: x.x, y: x.y } : null;
+        case "card": return int(x.i) ? { t: "card", i: x.i } : null;
+        case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
+        case "end": return { t: "end" };
+        case "event":
+            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+        case "next": return { t: "next" };
+        default: return null;
+    }
+}
+
+function parseNote(x: unknown): Note | undefined
+{
+    if (!isObj(x) || typeof x.msg !== "string") return undefined;
+    const n: Note = { msg: x.msg.slice(0, 200) };
+    if (typeof x.log === "string") n.log = x.log.slice(0, 200);
+    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side };
+    return n;
+}
+
 
 /** 受け取った生のデータを、メッセージとして読む。形が違えば null（相手を信用しない） */
 export function parseMsg(x: unknown): Msg | null
@@ -37,6 +78,14 @@ export function parseMsg(x: unknown): Msg | null
             return typeof x.seed === "number" && typeof x.players === "number" ? { v: 1, t: "start", seed: x.seed >>> 0, players: x.players } : null;
         case "full": return { v: 1, t: "full" };
         case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
+        case "ping": return { v: 1, t: "ping" };
+        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
+        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
+        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
+        case "ping": return { v: 1, t: "ping" };
+        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
+        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
+        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
         default: return null;
     }
 }

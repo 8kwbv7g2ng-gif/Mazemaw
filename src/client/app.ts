@@ -1,15 +1,24 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
-// いまは1人用（ひとり用の試し遊び）。仲間との通信は #7 以降で、ここに重ねる。
+// ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    Action, Card, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
+    Action, Note, Card, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
+import { Room, createRoom, joinRoom } from "./net";
 
 interface App
 {
     run: Run | null;
-    title: boolean;               // タイトルの画面を出している
+    view: "title" | "menu" | "lobby" | "play";
+    me: number;                   // 自分の番号（ひとり用・ホストは0）
+    names: string[];              // 全員の名前（ひとり用は空）
+    room: Room | null;            // 仲間と遊ぶときの部屋
+    lobbyNames: { i: number; name: string }[];
+    status: string;               // 部屋の画面のひとこと
+    paused: string | null;        // 通信が切れて止まったときの理由
+    myName: string;
+    code: string;                 // 部屋のコードの入力欄
     msg: string;
     log: string[];
     mergeMode: boolean;
@@ -20,8 +29,10 @@ interface App
 }
 
 const SAVE_KEY = "mazemaw-save";
-const ME = 0;
-const app: App = { run: null, title: true, msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
+const SAVE_MP = "mazemaw-save-mp";
+const NAME_KEY = "mazemaw-name";
+let ME = 0;
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, myName: "", code: "", msg: "", log: [], mergeMode: false, sel: [], bmsg: "", fx: "", fxSide: "enemy" };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_MARK: Record<string, string> = { fight: "敵", chest: "箱", rest: "憩", trap: "罠", boss: "主", empty: "", start: "" };
@@ -33,13 +44,26 @@ function readSave(): Run | null
 }
 /** 地図の画面に戻ったときだけ保存する（イベントや戦いの途中は保存しない。続きは、そのマスの手前から） */
 function save(): void { if (app.run) try { localStorage.setItem(SAVE_KEY, serialize(app.run)); } catch { /* 保存できなくても遊べる */ } }
-function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* 何もしない */ } }
+function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_MP); } catch { /* 何もしない */ } }
+
+/** みんなで遊ぶときの保存（ホストだけが持つ。全員の名前つき）。通信が切れて止まったあと、ここから再開する */
+interface MpSave { names: string[]; run: string }
+function saveMp(): void { if (app.run && app.room?.isHost) try { localStorage.setItem(SAVE_MP, JSON.stringify({ names: app.names, run: serialize(app.run) } satisfies MpSave)); } catch { /* 何もしない */ } }
+function readMp(): { names: string[]; run: Run } | null
+{
+    try
+    {
+        const t = localStorage.getItem(SAVE_MP); if (!t) return null;
+        const m = JSON.parse(t) as MpSave; const r = parseSave(m.run);
+        return r.ok && r.run.status === "playing" && Array.isArray(m.names) ? { names: m.names.map(String), run: r.run } : null;
+    } catch { return null; }
+}
 
 // ---------- 流れ ----------
 function newGame(): void
 {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
-    app.run = newRun(seed, 1); app.title = false;
+    app.run = newRun(seed, 1); app.view = "play"; app.me = ME = 0; app.names = []; app.room = null; app.paused = null;
     app.log = ["迷宮に入った。1マスずつ進もう。"];
     app.msg = "進みたいマスを押してください（光っているマス）";
     app.bmsg = ""; app.mergeMode = false; app.sel = [];
@@ -47,18 +71,29 @@ function newGame(): void
 }
 function resume(run: Run): void
 {
-    app.run = run; app.title = false; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; app.bmsg = ""; app.mergeMode = false; app.sel = [];
+    app.run = run; app.view = "play"; app.me = ME = 0; app.names = []; app.room = null; app.paused = null; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; app.bmsg = ""; app.mergeMode = false; app.sel = [];
     render();
 }
 
-/** 操作を、ルール（core）に渡す。結果は状態に入っているので、画面は描き直すだけ */
+/** 操作を渡す。ひとり用とホストは、その場でルールを動かす。仲間は、ホストへ送って、状態が返るのを待つ */
 function dispatch(a: Action): void
 {
     const run = app.run as Run;
+    if (app.paused) return;
+    if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
     const r = applyAction(run, ME, a);
     if (!r.ok) { app.bmsg = r.reason; render(); return; }
-    const n = r.note;
+    afterAction(before, r.note);
+    if (app.room) { saveMp(); app.room.publish(run, ME, r.note); }
+}
+
+let pendingBefore: Scene = "map";
+
+/** 操作の結果（本人への知らせ）を、画面のひとことや記録に反映する */
+function afterAction(before: Scene, n: Note): void
+{
+    const run = app.run as Run;
     if (n.log) app.log.push(n.log);
     const after = sceneOf(run, ME);
     if (after === "battle") app.bmsg = n.msg || app.bmsg;
@@ -66,9 +101,25 @@ function dispatch(a: Action): void
     if (n.fx) { app.fx = n.fx.text; app.fxSide = n.fx.side; }
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
-    if (after === "map" || after === "floorclear") save();
-    if (after === "end") clearSave();
+    if (!app.room)
+    {
+        if (after === "map" || after === "floorclear") save();
+        if (after === "end") clearSave();
+    }
     render();
+}
+
+/** 仲間：ホストから状態が届いた */
+function onState(raw: unknown, note?: Note): void
+{
+    const r = parseSave(JSON.stringify(raw));
+    if (!r.ok) { app.paused = "ホストから、読めない状態が届いた（" + r.reason + "）"; render(); return; }
+    const before = pendingBefore;
+    const first = app.run === null;
+    app.run = r.run; app.view = "play";
+    if (first) { app.log = ["迷宮に入った。1マスずつ進もう。"]; app.msg = "進みたいマスを押してください（光っているマス）"; }
+    if (note) afterAction(before, note); else render();
+    pendingBefore = sceneOf(r.run, ME);
 }
 
 // ---------- 操作 ----------
@@ -101,7 +152,7 @@ function topbar(): string
         const m = run.members[p]; if (m && m.hp <= 0) return "倒れている";
         if (sceneOf(run, p) === "battle") return battleOf(run, p)?.st[p]?.done ? "待っている" : "戦っている…";
         const st = run.floor.step[p];
-        return st === "wait" ? "待っている" : st === "event" ? "選んでいる…" : "進行中…（あなたの番）";
+        return st === "wait" ? "待っている" : st === "event" ? "選んでいる…" : (p === ME ? "進行中…（あなたの番）" : "進行中…");
     };
     let h = "";
     for (let p = 0; p < 4; p++)
@@ -109,7 +160,7 @@ function topbar(): string
         const m = run.members[p];
         if (!m) { h += '<div class="pl" style="left:' + (12 + p * 196) + 'px;opacity:.35"><b>空き</b></div>'; continue; }
         const s = stateOf(p);
-        h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★自分" : "P" + (p + 1)) + "</b>　体力 " + m.hp + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
+        h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
     }
     return h;
 }
@@ -135,8 +186,12 @@ function mapHtml(): string
         const label = v === "fog" ? "？" : tile?.cleared && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap") ? "済" : (TILE_MARK[v] ?? "");
         t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + "</button>";
     }
-    const pos = fs.pos[ME] as [number, number];
-    const dot = '<div class="dot" style="background:' + SKIN.allies[0] + ";left:" + (gx + pos[0] * ts + ts / 2 - 6) + "px;top:" + (gy + pos[1] * ts + ts / 2 - 6) + 'px"></div>';
+    let dot = "";
+    for (const q of fs.players)
+    {
+        const pos = fs.pos[q] as [number, number], off = (q - (fs.players.length - 1) / 2) * 5;
+        dot += '<div class="dot" style="background:' + (SKIN.allies[q] ?? SKIN.allies[0]) + ";left:" + Math.round(gx + pos[0] * ts + ts / 2 - 6 + off) + "px;top:" + Math.round(gy + pos[1] * ts + ts / 2 - 6) + 'px"></div>';
+    }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return topbar() +
         '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px"><h4>凡例</h4>？ 未知のマス<br>敵 戦闘<br>箱 宝箱<br>憩 休憩<br>罠 罠<br>主 ボス<br>済 済み<br><span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
@@ -260,14 +315,39 @@ function overlay(title: string, text: string, act: string, label: string): strin
 
 function titleHtml(): string
 {
-    const has = readSave() !== null;
-    return '<div class="over" style="background:' + SKIN.paper + '"><div class="t" style="font-size:56px">Mazemaw</div><div>道で別れた仲間と合流して、集めて合成したカードで、みんなで大ボスを倒す。<br><span style="color:' + SKIN.sub + '">（いまは、ひとり用の試し遊びです）</span></div>' +
-        (has ? '<button class="btn flow go" data-act="resume">つづきから</button>' : "") + '<button class="btn flow ' + (has ? "" : "go") + '" data-act="new">' + (has ? "はじめから" : "はじめる") + "</button></div>";
+    const has = readSave() !== null, mp = readMp();
+    return '<div class="over" style="background:' + SKIN.paper + '"><div class="t" style="font-size:56px">Mazemaw</div><div>道で別れた仲間と合流して、集めて合成したカードで、みんなで大ボスを倒す。</div>' +
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:620px">' +
+        (has ? '<button class="btn flow go" data-act="resume">ひとり：つづきから</button>' : "") + '<button class="btn flow ' + (has ? "" : "go") + '" data-act="new">' + (has ? "ひとり：はじめから" : "ひとりで遊ぶ") + "</button>" +
+        '<button class="btn flow go" data-act="menu">みんなで遊ぶ</button>' +
+        (mp ? '<button class="btn flow" data-act="mpresume">みんなでつづきから（' + mp.names.length + "人）</button>" : "") +
+        "</div></div>";
 }
 
-function currentScene(): Scene | "title"
+function menuHtml(): string
 {
-    return app.title || !app.run ? "title" : sceneOf(app.run, ME);
+    return '<div class="over" style="background:' + SKIN.paper + '"><div class="t" style="font-size:34px">みんなで遊ぶ</div>' +
+        '<div>名前：<input id="nm" class="inp" maxlength="12" value="' + esc(app.myName) + '" placeholder="なまえ"></div>' +
+        '<div style="display:flex;gap:30px;align-items:center"><div><button class="btn flow go" data-act="create">部屋を作る</button></div><div>または</div>' +
+        '<div><input id="cd" class="inp" maxlength="5" value="' + esc(app.code) + '" placeholder="コード5文字" style="width:150px;text-transform:uppercase"> <button class="btn flow" data-act="join">入る</button></div></div>' +
+        '<div style="color:' + SKIN.sub + ';font-size:13px;min-height:20px">' + esc(app.status) + '</div><button class="btn flow" data-act="back">もどる</button></div>';
+}
+
+function lobbyHtml(): string
+{
+    const r = app.room as Room;
+    const list = app.lobbyNames.map(p => (p.i === app.me ? "★" : "") + esc(p.name)).join("　／　");
+    return '<div class="over" style="background:' + SKIN.paper + '"><div>部屋のコード</div><div class="t" style="font-size:54px;letter-spacing:8px">' + esc(r.code) + "</div>" +
+        '<div style="font-size:13px;color:' + SKIN.sub + '">友だちに、このコードを教えてください（4人まで）</div><div>いま：' + list + "</div>" +
+        '<div style="color:' + SKIN.sub + ';font-size:13px;min-height:20px">' + esc(app.status) + '</div>' +
+        (r.isHost ? '<button class="btn flow go' + (app.lobbyNames.length >= 2 ? "" : " dim") + '" data-act="go">始める（2人から）</button>' : "<div>ホストが始めるのを待っています…</div>") +
+        '<button class="btn flow" data-act="leave">やめる</button></div>';
+}
+
+function currentScene(): Scene | "title" | "menu" | "lobby"
+{
+    if (app.view === "title" || app.view === "menu" || app.view === "lobby") return app.view;
+    return app.run ? sceneOf(app.run, ME) : "title";
 }
 
 function render(): void
@@ -276,6 +356,8 @@ function render(): void
     stageEl.dataset.screen = sc;
     let h = "";
     if (sc === "title") h = titleHtml();
+    else if (sc === "menu") h = menuHtml();
+    else if (sc === "lobby") h = lobbyHtml();
     else if (sc === "map") h = mapHtml();
     else if (sc === "battle") h = battleHtml();
     else if (sc === "event") h = eventHtml();
@@ -288,9 +370,57 @@ function render(): void
     {
         const won = (app.run as Run).status === "won";
         h = (won ? overlay("クリア！", "3つの階をぬけて、大ボスを倒した。", "again", "もう一度") : overlay("全滅…", "体力が0になった。", "again", "もう一度"));
+        if (app.room) h = h.replace('data-act="again"', 'data-act="leave"').replace("もう一度", "タイトルへ");
     }
+    if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     stageEl.innerHTML = h;
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; e.classList.add("on"); } app.fx = ""; }
+}
+
+// ---------- 部屋（仲間と遊ぶ） ----------
+function loadName(): void { try { app.myName = localStorage.getItem(NAME_KEY) ?? ""; } catch { app.myName = ""; } }
+function myNameOrDefault(): string
+{
+    const n = app.myName.trim() || "なまえ";
+    try { localStorage.setItem(NAME_KEY, app.myName.trim()); } catch { /* 何もしない */ }
+    return n;
+}
+
+function roomEvents(resumeRun: Run | null)
+{
+    return {
+        onLobby: (players: { i: number; name: string }[], you: number) => { app.lobbyNames = players; app.me = ME = you; app.view = "lobby"; render(); },
+        onStatus: (t: string) => { app.status = t; render(); },
+        onStart: () =>
+        {
+            const room = app.room as Room;
+            app.names = []; app.lobbyNames.forEach(p => { app.names[p.i] = p.name; });
+            if (room.isHost)
+            {
+                const run = resumeRun ?? newRun(crypto.getRandomValues(new Uint32Array(1))[0] as number, app.lobbyNames.length);
+                app.run = run; app.view = "play"; app.me = ME = 0; app.paused = null;
+                app.log = [resumeRun ? "続きから始めた。" : "迷宮に入った。みんなで1マスずつ進もう。"]; app.msg = "進みたいマスを押してください（光っているマス）";
+                saveMp(); room.publish(run); render();
+            }
+            else { app.view = "play"; app.paused = null; app.run = null; render(); }
+        },
+        onAct: (p: number, a: Action) =>
+        {
+            const run = app.run; if (!run || app.paused) return;
+            const r = applyAction(run, p, a);
+            saveMp();
+            (app.room as Room).publish(run, p, r.ok ? r.note : { msg: r.reason });
+            render();
+        },
+        onState,
+        onPause: (text: string) => { app.paused = text; render(); },
+    };
+}
+
+function leaveRoom(): void
+{
+    app.room?.close(); app.room = null; app.run = null; app.view = "title"; app.paused = null; app.status = ""; app.lobbyNames = []; app.names = []; app.me = ME = 0; pendingBefore = "map";
+    render();
 }
 
 function onClick(ev: Event): void
@@ -298,7 +428,25 @@ function onClick(ev: Event): void
     const t = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null;
     if (!t) return;
     const a = t.dataset.act as string, i = Number(t.dataset.i ?? -1);
-    if (a === "new") { clearSave(); newGame(); }
+    if (a === "menu") { loadName(); app.status = ""; app.view = "menu"; render(); }
+    else if (a === "back") { app.view = "title"; render(); }
+    else if (a === "create") { app.status = "部屋を作っている…"; app.room = createRoom(myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render(); }
+    else if (a === "join")
+    {
+        const code = app.code.trim();
+        if (code.length < 5) { app.status = "コードは5文字です"; render(); return; }
+        app.status = "部屋に入っている…"; app.room = joinRoom(code, myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render();
+    }
+    else if (a === "go") { if (!app.room?.start()) { app.status = "2人以上そろってから、始められます"; render(); } }
+    else if (a === "leave") leaveRoom();
+    else if (a === "mpresume")
+    {
+        const m = readMp(); if (!m) return;
+        app.myName = m.names[0] ?? "ホスト"; app.status = "部屋を作っている…"; app.lobbyNames = [];
+        app.room = createRoom(app.myName, roomEvents(m.run), m.names);
+        app.view = "lobby"; render();
+    }
+    else if (a === "new") { clearSave(); newGame(); }
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
     else if (a === "next") dispatch({ t: "next" });
@@ -322,6 +470,11 @@ export function start(stage: HTMLElement, rot: HTMLElement): void
 {
     stageEl = stage; rotEl = rot;
     stage.addEventListener("click", onClick);
+    stage.addEventListener("input", e =>
+    {
+        const t = e.target as HTMLInputElement;
+        if (t.id === "nm") app.myName = t.value; else if (t.id === "cd") app.code = t.value.toUpperCase();
+    });
     addEventListener("resize", fit);
     render(); fit();
 }

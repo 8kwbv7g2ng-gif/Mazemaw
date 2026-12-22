@@ -7,13 +7,22 @@ export class Lobby
 {
     private slots: ({ id: string; name: string } | null)[] = [];
 
-    constructor(hostName: string) { this.slots[0] = { id: "host", name: hostName }; }
+    /** reserved：前の挑戦を続けるとき、席ごとの名前（番号0が部屋を作る人）。同じ名前の人が、同じ席に戻る */
+    constructor(hostName: string, private readonly reserved: readonly string[] | null = null) { this.slots[0] = { id: "host", name: hostName }; }
 
     /** 空いている最小の番号に入れる。満員なら null */
     join(id: string, name: string): number | null
     {
         const existing = this.slots.findIndex(s => s?.id === id);
         if (existing >= 0) { (this.slots[existing] as { id: string; name: string }).name = name; return existing; }
+        if (this.reserved)
+        {
+            const seats = this.reserved.length;
+            let i = this.reserved.findIndex((n, k) => k > 0 && n === name && !this.slots[k]);
+            if (i < 0) i = this.reserved.findIndex((_, k) => k > 0 && !this.slots[k] && k < seats);
+            if (i < 0) return null;
+            this.slots[i] = { id, name }; return i;
+        }
         for (let i = 0; i < MAX_PLAYERS; i++)
             if (!this.slots[i]) { this.slots[i] = { id, name }; return i; }
         return null;
@@ -33,6 +42,9 @@ export class Lobby
     indexOf(id: string): number { return this.slots.findIndex(s => s?.id === id); }
 
     snapshot(forId: string): LobbyMsg { return { v: PROTOCOL_VERSION as 1, t: "lobby", players: this.players(), you: this.indexOf(forId) }; }
+
+    /** 始められるか。2人以上で、続きなら全員の席が埋まっていること */
+    canStart(): boolean { return this.count() >= 2 && (!this.reserved || this.count() === this.reserved.length); }
 
     /** 始める。種は呼ぶ側が決める（core は乱数を持ち込まない） */
     start(seed: number): StartMsg { return { v: PROTOCOL_VERSION as 1, t: "start", seed: seed >>> 0, players: this.count() }; }
