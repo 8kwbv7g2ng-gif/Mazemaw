@@ -253,7 +253,7 @@ function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: numbe
     const d = gearDef(kind, id);
     const cls = kind === "weapon" ? "t-atk" : kind === "armor" ? "t-def" : "t-mix";
     const mark = kind === "weapon" ? "武器" : kind === "armor" ? "防具" : "道具";
-    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.group === "solo" ? "ひとり用<br>" + (d.use === "move" ? d.range + "マス移動" : d.use === "jump" ? "2マス跳ぶ" : "ワープ") : d?.group === "multi" ? "みんな用<br>仲間に効く" : "戦闘用<br>（あとで）");
+    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.use === "move" ? (d.range ?? 0) + "マス移動" : d?.use === "jump" ? "2マス先へ跳ぶ" : d?.use === "warpSeen" ? "行った所へ" : d?.use === "gatherAll" ? "全員を呼ぶ" : d?.use === "gatherOne" ? "1人を呼ぶ" : d?.use === "swap" ? "場所を交換" : "（あとで）");
     return '<div class="card ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm" style="margin-left:4px">' + mark + '</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:14px">' + eff + "</span></div>";
 }
 
