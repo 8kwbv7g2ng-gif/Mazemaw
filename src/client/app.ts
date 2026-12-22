@@ -165,7 +165,7 @@ function topbar(): string
         const m = run.members[p];
         if (!m) { h += '<div class="pl" style="left:' + (12 + p * 196) + 'px;opacity:.35"><b>空き</b></div>'; continue; }
         const s = stateOf(p);
-        h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName.slice(0, 1) + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
+        h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
     }
     return h;
 }
@@ -301,10 +301,25 @@ function battleHtml(pl: number = ME): string
 
 const floorsPlayerHp = (): number => floors.player.hp;
 
+/** 商人の絵（フードをかぶり、大きな荷物を背負った旅の商人。台の上に品物と金貨） */
+function merchantSvg(): string
+{
+    const ink = SKIN.ink;
+    return '<rect x="150" y="60" width="64" height="86" rx="10" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M150 84 H214 M150 108 H214" stroke="' + ink + '" stroke-width="2"/>' +   // 背負った荷物
+        '<path d="M70 206 L78 118 Q120 96 162 118 L170 206Z" fill="' + SKIN.def + '" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>' +                                     // マント
+        '<path d="M78 74 Q120 24 162 74 L168 118 Q120 100 72 118Z" fill="' + SKIN.atk + '" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>' +                              // フード
+        '<ellipse cx="120" cy="86" rx="24" ry="22" fill="' + SKIN.dark + '" stroke="' + ink + '" stroke-width="2"/>' +                                                                      // 顔の影
+        '<circle cx="110" cy="84" r="3" fill="' + SKIN.gold + '"/><circle cx="130" cy="84" r="3" fill="' + SKIN.gold + '"/>' +                                                             // 光る目
+        '<path d="M108 98 Q120 106 132 98" fill="none" stroke="' + SKIN.gold + '" stroke-width="2.5" stroke-linecap="round"/>' +                                                           // 笑った口
+        '<rect x="26" y="168" width="188" height="14" rx="3" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/>' +                                                           // 台
+        '<circle cx="52" cy="158" r="10" fill="' + SKIN.gold + '" stroke="' + ink + '" stroke-width="2.5"/><circle cx="74" cy="161" r="8" fill="' + SKIN.gold + '" stroke="' + ink + '" stroke-width="2.5"/>' +  // 金貨
+        '<path d="M184 168 L190 144 H208 L214 168Z" fill="' + SKIN.fire + '" stroke="' + ink + '" stroke-width="2.5"/>';                                                                  // 小びん
+}
+
 function pic(type: PendingEvent["type"]): string
 {
     const ink = SKIN.ink;
-    if (type === "shop") return '<rect x="50" y="110" width="140" height="60" rx="4" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M40 110 L60 70 L180 70 L200 110Z" fill="' + SKIN.atk + '" stroke="' + ink + '" stroke-width="3"/><circle cx="120" cy="140" r="14" fill="' + SKIN.gold + '" stroke="' + SKIN.dark + '" stroke-width="2"/>';
+    if (type === "shop") return merchantSvg();
     if (type === "chest") return '<rect x="60" y="90" width="120" height="70" rx="6" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M60 90 Q120 40 180 90Z" fill="' + SKIN.woodLight + '" stroke="' + ink + '" stroke-width="3"/><rect x="108" y="100" width="24" height="26" fill="' + SKIN.gold + '" stroke="' + SKIN.dark + '" stroke-width="2"/>';
     if (type === "reward") return '<rect x="70" y="50" width="100" height="130" rx="8" fill="' + SKIN.cardBg + '" stroke="' + SKIN.gold + '" stroke-width="3"/><circle cx="120" cy="110" r="26" fill="' + SKIN.atk + '" stroke="' + ink + '" stroke-width="2"/>';
     if (type === "rest") return '<path d="M120 50 C90 100 80 140 120 170 C160 140 150 100 120 50Z" fill="' + SKIN.fire + '" stroke="' + SKIN.gold + '" stroke-width="3"/><rect x="85" y="170" width="70" height="10" rx="3" fill="' + SKIN.wood + '"/>';
@@ -347,7 +362,7 @@ function eventHtml(pl: number = ME): string
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
         '<div class="panel" style="left:24px;top:330px;width:240px;height:60px;padding:6px 10px;font-size:12px">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "</div>" +
-        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : "選んだら、地図にもどります。") + "</div>" +
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
 }
 
