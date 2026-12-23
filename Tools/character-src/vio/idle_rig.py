@@ -55,10 +55,10 @@ def load():
 
 
 # ---- 2. 絵を曲げる道具 ---------------------------------------------------------------
-def poly(*p):
+def poly(*p, soft=.7):
     m = Image.new("L", (W * 2, H * 2))
     ImageDraw.Draw(m).polygon([(x * 2, y * 2) for x, y in p], fill=255)
-    return np.asarray(m.filter(ImageFilter.GaussianBlur(1.4)).resize((W, H), Image.Resampling.BICUBIC)).astype(np.float32) / 255
+    return np.asarray(m.filter(ImageFilter.GaussianBlur(soft * 2)).resize((W, H), Image.Resampling.BICUBIC)).astype(np.float32) / 255
 
 
 def box(x0, y0, x1, y1):
@@ -148,9 +148,9 @@ BODY = (F[4] * (1 - hole) + F["bare"] * hole).astype(np.float32)
 PAPER_CUT = poly((345, 419), (362, 424), (380, 430), (396, 437), (405, 448), (415, 456), (428, 460), (434, 464), (445, 457), (450, 457), (456, 464), (465, 466), (465, 480), (520, 600), (520, 690), (440, 690), (400, 520), (378, 474), (372, 456), (362, 444), (354, 436), (349, 428))
 PAPER = F[6] * PAPER_CUT[..., None]
 PAPER[..., 1] = np.minimum(PAPER[..., 1], PAPER[..., 0] * .84)
-# 地図のはしを持つ右手（6番）。地図を出している間だけ、体の右手と入れかえる
-hand = (box(285, 392, 378, 476) * (1 - PAPER_CUT))[..., None]
-BODY_HOLD = (BODY * (1 - hand) + F[6] * hand).astype(np.float32)
+# 地図の左はしを押さえる右手のこぶしと、太い巻物の口。地図は、こぶしの下を通り、口の中から出てくる
+FIST = poly((300, 412), (330, 418), (341, 424), (347, 432), (345, 437), (349, 441), (348, 447), (344, 450), (343, 455), (334, 460), (322, 462), (300, 455))[..., None]
+MOUTH = poly((357, 383), (354, 390), (355, 400), (359, 409), (364, 416), (364, 1000), (520, 1000), (520, 340), (364, 340), soft=.8)[..., None]
 # 下を見る目：7番の頭を、4番の頭に重なる角度・大きさ・位置（差が一番小さくなる値を探して決めた）へ直して、目のまわりだけ写す
 _t, _x, _y = np.radians(6.75), XX - 340, YY - 190
 _down = sample(F[7], 1.026 * (_x * np.cos(_t) - _y * np.sin(_t)) + 344.75, 1.026 * (_x * np.sin(_t) + _y * np.cos(_t)) + 187.5)
@@ -158,22 +158,52 @@ EYES = box(354, 188, 394, 214)[..., None]
 EYE_AT = (slice(180, 222), slice(346, 402))
 
 END, TIP, DROP = vec(345, 424), vec(458, 458), vec(44, 207)      # 地図の、右手が持つはし・左手が持つ角・角から垂れた先まで
+CORE, TUBE = vec(361, 400), vec(.953, -.303)                     # 太い巻物の口の真ん中と、巻物の向き
+LONG = 116                                                       # 巻いた地図の長さ。広げた地図の上のはしと同じ
+# 地図の左のふち：[どこまでほどけたか, 上のはしに沿って左から何割の所か]。破れて斜めになっているので、下ほど右へ寄る
+EDGE = np.array([(0, 0), (.18, .24), (.31, .37), (.61, .6), (.7, .63), (.8, .85), (1.03, .95)])
 
-SLIDE = vec(-92, -6)                                             # しまっている時の、左手のずれ（体の後ろに隠れる所）
 
-
-def paper(tip, drop):
-    """地図を、左手の位置 tip と垂れる向き drop に合わせて、のばす・傾ける。小さく出ている時は、細かく取って平均する（ギザギザを防ぐ）"""
+def paper(tip, drop, down):
+    """広げた地図。down＝下までどれだけほどけたか（0〜1.03）。大きさは変えず、ほどけた所までを見せる"""
     back = np.column_stack([TIP - END, DROP]) @ np.linalg.inv(np.column_stack([tip - END, drop]))
-    x0, x1 = 330, W
-    y0, y1 = 400, min(H, int(max(tip[1] + drop[1], 480) + 40))
-    out, sum_, n = np.zeros((H, W, 4), np.float32), 0, 3 if drop[1] < 150 else 1
-    for i in range(n):
-        for j in range(n):
-            px, py = XX[y0:y1, x0:x1] - END[0] + (i + .5) / n - .5, YY[y0:y1, x0:x1] - END[1] + (j + .5) / n - .5
-            qx, qy = back[0, 0] * px + back[0, 1] * py + END[0], back[1, 0] * px + back[1, 1] * py + END[1]
-            sum_ = sum_ + sample(PAPER, qx, qy) * ((qx < W - 1) & (qy < H - 1) & (qx > 0) & (qy > 0))[..., None]
-    out[y0:y1, x0:x1] = sum_ / (n * n)
+    y0, y1, x0 = 400, min(H, int(tip[1] + drop[1]) + 40), 330
+    px, py = XX[y0:y1, x0:] - END[0], YY[y0:y1, x0:] - END[1]
+    qx, qy = back[0, 0] * px + back[0, 1] * py, back[1, 0] * px + back[1, 1] * py
+    a, b = TIP - END, DROP
+    v = (a[0] * qy - a[1] * qx) / (a[0] * b[1] - a[1] * b[0])         # その点が、上のはしから下へどれだけの所か
+    out = np.zeros((H, W, 4), np.float32)
+    im = sample(PAPER, qx + END[0], qy + END[1]) * ((qx + END[0] < W - 1) & (qy + END[1] < H - 1))[..., None]
+    im[..., :3] *= (1 - .45 * ss(.1, 0, down - v) * (down < 1))[..., None]    # 巻いた所のすぐ上は、かげにする
+    out[y0:y1, x0:] = im * np.clip((down - v) * 207 + .5, 0, 1)[..., None]
+    return out
+
+
+def scroll(left, right, r0, r1):
+    """巻いた地図。left・right＝両はしの真ん中、r0・r1＝左と右の太さの半分。絵は、抱えている巻物の紙と口を写す"""
+    out = np.zeros((H, W, 4), np.float32)
+    if max(r0, r1) < 1.2:
+        return out
+    x0, x1 = max(0, int(min(left[0], right[0]) - 20)), min(W, int(max(left[0], right[0]) + 20))
+    y0, y1 = int(min(left[1], right[1]) - 24), int(max(left[1], right[1]) + 24)
+    if x1 <= x0:
+        return out
+    n = np.hypot(*(right - left))
+    d = (right - left) / n
+    px, py = XX[y0:y1, x0:x1] - left[0], YY[y0:y1, x0:x1] - left[1]
+    a, c = px * d[0] + py * d[1], py * d[0] - px * d[1]                 # 長さの向き・太さの向き
+    r = r0 + (r1 - r0) * np.clip(a / n, 0, 1)
+    e, bulge = c / r, np.sqrt(np.clip(1 - (c / r) ** 2, 0, 1))
+    k = np.clip(a / n, 0, 1)
+    skin = sample(BODY, 162 + 76 * k + 5 * e, 468 - 27 * k + 14 * e)        # 抱えている巻物の、左下の紙
+    skin[..., :3] *= (1 - .5 * ss(.1, 1, e) - .82 * ss(.0, 1.6, 1.6 - r * (1 - np.abs(e))))[..., None]    # 下側のかげと、ペンの線
+    m = np.clip(r - np.abs(c) + .5, 0, 1) * np.clip(a + .3 * r * bulge + .5, 0, 1) * np.clip(n - a + .5, 0, 1)
+    im = skin * m[..., None]
+    f, g = (a - n) / (.42 * r1), c / r1                                   # 右はしの口（うず巻き）
+    cap = sample(BODY, 349.5 + 9.5 * f + 6 * g, 361.5 - 3 * f + 20 * g)
+    q = np.sqrt(f * f + g * g)
+    cap[..., :3] *= (1 - .7 * ss(.72, 1, q))[..., None]
+    out[y0:y1, x0:x1] = over(cap * np.clip((1 - q) * .55 * r1 + .5, 0, 1)[..., None], im)
     return out
 
 
@@ -201,17 +231,21 @@ def mix(a, b, pa, pb, s, move, front=False):
 
 
 # ---- 4. 何秒に何をするか ----------------------------------------------------------------
-# 1周20秒。0〜7.6秒と19.6秒からは、眼鏡に手をやったまま呼吸だけ
-DOWN = (7.6, 8.7)            # 手を下ろす
-REACH = (8.5, 9.0)           # 体の後ろの地図の束へ、手を入れる
-PULL = (9.0, 11.0)           # 地図をゆっくり引き出す（始めの0.3秒ほどは、まだ体の後ろにあって見えない）
-SHIFT = (11.3, 12.0)         # 地図を見てから、指をのばす
-READ = (12.0, 16.0)          # 地図を指さして、道をなぞる
-UNSHIFT = (16.0, 16.55)      # つまみ直す
-STOW = (16.5, 17.7)          # 地図をしまう
-OUT = (17.7, 18.2)           # 手を出す
-LIFT = (18.05, 19.0)         # 手を上げる
-PUSH = (18.9, 19.25, 19.4, 19.9)   # 眼鏡を上げて、もどす
+# 1周20秒。0〜7秒は、眼鏡に手をやったまま呼吸だけ
+DOWN = (7.0, 8.1)            # 手を下ろす
+REACH = (7.9, 8.4)           # 体の後ろから、太い巻物の口へ手をのばす
+PULL = (8.4, 9.9)            # 口の中から、巻いた地図をゆっくり引き抜く
+TUCK = (9.75, 10.2)          # 地図の左はしを、右手のこぶしの下へ入れる
+FALL = (10.35, 11.2)         # 下へくるくるとほどける
+SHIFT = (11.55, 12.2)        # 地図を見てから、指をのばす
+READ = (12.2, 16.2)          # 地図を指さして、道をなぞる
+UNSHIFT = (16.2, 16.7)       # つまみ直す
+ROLL = (16.7, 17.4)          # 巻き上げる
+UNTUCK = (17.4, 17.75)       # 左はしを、口へ向ける
+STOW = (17.6, 18.45)         # 口の中へ戻す
+OUT = (18.4, 18.75)          # 手を出す
+LIFT = (18.6, 19.4)          # 手を上げる
+PUSH = (19.3, 19.55, 19.65, 19.98)   # 眼鏡を上げて、もどす
 # 指でなぞる道：[READ の始まりからの秒, 横, 縦]。間は止まらずになめらかに、同じ値が続く所は少し止まる
 TRACE = [(0, 0, 0), (.35, 0, 0), (1.15, -17, 7), (1.45, -17, 7), (2.3, -31, -9), (2.55, -31, -9), (3.2, -9, 9), (3.35, -9, 9), (3.47, -9, 2), (3.6, -9, 10), (3.72, -9, 3), (3.85, -9, 9), (4.0, -8, 8)]
 WALK = np.array([0, 35, 90, 185]) / 185      # 1→2→3→4番の、手の動く道のり。速さをそろえるために使う
@@ -229,13 +263,23 @@ def on(a, b, t):
     return float(ss(*a, t) * (1 - ss(*b, t)))
 
 
+# 巻いた地図の右はしが通る道（曲線の4つの点）。始めは筒の向きにまっすぐ出て、そのあと下がる
+ARC = vec((352, 403), (405, 386), (447, 408), (461, 455))
+
+
+def fall(t):
+    """どこまでほどけたか。落ちる時はだんだん速く、巻き上げる時はなめらかに"""
+    x = np.clip((t - FALL[0]) / (FALL[1] - FALL[0]), 0, 1)
+    return 1.03 * float(x ** 1.6 * (1 - ss(*ROLL, t)))
+
+
 def pose(t):
     t = t % LOOP
-    out = on(PULL, STOW, t)                     # 地図をどれだけ引き出したか
+    out = on(PULL, STOW, t)                     # 地図をどれだけ引き抜いたか
     point = on(SHIFT, UNSHIFT, t)               # つまむ手 → 指さす手
     push = float(ss(PUSH[0], PUSH[1], t) * (1 - ss(PUSH[2], PUSH[3], t)))
     return dict(
-        t=t, out=out, point=point, push=push,
+        t=t, out=out, point=point, push=push, tuck=on(TUCK, UNTUCK, t), down=fall(t),
         low=float(np.interp(on(DOWN, LIFT, t), WALK, range(4))),         # 0＝眼鏡に手 … 3＝胸の前
         hide=on(REACH, OUT, t),
         paper=PULL[0] <= t < STOW[1],
@@ -246,26 +290,40 @@ def pose(t):
 
 
 def draw(t):
-    """奥から順に：左腕 → 体 → 手に持つ地図 → 地図を持つ指。返す絵は、色に透明度をかけた形"""
+    """奥から順に：左腕 → 体 → 地図 → 地図を持つ指。返す絵は、色に透明度をかけた形"""
     p = pose(t)
-    grab = float(ss(.5, .8, p["out"]))
-    body = BODY * (1 - grab) + BODY_HOLD * grab if grab else BODY
+    body = BODY
     if p["eyes"]:
         body = body.copy()
         m = EYES[EYE_AT] * p["eyes"]
         body[EYE_AT] = body[EYE_AT] * (1 - m) + _down[EYE_AT] * m
     body = bow(body, p["head"])
     if p["paper"]:
+        e, down = p["out"], p["down"]
+        right = np.array([(1 - e) ** 3, 3 * e * (1 - e) ** 2, 3 * e * e * (1 - e), e ** 3]) @ ARC                                                       # 巻いた地図の右はし
+        grip = right - vec(6, 2)                                              # 左手がつまむ所
         sleeve = np.clip((POINT[:, :1] - 376) / 50, 0, 1)                     # 指は大きく、肩の側は動かさない
-        slide = SLIDE * (1 - p["out"])
-        arm, _ = mix(6, 7, HOLD, POINT, p["point"], slide + p["finger"] * sleeve)
-        tip = lambda q: TIP + SLIDE * (1 - q["out"]) + vec(7, 34) * q["point"] + q["finger"] * .12
-        lag = tip(pose(max(t % LOOP - .16, PULL[0]))) - tip(p)                # 垂れた先は、手より少しおくれて付いてくる
-        drop = (DROP + vec(-3, -16) * p["point"]) * (.3 + .7 * p["out"]) + vec(lag[0] * .7 + 3.5 * np.sin(t / 5 * 2 * np.pi - .6) * p["out"], 0)
-        sheet = paper(tip(p), drop)
+        arm, _ = mix(6, 7, HOLD, POINT, p["point"], grip - TIP + p["finger"] * sleeve)
+        far = right - CORE
+        far = far / np.hypot(*far) if right[0] > CORE[0] + 6 else TUBE        # 口を支えにして、向きが変わる
+        left = right - far * LONG
+        left = left + (END + vec(1, 6) - left) * p["tuck"]
+        tip = grip + vec(7, 34) * p["point"] + p["finger"] * .12
+        swing = 9 * np.exp(-3.2 * max(t % LOOP - FALL[1], 0)) * np.sin(8.5 * (t % LOOP - FALL[1])) if t % LOOP > FALL[1] else 0
+        drop = DROP + vec(-3, -16) * p["point"] + vec(swing + 3.5 * np.sin(t / 5 * 2 * np.pi - .6) * min(down, 1), 0)
         cover = body[..., 3:] / 255
-        im = over(body, over(arm, sheet))
-        return over(over(arm * (1 - cover), sheet * grab), im) if grab else im
+        left_most = np.interp(down, *EDGE.T)
+        rest = np.sqrt(max(0, 1 - down / 1.03))                               # 残りが少ないほど、細い
+        a, b = left + (right - left) * left_most + drop * down, right + drop * down
+        item = scroll(a, b, 9 * rest + .8, 11.5 * rest + .8) * float(ss(.98, .84, down))     # ほどけ終わりは、破れた先にまぎれて消える
+        if down > 0:
+            item = over(item, paper(tip, drop, down))
+        gone = round(60 * float(ss(0, .35, p["tuck"])))                       # 口から抜けたあとは、口で隠すのをやめる（境目を左へどける）
+        if gone < 60:
+            item = item * np.pad(MOUTH, ((0, 0), (0, gone), (0, 0)), mode="edge")[:, gone:]
+        item = item * (1 - FIST)
+        im = over(over(arm * (1 - cover), item), body)
+        return over(im, arm)
     i = min(int(p["low"]), 2)
     lift = np.clip((330 - UP[1][:, 1:]) / 60, 0, 1) * vec(-4, -6) * p["push"]  # 眼鏡を押し上げる
     arm, front = mix(i + 1, i + 2, UP[i + 1], UP[i + 2], p["low"] - i, vec(-64, 26) * p["hide"] + lift, True)

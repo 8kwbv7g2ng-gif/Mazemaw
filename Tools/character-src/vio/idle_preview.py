@@ -1,7 +1,7 @@
 """ヴィオの待機を動画にして確かめる。腕と地図の動きは idle_rig.py、その上に、ここの warp で呼吸と風を足す。
 
 使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵> | power]
-　full＝1周全体を大きく（何も書かないときはこれ）、battle＝戦闘画面に置いて並べる、power＝呼吸の大きさ3通り
+　full＝1周全体を大きく（何も書かないときはこれ）、battle＝それに加えて、戦闘画面に置いた動画も作る、power＝呼吸の大きさ3通り
 決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。地図を指す時間を長く、出す速さは遅めに、動きは滑らかに
 """
 import subprocess, sys
@@ -41,7 +41,7 @@ MODE = sys.argv[2] if len(sys.argv) > 2 else "full"
 POWERS = [(.5, "ひかえめ"), (1, "ふつう"), (1.8, "大きめ")]
 STAGE = Path(sys.argv[3]) if MODE == "battle" else None      # 戦闘画面の絵（キャラを消した 1500×845）
 START = 5.0                                                  # full は、少し呼吸したあとに地図が出る所から始める
-SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.PULL[0], "地図をゆっくり引き出す"), (rig.SHIFT[0], "指をのばす"), (rig.READ[0], "地図を指さして、道をなぞる"), (rig.STOW[0], "地図をしまう"), (rig.OUT[0], "手を上げる"), (rig.PUSH[0] + .1, "眼鏡を上げる"), (rig.PUSH[3], "呼吸")]
+SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.PULL[0], "巻いた地図を引き抜く"), (rig.FALL[0], "地図をひらく"), (rig.SHIFT[0], "指をのばす"), (rig.READ[0], "地図を指さして、道をなぞる"), (rig.ROLL[0], "地図を巻き上げる"), (rig.UNTUCK[0], "地図を戻す"), (rig.OUT[0] + .1, "手を上げる"), (rig.PUSH[0], "眼鏡を上げる")]
 
 
 def still(t, power=1.0):
@@ -56,23 +56,17 @@ def put(bg, body, x, y, z):
     bg.paste(im.convert("RGB"), (round(x - ox * z), round(y - oy * z)), im.getchannel("A"))
 
 
-def main_frame(k):
-    c = Image.new("RGB", (520, 760), "#1e1a24")
-    body = still(k / FPS)
-    put(c, body, 205, 728, 1 / SIZE)
-    if STAGE:
-        s = Image.open(STAGE).convert("RGB")
-        put(s, body, 342, 402, 258 / 678 / SIZE)
-        both = Image.new("RGB", (520 + 1348, 760))
-        both.paste(c, (0, 0)); both.paste(s.resize((1348, 760), Image.Resampling.LANCZOS), (520, 0))
-        c = both
-    return c.size, c.tobytes()
+def stage_frame(body):
+    s = Image.open(STAGE).convert("RGB")
+    put(s, body, 342, 402, 258 / 678 / SIZE)
+    return s.crop((0, 0, 1500, 844))
 
 
 def full_frame(k):
     t = (START + k / FPS) % LOOP
     c = Image.new("RGB", (720, 1120), "#1e1a24")
-    put(c, still(t), 270, 975, 1)
+    body = still(t)
+    put(c, body, 270, 975, 1)
     d = ImageDraw.Draw(c)
     font = lambda s: ImageFont.truetype(next(str(p) for p in Path("/usr/share/fonts").rglob("*pag.ttf")), s)
     d.rectangle((0, 1000, 720, 1120), fill="#2e2838")
@@ -82,7 +76,7 @@ def full_frame(k):
     d.rounded_rectangle((at(rig.DOWN[0]), 1070, at(rig.PUSH[3]), 1080), 5, fill="#c79a4e")
     d.ellipse((at(t) - 9, 1066, at(t) + 9, 1084), fill="#ffffff")
     d.text((680, 1102), f"{k / FPS:4.1f} / 20秒", font=font(20), fill="#cfc8da", anchor="rm")
-    return c.size, c.tobytes()
+    return [c] + ([stage_frame(body)] if STAGE else [])
 
 
 def power_frame(k):
@@ -93,19 +87,28 @@ def power_frame(k):
     for i, (p, name) in enumerate(POWERS):
         put(c, still(k / FPS, p), i * 420 + 168, 630, .84 / SIZE)
         d.text((i * 420 + 210, 23), name, font=f, fill="#f0b45c", anchor="mm")
-    return c.size, c.tobytes()
+    return [c]
 
 
-def film(job, count, path):
+def film(job, count, paths):
+    """job(コマ番号) が返す絵を、順に動画へ書く（絵が2枚なら、動画も2本）"""
+    def start(path, im):
+        return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % im.size, "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
+
     with Pool() as pool:
-        ff = None
-        for size, raw in pool.imap(job, range(count), 8):
-            ff = ff or subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % size, "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
-            ff.stdin.write(raw)
-        ff.stdin.close()
-        ff.wait()
+        out = []
+        for ims in pool.imap(job, range(count), 8):
+            out = out or [start(p, im) for p, im in zip(paths, ims)]
+            for o, im in zip(out, ims):
+                o.stdin.write(im.tobytes())
+        for o in out:
+            o.stdin.close()
+            o.wait()
 
 
 if __name__ == "__main__":
-    job, seconds, name = {"full": (full_frame, LOOP, "vio_idle_full.mp4"), "battle": (main_frame, LOOP, "vio_idle.mp4"), "power": (power_frame, 8, "vio_idle_power.mp4")}[MODE]
-    film(job, round(seconds * FPS), Path(sys.argv[1]) / name)
+    folder = Path(sys.argv[1])
+    if MODE == "power":
+        film(power_frame, 8 * FPS, [folder / "vio_idle_power.mp4"])
+    else:
+        film(full_frame, round(LOOP * FPS), [folder / "vio_idle_full.mp4", folder / "vio_idle.mp4"])
