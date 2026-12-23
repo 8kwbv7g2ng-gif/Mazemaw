@@ -34,6 +34,7 @@ export interface Pst
     nextBlock: number; nextDraw: number;   // 次の番の始まりに足す守り・引く枚数
     streak: number; missed: boolean;    // 運まかせの続けて成功した数／直前に外れたか
     hitAtk: number;                     // 攻撃されて増えた攻撃の＋（上限を見るため）
+    ghostAtk?: number;                  // 亡霊を呼んで増えた攻撃の＋（上限を見るため。無ければ0）
 }
 export interface PlayerBattle { pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
 
@@ -387,6 +388,9 @@ const isSick = (st: { bleed?: Bleed[]; poison?: number; weak?: number }): boolea
 /** 倒れていて、まだ蘇生できる仲間 */
 const revivable = (b: Battle, p: number): number[] => b.down.filter(q => q !== p && !(b.noRevive ?? []).includes(q));
 
+/** 1人で戦っているとき、このカードで呼べる亡霊（蘇生カードが、1人だと何もできないカードにならないように）。倒れた仲間がいれば、ふつうに蘇生するので呼ばない */
+export const ghostOf = (b: Battle, p: number, d: CardDef | undefined): CardDef["ghost"] => (d?.ghost && alive(b).length <= 1 && revivable(b, p).length === 0 ? d.ghost : undefined);
+
 /** 構えているパッシブのうち、このカードに効くものを使う */
 function takeArms(b: Battle, p: number, c: Card, d: CardDef | undefined, paidCost: number): string[]
 {
@@ -438,7 +442,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     const def = effDef(c), cost = cardCost(b, p, c);
     if (def?.hpHits && (b.hp[p] ?? 0) <= 1) return false;                                    // 体力が1しかないと出せない
     if (s.energy < cost) return false;
-    if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0) return false;           // 蘇生する仲間がいない
+    if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, def)) return false;   // 蘇生する仲間がいない（1人なら、代わりに亡霊を呼ぶ）
     const armed = takeArms(b, p, c, def, cardCost(b, p, c, true));
     s.hand.splice(idx, 1);
     s.energy -= cost;
@@ -472,7 +476,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
 {
     const s = b.st[p] as PlayerBattle, t = pstOf(s), v = (k: PassiveFx): number => passiveSum(s.pas, k);
     const def: Partial<CardDef> = def0 ?? {};                                 // ふつうのカードは、効果が何も無いカードとして扱う
-    const downed = revivable(b, p), max = maxHpIn(b, p), hp0 = b.hp[p] ?? 0;
+    const downed = revivable(b, p), ghost = ghostOf(b, p, def0), max = maxHpIn(b, p), hp0 = b.hp[p] ?? 0;
     const tgt = pickFoe(b, e), ts = foeSt(b, tgt);
     const targets = def.aoe ? liveFoes(b) : [tgt];                           // 全体攻撃なら、生きている敵みんな
     const others = s.hand.filter(h => h.a > 0).length;                       // 手札に残っている、ほかの攻撃カード
@@ -730,6 +734,13 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.reviveIf && downed.length > 0) raise(downed[0] as number, def.reviveIf);
     if (def.ifDownG && dnCount > 0) gainBlock(b, p, def.ifDownG);
     if (def.summon) { addSummon(b, p, def.summon); s.energy += v("summonCardEnergy"); }
+    if (ghost)
+    {
+        for (let k = 0; k < (ghost.n ?? 1); k++) addSummon(b, p, { name: ghost.name, a: ghost.a + v("ghostA"), turns: ghost.turns });
+        gainBlock(b, p, v("ghostBlock"));
+        const more = Math.min(v("ghostAtk"), v("ghostAtkMax") - (t.ghostAtk ?? 0));
+        if (more > 0) { t.ghostAtk = (t.ghostAtk ?? 0) + more; addBonus(b, p, more); }
+    }
     if (def.summonAtk) for (const m of b.summons ?? []) m.a += def.summonAtk;
     if (def.summonTurns) for (const m of b.summons ?? []) m.turns += def.summonTurns;
     if (def.summonEnergy && (b.summons?.length ?? 0) > 0) s.energy += def.summonEnergy;

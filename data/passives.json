@@ -1314,9 +1314,10 @@
       "floor": 1,
       "slot": "A",
       "name": "墓守の知恵",
-      "text": "蘇生した仲間の体力＋10",
+      "text": "蘇生した仲間の体力＋10。1人なら、亡霊の攻撃＋2",
       "fx": {
-        "revivePlus": 10
+        "revivePlus": 10,
+        "ghostA": 2
       }
     },
     {
@@ -1358,9 +1359,11 @@
       "floor": 2,
       "slot": "B",
       "name": "弔いの力",
-      "text": "仲間が倒れるたび、攻撃＋3（その戦いの間）",
+      "text": "その戦いの間、仲間が倒れるたび攻撃＋3。1人なら、亡霊を呼ぶたび＋2（最大＋6）",
       "fx": {
-        "allyDownAtk": 3
+        "allyDownAtk": 3,
+        "ghostAtk": 2,
+        "ghostAtkMax": 6
       }
     },
     {
@@ -1380,9 +1383,10 @@
       "floor": 3,
       "slot": "A",
       "name": "命の番人",
-      "text": "蘇生した仲間に守り10",
+      "text": "蘇生した仲間に守り10。1人なら、亡霊を呼ぶと自分に守り5",
       "fx": {
-        "reviveBlock": 10
+        "reviveBlock": 10,
+        "ghostBlock": 5
       }
     },
     {

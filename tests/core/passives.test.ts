@@ -227,14 +227,14 @@ const T: Record<string, () => void> = {
     "yuno-3B": () => { const b = fight(["yuno-3B"], { hp: P.hp - 3 }); cast(b, "k186"); expect(b.hp[0]).toBe(P.hp); expect(me(b).block).toBe(5); },
     "yuno-3C": () => { const b = fight(["yuno-3C"], { hp: 5 }); usePassive(b, 0, "actHeal2", MISS); cast(b, "k186"); expect(b.hp[0]).toBe(21); cast(b, "k186"); expect(b.hp[0]).toBe(29); },
     // ---- カルロ ----
-    "carlo-1A": () => { const b = fight(["carlo-1A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(b.hp[1]).toBe(25); },
+    "carlo-1A": () => { const b = fight(["carlo-1A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(b.hp[1]).toBe(25); const c = fight(["carlo-1A"]); cast(c, "k196"); expect(c.summons![0]!.a).toBe(5); },
     "carlo-1B": moreHp("carlo-1B", 6),
-    "carlo-1C": () => { const b = fight(["carlo-1C"], { n: 2 }); b.hp[1] = 0; b.down = [1]; expect(spend(b, "k41")).toBe(2); expect(cardCost(b, 0, card("k196"))).toBe(1); },
+    "carlo-1C": () => { const b = fight(["carlo-1C"], { n: 2 }); b.hp[1] = 0; b.down = [1]; expect(spend(b, "k41")).toBe(2); expect(cardCost(b, 0, card("k196"))).toBe(1); expect(spend(fight(["carlo-1C"]), "k197")).toBe(1); },
     "carlo-2A": () => { const b = fight(["carlo-2A"]); expect(me(b).block).toBe(6); turn(b); expect(me(b).block).toBe(0); },
-    "carlo-2B": () => { const b = fight(["carlo-2B"], { n: 2, dmg: 5, to: "all", kind: "boss" }); b.hp[1] = 3; turn(b); expect(b.down).toEqual([1]); expect(hit(b, A)).toBe(9); turn(b); expect(hit(b, A)).toBe(9); },
+    "carlo-2B": () => { const b = fight(["carlo-2B"], { n: 2, dmg: 5, to: "all", kind: "boss" }); b.hp[1] = 3; turn(b); expect(b.down).toEqual([1]); expect(hit(b, A)).toBe(9); turn(b); expect(hit(b, A)).toBe(9); const c = fight(["carlo-2B"]), l: number[] = []; for (let i = 0; i < 4; i++) { cast(c, "k196"); l.push(hit(c, A)); } expect(l).toEqual([8, 10, 12, 12]); },
     "carlo-2C": () => { const b = fight(["carlo-2C"], { hp: 5, dmg: 10 }); turn(b); expect(b.hp[0]).toBe(10); expect(b.down).toEqual([]); endTurn(b, 0); endRound(b); expect(b.down).toEqual([0]); },
-    "carlo-3A": () => { const b = fight(["carlo-3A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(me(b, 1).block).toBe(10); },
-    "carlo-3B": () => { const b = fight(["carlo-3B"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41", { rng: MISS }); expect(me(b).hand.length).toBe(2); },
+    "carlo-3A": () => { const b = fight(["carlo-3A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(me(b, 1).block).toBe(10); const c = fight(["carlo-3A"]); cast(c, "k196"); expect(me(c).block).toBe(5); },
+    "carlo-3B": () => { const b = fight(["carlo-3B"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41", { rng: MISS }); expect(me(b).hand.length).toBe(2); const c = fight(["carlo-3B"]); cast(c, "k196", { rng: MISS }); expect(me(c).hand.length).toBe(2); },
     "carlo-3C": endure("carlo-3C"),
     // ---- マリン ----
     "marin-1A": () => { const b = fight(["marin-1A"]); cast(b, "k206"); endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(495); },
@@ -393,6 +393,33 @@ describe("ボタンで使うパッシブ", () =>
         act(r, { t: "skill", k: "actDouble" }); expect(b.st[0]!.pst!.arm).toEqual([]);
         b.st[0]!.hand = [{ ...A }]; act(r, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(294);
         act(r, { t: "skill", k: "actDouble" }); expect(applyAction(r, 0, { t: "skill", k: "actFree" }).ok).toBe(false);
+    });
+});
+
+describe("亡霊（1人で戦うときの蘇生カード）", () =>
+{
+    const can = (b: Battle, c: string): boolean => { const s = me(b); s.energy = 9; s.hand = [card(c)]; return playCard(b, 0, 0); };
+    it("蘇生カードで亡霊を呼ぶ。毎番の終わりに攻撃し、3番で去る", () =>
+    {
+        const b = fight([]); cast(b, "k196"); expect(b.summons).toMatchObject([{ name: "亡霊", a: 3, turns: 3, owner: 0 }]);
+        const left = [1, 2, 3, 4].map(() => { turn(b); return 500 - b.enemy.hp; }); expect(left).toEqual([3, 6, 9, 9]); expect(b.summons).toEqual([]);
+    });
+    it("蘇生カードは、どれも1人で出せる。強いカードほど、強い亡霊", () =>
+    {
+        const all = (id: string): number => { const b = fight([]); expect(can(b, id), id).toBe(true); return b.summons!.reduce((n, m) => n + m.a * m.turns, 0); };
+        expect(["k196", "k197", "k41", "k198", "k199", "k229"].map(all)).toEqual([9, 15, 24, 30, 30, 48]);
+    });
+    it("自分が倒れるカード（命の献上）は、1人では出せない", () => { const b = fight([]); expect(can(b, "k42")).toBe(false); expect(b.hp[0]).toBe(P.hp); });
+    it("仲間といっしょのときは、いままでどおり：倒れた仲間がいれば蘇生、いなければ出せない。亡霊は出ない", () =>
+    {
+        const b = fight([], { n: 2 }); expect(can(b, "k196")).toBe(false);
+        b.hp[1] = 0; b.down = [1]; expect(can(b, "k196")).toBe(true); expect(b.hp[1]).toBe(5); expect(b.summons ?? []).toEqual([]);
+    });
+    it("操作として出すと、亡霊が現れたと知らせる", () =>
+    {
+        const r = run1([]); startSoloBattle(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 300; b.st[0]!.hand = [card("k196")];
+        expect(act(r, { t: "card", i: 0 }).note.msg).toBe("墓守の祈り：亡霊が現れた。いっしょに戦ってくれる。");
+        const back = parseSave(serialize(r)); expect(back.ok && back.run).toEqual(r);
     });
 });
 
