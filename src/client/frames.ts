@@ -207,6 +207,6 @@ export const NOA: FrameSpec = {
 
 /** ジャック：体は息だけ、手はコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。攻撃などの絵は、まだ無い */
 export const JACK: FrameSpec = {
-    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 105 }, sway: null,     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
+    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 110 }, sway: null,     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
     motions: {},
 };

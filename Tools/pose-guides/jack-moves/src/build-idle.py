@@ -1,6 +1,6 @@
 """ジャックの待機24コマを、Muse の3枚から作る。使い方：python3 build-idle.py   （numpy・Pillow・opencv-python-headless が要る）
 もと：Tools/character-src/ の jack_idle_1_coat（1枚目。small-coat.py でコートを直したもの）、jack_idle_2、jack_idle_3（Muse の絵そのまま）
-出力：Tools/character-src/jack_idle_24.webp（560×560 を 6×4。透明。時間の順。両足の中央の下が 300,545）。ゲームの絵は、この1番と12番から build-hand.py で作る
+出力：Tools/character-src/jack_idle_24.webp（560×560 を 6×4。透明。時間の順。両足の中央の下が 300,545）。今のゲームの絵は、描き直した立ち絵から build-hand.py で作るので、これは使っていない
 直していること：
 - 2枚目は、足が左右に約12画素ずつ広く、コートも決めの絵とつながらない → 腰から上だけを使い、腰から下は1枚目・3枚目の絵（前後の絵を変形させて間を作る）に替える
 - 3枚目の5〜8体目は、決めの絵とほとんど同じ → 使わず、前後の絵から間を作る

@@ -82,7 +82,7 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 
 
 # 頼むのを止めておく理由。立ち絵を描き直すと、どの依頼も見本が変わるため、決まるまで新しい絵を頼まない。頼めるようになったら空にする
-HOLD = "新しい立ち絵ができてから"
+HOLD = "頭身を決めて、見本を直してから"
 rows, now = [], None
 (ROOT / "docs/muse").mkdir(exist_ok=True)
 idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
