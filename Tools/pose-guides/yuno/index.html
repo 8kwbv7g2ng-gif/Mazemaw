@@ -63,13 +63,13 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <body>
 <header>
 <h1>ユノの動き 見本</h1>
-<p>待機に、服と宝石のキラキラを付けました。5つの中から、好きな番号をチャットで教えてください。Muse で作る絵は、その下にあります。</p>
+<p>ユノの動きは、待機のキラキラも含めて、全部決まりました。次は、Muse で絵を作ります。まず1回目だけ作って、チャットに送ってください。</p>
 </header>
-<nav><div class="in"><div class="links"><a href="#kira">キラキラ</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
-<section id="kira"><h2>待機のキラキラ</h2><p class="lead">本物のユノの絵を、息・髪・そで・すそ・しずくに分けてゆらしています。光り方を5つ作りました。左下の小さい絵が、ゲームでの大きさです。</p>
-<div class="view"><div class="stage tall"><canvas id="kira-big" role="img"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div><div class="text" id="kira-text"></div><div class="thumbs" id="kira-cards"></div></div></section>
+<nav><div class="in"><div class="links"><a href="#muse">Muse用</a><a href="#kira">キラキラ</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="muse"><h2>Muse に渡すもの</h2>
 <ol class="lead"><li>まず1回目だけを作って、チャットに送る（顔や服がそろうかを、先に確かめます）</li><li>添付するのは「ユノの絵」と、その回の見本</li><li>2回目からは、1回目にできた絵も、3枚目として添付する（顔や服がそろいやすくなります）</li><li>「依頼文をコピー」を押して、貼る</li></ol></section>
+<section id="kira"><h2>待機のキラキラ</h2><p class="lead">本物のユノの絵を、息・髪・そで・すそ・しずくに分けてゆらしています。光り方は、1番に決まりました。左下の小さい絵が、ゲームでの大きさです。</p>
+<div class="view"><div class="stage tall"><canvas id="kira-big" role="img"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div><div class="text" id="kira-text"></div><div class="thumbs" id="kira-cards"></div></div></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
@@ -198,10 +198,10 @@ const LOOKS = [
   ["しずくと、服全体がちらちら光る", "服のあちこちで、こまかい光が、ついたり消えたりする。", "布がキラキラしているのが、はっきり分かる", "ずっと見ていると、少しにぎやか"],
   ["服の上を、やわらかい光が流れる", "うすい光の帯が、服の上をゆっくり通りすぎる。宝石も光る。", "絹のような、つやのある布に見える", "星の形の光は、服には出ない"],
   ["しずくから、光の粒がこぼれる", "宝石から紫の光の粒が、ゆっくり落ちる。服のふちも、少し光る。", "魔法使いらしさが、いちばん出る", "敵の攻撃や回復の光と、見まちがえるおそれがある"],
-], PICK = 1, $ = id => document.getElementById(id), big = $("kira-big"), game = $("kira-game"), cards = $("kira-cards");
+], PICK = 0, $ = id => document.getElementById(id), big = $("kira-big"), game = $("kira-game"), cards = $("kira-cards");
 let now = PICK, art = null, dirty = true;
 const small = LOOKS.map(([name], i) => {
-  const c = el("button", "card"), box = el("span", "box tallbox"), cv = el("canvas"); c.id = "kira-" + (i + 1); box.append(cv); if (i === PICK) box.append(el("b", "tag", "おすすめ"));
+  const c = el("button", "card"), box = el("span", "box tallbox"), cv = el("canvas"); c.id = "kira-" + (i + 1); box.append(cv); if (i === PICK) box.append(el("b", "tag", "決定"));
   c.append(box, el("span", "name", `${i + 1}　${name}`)); c.onclick = () => { now = i; show(); }; cards.append(c); return cv;
 });
 function show() {
