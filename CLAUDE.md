@@ -67,4 +67,4 @@
 - 仕様書（`docs/shared-decisions.md`・`docs/design.md` など）は大きくなる。全文を読まず、`Grep` や `Tools/spec-section.sh` で該当の章だけ読む
 - 大きい .ts も同様に、`Grep` と範囲指定の `Read` を使う
 - 照合データ（`fixtures/*.json`）と `node_modules/`・`dist/` の中身は読まない
-- 自動化：`.claude/hooks/`（core のルール違反を止める・終了時にテスト）、`/pr-check`、`/finish-issue`、`ui-rules-reviewer`、skill `ts-style`・`ui-rules`・`game-plugins`
+- 自動化：`.claude/hooks/`（core のルール違反を止める・終了時にテスト）、`/pr-check`、`/finish-issue`、`ui-rules-reviewer`、skill `ts-style`・`ui-rules`・`game-plugins`・`character-motion`（キャラの動きを作る・直す前に読む。点検は `node tools/motion-check.mjs`）

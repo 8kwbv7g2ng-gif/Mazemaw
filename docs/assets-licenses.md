@@ -41,3 +41,6 @@
 
 ## 文字ファイルの同梱（2026-12-22）
 `@fontsource/yusei-magic` と `@fontsource/zen-maru-gothic`（どちらも SIL Open Font License 1.1）を npm から入れ、ビルドで `dist/assets/` に .woff2 だけを同梱する。公開前に、`node_modules/@fontsource/*/LICENSE` の文面を、ゲーム内の「クレジット」に載せること。
+
+## 開発の手引きに取り込んだ資料（2026-12-23）
+`.claude/skills/character-motion/references/` に、keyframe-coach と rig-hero-skill（どちらも MIT）の文書4つを原文のまま入れた。著作権の表示は同じ場所の `LICENSES.txt`。作るときに読むだけで、ゲームには入らない。
