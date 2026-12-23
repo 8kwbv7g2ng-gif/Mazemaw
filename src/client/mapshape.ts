@@ -90,6 +90,10 @@ function hallOutline(rand: Rand, a: Pt, b: Pt, hw: number, bend: number): Pt[]
     return [...right, ...left.reverse()];
 }
 
+/** 1マスの大きさに対する、部屋と通路の寸法。room＝部屋の半径（隣との間に、通路と壁の線が見える大きさ）、fog＝未知の部屋（少し小さくして、まだの部屋と分かるように）、
+ *  hall＝通路の幅の半分、stub＝行っていない隣への、途中までの道の長さ（隣の部屋の手前で消える） */
+const PLAN = { room: 0.36, fog: 0.33, hall: 0.13, stub: 0.74 };
+
 /**
  * 階の状態から、描く部屋と通路を作る。(gx, gy) は升目 (0,0) の左上、ts は1マスの大きさ。
  * 描くのは shown のマスだけ。まだ見えない部屋を、通路や形で漏らさない。
@@ -103,17 +107,17 @@ export function mapShape(fs: FloorState, floorIndex: number, gx: number, gy: num
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
     {
         if (!shown(fs, x, y)) continue;
-        const rand = seeded(floorIndex, x, y, 2), c = center(x, y), known = visible(fs, x, y) !== "fog", r = ts * (known ? 0.36 : 0.33);
+        const rand = seeded(floorIndex, x, y, 2), c = center(x, y), known = visible(fs, x, y) !== "fog", r = ts * (known ? PLAN.room : PLAN.fog);
         spots.push({ x, y, cx: c[0], cy: c[1], r, pts: roomOutline(rand, c[0], c[1], r, floorIndex), known });
         for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const)
         {
             const X = x + dx, Y = y + dy;
             if (!open(X, Y)) continue;
-            const there = shown(fs, X, Y), hw = ts * 0.13, turn = seeded(floorIndex, x + X, y + Y, 3);
+            const there = shown(fs, X, Y), hw = ts * PLAN.hall, turn = seeded(floorIndex, x + X, y + Y, 3);
             if (there && dx + dy > 0) halls.push({ a: c, b: center(X, Y), hw, pts: hallOutline(turn, c, center(X, Y), hw, ts * 0.07), open: false });
             else if (!there && tiles[y]?.[x]?.seen)
             {
-                const e: Pt = [c[0] + dx * ts * 0.74, c[1] + dy * ts * 0.74];
+                const e: Pt = [c[0] + dx * ts * PLAN.stub, c[1] + dy * ts * PLAN.stub];
                 halls.push({ a: c, b: e, hw, pts: hallOutline(turn, c, e, hw, ts * 0.05), open: true });
             }
         }
@@ -133,3 +137,9 @@ export function wallDistance(s: MapShape, x: number, y: number): number
     }
     return d;
 }
+
+/** マスの囲み線の種類。near＝押せる（金）、boss＝見つかったボス（赤）、bossnear＝隣にいて押せるボス（赤と金）、cur＝自分のいる所 */
+export type RingKind = "near" | "cur" | "boss" | "bossnear" | "";
+
+/** どの囲み線を付けるか。ボスは、押せるときも赤を残す（金だけにすると、下の帯の「赤い印は、ここから」がどこにも無くなる） */
+export const ringKind = (near: boolean, boss: boolean, here: boolean): RingKind => boss ? (near ? "bossnear" : "boss") : near ? "near" : here ? "cur" : "";

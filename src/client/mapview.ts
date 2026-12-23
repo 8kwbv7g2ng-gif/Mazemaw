@@ -1,6 +1,6 @@
 // 地図の画面の絵を組み立てる：紙と下絵 → まだ行っていない所の闇 → 縁取り → 壁まわりの線 → 部屋と通路 → 自分のまわりの灯り。
 // 1枚の canvas にまとめて描き、部屋の見え方が変わったときだけ描き直す（画面の中身は操作のたびに作り直すが、絵はそのまま使い回す）。
-import { Hall, MapShape, Pt, Rand, Spot, closedPath, closedPoints, seeded, wallDistance } from "./mapshape";
+import { Hall, MapShape, Pt, Rand, RingKind, Spot, closedPath, closedPoints, seeded, wallDistance } from "./mapshape";
 import { loop, pawnMark } from "./marks";
 import { Pen } from "./mappen";
 import { DENSITY, WINDOW, drawSheet, newCanvas } from "./mapsheet";
@@ -8,6 +8,10 @@ import { MAP, SIZE, SKIN } from "./skin";
 
 /** 描くのに要るもの。colors は部屋（"x,y"）ごとの床の色、me は自分のいる部屋の中心 */
 export interface MapScene { floorIndex: number; shape: MapShape; colors: Record<string, string>; me: Pt }
+
+/** 1マスの大きさに対する広さ。light＝自分の灯り（隣の部屋の中ほどまで届く）、open＝行った部屋で闇を消す広さ（隣の部屋の手前まで。広いと、まだ見ていない所が見えた気になる）、
+ *  peek＝見えているだけの部屋で消す広さ（部屋の形が分かるだけ） */
+const REACH = { light: 2.3, open: 1.12, peek: 0.72 };
 
 let canvas: HTMLCanvasElement | null = null, ctx: CanvasRenderingContext2D | null = null, drawn = "", placed = "";
 let sheet: { floor: number; sheet: HTMLCanvasElement; border: HTMLCanvasElement } | null = null;
@@ -51,7 +55,7 @@ function compose(c: CanvasRenderingContext2D, scene: MapScene, s: { sheet: HTMLC
     around(c, shape, floorIndex);
     rooms(c, scene);
     // 自分のまわりは、ランタンで照らしたように明るくする
-    const [mx, my] = scene.me, r = shape.ts * 2.3, g = c.createRadialGradient(mx, my, 0, mx, my, r);
+    const [mx, my] = scene.me, r = shape.ts * REACH.light, g = c.createRadialGradient(mx, my, 0, mx, my, r);
     g.addColorStop(0, SKIN.gold + "4a"); g.addColorStop(0.45, SKIN.gold + "1e"); g.addColorStop(1, SKIN.gold + "00");
     c.globalCompositeOperation = "soft-light"; c.fillStyle = g; c.fillRect(mx - r, my - r, r * 2, r * 2); c.fillRect(mx - r, my - r, r * 2, r * 2);
     c.globalCompositeOperation = "source-over";
@@ -77,7 +81,7 @@ function darkness(shape: MapShape): HTMLCanvasElement
     c.globalCompositeOperation = "destination-out";
     for (const s of shape.spots) stamp(c, "open" + s.x + "," + s.y + s.known, s.cx, s.cy, shape.ts * 1.75, g =>
     {
-        const rand = seeded(s.x, s.y, 21), reach = shape.ts * (s.known ? 1.12 : 0.72), n = s.known ? 60 : 18;
+        const rand = seeded(s.x, s.y, 21), reach = shape.ts * (s.known ? REACH.open : REACH.peek), n = s.known ? 60 : 18;
         const f = g.createRadialGradient(s.cx, s.cy, reach * 0.2, s.cx, s.cy, reach * 1.15); f.addColorStop(0, SKIN.dark + "b8"); f.addColorStop(1, SKIN.dark + "00");
         g.fillStyle = f; g.fillRect(s.cx - reach * 1.2, s.cy - reach * 1.2, reach * 2.4, reach * 2.4); g.strokeStyle = SKIN.dark;
         for (let i = 0; i < n; i++) { const a = rand() * 6.3, d = Math.sqrt(rand()) * reach; slash(g, s.cx + Math.cos(a) * d, s.cy + Math.sin(a) * d, shape.ts * (0.35 + rand() * 0.5), -0.75 + (rand() - 0.5) * 0.7, 3 + rand() * 6, 0.16 + rand() * 0.28); }
@@ -180,15 +184,17 @@ function floorMarks(p: Pen, s: Spot, floorIndex: number): void
 }
 
 /** 部屋の上に重ねる、押せる・自分がいる・ボスの合図。色えんぴつで、部屋をぐるぐる囲んだように描く */
-export function roomRing(s: Spot, box: { x: number; y: number; size: number }, kind: "near" | "cur" | "boss" | ""): string
+export function roomRing(s: Spot, box: { x: number; y: number; size: number }, kind: RingKind): string
 {
     if (!kind) return "";
-    const rim = closedPoints(s.pts), rand = seeded(s.x, s.y, 51), color = kind === "boss" ? SKIN.atk : SKIN.gold;
-    const line = (w: number, turns: number, grow: number, shake: number, a: number): string => '<path d="' + loop(rim, w, rand, turns, grow, shake) + '" fill="' + color + '" opacity="' + a + '"/>';
+    const rim = closedPoints(s.pts), rand = seeded(s.x, s.y, 51), color = kind === "boss" || kind === "bossnear" ? SKIN.atk : SKIN.gold;
+    const line = (w: number, turns: number, grow: number, shake: number, a: number, color2 = color): string => '<path d="' + loop(rim, w, rand, turns, grow, shake) + '" fill="' + color2 + '" opacity="' + a + '"/>';
     const fill = kind === "near" ? "" : '<path d="' + closedPath(s.pts) + '" fill="' + (kind === "cur" ? SKIN.goldBg2 : SKIN.atkBg) + '" opacity=".8"/>';
     // 光って見えるように、外側に淡い太い線を重ねて、ゆっくり明るさを変える
     const halo = kind === "cur" ? "" : '<g class="halo">' + line(13, 1, 2.5, 0.8, 0.16) + line(7.5, 1, 2, 0.8, 0.28) + "</g>";
-    return '<svg class="ring" viewBox="' + [box.x, box.y, box.size, box.size].join(" ") + '">' + halo + fill + line(kind === "cur" ? 2.8 : 3.3, 1.12, 0.6, 0.6, 1) + (kind === "cur" ? "" : line(1.5, 1.3, 3.4, 0.9, 0.85)) + "</svg>";
+    // 隣にいて押せるボスは、危険の赤を残したまま、外側に「押せる」の金を重ねる（金だけにすると、下の帯の「赤い印」がどこにも無くなる）
+    const push = kind === "bossnear" ? line(3, 1.12, 5, 0.7, 1, SKIN.gold) : "";
+    return '<svg class="ring" viewBox="' + [box.x, box.y, box.size, box.size].join(" ") + '">' + halo + fill + line(kind === "cur" ? 2.8 : 3.3, 1.12, 0.6, 0.6, 1) + (kind === "cur" ? "" : line(1.5, 1.3, 3.4, 0.9, 0.85)) + push + "</svg>";
 }
 
 /** 人の駒（色は人ごと）を、地図の (x, y) に立たせる。(x, y) は足もと */

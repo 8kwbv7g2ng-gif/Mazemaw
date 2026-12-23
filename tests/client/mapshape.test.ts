@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapShape } from "../../src/client/mapshape";
+import { mapShape, ringKind } from "../../src/client/mapshape";
 import { move, moves, newFloorState, publicView, shown } from "../../src/core/floor";
 import { Rng } from "../../src/core/rng";
 
@@ -44,5 +44,18 @@ describe("地図の形", () =>
     it("仲間に配る地図（隠れたマスの中身を消したもの）でも、ホストと同じ形になる", () =>
     {
         for (let seed = 1; seed <= 10; seed++) { const fs = walked(seed, 9); expect(mapShape(publicView(fs), 1, 0, 0, 50)).toEqual(mapShape(fs, 1, 0, 0, 50)); }
+    });
+});
+
+describe("マスの囲み線", () =>
+{
+    // 2026-12-22 の決定：見つかったボスのマスは、全員の地図に赤い印で出す
+    it("隣にいて押せるボスも、ふつうの押せるマスと同じ印にしない", () =>
+    {
+        expect(ringKind(true, true, false)).toBe("bossnear");
+        expect(ringKind(false, true, false)).toBe("boss");
+        expect(ringKind(true, false, false)).toBe("near");
+        expect(ringKind(false, false, true)).toBe("cur");
+        expect(ringKind(false, false, false)).toBe("");
     });
 });

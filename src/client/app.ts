@@ -7,7 +7,7 @@ import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
-import { mapShape } from "./mapshape";
+import { mapShape, ringKind } from "./mapshape";
 import { MapScene, mountMap, pawn, roomRing } from "./mapview";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
@@ -227,6 +227,12 @@ function memoBadges(fs: Run["floor"], x: number, y: number, ts: number): string
     return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:-1px;left:' + (k * (w + 1) - 1) + 'px;pointer-events:none">' + scrap(m, w, MEMO_COLOR[m] ?? SKIN.dark, SKIN.allies[Number(p)] ?? SKIN.ink, x * 7 + y * 13 + Number(p)) + "</span>").join("");
 }
 
+/** マスのマークの大きさ（1マスの大きさに対して）。いびつな部屋の壁に当たらないように少し小さくした（変更前 room 0.58、doneFade 0.45）。済みと未知は、まだのマスより目立たせない */
+const MARK = { room: 0.54, done: 0.46, fog: 0.40, doneFade: 0.5 };
+
+/** 人の駒の足もとの場所。right・down＝部屋の半径に対する寄せ方（マークの中心を隠さず、部屋からはみ出しすぎない所）、step＝同じ部屋に重なるときのずらし（駒の幅18の半分） */
+const PAWN = { right: 0.62, down: 0.86, step: 9 };
+
 /** いま描く地図の形。mapHtml が作り、画面に入れたあとに mountMap が絵にする */
 let mapScene: MapScene | null = null;
 
@@ -259,12 +265,12 @@ function mapHtml(): string
         const hasMark = v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery";
         const doneHere = isDoneFor(fs, x, y, ME) && hasMark, bossHere = v === "boss" && !tile?.cleared;
         const iconKey = doneHere ? "safe" : hasMark || v === "shop" ? v : "";
-        const seed = x * 5 + y * 3, label = v === "fog" ? markSvg("mystery", Math.floor(ts * 0.40), seed, true) : v === "start" ? '<span class="note">入口</span>' : iconKey ? '<span style="opacity:' + (doneHere ? 0.5 : 1) + '">' + markSvg(iconKey, Math.floor(ts * (doneHere ? 0.46 : 0.54)), seed) + "</span>" : "";
+        const seed = x * 5 + y * 3, label = v === "fog" ? markSvg("mystery", Math.floor(ts * MARK.fog), seed, true) : v === "start" ? '<span class="note">入口</span>' : iconKey ? '<span style="opacity:' + (doneHere ? MARK.doneFade : 1) + '">' + markSvg(iconKey, Math.floor(ts * (doneHere ? MARK.done : MARK.room)), seed) + "</span>" : "";
         const bg = doneHere ? SKIN.tileDone : TILE_BG[v];
         if (bg) colors[x + "," + y] = bg;
         // 押す場所は升目いっぱいの四角のまま（40 以上）。見える形は、いびつな部屋（地図の絵と roomRing）
         const box = { x: gx + x * ts + 1, y: gy + y * ts + 1, size: ts - 2 };
-        const kind = isNear ? "near" : bossHere ? "boss" : here ? "cur" : "";
+        const kind = ringKind(isNear, bossHere, here);
         t += '<button class="tile' + (v === "fog" ? " fog" : "") + (isNear ? " near" : "") + (here ? " cur" : "") + (bossHere ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + box.x + "px;top:" + box.y + "px;width:" + box.size + "px;height:" + box.size + 'px"' + (isNear ? "" : " tabindex=-1") + ">" +
             roomRing(s, box, kind) + '<span class="mark" style="transform:translate(' + (s.cx - box.x - box.size / 2).toFixed(1) + "px," + (s.cy - box.y - box.size / 2).toFixed(1) + 'px)">' + label + "</span>" + memoBadges(fs, x, y, ts) + "</button>";
     }
@@ -281,7 +287,7 @@ function mapHtml(): string
         if (dx || dy)
         {
             const ang = Math.atan2(dy, dx) * 180 / Math.PI, { cx: ax, cy: ay, r } = spotAt(mx, my), n = Math.round(r) + 1;      // 部屋の壁のすぐ外に出す（変更前は中心から 10〜20）
-            arrow = '<svg class="abs" style="left:' + Math.round(ax - 36) + "px;top:" + Math.round(ay - 36) + 'px;pointer-events:none;z-index:4" width="72" height="72" viewBox="-36 -36 72 72"><g transform="rotate(' + Math.round(ang) + ')">' + arrowMark(n) + "</g></svg>";
+            arrow = '<svg class="abs" style="left:' + Math.round(ax - 36) + "px;top:" + Math.round(ay - 36) + 'px;pointer-events:none;z-index:4;overflow:visible" width="72" height="72" viewBox="-36 -36 72 72"><g transform="rotate(' + Math.round(ang) + ')">' + arrowMark(n) + "</g></svg>";
         }
     }
     // 人の駒。部屋の印を隠さないように、右下に寄せる。同じ部屋に何人もいるときは、左へずらして並べる（自分がいちばん手前）
@@ -291,11 +297,11 @@ function mapHtml(): string
     {
         const pos = fs.pos[q] as [number, number], k = crowd.get(pos.join()) ?? 0, s = spotAt(pos[0], pos[1]);
         crowd.set(pos.join(), k + 1);
-        pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * 0.62 - k * 9, s.cy + s.r * 0.86);
+        pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * PAWN.right - k * PAWN.step, s.cy + s.r * PAWN.down);
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return '<div id="mapart" class="abs"></div>' + topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>' + [["mystery", "未知のマス"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + markSvg(k as string, 15) + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnMark(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>' + [["fog", "未知のマス"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px"><span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k as string] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k as string, 13, 0, k === "fog") + "</span>" + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnMark(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +

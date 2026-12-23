@@ -50,7 +50,7 @@ function paper(ctx: CanvasRenderingContext2D, tint: string, rand: Rand): void
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // 紙のすじと、しみ
     const pen = new Pen(ctx, MAP.line, rand);
-    for (let i = 0; i < 420; i++) { const x = rand() * 800, y = rand() * 450, l = 3 + rand() * 12, a = (rand() - 0.5) * 0.7; pen.line([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], 0.5, 0.05 + rand() * 0.10, 0); }
+    for (let i = 0; i < 420; i++) { const x = rand() * SIZE.stageW, y = rand() * SIZE.stageH, l = 3 + rand() * 12, a = (rand() - 0.5) * 0.7; pen.line([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], 0.5, 0.05 + rand() * 0.10, 0); }
     for (let i = 0; i < 6; i++)      // 水のしみ：ふちだけが濃く残る、いびつな輪
     {
         const x = WINDOW.x + rand() * WINDOW.w, y = WINDOW.y + rand() * WINDOW.h, r = 14 + rand() * 30, ring = new Path2D(closedPath(Array.from({ length: 11 }, (_, k) => { const g = k / 11 * Math.PI * 2, d = r * (0.82 + rand() * 0.36); return [x + Math.cos(g) * d, y + Math.sin(g) * d] as const; })));
@@ -66,7 +66,7 @@ function paper(ctx: CanvasRenderingContext2D, tint: string, rand: Rand): void
         ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE.stageW, SIZE.stageH);
     }
     // 折り目：片側が光り、片側がかげる
-    for (const [a, b] of [[[CX - 82, 0], [CX - 80, 450]], [[CX + 84, 0], [CX + 81, 450]], [[0, CY + 3], [800, CY - 2]]] as [Pt, Pt][])
+    for (const [a, b] of [[[CX - 82, 0], [CX - 80, SIZE.stageH]], [[CX + 84, 0], [CX + 81, SIZE.stageH]], [[0, CY + 3], [SIZE.stageW, CY - 2]]] as [Pt, Pt][])
     {
         const v = a[0] !== 0, o = v ? 1.2 : 0, q = v ? 0 : 1.2;
         ctx.lineWidth = 1.6; ctx.globalAlpha = 0.30; ctx.strokeStyle = SKIN.dark; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
