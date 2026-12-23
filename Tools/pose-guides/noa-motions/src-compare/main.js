@@ -67,7 +67,7 @@ function build(m,n){
   const id=i=>same&&i===times.length-1?"0":String(i),stat=[];
   return{n:times.length-(same?1:0),times,stat,show(t){let i=1;while(i<times.length-1&&times[i]<t)i++;const f=id(i-1),e=id(i),x=h.sheet.poses[f].behind!==h.sheet.poses[e].behind,A=h.pose[f],B=h.pose[e],q=joints(at(m,t)),[d,k]=best(A,B,q,x);h.from=f;h.to=e;h.k=k;h.joints=between(A,B,k,x);h.draw();stat.push(d);return h.canvas;}};
 }
-let cur;window.load=name=>{const m=SEL[name];if(name==="attack"){cam.position.set(.34,1.35,11.4);cam.lookAt(.34,1.12,0);}else{cam.position.set(.06,1.25,9.6);cam.lookAt(.06,.98,0);}cam.updateMatrixWorld();cur={m,list:m.counts.map(n=>build(m,n)),out:cv(CW*2,58+Math.ceil((m.counts.length+1)/2)*(CH+76))};return cur.list.map(b=>[b.n,b.times]);};
+let cur;const load=window.load=name=>{const m=SEL[name];if(name==="attack"){cam.position.set(.34,1.35,11.4);cam.lookAt(.34,1.12,0);}else{cam.position.set(.06,1.25,9.6);cam.lookAt(.06,.98,0);}cam.updateMatrixWorld();cur={m,list:m.counts.map(n=>build(m,n)),out:cv(CW*2,58+Math.ceil((m.counts.length+1)/2)*(CH+76))};return cur.list.map(b=>[b.n,b.times]);};
 const FONT='"Noto Sans CJK JP","IPAGothic",sans-serif';
 window.frame=(t,note)=>{const{m,list,out}=cur,g=out.getContext("2d");g.fillStyle="#2f2838";g.fillRect(0,0,out.width,out.height);g.textBaseline="middle";g.fillStyle="#fff";g.font="30px "+FONT;g.fillText(m.title+"："+m.name,16,30);g.textAlign="right";g.fillStyle="#9fd0ff";g.fillText(note,out.width-16,30);g.textAlign="left";
   for(let i=0;i<=list.length;i++){const x=i%2*CW,y=58+(i>>1)*(CH+76),b=list[i];g.fillStyle="#ffb85c";g.font="34px "+FONT;g.fillText(b?`${b.n}枚`:"手本（枚数の制限なし）",x+14,y+26);
@@ -75,4 +75,7 @@ window.frame=(t,note)=>{const{m,list,out}=cur,g=out.getContext("2d");g.fillStyle
     const X=s=>x+20+(CW-40)*s/m.len,Y=y+50+CH+12;g.fillStyle="#6a6076";g.fillRect(X(0),Y-1,CW-40,3);if(b)for(const s of b.times){g.fillStyle="#ffb85c";g.beginPath();g.arc(X(s),Y,6,0,7);g.fill();}g.fillStyle="#fff";g.fillRect(X(t)-2,Y-10,4,20);}
   return out.toDataURL("image/jpeg",.9);};
 window.stat=()=>cur.list.map(b=>[b.n,Math.round(Math.sqrt(Math.max(...b.stat)/20)*10)/10]);
-window.info=Object.fromEntries(Object.entries(SEL).map(([n,m])=>[n,m.len]));window.ok=1;
+window.info=Object.fromEntries(Object.entries(SEL).map(([n,m])=>[n,m.len]));window.ok=1;const PICK={idle:4,attack:12,guard:8,hurt:8,death:8};
+// Muse に渡す見本：絵にする瞬間を、比べた動画と同じ決め方で選び、1つずつ描く
+window.guide=name=>{load(name);const L=cur.list[SEL[name].counts.indexOf(PICK[name])],T0=L.times.slice(0,PICK[name]);floor.visible=false;cam.position.set(.40,1.26,9.8);cam.lookAt(.40,1.18,0);R.setSize(1000,560,false);cam.aspect=1000/560;cam.updateProjectionMatrix();R.setClearColor("#ececec");
+  const o=T0.map(t=>{const P=at(SEL[name],t);if(name==="attack"&&t===1.15)P.LH=[P.LH[0]+.03,P.LH[1],P.LH[2]+.18];const g=figure(P);scene.add(g);R.render(scene,cam);scene.remove(g);return[t,R.domElement.toDataURL("image/jpeg",.95)];});floor.visible=true;cam.aspect=CW/CH;cam.updateProjectionMatrix();R.setSize(AW,AH,false);return o;};
