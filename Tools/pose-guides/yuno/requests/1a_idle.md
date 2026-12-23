@@ -1,19 +1,19 @@
-# ユノの絵 1回目　待機：浅い息と、ゆれる布（12枚）
+# ユノの絵 1A　待機：浅い息と、ゆれる布（12枚）
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->
 
-- できた絵は、Claude のチャットに送る。Claude が `Tools/character-src/yuno/1_idle` として、リポジトリに入れる
+- できた絵は、Claude のチャットに送る。Claude が `Tools/character-src/yuno/1a_idle` として、リポジトリに入れる
 
 ## 添付する絵（images to attach, in this order）
 
 1. Image 1：ユノの絵（the character）
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png
 2. Image 2：姿勢の見本（the pose guide）
-   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1_idle.png
+   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1a_idle.png
 
 ![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png)
 
-![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1_idle.png)
+![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1a_idle.png)
 
 ## 依頼文（prompt）
 

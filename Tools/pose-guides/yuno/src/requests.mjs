@@ -3,7 +3,7 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 const REPO = "8kwbv7g2ng-gif/mazemaw", BRANCH = "claude/sharp-babbage-f0cyud";      // ブランチが変わったら、ここと docs/muse-inbox.md を直して作り直す
 const GUIDE = "Tools/pose-guides/yuno", SAVE = "Tools/character-src/yuno";
 const out = path.dirname(path.dirname(fileURLToPath(import.meta.url))), raw = f => `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${f}`;
-const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", ""), DONE = i => `${SAVE}/${i === 1 ? "1_idle" : "1_idle_v1"}.jpg`;      // 顔と服の基準にする絵。1B は、作り直した1回目（1_idle）。ほかは、それが届くまで、最初に作った待機
+const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", ""), DONE = i => `${SAVE}/${i === 1 ? "1a_idle" : "1_idle_v1"}.jpg`;      // 顔と服の基準にする絵。1B は、作り直した 1A。ほかは、それが届くまで、最初に作った待機
 
 fs.rmSync(out + "/requests", { recursive: true, force: true }); fs.mkdirSync(out + "/requests");
 SHEETS.forEach((s, i) => {

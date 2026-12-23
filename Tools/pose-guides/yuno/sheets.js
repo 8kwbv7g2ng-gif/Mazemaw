@@ -8,8 +8,8 @@ BREATHING MUST BE VERY SHALLOW: the head stays level and at the same height in a
 WHAT MOVES CLEARLY IS THE CLOTH: the robe hem, the wide sleeves, the ends of the scarf, the hair tips and the hanging crystal drop swing together, slowly and softly. Figure 1: hanging straight, starting to move to the right. Figure 4: farthest to the right. Figure 7: hanging straight again, moving to the left. Figure 10: farthest to the left. The other figures are evenly in between. The crystal drop always hangs downward and never tilts more than 25 degrees.
 The feet stay in exactly the same place in every cell.`;
 const SHEETS = [
-  { file: "guide_1_idle", no: "1", title: "1回目　待機：浅い息と、ゆれる布（12枚）", cols: 6, zoom: 1.3, list: breeze(0), act: BREEZE("") },
-  { file: "guide_1b_idle", no: "1B", title: "1回目の続き　待機：間の12枚", cols: 6, zoom: 1.3, list: breeze(.5),
+  { file: "guide_1a_idle", no: "1A", title: "1A　待機：浅い息と、ゆれる布（12枚）", cols: 6, zoom: 1.3, list: breeze(0), act: BREEZE("") },
+  { file: "guide_1b_idle", no: "1B", title: "1B　待機：間の12枚", cols: 6, zoom: 1.3, list: breeze(.5),
     act: BREEZE("These are the in-between frames of image 3: figure 1 here comes between figures 1 and 2 of image 3, and so on. ") },
   { file: "guide_2_strike", title: "2回目　打撃：つえを振りかぶって、振り出すまで", cols: 4, list: at("attack", 3, .03, .06, .095, .13, .18, .21, .24, .27),
     act: `1 to 4: lifting the staff up and back, eyes open, getting scared. 5: staff highest behind the head, scared but determined, eyes wet with tears. 6 to 8: starting to swing the staff forward, both eyes squeezed tightly shut, teeth clenched.` },

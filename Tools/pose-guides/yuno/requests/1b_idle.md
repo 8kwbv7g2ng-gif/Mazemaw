@@ -1,4 +1,4 @@
-# ユノの絵 1回目の続き　待機：間の12枚
+# ユノの絵 1B　待機：間の12枚
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->
 
@@ -11,13 +11,13 @@
 2. Image 2：姿勢の見本（the pose guide）
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1b_idle.png
 3. Image 3：1回目にできた絵（a finished sheet of the same character）
-   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.jpg
+   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1a_idle.jpg
 
 ![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png)
 
 ![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_1b_idle.png)
 
-![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.jpg)
+![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1a_idle.jpg)
 
 ## 依頼文（prompt）
 
