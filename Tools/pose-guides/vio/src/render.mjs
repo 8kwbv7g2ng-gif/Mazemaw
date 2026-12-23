@@ -37,9 +37,9 @@ if (what.includes("duo")) {
 }
 // 候補の比べ（angles＝広げる角度、lays＝倒し具合）：広げて読んでいる姿勢の画像と、つかんでからしまうまでの動画（2回）
 if (what.includes("grid")) {
-  const dir = join(out, `_${group}`), L = info.map(m => [m.i, m.name]), n = 9.4 * FPS, CAM = [.05, 1.35, 4.6]; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+  const dir = join(out, `_${group}`), L = info.map(m => [m.i, m.name]), n = 11.8 * FPS, CAM = [.05, 1.35, 4.6]; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
   const put = async (p, file, t) => writeFileSync(file, Buffer.from((await p.evaluate(a => window.grid(...a), [L, t, 480])).split(",")[1], "base64"));
-  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); await p.evaluate(a => window.plain(...a), CAM); if (!j) await put(p, join(out, `${group}.jpg`), 7.8); for (let q = j; q < n; q += JOBS) await put(p, join(dir, String(q).padStart(5, "0") + ".jpg"), 2.2 + q / FPS); }));
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); await p.evaluate(a => window.plain(...a), CAM); if (!j) await put(p, join(out, `${group}.jpg`), 9.4); for (let q = j; q < n; q += JOBS) await put(p, join(dir, String(q).padStart(5, "0") + ".jpg"), 2.2 + q / FPS); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-stream_loop", 1, "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
 }
 await b.close();

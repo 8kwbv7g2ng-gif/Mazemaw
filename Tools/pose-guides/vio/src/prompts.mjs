@@ -19,9 +19,10 @@ const NOTE = {
 3: the left hand lifts the folded map in front of the belly. The rolls stay tucked under the right arm while the right hand reaches forward to the map.
 In all 3 the head is bowed and the eyes look down at the map, not at the enemy.`,
     sheet1c_map: `${STAND}\n${ONE}
-The character holds the map in front of the chest with both hands and reads it. The near edge is at the chest; the far edge leans away toward the enemy, to the right, about 45 degrees. The drawn side faces up to the character's face. We see it from the side and a little below, so we see the BACK of the paper, with faint map lines showing through. The rolls stay tucked under the right arm, and nothing hangs under them.
-Each hand holds one near corner of the map: right hand (orange) on our side, left hand (blue) on the far side, showing below the paper on the right.
-1: the map is still folded and upright, hands close together. 2: the hands move apart, the map is half open and starts to lean to the right. 3: the map is wide open and leans 45 degrees to the right, the head bows toward it, reading.
+Both hands hold the map in front of the chest: right hand (orange) at the near corner on our side, left hand (blue) at the far corner, showing below the paper on the right. We see the BACK of the paper, with faint map lines showing through; the drawn side faces the character. The rolls stay tucked under the right arm, and nothing hangs under them.
+1: the map is still folded and upright, hands close together.
+2: the map is wide open and upright, like a newspaper.
+3: the open map is laid down away from the character, almost flat like a small table top: the near edge is in the hands, the far edge points right toward the enemy and is only slightly higher. We see it nearly edge-on, as a thin shape. The head bows, reading it.
 In all 3 the eyes look at the map, not at the enemy. The map stays below the chin and never covers the face.`,
 };
 

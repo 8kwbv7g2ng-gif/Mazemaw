@@ -89,14 +89,15 @@ const ANGLES = [
   { name: "5　縦に長く、目の高さで", open: TALL, close: near(TALL, 8, 3), lift: { ...LIFT, LH: [.30, 1.44, -.03], RH: [.38, 1.24, .22], MS: .04, MB: -.10, MU: [.80, .10, .55], MF: [.60, .30, -.70], head: [68, 16] }, turn: { MU: [.92, .28, .20], MF: [-.05, .95, -.2], LH: [.34, 1.30, .10] } },
 ];
 // 4番を、敵の方へ倒して寝かせる候補（ユーザー：この角度で敵側に地図を寝かす感じ）。倒すほど、低く持って、深くうつむく
-const lay = (name, tilt, turn, y, bow, ms = -.14) => { const P = spread([.455, y, .04], turn, tilt, .60, ms, -.13, { yaw: 66, cy: 66, head: [70, bow], lean: 3 }); return { name, open: P, close: near(P, 7), lift: PAPER }; };
+const lay = (name, tilt, turn, y, bow, ms = -.14) => { const P = spread([.455, y, .04], turn, tilt, .60, ms, -.13, { yaw: 66, cy: 66, head: [70, bow], lean: 3 }); return { name, open: P, close: near(P, 7), up: ANGLES[4].open, lift: PAPER }; };
 const LAYS = [{ ...ANGLES[4], name: "倒す前：まっすぐ立てる" }, lay("1　少し倒す（25度）", 25, 125, 1.38, 18), lay("2　半分倒す（45度）", 45, 125, 1.34, 22), lay("3　大きく倒す（60度）", 60, 125, 1.31, 25), lay("4　ほとんど水平（75度）", 75, 125, 1.29, 28), lay("5　半分倒して、絵も見せる", 50, 62, 1.34, 23, .10)];
-const idle = ({ name, open: O, close: C, lift: L = LIFT, turn: V = {} }) => ({ name, len: 14.4, breath: 2.4, keys: [ k(0, "眼鏡に手", MAP), k(1.5, "", { ...MAP, skip: 1, hip: [.01, .975, 0] }),
-   k(2.1, "", { ...LOOK, skip: 1 }), k(2.8, "腰の地図をつかむ", GRAB), k(3.9, "前へ引き抜く", DRAW), k(4.5, "", { ...TURN, skip: 1, ...V }), k(5.0, "胸の前へ上げる", L), k(6.1, "両手で広げる", O), k(6.9, "", { ...O, skip: 1, head: [O.head[0], O.head[1] + 3] }),
-   k(7.8, "顔を近づけて確かめる", C), k(9.2, "", { ...C, skip: 1, head: [C.head[0] - 3, C.head[1] + 2], lean: C.lean + 1 }), k(10.0, "", { ...O, skip: 1 }), k(10.9, "閉じる", L), k(11.35, "", { ...TURN, skip: 1, ...V }), k(11.8, "", { ...DRAW, skip: 1 }),
-   k(12.6, "腰に戻す", GRAB), k(13.2, "", { ...LOOK, skip: 1 }), k(13.8, "眼鏡を上げる", { ...MAP, hip: [.01, .975, 0], cy: 57, lean: 1, head: [64, 12], LH: [.215, 1.605, .06] }), k(14.4, "", { ...MAP, skip: 1 }) ] });
-// 2026-12-23 ユーザーが、角度は4番、そこから敵の方へ寝かせると決めた。倒し具合は45度（確認中）
-const IDLE = { ...idle(LAYS[2]), name: "待機：腰の地図を広げて確かめる" };
+// up＝寝かせる前に、立てたまま広げた形。開くのと倒すのを同時にすると左手が紙に隠れるので、分ける
+const idle = ({ name, open: O, close: C, up: U = O, lift: L = LIFT, turn: V = {} }) => ({ name, len: 16.8, breath: 2.4, keys: [ k(0, "眼鏡に手", MAP), k(1.5, "", { ...MAP, skip: 1, hip: [.01, .975, 0] }),
+   k(2.1, "", { ...LOOK, skip: 1 }), k(2.8, "腰の地図をつかむ", GRAB), k(3.9, "前へ引き抜く", DRAW), k(4.5, "", { ...TURN, skip: 1, ...V }), k(5.0, "胸の前へ上げる", L), k(6.0, "両手で広げる", U), k(6.4, "", { ...U, skip: 1 }),
+   k(7.6, "敵の方へ寝かせる", O), k(9.0, "顔を近づけて確かめる", C), k(10.8, "", { ...C, skip: 1, head: [C.head[0] - 3, C.head[1] + 2], lean: C.lean + 1 }), k(11.5, "", { ...O, skip: 1 }), k(12.5, "起こす", U), k(13.3, "閉じる", L), k(13.75, "", { ...TURN, skip: 1, ...V }), k(14.2, "", { ...DRAW, skip: 1 }),
+   k(15.0, "腰に戻す", GRAB), k(15.6, "", { ...LOOK, skip: 1 }), k(16.2, "眼鏡を上げる", { ...MAP, hip: [.01, .975, 0], cy: 57, lean: 1, head: [64, 12], LH: [.215, 1.605, .06] }), k(16.8, "", { ...MAP, skip: 1 }) ] });
+// 2026-12-23 ユーザーが、角度は4番、そこから敵の方へほとんど水平（75度）に寝かせると決めた
+const IDLE = { ...idle(LAYS[4]), name: "待機：腰の地図を広げて確かめる" };
 const BLOCK = { name: "ガード：地図の束を盾にする", hit: .62, fx: "ball", fxAt: [.54, 1.30], len: 1.55, keys: [ k(0, "構え", {}),
    k(.16, "束を立てる", GUARD, "out"), k(.58, "ガード", { ...GUARD, hip: [-.05, .79, 0], lean: 15 }),
    k(.66, "受ける", { ...GUARD, hip: [-.16, .77, 0], cy: 38, lean: 1, head: [74, 18], toeL: -10, RH: [.17, 1.10, .20], LH: [.24, 1.35, .08], BC: [.30, 1.29, .17], BK: [-.10, .99, .02], FE: 14 }, "out"),
