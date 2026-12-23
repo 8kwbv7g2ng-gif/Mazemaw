@@ -182,9 +182,9 @@ const DOWN = [
 // decided＝ユーザーが決めた番号（1から数える）、pick＝Claude のおすすめ
 export const GROUPS = [
  { id: "attack", name: "攻撃", decided: { 3: "打撃系", 2: "魔法系" }, list: ATTACK },
- { id: "idle", name: "待機", pick: 1, list: IDLE },
- { id: "hurt", name: "被ダメージ", pick: 3, list: HURT },
- { id: "guard", name: "ガード", pick: 2, list: GUARD },
- { id: "down", name: "死亡", pick: 3, list: DOWN },
+ { id: "idle", name: "待機", decided: { 1: "" }, list: IDLE },
+ { id: "hurt", name: "被ダメージ", decided: { 3: "" }, list: HURT },
+ { id: "guard", name: "ガード", decided: { 2: "" }, list: GUARD },
+ { id: "down", name: "死亡", decided: { 3: "" }, list: DOWN },
 ];
 for (const g of GROUPS) for (const m of g.list) m.keys.push(k(m.len, "", m.end ?? {}));

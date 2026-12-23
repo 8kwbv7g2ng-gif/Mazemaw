@@ -16,21 +16,25 @@ const save = (f, url) => fs.writeFileSync(`${out}/${f}`, Buffer.from(url.split("
 
 const overview = async (p, g) => {
   const cols = Math.max(...g.list.map(d => d.shots.length)), w = Math.min(280, 2240 / cols), h = w * 5 / 7;
-  await p.setContent(`<body style="margin:0;background:#1e1a24;font:20px IPAGothic,sans-serif;color:#efe6d0;width:${Math.max(cols * w, 1400)}px">` + g.list.map((d, i) => `<div style="background:#2f2838;color:#ffb85c;font-size:26px;padding:7px 12px">${g.name}${i + 1}　${d.name}${g.pick === i + 1 ? "　（おすすめ）" : g.decided?.[i + 1] ? `　（決定：${g.decided[i + 1]}）` : ""}</div><div style="position:relative;height:${h}px"><img src="${d.img}" style="height:${h}px;display:block">${d.shots.map((s, n) => `<span style="position:absolute;top:6px;left:${n * w + 10}px">${s[1]}</span>`).join("")}</div>`).join(""));
+  await p.setContent(`<body style="margin:0;background:#1e1a24;font:20px IPAGothic,sans-serif;color:#efe6d0;width:${Math.max(cols * w, 1400)}px">` + g.list.map((d, i) => `<div style="background:#2f2838;color:#ffb85c;font-size:26px;padding:7px 12px">${g.name}${i + 1}　${d.name}${i + 1 in g.decided ? `　（決定${g.decided[i + 1] && "："}${g.decided[i + 1]}）` : ""}</div><div style="position:relative;height:${h}px"><img src="${d.img}" style="height:${h}px;display:block">${d.shots.map((s, n) => `<span style="position:absolute;top:6px;left:${n * w + 10}px">${s[1]}</span>`).join("")}</div>`).join(""));
   await p.waitForTimeout(400); await p.locator("body").screenshot({ path: `${out}/overview-${g.id}.png` });
 };
-const drawGroup = async i => { const p = await open(), g = await p.evaluate(i => [M.GROUPS[i]].map(g => ({ id: g.id, name: g.name, pick: g.pick, decided: g.decided, list: g.list.map(m => {
+const drawGroup = async i => { const p = await open(), g = await p.evaluate(i => [M.GROUPS[i]].map(g => ({ id: g.id, name: g.name, decided: g.decided, list: g.list.map(m => {
   const l = m.keys.filter(k => k.name), c = document.createElement("canvas"), x = c.getContext("2d");
   c.width = 336 * l.length; c.height = 240; x.imageSmoothingQuality = "high";
   l.forEach((k, n) => x.drawImage(S.draw(m, k.at + 1e-6, 672, 480), n * 336, 0, 336, 240));
   return { hit: m.hit, len: m.len, still: m.still, shots: l.map(k => [k.at, k.name]), name: m.name, img: c.toDataURL("image/webp", .82) };
 }) }))[0], i); await overview(p, g); await p.close(); return g; };
 
-// Muse に渡す見本（1枚に2×2。左上→右上→左下→右下）。[案の番号, 秒]
-const SHEETS = { strike_A: [[3, 0], [3, .18], [3, .235], [3, .285]], strike_B: [[3, .33], [3, .42], [3, .84], [3, 1.08]], magic: [[2, .18], [2, .245], [2, .30], [2, .66]] };
+// Muse に渡す見本（1枚に2×2。左上→右上→左下→右下）。[種類, 案の番号, 秒]。待機は構えの絵を使うので、見本は無い
+const SHEETS = {
+  strike_A: [["attack", 3, 0], ["attack", 3, .18], ["attack", 3, .235], ["attack", 3, .285]], strike_B: [["attack", 3, .33], ["attack", 3, .42], ["attack", 3, .84], ["attack", 3, 1.08]],
+  magic: [["attack", 2, .18], ["attack", 2, .245], ["attack", 2, .30], ["attack", 2, .66]],
+  hurt: [["hurt", 3, .25], ["hurt", 3, .42], ["hurt", 3, .68], ["hurt", 3, .94]], guard_down: [["guard", 2, .30], ["down", 3, 1.05], ["down", 3, 1.50], ["down", 3, 1.95]],
+};
 const drawSheets = async () => { const p = await open(); for (const [name, list] of Object.entries(SHEETS)) save(`guide_${name}.png`, await p.evaluate(list => {
-  const c = document.createElement("canvas"), x = c.getContext("2d"), a = M.GROUPS[0].list; c.width = 2000; c.height = 1120;
-  list.forEach(([i, t], n) => x.drawImage(G.draw(a[i - 1], t + 1e-6, 1000, 560), n % 2 * 1000, (n >> 1) * 560));
+  const c = document.createElement("canvas"), x = c.getContext("2d"), pose = (id, i) => M.GROUPS.find(g => g.id === id).list[i - 1]; c.width = 2000; c.height = 1120;
+  list.forEach(([id, i, t], n) => x.drawImage(G.draw(pose(id, i), t + 1e-6, 1000, 560), n % 2 * 1000, (n >> 1) * 560));
   return c.toDataURL("image/png");
 }, list)); };
 

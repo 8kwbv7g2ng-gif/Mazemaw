@@ -5,7 +5,7 @@ import { GROUPS } from "./poses.js";
 
 const D = Math.PI / 180, V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const add = (p, d, l) => p.clone().addScaledVector(d, l), wood = c => new T.MeshStandardMaterial({ color: c, roughness: .62 });
-const M = { body: wood("#d9b98c"), R: wood("#e0854e"), L: wood("#6f9fd0"), joint: wood("#5b4636"), staff: wood("#8a5a36"), foe: wood("#5f8a70"), eye: wood("#e8dcc0"),
+const M = { body: wood("#d9b98c"), R: wood("#e0854e"), L: wood("#6f9fd0"), joint: wood("#5b4636"), staff: wood("#8a5a36"), foe: wood("#5f8a70"), eye: wood("#e8dcc0"), robe: wood("#f1efec"),
   gem: new T.MeshStandardMaterial({ color: "#7d35e0", emissive: "#5a18c0", emissiveIntensity: .7, roughness: .2 }) };
 const HEAD_H = .36, ARM = [.29, .32], LEG = [.42, .41], SHOULDER = .17;
 
@@ -156,7 +156,9 @@ export class Stage {
   }
   figure(m, t, P, J) {
     const { hip, pr, up, cr, chest, neck, head, hf } = J;
-    this.egg(add(hip, up, .02), UP, pr, [.135, .115, .11], M.body); this.ball(add(hip, up, .14), .088, M.joint); this.egg(chest, up, cr, [.16, .19, .112], M.body); this.limb(add(neck, up, -.03), add(neck, up, .05), .04, .038, M.joint);
+    this.egg(add(hip, up, .02), UP, pr, [.135, .115, .11], this.solid ? M.robe : M.body);
+    if (this.solid && hip.y < .42) this.limb(add(hip, UP, -.01), J.legs[0].ak.clone().add(J.legs[1].ak).multiplyScalar(.5).setY(.09), .135, .085, M.robe);      // 座ったとき、おしりからかかとまでも布で包む
+    this.ball(add(hip, up, .14), .088, M.joint); this.egg(chest, up, cr, [.16, .19, .112], M.body); this.limb(add(neck, up, -.03), add(neck, up, .05), .04, .038, M.joint);
     const hu = add(J.top, hf, -hf.dot(J.top)).normalize(), hr = hu.clone().cross(hf).normalize();
     this.egg(head, hu, hr.clone().negate(), [.102, .134, .114], M.body);
     const nose = this.mesh(this.cone, M.joint); nose.position.copy(head).addScaledVector(hf, .12); nose.quaternion.setFromUnitVectors(UP, hf); nose.scale.set(.016, .045, .016);
@@ -175,7 +177,7 @@ export class Stage {
     for (const { s, hj, kn, ak, yd, toe } of J.legs) {
       const c = s > 0 ? M.R : M.L, td = add(yd.clone().multiplyScalar(Math.cos(toe * D)), UP, -Math.sin(toe * D));
       if (!this.solid) { this.ball(hj, .07, M.joint); this.limb(hj.clone().lerp(kn, .1), kn.clone().lerp(hj, .08), .062, .048, c); this.ball(kn, .048, M.joint); this.limb(kn.clone().lerp(ak, .1), ak.clone().lerp(kn, .05), .045, .033, c); }
-      this.limb(add(add(ak, td, -.03), UP, -.045), add(add(ak, td, .15), UP, -.055), .04, .032, c);
+      if (!this.solid || toe < 60 || toe > 120) this.limb(add(add(ak, td, -.03), UP, -.045), add(add(ak, td, .15), UP, -.055), .04, .032, c);
     }
     const q = J.q; this.staff.position.copy(q.O); this.staff.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(q.C, q.K, q.N));
     // しずくは、かぎの先からぶら下がる。速く動くと、遅れてなびく
