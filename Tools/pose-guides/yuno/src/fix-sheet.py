@@ -13,7 +13,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent.parent
 # box＝体の入る範囲 [左, 上, 右, 下]、up・low＝上の手・下の手の中心、rod＝Muse のつえの線（2点）、face＝顔の右の端（ここより左は、つえではない）、top＝頭の上の高さ（つえの線が頭の上に残るときだけ書く）、foot＝うしろ足の先の x（書かなければ、いちばん下の行から探す）。tall＝まっすぐ立ったときの、足から頭の上までの高さ、thin＝横の細さ、tail＝手より下にも Muse のつえがあるか
 SHEETS = {
-    "strike-1": {"file": "side_1b_strike.jpg", "tall": 348, "thin": 1, "tail": True, "at": [.03, .06, .095, .13, .18, .21, .24, .27], "people": [
+    "strike-1": {"file": "side_1b_strike.jpg", "tall": 348, "thin": 1, "tail": True, "at": [.03, .06, .095, .13, .18, .21, .24, .27], "name": ["振りかぶる"] * 4 + ["いちばん上"] + ["振り出す"] * 3, "people": [
     dict(box=(158, 200, 326, 541), up=(297, 254), low=(310, 278), rod=((288, 236), (320, 296)), face=256, foot=191),
     dict(box=(659, 194, 834, 541), up=(770, 215), low=(790, 237), rod=((748, 190), (809, 259)), face=736, foot=714),
     dict(box=(1167, 183, 1339, 541), up=(1278, 205), low=(1298, 226), rod=((1255, 181), (1318, 247)), face=1244, foot=1219),
@@ -22,7 +22,7 @@ SHEETS = {
     dict(box=(684, 752, 846, 1100), up=(801, 774), low=(819, 800), rod=((783, 749), (835, 822)), face=763, foot=725),
     dict(box=(1150, 762, 1320, 1100), up=(1296, 785), low=(1302, 809), rod=((1290, 759), (1310, 838)), face=1245, foot=1186),
     dict(box=(1571, 774, 1820, 1100), up=(1799, 813), low=(1790, 835), rod=((1810, 786), (1748, 943)), face=1743, foot=1642)]},
-    "strike-2": {"file": "side_2_strike.jpg", "tall": 425, "thin": 1, "tail": False, "at": [.30, .33, .39, .51, .615, .68], "people": [
+    "strike-2": {"file": "side_2_strike.jpg", "tall": 425, "thin": 1, "tail": False, "at": [.30, .33, .39, .51, .615, .68], "name": ["振り下ろす", "当たる", "はね返る", "こわくて動けない", "こわくて動けない", "つえを上げ始める"], "people": [
     dict(box=(143, 194, 396, 566), up=(372, 264), low=(358, 283), rod=((394, 235), (358, 283)), face=344, foot=195),
     dict(box=(780, 192, 1047, 566), up=(1041, 319), low=(1006, 322), rod=((1075, 318), (1006, 322)), face=975, foot=831),
     dict(box=(1430, 194, 1699, 566), up=(1684, 310), low=(1650, 317), rod=((1720, 303), (1650, 317)), face=1625, foot=1481),
@@ -203,7 +203,7 @@ if __name__ == "__main__":
             last = lean
             leans.append(round(np.degrees(lean)))
         Image.fromarray(np.hstack(shots), "RGBA").save(HERE / f"frames-{name}.webp", quality=88, method=6)
-        data.setdefault(name.split("-")[0], []).append({"file": f"frames-{name}.webp", "at": s["at"]})
+        data.setdefault(name.split("-")[0], []).append({"file": f"frames-{name}.webp", "at": s["at"], "name": s["name"]})
         print(name, len(shots), "枚", "つえの角度", leans, "容量", (HERE / f"frames-{name}.webp").stat().st_size)
     # size＝1こまの大きさ、foot＝1こまの中の、うしろ足の場所。stand＝立ち絵（0_yuno_side.png）の中の、うしろ足の場所。scale＝立ち絵の画素との比
-    (HERE / "frames.js").write_text("// src/fix-sheet.py が作る。Muse の絵を立ち絵にそろえた、動きのこま。at＝見せ始める秒\nconst FRAMES = " + json.dumps({"scale": HALF, "size": [round(W * HALF), round(H * HALF)], "foot": FOOT, "stand": STAND[:2], "list": data}) + ";\n", encoding="utf-8")
+    (HERE / "frames.js").write_text("// src/fix-sheet.py が作る。Muse の絵を立ち絵にそろえた、動きのこま。at＝見せ始める秒、name＝何をしている所か\nconst FRAMES = " + json.dumps({"scale": HALF, "size": [round(W * HALF), round(H * HALF)], "foot": FOOT, "stand": STAND[:2], "list": data}, ensure_ascii=False) + ";\n", encoding="utf-8")

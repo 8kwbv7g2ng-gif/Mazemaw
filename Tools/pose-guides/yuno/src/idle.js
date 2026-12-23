@@ -22,9 +22,10 @@ vec2 sway(vec2 p){
   x+=2.4*smoothstep(395.,490.,p.y)*(1.-still)*(1.-rod)*wave(2.,p.y*.03+p.x*.035);      // 布の上を通る、小さなさざ波
   x+=3.2*blob(p,vec2(170.,328.),vec2(41.,38.))*(wave(1.,1.1)+.25*wave(2.,.3));       // そで
   x+=2.4*blob(p,vec2(176.,388.),vec2(42.,26.))*(1.-rod)*wave(1.,1.9);                 // 前かけの先
-  float far=length((p-vec2(162.,140.))/vec2(31.,38.)),tip=smoothstep(.8,1.7,far)*(1.-smoothstep(166.,179.,p.y))*(1.-smoothstep(146.,170.,p.x));      // 髪：顔から遠い、うしろの毛先ほど、おくれて大きくゆれる。前髪と横顔は動かさない
-  x+=tip*(4.2*wave(1.,far*1.3)+1.*wave(2.,far*2.+p.y*.03));
-  return vec2(x,y+tip*1.2*wave(1.,far*1.3+1.2));
+  // 髪：うしろの、とがった毛先（外がわの約11）だけが、根もとを軸に上下へしなる。頭の丸みと前髪は動かさない（ユーザーの指摘）
+  vec2 c=p-vec2(150.,141.);float far=length(c/vec2(45.,40.)),tip=smoothstep(.80,1.04,far)*step(c.x,0.)*smoothstep(113.,126.,p.y)*(1.-smoothstep(167.,174.,p.y)),lag=(p.y-120.)*.028+far;
+  vec2 hair=tip*(3.4*wave(1.,lag)+.9*wave(2.,lag*1.6))*normalize(vec2(-c.y,c.x));
+  return vec2(x,y)+hair;
 }
 float drop(vec2 p){return smoothstep(-19.,-17.,p.x-gem.x)*(1.-smoothstep(17.,19.,p.x-gem.x))*smoothstep(-27.5,-25.,p.y-gem.y)*(1.-smoothstep(25.,28.,p.y-gem.y));}      // 宝石の絵がある所
 void main(){
