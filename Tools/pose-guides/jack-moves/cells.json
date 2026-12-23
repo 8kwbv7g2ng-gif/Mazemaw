@@ -1,5 +1,5 @@
 {
- "_": "待機の見本3枚の、8体それぞれの様子（依頼文の終わりに付ける。左上から右へ、次に下の段）",
+ "_": "待機の見本3枚の、8体それぞれの様子（依頼文の終わりに付ける。左上から右へ、次に下の段）。note＝その前に付ける説明",
  "idle": [
   [
    "wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings a little to the left.",
@@ -12,24 +12,31 @@
    "wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings to the left, behind his legs."
   ],
   [
-   "wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees bent a little more; left hand at eye height, holding the coin; looking straight ahead; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees lightly bent, body high; left hand at eye height, open and empty, no coin; face tilted up, eyes looking up; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees lightly bent, body high; left hand at eye height, open and empty, no coin; face tilted up, eyes looking up; coat hem swings to the left, behind his legs.",
-   "wide stance, knees bent a little more; left hand at eye height, open and empty, no coin; looking straight ahead; coat hem swings to the left, behind his legs.",
-   "wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem streams far out to the left, at its widest.",
-   "wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem swings to the left, behind his legs."
+   "between figure 1 and figure 2 of image 3, closer to figure 1: wide stance, knees bent a little more; left hand holding the coin; coat between those two figures, closer to figure 1.",
+   "between figure 1 and figure 2 of image 3, closer to figure 2: wide stance, knees deeply bent, body low; left hand holding the coin; coat between those two figures, closer to figure 2.",
+   "between figure 2 and figure 3 of image 3, closer to figure 3: wide stance, knees bent a little more; left hand holding the coin; coat between those two figures, closer to figure 3.",
+   "between figure 3 and figure 4 of image 3, closer to figure 3: wide stance, body high; left hand open and empty, no coin; coat between those two figures, closer to figure 3.",
+   "between figure 4 and figure 5 of image 3, halfway: wide stance, body high; left hand open and empty, no coin; coat between those two figures, halfway.",
+   "between figure 5 and figure 7 of image 3, closer to figure 5: wide stance, knees bent a little more; left hand open and empty, no coin; coat between those two figures, closer to figure 5.",
+   "between figure 7 and figure 8 of image 3, closer to figure 7: wide stance, knees deeply bent, body low; left hand holding the coin; coat between those two figures, closer to figure 7.",
+   "between figure 7 and figure 8 of image 3, closer to figure 8: wide stance, knees bent a little more; left hand holding the coin; coat between those two figures, closer to figure 8."
   ],
   [
-   "wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees lightly bent, body high; left hand as high as his hat brim, open and empty, no coin; chin a little up; coat hem hangs almost straight down, narrow.",
-   "wide stance, knees lightly bent, body high; left hand at eye height, open and empty, no coin; face tilted up, eyes looking up; coat hem swings a little to the left.",
-   "wide stance, knees lightly bent, body high; left hand at eye height, open and empty, no coin; chin a little up; coat hem swings to the left, behind his legs.",
-   "wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem streams far out to the left, at its widest.",
-   "wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem streams far out to the left, at its widest.",
-   "wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings a little to the left."
+   "between figure 2 and figure 3 of image 3, halfway: wide stance, knees deeply bent, body low; left hand holding the coin; coat between those two figures, halfway.",
+   "between figure 3 and figure 4 of image 3, closer to figure 3: wide stance, body high; left hand open and empty, no coin; coat between those two figures, closer to figure 3.",
+   "between figure 3 and figure 4 of image 3, halfway: wide stance, body high; left hand open and empty, no coin; coat between those two figures, halfway.",
+   "between figure 4 and figure 5 of image 3, halfway: wide stance, body high; left hand open and empty, no coin; coat between those two figures, halfway.",
+   "between figure 5 and figure 7 of image 3, closer to figure 5: wide stance, knees bent a little more; left hand holding the coin; coat between those two figures, closer to figure 5.",
+   "between figure 5 and figure 7 of image 3, halfway: wide stance, knees deeply bent, body low; left hand holding the coin; coat between those two figures, halfway.",
+   "between figure 7 and figure 8 of image 3, halfway: wide stance, knees bent a little more; left hand holding the coin; coat between those two figures, halfway.",
+   "between figure 8 and figure 1 of image 3, halfway: wide stance, body high; left hand holding the coin; coat between those two figures, halfway."
   ]
- ]
+ ],
+ "note": {
+  "idle": [
+   null,
+   "These 8 figures are in-between frames. They fill the gaps between the finished figures in image 3. Count the figures of image 3 like this: 1 2 3 4 in the top row, 5 (empty place) 7 8 in the bottom row.\nBody pose, hands and feet come from image 1. The COAT is different here: take its size, height and folds from image 3, not from the green cloth, so that the coat moves smoothly from one finished figure to the next. All clothes and details are the same as in image 3: same hat, feather, belt, brown belt pouch and buttons.",
+   "These 8 figures are in-between frames. They fill the gaps between the finished figures in image 3. Count the figures of image 3 like this: 1 2 3 4 in the top row, 5 (empty place) 7 8 in the bottom row.\nBody pose, hands and feet come from image 1. The COAT is different here: take its size, height and folds from image 3, not from the green cloth, so that the coat moves smoothly from one finished figure to the next. All clothes and details are the same as in image 3: same hat, feather, belt, brown belt pouch and buttons."
+  ]
+ }
 }

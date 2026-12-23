@@ -19,7 +19,8 @@ CHAR, PROMPT = G + "jack-attack/0_jack.png", G + "jack-attack/muse-prompt.txt"
 CELLS = json.loads((ROOT / G / "jack-moves/cells.json").read_text())   # 8体それぞれの様子（ある動きだけ）
 MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
          ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
-FIRST = "jack_idle_1"   # 顔と線の基準。これができるまで、ほかは頼まない
+FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができたら待機の残りを、待機が3枚そろったら、ほかの動きを頼む
+DONE = G + "jack-moves/finished_idle.jpg"   # 2枚目からの依頼に付ける、できあがりの見本（コートがつながらなかった6体目を消したもの）
 
 
 def art(name):
@@ -41,11 +42,11 @@ def message(name, links, text):
                       "If you cannot open any of these links, do not make anything. Tell me which link failed."])
 
 
-def request(name, title, guide, cells):
-    links = [("姿勢の見本", guide), ("キャラの見本", CHAR)] + ([("先にできた絵", art(FIRST))] if name != FIRST else [])
+def request(name, title, guide, cells, note):
+    links = [("姿勢の見本", guide), ("キャラの見本", CHAR)] + ([("先にできた絵", DONE)] if name != FIRST else [])
     text = (ROOT / PROMPT).read_text().strip()
     if cells:
-        text += "\n\nTHE 8 FRAMES (top row left to right, then bottom row):\n" + "\n".join(f"{i + 1}. {c}" for i, c in enumerate(cells))
+        text += ("\n\n" + note if note else "") + "\n\nTHE 8 FRAMES (top row left to right, then bottom row):\n" + "\n".join(f"{i + 1}. {c}" for i, c in enumerate(cells))
         text += "\nBefore you finish, compare the 8 figures. If two of them have the same arm, legs or coat hem, redraw them from image 1."
     pics = "\n\n".join(f"**Image {i + 1}**（{t}）\n\n![Image {i + 1}]({raw(p)})" for i, (t, p) in enumerate(links))
     (ROOT / f"docs/muse/{name}.md").write_text(f"""# {title}（{name}）
@@ -77,16 +78,16 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 
 rows, now = [], None
 (ROOT / "docs/muse").mkdir(exist_ok=True)
-base = (ROOT / art(FIRST)).exists()
+idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
 for key, ja, path, count in MOVES:
     for q in range(count):
         name, title = f"jack_{key}_{q + 1}", f"ジャック　{ja}　{q + 1}枚目"
-        done, ready = (ROOT / art(name)).exists(), base or name == FIRST
+        done, ready = (ROOT / art(name)).exists(), name == FIRST or (idle[0] if key == "idle" else all(idle))
         if ready:
-            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", CELLS.get(key, [None] * count)[q])
+            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", CELLS.get(key, [None] * count)[q], CELLS["note"].get(key, [None] * count)[q])
             if not done and now is None:
                 now = (name, title, msg)
-        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機の1枚目ができてから）"
+        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機ができてから）"
         cut = ("決めの姿8つ（1周）" if q == 0 else "間の8コマ") if key == "idle" else f"{q * 8 + 1}〜{q * 8 + 8}"
         rows.append(f"| {ja} {q + 1}枚目 | {cut} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
 
