@@ -1,9 +1,9 @@
 """打撃の動き（構え → 振りかぶる → 叩く → 構えに戻る）を、1秒60コマで作る。ゲームには入らない
 Muse の絵をそのまま並べると、顔（目の大きさ・口）と服の形が1枚ごとに変わり、がたついて見えた（ユーザーの指摘）。そこで、
-1. 頭は、立ち絵の1枚だけを使う。向きと場所をなめらかに動かし、涙と、閉じた目の線をかき足す（涙目はユーザーが決めた）
+1. 頭は、立ち絵の1枚だけを使う。向きと場所をなめらかに動かし、うるんだひとみ・泣きそうな眉と口・閉じた目をかき足す（うるんだ目はユーザーが決めた）
 2. つえと宝石も、立ち絵の1本を動かす
 3. 体は、立ち絵と Muse の6枚（POSES）の目印（MARKS）を、なめらかな線の上で動かし、いちばん近い姿の絵をその形に変える
-使い方：python3 src/strike.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-strike-*.webp と frames.js。約25秒"""
+使い方：python3 src/strike.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-strike-*.webp・frames.js・mouths.webp（口の案）。約35秒"""
 import json, pickle, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -54,11 +54,10 @@ def poly(pts, shape, blur=.8):
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), blur)
 
 
-# 涙 [下まぶたの線（開いた時）, 目じりの粒の付け根（開いた時, 閉じた時）, 粒の大きさ]
-TEARS = [([(441.5, 344), (452, 356), (465.5, 346)], (443, 350.5), (439.5, 349), 5.2), ([(485.8, 357), (490, 367.5), (495, 362)], (488.5, 363), (488.5, 361.5), 3.2)]
-
-
-FACES = [(0, 0), (0, .25), (0, .5), (0, .75), (0, 1), (.5, 1), (1, 1)]      # 使う顔 [目の閉じぐあい, 涙の量]
+TEARS = [([(442, 344), (452, 354.3), (465, 346)], 5.2), ([(485.8, 357), (490, 366), (495, 361)], 3.2)]      # 下まぶたの線（手前と奥の目）と、たまった涙の深さ
+# 口の形 [線（3点）, 波の高さ, 開きぐあい, 歯]。立ち絵の画素
+MOUTHS = {"wave": ([(466.5, 400.6), (474.8, 397.2), (483, 399.6)], 1, 0, 0), "sulk": ([(467.5, 402), (475.5, 395.2), (483.2, 399.8)], 0, 0, 0), "part": ([(470.5, 399.4), (476.5, 396.4), (483, 398.4)], 0, 4, 0), "ajar": ([(468.5, 399.4), (476, 394.8), (483.6, 397.6)], 0, 7.4, 0), "clench": ([(466.5, 399.4), (475, 396), (483.6, 397.8)], .4, 5, 1)}
+MOUTH = "wave"
 
 
 def curve(p, n=80):
@@ -67,59 +66,77 @@ def curve(p, n=80):
     return a * (1 - k) ** 2 + 2 * (2 * b - (a + e) / 2) * k * (1 - k) + e * k * k
 
 
-def face(rgb, shut, wet):
-    """目の絵。shut＝閉じぐあい（0・.5・1）：まつげの線より上を肌の色でおおう。wet＝涙の量（0〜1）：下まぶたに涙がたまり、目じりに粒ができ、眉と口が少し困った形になる。目の大きさは変えない"""
-    if not shut and not wet:
+def face(rgb, shut, wet, t=0, mouth=None):
+    """顔の絵。shut＝目の閉じぐあい（0〜1）：まつげの線より上を肌の色でおおう。wet＝泣きそうな度合い（0〜1）：ひとみがうるみ、眉が「ハの字」になり、口の形が変わる。目の大きさは変えない。t＝秒（ひとみの光がゆれる）"""
+    if shut <= 0 and wet <= 0:
         return rgb
-    x0, y0, x1, y1, z = 425, 300, 512, 412, 8
+    x0, y0, x1, y1, z = 425, 300, 512, 420, 8
     c = cv2.resize(rgb[y0:y1, x0:x1], None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
     at = lambda p: (np.float32(p) - [x0, y0] + .5) * z
     gy, gx = np.mgrid[0:c.shape[0], 0:c.shape[1]].astype(np.float32)
-    # 眉は、鼻の側を上げて「ハの字」に。口は、はしを下げる
     px, py = gx / z + x0, gy / z + y0
-    bump = lambda cx, cy, rx, ry: np.exp(-((px - cx) / rx) ** 2 - ((py - cy) / ry) ** 2)
-    lift = wet * (4.6 * np.clip((px - 456) / 12, -.7, 1) * bump(458, 316, 15, 8) - 2.6 * bump(470, 399, 5, 5) + .9 * bump(478, 398, 4, 4))
-    c = cv2.remap(c, gx, (gy + lift * z).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    red = wet * .3 * bump(450, 372, 13, 7)[..., None]      # ほおの赤み
-    c = c * (1 - red) + np.float32([238, 128, 110]) * red
     lay = lambda c, m, col: c * (1 - m[..., None]) + np.float32(col) * m[..., None]
+    bump = lambda cx, cy, rx, ry: np.exp(-((px - cx) / rx) ** 2 - ((py - cy) / ry) ** 2)
+    line_y = lambda p: np.interp(gx[0], p[:, 0], p[:, 1])[None]
+
+    def ink(p, thick, tail=.35):
+        """はしが細い線"""
+        m, pad = np.zeros(c.shape[:2], np.float32), int(thick * z)
+        (l, a), (r, b) = np.maximum(0, p.min(0).astype(int) - pad), p.max(0).astype(int) + pad
+        box, bx, by = m[a:b, l:r], gx[a:b, l:r], gy[a:b, l:r]      # 線のまわりだけを計算する
+        for n, (u, v) in enumerate(p):
+            np.maximum(box, np.clip(thick * z / 2 * (tail + (1 - tail) * np.sin(np.pi * min(1, n / (len(p) - 1) * .8 + .2))) - np.hypot(bx - u, by - v) + .5, 0, 1), out=box)
+        return m
+
+    # 眉は、鼻の側を上げて「ハの字」に。ほおに赤み
+    c = cv2.remap(c, gx, (gy + wet * z * 4.6 * np.clip((px - 456) / 12, -.7, 1) * bump(458, 316, 15, 8)).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    red = wet * .3 * bump(450, 372, 13, 7)[..., None]
+    c = c * (1 - red) + np.float32([238, 128, 110]) * red
+    # 口：もとの線を肌の色で消し、新しい形をかく。顔のりんかくは残す
+    if wet > 0:
+        pts, wave, down, teeth = MOUTHS[mouth or MOUTH]
+        cheek = np.interp(py, [390, 396, 399, 405, 411], [486.5, 485.5, 484.5, 479.5, 474.5])      # 顔のりんかくの x
+        row = lambda y, end: c[int((y - y0) * z)][np.minimum(np.arange(c.shape[1]), int((end - x0) * z))][None]
+        k = np.clip((py - 392) / 13, 0, 1)[..., None]
+        patch = np.clip((px - 464) / 2, 0, 1) * np.clip((cheek - 1.4 - px) / .8, 0, 1) * np.clip((py - 392) / 1.5, 0, 1) * np.clip((405 - py) / 1.5, 0, 1)
+        c = c * (1 - patch[..., None]) + (row(392, 482) * (1 - k) + row(405, 474) * k) * patch[..., None]
+        p = curve(at(np.float32([(470, 398.3), (476, 398.6), (482.5, 398)]) * (1 - wet) + np.float32(pts) * wet))
+        p[:, 1] += wave * wet * z * np.sin(np.linspace(0, 1, 80) * np.pi * 4 + .5 * np.sin(t * 50)) * np.sin(np.linspace(.1, 1, 80) * np.pi) ** .5
+        if down:
+            q = np.clip((gx - p[0, 0]) / (p[-1, 0] - p[0, 0]), 0, 1)
+            top, floor = line_y(p), line_y(p) + down * wet * z * np.sin(q * np.pi) ** .32
+            hole = np.clip((gy - top) / z * 2, 0, 1) * np.clip((floor - gy) / z * 2, 0, 1) * np.clip((cheek - .9 - px) / .7, 0, 1) * (q > 0)
+            c = lay(c, hole, [96, 46, 40])
+            c = lay(c, hole * np.clip((gy - floor + down * .36 * z) / z, 0, 1) * .4 * (down > 5), [186, 104, 92])      # 舌
+            if teeth:
+                c = lay(c, hole, [246, 238, 228])
+                c = lay(c, hole * np.clip(1 - np.abs(gy - (top + floor) / 2) / (.4 * z), 0, 1) * .7, [150, 104, 92])
+            c = lay(c, np.clip(1 - np.abs(gy - floor) / (.5 * z), 0, 1) * (q > .04) * (q < .97) * .5, [160, 100, 80])
+        c = lay(c, bump(474.5, (406 if not down else 401.5 + down * .95), 5, 1) * .22 * wet, [205, 130, 104])      # 下くちびるのかげ
+        c = lay(c, ink(p, 1.5 + .35 * wet, .5) * .9, [120, 60, 48])
     shade = np.clip((gy - at([0, 331])[1]) / (24 * z), 0, 1)[..., None] * .55 + .45
-    near = lambda line: np.sqrt(np.min([(gx - px) ** 2 + (gy - py) ** 2 for px, py in line], 0))
-    for (top, low, lid, thick), (rim, out, out_shut, size) in zip(EYES, TEARS):
+    for (top, low, lid, thick), (rim, deep) in zip(EYES, TEARS):
         line = curve(at((1 - shut) * np.float32(top) + shut * np.float32(low)))
-        lash = np.interp(gx[0], line[:, 0], line[:, 1])[None]
-        if wet and shut < 1:      # 下まぶたにたまった涙：下ほど明るく、上のふちが波うつ
+        lash = line_y(line)
+        if wet > 0 and shut < 1:
             edge = curve(at(rim))
             floor = np.interp(gx[0], edge[:, 0], edge[:, 1], left=-99, right=-99)[None]
-            deep = size * (1.05 + .13 * np.sin(gx / z * 1.5)) * wet * z
-            pool = np.clip((gy - (floor - deep)) / z + .5, 0, 1) * np.clip((floor - gy) / z + .5, 0, 1) * np.clip((gy - lash) / z, 0, 1)
-            pool = cv2.GaussianBlur(pool, (0, 0), z * .25)
-            up = np.clip((floor - gy) / np.maximum(deep, 1), 0, 1)
-            c = c * (1 - .72 * pool[..., None]) + (np.float32([244, 251, 255]) * (1 - up[..., None]) + np.float32([150, 205, 240]) * up[..., None]) * .72 * pool[..., None]
-            c = lay(c, pool * np.clip(1 - np.abs(floor - deep - gy) / (.8 * z), 0, 1) * .9, [255, 255, 255])
-            for (px, py), rad in (((-.12, -.42), .42), ((.2, .05), .24)):      # ひとみの、うるんだ光
-                mid = edge[40] + np.float32([px, py - 1.15]) * size * 2 * z
-                c = lay(c, np.clip(rad * size * z - np.hypot(gx - mid[0], (gy - mid[1]) * .85) + .5, 0, 1) * wet * np.clip((gy - lash) / z - .5, 0, 1), [255, 255, 255])
-        if shut:
-            m = poly(at(lid), c.shape[:2], z * .7)
-            if shut < 1:
-                m = m * np.clip((lash - gy) / z + .5, 0, 1)
-            shade = shade * (1 if thick > 2.5 else .35)      # 奥の目は、髪のかげの中
-            c = c * (1 - m[..., None]) + (np.float32([232, 176, 138]) * (1 - shade) + np.float32([249, 208, 172]) * shade) * m[..., None]
-            ink = np.zeros(c.shape[:2], np.float32)
-            for n, (px, py) in enumerate(line):
-                ink = np.maximum(ink, np.clip(thick * z / 2 * (.35 + .65 * np.sin(np.pi * min(1, n / 79 * .8 + .2))) - np.hypot(gx - px, gy - py) + .5, 0, 1))
-            c = lay(c, ink, [44, 22, 18])
-        if wet:      # 目じりの、しずくの形の粒
-            rad = size * z * (.3 + .7 * wet)
-            px, py = at((1 - shut) * np.float32(out) + shut * np.float32(out_shut)) + [0, rad * .9]
-            u, v = (gx - px) / rad, (gy - py) / rad
-            d = np.hypot(u * (1 + .75 * np.clip(-v, 0, 2)), np.where(v < 0, v * .62, v))      # 上がとがる
-            drop = np.clip((1 - d) * rad + .5, 0, 1) * wet
-            c = lay(c, drop * np.clip((d - .74) * 9, 0, 1) * .8, [78, 128, 182])
-            c = lay(c, drop * (1 - np.clip((d - .74) * 9, 0, 1)) * .82, [196, 230, 250])
-            c = lay(c, np.clip(1 - np.hypot((u + .3) / .28, (v - .05) / .38), 0, 1).clip(0, .5) * 2 * wet, [255, 255, 255])
-            c = lay(c, np.clip(1 - np.hypot((u - .28) / .22, (v - .45) / .22), 0, 1) * .8 * wet, [255, 255, 255])
+            open_ = np.clip((gy - lash) / z, 0, 1)
+            sway = np.sin(t * 38), np.cos(t * 31)      # 光が、小さくゆれる
+            size = (deep * (1.15 + .14 * np.sin(gx / z * 1.4 + t * 22))) * wet * z
+            pool = cv2.GaussianBlur((np.clip((gy - (floor - size)) / z + .5, 0, 1) * np.clip((floor - gy) / z + .5, 0, 1) * open_).astype(np.float32), (0, 0), z * .3)
+            up = np.clip((floor - gy) / np.maximum(size, 1), 0, 1)[..., None]
+            c = c * (1 - .66 * pool[..., None]) + (np.float32([240, 250, 255]) * (1 - up) + np.float32([134, 196, 238]) * up) * .66 * pool[..., None]      # 下まぶたにたまった涙
+            c = lay(c, pool * np.clip(1 - np.abs(floor - size - gy) / (.7 * z), 0, 1) * .8, [255, 255, 255])
+            for (u, v), rad in (((-.16, -1.5), .5), ((.24, -.98), .3), ((-.3, -.72), .2)):      # ひとみの、大きな光と小さな光
+                mid = edge[40] + (np.float32([u, v]) * deep * 2 + np.float32(sway) * .35) * z
+                c = lay(c, np.clip(rad * deep * z - np.hypot(gx - mid[0], (gy - mid[1]) * .82) + .5, 0, 1) * wet * np.clip((gy - lash) / z - .8, 0, 1), [255, 255, 255])
+        if shut > 0:
+            m = poly(at(lid), c.shape[:2], z * .7) * np.clip((lash - gy) / z + .5 + 99 * (shut >= 1), 0, 1)
+            tone = shade * (1 if thick > 2.5 else .35)      # 奥の目は、髪のかげの中
+            c = c * (1 - m[..., None]) + (np.float32([232, 176, 138]) * (1 - tone) + np.float32([249, 208, 172]) * tone) * m[..., None]
+            c = lay(c, ink(line + [0, thick * .62 * z], 1.5) * .75 * wet * shut, [226, 244, 255])      # 閉じたまつげの下に、にじむ涙
+            c = lay(c, ink(line, thick), [44, 22, 18])
     done = rgb.copy()
     done[y0:y1, x0:x1] = cv2.resize(c, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
     return done.clip(0, 255)
@@ -127,7 +144,7 @@ def face(rgb, shut, wet):
 
 # ---- 部品の絵 ----
 def make_parts(made):
-    """部品をそろえる：姿ごとの、頭とつえの無い体。頭（FACES の顔）。首"""
+    """部品をそろえる：姿ごとの、頭とつえの無い体。頭（顔は frame でかく）。首"""
     size, full, small = REF.shape[:2], (H, W), lambda a: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
     R = REF.copy()
     R[..., 3] *= 1 - poly([(470, 409), (482, 404), (486, 434), (464, 434), (466, 428)], size, .6)      # あごの下に残っていた、よけいな色
@@ -146,7 +163,7 @@ def make_parts(made):
         solid = (keep[..., 3] > 250).astype(np.float32)
         ring = np.clip(cv2.GaussianBlur(solid, (0, 0), 9) * 3 - .55, 0, 1) * m * (f[..., 3] / 255)      # 頭の下にかくれる所：えり巻きの内がわの、かげ
         bodies[i] = small(np.clip(keep + np.dstack([spread(keep[..., :3], solid, (4, 12)) * .62, np.full(full, 255, np.float32)]) * ring[..., None], 0, 255))
-    return bodies, {f: mult(np.dstack([face(R[..., :3], *f), R[..., 3] * head])) for f in FACES}, mult(layer(neck)), real_staff()
+    return bodies, layer(head), mult(layer(neck)), real_staff()
 
 
 # ---- 動き ----
@@ -235,8 +252,8 @@ def frame(t):
     short = grip[1] + 470 + 300 * (.5 + .5 * np.cos(np.pi * np.clip((np.degrees(lean) - 22) / 30, 0, 1)))      # つえを横にしたとき、下の端が背中の向こうへ出ないように短くする
     skull_at = to(tilt, (390, 300), skull)
     shut = soft(.2, .27, t) - soft(.76, .84, t)      # 振り下ろすときに目をつぶり、しばらくしてそっと開ける
-    wet = soft(0, .1, t) - soft(.92, 1.2, t)      # 振りかぶると涙目になり、構えに戻るころに引く
-    look = min(FACES, key=lambda f: abs(f[0] - shut) * 9 + abs(f[1] - wet))
+    wet = soft(0, .1, t) - soft(.92, 1.2, t)      # 振りかぶると泣きそうな顔になり、構えに戻るころに引く
+    head = mult(np.dstack([face(HEAD[..., :3], shut, wet, t), HEAD[..., 3]]))
     out = put(gem, to(-np.clip(spin * .035, -.6, .6), (62, 4), grab + turn(lean) @ (tip - grip)))      # 宝石は、つえの動きと反対へなびく
     for top in (put(staff * np.clip(short - np.arange(len(staff)), 0, 1)[:, None, None], to(lean, grip, grab)), put(NECK, skull_at), mid.clip(0, 255)):
         out = over(out, top)
@@ -246,7 +263,7 @@ def frame(t):
     solid = (part[..., 3] > 250).astype(np.uint8)
     hole = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) * (1 - part[..., 3] / 255)
     part += np.dstack([spread(part[..., :3], solid.astype(np.float32), (1.5, 3, 6)), np.full(hole.shape, 255, np.float32)]) * cv2.GaussianBlur(hole.astype(np.float32), (0, 0), .5).clip(0, 1 - part[..., 3] / 255)[..., None]
-    out = cv2.resize(over(out, put(HEAD[look], skull_at)), None, fx=KEEP / Z, fy=KEEP / Z, interpolation=cv2.INTER_AREA)
+    out = cv2.resize(over(out, put(head, skull_at)), None, fx=KEEP / Z, fy=KEEP / Z, interpolation=cv2.INTER_AREA)
     return np.dstack([np.where(out[..., 3:] > 0, out[..., :3] / np.maximum(out[..., 3:], 1) * 255, 0), out[..., 3]]).clip(0, 255).round().astype(np.uint8), (skull * KEEP).round().astype(int).tolist()
 
 
@@ -267,6 +284,12 @@ def pack(frames, wide=2400, high=1700):
         x, row = x + c.shape[1] + 2, max(row, c.shape[0])
     trim = lambda a: a[:np.where(a[..., 3].any(1))[0][-1] + 2, :np.where(a[..., 3].any(0))[0][-1] + 2]
     return [trim(a) for a in sheets], places
+
+
+def mouth_sheet():
+    """口の案を、目を開けた顔と閉じた顔で並べる（ページで選んでもらう用）"""
+    shots = [[np.dstack([face(REF[..., :3], shut, 1, 0, m), REF[..., 3]])[225:440, 325:540] for m in MOUTHS] for shut in (0, 1)]
+    return Image.fromarray(np.vstack([np.hstack(row) for row in shots]).round().astype(np.uint8))
 
 
 if __name__ == "__main__":
@@ -291,4 +314,5 @@ if __name__ == "__main__":
     shots = [{"at": t, "name": name(t), "cut": c, "head": k} for t, c, k in zip(times, places, skulls)]
     data = {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], "strike": {"files": files, "hit": HIT, "end": END, "shots": shots}}
     (HERE / "frames.js").write_text("// src/strike.py が作る。打撃のこま。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head＝こまの中の、頭の真ん中、scale＝立ち絵の画素との比\nconst FRAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    mouth_sheet().save(HERE / "mouths.webp", quality=90)
     print(len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])

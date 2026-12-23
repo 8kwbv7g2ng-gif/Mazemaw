@@ -43,6 +43,7 @@ dt{color:var(--sub)}dd{margin:0}
 #kira .view{display:block}
 .two{display:grid;gap:16px 24px}.two .lead{margin:0 0 6px}.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}.side .stage{aspect-ratio:auto;height:180px}
 .step{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.step button{padding-inline:4px}.step p{grid-column:1/-1;margin:0}
+.mouths{display:grid;grid-template-columns:repeat(5,minmax(172px,1fr));overflow-x:auto;background:var(--fog);border-radius:8px;text-align:center}.mouths b{padding:8px 4px}.mouths img{grid-column:1/-1;width:100%;height:auto;display:block}#hit h3{margin:22px 0 4px}
 .film{position:relative;display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}.film button{flex:0 0 84px;padding:0;overflow:hidden;border-width:1.5px}.film canvas{position:static;height:92px}.film span{display:block;font-size:14px;line-height:1.7}
 .film button[aria-current]{border-color:var(--gold);color:var(--gold)}
 
@@ -75,11 +76,13 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <nav><div class="in"><div class="links"><a href="#kira">待機</a><a href="#hit">打撃</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="kira"><h2>できた待機</h2><p class="lead">横向きの立ち絵1枚の形を、なめらかに変えて動かしています。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
-<section id="hit"><h2>できた打撃</h2><p class="lead">振りかぶると涙目になり、目をつぶって叩き、そっと開けて構えに戻ります。顔の形と目の大きさは、どのコマも同じです。</p>
+<section id="hit"><h2>できた打撃</h2><p class="lead">振りかぶると目がうるみ、口が泣きそうな形になります。目をつぶって叩き、そっと開けて構えに戻ります。顔の形と目の大きさは、どのコマも同じです。</p>
 <div class="two"><div><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶって叩く"></canvas></div>
 <div class="step"><button id="hit-prev">前のコマ</button><button id="hit-run">とめる</button><button id="hit-next">次のコマ</button><p id="hit-name"></p></div></div>
 <div class="row"><p class="lead">コマの絵を押すと、そのコマで止まります。</p><div class="film" id="hit-film"></div></div>
-<div class="side"><div><p class="lead">顔（拡大）</p><div class="stage"><canvas id="hit-face" aria-hidden="true"></canvas></div></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></div></section>
+<div class="side"><div><p class="lead">顔（拡大）</p><div class="stage"><canvas id="hit-face" aria-hidden="true"></canvas></div></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></div>
+<h3>口の案</h3><p class="lead">上が振りかぶるとき、下が叩くとき。今は1番です。</p>
+<div class="mouths"><b>1　ふるえる口</b><b>2　への字</b><b>3　少し開く</b><b>4　あっと開く</b><b>5　くいしばる</b><img src="mouths.webp" width="1075" height="430" alt="口の案。左から、ふるえる口、への字、少し開く、あっと開く、くいしばる"></div></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
 <ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、「次はこれ」の回の文を Muse に貼る</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
