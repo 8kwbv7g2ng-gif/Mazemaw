@@ -3,7 +3,7 @@ import { Pt, Rand, closedPath } from "./mapshape";
 
 export class Pen
 {
-    constructor(readonly ctx: CanvasRenderingContext2D, public ink: string, readonly rand: Rand) { }
+    constructor(readonly ctx: CanvasRenderingContext2D, public ink: string | CanvasGradient, readonly rand: Rand) { }
 
     /** 点の間を、なめらかにつないで細かい点の並びにする */
     static smooth(pts: readonly Pt[], step = 3): Pt[]
@@ -48,6 +48,16 @@ export class Pen
         ctx.globalAlpha = 1;
     }
 
+    /** さっと払った短い線。1本ずつ太さと濃さは変えるが、途中では変えない（影の斜線のように何百本も引くものを、line で引くと重い） */
+    flick(a: Pt, b: Pt, w: number, al: number, bend = 0): void
+    {
+        const { ctx, rand } = this, k = 0.75 + rand() * 0.5;
+        ctx.strokeStyle = this.ink; ctx.lineCap = "round"; ctx.lineWidth = Math.max(0.35, w * k); ctx.globalAlpha = al * (0.75 + rand() * 0.25);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+        if (bend) ctx.quadraticCurveTo((a[0] + b[0]) / 2 + (rand() - 0.5) * bend, (a[1] + b[1]) / 2 + (rand() - 0.5) * bend, b[0], b[1]); else ctx.lineTo(b[0], b[1]);
+        ctx.stroke(); ctx.globalAlpha = 1;
+    }
+
     /** 閉じた形の輪郭 */
     outline(pts: readonly Pt[], w = 1, a = 1, gap = 0.1): void { this.line([...pts, pts[0] as Pt], w, a, gap, false); }
 
@@ -74,7 +84,9 @@ export class Pen
             const mx = cx - dy * o, my = cy + dx * o;
             if (side && (mx - cx) * side[0] + (my - cy) * side[1] < half * (rand() * 0.25)) continue;
             const s = half * (0.55 + rand() * 0.6), e = half * (0.55 + rand() * 0.6);
-            this.line([[mx - dx * s, my - dy * s], [mx + (rand() - 0.5) * 2, my + (rand() - 0.5) * 2], [mx + dx * e, my + dy * e]], w, a * (0.6 + rand() * 0.4), 0.3);
+            const cut = rand() < 0.3 ? (rand() - 0.5) * half : null, al = a * (0.6 + rand() * 0.4), p: Pt = [mx - dx * s, my - dy * s], q: Pt = [mx + dx * e, my + dy * e];      // ときどき、途中で途切れる
+            if (cut === null) this.flick(p, q, w, al, 3);
+            else { this.flick(p, [mx + dx * (cut - 1.5), my + dy * (cut - 1.5)], w, al); this.flick([mx + dx * (cut + 1.5), my + dy * (cut + 1.5)], q, w, al); }
         }
         ctx.restore();
     }

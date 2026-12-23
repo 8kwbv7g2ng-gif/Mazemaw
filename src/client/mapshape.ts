@@ -36,6 +36,16 @@ export function closedPath(pts: readonly Pt[]): string
     return d + "Z";
 }
 
+/** closedPath と同じ形を、細かい点の並びで返す（筆の線でなぞるため） */
+export function closedPoints(pts: readonly Pt[], cut = 3): Pt[]
+{
+    return pts.flatMap((p, i) =>
+    {
+        const a = at(pts, i - 1), b = at(pts, i + 1), s: Pt = [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], e: Pt = [(p[0] + b[0]) / 2, (p[1] + b[1]) / 2];
+        return Array.from({ length: cut }, (_, k) => { const t = k / cut, u = 1 - t; return [u * u * s[0] + 2 * u * t * p[0] + t * t * e[0], u * u * s[1] + 2 * u * t * p[1] + t * t * e[1]] as const; });
+    });
+}
+
 /** 階ごとの部屋の輪郭のくせ。corners＝角の数の目安、uneven＝でこぼこの強さ、tight＝角の立ち方（0 で丸い） */
 interface Habit { corners: number; uneven: number; tight: number }
 const HABITS: readonly Habit[] = [

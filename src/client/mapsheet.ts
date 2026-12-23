@@ -215,12 +215,12 @@ function heart(p: Pen, tint: string, a: number): void
 function frame(p: Pen, a: number): void
 {
     const { x, y, w, h } = WINDOW, { rand } = p, j = (): number => (rand() - 0.5) * 1.4;
-    for (const [o, lw] of [[2, 1.8], [8, 0.8]] as const)
+    for (const [o, lw] of [[4, 1.8], [10, 0.8]] as const)
         for (const [s, e] of [[[x + o, y + o], [x + w - o, y + o]], [[x + w - o, y + o], [x + w - o, y + h - o]], [[x + w - o, y + h - o], [x + o, y + h - o]], [[x + o, y + h - o], [x + o, y + o]]] as [Pt, Pt][])
             p.line([[s[0] + j(), s[1] + j()], [(s[0] + e[0]) / 2 + j(), (s[1] + e[1]) / 2 + j()], [e[0] + j(), e[1] + j()]], lw, a, 0.1, false);
-    const tick = (n: number, len: number, put: (t: number, s: number) => [Pt, Pt]): void => { for (let i = 0; i < n; i++) if (i % 2) for (let s = 3.4; s < 7.2; s += 1.1) { const [u, v] = put(8 + len * i / n, s); p.line([u, v], 1.1, a * 0.6, 0, false); } };
-    tick(24, w - 16, (t, s) => [[x + t, y + s], [x + t + (w - 16) / 24, y + s]]); tick(24, w - 16, (t, s) => [[x + t, y + h - s], [x + t + (w - 16) / 24, y + h - s]]);
-    tick(16, h - 16, (t, s) => [[x + s, y + t], [x + s, y + t + (h - 16) / 16]]); tick(16, h - 16, (t, s) => [[x + w - s, y + t], [x + w - s, y + t + (h - 16) / 16]]);
+    const tick = (n: number, len: number, put: (t: number, s: number) => [Pt, Pt]): void => { for (let i = 0; i < n; i++) if (i % 2) for (let s = 5.4; s < 9.2; s += 1.1) { const [u, v] = put(10 + len * i / n, s); p.line([u, v], 1.1, a * 0.6, 0, false); } };
+    tick(24, w - 20, (t, s) => [[x + t, y + s], [x + t + (w - 20) / 24, y + s]]); tick(24, w - 20, (t, s) => [[x + t, y + h - s], [x + t + (w - 20) / 24, y + h - s]]);
+    tick(16, h - 20, (t, s) => [[x + s, y + t], [x + s, y + t + (h - 20) / 16]]); tick(16, h - 20, (t, s) => [[x + w - s, y + t], [x + w - s, y + t + (h - 20) / 16]]);
     const cx = x + w - 44, cy = y + h - 44;
     p.outline(Pen.smooth(arc(cx, cy, 20, 20, 0, 360, 14), 4), 1, a, 0.1); p.outline(Pen.smooth(arc(cx, cy, 16.5, 16.5, 0, 360, 14), 4), 0.6, a * 0.8, 0.2);
     for (let i = 0; i < 8; i++)
@@ -232,6 +232,32 @@ function frame(p: Pen, a: number): void
     }
 }
 
+/** 紙の外側を消して、机に置いた1枚の紙にする。ちぎった縁は、紙の厚みが白っぽく見える。四すみは、紙テープで留める */
+function tear(ctx: CanvasRenderingContext2D, edge: CanvasRenderingContext2D, rand: Rand): void
+{
+    const { x, y, w, h } = WINDOW, rim: Pt[] = [], n = 46, m = 32, lean = (): number => (rand() - 0.5) * 2.4;
+    const c: Pt[] = [[x + lean(), y + lean()], [x + w + lean(), y + lean()], [x + w + lean(), y + h + lean()], [x + lean(), y + h + lean()]];      // 四すみも、ぴったりした長方形にしない
+    c.forEach((p, i) =>
+    {
+        const q = c[(i + 1) % 4] as Pt, k = i % 2 ? m : n;
+        for (let j = 0; j < k; j++) { const t = j / k, bite = rand() < 0.07 ? 2.6 : 0, o = rand() * 1.8 + bite, dx = i === 1 ? -o : i === 3 ? o : 0, dy = i === 0 ? o : i === 2 ? -o : 0; rim.push([p[0] + (q[0] - p[0]) * t + dx, p[1] + (q[1] - p[1]) * t + dy]); }
+    });
+    const path = new Path2D("M" + rim.map(([a, b]) => a.toFixed(1) + " " + b.toFixed(1)).join("L") + "Z"), out = new Path2D(); out.rect(0, 0, SIZE.stageW, SIZE.stageH); out.addPath(path);
+    for (const g of [ctx, edge]) { g.save(); if (g === edge) g.globalCompositeOperation = "destination-out"; g.fillStyle = SKIN.paper; g.fill(out, "evenodd"); g.restore(); }
+    edge.save(); edge.lineJoin = "round"; edge.strokeStyle = MAP.frame; edge.globalAlpha = 0.75; edge.lineWidth = 1.1; edge.stroke(path); edge.restore();
+    c.forEach(([cx, cy], i) =>
+    {
+        const a = (i % 2 ? 1 : -1) * Math.PI / 4 + (rand() - 0.5) * 0.3, len = 21, half = 6.5, ux = Math.cos(a), uy = Math.sin(a), ix = cx + (i === 0 || i === 3 ? 7 : -7), iy = cy + (i < 2 ? 7 : -7);
+        const zig = (s: number): Pt[] => Array.from({ length: 6 }, (_, k) => { const v = (k / 5 * 2 - 1) * half * s, u = s * (len + (k % 2 ? 1.8 : -0.6)); return [ix + ux * u - uy * v, iy + uy * u + ux * v] as const; });
+        const tape = new Path2D("M" + [...zig(1), ...zig(-1)].map(([p, q]) => p.toFixed(1) + " " + q.toFixed(1)).join("L") + "Z");
+        edge.save(); edge.fillStyle = SKIN.dark; edge.globalAlpha = 0.35; edge.translate(0.8, 1.4); edge.fill(tape); edge.translate(-0.8, -1.4);
+        edge.globalAlpha = 0.62; edge.fillStyle = MAP.frame; edge.fill(tape); edge.clip(tape);
+        const pen = new Pen(edge, SKIN.wood, rand);
+        for (let k = 0; k < 9; k++) { const v = (rand() * 2 - 1) * half; pen.line([[ix - ux * len - uy * v, iy - uy * len + ux * v], [ix + ux * len - uy * v, iy + uy * len + ux * v]], 0.7, 0.28, 0.4); }
+        edge.restore();
+    });
+}
+
 const ART: readonly ((p: Pen, tint: string, a: number) => void)[] = [gate, bones, heart];
 
 /** 紙と下絵（1階分）。縁取りは、闇をかぶせたあとに重ねたいので、別の1枚にして返す */
@@ -241,5 +267,6 @@ export function drawSheet(floorIndex: number): { sheet: HTMLCanvasElement; borde
     paper(ctx, tint, seeded(n, 11));
     (ART[n] as typeof gate)(new Pen(ctx, MAP.line, seeded(n, 12)), tint, MAP.art);
     frame(new Pen(c2, MAP.frame, seeded(n, 13)), 0.8);
+    tear(ctx, c2, seeded(n, 14));
     return { sheet, border };
 }

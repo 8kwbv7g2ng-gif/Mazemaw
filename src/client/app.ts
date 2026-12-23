@@ -8,7 +8,8 @@ import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { mapShape } from "./mapshape";
-import { MapScene, mountMap, pawn, pawnPath, roomRing } from "./mapview";
+import { MapScene, mountMap, pawn, roomRing } from "./mapview";
+import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
 
 interface App
@@ -205,7 +206,7 @@ function actionButtons(run: Run): string
         btns.push('<button class="btn' + (app.memo ? " go" : "") + '" data-act="memomode" style="font-size:14px;padding:2px 2px;min-height:0;height:28px">メモ' + (app.memo ? "をやめる" : "") + "</button>");
         if (app.memo)
         {
-            const cell = (k: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="width:58px;height:28px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center">' + (k === "clear" ? '<span style="font-size:13px">消す</span>' : memoIcon(k, 22)) + "</button>";
+            const cell = (k: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="width:58px;height:28px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center">' + (k === "clear" ? '<span style="font-size:13px">消す</span>' : markSvg(k, 22, 0, true)) + "</button>";
             btns.push('<div style="display:grid;grid-template-columns:58px 58px;gap:4px">' + [...MEMO_MARKS, "clear"].map(cell).join("") + "</div>");
         }
     }
@@ -217,33 +218,13 @@ function actionButtons(run: Run): string
 const MEMO_NAME: Record<string, string> = { safe: "安全", danger: "危険", fight: "戦闘", chest: "宝箱", shop: "商人", rest: "休憩", boss: "ボス", trap: "罠", rally: "集合", avoid: "行かない" };
 const MEMO_COLOR: Record<string, string> = { safe: SKIN.enemy, danger: SKIN.atk, fight: SKIN.mix, chest: SKIN.wood, shop: SKIN.gold, rest: SKIN.fire, boss: SKIN.boss, trap: SKIN.stoneDark, rally: SKIN.def, avoid: SKIN.atkBg };
 
-/** メモの印の絵（24×24の小さな手書き風）。色は SKIN だけ */
-function memoIcon(m: string, size: number): string
-{
-    const i = SKIN.ink, w = 'fill="none" stroke="' + i + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-    const body: Record<string, string> = {
-        safe: '<path d="M6 12 L10.5 16.5 L18 7.5" ' + w + "/>",
-        danger: '<path d="M12 5 L20 19 L4 19Z" ' + w + '/><path d="M12 10 V14.5" ' + w + '/><circle cx="12" cy="17" r="1" fill="' + i + '"/>',
-        fight: '<path d="M5 5 L19 19 M19 5 L5 19" ' + w + '/><path d="M5 5 L8 5 M5 5 L5 8 M19 5 L16 5 M19 5 L19 8" ' + w + "/>",
-        chest: '<rect x="4" y="10" width="16" height="9" rx="1.5" ' + w + '/><path d="M4 10 Q12 3 20 10" ' + w + '/><rect x="10.5" y="12.5" width="3" height="3" fill="' + i + '"/>',
-        shop: '<path d="M8 8 Q12 4 16 8 L17 9 Q20 12 19 17 Q12 20 5 17 Q4 12 7 9Z" ' + w + '/><path d="M9 11 H15" ' + w + '/><path d="M12 12 V16" ' + w + "/>",
-        rest: '<path d="M12 4 C8 9 7 13 12 18 C17 13 16 9 12 4Z" ' + w + '/><path d="M6 20 L18 17 M6 17 L18 20" ' + w + "/>",
-        boss: '<path d="M6 13 Q6 5 12 5 Q18 5 18 13 L16 15 V18 H8 V15Z" ' + w + '/><circle cx="9.5" cy="11.5" r="1.4" fill="' + i + '"/><circle cx="14.5" cy="11.5" r="1.4" fill="' + i + '"/>',
-        trap: '<path d="M3 19 L7 8 L11 19 L15 8 L19 19 Z" ' + w + '/><path d="M3 19 H21" ' + w + "/>",
-        rally: '<path d="M7 20 V4" ' + w + '/><path d="M7 5 L19 8 L7 12Z" ' + w + "/>",
-        avoid: '<circle cx="12" cy="12" r="8" ' + w + '/><path d="M6.5 6.5 L17.5 17.5" ' + w + "/>",
-        mystery: '<path d="M8.5 9 Q8.5 5 12 5 Q15.5 5 15.5 8.5 Q15.5 11 12 12.5 V14.5" ' + w + '/><circle cx="12" cy="18.5" r="1.2" fill="' + i + '"/>'
-    };
-    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="display:block;pointer-events:none">' + (body[m] ?? "") + "</svg>";
-}
-
 /** そのマスに、みんなが書いたメモの印（書いた人の色の枠つき） */
 function memoBadges(fs: Run["floor"], x: number, y: number, ts: number): string
 {
     const cell = fs.memos?.[x + "," + y];
     if (!cell) return "";
-    const w = Math.max(16, Math.floor(ts * 0.36));      // 変更前 0.46。マスを大きくしたので、部屋の印を隠さないように割合を下げた
-    return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:1px;left:' + (1 + k * (w + 1)) + "px;width:" + w + "px;height:" + w + "px;border-radius:4px;border:2px solid " + (SKIN.allies[Number(p)] ?? SKIN.ink) + ";background:" + (MEMO_COLOR[m] ?? SKIN.dark) + ';pointer-events:none;box-sizing:border-box;padding:0">' + memoIcon(m, w - 4) + "</span>").join("");
+    const w = Math.max(18, Math.floor(ts * 0.40));      // 部屋の印を隠さない大きさ（変更前 0.46、マスの上限は 44）
+    return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:-1px;left:' + (k * (w + 1) - 1) + 'px;pointer-events:none">' + scrap(m, w, MEMO_COLOR[m] ?? SKIN.dark, SKIN.allies[Number(p)] ?? SKIN.ink, x * 7 + y * 13 + Number(p)) + "</span>").join("");
 }
 
 /** いま描く地図の形。mapHtml が作り、画面に入れたあとに mountMap が絵にする */
@@ -278,13 +259,13 @@ function mapHtml(): string
         const hasMark = v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery";
         const doneHere = isDoneFor(fs, x, y, ME) && hasMark, bossHere = v === "boss" && !tile?.cleared;
         const iconKey = doneHere ? "safe" : hasMark || v === "shop" ? v : "";
-        const label = v === "fog" ? "？" : iconKey ? '<span style="opacity:' + (doneHere ? 0.45 : 1) + '">' + memoIcon(iconKey, Math.floor(ts * 0.46)) + "</span>" : "";
+        const seed = x * 5 + y * 3, label = v === "fog" ? markSvg("mystery", Math.floor(ts * 0.40), seed, true) : v === "start" ? '<span class="note">入口</span>' : iconKey ? '<span style="opacity:' + (doneHere ? 0.5 : 1) + '">' + markSvg(iconKey, Math.floor(ts * (doneHere ? 0.46 : 0.54)), seed) + "</span>" : "";
         const bg = doneHere ? SKIN.tileDone : TILE_BG[v];
         if (bg) colors[x + "," + y] = bg;
         // 押す場所は升目いっぱいの四角のまま（40 以上）。見える形は、いびつな部屋（地図の絵と roomRing）
         const box = { x: gx + x * ts + 1, y: gy + y * ts + 1, size: ts - 2 };
         const kind = isNear ? "near" : bossHere ? "boss" : here ? "cur" : "";
-        t += '<button class="tile' + (v === "fog" ? " fog" : "") + (isNear ? " near" : "") + (here ? " cur" : "") + (bossHere ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + box.x + "px;top:" + box.y + "px;width:" + box.size + "px;height:" + box.size + "px;font-size:" + Math.floor(ts * 0.36) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" +
+        t += '<button class="tile' + (v === "fog" ? " fog" : "") + (isNear ? " near" : "") + (here ? " cur" : "") + (bossHere ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + box.x + "px;top:" + box.y + "px;width:" + box.size + "px;height:" + box.size + 'px"' + (isNear ? "" : " tabindex=-1") + ">" +
             roomRing(s, box, kind) + '<span class="mark" style="transform:translate(' + (s.cx - box.x - box.size / 2).toFixed(1) + "px," + (s.cy - box.y - box.size / 2).toFixed(1) + 'px)">' + label + "</span>" + memoBadges(fs, x, y, ts) + "</button>";
     }
     const mine = fs.pos[ME] as [number, number], home = spotAt(mine[0], mine[1]);
@@ -300,8 +281,7 @@ function mapHtml(): string
         if (dx || dy)
         {
             const ang = Math.atan2(dy, dx) * 180 / Math.PI, { cx: ax, cy: ay, r } = spotAt(mx, my), n = Math.round(r) + 1;      // 部屋の壁のすぐ外に出す（変更前は中心から 10〜20）
-            arrow = '<svg class="abs" style="left:' + Math.round(ax - 36) + "px;top:" + Math.round(ay - 36) + 'px;pointer-events:none;z-index:4" width="72" height="72" viewBox="-36 -36 72 72"><g transform="rotate(' + Math.round(ang) + ')" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-                [[SKIN.dark, 6.5], [SKIN.atk, 3.5]].map(([c, w]) => '<path d="M' + n + " 0H" + (n + 12) + "M" + (n + 6) + " -6L" + (n + 12) + " 0L" + (n + 6) + ' 6" stroke="' + c + '" stroke-width="' + w + '"/>').join("") + "</g></svg>";
+            arrow = '<svg class="abs" style="left:' + Math.round(ax - 36) + "px;top:" + Math.round(ay - 36) + 'px;pointer-events:none;z-index:4" width="72" height="72" viewBox="-36 -36 72 72"><g transform="rotate(' + Math.round(ang) + ')">' + arrowMark(n) + "</g></svg>";
         }
     }
     // 人の駒。部屋の印を隠さないように、右下に寄せる。同じ部屋に何人もいるときは、左へずらして並べる（自分がいちばん手前）
@@ -315,7 +295,7 @@ function mapHtml(): string
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
     return '<div id="mapart" class="abs"></div>' + topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>' + [["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + memoIcon(k as string, 14) + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnPath(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>' + [["mystery", "未知のマス"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + markSvg(k as string, 15) + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnMark(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
