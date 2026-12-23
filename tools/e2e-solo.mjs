@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
+// 遊ぶ回数と入口の番号。時間がかかるので、GAMES=1 で PORT を変えて3つ同時に走らせてもよい
+const GAMES = Number(process.env.GAMES || 3), PORT = Number(process.env.PORT || 8172);
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
 {
@@ -13,7 +15,7 @@ const web = http.createServer((req, res) =>
     const p = "dist" + (u === "/" ? "/index.html" : u);
     if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
-}).listen(8172, "127.0.0.1");
+}).listen(PORT, "127.0.0.1");
 
 const shots = process.env.SHOTS || "";
 if (shots) mkdirSync(shots, { recursive: true });
@@ -26,7 +28,7 @@ try
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => m.type() === "error" && errors.push(m.text()));
-    await page.goto("http://127.0.0.1:8172/index.html", { waitUntil: "load" });
+    await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" });
     await page.waitForTimeout(500);
     const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
     const F = { force: true };
@@ -35,7 +37,7 @@ try
 
     const seen = new Set(); const endings = [];
     let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
-    for (let game = 0; game < 6 && endings.length < 3; game++)
+    for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
         let steps = 0, last = "";

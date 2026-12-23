@@ -5,8 +5,8 @@ import { Ease, Key, Pose, REST, RigSpec } from "./rig";
 const at = (base: Pose) => (t: number, ease: Ease, p: Partial<Pose>): Key =>
     ({ t, ease, p: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, (v as number) - base[k as keyof Pose]])) });
 
-// キリの構え：腰を深く落とし、右に見える手の小刀を顔の前に立て、左に見える手の小刀を後ろ低くに隠す
-const KIRI_BASE: Pose = { ...REST, hx: -4, hy: 24, pel: 4, lean: 15, twist: -0.3, head: -9, af: 60, afe: -58, kf: 58, ab: -38, abe: -122, kb: 78, ffx: -38, bfx: 24 };
+// キリの構え：軽く腰を落とし、両手の小刀を低く下げて、いつでも飛び込める姿勢
+const KIRI_BASE: Pose = { ...REST, hx: 0, hy: 17, pel: 2, lean: 11, twist: -0.1, head: -7, af: 34, afe: -30, kf: -22, ab: -34, abe: -22, kb: 4, ffx: -32, bfx: 20 };
 const kiri = at(KIRI_BASE);
 
 export const KIRI: RigSpec = {
@@ -16,8 +16,8 @@ export const KIRI: RigSpec = {
         "pelvis": { a: [169, 188], b: [169, 230], joints: [], soft: 10 },
         "torso": { a: [169, 194], b: [170, 92], joints: [24, 60], soft: 36 },
         "head": { a: [170, 90], b: [168, 32], joints: [30], soft: 30 },
-        "arm-front": { a: [135, 113], b: [85, 183], joints: [40], soft: 26 },
-        "arm-back": { a: [196, 117], b: [244, 183], joints: [40], soft: 26 },
+        "arm-front": { a: [135, 113], b: [85, 183], joints: [40], soft: 13 },
+        "arm-back": { a: [196, 117], b: [244, 183], joints: [40], soft: 13 },
         "hand-front": { a: [84, 183], b: [79, 206], joints: [], soft: 5 },
         "hand-back": { a: [243, 184], b: [249, 207], joints: [], soft: 5 },
         "knife-front": { a: [0, 0], b: [40, 0], joints: [], soft: 5 },
@@ -78,7 +78,7 @@ export const KIRI: RigSpec = {
                 kiri(0.44, "out", { hx: 66, hy: 20, pel: 3, lean: 2, twist: 0.7, head: -2, af: -146, afe: -14, kf: -14, ab: -158, abe: -34, kb: 30, bfx: 96, ffx: -6, ffy: -12, ffa: 28 }),
                 kiri(0.53, "in", { hx: 78, hy: 38, pel: 8, lean: 27, twist: -0.5, head: -12, af: 40, afe: -40, kf: 4, ab: -66, abe: -8, kb: 10, bfx: 98, ffx: -2, ffy: -12, ffa: 30 }),
                 kiri(0.66, "snap", { hx: 80, hy: 41, pel: 9, lean: 29, twist: -0.6, head: -13, af: 58, afe: -36, kf: 4, ab: -56, abe: -8, kb: 12, bfx: 98, ffx: 0, ffy: -12, ffa: 30 }),
-                kiri(0.88, "both", { hx: 14, hy: 12, pel: 2, lean: 10, twist: -0.3, head: -6, af: 56, afe: -50, kf: 48, ab: -42, abe: -96, kb: 64, bfx: 40, bfy: -16, bfa: -8, ffx: -30, ffy: -6 }),
+                kiri(0.88, "both", { hx: 14, hy: 12, pel: 2, lean: 10, twist: -0.3, head: -6, af: 46, afe: -28, kf: -16, ab: -44, abe: -40, kb: 2, bfx: 36, bfy: -16, bfa: -8, ffx: -30, ffy: -6 }),
                 { t: 1.12, ease: "both", p: {} },
             ],
         },
