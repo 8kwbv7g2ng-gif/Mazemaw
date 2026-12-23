@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.dont_write_bytecode = True; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from parts import W, H, JR, JL, RINGR, RINGL, HANGR, HANGL, HELDL, GRIPR, GRIPL, LONG, build, over
+from parts import W, H, JR, JL, RINGR, RINGL, HANGR, HANGL, HELDL, GRIPR, GRIPL, LONG, BLINK, build, over
 
 cv2.setNumThreads(1)            # コマごとに別々の処理で作るので、1つの処理の中では分けない
 LEN = 4.0                       # 1回の息の長さ。クナイ回しも同じ長さにして、息の切れ目でつなぐ
@@ -14,6 +14,14 @@ EVERY = 20.0                    # この秒ごとに1回、クナイを回す（
 TURNS = 3                       # 回す回数（つかむまでの、まるまる回る数）
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 FLOOR = 940
+BLINKS = (1.6, 6.4, 6.75, 12.9, 19.4)     # まばたきを始める時（20秒の中の秒。同じ間隔だと機械に見えるので、ばらばらにする。クナイを回している間はしない）
+SHUT = (1, 2, 3, 3, 3, 2, 2, 1, 1)        # まばたき1回の閉じ具合の段階（1/60 秒ごと。すばやく閉じて、少しゆっくり開く）
+def shut(at):
+    """20秒の中の at 秒に、目がどの段階まで閉じているか（0＝開いている）"""
+    for b in BLINKS:
+        k = int((at - b) * 60 + 1e-6)
+        if at >= b - 1e-6 and k < len(SHUT): return SHUT[k]
+    return 0
 clamp = lambda x, a=0.0, b=1.0: min(b, max(a, x))
 smooth = lambda x: (lambda c: c * c * (3 - 2 * c))(clamp(x))
 EASE = {"both": smooth, "in": lambda x: clamp(x) ** 2, "out": lambda x: 1 - (1 - clamp(x)) ** 2.4, "line": clamp}
@@ -62,6 +70,7 @@ def bent(table, keys, J, t, side, spinning):
 
 def pull(im, A, B, side):
     """絵 im（関節 A）を、関節 B に合わせて曲げる。各画素が元の絵のどこから来るかを、骨ごとに求めて混ぜる"""
+    x0, x1, y0, y1 = (130, 560, 190, 560) if side == "R" else (240, 640, 250, 580); XX, YY = globals()["XX"][y0:y1, x0:x1], globals()["YY"][y0:y1, x0:x1]
     def bone(i, long):
         (la, aa), (lb, ab) = polar(A[i], A[i + 1]), polar(B[i], B[i + 1]); dx, dy = XX - B[i][0], YY - B[i][1]; u = dx * math.cos(ab) + dy * math.sin(ab); v = -dx * math.sin(ab) + dy * math.cos(ab)
         if long: u = np.where(u > 0, u * la / lb, u)
@@ -72,7 +81,7 @@ def pull(im, A, B, side):
     x, y = (((a * (1 - e) + b * e) * (1 - w) + c * w) for a, b, c in zip(*q))
     if side == "R":     # 肩は動かさず、下へ行くほど腕について動く
         g = polar(B[0], B[1])[1]; s = np.clip(((XX - B[0][0]) * math.cos(g) + (YY - B[0][1]) * math.sin(g) + 22) / 62, 0, 1); s = s * s * (3 - 2 * s); x, y = XX + (x - XX) * s, YY + (y - YY) * s
-    return np.clip(cv2.remap(im, x.astype(np.float32), y.astype(np.float32), cv2.INTER_CUBIC, borderValue=(0, 0, 0, 0)), 0, 255)
+    out = np.zeros((H, W, 4), np.float32); out[y0:y1, x0:x1] = np.clip(cv2.remap(im, x.astype(np.float32), y.astype(np.float32), cv2.INTER_CUBIC, borderValue=(0, 0, 0, 0)), 0, 255); return out
 
 def onhand(at, A, B):
     """絵の中の点 at が、曲げたあとどこへ行くか（手の骨について動く）"""
@@ -89,14 +98,14 @@ REACH = (-14, 0)                # 左腰では、柄の右側からにぎる（�
 def blade(knife, at, deg, back, near=1.0):
     """クナイを、輪の中心 at・向き deg で描く。back は1コマの間に回った角度（ぶれと、うすい跡にする）。near<1 は、奥へ傾いて柄と刃が短く見えるとき"""
     if near < 0.99: g = np.arange(520, dtype=np.float32); g = np.where(g > 275, 275 + (g - 275) / near, g).astype(np.float32); knife = cv2.remap(knife, np.tile(g, (520, 1)), np.tile(np.arange(520, dtype=np.float32)[:, None], (1, 520)), cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
-    n = 1 if abs(back) < 2 else min(24, 2 + int(abs(back) * 0.9)); out = np.zeros((H, W, 4), np.float32)
+    n = 1 if abs(back) < 2 else min(24, 2 + int(abs(back) * 0.9)); R = 226; bx, by = int(at[0]) - R, int(at[1]) - R; out = np.zeros((2 * R, 2 * R, 4), np.float32)     # 輪のまわりだけを描く
     for i in range(n):
-        a = math.radians(deg + (back * 0.35 * i / max(1, n - 1))); c, s = math.cos(a), math.sin(a); m = np.float32([[c, -s, at[0] - 260 * c + 260 * s], [s, c, at[1] - 260 * s - 260 * c]]); out += cv2.warpAffine(knife, m, (W, H), flags=cv2.INTER_CUBIC if n == 1 else cv2.INTER_LINEAR) / n
+        a = math.radians(deg + (back * 0.35 * i / max(1, n - 1))); c, s = math.cos(a), math.sin(a); m = np.float32([[c, -s, at[0] - bx - 260 * c + 260 * s], [s, c, at[1] - by - 260 * s - 260 * c]]); out += cv2.warpAffine(knife, m, (2 * R, 2 * R), flags=cv2.INTER_CUBIC if n == 1 else cv2.INTER_LINEAR) / n
     out = np.clip(out, 0, 255)
     if abs(back) > 3:     # 刃の通った跡。先ほど濃く、うしろへ薄く消える
-        x, y = XX - at[0], YY - at[1]; r = np.hypot(x, y); span = min(125.0, abs(back) * 9); lag = np.mod((np.degrees(np.arctan2(y, x)) - deg) * math.copysign(1, back), 360)
+        g = np.arange(2 * R, dtype=np.float32); x, y = g[None] + bx - at[0], g[:, None] + by - at[1]; r = np.hypot(x, y); span = min(125.0, abs(back) * 9); lag = np.mod((np.degrees(np.arctan2(y, x)) - deg) * math.copysign(1, back), 360)
         q = np.clip(1 - lag / span, 0, 1) ** 1.6 * np.clip((r - 140) / 75, 0, 1) ** 1.7 * np.clip((LONG - 2 - r) / 2, 0, 1) * min(1, abs(back) / 13) * 0.5; out = over(out, np.dstack([q * 214, q * 224, q * 255, q * 255]))
-    return out
+    full = np.zeros((H, W, 4), np.float32); u0, v0 = max(0, bx), max(0, by); u1, v1 = min(W, bx + 2 * R), min(H, by + 2 * R); full[v0:v1, u0:u1] = out[v0 - by:v1 - by, u0 - bx:u1 - bx]; return full
 
 def breath(t, late=0.0, spin=True):
     """息の深さ（0＝吐ききった、1＝吸いきった）。吸うより吐く方が長い。late 秒だけ遅れて動く所に使う。クナイを回す間は浅くする"""
@@ -119,8 +128,8 @@ def cloth(t):
 
 P = None
 STILL = [(0, "D", "both"), (LEN, "D", "both")]
-def frame(t, dt=1 / 60, spinning=True):
-    """t 秒の1コマ（900×1000、透明度を掛けた色）。spinning が偽なら、息だけ"""
+def frame(t, dt=1 / 60, spinning=True, eye=0):
+    """t 秒の1コマ（900×1000、透明度を掛けた色）。spinning が偽なら、息だけ。eye はまばたきの段階"""
     global P
     if P is None: P = build()
     t = t % LEN; prev = (t - dt) % LEN; out = np.zeros((H, W, 4), np.float32)
@@ -130,7 +139,7 @@ def frame(t, dt=1 / 60, spinning=True):
     o = 1 - smooth((t - 0.34) / 0.13) if t < 1 else smooth((t - 2.47) / 0.1); at = ring(ARTL, JL, RINGL, t, jl)
     kl = blade(P["knife"], (at[0] + REACH[0] * o, at[1] + REACH[1] * o), al, turn("L", al), 1 - 0.5 * o) if heldL else P["hipL"]
     tip = lambda s, n, J, j: pull(P[s, n, "tip"], J[n], j, s) if (s, n, "tip") in P else None; tl, tr = tip("L", na, JL, jl), tip("R", nr, JR, jr); arm = pull(P["L", na], JL[na], jl, "L")
-    out = over(arm, kl) if tl is None else over(tl, over(kl, arm)); dx, dy = cloth(t); out = over(cv2.remap(P["body"], XX - dx.astype(np.float32), YY - dy.astype(np.float32), cv2.INTER_CUBIC).clip(0, 255), out)
+    out = over(arm, kl) if tl is None else over(tl, over(kl, arm)); dx, dy = cloth(t); out = over(cv2.remap(P["body", eye] if eye else P["body"], XX - dx.astype(np.float32), YY - dy.astype(np.float32), cv2.INTER_CUBIC).clip(0, 255), out)
     kr = blade(P["knife"], ring(ARTR, JR, RINGR, t, jr), ar, turn("R", ar)) if heldR else P["hipR"]
     out = over(pull(P["R", nr], JR[nr], jr, "R"), over(kr, out if tr is None else over(tr, out))); dx, dy = sway(t, spinning)
     return np.clip(cv2.remap(out, (XX - dx).astype(np.float32), (YY - dy).astype(np.float32), cv2.INTER_CUBIC, borderValue=(0, 0, 0, 0)), 0, 255)
@@ -144,12 +153,12 @@ def shot(a): return scene(frame(*a))
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".tmp/kiri-idle"); fps = int(sys.argv[2]) if len(sys.argv) > 2 else 60; out.mkdir(parents=True, exist_ok=True)
     n = round(LEN * fps); rest = round(EVERY / LEN) - 1; assert abs((rest + 1) * LEN - EVERY) < 1e-6, "間隔は、息の長さで割り切れる秒にする"
-    with ProcessPoolExecutor() as ex: A = [f[20:980, 90:850] for f in ex.map(shot, [(k / fps, 1 / fps, s) for s in (False, True) for k in range(n)], chunksize=8)]
-    calm, turn = A[:n], A[n:]; font = ImageFont.truetype("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 24)
-    h, w = A[0].shape[:2]; ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "kiri-idle.mp4")], stdin=subprocess.PIPE)
-    parts = [calm, calm, turn] + [calm] * rest + [turn]; starts = [i * n for i, p in enumerate(parts) if p is turn]                    # 見るための動画：息2回 → クナイ回し → 息4回 → クナイ回し
-    for k, f in enumerate(f for p in parts for f in p):
-        wait = min((s - k for s in starts if s > k), default=0); c = f.copy()
-        if wait and not any(s <= k < s + n for s in starts): im = Image.fromarray(c[:44]); ImageDraw.Draw(im).text((14, 10), f"クナイ回しまで あと{math.ceil(wait / fps)}秒", fill=(176, 172, 196), font=font); c[:44] = np.asarray(im)
+    cycle = [(k % n, k >= rest * n, shut(k / fps)) for k in range((rest + 1) * n)]; need = sorted(set(cycle))                          # 20秒ぶんの（コマ、クナイ回しか、まばたきの段階）。同じ絵は1回だけ作る
+    with ProcessPoolExecutor() as ex: A = dict(zip(need, (f[20:980, 90:850] for f in ex.map(shot, [(k / fps, 1 / fps, s, e) for k, s, e in need], chunksize=8))))
+    font = ImageFont.truetype("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 24)
+    h, w = A[need[0]].shape[:2]; ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "kiri-idle.mp4")], stdin=subprocess.PIPE)
+    for k, q in enumerate(cycle[(rest - 2) * n:] + cycle):                                                                            # 見るための動画：息2回 → クナイ回し → 息4回 → クナイ回し
+        c = A[q].copy(); wait = next((i for i, v in enumerate((cycle[(rest - 2) * n:] + cycle)[k:]) if v[1]), 0)
+        if wait: im = Image.fromarray(c[:44]); ImageDraw.Draw(im).text((14, 10), f"クナイ回しまで あと{math.ceil(wait / fps)}秒", fill=(176, 172, 196), font=font); c[:44] = np.asarray(im)
         ff.stdin.write(c.tobytes())
-    ff.stdin.close(); assert ff.wait() == 0; print(n, "＋", n, "コマ", out / "kiri-idle.mp4")
+    ff.stdin.close(); assert ff.wait() == 0; print(len(need), "コマ", out / "kiri-idle.mp4")
