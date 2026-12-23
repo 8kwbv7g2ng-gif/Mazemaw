@@ -40,6 +40,8 @@ h3 span{color:var(--gold);font-size:1.4em;margin-right:.35em;vertical-align:-.05
 dl{margin:0 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 dt{color:var(--sub)}dd{margin:0}
 .stage.tall{aspect-ratio:1/1}
+#kira .view{display:block}
+.stage #kira-game{inset:auto auto 8px 8px;width:111px;height:162px}
 .card .tallbox{aspect-ratio:3/4}
 .modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .text .see{margin:0 0 4px;color:var(--sub)}
@@ -63,16 +65,19 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <body>
 <header>
 <h1>ユノの動き 見本</h1>
-<p>待機を作り直します。息はごく浅くして、すそ・そで・髪・宝石がはっきりゆれる動きです。まず人形の見本を見て、よければ Muse に頼んでください。</p>
+<p>待機を、Muse の新しい絵で作り直しました。息はごく浅く、すそ・髪・そで・宝石が風でゆれます。</p>
 </header>
-<nav><div class="in"><div class="links"><a href="#idle">待機</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
+<nav><div class="in"><div class="links"><a href="#kira">できた待機</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
+<section id="kira"><h2>できた待機</h2><p class="lead">Muse の絵11枚を順に見せ、間の形を計算で補っています。左下の小さい絵が、ゲームでの大きさです。</p>
+<div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、上にある文を Muse に貼る。今は、番号は 1A のまま</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる</li><li>Muse が絵を開けないときは、依頼ページからその回の依頼書を開き、並んでいる絵を全部添付して、依頼文を貼る</li></ol></section>
+<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、上にある文を Muse に貼る。待機の 1A は届いたので、次の番号は、待機の動きが決まってから</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる</li><li>Muse が絵を開けないときは、依頼ページからその回の依頼書を開き、並んでいる絵を全部添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script src="strips/shots.js"></script>
+<script src="idle-art.js"></script>
 <script src="sheets.js"></script>
 <script>
 // 案の説明 [どんな動きか, 良い所, 注意]。並びは src/poses.js の GROUPS と同じ
@@ -185,6 +190,23 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+</script>
+<script type="module">
+// できた待機。WebGL が使えない端末では、その場に理由を書く
+import { Idle } from "./src/idle.js";
+const $ = id => document.getElementById(id), big = $("kira-big"), game = $("kira-game");
+let art = null, dirty = true, seen = true, time = 1.2, last = performance.now();
+function put(cv, glow) { const k = Math.min(3, devicePixelRatio), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } art.paint(cv.getContext("2d"), time, glow); }
+new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe($("kira")); addEventListener("resize", () => { dirty = true; });
+function loop(t) {      // 画面が変わるたびに描く（ふつうの画面で1秒に60回）
+  requestAnimationFrame(loop);
+  if (!seen) { last = t; return; }
+  if (!calm) time += Math.min(.1, (t - last) / 1000) * speed; last = t;
+  if (calm && !dirty) return; dirty = false;
+  put(big, 1.1); put(game, 1.7);
+}
+try { art = await Idle.make(IDLE_ART); requestAnimationFrame(loop); }
+catch { game.remove(); big.replaceWith(el("p", "lead", "この端末では、待機の動きを表示できません。別のブラウザで開いてください。")); }
 </script>
 </body>
 </html>
