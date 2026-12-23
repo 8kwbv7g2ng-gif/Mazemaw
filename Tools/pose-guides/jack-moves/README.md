@@ -4,31 +4,23 @@
 
 ## Muse に渡す見本
 
-なめらかに動くように、コマ数を増やした（2026-12-23 ユーザーの指示）。1枚に8体（横4×縦2）で、並びは左上から右へ、次に下の段。1体の大きさは、4体のときと同じ。
+なめらかに動くように、十分なコマ数で描く（2026-12-23 ユーザーの指示）。1枚に8体（横4×縦2）で、並びは左上から右へ、次に下の段。
 
 | 動き | コマ | 見本 |
 |---|---|---|
-| 攻撃 | 16 | `../jack-attack/guide_A.png`（1〜8）・`guide_B.png`（9〜16） |
-| 待機 | 8 | `guide_idle.png`（1番が「構え」。ほかの動きも、ここから始まって、ここへ戻る） |
-| 被ダメージ | 16 | `guide_damage_A.png`・`guide_damage_B.png` |
-| ガード | 8 | `guide_guard.png`（閉じるときは、4→3→2→1 と逆に使う） |
-| 死亡 | 16 | `guide_down_A.png`・`guide_down_B.png`（16番の姿で止まる） |
+| 待機 | 24 | `guide_idle_A`〜`C.png`（1番が「構え」。ほかの動きも、ここから始まって、ここへ戻る） |
+| 攻撃 | 24 | `../jack-attack/guide_A`〜`C.png` |
+| 被ダメージ | 24 | `guide_damage_A`〜`C.png` |
+| ガード | 16 | `guide_guard_A`・`B.png` |
+| 死亡 | 24 | `guide_down_A`〜`C.png`（24番の姿で止まる） |
 
-- `frames.json`：コマごとの時刻。`poses.png`：64コマの一覧（人が見る用）
+- コマ数の決め方：コマとコマの間に体が動く距離を、8・16・24・32コマで比べた。24より増やしても、一番大きなすき間はほとんど縮まない（1コマを 1/30 秒より短くしないため）。ガードは、16と24で一番大きなすき間が同じ
+- `frames.json`：コマごとの時刻。`poses.png`：112コマの一覧（人が見る用）
+- 描く順番は、待機から（2026-12-23 ユーザーが決めた）。待機の1枚目を、ほかの絵を頼むときの3枚目の添付にして、顔・大きさ・線をそろえる
 - 依頼文と、キャラの見本（`0_jack.png`）は `../jack-attack/`。背景は青
-- 動きの速い所ほど細かく分けた（一番細かい所で 1/30 秒）。待機の息とガードの止まる所は、似た絵を並べると線のちがいでちらつくので、コマを増やさず、ゲームの側で絵を少し動かしてつなぐ
+- 待機の息や、ガードの止まる所は、となりのコマとほとんど同じ姿勢。描いた線のちがいでちらついたら、そのコマは使わず、ゲームの側で絵を少し動かしてつなぐ
 - 宙を飛んでいる帽子とコイン、床に落ちたコインは、見本に描いていない。ゲームの側で別に描く（帽子は、できた絵から切り抜く）
 - 被ダメージと死亡の見本だけ、人が 0.833 倍の大きさ（カメラを引いた）。切り抜いたあと 1.2 倍にそろえる
-
-## 作る順番
-
-待機から描く（2026-12-23 ユーザーが決めた）。1番の「構え」が、ほかの動きの始まりと終わりの基準になる。待機は、共通の依頼文の「POSE:」の前に、次の文を足して頼む。
-
-```
-FRAMES of this guide (idle: he flips a coin and catches it):
-1 relaxed stance, coin in his left hand. 2 body sinks slightly, coin in hand. 3 body starts to rise, coin in hand. 4 left hand at its highest, thumb flicking the coin, coin still on the hand. 5 left hand open and empty, he begins to look up. 6 left hand open and empty, head tilted back the most, eyes looking up. 7 left hand open and empty, palm ready to catch, head coming back down. 8 the coin is back in his left hand, hand slightly lower.
-In all 8 frames: hat on his head, right hand resting on his hip, both feet planted exactly as in the guide and not moving at all.
-```
 
 ## 選ぶ前の5案
 

@@ -134,8 +134,11 @@ window.info=MOTIONS.map(m=>({cat:m.cat,pick:m.pick,name:m.name,len:m.len,hits:m.
 // コマの時間を選ぶ：名前のある姿勢は必ず入れ、残りは、コマとコマの差の2乗の合計が一番小さくなるように置く（動きの大きい所ほど細かくなる）。1コマは 1/30 秒より短くしない
 const J=(m,mi,t)=>{const k=skel(at(m,t)),c=sim[mi][Math.min(sim[mi].length-1,Math.round(t/DT))],f=m.fan;let w=0;if(f)for(let i=0;i<f.length-1;i++)if(t>=f[i][0]&&t<=f[i+1][0])w=f[i][1]+(f[i+1][1]-f[i][1])*(t-f[i][0])/(f[i+1][0]-f[i][0]);
   return[k.head,k.chest,k.hip,k.R.el,k.L.el,k.R.tip,k.L.tip,k.RL.kn,k.LL.kn,k.RL.ak,k.LL.ak,V(c.x*.6,c.fl*.6,c.z*.6),V(w*.35,0,0)];};
-window.pick=(mi,n,end,first)=>{const m=MOTIONS[mi],G=120,Z=Math.round(end*G),S=[0];let a=J(m,mi,0);
-  for(let i=1;i<=Z;i++){const b=J(m,mi,i/G),d=a.map((p,j)=>p.distanceTo(b[j]));S.push(S[i-1]+d.reduce((x,y)=>x+y,0)/d.length+.5*Math.max(...d)+.5/G);a=b;}
+window.pick=(mi,n,end,first,calm=.5)=>{ // calm：止まっている所にもコマを置く強さ
+  const m=MOTIONS[mi],G=120,Z=Math.round(end*G),S=[0];let a=J(m,mi,0);
+  for(let i=1;i<=Z;i++){const b=J(m,mi,i/G),d=a.map((p,j)=>p.distanceTo(b[j]));S.push(S[i-1]+d.reduce((x,y)=>x+y,0)/d.length+.5*Math.max(...d)+calm/G);a=b;}
   const key=new Map(m.keys.filter(k=>k.name&&k.at>0&&k.at<end-.001).map(k=>[Math.round(k.at*G),k.at])),steps=n+(first?-1:0)+(m.stay?0:1),D=[...Array(steps+1)].map(()=>Array(Z+1).fill(1e9)),P=D.map(()=>[]);D[0][0]=0;
   for(let c=1;c<=steps;c++)for(let j=1;j<=Z;j++)for(let i=j-1;i>=0;i--){if((j-i>=4||(key.has(i)&&key.has(j)))&&D[c-1][i]<1e9){const v=D[c-1][i]+(S[j]-S[i])**2;if(v<D[c][j]){D[c][j]=v;P[c][j]=i;}}if(key.has(i))break;}
   const o=[];for(let c=steps,j=Z;c>0;c--){o.unshift(j);j=P[c][j];}if(!m.stay)o.pop();if(first)o.unshift(0);return o.map(j=>key.get(j)??+(j/G).toFixed(3));};
+// となりのコマとの間に、一番動く関節が何 m 動くか（コマ数が足りているかの目安）
+window.gap=(mi,ts,loop)=>{const m=MOTIONS[mi],q=loop?[...ts,m.len]:[0,...ts];return q.slice(1).map((t,i)=>+Math.max(...J(m,mi,t).slice(0,11).map((p,j)=>p.distanceTo(J(m,mi,q[i])[j]))).toFixed(3));};
