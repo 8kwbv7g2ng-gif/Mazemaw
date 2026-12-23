@@ -42,6 +42,13 @@ def key(im):
     return rgb, al
 
 
+def warm_edge(rgb, al):
+    """金色のふちの光に背景の緑が混じると、黄緑の線が残る。ふちの 4 画素だけ、緑を金色の割合（赤の 0.74 倍）まで下げる"""
+    near = np.asarray(Image.fromarray(((al < 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return np.stack([r, np.where(near, np.minimum(g, np.maximum(r * 0.74, b)), g), b], -1)
+
+
 def biggest(m):
     """一番大きいかたまりだけを残す（小さなごみを消す）。1画素のすき間はつながっているとみなす"""
     im = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
@@ -187,7 +194,7 @@ def sheets(s, use_guide=False):
             if abs(im.width / im.height - SHEET[0] / SHEET[1]) > 0.02:
                 print(f"注意：{path.name} の縦横の比が見本とちがう（{im.width}×{im.height}）")
             rgb, al = key(im.resize(SHEET, Image.Resampling.LANCZOS) if im.size != SHEET else im)
-            art = people(al, cols)
+            rgb, art = warm_edge(rgb, al), people(al, cols)
         for q in range(cols * 2):
             n, (al, extra), (ga, gextra) = first + q, art[q], guide[q]
             if not (al > 0.5).any():

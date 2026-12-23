@@ -1,0 +1,12 @@
+Open this image from my GitHub repo. If you can't open it, use the last picture you made.
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio/sheet1_idle.jpg
+
+Keep everything the same: 8 figures, positions, size, faces, clothes, maps, green background. Change only the left arm (the arm that touches the glasses) in these figures:
+2: hand just off the glasses, beside the cheek
+3: elbow bent, hand in front of the collar
+4: elbow bent, hand in front of the chest
+6: index finger pointing at the top of the hanging map sheet
+7: index finger pointing at the middle of the hanging map sheet
+The left hand must be visible in front of the body in all 8 figures, never hanging down.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet1_idle.png. If you can't, show it here.

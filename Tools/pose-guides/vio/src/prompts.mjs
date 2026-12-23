@@ -15,6 +15,7 @@ for (const [name, { cells }] of Object.entries(SHEETS))
 2. Pose guide: ${raw}/${name}.png
 
 Redraw image 2 as one 16:9 picture: replace all ${cells.length} mannequins with the character from image 1. Keep every pose, position, size, map and hat exactly as in image 2 (orange = right arm and leg, blue = left).
+Follow the pose of image 2, not of image 1: both hands must be visible and in the same place as the mannequin's hands.
 They are frames of one animation, so face, clothes and size must be identical in all ${cells.length}.
 Background: flat green #00FF00. No shadows, no text, nothing cropped.
 
