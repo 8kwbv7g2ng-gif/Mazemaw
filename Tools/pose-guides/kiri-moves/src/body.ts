@@ -10,7 +10,7 @@ export interface Pose
     /** 腰・胸・頭の傾き（度）：[敵の方へ, 見る人の方へ]。マイナスは反対。90で寝た形 */ pt: [number, number]; ct: [number, number]; ht: [number, number];
     /** 手の位置：胸の中心からのずれ。Rw・Lw が 1 のときは、床の上の決まった場所 */ R: V3; L: V3; Rw: number; Lw: number;
     /** ひじを向ける方 */ Rp: V3; Lp: V3;
-    /** 刃の向き。持っているのは Rh・Lh が 1 の間（ほかの間は腰に差している） */ Rk: V3; Lk: V3; Rh: number; Lh: number;
+    /** 刃の向き。持っているのは Rh・Lh が 1 の間（ほかの間は腰に差している） */ Rk: V3; Lk: V3; Rh: number; Lh: number; /** 1＝右の刀を、柄の先の輪に指を通して持つ（回すとき） */ Rr: number;
     /** 足首：[x, 床からの高さ, z, つま先の向き, つま先を下げる角度] */ rf: number[]; lf: number[];
     /** ひざを向ける方 */ rn: V3; ln: V3;
 }
@@ -53,7 +53,7 @@ function bend(m: Limb): T.Vector3
     return p;
 }
 
-const NUM: (keyof Pose)[] = ["h", "py", "cy", "hy", "pt", "ct", "ht", "R", "L", "Rp", "Lp", "Rk", "Lk", "rf", "lf", "rn", "ln"];
+const NUM: (keyof Pose)[] = ["h", "py", "cy", "hy", "pt", "ct", "ht", "R", "L", "Rp", "Lp", "Rk", "Lk", "Rr", "rf", "lf", "rn", "ln"];
 const chestOf = (p: Pose): T.Vector3 => v3(p.h).add(V(0, 0.14, 0).applyQuaternion(turn(p.py, p.pt))).add(V(0, 0.23, 0).applyQuaternion(turn(p.cy, p.ct)));
 
 export interface Clip { keys: (Pose & Key)[]; len: number; loop: boolean; /** ひじ・ひざの向き（BAKE コマ/秒）。急に裏返らないように、動き全体でつないで、なめらかにしたもの */ bends?: Record<typeof LIMBS[number], T.Vector3[]> }
@@ -173,7 +173,7 @@ export class Doll
             this.ball(s + "sh", sh, 0.062, M.joint); this.limb(s + "ua", sh.clone().lerp(a.mid, 0.12), a.mid.clone().lerp(sh, 0.1), 0.05, 0.041, m); this.ball(s + "el", a.mid, 0.043, M.joint);
             this.limb(s + "fa", a.mid.clone().lerp(wr, 0.1), wr, 0.04, 0.029, m); this.ball(s + "wr", wr, 0.031, M.joint); this.ball(s + "ha", a.end, 0.046, m);
             const stow = hip.clone().add(V(S * 0.17, 0.055, 0.045).applyQuaternion(qp)); J[s + "stow"] = stow;
-            if (p[`${s}h`] > 0.5) { this.kunai(s + "ku", a.end, v3(p[`${s}k`])); J[s + "tip"] = a.end.clone().add(v3(p[`${s}k`]).normalize().multiplyScalar(0.34)); } else this.kunai(s + "ku", stow, V(S * 0.22, -1, -0.12).applyQuaternion(qp));
+            if (p[`${s}h`] > 0.5) { { const k = v3(p[`${s}k`]).normalize(); this.kunai(s + "ku", a.end.clone().addScaledVector(k, s === "R" ? p.Rr * 0.115 : 0), k); } } else this.kunai(s + "ku", stow, V(S * 0.22, -1, -0.12).applyQuaternion(qp));
             J[s + "hand"] = a.end; J[s + "elbow"] = a.mid; over[s] = a.over;
             const f = s === "R" ? p.rf : p.lf, hj = limbs[`${s}f`].a, k = place(`${s}f`), pitch = (f[4] ?? 0) * D, yaw = (f[3] as number) * D;
             this.ball(s + "hj", hj, 0.075, M.joint); this.limb(s + "th", hj.clone().lerp(k.mid, 0.1), k.mid.clone().lerp(hj, 0.08), 0.078, 0.055, m); this.ball(s + "kn", k.mid, 0.057, M.joint);

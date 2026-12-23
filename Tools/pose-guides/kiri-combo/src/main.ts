@@ -59,6 +59,7 @@ function figure(p: Pose, scene: number): T.Group
         ball(g, sh, 0.062, M.joint); limb(g, sh.clone().lerp(el, 0.12), el.clone().lerp(sh, 0.1), 0.05, 0.041, m); ball(g, el, 0.043, M.joint); limb(g, el.clone().lerp(wr, 0.1), wr, 0.04, 0.029, m); ball(g, wr, 0.031, M.joint); ball(g, hand, 0.046, m);
         const held = p.held > 0.5;
         if (held) kunai(g, hand, dir(f + wrist, 0.05)); else if (s > 0 || scene > 0) kunai(g, hand, dir(s > 0 ? 112 : 84, 0));      // しまっている間は、腰のくないの握りに手を添える
+        else kunai(g, hip.clone().addScaledVector(right(BODY), -0.17).add(V(0, 0.055, 0)).addScaledVector(face(BODY), 0.045), right(BODY).multiplyScalar(-0.22).add(V(0, -1, 0)).addScaledVector(face(BODY), -0.12).normalize());      // 手を離している間も、腰に差しておく
     }
     for (const [s, x, y, a, turn, m] of [[1, p.ffx - 31, p.ffy, p.ffa, 22, M.R], [-1, p.bfx + 19, p.bfy, p.bfa, 52, M.L]] as const)
     {
@@ -75,8 +76,11 @@ const cam = new T.PerspectiveCamera(16, 1, 0.1, 50), R = new T.WebGLRenderer({ a
 const poses = SCENES.map(([t]) => { const q = COMBO.motions.attack?.keys.find(k => k.t === t)?.p ?? {}, b = COMBO.base; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v + (q[k as keyof Pose] ?? 0)])) as unknown as Pose; });
 // 立体にすると手前の腕が顔にかかる2つの姿勢だけ、ひじを下げて、顔の右側へ手を出す
 for (const [i, af, afe] of [[3, 12, -10], [4, 34, -44]] as const) { const p = poses[i] as Pose; p.af += af; p.afe += afe; }
+// 1つ目（構え）は、待機の1人目と同じなので描かない。代わりに、斬り下ろしから振りかぶるまでの間が大きいので、途中の姿勢（12番の次）を足す
+const half = (a: Pose, b: Pose, f: number): Pose => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + (b[k as keyof Pose] - v) * f])) as unknown as Pose;
+poses.push({ ...half(poses[6] as Pose, poses[7] as Pose, 0.52), af: -42, afe: -38, ab: -132, abe: -12, held: 1 });      // 両腕が重ならないように、左手（青）を先に上げる
 Object.assign(window, {
-    names: SCENES.map(s => s[1]),
+    names: [...SCENES.map(s => s[1]), "振り上げる途中"],
     /** i 番目の姿勢を描く。体が枠の真ん中に来るように、カメラを横へ動かす */
     shot(i: number, w: number, h: number): string
     {

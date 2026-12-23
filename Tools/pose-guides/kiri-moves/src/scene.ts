@@ -15,6 +15,12 @@ export function shoot(m: Move, t: number, w: number, h: number, cx: number, shad
     ["hip", "head", "Rankle", "Lankle"].forEach((k, i) => { const o = shade[i] as T.Mesh, p = J[k] as T.Vector3, s = (i < 2 ? 0.75 : 0.42) * (1 + p.y * 0.25); o.visible = shadow; o.position.set(p.x, 0.002 + i * 0.001, p.z); o.scale.set(s, s, 1); (o.material as T.MeshBasicMaterial).opacity = Math.max(0, (i < 2 ? 0.95 : 0.8) - p.y * (i < 2 ? 0.6 : 1.4)); });
     R.render(S, cam); return R.domElement;
 }
+/** 画像AIに渡す見本：影なし。3連撃の見本（../kiri-combo）と同じカメラなので、キャラの大きさがそろう。体が枠の真ん中に来るように、カメラを横へ動かす */
+export function plain(m: Move, t: number, w: number, h: number): HTMLCanvasElement
+{
+    const { J } = doll.set(sample(m.clip, t)), X = Object.values(J).map(q => q.x), x = (Math.min(...X) + Math.max(...X)) / 2; R.setSize(w, h, false); for (const o of shade) o.visible = false;
+    cam.fov = 16; cam.aspect = w / h; cam.position.set(x, 1.3, 9.6); cam.lookAt(x, 1.12, 0); cam.updateProjectionMatrix(); R.setClearColor("#ececec", 1); R.render(S, cam); cam.fov = 14; return R.domElement;
+}
 /** 場所 p が、絵の中のどこか（0〜1） */
 export const where = (p: V3): [number, number] => { const v = new T.Vector3(...p).project(cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; };
 /** 当たった瞬間の印 */

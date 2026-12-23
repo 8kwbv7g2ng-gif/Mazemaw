@@ -14,11 +14,11 @@ const make = (ids, cols, w, h, label) => p.evaluate(async ([ids, cols, w, h, lab
     for (const [n, i] of ids.entries())
     {
         const im = new Image(); im.src = shot(i, w, h); await im.decode(); const x = n % cols * w, y = Math.floor(n / cols) * h; g.drawImage(im, x, y);
-        if (label) { g.fillStyle = "#c25b52"; g.beginPath(); g.arc(x + 38, y + 38, 24, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText(i + 1, x + 38, y + 47); g.textAlign = "left"; g.fillStyle = "#222"; g.font = "26px 'Noto Sans CJK JP',sans-serif"; g.fillText(names[i], x + 74, y + 47); }
+        if (label) { g.fillStyle = "#c25b52"; g.beginPath(); g.arc(x + 38, y + 38, 24, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.fillText(n + 1, x + 38, y + 47); g.textAlign = "left"; g.fillStyle = "#222"; g.font = "26px 'Noto Sans CJK JP',sans-serif"; g.fillText(names[i], x + 74, y + 47); }
     }
     return c.toDataURL("image/png").split(",")[1];
 }, [ids, cols, w, h, label]);
 const out = join(here, ".."), save = (n, s) => writeFileSync(join(out, n), Buffer.from(s, "base64"));
-for (const [k, n] of [..."ABC"].entries()) save(`guide_${n}.png`, await make([0, 1, 2, 3].map(i => i + k * 4), 2, 1000, 560, false));
-save("overview.png", await make([...Array(12).keys()], 4, 500, 500, true));
+for (const [n, ids] of Object.entries({ A: [1, 2, 3, 4], B: [5, 6, 12, 7], C: [8, 9, 10, 11] })) save(`guide_${n}.png`, await make(ids, 2, 1000, 560, false));
+save("overview.png", await make([1, 2, 3, 4, 5, 6, 12, 7, 8, 9, 10, 11], 4, 500, 500, true));
 await b.close();

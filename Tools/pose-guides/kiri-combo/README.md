@@ -10,31 +10,21 @@
 
 | 番号 | 名前 | 秒 |
 |---|---|---|
-| 1 | 構え | 0 |
-| 2 | 奥の手もくないへ | 0.13 |
-| 3 | ため | 0.21 |
-| 4 | 1撃目：斬り上げ（当たり） | 0.29 |
-| 5 | 斬り上げの振り抜き | 0.36 |
-| 6 | 2撃目：斬り下ろし（当たり） | 0.44 |
-| 7 | 斬り下ろしの振り抜き | 0.51 |
+| 1 | 奥の手もくないへ | 0.13 |
+| 2 | ため | 0.21 |
+| 3 | 1撃目：斬り上げ（当たり） | 0.29 |
+| 4 | 斬り上げの振り抜き | 0.36 |
+| 5 | 2撃目：斬り下ろし（当たり） | 0.44 |
+| 6 | 斬り下ろしの振り抜き | 0.51 |
+| 7 | 振り上げる途中 | 0.58 |
 | 8 | 大きく振りかぶる | 0.65 |
 | 9 | 3撃目：両手で斬り下ろす（当たり） | 0.73 |
 | 10 | 振り抜き | 0.77 |
 | 11 | 止め | 0.90 |
 | 12 | 下がって納める | 1.04 |
 
-## 依頼文（A・B・C で同じ文。添付は、キリの絵と、`guide_A.png`・`guide_B.png`・`guide_C.png` のどれか1枚）
+最初の「構え」（0秒）は、待機の1人目と同じ姿勢なので、ここでは描かない。代わりに、間が大きく空いていた「振り上げる途中」を足した。
 
-```
-Use the two attached images.
-Image 1: the character (young ninja with messy brown hair, blue eyes, black face mask). Image 2: a pose guide with 4 wooden mannequins.
+## 依頼文
 
-Redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures, same positions, same size, same camera.
-
-VIEW ANGLE (most important): three-quarter FRONT view, the same as image 1. NOT a side view, NOT a profile. In all 4 figures the chest and belly are turned toward the viewer: the gold belt buckle is near the center of the belt, the whole brown chest strap is visible, both shoulders are visible, and BOTH eyes are visible. Only the arms and legs reach to the right.
-POSE: copy each mannequin's pose exactly: body lean, twist, every elbow, knee, hand, foot and blade angle. Orange limbs = the character's right arm and leg (left side of the picture). Blue limbs = the character's left arm and leg (right side of the picture). These colors are only labels: do not copy them.
-WEAPONS: black kunai with a ring at the end of the handle, one in each hand, pointing exactly where the mannequin's blade points. If a mannequin's hand is empty, the character's hand is empty too. Same two kunai in all 4 figures.
-CHARACTER: identical in all 4 figures and identical to image 1: same face, hair, black mask, scarf, dark clothes, brown strap, belt with gold buckle, pouches, leg wraps, split-toe shoes, same proportions, same colors, same line art and shading. Clothes, scarf and hair may swing naturally with the movement.
-BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow, no slash effects, no motion blur.
-Do NOT draw: the mannequin, orange or blue limbs, text, numbers, borders, grid lines, extra arms or legs. Nothing cropped: whole body and both blades inside the picture, figures must not touch each other.
-```
+防御・被ダメージ・待機・死亡と一緒に頼むので、`../kiri-moves/REQUEST.md` にまとめた。
