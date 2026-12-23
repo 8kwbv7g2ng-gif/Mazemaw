@@ -41,8 +41,9 @@ dl{margin:0 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px
 dt{color:var(--sub)}dd{margin:0}
 .stage.tall{aspect-ratio:1/1}
 #kira .view{display:block}
+.two{display:grid;gap:16px 24px}.two .lead{margin:0 0 6px}.two>div>.stage{aspect-ratio:auto;height:240px}
 
-.stage #kira-game,.stage #hit-game{inset:auto auto 10px 10px;width:111px;height:162px;border-radius:8px;background:#262030}
+.stage #kira-game{inset:auto auto 10px 10px;width:111px;height:162px;border-radius:8px;background:#262030}
 .card .tallbox{aspect-ratio:3/4}
 .modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .text .see{margin:0 0 4px;color:var(--sub)}
@@ -60,7 +61,7 @@ dt{color:var(--sub)}dd{margin:0}
 .sheet img{width:100%;height:auto;display:block;border-radius:8px;background:#ececec}
 textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;display:block;margin:0 0 8px}
 .foot{padding-block:18px 24px;color:var(--sub)}
-@media(min-width:860px){.stage.tall{aspect-ratio:2/1}.view{grid-template:"s t" auto "s p" 1fr "c c"/minmax(0,1.2fr) minmax(0,1fr)}.stage{grid-area:s}.text{grid-area:t}.poses{grid-area:p;align-content:start}.thumbs{grid-area:c;grid-template-columns:repeat(5,minmax(0,1fr))}.sheet{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.two .stage{grid-area:auto}.two .tall{aspect-ratio:3/2}.stage.tall{aspect-ratio:2/1}.view{grid-template:"s t" auto "s p" 1fr "c c"/minmax(0,1.2fr) minmax(0,1fr)}.stage{grid-area:s}.text{grid-area:t}.poses{grid-area:p;align-content:start}.thumbs{grid-area:c;grid-template-columns:repeat(5,minmax(0,1fr))}.sheet{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -71,10 +72,10 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <nav><div class="in"><div class="links"><a href="#kira">待機</a><a href="#hit">打撃</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="kira"><h2>できた待機</h2><p class="lead">横向きの立ち絵1枚の形を、なめらかに変えて動かしています。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
-<section id="hit"><h2>できた打撃（前半）</h2><p class="lead">Muse の1回目の絵です。体の細さと色を立ち絵に合わせ、つえは立ち絵のつえに取りかえました。振り下ろす所は、2回目の絵が届いてからつなぎます。</p>
-<div class="view"><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶる"></canvas><canvas id="hit-game" aria-hidden="true"></canvas></div></div></section>
+<section id="hit"><h2>できた打撃</h2><p class="lead">Muse の1回目（振りかぶる）と2回目（叩く）の絵をつなげました。最後の、そっと見て構えに戻る所は、3回目の絵が届いてからつなぎます。</p>
+<div class="two"><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶって叩く"></canvas></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、1回目の文を Muse に貼る</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
+<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、「次はこれ」の回の文を Muse に貼る</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
@@ -213,23 +214,26 @@ try { art = await Idle.make(IDLE_ART); requestAnimationFrame(loop); }
 catch { game.remove(); big.replaceWith(el("p", "lead", "この端末では、待機の動きを表示できません。別のブラウザで開いてください。")); }
 </script>
 <script type="module">
-// できた打撃。立ち絵 → Muse の絵（frames-strike.webp）の順に見せる。うしろ足の場所をそろえる
-const { at, size: [w, h] } = FRAMES.list.strike, k = FRAMES.scale, [fx, fy] = FRAMES.foot, [sx, sy] = FRAMES.stand, END = 1.9, START = .7;      // START＝構えて待つ秒
+// できた打撃。立ち絵 → Muse の絵（frames-strike-*.webp）の順に見せる。うしろ足の場所をそろえる
+const [w, h] = FRAMES.size, k = FRAMES.scale, [fx, fy] = FRAMES.foot, [sx, sy] = FRAMES.stand, parts = FRAMES.list.strike;
+const START = .7, BACK = START + 1, END = BACK + .8;      // START＝構えて待つ秒、BACK＝構えに戻す秒（3回目の絵が届くまでの仮）
+const GAME = 162 / 1476;      // ゲームでの立ち絵の大きさ（高さ162画素の枠に、1476画素の絵を入れている）
 const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const big = document.getElementById("hit-big"), game = document.getElementById("hit-game");
-let time = calm ? START + .2 : 0, last = performance.now(), seen = true, shown = "";
-function put(cv, n, stand, sheet) {
+let time = calm ? START + .35 : 0, last = performance.now(), seen = true, shown = "";
+function put(cv, shot, stand, zoom) {
   const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W) return;
-  cv.width = W; cv.height = H; const c = cv.getContext("2d"), z = H * .97 / h, x = W / 2 - w * z * .5, y = H * .985 - h * z; c.imageSmoothingQuality = "high";
-  if (n < 0) c.drawImage(stand, x + (fx - sx) * k * z, y + (fy - sy) * k * z, stand.width * k * z, stand.height * k * z); else c.drawImage(sheet, n * w, 0, w, h, x, y, w * z, h * z);
+  cv.width = W; cv.height = H; const c = cv.getContext("2d"), z = zoom ? zoom * d / k : Math.min(H * .97 / h, W * .97 / w), x = (W - w * z) / 2, y = H * .97 - h * z; c.imageSmoothingQuality = "high";
+  if (shot) c.drawImage(shot[1], shot[2] * w, 0, w, h, x, y, w * z, h * z); else c.drawImage(stand, x + (fx - sx) * k * z, y + (fy - sy) * k * z, stand.width * k * z, stand.height * k * z);
 }
 try {
-  const [stand, sheet] = await Promise.all([pic("0_yuno_side.png"), pic("frames-strike.webp")]);
+  const [stand, ...sheets] = await Promise.all(["0_yuno_side.png", ...parts.map(p => p.file)].map(pic));
+  const shots = parts.flatMap((p, i) => p.at.map((t, n) => [t + START, sheets[i], n]));      // [見せ始める秒, 絵, 左から何番目]
   new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(document.getElementById("hit"));
   const loop = now => {
     requestAnimationFrame(loop); if (!calm && seen) time = (time + Math.min(.1, (now - last) / 1000) * speed) % END; last = now;
-    const n = at.findLastIndex(a => a <= time - START), key = [n, big.clientWidth, big.clientHeight, devicePixelRatio].join();
-    if (!seen || key === shown) return; shown = key; put(big, n, stand, sheet); put(game, n, stand, sheet);
+    const n = time >= BACK ? -1 : shots.findLastIndex(s => s[0] <= time), key = [n, big.clientWidth, big.clientHeight, devicePixelRatio].join();
+    if (!seen || key === shown) return; shown = key; put(big, shots[n], stand); put(game, shots[n], stand, GAME);
   };
   requestAnimationFrame(loop);
 } catch { game.remove(); big.replaceWith(el("p", "lead", "絵を読みこめませんでした。ページを開き直してください。")); }
