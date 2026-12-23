@@ -20,6 +20,20 @@ def cut(im,box):
     for i in range(1,n):
         if st[i,4]<90:m[l==i]=1
     return np.dstack([np.asarray(c),(m*255).astype(np.uint8)])
+# 切り抜きの直し（もとの画像の座標）。色の条件が無いものは、その範囲をまるごと消す・足す
+FIX={'noa':[('消す',[(92,362),(118,392),(143,425),(170,427),(210,418),(235,402),(239,380),(239,330),(233,285),(150,250),(80,300)]),
+            ('消す',[(437,1468),(470,1487),(520,1513),(580,1526),(580,1580),(396,1580),(402,1545),(410,1510),(425,1480)])],
+     'vio':[('金',[(395,325),(425,280),(478,262),(492,275),(560,272),(560,288),(500,304),(430,328)]),
+            ('金',[(700,425),(722,430),(735,470),(752,495),(745,510),(765,560),(742,545),(700,480)])],
+     'jack':[('足す',[(772,850),(800,950),(815,1000),(838,1150),(845,1290),(840,1368),(800,1358),(775,1355),(765,1330),(745,1310),(752,1260),(738,1180),(735,1100),(745,1020),(760,960)]),
+             ('足す',[(141,1262),(146,1290),(170,1324),(205,1342),(236,1349),(230,1320),(205,1285),(190,1272),(165,1260)])]}
+def fix(id,r,s):
+    r=r.copy();h,w=r.shape[:2];c=cv2.GaussianBlur(r[...,:3],(0,0),1).astype(np.float32)
+    for k,q in FIX.get(id,[]):
+        m=np.zeros((h,w),np.uint8);cv2.fillPoly(m,[np.round(np.array(q)*s*16).astype(np.int32)],255,cv2.LINE_AA,4);a=r[...,3].astype(np.float32);f=m/255.
+        if k=='金':f*=(c[...,0]>95)&(c[...,1]>c[...,0]*.42)&(c[...,2]<c[...,0]*.45)   # 後ろの金色の光だけ
+        r[...,3]=(np.maximum(a,f*255) if k=='足す' else a*(1-f)).astype(np.uint8)
+    return r
 def b64(p,q):
     f=io.BytesIO();p.save(f,'WEBP',quality=q,method=6,alpha_quality=90);return base64.b64encode(f.getvalue()).decode()
 def svg(id,name,rgba):
@@ -41,4 +55,4 @@ if __name__=='__main__':
         id,name=v[i:i+2];box=tuple(map(int,v[i+2:i+6]));p=im.crop(box)
         if hh:   # 1あたり3ピクセルになる大きさへ
             m=np.asarray(remove(p,session=S[0],only_mask=True));y=np.where((m>128).sum(1)>2)[0];s=hh*3/(y.max()-y.min()+1);p=p.resize((round(p.width*s),round(p.height*s)),Image.LANCZOS);K=1/3
-        t=svg(id,name,cut(p,(0,0,*p.size)));(OUT/f'{id}.svg').write_text(t,encoding='utf-8');print(id,len(t))
+        t=svg(id,name,fix(id,cut(p,(0,0,*p.size)),s) if hh else cut(p,(0,0,*p.size)));(OUT/f'{id}.svg').write_text(t,encoding='utf-8');print(id,len(t))

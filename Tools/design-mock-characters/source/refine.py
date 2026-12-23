@@ -84,7 +84,7 @@ def redraw(c,k):
 if __name__=='__main__':
     import cutout
     cutout.K=1/3
-    for k in sys.argv[3:] or list(NAME):
+    for k in sys.argv[3:] or ['kiri']:
         if k=='jack':
             subprocess.run([sys.executable,'jack_paint.py','/tmp/jack.png'],check=True);i=cv2.imread('/tmp/jack.png',-1)[...,[2,1,0,3]];i=cv2.resize(i,(520,760),interpolation=cv2.INTER_AREA);al=i[...,3:].astype(np.float32)/255
             c=(i[...,:3]*al+np.array([16,26,16])*(1-al)).astype(np.uint8);o=merge(k,*redraw(c,.7),1.0);o=cv2.resize(o,(780,1140),interpolation=cv2.INTER_AREA)
