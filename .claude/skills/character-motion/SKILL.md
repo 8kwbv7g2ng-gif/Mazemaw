@@ -6,7 +6,7 @@ description: 戦闘のキャラの動き（構え・待機・攻撃・防御・�
 骨組みは自前（`src/client/rig.ts`＝仕組み、`rigs.ts`＝キャラごとの姿勢と動き、`tools/make-rig-art.py`＝絵の切り分け）。構えの形と動きの好みを決めるのはユーザー（`docs/shared-decisions.md`）。
 
 ## 動かし方は2つ
-- **コマ送り**（`src/client/frames.ts`。ノア）：マネキンで8つほどの姿勢を決め（`Tools/pose-guides/`）、ユーザーが Muse でキャラの絵にし、`tools/make-frame-art.py` で切り抜く。間は傾き・沈み・残像・軌跡でつなぐ。体のひねりを出せるので、大きな動きに向く。Muse は足の形をまちがえやすいので、1コマずつ見本と見比べる
+- **コマ送り**（`src/client/frames.ts`。ノア）：マネキンで8つほどの姿勢を決め（`Tools/pose-guides/`）、`docs/muse-inbox.md` に依頼を書いて、ユーザーが Muse でキャラの絵にし、`tools/make-frame-art.py` で切り抜く。間は傾き・沈み・残像・軌跡でつなぐ。体のひねりを出せるので、大きな動きに向く。Muse は足の形をまちがえやすいので、1コマずつ見本と見比べる
 - **骨組み**（`src/client/rig.ts`。キリ）：1枚の絵を部品に分けて動かす。待機や小さな動きに向く
 
 確認用に、`?char=noa` を URL に付けると、1人プレイのキャラを変えられる。

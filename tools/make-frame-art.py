@@ -1,9 +1,14 @@
-"""コマ送りの絵を作る。Muse が描いた2枚（1枚に2×2の4コマ、緑の背景）から、使うコマを切り抜いて1枚にまとめる。
-使い方：python3 tools/make-frame-art.py noa   （numpy と Pillow が要る）
+"""コマ送りの絵を作る。Muse が描いた絵（1枚に数コマ、緑の背景）から、使うコマを切り抜いて1枚にまとめる。
+使い方：python3 tools/make-frame-art.py noa                  （numpy と Pillow が要る）
+        python3 tools/make-frame-art.py vio --check 出力先   ゲームには入れず、見本と並べた動画と、ずれの表だけを作る（node と ffmpeg も要る）
 出力：src/client/art/<名前>_frames.webp と .json。どのコマも、左の足（後ろ足）の接地した所を原点にそろえる。だから、コマが変わっても足がすべらない
 """
+import io
 import json
+import subprocess
 import sys
+import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -13,8 +18,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SETS = {
     # use：使うコマ（1〜8）。1・2番は足の形が見本とちがうので使わない
     "noa": {"src": ["noa_attack_a", "noa_attack_b"], "use": [3, 4, 5, 6, 7, 8], "glow": (111, 156, 255)},
+    # マネキンの見本と同じ並びで描いた絵。見本と同じ名前の絵を src から読み、まだ届いていない絵は飛ばす。
+    # sheets：名前、横の人数、マスの真ん中に来る場所（Tools/pose-guides/vio/src/guides.mjs と同じ）。left：足の形が読めない、ひざつきと寝た姿勢のコマ（体の左のはしでそろえる）
+    "vio": {"src": "Tools/character-src/vio", "guide": "Tools/pose-guides/vio", "glow": (228, 170, 77), "left": range(47, 55),
+            "sheets": [("sheet1_idle", 4, .08), ("sheet2_attack", 4, .14), ("sheet3_attack", 4, .14), ("sheet4_guard", 4, .08),
+                       ("sheet5_damage", 4, .08), ("sheet6_down", 4, .14), ("sheet7_down", 3, .56)]},
 }
 PAD = 16
+SHEET = (2048, 1152)        # 見本の大きさ。ちがう大きさの絵は、これに合わせてから切る
+METRE = 213.46              # 見本の1メートルの画素（カメラの角度16度、距離9.6メートル）
+MIN_PART = 150              # これより小さい離れたかたまりは、ごみとみなす（画素）
+ATLAS_W = 4096              # まとめ画像の横の上限。これより大きいと、読めない機種がある
 
 
 def key(im):
@@ -52,37 +66,36 @@ def biggest(m):
     return lab == best
 
 
-def main(name):
-    s = SETS[name]
-    cells = []
-    for f in s["src"]:
-        im = Image.open(ROOT / "Tools/character-src" / f"{f}.webp")
-        w, h = im.width // 2, im.height // 2
-        cells += [im.crop((q % 2 * w, q // 2 * h, q % 2 * w + w, q // 2 * h + h)) for q in range(4)]
-    out = []
-    for n in s["use"]:
-        rgb, al = key(cells[n - 1])
-        al = al * biggest(al > 0.5)
-        ys, xs = np.where(al > 0.5)
-        # 後ろ足：下の 22 画素にある、一番左のかたまり
-        low = np.where((al[ys.max() - 60:ys.max() + 1] > 0.5).any(0))[0]
-        gap = np.where(np.diff(low) > 6)[0]
-        foot = low[: gap[0] + 1] if len(gap) else low
-        fx = float(foot.mean())
-        fy = float(np.where((al[:, foot[0]:foot[-1] + 1] > 0.5).any(1))[0].max())
-        x0, x1, y0, y1 = xs.min() - PAD, xs.max() + PAD + 1, ys.min() - PAD, ys.max() + PAD + 1
-        big = np.zeros((y1 - y0, x1 - x0, 4))
-        sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(al.shape[1], x1), min(al.shape[0], y1)
-        big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, :3] = rgb[sy0:sy1, sx0:sx1]
-        big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, 3] = al[sy0:sy1, sx0:sx1] * 255
-        body = Image.fromarray(big.clip(0, 255).astype(np.uint8), "RGBA")
-        glow = Image.new("RGBA", body.size, s["glow"] + (0,))
-        glow.putalpha(body.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.55)))
-        glow.alpha_composite(body)
-        out.append({"n": n, "im": glow, "ox": fx - x0, "oy": fy - y0})
-        print(n, body.size, "足", round(fx), round(fy))
-    # 横に3つずつ並べる
-    rows = [out[i:i + 3] for i in range(0, len(out), 3)]
+def foot(al, left=False):
+    """後ろ足の接地した所。下の 60 画素にある、一番左のかたまりの真ん中と、その底。left なら、かたまりの左のはし"""
+    ys = np.where((al > 0.5).any(1))[0]
+    low = np.where((al[max(0, ys.max() - 60):ys.max() + 1] > 0.5).any(0))[0]
+    if left:
+        return float(low[0]), float(ys.max())
+    gap = np.where(np.diff(low) > 6)[0]
+    f = low[: gap[0] + 1] if len(gap) else low
+    return float(f.mean()), float(np.where((al[:, f[0]:f[-1] + 1] > 0.5).any(1))[0].max())
+
+
+def cut(rgb, al, fx, fy, glow):
+    """体のまわりで切り、後ろに淡い光を足す"""
+    ys, xs = np.where(al > 0.5)
+    x0, x1, y0, y1 = xs.min() - PAD, xs.max() + PAD + 1, ys.min() - PAD, ys.max() + PAD + 1
+    big = np.zeros((y1 - y0, x1 - x0, 4))
+    sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(al.shape[1], x1), min(al.shape[0], y1)
+    big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, :3] = rgb[sy0:sy1, sx0:sx1]
+    big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, 3] = al[sy0:sy1, sx0:sx1] * 255
+    body = Image.fromarray(big.clip(0, 255).astype(np.uint8), "RGBA")
+    if glow:
+        back = Image.new("RGBA", body.size, glow + (0,))
+        back.putalpha(body.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.55)))
+        back.alpha_composite(body)
+        body = back
+    return {"im": body, "ox": fx - x0, "oy": fy - y0}
+
+
+def pack(name, out, rows):
+    """切り抜いたコマを1枚にまとめて、ゲームに入れる"""
     W = max(sum(o["im"].width for o in r) for r in rows)
     H = sum(max(o["im"].height for o in r) for r in rows)
     atlas = Image.new("RGBA", (W, H))
@@ -98,8 +111,159 @@ def main(name):
     atlas.save(art / f"{name}_frames.webp", quality=84, method=6)
     (art / f"{name}_frames.json").write_text(json.dumps({"size": [W, H], "frames": js}, separators=(",", ":")) + "\n")
     print(W, H, (art / f"{name}_frames.webp").stat().st_size)
-    return atlas
+
+
+def quads(s):
+    """1枚に2×2の4コマの絵（ノア）"""
+    cells, out = [], []
+    for f in s["src"]:
+        im = Image.open(ROOT / "Tools/character-src" / f"{f}.webp")
+        w, h = im.width // 2, im.height // 2
+        cells += [im.crop((q % 2 * w, q // 2 * h, q % 2 * w + w, q // 2 * h + h)) for q in range(4)]
+    for n in s["use"]:
+        rgb, al = key(cells[n - 1])
+        al = al * biggest(al > 0.5)
+        fx, fy = foot(al)
+        out.append({"n": n, **cut(rgb, al, fx, fy, s["glow"])})
+        print(n, out[-1]["im"].size, "足", round(fx), round(fy))
+    return out
+
+
+def people(al, cols):
+    """1枚の絵を、マスごとの人に分ける。落ちた帽子や地図のように体から離れた物も、真ん中があるマスの人の物として残す。
+    マスの線で切らないので、すそや指が少しはみ出しても欠けない。返すのは、マスごとの [透明度, 離れた物の数]"""
+    small = np.asarray(Image.fromarray(((al > 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).resize((SHEET[0] // 2, SHEET[1] // 2), Image.Resampling.BOX)) > 0
+    lab, n, parts = np.zeros(small.shape, int), 0, []
+    for y, x in zip(*np.where(small)):
+        if lab[y, x]:
+            continue
+        n += 1
+        st, px = [(y, x)], []
+        lab[y, x] = n
+        while st:
+            j, i = st.pop()
+            px.append((j, i))
+            for q, p in ((j + 1, i), (j - 1, i), (j, i + 1), (j, i - 1)):
+                if 0 <= q < small.shape[0] and 0 <= p < small.shape[1] and small[q, p] and not lab[q, p]:
+                    lab[q, p] = n
+                    st.append((q, p))
+        if len(px) * 4 >= MIN_PART:
+            j, i = np.mean(px, 0)
+            parts.append((n, int(j * 2 // (SHEET[1] // 2)) * cols + min(cols - 1, int(i * 2 * cols // SHEET[0]))))
+    full = np.kron(lab, np.ones((2, 2), int))
+    return [(al * np.isin(full, [k for k, c in parts if c == q]), sum(c == q for _, c in parts) - 1) for q in range(cols * 2)]
+
+
+def height(al):
+    ys = np.where((al > 0.5).any(1))[0]
+    return int(ys.max() - ys.min() + 1)
+
+
+@lru_cache
+def guide_people(path, cols):
+    """見本の画像と、マスごとの人（2回使うので、覚えておく）"""
+    g = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    return g, people((np.abs(g - g[2, 2]).max(-1) > 14).astype(float), cols)
+
+
+def sheets(s, use_guide=False):
+    """見本と同じ並びの絵（ヴィオ）。見本の足と原点のずれを測り、同じだけずらして原点を決めるので、かかとを上げたコマや寝たコマでも位置が合う"""
+    out, first, zero = [], 1, None
+    for name, cols, mid in s["sheets"]:
+        g, guide = guide_people(ROOT / s["guide"] / f"{name}.png", cols)
+        w = SHEET[0] // cols
+        if zero is None:            # 原点＝1コマ目（構え）の後ろ足
+            fx, fy = foot(guide[0][0])
+            zero = (fx - w / 2 + mid * METRE, fy)
+        path = next((q for e in ("png", "webp", "jpg", "jpeg") if (q := ROOT / s["src"] / f"{name}.{e}").exists()), None)
+        if path is None and not use_guide:
+            print(f"{name}：まだ無い（{first}〜{first + cols * 2 - 1}番を飛ばす）")
+            first += cols * 2
+            continue
+        if use_guide:
+            rgb, art = g, guide
+        else:
+            im = Image.open(path).convert("RGB")
+            if abs(im.width / im.height - SHEET[0] / SHEET[1]) > 0.02:
+                print(f"注意：{path.name} の縦横の比が見本とちがう（{im.width}×{im.height}）")
+            rgb, al = key(im.resize(SHEET, Image.Resampling.LANCZOS) if im.size != SHEET else im)
+            art = people(al, cols)
+        for q in range(cols * 2):
+            n, (al, extra), (ga, gextra) = first + q, art[q], guide[q]
+            if not (al > 0.5).any():
+                print(f"注意：{n}番の人がいない")
+                continue
+            left = n in s["left"]
+            base = (SHEET[0] % cols // 2 + q % cols * w + w / 2 + zero[0] - mid * METRE, zero[1] + q // cols * (SHEET[1] // 2))
+            (ax, ay), (gx, gy) = foot(al, left), foot(ga, left)
+            fx, fy = ax - gx + base[0], ay - gy + base[1]
+            out.append({"n": n, "off": (round(ax - gx), round(ay - gy)), "tall": height(al) / height(ga), "extra": extra - gextra, **cut(rgb, al, fx, fy, None if use_guide else s["glow"])})
+        first += cols * 2
+    return out
+
+
+def check(name, to):
+    """見本（左）と絵（右）を、ゲームと同じ秒で並べて動かす。まだ無いコマは、マネキンをうすく出す"""
+    s, to = SETS[name], Path(to)
+    to.mkdir(parents=True, exist_ok=True)
+    art, guide = {o["n"]: o for o in sheets(s)}, {o["n"]: o for o in sheets(s, True)}
+    print("番号  見本からのずれ（横・縦の画素）  背の高さ（見本＝1）  離れた物の数の差")
+    for n, o in art.items():
+        print(f"{n:3}  {o['off'][0]:+4} {o['off'][1]:+4}  {o['tall']:.2f}  {o['extra']:+d}" + ("  ←見る" if abs(o["tall"] - 1) > 0.08 or o["extra"] or max(map(abs, o["off"])) > 30 else ""))
+    src = (ROOT / s["guide"] / "src/guides.mjs").as_uri()
+    d = json.loads(subprocess.run(["node", "--input-type=module", "-e", f"const m=await import('{src}');console.log(JSON.stringify([m.FRAMES,m.PLAY]))"], check=True, capture_output=True, text=True).stdout)
+    num, k = {}, 0
+    for m, ts in enumerate(d[0]):
+        for t in ts:
+            k += 1
+            num[m, t] = k
+    size, org, i, done = (800, 520), (250, 470), 0, {}
+
+    def shot(n):
+        """左に見本、右に絵。同じコマは一度だけ作る"""
+        if n not in done:
+            im = Image.new("RGB", (size[0] * 2, size[1]), (46, 40, 56))
+            for x, o in ((0, guide[n]), (size[0], art.get(n))):
+                q = o or guide[n]
+                a = q["im"].getchannel("A").point(lambda v: v if o else v // 4)
+                im.paste(q["im"].convert("RGB"), (round(x + org[0] - q["ox"]), round(org[1] - q["oy"])), a)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=92)
+            done[n] = buf.getvalue()
+        return done[n]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for play in d[1]:
+            if not any(num[m, t] in art for _, m, t in play if (m, t) != (0, 0)):
+                continue
+            for slow in (1, 1, 4):
+                for f in range(int((play[-1][0] + 0.6) * 30) * slow):
+                    n = next(num[m, t] for a, m, t in reversed(play) if a <= f / 30 / slow + 1e-6)
+                    Path(tmp, f"{i:05}.jpg").write_bytes(shot(n))
+                    i += 1
+        if not i:
+            sys.exit("動かせる絵がまだ無い")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", f"{tmp}/%05d.jpg", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "-movflags", "+faststart", str(to / f"{name}_check.mp4")], check=True)
+    print(to / f"{name}_check.mp4", f"{i / 30:.1f}秒")
+
+
+def main(name):
+    s = SETS[name]
+    if "use" in s:
+        out = quads(s)
+        return pack(name, out, [out[i:i + 3] for i in range(0, len(out), 3)])      # 横に3つずつ並べる
+    out, rows = sheets(s), [[]]
+    if len(out) < sum(c * 2 for _, c, _ in s["sheets"]):
+        sys.exit("絵がそろっていないので、ゲームには入れない（--check なら途中でも見られる）")
+    for o in out:
+        if sum(p["im"].width for p in rows[-1]) + o["im"].width > ATLAS_W:
+            rows.append([])
+        rows[-1].append(o)
+    pack(name, out, rows)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if "--check" in sys.argv:
+        check(sys.argv[1], sys.argv[sys.argv.index("--check") + 1])
+    else:
+        main(sys.argv[1])

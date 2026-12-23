@@ -30,23 +30,17 @@
 | sheet5_damage | 被ダメージ | 8 | |
 | sheet6_down・sheet7_down | 死亡 | 14 | 最後のコマ（倒れた形）で止める |
 
-## Muse への依頼文（7枚とも同じ文。添付は `0_vio.png` と、見本のどれか1枚）
+## Muse への依頼
 
-```
-Use the two attached images.
-Image 1: the character, a tall, slim, calm strategist (long straight dark hair, round glasses, a wide-brimmed navy hat with a gold star and a big red feather, a long navy coat with gold trim and gold star ornaments, navy vest, dark brown trousers, tall laced brown boots, and a bundle of two old rolled parchment maps, the lower one partly unrolled with a torn edge). Image 2: a pose guide with wooden mannequins in a grid. They are consecutive frames of ONE smooth animation, read left to right, top row first.
-
-Redraw image 2, replacing every mannequin with the character from image 1. Make ONE 16:9 image with exactly the same grid, the same number of figures, same positions, same size, same camera.
-
-ANIMATION: these frames will be played one after another, so the character must look like one single drawing that moves. Neighbouring figures differ only by the small pose change shown in the guide. Do not redesign, simplify or restyle anything between figures: same head size, same body height, same line thickness, same light direction, same position of every star, button, seam and strap.
-POSE: copy each mannequin's pose exactly, even when two poses look almost the same: body lean, twist, head direction, every elbow, knee, hand and foot, and the angle of the maps and the hat. Orange limbs = the character's right arm and leg (near side). Blue limbs = the character's left arm and leg (far side). These colors are only labels: do not copy them. All figures face right.
-PROPS: keep the maps, the unrolled sheet and the hat exactly where the guide shows them: in the hand, in the air or on the floor. If the hat is off the head in the guide, draw the bare head with the same long dark hair. Always exactly one hat and two maps per figure.
-CHARACTER: identical in all figures and identical to image 1: same face, same glasses, same hair, same coat, same boots, same slim build, same colors, same line art and shading. The coat tails, hair and feather swing a little and change gradually from frame to frame. Both boots must stay visible.
-BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow around the body, no light effects, no motion blur.
-Do NOT draw: the mannequin, orange or blue limbs, text, numbers, borders, grid lines, extra arms or legs, a second hat. No blood, no wounds. Nothing cropped: the whole body and every prop inside the picture, figures must not touch each other.
-```
+依頼文・頼む順番・できた絵の置き場所は `docs/muse-inbox.md`（ここには書かない）。
 
 ## このあと
 
-できた絵を `tools/make-frame-art.py` で切り抜き、`src/client/frames.ts` で動かす（ノアと同じ）。切り抜く道具は今 2×2 の4人だけに対応しているので、4×2・3×2 も読めるようにする。コマどうしの身長・位置・明るさのずれも、ここでそろえる。指さしの光は、絵ではなく画面側で描く。
+できた絵は `Tools/character-src/vio/` に、見本と同じ名前で置く。
+
+```bash
+python3 tools/make-frame-art.py vio --check 出力先
+```
+
+で、見本と並べて動かした動画と、コマごとのずれ（位置・背の高さ・離れた物の数）が出る。1枚だけでも見られる。7枚そろったら `python3 tools/make-frame-art.py vio` で `src/client/art/` に入れ、`src/client/frames.ts` で動かす（ノアと同じ）。指さしの光は、絵ではなく画面側で描く。
 ゲームが今呼んでいるのは攻撃だけ（`src/client/app.ts`）。ガード・被ダメージ・死亡は、呼び出しと、倒れた形で止める仕組みを足す必要がある。
