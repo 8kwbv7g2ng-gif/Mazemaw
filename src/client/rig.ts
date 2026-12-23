@@ -12,12 +12,13 @@ export interface Pose
     hx: number; hy: number; pel: number;               // 腰の位置（右・下が＋）と傾き
     lean: number; twist: number; puff: number;         // 上体の傾き、肩の回し（＋で左の肩が前へ出る）、胸のふくらみ
     head: number;
-    af: number; afe: number; afw: number;              // 左に見える腕：肩・ひじ・手首
+    af: number; afe: number; afw: number;              // 左に見える腕：肩（0＝真下）・ひじ・手首
     ab: number; abe: number; abw: number;              // 右に見える腕
+    fist: number;                                      // 0.5 より大きいと、左に見える手を、横から見た強いこぶしに替える
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, fist: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
 
 export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
@@ -28,6 +29,7 @@ export interface RigSpec
     order: string[];                                   // 奥から手前へ
     chains: Record<string, Chain>;
     hip: [number, number]; knee: { ff: number; bf: number };      // 腰の中心、ひざまでの距離
+    cloths: { n: string; from: "body" | "hip"; points: number; stiff: number; drag: number; wind: number; flutter: number }[];
     base: Pose;                                        // 構えの姿勢。どの動きも、ここから始まりここへ戻る
     motions: Record<string, Motion>;
 }
@@ -79,7 +81,7 @@ class Cloth
 {
     private pts: { p: V; v: V }[] = [];
     private was: V | null = null;
-    constructor(private c: Chain, private n: number, private stiff: number, private drag: number, private wind: number) { }
+    constructor(private c: Chain, private n: number, private stiff: number, private drag: number, private wind: number, private back: number) { }
     step(dt: number, at: V, base: number, t: number): void
     {
         const c = this.c, seg = (i: number): V => rot((c.b[0] - c.a[0]) * i / this.n, (c.b[1] - c.a[1]) * i / this.n, base);
@@ -95,11 +97,13 @@ class Cloth
             for (const a of [0, 1] as const)
             {
                 const want = prev.p[a] + o[a];
-                q.v[a] += ((want - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 0.8 : 0.35)) * this.drag + gust * (a ? 1 : 0.45)) * dt;
+                q.v[a] += ((want - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * this.drag + gust * (a ? 1 : 0.45)) * dt;
                 q.p[a] += q.v[a] * dt;
             }
             const dx = q.p[0] - prev.p[0], dy = q.p[1] - prev.p[1], d = Math.hypot(dx, dy) || 1;   // 布は伸びない
             q.p = [prev.p[0] + dx / d * L, prev.p[1] + dy / d * L];
+            const edge = at[0] - i * L * this.back;                                         // 背中の布は、体の前へ回り込まない
+            if (this.back > 0 && q.p[0] > edge) { q.p[0] += (edge - q.p[0]) * Math.min(1, dt * 24); q.v[0] = Math.min(0, q.v[0]); }
         }
     }
     curve(): Curve
@@ -198,10 +202,7 @@ export class Rig
         g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, this.verts, g.DYNAMIC_DRAW); attr("p");
         g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), g.STATIC_DRAW);
         const ch = spec.chains;
-        this.cloths = {
-            "sway-back": new Cloth(ch["sway-back"] as Chain, 6, 120, 6, 260),
-            "sway": new Cloth(ch.sway as Chain, 3, 160, 7, 60),
-        };
+        this.cloths = Object.fromEntries(spec.cloths.map(c => [c.n, new Cloth(ch[c.n] as Chain, c.points, c.stiff, c.drag, c.wind, c.from === "body" ? 0.22 : 0)]));
         for (let i = 0; i < 240; i++) this.step(1 / 60);          // 布が落ち着いた所から始める
     }
 
@@ -259,30 +260,39 @@ export class Rig
         this.hair.v += ((-clamp(hv, -500, 500) * 0.0011 + Math.sin(this.time * 2.7) * 0.02 - this.hair.a) * 190 - this.hair.v * 13) * dt;
         this.hair.a = clamp(this.hair.a + this.hair.v * dt, -0.5, 0.5);
         const cl = this.cloths;
-        cl["sway-back"]?.step(dt, side(ch("sway-back").a, p.twist * 10), top * 0.5, this.time);
-        cl.sway?.step(dt, onHip(ch("sway").a), pel * 0.4, this.time);
+        sp.cloths.forEach((c, i) => cl[c.n]?.step(dt, c.from === "hip" ? onHip(ch(c.n).a) : side(ch(c.n).a, p.twist * 6), c.from === "hip" ? pel * 0.4 : top * 0.5, this.time + i * 0.7));
+        // 腕の角度は、真下を 0 として数える（もとの絵で腕が開いていても、同じ数値で同じ姿勢になる）
+        const tilt = (c: Chain): number => Math.atan2(c.a[0] - c.b[0], c.b[1] - c.a[1]);
         const curves: Record<string, Curve> = {
             torso,
             "head": bend(ch("head"), neck, headAng, [this.hair.a * 0.35]),
-            "arm-front": bend(ch("arm-front"), side(ch("arm-front").a, p.twist * (p.twist > 0 ? 24 : 7)), top * 0.5 + p.af * RAD, [p.afe * RAD, p.afw * RAD]),
-            "arm-back": bend(ch("arm-back"), side(ch("arm-back").a, -p.twist * (p.twist > 0 ? 15 : 3)), top * 0.5 + p.ab * RAD, [p.abe * RAD, p.abw * RAD]),
+            "arm-front": bend(ch("arm-front"), side(ch("arm-front").a, p.twist * (p.twist > 0 ? 24 : 7)), top * 0.5 + p.af * RAD - tilt(ch("arm-front")), [p.afe * RAD]),
+            "arm-back": bend(ch("arm-back"), side(ch("arm-back").a, -p.twist * (p.twist > 0 ? 15 : 3)), top * 0.5 + p.ab * RAD - tilt(ch("arm-back")), [p.abe * RAD]),
             "leg-front": leg(ch("leg-front"), sp.knee.ff, onHip(ch("leg-front").a), [ch("leg-front").b[0] + p.ffx, ch("leg-front").b[1] + p.ffy], p.ffa),
             "leg-back": leg(ch("leg-back"), sp.knee.bf, onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
         };
         for (const n of Object.keys(cl)) curves[n] = (cl[n] as Cloth).curve();
-        const hairAt = warp(curves.head as Curve, ch("sway-head").a[0], ch("sway-head").a[1]);
-        curves["sway-head"] = bend(ch("sway-head"), hairAt, headAng, [this.hair.a]);
+        curves.pelvis = bend(ch("pelvis"), onHip(ch("pelvis").a), pel * 0.6, []);
+        // 手は腕の先（手首）につく
+        for (const [hand, arm, w] of [["hand-front", "arm-front", p.afw], ["hand-back", "arm-back", p.abw]] as const)
+        {
+            const a = curves[arm] as Curve, at = warp(a, ch(hand).a[0], ch(hand).a[1]);
+            curves[hand] = bend(ch(hand), at, (a.ang[SAMPLES] as number) + w * RAD, []);
+        }
+        const arm = curves["arm-front"] as Curve, u = ch("arm-front");                      // こぶしの絵は右向き。腕の向きに合わせて回す
+        curves.fist = bend(ch("fist"), warp(arm, u.b[0], u.b[1]), (arm.ang[SAMPLES] as number) + Math.atan2(u.b[1] - u.a[1], u.b[0] - u.a[0]) + p.afw * RAD, []);
+        const hide = p.fist > 0.5 ? "hand-front" : "fist";
         let i = 0;
         this.parts.forEach((part, k) =>
         {
-            const cv = curves[part.n] as Curve, flutter = part.n === "sway-back";
+            const cv = curves[part.n] as Curve, flutter = sp.cloths.find(c => c.n === part.n)?.flutter ?? 0;
             for (const q of this.grid[k] as { x: number; y: number }[])
             {
-                const r = warp(cv, q.x, q.y);
+                const r: V = part.n === hide ? [-999, -999] : warp(cv, q.x, q.y);
                 if (flutter)
                 {
-                    const far = clamp((118 - q.x) / 65, 0, 1.1), w = Math.sin(this.time * 6.2 - far * 4.2 + q.y * 0.021) * 6.5 * far;   // 布の先ほど細かくはためく
-                    r[0] += w * 0.35; r[1] += w;
+                    const far = clamp((q.y - cv.c.a[1]) / (cv.c.b[1] - cv.c.a[1]), 0, 1.1), w = Math.sin(this.time * 6.2 - far * 5 + k * 1.7) * flutter * far;   // 布の先ほど細かくはためく
+                    r[0] += w; r[1] += w * 0.5;
                 }
                 this.verts[i++] = r[0]; this.verts[i++] = r[1];
             }
