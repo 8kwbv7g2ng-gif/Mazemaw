@@ -20,6 +20,16 @@
 - 宙を飛んでいる帽子とコイン、床に落ちたコインは、見本に描いていない。ゲームの側で別に描く（帽子は、できた絵から切り抜く）
 - 被ダメージと死亡の見本だけ、人が 0.833 倍の大きさ（カメラを引いた）。切り抜いたあと 1.2 倍にそろえる
 
+## 作る順番
+
+待機から描く（2026-12-23 ユーザーが決めた）。1番の「構え」が、ほかの動きの始まりと終わりの基準になる。待機は、共通の依頼文の「POSE:」の前に、次の文を足して頼む。
+
+```
+FRAMES of this guide (idle: he flips a coin and catches it):
+1 relaxed stance, coin in his left hand. 2 body sinks slightly, coin in hand. 3 body starts to rise, coin in hand. 4 left hand at its highest, thumb flicking the coin, coin still on the hand. 5 left hand open and empty, he begins to look up. 6 left hand open and empty, head tilted back the most, eyes looking up. 7 left hand open and empty, palm ready to catch, head coming back down. 8 the coin is back in his left hand, hand slightly lower.
+In all 8 frames: hat on his head, right hand resting on his hip, both feet flat and not moving at all.
+```
+
 ## 選ぶ前の5案
 
 - `idle.png`・`damage.png`・`guard.png`・`down.png`：それぞれ5案の姿勢の一覧
