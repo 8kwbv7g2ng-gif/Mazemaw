@@ -12,12 +12,12 @@ const here = dirname(fileURLToPath(import.meta.url)), share = join(here, "../../
 const RAW = "https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/", ROW = ["FAR LEFT", "CENTER-LEFT", "CENTER-RIGHT", "FAR RIGHT"];
 /** move＝side.ts の動き。fig＝左から順の姿勢（英語）。same＝4人で同じ所 */
 const SHEETS = [
-    { id: "1-idle-spin", move: "idle", ja: "待機", title: "KUNAI SPIN: he pulls one kunai out by its ring, twirls it around his index finger, then catches it by the handle",
-        same: "The head, face, scarf, body, both legs, both feet and the LEFT arm are exactly the same in all 4 figures. Only the RIGHT arm and the right kunai change. In figures 2, 3 and 4 the right kunai is in his hand, so there is no kunai at his right hip; the left kunai stays at his left hip.", fig: [
-            "exactly the same pose as IMAGE 1: right hand on the handle of the kunai at his right hip.",
-            "he has just pulled the kunai out of the belt by its RING. The right hand is in front of his belly, index finger stretched forward THROUGH the ring at the end of the handle. The kunai hangs from this finger and swings forward: blade pointing down and to the right. The hand does not hold the handle.",
-            "the right forearm is held out in front of his chest, just above the left arm, index finger stretched forward to the right of the picture, the other fingers curled. The RING of the kunai is around this index finger and the kunai is spinning around it. At this moment it stands straight UP above the finger: ring at the bottom, blade tip at the top. The hand does not hold the handle; there is empty background between the kunai and his face.",
-            "the right hand is at the same place, but now it has caught the kunai: a closed fist around the MIDDLE of the handle, blade pointing horizontally to the right of the picture, the ring sticking out behind the fist."] },
+    { id: "1-idle-spin", move: "idle", ja: "待機（両手のクナイ回し）", title: "DOUBLE KUNAI SPIN: he puts both hands on his two kunai, pulls them out by their rings, twirls one on each index finger, then catches both by the handles",
+        same: "The head, face, scarf, body, both legs and both feet are the same in all 4 figures and the same as in IMAGE 1. Only the two ARMS and the two kunai change. In figures 2, 3 and 4 both kunai are in his hands, so there is NO kunai left at his belt.", fig: [
+            "both kunai are still in the belt. The right hand rests on the handle of the kunai at his right hip, exactly as in IMAGE 1. The left arm now hangs down in front of his belly, elbow slightly bent, and the left hand holds the handle of the kunai at his left hip, beside the belt buckle.",
+            "he has just pulled both kunai out by their RINGS. Both hands are in front of his belly at belt height, the left hand farther to the right of the picture. Each index finger is stretched forward THROUGH the ring of its kunai. The right kunai swings down and slightly to the right; the left kunai swings ahead of it, pointing diagonally down to the right. The hands do not hold the handles.",
+            "both kunai are spinning around his index fingers. The right hand is in front of his belly; the left hand is higher and farther to the right, at chest height. Each index finger is stretched forward THROUGH the ring, the other fingers curled. The left kunai points diagonally down to the right; the right kunai points almost straight down. The hands do not hold the handles, and the two kunai do not touch each other.",
+            "the hands are at the same places, but now he has caught both kunai: two closed fists, each around the MIDDLE of a handle, both blades pointing to the right of the picture and slightly up, the rings sticking out behind the fists."] },
 ];
 const text = s => `# Image request: ${s.ja} (${s.id})
 
@@ -46,7 +46,7 @@ DIRECTION (most important): the same as IMAGE 1 in all 4 figures: almost a side 
 POSE: copy each mannequin exactly: every elbow, hand and blade angle. Orange limbs = his right arm and leg (nearer to us). Blue limbs = his left arm and leg (farther from us). These colors are only labels: do not copy them.
 SIZE: same height as the mannequins. All 4 figures are the same size.
 CHARACTER: identical in all 4 figures and identical to image 1: same face, hair, black mask, scarf with one loose end behind him, dark clothes, brown strap, belt with gold buckle and hanging cloth, pouch, leg wraps, split-toe shoes, same line art and shading.
-WEAPONS: exactly two black kunai with a ring at the end of the handle, the same shape and size as in image 1. No other weapons.
+WEAPONS: exactly TWO black kunai per figure, one for each hand, with a ring at the end of the handle, the same shape and size as in image 1. No other weapons.
 BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow, no motion lines, no blur.
 DO NOT DRAW: the mannequins, orange or blue limbs, text, numbers, borders, grid lines, extra arms, hands or legs. Nothing cropped: whole bodies and whole blades inside the picture. Figures must not touch each other.
 `;
@@ -63,16 +63,16 @@ await Promise.all(SHEETS.map(async s =>
         const m = SIDE[move], W = 2000, H = 1120, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#ececec"; g.fillRect(0, 0, W, H);
         const cut = m.draw.map(t =>
         {
-            const o = document.createElement("canvas"); o.width = 1200; o.height = H; const k = o.getContext("2d", { willReadFrequently: true }); k.drawImage(plain(m, t, 1200, H, 13.6, 0.95), 0, 0); const d = k.getImageData(0, 0, 1200, H).data; let l = 1200, r = 0, a = H, z = 0;
+            const o = document.createElement("canvas"); o.width = 1200; o.height = H; const k = o.getContext("2d", { willReadFrequently: true }); k.drawImage(plain(m, t, 1200, H, 14, 0.95), 0, 0); const d = k.getImageData(0, 0, 1200, H).data; let l = 1200, r = 0, a = H, z = 0;
             for (let y = 0; y < H; y++) for (let x = 0; x < 1200; x++) { const i = (y * 1200 + x) * 4; if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 40) { l = Math.min(l, x); r = Math.max(r, x); a = Math.min(a, y); z = Math.max(z, y); } } return { o, l, r, a, z };
         });
-        const gap = (W - cut.reduce((n, q) => n + q.r - q.l, 0)) / 5, up = Math.round(H / 2 - (cut[0].a + cut[0].z) / 2); let x = gap * 1.25; if (gap < 60) throw new Error("人と人の間がせまい"); if (cut.some(q => q.a < 4 || q.z > H - 5 || q.l < 4 || q.r > 1195)) throw new Error("枠からはみ出した");
+        const gap = (W - cut.reduce((n, q) => n + q.r - q.l, 0)) / 5, up = Math.round(H / 2 - (cut[0].a + cut[0].z) / 2); let x = gap * 1.25; if (gap < 60) throw new Error("人と人の間がせまい：" + Math.round(gap)); if (cut.some(q => q.a < 4 || q.z > H - 5 || q.l < 4 || q.r > 1195)) throw new Error("枠からはみ出した");
         for (const q of cut) { g.drawImage(q.o, q.l - 4, q.a - 4, q.r - q.l + 8, q.z - q.a + 8, Math.round(x) - 4, q.a - 4 + up, q.r - q.l + 8, q.z - q.a + 8); x += q.r - q.l + gap * 0.94; }
         return c.toDataURL("image/png").split(",")[1];
     }, s.move);
     writeFileSync(join(share, s.id + ".png"), Buffer.from(png, "base64")); writeFileSync(join(share, s.id + ".md"), text(s));
-    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${s.id}.mp4`)], { stdio: ["pipe", "inherit", "inherit"] }), done = new Promise(r => ff.on("close", r));
-    const len = await q.evaluate(m => SIDE[m].clip.len, s.move), n = Math.round(len * 30), one = []; for (let i = 0; i < n; i++) one.push(Buffer.from(await q.evaluate(([m, t]) => { const c = document.createElement("canvas"); c.width = 720; c.height = 900; const g = c.getContext("2d"); g.fillStyle = "#ececec"; g.fillRect(0, 0, 720, 900); g.drawImage(shoot(SIDE[m], t, 720, 900, 0.1, true), 0, 0); return c.toDataURL("image/jpeg", 0.92).split(",")[1]; }, [s.move, i / 30]), "base64"));
+    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "60", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${s.id}.mp4`)], { stdio: ["pipe", "inherit", "inherit"] }), done = new Promise(r => ff.on("close", r));
+    const len = await q.evaluate(m => SIDE[m].clip.len, s.move), n = Math.round(len * 60), one = []; for (let i = 0; i < n; i++) one.push(Buffer.from(await q.evaluate(([m, t]) => { const c = document.createElement("canvas"); c.width = 720; c.height = 900; const g = c.getContext("2d"); g.fillStyle = "#ececec"; g.fillRect(0, 0, 720, 900); g.drawImage(shoot(SIDE[m], t, 720, 900, 0.1, true), 0, 0); return c.toDataURL("image/jpeg", 0.92).split(",")[1]; }, [s.move, i / 60]), "base64"));
     for (let k = 0; k < 3; k++) for (const f of one) ff.stdin.write(f); ff.stdin.end(); await done;
 }));
 await b.close();

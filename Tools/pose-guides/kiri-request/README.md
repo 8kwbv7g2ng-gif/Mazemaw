@@ -6,7 +6,7 @@
 | 番号 | 絵 | 画像AIが読む指示 | お手本 | 状態 |
 |---|---|---|---|---|
 | 0 | 立ち絵 | [0-stand.md](0-stand.md) | [0-stand.png](0-stand.png) | 絵を受け取った（`Tools/character-src/kiri_side.webp`） |
-| 1 | 待機（クナイ回し） | [1-idle-spin.md](1-idle-spin.md) | [1-idle-spin.png](1-idle-spin.png) | **いまここ**。5案の中から選んでもらっている。お手本は案1で作ってある |
+| 1 | 待機（クナイ回し） | [1-idle-spin.md](1-idle-spin.md) | [1-idle-spin.png](1-idle-spin.png) | **いまここ**。絵を待っている。回し方は「両手で同時に回す」（ユーザーが決めた）。4人分の絵と、手元の立ち絵の、5枚で動かす |
 
 キリの見本：[character-side.png](character-side.png)（受け取った立ち絵を、縦2000画素にしたもの）。[character.png](character.png) は前の向きの見本で、0 だけに使った
 
@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra
 
 Open both images and look at them before drawing. If you cannot open any of these links, do not draw from guesswork: tell me which link failed.
 
-Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the character from IMAGE 1 side by side in one row, in the exact poses of the 4 mannequins in IMAGE 2. Same direction as IMAGE 1 in all 4: almost a side view, facing the RIGHT edge of the picture. Only the right arm and the right kunai change between the figures. Flat pure green #00FF00 background.
+Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the character from IMAGE 1 side by side in one row, in the exact poses of the 4 mannequins in IMAGE 2. Same direction as IMAGE 1 in all 4: almost a side view, facing the RIGHT edge of the picture. Only the two arms and the two kunai change between the figures. In figures 2 and 3 each index finger goes THROUGH the ring of its kunai. Flat pure green #00FF00 background.
 ```
 
 リンクを開けないと言われたら：`character-side.png` と `1-idle-spin.png` を保存して添付し、`1-idle-spin.md` の「Instructions」から下を貼る。

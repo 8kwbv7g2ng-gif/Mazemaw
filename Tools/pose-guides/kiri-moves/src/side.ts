@@ -16,6 +16,8 @@ const HANG = Math.atan2(SBASE.Rk[1], SBASE.Rk[0]) * 180 / Math.PI;
 /** 腰から前へ n 回と少し回して、刃が前（deg 度）を向いた所で止まる回転数 */
 const turns = (n: number, deg = 0): number => n + (deg - HANG) / 360, dir = (deg: number): V3 => [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180), 0];
 const FRONT: V3 = [0.3, -0.02, 0.2], LOW: V3 = [0.25, -0.24, 0.22];
+/** 両手で回すとき：左の腰の刀に手を掛ける所、抜く途中、体の前（左手は、右手より前で高い所） */
+const LHIP: V3 = spin([0.17, -0.31, 0.06]), LBACK: V3 = spin([0.7, -0.2, -0.5]), LHANG = Math.atan2(SBASE.Lk[1], SBASE.Lk[0]) * 180 / Math.PI, MID: V3 = [0.12, -0.17, 0.22], MIDP: V3 = [-0.8, -0.5, 0.35], RF: V3 = [0.22, -0.21, 0.22], LF: V3 = [0.43, 0.06, -0.12];
 const one = (id: string, name: string, note: string, keys: Key[], draw: [number, number, number, number], spins: Spin[]): Move => ({ id, name, note, clip: clip(SBASE, keys, true, spins), draw });
 
 /** 待機のクナイ回し。どれも、人差し指を柄の先の輪に通して回す。刃は、下→前→上→うしろ の順に回る */
@@ -40,9 +42,13 @@ export const SPINS: Move[] = [
         { t: 2.5, m: "flow", R: [0.12, -0.17, 0.22], Rp: [-0.8, -0.5, 0.35], Rk: dir(-60) }, { t: 2.7, ct: tilt([6, 3]), R: SBASE.R, Rp: SBASE.Rp, Rk: SBASE.Rk, Rh: 0 }, end(3.6)], [0, 0.78, 1.2, 2.1],
         [{ s: "R", t0: 0.6, t1: 1.98, from: HANG, turns: turns(4, 8), toss: [1.4, 1.93, 0.27] }]),
     one("5", "両手で同時に回す", "左右の刀を抜いて、少しずらして回す", [start,
-        { t: 0.42, L: spin([0.17, -0.31, 0.06]), Lp: spin([0.7, -0.2, -0.5]) }, { t: 0.62, ct: tilt([6, 3]) },
-        { t: 0.98, ct: tilt([4, 2]), R: [0.2, -0.13, 0.22], Rp: bend, L: [0.43, 0.06, -0.12], Lp: SBASE.Lp }, { t: 1.78, R: [0.2, -0.14, 0.22], L: [0.43, 0.05, -0.12], Rh: 1, Lh: 1, Rk: dir(8), Lk: dir(8) }, { t: 2.05, R: [0.2, -0.12, 0.22], L: [0.43, 0.06, -0.12] },
-        { t: 2.45, ct: tilt([6, 3]), R: SBASE.R, Rp: SBASE.Rp, Rk: SBASE.Rk, Rh: 0, L: spin([0.17, -0.31, 0.06]), Lp: spin([0.7, -0.2, -0.5]), Lk: SBASE.Lk, Lh: 0 }, end(3.3)], [0, 0.8, 1.3, 1.9],
-        [{ s: "R", t0: 0.62, t1: 1.78, from: HANG, turns: turns(3, 8) }, { s: "L", t0: 0.62, t1: 1.7, from: Math.atan2(SBASE.Lk[1], SBASE.Lk[0]) * 180 / Math.PI, turns: 3 + (8 - Math.atan2(SBASE.Lk[1], SBASE.Lk[0]) * 180 / Math.PI) / 360 }]),
+        { t: 0.26, L: LHIP, Lp: LBACK }, { t: 0.52, ct: tilt([7, 3]), h: [SBASE.h[0], SBASE.h[1] - 0.012, SBASE.h[2]] },
+        { t: 0.65, m: "flow", R: MID, Rp: MIDP, L: [0.3, -0.13, -0.12], Lp: SBASE.Lp }, { t: 0.78, ct: tilt([4, 2]), h: SBASE.h, R: RF, Rp: bend, L: LF },
+        { t: 1.68, R: [RF[0], RF[1] - 0.01, RF[2]], L: [LF[0], LF[1] - 0.01, LF[2]] }, { t: 1.78, R: [RF[0] + 0.01, RF[1] - 0.02, RF[2]], L: [LF[0] + 0.01, LF[1] - 0.02, LF[2]], Rh: 1, Lh: 1, Rk: dir(8), Lk: dir(8) }, { t: 2.14, ct: tilt([4, 2]), R: RF, L: LF },
+        { t: 2.29, m: "flow", R: MID, Rp: MIDP, L: [0.3, -0.13, -0.12] }, { t: 2.44, ct: tilt([7, 3]), R: SBASE.R, Rp: SBASE.Rp, Rk: SBASE.Rk, Rh: 0, L: LHIP, Lp: LBACK, Lk: SBASE.Lk, Lh: 0 },
+        { t: 2.62, ct: tilt([5.5, 2.5]) }, { t: 2.9, ct: SBASE.ct, L: SBASE.L, Lp: SBASE.Lp }, end(3.6)], [0.4, 0.617, 1.275, 1.95],
+        [{ s: "R", t0: 0.52, t1: 1.78, from: HANG, turns: turns(3, 8) }, { s: "L", t0: 0.47, t1: 1.78, from: LHANG, turns: 3 + (8 - LHANG) / 360 },
+            // しまうとき：もう1回まわして、そのまま腰へ差す（抜くときと同じ絵が使える）
+            { s: "R", t0: 2.1, t1: 2.44, from: 8, turns: 1 + (HANG - 8) / 360 }, { s: "L", t0: 2.1, t1: 2.44, from: 8, turns: 1 + (LHANG - 8) / 360 }]),
 ];
-export const SIDE: Record<string, Move> = { idle: SPINS[0] as Move };
+export const SIDE: Record<string, Move> = { idle: SPINS[4] as Move };

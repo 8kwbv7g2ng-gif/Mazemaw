@@ -4,12 +4,15 @@
 // 決まりの数値は、12枚の絵を動かした ../../prototype-kiri-frames の実績から取った（曲げ方の式も、その blend と同じ）
 import * as T from "three";
 import { Doll, sample } from "./body";
-import { KINDS } from "./moves";
+import { KINDS as FRONT, type Kind } from "./moves";
+import { SPINS } from "./side";
 import "../../kiri-combo/src/main";
 
+/** 4番目に、横向きのクナイ回し（side.ts）を足す */
+const KINDS: Kind[] = [...FRONT, { key: "spin", name: "クナイ回し", rest: 0, cx: 0, moves: SPINS }];
 type P2 = [number, number];
 /** ある瞬間の、絵の中での関節の場所（m）。over＝体などに重なっている手足 */
-interface Shot { /** 刀だけを別に回せる間（輪に指を通して、体に重ならない所で回している） */ spin?: boolean; t: number; J: Record<string, P2>; /** 刀を腰から抜いている手 */ held: string; over: Set<string>; speed: Record<string, number> }
+interface Shot { /** 刀だけを別に回せる間（輪に指を通して、体に重ならない所で回している）の手 */ spin?: string; /** 輪に指を通している手（書いてあるときは、にぎった手の絵と使い分ける） */ ring?: string; t: number; J: Record<string, P2>; /** 刀を腰から抜いている手 */ held: string; over: Set<string>; speed: Record<string, number> }
 /** 絵を曲げてよい角度（度）と、残ってよいずれ */
 export interface Rule { arm: number; leg: number; body: number; covered: number; /** ずれ：体の高さに対する割合 */ still: number; /** 速い所では、1コマ（1/60秒）の動きの何倍まで許すか */ fast: number }
 export const RULES: Record<string, Rule> = {
@@ -17,6 +20,8 @@ export const RULES: Record<string, Rule> = {
     きびしい: { arm: 18, leg: 16, body: 12, covered: 5, still: 0.018, fast: 0.7 },
     ゆるい: { arm: 38, leg: 32, body: 24, covered: 14, still: 0.035, fast: 1.4 },
 };
+/** 横向きのとき、体の奥にある左腕は、切り離して体のうしろで動かせるので、大きく回してよい（度） */
+const LOOSE = 70;
 const TALL = 1.7, D = Math.PI / 180;
 /** 骨：先の関節 → [根元の関節, 決まりの種類] */
 const BONES: [string, string, "arm" | "leg" | "body"][] = [["N", "P", "body"], ["H", "N", "arm"], ...(["R", "L"] as const).flatMap(s => [["S" + s, "N", "body"], ["E" + s, "S" + s, "arm"], ["W" + s, "E" + s, "arm"], ["T" + s, "W" + s, "arm"], ["L" + s, "P", "body"], ["K" + s, "L" + s, "leg"], ["A" + s, "K" + s, "leg"], ["O" + s, "A" + s, "leg"]] as [string, string, "arm" | "leg" | "body"][])];
@@ -61,12 +66,13 @@ function shots(at: (t: number) => Record<string, T.Vector3>, length: number, loo
 function miss(d: Shot, s: Shot, r: Rule): [number, string, Record<string, P2>]
 {
     const Q: Record<string, P2> = { P: s.J.P as P2 }; let worst = 0, where = "";
+    for (const h of ["R", "L"]) if (s.ring !== undefined && s.held.includes(h) && d.held.includes(h) && s.ring.includes(h) !== d.ring?.includes(h)) { worst = 9; where = "指" + h; }
     const note = (k: string, q: P2, tip = 1): void => { const e = len(sub(q, s.J[k] as P2)) / (Math.max(r.still * TALL, (s.speed[k] ?? 0) * r.fast) * tip); if (e > worst) { worst = e; where = k; } };
     for (const [k, p, kind] of BONES)
     {
-        if (k === "TR" && s.spin && d.spin) continue;
+        if (k[0] === "T" && s.spin?.includes(k[1] as string) && d.spin?.includes(k[1] as string)) continue;
         if (k[0] === "T" && !d.held.includes(k[1] as string)) { const o = d.J.P as P2, w = d.J[k] as P2, z = s.J.P as P2; Q[k] = [z[0] + w[0] - o[0], z[1] + w[1] - o[1]]; note(k, Q[k] as P2, 1.6); continue; }      // 腰に差してある刀は、腰に付いて動く
-        const a = sub(d.J[k] as P2, d.J[p] as P2), b = sub(s.J[k] as P2, s.J[p] as P2), side = k[1] ?? "", limb = (kind === "arm" && k !== "H" ? "arm" : kind === "leg" ? "leg" : "") + side, c = (d.over.has(limb) ? r.covered : r[kind]) * D, e = 0.18 * c / (28 * D);
+        const a = sub(d.J[k] as P2, d.J[p] as P2), b = sub(s.J[k] as P2, s.J[p] as P2), side = k[1] ?? "", limb = (kind === "arm" && k !== "H" ? "arm" : kind === "leg" ? "leg" : "") + side, loose = s.ring !== undefined && limb === "armL", c = (loose ? LOOSE : d.over.has(limb) ? r.covered : r[kind]) * D, e = loose ? 0.4 : 0.18 * c / (28 * D);
         const turn = Math.max(-c, Math.min(c, wrap(ang(b) - ang(a)))), L = len(a) * Math.max(1 - e, Math.min(1 + e, len(b) / Math.max(1e-3, len(a)))), o = Q[p] as P2; Q[k] = [o[0] + Math.cos(ang(a) + turn) * L, o[1] + Math.sin(ang(a) + turn) * L];
         note(k, Q[k] as P2, k[0] === "T" ? 1.6 : 1);                                            // 刃の先は、手より大きく動いて見えるので少しゆるめる
     }
@@ -108,7 +114,7 @@ interface Item { name: string; kind?: number; move?: number; now: number[] }
 function load(m: Item, cutBlade: boolean): Shot[]
 {
     if (m.kind === undefined) { const A = joints(2, 4, 0), B = comboAt(0), gap: Record<string, T.Vector3> = {}; for (const k in A) if (B[k]) gap[k] = (A[k] as T.Vector3).clone().sub(A.P as T.Vector3).sub((B[k] as T.Vector3).clone().sub(B.P as T.Vector3)); return shots(t => comboNear(t, gap), 1.2, false); }
-    const c = (KINDS[m.kind] as typeof KINDS[0]).moves[m.move as number]!.clip, S = shots(t => joints(m.kind as number, m.move as number, t), c.len, c.loop); if (cutBlade) for (const s of S) s.spin = s.held.includes("R"); return S;
+    const c = (KINDS[m.kind] as typeof KINDS[0]).moves[m.move as number]!.clip, S = shots(t => joints(m.kind as number, m.move as number, t), c.len, c.loop); if (cutBlade) for (const s of S) s.spin = m.kind === 4 ? s.held : s.held.includes("R") ? "R" : ""; if (m.kind === 4) for (const s of S) { const g = sample(c, s.t).ring; s.ring = ["R", "L"].filter(h => (g?.[h as "R" | "L"]?.w ?? 0) > 0.5).join(""); } return S;
 }
 /** i 番目の動きについて：今のお手本で足りない瞬間、はじめから数えた最小の枚数、今のお手本に足せばよい絵 */
 export function count(list: Item[], i: number, cutBlade: boolean): unknown
