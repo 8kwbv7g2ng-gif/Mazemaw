@@ -6,7 +6,7 @@
 | 番号 | 絵 | 画像AIが読む指示 | お手本 | 状態 |
 |---|---|---|---|---|
 | 0 | 立ち絵 | [0-stand.md](0-stand.md) | [0-stand.png](0-stand.png) | 絵を受け取った（`Tools/character-src/kiri_side.webp`） |
-| 1 | 待機（クナイ回し） | [1-idle-hip.md](1-idle-hip.md) | [1-idle-hip.png](1-idle-hip.png) | **いまここ**。絵を待っている。回し方は「両手で同時に回す」（ユーザーが決めた）。4人分の絵と、手元の立ち絵の、5枚で動かす |
+| 1 | 待機（クナイ回し） | [1-idle-hip.md](1-idle-hip.md) | [1-idle-hip.png](1-idle-hip.png) | 絵を受け取った（`Tools/character-src/kiri_idle_spin.webp`）。立ち絵と合わせて5枚で動かした（`Tools/prototype-kiri-idle/`） |
 
 キリの見本：[character-side.png](character-side.png)（受け取った立ち絵を、縦2000画素にしたもの）。[character.png](character.png) は前の向きの見本で、0 だけに使った
 

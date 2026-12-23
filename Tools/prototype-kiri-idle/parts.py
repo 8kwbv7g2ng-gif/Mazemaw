@@ -1,0 +1,115 @@
+"""受け取った5枚の絵（立ち絵＋待機の4人）を同じ位置にそろえ、動かす部品（体・右腕・左腕・クナイ）に切り分ける。
+座標は、そろえたあとの1コマ（900×1000画素。足の裏が y=968 あたり）の画素。R＝手前の右腕、L＝奥の左腕"""
+import math, pathlib
+import cv2, numpy as np
+from PIL import Image
+
+SRC = pathlib.Path(__file__).resolve().parent / "../character-src"
+W, H = 900, 1000
+OFF = [(-87.36, 60), (305.72, 60), (800, 60), (1292.85, 60)]   # 4人の絵から切り出す左上（肩の模様を重ねて測った。小数はそのまま補間する）
+STAND = (0.4324113, 45, 13)                                   # 立ち絵の縮める割合と、左上のずらし
+
+def key(im):
+    """緑の背景を抜き、縁に残った緑も取る（色は透明度を掛けた形で持つ）"""
+    f = im.astype(np.float32); bg = np.median(f[:12].reshape(-1, 3), axis=0); strong = bg[1] - max(bg[0], bg[2])
+    a = np.clip((0.80 - (f[..., 1] - np.maximum(f[..., 0], f[..., 2])) / strong) / 0.62, 0, 1)
+    c = np.clip(f - bg * (1 - a[..., None]), 0, 255 * a[..., None]); e = cv2.dilate((a < 0.98).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0] * np.where(e, 0.64, 0.85), c[..., 2]))
+    return np.dstack([c * (a[..., None] > 0), a * 255]).astype(np.float32)
+
+def cells():
+    """5枚を、同じ位置・同じ大きさの1コマずつにする。返す順は D（立ち絵）, 1, 2, 3, 4"""
+    s = key(np.asarray(Image.open(SRC / "kiri_side.webp").convert("RGB"))); k, dx, dy = STAND
+    s = cv2.resize(s, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); out = {"D": np.clip(cv2.warpAffine(s, np.float32([[1, 0, -dx], [0, 1, -dy]]), (W, H), flags=cv2.INTER_CUBIC), 0, 255)}
+    f = key(np.asarray(Image.open(SRC / "kiri_idle_spin.webp").convert("RGB"))); n, L, st, _ = cv2.connectedComponentsWithStats((f[..., 3] > 60).astype(np.uint8), connectivity=8)
+    big = sorted((i for i in range(1, n) if st[i, 4] > 50000), key=lambda i: st[i, 0]); assert len(big) == 4, "4人に分けられない"
+    for i, b in enumerate(big):
+        m = cv2.dilate((L == b).astype(np.uint8), np.ones((5, 5), np.uint8)); x, y = OFF[i]
+        out[i + 1] = np.clip(cv2.warpAffine(f * m[..., None], np.float32([[1, 0, -x], [0, 1, -y]]), (W, H), flags=cv2.INTER_CUBIC), 0, 255)
+    return out
+
+def poly(p, soft=0.7):
+    m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [np.round(np.float32(p) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4); m = m.astype(np.float32) / 255
+    return cv2.GaussianBlur(m, (0, 0), soft) if soft else m
+def box(x, y, w, h): return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+def skin(im, area):
+    """手だけを取り出す（肌の色＋まわりの線）。クナイの輪・柄は入らない"""
+    r, g, b = im[..., 0], im[..., 1], im[..., 2]; m = ((r > 165) & (r - b > 66) & (g > 75) & (g < r * 0.86) & (b > 34) & (im[..., 3] > 200)).astype(np.uint8) * (poly(area, 0) > 0.5)
+    n, L, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4); m = (L == 1 + int(np.argmax(st[1:, 4]))).astype(np.uint8)
+    c, _ = cv2.findContours(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); q = np.zeros_like(m); cv2.drawContours(q, c, -1, 1, -1)
+    return cv2.GaussianBlur(cv2.dilate(q, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))).astype(np.float32), (0, 0), 0.6)
+
+# 腕の切り抜き線。R：[肩の上 → 外側 → そで口の下]＋[そで口の上 → 内側 → 肩]
+RARM = {
+    "D": [(312, 231), (305, 225), (290, 231), (280, 241), (270, 254), (262, 262), (245, 278), (224, 296), (207, 314), (192, 328), (172, 345), (172, 400), (240, 446), (262, 441), (266, 440), (272, 449), (280, 460), (289, 467), (300, 462), (313, 439), (306, 432), (300, 425.5), (294, 418), (280, 399), (270, 383), (262, 372), (264, 365), (257, 356), (263, 350), (271, 341), (278, 336), (287, 326), (297, 320), (310, 313), (322, 304), (332, 291), (335, 277), (335, 265), (330, 250), (320, 238)],
+    1: [(315, 232), (305, 226), (290, 233), (279, 245), (270, 260), (262, 285), (250, 325), (225, 380), (225, 408), (262, 418), (280, 424), (310, 434), (340, 450), (360, 465), (371, 469), (380, 460), (391, 439), (370, 426), (352, 415), (328, 394), (317, 382), (304, 366), (309, 350), (315, 335), (321, 318), (334, 306), (340, 290), (340, 270), (336, 252), (325, 240)],
+    2: [(322, 234), (307, 226), (292, 232), (280, 245), (272, 258), (265, 268), (260, 300), (255, 400), (268, 413), (285, 420), (300, 430), (320, 433), (350, 440), (375, 450), (385, 456), (397, 462), (408, 468), (416, 458), (424, 437), (412, 434), (402, 422), (380, 412), (362, 401), (347, 387), (330, 371), (330, 352), (332, 328), (336, 310), (344, 292), (346, 275), (342, 257), (335, 245)],
+    3: [(320, 234), (307, 226), (292, 233), (281, 247), (273, 260), (263, 272), (257, 400), (268, 413), (285, 420), (302, 429), (325, 432), (355, 440), (380, 449), (390, 453), (400, 460), (411, 463), (419, 452), (426, 435), (412, 428), (400, 423), (380, 411), (360, 400), (342, 385), (330, 371), (330, 352), (332, 332), (334, 315), (342, 297), (344, 277), (339, 260), (330, 245)],
+}
+RHAND = {"D": box(280, 434, 80, 84), 1: box(366, 434, 105, 72), 2: box(400, 434, 102, 70), 3: box(406, 430, 76, 66)}
+LARM = {   # 左腕は体のうしろから出ている所だけ。左の線が体のふち
+    "D": [(416, 366), (416, 372), (413, 396), (407, 421), (500, 421), (506, 366)],
+    0: [(416, 340), (418, 362), (415, 373), (410, 398), (408, 418), (402, 432), (418, 456), (430, 474), (440, 490), (450, 491), (461, 482), (465, 475), (463, 466), (470, 440), (450, 380), (430, 340)],
+    1: [(412, 285), (414, 310), (415, 335), (413, 365), (410, 390), (406, 414), (410, 422), (440, 424), (478, 454), (485, 452), (501, 428), (470, 370), (430, 285)],
+    2: [(410, 278), (414, 290), (415, 305), (416, 340), (414, 350), (414, 375), (412, 392), (420, 412), (445, 420), (505, 454), (512, 450), (529, 424), (480, 360), (430, 280)],
+    3: [(410, 282), (412, 297), (416, 315), (415, 340), (415, 365), (413, 385), (428, 401), (443, 411), (462, 414), (497, 428), (510, 433), (523, 442), (530, 440), (544, 418), (485, 350), (430, 285)],
+}
+LHAND = {"D": box(486, 362, 80, 52), 0: box(440, 474, 46, 66), 1: box(474, 422, 100, 60), 2: box(504, 420, 100, 58), 3: box(520, 414, 66, 66)}
+# 関節（肩・ひじ・手首・手の先）と、クナイの輪の中心
+JR = {"D": [(303, 262), (218, 362), (298, 451), (330, 492)], 1: [(303, 262), (268, 387), (381, 454), (420, 474)], 2: [(303, 262), (292, 393), (415, 452), (458, 470)], 3: [(303, 262), (291, 390), (417, 449), (458, 464)]}
+JL = {"D": [(395, 285), (402, 398), (494, 393), (530, 391)], 0: [(395, 285), (424, 400), (452, 483), (464, 515)], 1: [(395, 285), (428, 397), (488, 439), (525, 455)], 2: [(395, 285), (446, 392), (517, 437), (555, 454)], 3: [(395, 285), (452, 386), (532, 429), (562, 450)]}
+RINGR = {"D": (334, 430), 1: (439, 466), 2: (474, 465), 3: (411, 453)}
+RINGL = {"D": (415, 442), 0: (474, 485), 1: (540, 453), 2: (573, 447), 3: (512, 437)}
+HANGR, HANGL, HELDL, GRIPR, GRIPL = 105.4, 97.0, 110.0, 28.0, 27.0   # 刃の向き（度。右が0、下が90）
+
+def paint(im, hole, r=5):
+    """im の hole を、まわりの色で塗る（ほとんど見えない所だけに使う）。絵の外の透明な所は、服の色とみなす"""
+    x0, x1 = np.flatnonzero(hole.any(0))[[0, -1]]; y0, y1 = np.flatnonzero(hole.any(1))[[0, -1]]; s = (slice(max(0, y0 - 20), y1 + 21), slice(max(0, x0 - 20), x1 + 21))
+    im = im.copy(); q = (im[s][..., :3] + (1 - im[s][..., 3:] / 255) * np.float32([52, 42, 42])).clip(0, 255).astype(np.uint8)
+    im[s][..., :3] = np.where(hole[s][..., None], cv2.inpaint(q, hole[s].astype(np.uint8), r, cv2.INPAINT_TELEA), im[s][..., :3]); im[hole, 3] = 255; return im
+
+LONG, NECK = 221, 78     # クナイの長さ（輪の中心から刃の先）と、輪から刃の付け根まで
+def knife(c):
+    """クナイ1本。輪と刃は4人目の左手のクナイから取り、手で隠れている柄は3人目の柄をつないで作る。返す絵は輪の中心が (260,260)、刃が右を向く"""
+    def lay(im, at, deg, x):     # im の点 at を (x, 260) へ、deg の向きを右へ
+        a = math.radians(deg); ca, sa = math.cos(a), math.sin(a); m = np.float32([[ca, -sa, at[0] - x * ca + 260 * sa], [sa, ca, at[1] - x * sa - 260 * ca]])
+        return np.clip(cv2.warpAffine(im, m, (520, 520), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP), 0, 255)
+    yy, xx = np.mgrid[0:520, 0:520].astype(np.float32); ring = lay(c[3], (511.5, 442), 27, 260) * np.clip(15.6 - np.hypot(xx - 260, yy - 260), 0, 1)[..., None]
+    ring = np.where((xx > 267)[..., None], np.flip(np.roll(ring, -1, 1), 1), ring)               # 手に触れる右の端は、左の端を裏返して使う
+    b = lay(c[2], (489, 491.5), 56.6, 260)[255:266, 254:264]; tile = np.hstack([b, b[:, ::-1]] * 4)[:, :NECK - 11]; stick = np.zeros((520, 520, 4), np.float32); stick[255:266, 273:273 + tile.shape[1]] = tile
+    e = np.abs(yy - 260); stick[..., :3] *= np.clip((5.6 - e) / 1.6, 0.12, 1)[..., None]; stick *= np.clip(6 - e, 0, 1)[..., None]; stick[..., 3] = np.where(stick[..., 3] > 0, np.clip(6 - e, 0, 1) * 255, 0)
+    blade = lay(c[3], (584, 469), 28.4, 260 + NECK) * np.clip(xx - (259 + NECK), 0, 1)[..., None] * (e < 40)[..., None]
+    return over(blade, over(stick, ring))
+
+def over(a, b): return a + b * (1 - a[..., 3:] / 255)
+
+def build():
+    c = cells(); p = {}; f = {"D": c["D"], 0: c[1], 1: c[2], 2: c[3], 3: c[4]}     # D＝立ち絵、0＝1人目（腰でにぎる）、1＝2人目（抜いた直後）、2＝3人目（回す）、3＝4人目（つかむ）
+    p["knife"] = knife({2: f[2], 3: f[3]})
+    for k in ("D", 1, 2, 3): p["R", k] = f[k] * np.maximum(poly(RARM[k]), skin(f[k], RHAND[k]))[..., None]
+    for k in ("D", 0, 1, 2, 3):
+        im = f[k]
+        if k in (0, 3):
+            x, y = (415, 442) if k == 0 else (511.5, 442); hole = (np.hypot(*(np.mgrid[0:H, 0:W][::-1] - np.float32([x, y])[:, None, None])) < 17.5) & (poly(LARM[k], 0) > 0.5); im = paint(im, hole)
+            if k == 0: im[..., :3] *= 1 - 0.85 * cv2.GaussianBlur(cv2.polylines(np.zeros((H, W), np.float32), [np.int32([(402, 430), (418, 456), (430, 472)])], False, 1.0, 2, cv2.LINE_AA), (0, 0), 0.5)[..., None]     # 輪で隠れていた、そでの下のふちの線
+        q = im * np.maximum(poly(LARM[k]), skin(f[k], LHAND[k]))[..., None]; edge = LARM[k][:{"D": 4, 0: 6}.get(k, 6)]
+        back = np.zeros((H, W, 4), np.float32); back[:] = (44, 37, 38, 255); p["L", k] = over(q, back * poly([(x + 1.5, y) for x, y in edge] + [(x - 45, y) for x, y in reversed(edge)])[..., None])     # 体のうしろに隠れる続き。腕が前へ出たときに、すき間が見えないようにする
+    # 腰に差したままのクナイ（立ち絵から）
+    d = f["D"]; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    hip = np.maximum(np.clip(16.5 - np.hypot(xx - 332.5, yy - 430), 0, 1), np.maximum(poly([(322, 441), (338, 441), (328, 470), (312, 470)], 0.5), poly([(306, 498), (320, 498), (325, 541), (283, 622), (277, 641), (274, 641), (279, 600), (285, 531)], 0.5)))
+    p["hipR"] = d * hip[..., None]
+    p["hipL"] = d * np.maximum(np.clip(17 - np.hypot(xx - 415, yy - 442), 0, 1), poly([(400, 455), (420, 455), (412, 486), (421, 512), (412, 539), (398, 505)], 0.5))[..., None]
+    # 体：立ち絵から腕とクナイを取り、隠れていた所を3人目の絵で埋める（腰から下は少しずれているので合わせる）
+    s = np.clip((yy - 385) / 60, 0, 1); s = s * s * (3 - 2 * s); back = np.clip(cv2.remap(f[2], xx - 4 * s, yy - 4 * s, cv2.INTER_CUBIC, borderValue=(0, 0, 0, 0)), 0, 255)
+    gone = np.maximum(poly(RARM["D"], 0), np.maximum(skin(d, RHAND["D"]), hip)); gone = cv2.dilate(gone, np.ones((5, 5), np.uint8))
+    armb = cv2.remap(np.maximum(poly(RARM[2], 0), skin(f[2], RHAND[2])), xx - 4 * s, yy - 4 * s, cv2.INTER_LINEAR); armb = cv2.dilate(armb, np.ones((5, 5), np.uint8))
+    chest = poly([(303, 226), (284, 240), (276, 270), (276, 335), (287, 372), (299, 420), (306, 448), (418, 452), (418, 226)], 0) > 0.5
+    tail = (xx < 285) & (yy < 350); use = (gone > 0.02) | tail; body = np.where(use[..., None], back * (1 - armb[..., None]), d)
+    hole = (use & (armb > 0.02) & chest); body = paint(body, hole, 4)
+    front = poly([(416.5, 340), (417, 372), (413, 396), (407, 419), (403, 432), (406, 447), (409, 455), (411.5, 468), (410, 483), (405, 494), (401, 503), (403.5, 512), (412, 538), (600, 538), (600, 340)], 0)   # 胸と腹の前のふち。左腕と左腰のクナイを外す
+    body = body * (1 - front[..., None]); p["body"] = body
+    return p
+
+if __name__ == "__main__":
+    import pickle, sys
+    p = build(); pickle.dump(p, open(sys.argv[1], "wb"))
