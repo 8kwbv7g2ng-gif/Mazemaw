@@ -12,6 +12,7 @@ import kiriParts from "./art/kiri_rig.json";
 import noaFrames from "./art/noa_frames.webp";
 import noaSheet from "./art/noa_frames.json";
 import { FrameHero, NOA, type Quake } from "./frames";
+import { Relight } from "./relight";
 import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 
@@ -75,6 +76,7 @@ void main(){
 }`;
 
 let canvas: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;
+let relight: Relight | null = null, restore: () => void = () => {};
 let broken = false, shown = "", raf = 0, last = 0;
 const images: Record<string, HTMLImageElement> = {};
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;   // 「動きを減らす」設定の端末では動かさない
@@ -192,7 +194,10 @@ function setup(): boolean
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const loc = g.getAttribLocation(pr, "p");
     g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    const tex = g.createTexture(), points = g.getParameter(g.ARRAY_BUFFER_BINDING) as WebGLBuffer | null, cv = canvas;
+    g.bindTexture(g.TEXTURE_2D, tex);
+    relight = new Relight(g, () => cv.offsetWidth, [0.08, 0.93], 0.35);       // 1枚の絵には、うすい光のふちが焼きこまれているので落とす
+    restore = () => { g.useProgram(pr); g.bindTexture(g.TEXTURE_2D, tex); g.bindBuffer(g.ARRAY_BUFFER, points); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0); };
     for (const [k, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, k, val);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     prog = pr;
@@ -206,8 +211,10 @@ function still(box: Element, id: string): void { const h = HEROES[id]; if (h) bo
 function draw(now: number): void
 {
     if (!gl || !prog) return;
+    const lit = relight?.begin() ?? false;
     gl.uniform1f(gl.getUniformLocation(prog, "t"), calm() ? 0 : now / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (lit) { relight?.end(); restore(); }
 }
 
 function loop(now: number): void

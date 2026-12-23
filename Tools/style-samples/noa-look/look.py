@@ -1,4 +1,4 @@
-# ノアの絵を、AIらしさを減らして背景になじませる見本5つ（ユーザーの返事待ち。ゲームには入っていない）。opencv・numpy・Pillow が要る
+# ノアの絵を、AIらしさを減らして背景になじませる見本5つ（ユーザーは1番「光だけ合わせる」を選んだ。ゲームの中では src/client/relight.ts が同じ光を当てる）。opencv・numpy・Pillow が要る
 import sys,numpy as np,cv2
 import importlib.util as U
 from PIL import Image,ImageDraw,ImageFont

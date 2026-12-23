@@ -2,6 +2,8 @@
 // 前半は前の絵を次の姿勢へ向けて曲げ、後半は次の絵を前の姿勢から戻す。まん中で入れかえるので、少ない絵でもなめらかにつながる。
 // 座標は、絵の画素。原点は後ろ足の接地した所、x は右（敵の方）、y は下が＋
 
+import { Relight } from "./relight";
+
 type P = [number, number];
 type PartName = "body" | "shield" | "arm";
 export type Joints = Record<string, P>;
@@ -33,6 +35,7 @@ const BONES: Record<PartName, Bone[]> = {
 };
 const CELL = 15;                                  // 絵を曲げる網の目の大きさ
 const SHARP = { body: 5, shield: 1, arm: 7 };     // 大きいほど、骨の境目でくっきり曲がる
+const HEAD = -410;                                // 頭のてっぺんの高さ（光の当て方に使う）
 const SWAP = 0.16, TRAIL_SEC = 0.1, GLOW_PX = 3.2;
 
 const VERT = `attribute vec2 p;attribute vec2 uv;attribute vec4 c;uniform vec4 view;uniform vec2 off;varying vec2 u;varying vec4 col;
@@ -81,6 +84,9 @@ export class FrameHero
     private readonly pose: Record<string, Joints> = {};      // その姿勢で使う位置（goal で直したもの）
     private readonly meshes: Record<string, Record<PartName, Mesh>> = {};
     private readonly buf: WebGLBuffer;
+    private readonly prog: WebGLProgram;
+    private readonly tex: WebGLTexture | null;
+    private readonly relight: Relight;    // 背景の光を当てる
     private time = 0;
     private rest = 0;                     // 待機を始めてからの秒数
     private now = 0;
@@ -109,10 +115,12 @@ export class FrameHero
         g.linkProgram(pr);
         if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr) ?? "シェーダーを作れない");
         g.useProgram(pr);
+        this.prog = pr;
+        this.relight = new Relight(g, () => canvas.offsetWidth, [(HEAD - view[1]) / view[3], (8 - view[1]) / view[3]]);
         this.buf = g.createBuffer() as WebGLBuffer;
         for (const n of ["p", "uv", "c"]) { this.loc[n] = g.getAttribLocation(pr, n); g.enableVertexAttribArray(this.loc[n] as number); }
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        g.bindTexture(g.TEXTURE_2D, g.createTexture());
+        this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex);
         for (const [key, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, key, val);
         g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
         for (const n of ["view", "off", "tint", "fade"]) this.at[n] = g.getUniformLocation(pr, n);
@@ -254,8 +262,9 @@ export class FrameHero
         for (const part of (behind ? ["shield", "body", "arm"] : ["body", "shield", "arm"]) as PartName[])
             for (const [f, a] of [[this.from, mixIn < 1 ? 1 : 0], [this.to, mixIn]] as const)
                 if (a > 0) { const q = (this.meshes[f] as Record<PartName, Mesh>)[part]; show.push([q, this.skin(q), a]); }
+        const lit = this.relight.begin();
         g.uniform4f(this.at.tint ?? null, ...this.spec.glow, 0.13);
-        for (let i = 0; i < 6; i++)
+        for (let i = 0; i < 6 && !lit; i++)      // ふちの光は、黒い画面で見えやすくするため。背景の光が当たるときは要らない
         {
             const q = i * Math.PI / 3;
             g.uniform2f(this.at.off ?? null, Math.cos(q) * GLOW_PX, Math.sin(q) * GLOW_PX);
@@ -263,6 +272,7 @@ export class FrameHero
         }
         g.uniform2f(this.at.off ?? null, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0);
         for (const [s, v, a] of show) this.put(s, v, a);
+        if (lit) { this.relight.end(); g.useProgram(this.prog); g.bindTexture(g.TEXTURE_2D, this.tex); }
         this.sweep();
         for (const a of this.motion?.shocks ?? []) this.shock(a, this.now - a.t);
         for (const a of this.motion?.sparks ?? []) this.burst(a, this.now - a.t);
