@@ -43,7 +43,7 @@ dt{color:var(--sub)}dd{margin:0}
 #kira .view{display:block}
 .two{display:grid;gap:16px 24px}.two .lead{margin:0 0 6px}.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}.side .stage{aspect-ratio:auto;height:180px}
 .step{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.step button{padding-inline:4px}.step p{grid-column:1/-1;margin:0}
-#hit h3{margin:22px 0 4px}
+#magic .side .stage{height:224px}
 .film{position:relative;display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}.film button{flex:0 0 84px;padding:0;overflow:hidden;border-width:1.5px}.film canvas{position:static;height:92px}.film span{display:block;font-size:14px;line-height:1.7}
 .film button[aria-current]{border-color:var(--gold);color:var(--gold)}
 
@@ -73,16 +73,13 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <h1>ユノの動き 見本</h1>
 <p>立ち絵は、横向きの3番に決まりました。つえの、布の色になっていた所を木に直し、ほかの動きの見本も同じ向きにそろえました。</p>
 </header>
-<nav><div class="in"><div class="links"><a href="#kira">待機</a><a href="#hit">打撃</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
+<nav><div class="in"><div class="links"><a href="#kira">待機</a><a href="#hit">打撃</a><a href="#magic">魔法</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="kira"><h2>できた待機</h2><p class="lead">横向きの立ち絵1枚の形を、なめらかに変えて動かしています。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
-<section id="hit"><h2>できた打撃</h2><p class="lead">振りかぶると目に涙がたまり、口が泣きそうな形になります。目をつぶって叩き、そっと開けて構えに戻ります。顔も服も、どのコマも同じ1枚の絵です。</p>
-<div class="two"><div><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶって叩く"></canvas></div>
-<div class="step"><button id="hit-prev">前のコマ</button><button id="hit-run">とめる</button><button id="hit-next">次のコマ</button><p id="hit-name"></p></div></div>
-<div class="row"><p class="lead">コマの絵を押すと、そのコマで止まります。</p><div class="film" id="hit-film"></div></div>
-<div class="side"><div><p class="lead">顔（拡大）</p><div class="stage"><canvas id="hit-face" aria-hidden="true"></canvas></div></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></div></section>
+<section id="hit" class="made"><h2>できた打撃</h2><p class="lead">振りかぶると目に涙がたまり、口が泣きそうな形になります。目をつぶって叩き、そっと開けて構えに戻ります。顔も服も、どのコマも同じ1枚の絵です。</p></section>
+<section id="magic" class="made"><h2>できた魔法</h2><p class="lead">つえを高く持ち上げて地面を突くと、敵の足もとから光の柱が立ちます。そのまま目をふせて祈り、構えに戻ります。光は仮の絵です。</p></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、「次はこれ」の回の文を Muse に貼る</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
+<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、文を Muse に貼る（いま頼む物はありません。魔法は、届いている絵だけで作れました）</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
@@ -221,37 +218,68 @@ try { art = await Idle.make(IDLE_ART); requestAnimationFrame(loop); }
 catch { game.remove(); big.replaceWith(el("p", "lead", "この端末では、待機の動きを表示できません。別のブラウザで開いてください。")); }
 </script>
 <script type="module">
-// できた打撃（src/strike.py が作ったこま）。1こまずつ見せる
-const k = FRAMES.scale, { files, shots, end } = FRAMES.strike;
-const START = .7, END = START + end;      // START＝構えて待つ秒
+// できた打撃と魔法（src/strike.py・src/magic.py が作ったこま）。1こまずつ見せる
+const k = FRAMES.scale, START = .7;      // START＝構えて待つ秒
 const GAME = 162 / 1476;      // ゲームでの立ち絵の大きさ（高さ162画素の枠に、1476画素の絵を入れている）
-const L = Math.min(...shots.map(s => s.cut[5])), T = Math.min(...shots.map(s => s.cut[6])), w = Math.max(...shots.map(s => s.cut[5] + s.cut[3])) - L, h = Math.max(...shots.map(s => s.cut[6] + s.cut[4])) - T;      // どのこまも入る、いちばん小さい枠
 const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const big = document.getElementById("hit-big"), game = document.getElementById("hit-game"), near = document.getElementById("hit-face"), film = document.getElementById("hit-film"), name = document.getElementById("hit-name"), play = document.getElementById("hit-run");
-let time = 0, last = performance.now(), seen = true, shown = "", run = !calm, mark = -1;
-try {
-  const sheets = await Promise.all(files.map(pic));
-  const from = n => n ? shots[n].at + START : 0, now = () => shots.findLastIndex((s, n) => from(n) <= time + 1e-6);
-  const go = n => { n = (n + shots.length) % shots.length; time = from(n); run = false; };
-  const put = (cv, n, zoom) => {      // zoom＝立ち絵の画素との比。"face" は顔だけを大きく。無ければ、枠いっぱい
-    const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W) return;
-    cv.width = W; cv.height = H; const c = cv.getContext("2d"), face = zoom === "face", z = face ? Math.min(W, H) / 150 : zoom ? zoom * d / k : Math.min(H * .95 / h, W * .97 / w), [i, x, y, a, b, ox, oy] = shots[n].cut, [hx, hy] = shots[n].head;
-    c.imageSmoothingQuality = "high"; c.drawImage(sheets[i], x, y, a, b, face ? W / 2 + (ox - hx - 6) * z : (W - w * z) / 2 + (ox - L) * z, face ? H / 2 + (oy - hy - 4) * z : H * .97 - (h - oy + T) * z, a * z, b * z);
-  };
-  document.getElementById("hit-prev").onclick = () => go(now() - 1); document.getElementById("hit-next").onclick = () => go(now() + 1); play.onclick = () => { run = !run; };
-  const cells = shots.map((s, n) => { const b = el("button"), cv = el("canvas"); b.append(cv, el("span", "", String(n + 1))); b.setAttribute("aria-label", `${n + 1}コマ目　${s.name}`); b.onclick = () => go(n); film.append(b); return b; });
-  new ResizeObserver(() => cells.forEach((b, n) => put(b.firstChild, n))).observe(film);
-  new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(document.getElementById("hit"));
-  const loop = t => {
-    requestAnimationFrame(loop); if (run && seen) time = (time + Math.min(.1, (t - last) / 1000) * speed) % END; last = t;
-    const n = now(), key = [n, run, big.clientWidth, big.clientHeight, devicePixelRatio].join();
-    if (!seen || key === shown) return; shown = key; put(big, n); put(game, n, GAME); put(near, n, "face");
-    play.textContent = run ? "とめる" : "動かす"; name.textContent = `${n + 1} / ${shots.length}　${shots[n].name}`;
-    if (mark >= 0) cells[mark].removeAttribute("aria-current"); cells[mark = n].setAttribute("aria-current", "true");
-    const c = cells[n]; if (!run && (c.offsetLeft < film.scrollLeft || c.offsetLeft + c.offsetWidth > film.scrollLeft + film.clientWidth)) film.scrollLeft = c.offsetLeft - (film.clientWidth - c.offsetWidth) / 2;      // 止めているときだけ、今のコマが見える所まで送る
-  };
-  requestAnimationFrame(loop);
-} catch { document.querySelector(".side").remove(); big.replaceWith(el("p", "lead", "絵を読みこめませんでした。ページを開き直してください。")); }
+const clamp = v => Math.min(1, Math.max(0, v));
+const FOE = 330;      // 光の柱が立つ所。つえの下の端からの距離（こまの画素）
+
+/** 魔法の光（仮の絵）。c はこまの画素で描ける。t＝秒、s＝そのこま */
+function light(c, t, s, { stomp, hit, end }) {
+  if (t <= 0) return;
+  const [gx, gy] = s.gem, fx = FRAMES.magic.shots.find(x => x.at >= stomp).foot[0], fy = FRAMES.size[1] - 12, out = 1 - clamp((t - .72) / .25), e = t - hit + .03;
+  const glow = (x, y, r, color, a) => { if (a <= 0 || r <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, "transparent"); c.globalAlpha = Math.min(1, a); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  const ring = (x, r, a, w) => { if (a <= 0) return; c.globalAlpha = a; c.strokeStyle = "#c9a4ff"; c.lineWidth = w; c.beginPath(); c.ellipse(x, fy, r, r * .2, 0, 0, 7); c.stroke(); };
+  c.globalCompositeOperation = "lighter";
+  const up = clamp(t / stomp);      // 宝石に、光がたまる
+  glow(gx, gy, 40 + 70 * up, "#7a3cff", (.25 + .65 * up) * out); glow(gx, gy, 14 + 26 * up, "#f4e8ff", .85 * up * out);
+  if (t >= stomp - .001) { const u = t - stomp; glow(fx, fy, 90, "#b07cff", 1 - u / .2); for (const d of [0, .07]) { const q = clamp((u - d) / .34); if (u >= d) ring(fx, 20 + 330 * (1 - (1 - q) ** 2), .9 * (1 - q), 5 * (1 - q) + 1); } }
+  if (e > 0 && out > 0) {
+    const x = fx + FOE, high = 900 * (1 - (1 - clamp(e / .07)) ** 2), slim = .35 + .65 * out;
+    glow(x, fy, 190, "#7a3cff", .8 * out); ring(x, 92, out, 4);
+    [[74, "#7a3cff", .55], [46, "#a970ff", .6], [20, "#fff4ff", .95]].forEach(([w, color, a]) => {
+      w *= slim; const g = c.createLinearGradient(0, fy, 0, fy - high); g.addColorStop(0, color); g.addColorStop(.55, color); g.addColorStop(1, "transparent"); c.globalAlpha = a * out; c.fillStyle = g;
+      c.beginPath(); c.ellipse(x, fy, w, w * .2, 0, 0, Math.PI); c.lineTo(x - w, fy - high); c.lineTo(x + w, fy - high); c.fill();
+    });
+    for (let i = 0; i < 12; i++) { const h = (i * .37 + t * (.9 + i % 3 * .35)) % 1; glow(x + Math.sin(i * 2.4) * 96, fy - h * high * .8, 5 + i % 3 * 3, "#ffffff", .9 * out * (1 - h)); }      // のぼっていく光の粒
+  }
+}
+
+async function made(id, label, { files, shots, end, ...more }, glow) {
+  const box = document.getElementById(id), node = (tag, cls, ...kids) => { const e = el(tag, cls); e.append(...kids); return e; }, canvas = text => { const c = el("canvas"); if (text) { c.setAttribute("role", "img"); c.setAttribute("aria-label", text); } else c.setAttribute("aria-hidden", "true"); return c; };
+  const big = canvas(label), game = canvas(), near = canvas(), film = el("div", "film"), name = el("p"), back = el("button", "", "前のコマ"), play = el("button", "", "とめる"), next = el("button", "", "次のコマ");
+  const side = node("div", "side", node("div", "", el("p", "lead", "顔（拡大）"), node("div", "stage", near)), node("div", "", el("p", "lead", "ゲームでの大きさ"), node("div", "stage", game)));
+  box.append(node("div", "two", node("div", "", node("div", "stage tall", big), node("div", "step", back, play, next, name)), node("div", "row", el("p", "lead", "コマの絵を押すと、そのコマで止まります。"), film), side));
+  const END = START + end, L = Math.min(...shots.map(s => s.cut[5])), T = Math.min(...shots.map(s => s.cut[6])), w = Math.max(...shots.map(s => s.cut[5] + s.cut[3])) - L, h = Math.max(...shots.map(s => s.cut[6] + s.cut[4])) - T;      // どのこまも入る、いちばん小さい枠
+  let time = 0, last = performance.now(), seen = true, shown = "", run = !calm, mark = -1;
+  try {
+    const sheets = await Promise.all(files.map(pic));
+    const from = n => n ? shots[n].at + START : 0, now = () => shots.findLastIndex((s, n) => from(n) <= time + 1e-6);
+    const go = n => { n = (n + shots.length) % shots.length; time = from(n); run = false; };
+    const put = (cv, n, zoom, lit) => {      // zoom＝立ち絵の画素との比。"face" は顔だけを大きく。無ければ、枠いっぱい
+      const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W) return;
+      cv.width = W; cv.height = H; const c = cv.getContext("2d"), s = shots[n], face = zoom === "face", wide = lit ? w + 330 : w, z = face ? Math.min(W, H) / 150 : zoom ? zoom * d / k : Math.min(H * (lit ? .88 : .95) / h, W * .97 / wide), [i, x, y, a, b, ox, oy] = s.cut, [hx, hy] = s.head;      // 光がある時は、右と下をあける
+      c.imageSmoothingQuality = "high"; c.setTransform(z, 0, 0, z, face ? W / 2 - (hx + 6) * z : (W - wide * z) / 2 - L * z, face ? H / 2 - (hy + 4) * z : H * (lit ? .92 : .97) - (h + T) * z);
+      c.drawImage(sheets[i], x, y, a, b, ox, oy, a, b); if (lit) lit(c, s.at, s, more);
+    };
+    back.onclick = () => go(now() - 1); next.onclick = () => go(now() + 1); play.onclick = () => { run = !run; };
+    const cells = shots.map((s, n) => { const b = el("button"), cv = el("canvas"); b.append(cv, el("span", "", String(n + 1))); b.setAttribute("aria-label", `${n + 1}コマ目　${s.name}`); b.onclick = () => go(n); film.append(b); return b; });
+    new ResizeObserver(() => cells.forEach((b, n) => put(b.firstChild, n))).observe(film);
+    new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(box);
+    const loop = t => {
+      requestAnimationFrame(loop); if (run && seen) time = (time + Math.min(.1, (t - last) / 1000) * speed) % END; last = t;
+      const n = now(), key = [n, run, big.clientWidth, big.clientHeight, devicePixelRatio].join();
+      if (!seen || key === shown) return; shown = key; put(big, n, 0, glow); put(game, n, GAME, glow); put(near, n, "face");
+      play.textContent = run ? "とめる" : "動かす"; name.textContent = `${n + 1} / ${shots.length}　${shots[n].name}`;
+      if (mark >= 0) cells[mark].removeAttribute("aria-current"); cells[mark = n].setAttribute("aria-current", "true");
+      const c = cells[n]; if (!run && (c.offsetLeft < film.scrollLeft || c.offsetLeft + c.offsetWidth > film.scrollLeft + film.clientWidth)) film.scrollLeft = c.offsetLeft - (film.clientWidth - c.offsetWidth) / 2;      // 止めているときだけ、今のコマが見える所まで送る
+    };
+    requestAnimationFrame(loop);
+  } catch { side.remove(); big.replaceWith(el("p", "lead", "絵を読みこめませんでした。ページを開き直してください。")); }
+}
+made("hit", "ユノがつえを振りかぶって叩く", FRAMES.strike);
+made("magic", "ユノがつえで地面を突き、敵の足もとに光の柱が立つ", FRAMES.magic, light);
 </script>
 </body>
 </html>

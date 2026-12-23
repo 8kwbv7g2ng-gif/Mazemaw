@@ -49,6 +49,7 @@ DIRT = {10: [(954, 1065), (952, 1050), (970, 1020), (1000, 1020), (986, 1052), (
 # 通る姿 [秒, 絵, 通りすぎる（1）・ゆっくり止まる（0）・ぶつかって止まる（2）]。押してから当たるまで 0.35 秒（docs の決まり）。BACK〜END で構えに戻る
 KEYS, HIT, BACK, END = [(0, 1, 0), (.075, 2, 1), (.17, 6, 0), (.25, 8, 1), (.285, 9, 1), (.317, 10, 1), (.35, 11, 2)], .35, .8, 1.25
 SAME = {(2, 6): (.2, .8), (6, 8): (.2, .8)}      # 腕がほとんど同じ絵で、重ねてもぼやけない組と、入れかえる間
+ART = {}      # 計算で作った姿が使う、腕の絵の番号（magic.py が入れる）
 MORPH = {(1, 2): (.1, .9), (11, 1): (.2, .8)}      # 腕の絵がちがうので、重ねずに、そでの形を少しずつ変える組と、その間。ほかの組は速いので、近い方の1枚だけを使う
 name = lambda t: "構え" if t <= 0 else "振りかぶる" if t < .16 else "いちばん上" if t < .19 else "振り下ろす" if t < HIT - .001 else "当たる" if t < HIT + .02 else "はね返る" if t < .48 else "こわくて動けない" if t < .77 else "そっと見る" if t <= BACK + .001 else "構えに戻る"
 
@@ -284,22 +285,31 @@ def setup(path):
     STATE = {}      # 姿の数字：目印、つえを持つ所・向き・両手の間、頭の向き・場所、体の前の線
     for i, (a, b) in HANDS.items():
         STATE[i] = np.concatenate([MARKS[i].ravel(), (a + b) / 2, [np.arctan2(a[0] - b[0], b[1] - a[1]), np.linalg.norm(a - b), np.radians(HEADS[i][0])], HEADS[i][1], np.ravel(FRONT[i])])
+    extra(STATE)
+
+
+extra = lambda state: None      # ほかの動きが、計算で作る姿を足す所（magic.py）
+
+
+def glide(t, keys):
+    """t 秒に、姿 keys [秒, 姿, 止まり方] の間をなめらかに通る。返すのは、姿の数字・使う腕の絵2枚・その間のどこか・まぜぐあい"""
+    T, X = [k[0] for k in keys], [STATE[k[1]] for k in keys]
+    i = min(len(T) - 2, max(0, int(np.searchsorted(T, t + 1e-6)) - 1))
+    rate = lambda j: (X[j + 1] - X[j]) / (T[j + 1] - T[j])
+    speed = lambda j: 0 if keys[j][2] == 0 else rate(j - 1) if keys[j][2] == 2 else (rate(j - 1) * (T[j + 1] - T[j]) + rate(j) * (T[j] - T[j - 1])) / (T[j + 1] - T[j - 1])
+    d, s = T[i + 1] - T[i], (t - T[i]) / (T[i + 1] - T[i])
+    v = (2 * s ** 3 - 3 * s ** 2 + 1) * X[i] + (s ** 3 - 2 * s ** 2 + s) * d * speed(i) + (3 * s ** 2 - 2 * s ** 3) * X[i + 1] + (s ** 3 - s ** 2) * d * speed(i + 1)
+    a, b = (ART.get(k[1], k[1]) for k in keys[i:i + 2])
+    return v, a, b, s, mixing(a, b, s)
 
 
 mixing = lambda a, b, s: float(soft(*(SAME | MORPH)[a, b], s)) if (a, b) in SAME | MORPH else float(s >= .5)
 
 
 def pose(t):
-    """t 秒の姿の数字と、使う絵2枚・まぜぐあい"""
+    """打撃の、t 秒の姿（返す物は glide と同じ）"""
     if t <= HIT:
-        T, X = [k[0] for k in KEYS], [STATE[k[1]] for k in KEYS]
-        i = min(len(T) - 2, max(0, int(np.searchsorted(T, t + 1e-6)) - 1))
-        rate = lambda j: (X[j + 1] - X[j]) / (T[j + 1] - T[j])
-        speed = lambda j: 0 if KEYS[j][2] == 0 else rate(j - 1) if KEYS[j][2] == 2 else (rate(j - 1) * (T[j + 1] - T[j]) + rate(j) * (T[j] - T[j - 1])) / (T[j + 1] - T[j - 1])
-        d, s = T[i + 1] - T[i], (t - T[i]) / (T[i + 1] - T[i])
-        v = (2 * s ** 3 - 3 * s ** 2 + 1) * X[i] + (s ** 3 - 2 * s ** 2 + s) * d * speed(i) + (3 * s ** 2 - 2 * s ** 3) * X[i + 1] + (s ** 3 - s ** 2) * d * speed(i + 1)
-        a, b = KEYS[i][1], KEYS[i + 1][1]
-        return v, a, b, s, mixing(a, b, s)
+        return glide(t, KEYS)
     # 当たったあと：つえがはね返り、こわくて少しふるえる
     u, v, n = t - HIT, STATE[11].copy(), len(NAMES) * 2
     kick, shake = np.exp(-u * 9) * np.sin(u * 26), .9 * np.sin(u * 75) * soft(.1, .2, u) * (1 - soft(.36, .42, u))
@@ -309,6 +319,11 @@ def pose(t):
     v[n:n + 7] += [-8 * kick, lift, np.radians(.5 * shake - 7 * kick), 0, np.radians(-3 * kick), -4 * kick, .8 * shake - 7 * kick]
     s = float(soft(BACK, END, t))
     return v * (1 - s) + STATE[1] * s, 11, 1 if t > BACK else 11, s, mixing(11, 1, s)
+
+
+def look(t):
+    """打撃の、目の閉じぐあいと、泣きそうな度合い：振りかぶると泣きそうになり、振り下ろすときに目をつぶり、しばらくしてそっと開ける"""
+    return soft(.2, .27, t) - soft(.76, .84, t), soft(0, .1, t) - soft(.92, 1.2, t)
 
 
 gy, gx = np.mgrid[0:h + 13:12, 0:w + 13:12].astype(np.float32)
@@ -384,10 +399,9 @@ def frame(t):
     spin = (pose(min(t + .02, END))[0][n + 2] - pose(max(t - .02, 0))[0][n + 2]) / .04
     short = grip[1] + 470 + 300 * (.5 + .5 * np.cos(np.pi * np.clip((np.degrees(lean) - 22) / 30, 0, 1)))      # つえを横にしたとき、下の端が背中の向こうへ出ないように短くする
     skull_at = to(tilt, (390, 300), skull)
-    shut = soft(.2, .27, t) - soft(.76, .84, t)      # 振り下ろすときに目をつぶり、しばらくしてそっと開ける
-    wet = soft(0, .1, t) - soft(.92, 1.2, t)      # 振りかぶると泣きそうな顔になり、構えに戻るころに引く
-    head = mult(np.dstack([face(HEAD[..., :3], shut, wet, t), HEAD[..., 3]]))
-    out = put(gem, to(-np.clip(spin * .035, -.6, .6), (62, 4), grab + turn(lean) @ (tip - grip)))      # 宝石は、つえの動きと反対へなびく
+    head = mult(np.dstack([face(HEAD[..., :3], *look(t), t), HEAD[..., 3]]))
+    swing, hook = -np.clip(spin * .035, -.6, .6), grab + turn(lean) @ (tip - grip)      # 宝石は、つえの動きと反対へなびく
+    out = put(gem, to(swing, (62, 4), hook))
     for top in (put(staff * np.clip(short - np.arange(len(staff)), 0, 1)[:, None, None], to(lean, grip, grab)), put(NECK, skull_at), *far, dress, arm, scarf):
         out = over(out, top.clip(0, 255))
     # 手とつえの間の細いすき間（Muse のつえを消したあと）を、まわりの色でうめる
@@ -397,7 +411,7 @@ def frame(t):
     hole = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) * (1 - part[..., 3] / 255)
     part += np.dstack([spread(part[..., :3], solid.astype(np.float32), (1.5, 3, 6)), np.full(hole.shape, 255, np.float32)]) * cv2.GaussianBlur(hole.astype(np.float32), (0, 0), .5).clip(0, 1 - part[..., 3] / 255)[..., None]
     out = cv2.resize(over(out, put(head, skull_at)), None, fx=KEEP / Z, fy=KEEP / Z, interpolation=cv2.INTER_AREA)
-    return np.dstack([np.where(out[..., 3:] > 0, out[..., :3] / np.maximum(out[..., 3:], 1) * 255, 0), out[..., 3]]).clip(0, 255).round().astype(np.uint8), (skull * KEEP).round().astype(int).tolist()
+    return np.dstack([np.where(out[..., 3:] > 0, out[..., :3] / np.maximum(out[..., 3:], 1) * 255, 0), out[..., 3]]).clip(0, 255).round().astype(np.uint8), {k: (np.float32(p) * KEEP).round().astype(int).tolist() for k, p in {"head": skull, "gem": hook + turn(swing) @ (0, 92), "foot": grab + turn(lean) @ (0, 1394 - 714)}.items()}
 
 
 def pack(frames, wide=2400, high=1700):
@@ -419,10 +433,12 @@ def pack(frames, wide=2400, high=1700):
     return [trim(a) for a in sheets], places
 
 
-if __name__ == "__main__":
+span = lambda a, b, n: [round(a + (b - a) * i / n, 4) for i in range(1, n + 1)]
+
+
+def run(kind, times, name, hit, end, more={}):
+    """kind の動きの、全部のこまを作ってしまう"""
     cv2.setNumThreads(1)      # 計算役を分ける前に OpenCV が自分で分かれると、待ち合ったまま止まる
-    span = lambda a, b, n: [round(a + (b - a) * i / n, 4) for i in range(1, n + 1)]
-    times = [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1]      # 最後のこまは最初の構えと同じなので、入れない。 動きの速い所は1秒60コマ、ふるえている所は30コマ
     folder, models = Path(sys.argv[1]), sys.argv[2]
     jobs = [(folder / SHEETS[p[0]]["file"], SHEETS[p[0]], SHEETS[p[0]]["people"][p[1]], models) for p in POSES.values() if p]
     with ProcessPoolExecutor() as pool:
@@ -431,14 +447,20 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "parts").write_bytes(pickle.dumps((make_parts(made), hands)))
         with ProcessPoolExecutor(initializer=setup, initargs=(Path(tmp) / "parts",)) as pool:
-            frames, skulls = zip(*pool.map(frame, times))
+            frames, points = zip(*pool.map(frame, times))
     sheets, places = pack(frames)
-    for old in HERE.glob("frames-strike-*.webp"):
+    for old in HERE.glob(f"frames-{kind}-*.webp"):
         old.unlink()
-    files = [f"frames-strike-{i + 1}.webp" for i in range(len(sheets))]
+    files = [f"frames-{kind}-{i + 1}.webp" for i in range(len(sheets))]
     with ThreadPoolExecutor() as pool:
         list(pool.map(lambda a: Image.fromarray(a[0]).save(HERE / a[1], quality=88, method=4), zip(sheets, files)))
-    shots = [{"at": t, "name": name(t), "cut": c, "head": k} for t, c, k in zip(times, places, skulls)]
-    data = {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], "strike": {"files": files, "hit": HIT, "end": END, "shots": shots}}
-    (HERE / "frames.js").write_text("// src/strike.py が作る。打撃のこま。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head＝こまの中の、頭の真ん中、scale＝立ち絵の画素との比\nconst FRAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
-    print(len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
+    out, start = HERE / "frames.js", "const FRAMES = "
+    data = json.loads(out.read_text(encoding="utf-8").split(start)[1].rstrip(";\n")) if out.exists() else {}
+    data |= {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], kind: {"files": files, "hit": hit, "end": end, **more, "shots": [{"at": t, "name": name(t), "cut": c, **p} for t, c, p in zip(times, places, points)]}}
+    out.write_text("// src/strike.py（打撃）と src/magic.py（魔法）が作る。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head・gem・foot＝こまの中の、頭・宝石の真ん中と、つえの下の端、scale＝立ち絵の画素との比\n" + start + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    print(kind, len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
+
+
+if __name__ == "__main__":
+    # 動きの速い所は1秒60コマ、ふるえている所は30コマ。最後のこまは最初の構えと同じなので、入れない
+    run("strike", [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1], name, HIT, END)
