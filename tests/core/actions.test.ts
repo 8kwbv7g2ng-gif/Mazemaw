@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+
+/** パッシブ以外のルールを確かめるので、1階のパッシブは選ばずに始める（選ぶ・効くの確かめは passives.test.ts） */
+const newRun = (seed: number, players: number): Run => { const r = newRunWithPick(seed, players); r.picks = {}; return r; };
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -33,6 +36,7 @@ function play(run: Run, p: number): boolean
 {
     const sc = sceneOf(run, p);
     if (sc === "map") { if (moves(run.floor, p).length === 0) return false; step(run, p); return true; }
+    if (sc === "passive") { const l = passiveOptions(run.members[p]!.char, run.picks[p]![0]!); act(run, p, { t: "passive", id: l[(run.seed + p) % l.length]!.id }); return true; }
     if (sc === "battle")
     {
         const b = battleOf(run, p)!, s = b.st[p]!;
@@ -171,7 +175,7 @@ describe("actions（仲間といっしょ）", () =>
         expect(defeated(r.boss ?? { enemy: { hp: 0 } } as never)).toBe(true);
         expect(r.boss).toBeNull(); expect(sceneOf(r, 0)).toBe("floorclear"); expect(sceneOf(r, 1)).toBe("floorclear");
         act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(0);
-        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("map");
+        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("passive"); expect(r.picks).toEqual({ 0: [2], 1: [2] });   // 新しい階は、パッシブを選ぶところから
     });
 });
 
