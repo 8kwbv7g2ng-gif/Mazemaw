@@ -2,7 +2,7 @@
 
 使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵> | power]
 　full＝1周全体を大きく（何も書かないときはこれ）、battle＝それに加えて、戦闘画面に置いた動画も作る、power＝呼吸の大きさ3通り
-決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。地図を指す時間を長く、出す速さは遅めに、動きは滑らかに
+決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。地図は目の高さまで持ち上げて読む。出す速さは遅めに、動きは滑らかに。手は、いつも見える所を通す
 """
 import subprocess, sys
 from multiprocessing import Pool
@@ -31,17 +31,14 @@ def warp(im, ox, oy, t, power=1.0):
     up = RISE * b * ss(360, 500, h) + FEATHER * w * ss(0, 110, 42 - x) * ss(570, 600, h)
     side = CHEST * b * np.exp(-((h - 430) / 50) ** 2) * np.clip((x - 60) / 50, -1, 1)
     side = side + HAIR * w2 * ss(0, 60, 10 - x) * ss(400, 440, h) * (1 - ss(500, 560, h)) + HEM * w2 * ss(0, 70, -x) * (1 - ss(90, 330, h))
-    sx, sy = np.clip(xx - side * power, 0, W - 1.001), np.clip(yy + up * power, 0, H - 1.001)
-    i, j = sy.astype(int), sx.astype(int)
-    a, c = (sy - i)[..., None], (sx - j)[..., None]
-    return (im[i, j] * (1 - a) + im[i + 1, j] * a) * (1 - c) + (im[i, j + 1] * (1 - a) + im[i + 1, j + 1] * a) * c
+    return rig.sample(im, xx - side * power, yy + up * power)
 
 
 MODE = sys.argv[2] if len(sys.argv) > 2 else "full"
 POWERS = [(.5, "ひかえめ"), (1, "ふつう"), (1.8, "大きめ")]
 STAGE = Path(sys.argv[3]) if MODE == "battle" else None      # 戦闘画面の絵（キャラを消した 1500×845）
-START = 5.0                                                  # full は、少し呼吸したあとに地図が出る所から始める
-SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.PULL[0], "巻いた地図を引き抜く"), (rig.FALL[0], "地図をひらく"), (rig.SHIFT[0], "指をのばす"), (rig.READ[0], "地図を指さして、道をなぞる"), (rig.ROLL[0], "地図を巻き上げる"), (rig.UNTUCK[0], "地図を戻す"), (rig.OUT[0] + .1, "手を上げる"), (rig.PUSH[0], "眼鏡を上げる")]
+START = 4.6                                                  # full は、少し呼吸したあとに地図が出る所から始める
+SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.REACH[0], "巻いた地図をつかむ"), (rig.PULL[0], "引き抜く"), (rig.RAISE[0], "目の高さまで持ち上げる"), (rig.FALL[0], "地図をひらく"), (rig.FALL[1], "地図を読む"), (rig.ROLL[0], "地図を巻き上げる"), (rig.LOWER[0], "下ろして、しまう"), (rig.LIFT[0], "手を上げる"), (rig.PUSH[0], "眼鏡を上げる")]
 
 
 def still(t, power=1.0):
