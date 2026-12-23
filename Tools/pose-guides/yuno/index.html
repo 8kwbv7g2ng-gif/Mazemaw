@@ -43,7 +43,7 @@ dt{color:var(--sub)}dd{margin:0}
 #kira .view{display:block}
 .two{display:grid;gap:16px 24px}.two .lead{margin:0 0 6px}.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}.side .stage{aspect-ratio:auto;height:180px}
 .step{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.step button{padding-inline:4px}.step p{grid-column:1/-1;margin:0}
-.picks{display:grid;grid-template-columns:repeat(5,minmax(172px,1fr));overflow-x:auto;background:var(--fog);border-radius:8px;text-align:center}.picks b{padding:8px 4px}.picks img{grid-column:1/-1;width:100%;height:auto;display:block}#hit h3{margin:22px 0 4px}
+#hit h3{margin:22px 0 4px}
 .film{position:relative;display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}.film button{flex:0 0 84px;padding:0;overflow:hidden;border-width:1.5px}.film canvas{position:static;height:92px}.film span{display:block;font-size:14px;line-height:1.7}
 .film button[aria-current]{border-color:var(--gold);color:var(--gold)}
 
@@ -80,11 +80,7 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <div class="two"><div><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶって叩く"></canvas></div>
 <div class="step"><button id="hit-prev">前のコマ</button><button id="hit-run">とめる</button><button id="hit-next">次のコマ</button><p id="hit-name"></p></div></div>
 <div class="row"><p class="lead">コマの絵を押すと、そのコマで止まります。</p><div class="film" id="hit-film"></div></div>
-<div class="side"><div><p class="lead">顔（拡大）</p><div class="stage"><canvas id="hit-face" aria-hidden="true"></canvas></div></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></div>
-<h3>涙の案</h3><p class="lead">上が振りかぶるとき、下が叩くとき。動きには、仮に2番を入れています。</p>
-<div class="picks"><b>1　目じりに一粒</b><b>2　こぼれそう</b><b>3　ほおを流れる</b><b>4　大粒がいくすじも</b><b>5　叩くと飛びちる</b><img src="tears.webp" width="2150" height="860" alt="涙の案。左から、目じりに一粒、こぼれそう、ほおを流れる、大粒がいくすじも、叩くと飛びちる"></div>
-<h3>口の案</h3><p class="lead">顔を大きくした絵です。上が振りかぶるとき、下が叩くとき。動きには、仮にアを入れています。</p>
-<div class="picks"><b>ア　ふるえる口</b><b>イ　への字</b><b>ウ　きゅっと結ぶ</b><b>エ　少し開く</b><b>オ　開いて泣く</b><img src="mouths.webp" width="2150" height="860" alt="口の案。左から、ふるえる口、への字、きゅっと結ぶ、少し開く、開いて泣く"></div></section>
+<div class="side"><div><p class="lead">顔（拡大）</p><div class="stage"><canvas id="hit-face" aria-hidden="true"></canvas></div></div><div><p class="lead">ゲームでの大きさ</p><div class="stage"><canvas id="hit-game" aria-hidden="true"></canvas></div></div></div></div></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
 <ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、「次はこれ」の回の文を Muse に貼る</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
