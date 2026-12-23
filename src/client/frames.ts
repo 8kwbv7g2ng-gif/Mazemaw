@@ -9,11 +9,16 @@ export type Joints = Record<string, P>;
 export interface PoseArt { joints: Record<string, number | number[]>; goal?: Record<string, number[]>; behind: boolean; parts: Record<string, number[]> }
 export interface FrameSheet { size: number[]; poses: Record<string, PoseArt> }
 
-/** t 秒に、f 番の姿勢になる。ease はそこへ向かう速さ（in＝だんだん速く、out＝だんだん遅く）。hx・hy で腰をずらし、lean で上半身を傾ける（ラジアン。＋で敵の方）。lift は途中で前足を持ち上げる高さ */
-export interface FrameKey { t: number; f: number; ease: "in" | "out" | "io" | "lin"; hx?: number; hy?: number; lean?: number; lift?: number }
+/** t 秒に、f 番の姿勢になる。ease はそこへ向かう速さ（in＝だんだん速く、out＝だんだん遅く）。hx・hy で腰をずらし、lean で上半身を傾ける（ラジアン。＋で敵の方）。lift は途中で前足を持ち上げる高さ。
+ * x は体ごと前へ出る距離。back・front は、後ろ足・前足だけを別の時に動かすときの距離（書かなければ x と同じ）。動いている足は、少し持ち上げて運ぶ */
+export interface FrameKey { t: number; f: number; ease: "in" | "out" | "io" | "lin"; hx?: number; hy?: number; lean?: number; lift?: number; x?: number; back?: number; front?: number }
 /** 盾の衝撃。中心 c のまわりの、角度 a から a までの弧 */
 export interface Shock { t: number; grow: number; fade: number; c: P; a: P; r: P; thin: number; color: [number, number, number] }
-export interface FrameMotion { len: number; hit: number; keys: FrameKey[]; trail: P; shocks: Shock[] }      // trail＝剣の軌跡を引く時間 [始まり, 終わり]
+/** 飛び散る火花・土けむり。中心 c から、角度 a の範囲へ n 本。r＝飛ぶ距離、long・wide＝1本の長さと太さ。puff は細い線のかわりに、だんだん広がる丸いけむりにする（wide が半径） */
+export interface Sparks { t: number; sec: number; c: P; a: P; r: P; long: number; wide: number; n: number; power: number; puff?: boolean; color: [number, number, number] }
+/** 画面の揺れ。t 秒から sec 秒間、px の大きさで */
+export interface Quake { t: number; px: number; sec: number }
+export interface FrameMotion { len: number; hit: number; keys: FrameKey[]; trail: P; shocks: Shock[]; sparks?: Sparks[]; quake?: Quake[] }      // trail＝剣の軌跡を引く時間 [始まり, 終わり]
 /** idle：待機の動き。構えの関節と経った秒数から、いまの関節を返す */
 export interface FrameSpec { stance: number; glow: [number, number, number]; idle(js: Joints, t: number): Joints; motions: Record<string, FrameMotion> }
 
@@ -85,6 +90,8 @@ export class FrameHero
     private to: string;
     private k = 1;
     private joints: Joints;
+    private x = 0;                        // 体ごと前へ出ている距離
+    private carry = 0;                    // 攻撃の途中で次の攻撃を始めたとき、前へ出ていた分。急に戻らないよう、少しずつ消す
     private lag: P = [0, 0];              // 腰の布の遅れ
     private lagV: P = [0, 0];
     private trail: { a: P; b: P; age: number }[] = [];
@@ -162,6 +169,7 @@ export class FrameHero
     {
         const m = this.spec.motions[name];
         if (!m) return;
+        this.carry = this.x;
         this.motion = m; this.now = 0; this.busy = true; this.trail = [];
     }
 
@@ -172,6 +180,20 @@ export class FrameHero
         for (const n of UPPER) { const p = js[n] as P, x = p[0] - h[0], y = p[1] - h[1]; o[n] = [h[0] + x * c - y * s + hx, h[1] + x * s + y * c + hy]; }
         for (const n of HIPS) { const p = js[n] as P; o[n] = [p[0] + hx, p[1] + hy]; }
         for (const n of ["k1", "k2"]) { const p = js[n] as P; o[n] = [p[0] + hx * 0.6, p[1] + hy * 0.4]; }
+        return o;
+    }
+
+    /** 体ごと前へ出す・下がる。足は1本ずつ運べる */
+    private travel(js: Joints, a: FrameKey, b: FrameKey, u: number): Joints
+    {
+        const rest = this.carry * Math.max(0, 1 - this.now / 0.36), o: Joints = {};
+        this.x = mix(a.x ?? 0, b.x ?? 0, u) + rest;
+        for (const n in js) { const p = js[n] as P; o[n] = n === "sw" ? p : [p[0] + this.x, p[1]]; }
+        for (const [side, q] of [["back", "1"], ["front", "2"]] as const)
+        {
+            const s = a[side] ?? a.x ?? 0, e = b[side] ?? b.x ?? 0, slip = mix(s, e, u) + rest - this.x, up = Math.min(14, Math.abs(e - s) * 0.16) * Math.sin(Math.PI * u);
+            for (const [n, k] of [["a", 1], ["t", 1], ["k", 0.5]] as const) { const p = o[n + q] as P; o[n + q] = [p[0] + slip * k, p[1] - up * k]; }
+        }
         return o;
     }
 
@@ -186,7 +208,7 @@ export class FrameHero
         {
             this.now += dt;
             const first: FrameKey = { t: 0, f: this.spec.stance, ease: "lin" }, i = m.keys.findIndex(q => q.t > this.now), b = m.keys[i] ?? first, a = m.keys[i - 1] ?? first;
-            if (i < 0) { this.motion = null; this.busy = false; }
+            if (i < 0) { this.motion = null; this.busy = false; this.x = 0; }
             else
             {
                 const u = EASE[b.ease](Math.min(1, (this.now - a.t) / (b.t - a.t))), v = (k: "hx" | "hy" | "lean"): number => mix(a[k] ?? 0, b[k] ?? 0, u);
@@ -194,7 +216,7 @@ export class FrameHero
                 js = between(this.pose[this.from] as Joints, this.pose[this.to] as Joints, u, this.sheet.poses[this.from]?.behind !== this.sheet.poses[this.to]?.behind);
                 const up = (b.lift ?? 0) * Math.sin(Math.PI * u);
                 for (const n of ["a2", "t2"]) { const p = js[n] as P; js[n] = [p[0], p[1] - up]; }
-                js = this.bend(js, v("hx"), v("hy"), v("lean"));
+                js = this.travel(this.bend(js, v("hx"), v("hy"), v("lean")), a, b, u);
             }
         }
         // 待機：息をして、ときどき剣をかつぎ直す。攻撃の始まりと終わりでは、だんだん弱く・強くする
@@ -243,6 +265,7 @@ export class FrameHero
         for (const [s, v, a] of show) this.put(s, v, a);
         this.sweep();
         for (const a of this.motion?.shocks ?? []) this.shock(a, this.now - a.t);
+        for (const a of this.motion?.sparks ?? []) this.burst(a, this.now - a.t);
     }
 
     /** 網の点を、いまの骨の位置へ動かす */
@@ -304,6 +327,26 @@ export class FrameHero
         this.strip(v);
     }
 
+    private burst(a: Sparks, t: number): void
+    {
+        if (t < 0 || t > a.sec) return;
+        const k = t / a.sec, far = 1 - (1 - k) ** 3, v: number[] = [];
+        for (let i = 0; i < a.n; i++)
+        {
+            const odd = (i * 0.618034) % 1, q = mix(a.a[0], a.a[1], (i + odd * 0.8) / a.n) * Math.PI / 180, r = mix(a.r[0], a.r[1] * (0.55 + 0.45 * odd), far), l = a.long * (0.5 + 0.5 * odd) * (1 - k * 0.6), w = a.wide * (0.6 + 0.4 * odd) / 2 * (1 - k * 0.4);
+            if (a.puff)
+            {
+                const x = a.c[0] + Math.cos(q) * r * (0.3 + 0.7 * (i % 3) / 2), y = a.c[1] + Math.sin(q) * r, size = a.wide * (0.6 + 0.4 * odd) * (0.5 + far * 0.8), mid = [x, y, -1, 0, ...a.color, a.power * Math.min(1, k * 6) * (1 - k) ** 1.5];
+                for (let j = 0; j <= 14; j++) { const g = j / 14 * Math.PI * 2, edge = [x + Math.cos(g) * size, y + Math.sin(g) * size, -1, 0, ...a.color, 0]; if (j === 0) v.push(...edge); v.push(...edge, ...mid); if (j === 14) v.push(...mid); }
+                continue;
+            }
+            const c = Math.cos(q), s = Math.sin(q), at = (d: number, side: number, alpha: number): number[] => [a.c[0] + c * d - s * side, a.c[1] + s * d + c * side, -1, 0, ...a.color, alpha];
+            const p = a.power * (1 - k) ** 1.3, tail = at(r, 0, 0), tip = at(r + l, 0, p * 0.4);
+            v.push(...tail, ...tail, ...at(r + l * 0.6, w, p), ...at(r + l * 0.6, -w, p), ...tip, ...tip);      // 同じ点を2回置いて、となりの火花と切りはなす
+        }
+        this.strip(v);
+    }
+
     private strip(v: number[]): void
     {
         const g = this.gl;
@@ -339,30 +382,44 @@ function noaIdle(js: Joints, time: number): Joints
     return o;
 }
 
-/** ノア：盾で殴って、斬り下ろす（ユーザーが選んだ動き。姿勢の見本と時刻は Tools/muse/noa-motions/） */
+/** ノア：盾で殴って、斬り下ろす（ユーザーが選んだ動き。姿勢の見本は Tools/muse/noa-motions/）。
+ * 重く見せるため（ユーザーの希望）、長くためて、当たる所だけ速くし、当たったら止める。盾打ちでは、体ごと前へ出る */
+const STEP = 140;                                 // 盾打ちで前へ出る距離
+const HIT = 0.46;                                 // 盾が当たる時刻
 export const NOA: FrameSpec = {
     stance: 1, glow: [0.43, 0.61, 1], idle: noaIdle,
     motions: {
         attack: {
-            len: 1.62, hit: 0.34, trail: [0.56, 0.74],
+            len: 2.3, hit: HIT, trail: [0.95, 1.13], quake: [{ t: HIT, px: 9, sec: 0.34 }, { t: 1.07, px: 3, sec: 0.2 }],
             keys: [
                 { t: 0, f: 1, ease: "lin" },
-                { t: 0.17, f: 2, ease: "out" },                                      // ため
-                { t: 0.27, f: 3, ease: "in" },                                       // 踏み出し
-                { t: 0.35, f: 4, ease: "lin" },                                      // 盾打ち
-                { t: 0.42, f: 4, ease: "out", hx: 5, lean: 0.03 },                   // 押し込む
-                { t: 0.56, f: 5, ease: "io" },                                       // 振り上げ
-                { t: 0.62, f: 6, ease: "in" },                                       // 振り下ろし
-                { t: 0.69, f: 7, ease: "lin" },                                      // 斬り
-                { t: 0.92, f: 7, ease: "out", hx: 6, hy: 3, lean: 0.04 },            // 止めて見せる
-                { t: 1.05, f: 8, ease: "io" },                                       // 引きはじめ
-                { t: 1.13, f: 9, ease: "lin" },                                      // 剣を引く
-                { t: 1.22, f: 10, ease: "lin" },                                     // 剣を立てる
-                { t: 1.32, f: 11, ease: "lin" },                                     // 盾を前へ
-                { t: 1.46, f: 12, ease: "out" },                                     // 戻りぎわ
-                { t: 1.62, f: 1, ease: "io" },                                       // 構え
+                { t: 0.2, f: 2, ease: "out" },                                                              // ため
+                { t: 0.3, f: 2, ease: "io", hx: -9, hy: 5, lean: -0.03 },                                   // もう一段しずむ
+                { t: 0.39, f: 3, ease: "in", x: STEP * 0.5, back: 0, front: STEP * 0.65 },                  // 踏み出し
+                { t: HIT, f: 4, ease: "lin", x: STEP, back: STEP * 0.7, front: STEP, hx: 4 },               // 盾打ち
+                { t: 0.56, f: 4, ease: "out", x: STEP, hx: 7, lean: 0.02 },                                 // 当たって止まる
+                { t: 0.66, f: 4, ease: "io", x: STEP, hx: 13, lean: 0.05 },                                 // 押し込む
+                { t: 0.88, f: 5, ease: "io", x: STEP },                                                     // 振り上げ
+                { t: 0.97, f: 5, ease: "out", x: STEP, hx: -6, hy: -2, lean: -0.04 },                       // 振りかぶって一拍
+                { t: 1.02, f: 6, ease: "in", x: STEP },                                                     // 振り下ろし
+                { t: 1.09, f: 7, ease: "lin", x: STEP },                                                    // 斬り
+                { t: 1.42, f: 7, ease: "out", x: STEP, hx: 7, hy: 5, lean: 0.05 },                          // 止めて見せる
+                { t: 1.59, f: 8, ease: "io", x: STEP },                                                     // 引きはじめ
+                { t: 1.7, f: 9, ease: "lin", x: STEP },                                                     // 剣を引く
+                { t: 1.82, f: 10, ease: "lin", x: STEP },                                                   // 剣を立てる
+                { t: 1.96, f: 11, ease: "lin", x: STEP * 0.6, back: STEP, front: STEP * 0.4 },              // 盾を前へ。前足から下がる
+                { t: 2.12, f: 12, ease: "lin", x: STEP * 0.15, back: 0, front: STEP * 0.4 },                // 戻りぎわ。後ろ足が下がる
+                { t: 2.3, f: 1, ease: "io" },                                                               // 構え
             ],
-            shocks: [{ t: 0.34, grow: 0.05, fade: 0.2, c: [285, -235], a: [-52, 58], r: [140, 190], thin: 0.12, color: [1, 0.86, 0.6] }],
+            shocks: [
+                { t: HIT, grow: 0.04, fade: 0.26, c: [285 + STEP, -235], a: [-62, 64], r: [140, 235], thin: 0.2, color: [1, 0.86, 0.6] },
+                { t: HIT + 0.05, grow: 0.05, fade: 0.24, c: [285 + STEP, -235], a: [-44, 46], r: [120, 195], thin: 0.1, color: [1, 0.95, 0.85] },
+            ],
+            sparks: [
+                { t: HIT, sec: 0.26, c: [345 + STEP, -240], a: [-72, 70], r: [10, 200], long: 130, wide: 8, n: 11, power: 1, color: [1, 0.84, 0.5] },      // 盾の火花
+                { t: HIT, sec: 0.55, c: [235 + STEP, 0], a: [-38, -2], r: [35, 150], long: 0, wide: 40, n: 10, power: 0.13, puff: true, color: [0.72, 0.62, 0.52] },    // 前足の土けむり
+                { t: HIT - 0.03, sec: 0.55, c: [0 + STEP, 2], a: [-179, -146], r: [25, 150], long: 0, wide: 38, n: 9, power: 0.12, puff: true, color: [0.72, 0.62, 0.52] },   // 後ろ足の土けむり
+            ],
         },
     },
 };
