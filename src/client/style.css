@@ -67,5 +67,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none}
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
 .hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
-.hero.rig[data-char="noa"]{left:55px;top:-17px;width:298px;height:240px}
+.hero.rig[data-char="noa"]{left:66px;top:-1px;width:279px;height:223px}
+.pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}

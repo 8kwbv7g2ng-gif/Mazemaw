@@ -87,7 +87,7 @@ interface ActorDef { urls: string[]; view: [number, number, number, number]; px:
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
-    noa: { urls: [noaFrames], view: [-215, -580, 745, 600], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
+    noa: { urls: [noaFrames], view: [-215, -600, 775, 620], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
