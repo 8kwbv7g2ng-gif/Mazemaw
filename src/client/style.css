@@ -92,3 +92,11 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+/* アイテムの絵（itemart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
+.itemart{display:block;flex:none;pointer-events:none}
+.card.pic .nm{margin:0;font-size:14px;white-space:nowrap}
+.card.pic .itemart{margin:2px auto 3px}
+.card.pic .ds{margin-top:0;padding-top:3px}
+/* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
+.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
+.bag>*{flex:none}
