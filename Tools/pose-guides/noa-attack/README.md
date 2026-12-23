@@ -36,5 +36,5 @@ Do NOT draw: the mannequin, orange limbs, text, numbers, borders, grid lines, ex
 
 ## できた絵と使い方（2026-12-23）
 
-ユーザーが Muse で作った2枚は `Tools/character-src/noa_attack_a.webp`・`noa_attack_b.webp`。`python3 tools/make-frame-art.py noa` で切り抜き、`src/client/frames.ts` の `NOA` で動かす。
+ユーザーが Muse で作った2枚は `Tools/character-src/noa_attack_a.webp`・`noa_attack_b.webp`。`python3 tools/make-frame-art.py noa` で部品に分け、`src/client/frames.ts` の `NOA` で動かす。姿勢の間は計算でつなぐので、絵は6枚のまま。
 1番は足先が浮き、2番は手前の足が上がっていて見本とちがうので、使っていない。構えは、両足が床に着いている8番を使う。

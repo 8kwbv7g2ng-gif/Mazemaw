@@ -1,59 +1,92 @@
-// コマ送りで動くキャラ。姿勢ごとに描いた絵を切りかえ、間は、体の傾き・沈み・残像・刃の軌跡でつなぐ。
-// 座標は、絵の画素。原点は後ろ足の接地した所、x は右（敵の方）、y は下が＋。傾きと沈みは床の高さを動かさないので、足がすべらない
+// 姿勢ごとに描いた絵で動くキャラ。絵は「剣の腕・盾・体」に分けてあり、姿勢と姿勢の間は、関節の位置から計算して毎こま描く。
+// 前半は前の絵を次の姿勢へ向けて曲げ、後半は次の絵を前の姿勢から戻す。まん中で入れかえるので、少ない絵でもなめらかにつながる。
+// 座標は、絵の画素。原点は後ろ足の接地した所、x は右（敵の方）、y は下が＋
 
-/** [まとめ画像の中の x, y, 幅, 高さ, 後ろ足の x, y] */
-export type FrameBox = [number, number, number, number, number, number];
-export interface FrameSheet { size: number[]; frames: Record<string, number[]> }
+type P = [number, number];
+type PartName = "body" | "shield" | "arm";
+type Joints = Record<string, P>;
+export interface PoseArt { joints: Record<string, number | number[]>; behind: boolean; parts: Record<string, number[]> }
+export interface FrameSheet { size: number[]; poses: Record<string, PoseArt> }
 
-/** 1つの姿勢を見せる間。k＝傾き（＋で頭が敵の方へ）、s＝縦の伸び。[始まり, 終わり]。快く見えるよう、始めの move 秒で動ききる */
-export interface Shot { t: number; f: number; k: [number, number]; s: [number, number]; move: number }
-/** 刃や盾の軌跡。中心 c のまわりを、角度 a（度。0＝右、＋で時計回り）から a へ。r は外の半径 */
-export interface Arc { t: number; grow: number; fade: number; c: [number, number]; a: [number, number]; r: [number, number]; thin: number; color: [number, number, number] }
-export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[] }
-export interface FrameSpec
-{
-    stance: number;                       // 構えの絵の番号
-    ghost: [number, number, number];      // 残像の色
-    breath: number;                       // 息で頭が動く大きさ
-    sway: { c: [number, number]; r: [number, number]; m: number } | null;   // 構えのとき揺れる布（構えの絵の中の座標）
-    motions: Record<string, FrameMotion>;
-}
+/** t 秒に、f 番の姿勢になる。ease はそこへ向かう速さ（in＝だんだん速く、out＝だんだん遅く）。hx・hy で腰をずらし、lean で上半身を傾ける（ラジアン。＋で敵の方）。lift は途中で前足を持ち上げる高さ */
+export interface FrameKey { t: number; f: number; ease: "in" | "out" | "io" | "lin"; hx?: number; hy?: number; lean?: number; lift?: number }
+/** 盾の衝撃。中心 c のまわりの、角度 a から a までの弧 */
+export interface Shock { t: number; grow: number; fade: number; c: P; a: P; r: P; thin: number; color: [number, number, number] }
+export interface FrameMotion { len: number; hit: number; keys: FrameKey[]; trail: P; shocks: Shock[] }      // trail＝剣の軌跡を引く時間 [始まり, 終わり]
+export interface FrameSpec { stance: number; glow: [number, number, number]; motions: Record<string, FrameMotion> }
 
-const BREATH_SEC = 3.4, GHOST_SEC = 0.14, GHOST_MAX = 0.42, ARC_STEPS = 56;
+interface Mesh { frame: string; part: PartName; rest: Float32Array; uv: Float32Array; cloth: Float32Array; weights: Float32Array; index: WebGLBuffer; count: number; bones: Bone[] }
+/** 関節 a から b への1本の骨。wide は、幅も伸び縮みする（盾の向きが変わるため）。a と b が同じものは、その点について動き、体と一緒に回る（肩当て。reach はその大きさ） */
+interface Bone { a: string; b: string; wide?: boolean; reach?: number }
 
-const VERT = `attribute vec4 p;attribute vec4 c;uniform vec4 view;varying vec2 u;varying vec4 col;
-void main(){u=p.zw;col=c;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}`;
-// box＝今の絵の範囲。live＝息と布の強さ。残像は、絵の形を1色で塗る（tint.a）
-const FRAG = `precision highp float;varying vec2 u;varying vec4 col;
-uniform sampler2D tex;uniform vec2 size;uniform vec4 box;uniform vec4 cloth;uniform vec4 live;uniform vec4 tint;uniform float fade;
+const BONES: Record<PartName, Bone[]> = {
+    body: [{ a: "hip", b: "neck" }, { a: "neck", b: "top" }, { a: "sh", b: "sh", reach: 30 }, { a: "h1", b: "k1" }, { a: "k1", b: "a1" }, { a: "a1", b: "t1" }, { a: "h2", b: "k2" }, { a: "k2", b: "a2" }, { a: "a2", b: "t2" }],
+    shield: [{ a: "s0", b: "s1", wide: true }],
+    arm: [{ a: "sh", b: "el" }, { a: "el", b: "wr" }, { a: "po", b: "ti" }],
+};
+const CELL = 15;                                  // 絵を曲げる網の目の大きさ
+const SHARP = { body: 5, shield: 1, arm: 7 };     // 大きいほど、骨の境目でくっきり曲がる
+const BREATH_SEC = 3.4, BREATH_Y = 4, SWAP = 0.16, TRAIL_SEC = 0.1, GLOW_PX = 3.2;
+
+const VERT = `attribute vec2 p;attribute vec2 uv;attribute vec4 c;uniform vec4 view;uniform vec2 off;varying vec2 u;varying vec4 col;
+void main(){u=uv;col=c;gl_Position=vec4((p.x+off.x-view.x)/view.z*2.-1.,1.-(p.y+off.y-view.y)/view.w*2.,0.,1.);}`;
+const FRAG = `precision mediump float;varying vec2 u;varying vec4 col;uniform sampler2D tex;uniform vec4 tint;uniform float fade;
 void main(){
   if(u.x<0.){gl_FragColor=vec4(col.rgb*col.a,col.a*.35);return;}
-  vec2 q=u*box.zw;
-  q.y+=live.x*(1.-smoothstep(.12,.85,u.y));
-  if(cloth.z>0.){vec2 e=(q-cloth.xy)/cloth.zw;q.x-=live.y*(1.-smoothstep(.5,1.,length(e)))*clamp(e.y*.5+.5,0.,1.);}
-  if(q.x<0.||q.y<0.||q.x>box.z||q.y>box.w)discard;
-  vec4 t=texture2D(tex,(box.xy+q)/size);
-  gl_FragColor=mix(t,vec4(tint.rgb*t.a,t.a),tint.a)*fade;
+  vec4 t=texture2D(tex,u);gl_FragColor=mix(t,vec4(tint.rgb*t.a,t.a),step(.001,tint.a))*(tint.a>0.?tint.a:1.)*fade;
 }`;
+
+const EASE = { in: (k: number) => k * k, out: (k: number) => 1 - (1 - k) ** 2.4, io: (k: number) => k * k * (3 - 2 * k), lin: (k: number) => k };
+const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+const mixP = (a: P, b: P, k: number): P => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
+const angle = (a: P, b: P): number => Math.atan2(b[1] - a[1], b[0] - a[0]);
+const dist = (a: P, b: P): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const turn = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;      // 近い方へ回す
+const polar = (o: P, q: number, r: number): P => [o[0] + Math.cos(q) * r, o[1] + Math.sin(q) * r];
+
+/** 2つの姿勢の間の関節の位置。腕と剣は角度で回し（弧をえがく）、ほかはまっすぐ動かす */
+function between(A: Joints, B: Joints, k: number, cross: boolean): Joints
+{
+    const o: Joints = {}, j = (s: Joints, n: string): P => s[n] as P;
+    // 盾が体の前と後ろで入れかわるときは、まん中で素早く通す（顔の前に長く残さない）
+    const quick = cross ? EASE.io(Math.min(1, Math.max(0, (k - 0.36) / 0.28))) : k;
+    for (const n in A) o[n] = mixP(j(A, n), j(B, n), n[0] === "s" && n !== "sh" ? quick : k);
+    const limb = (a: string, b: string): void => { o[b] = polar(j(o, a), turn(angle(j(A, a), j(A, b)), angle(j(B, a), j(B, b)), k), mix(dist(j(A, a), j(A, b)), dist(j(B, a), j(B, b)), k)); };
+    limb("sh", "el"); limb("el", "wr");
+    // 剣：手首から見た柄の位置を、剣の向きに合わせて回す
+    const local = (s: Joints): [number, number, number, number] => { const q = angle(j(s, "po"), j(s, "ti")), x = j(s, "po")[0] - j(s, "wr")[0], y = j(s, "po")[1] - j(s, "wr")[1]; return [q, x * Math.cos(q) + y * Math.sin(q), y * Math.cos(q) - x * Math.sin(q), dist(j(s, "po"), j(s, "ti"))]; };
+    const a = local(A), b = local(B), q = turn(a[0], b[0], k), x = mix(a[1], b[1], k), y = mix(a[2], b[2], k), w = j(o, "wr");
+    o.po = [w[0] + x * Math.cos(q) - y * Math.sin(q), w[1] + x * Math.sin(q) + y * Math.cos(q)];
+    o.ti = polar(o.po, q, mix(a[3], b[3], k));
+    return o;
+}
+
+const UPPER = ["neck", "top", "sh", "el", "wr", "po", "ti", "s0", "s1"], HIPS = ["hip", "h1", "h2", "cl"];
 
 export class FrameHero
 {
     busy = false;
     private readonly gl: WebGLRenderingContext;
     private readonly at: Record<string, WebGLUniformLocation | null> = {};
+    private readonly loc: Record<string, number> = {};
+    private readonly pose: Record<string, Joints> = {};
+    private readonly meshes: Record<string, Record<PartName, Mesh>> = {};
+    private readonly buf: WebGLBuffer;
     private time = 0;
     private now = 0;
     private motion: FrameMotion | null = null;
-    private frame: number;
-    private k = 0;
-    private s = 1;
-    private calmness = 1;                 // 1＝待機（息と布が動く）、0＝攻撃中
-    private ghosts: { f: number; k: number; s: number; left: number }[] = [];
+    private calmness = 1;                 // 1＝待機（息をする）、0＝攻撃中
+    private from: string;
+    private to: string;
+    private k = 1;
+    private joints: Joints;
+    private lag: P = [0, 0];              // 腰の布の遅れ
+    private lagV: P = [0, 0];
+    private trail: { a: P; b: P; age: number }[] = [];
 
     constructor(readonly canvas: HTMLCanvasElement, private readonly spec: FrameSpec, private readonly sheet: FrameSheet, image: HTMLImageElement, view: [number, number, number, number])
     {
-        this.frame = spec.stance;
-        const g = canvas.getContext("webgl", { premultipliedAlpha: true }), pr = g?.createProgram() ?? null;
+        const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: false }), pr = g?.createProgram() ?? null;
         if (!g || !pr) throw new Error("WebGL が使えない");
         this.gl = g;
         for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]] as const)
@@ -64,39 +97,116 @@ export class FrameHero
         g.linkProgram(pr);
         if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(pr) ?? "シェーダーを作れない");
         g.useProgram(pr);
-        g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
-        for (const [i, name] of ["p", "c"].entries()) { const loc = g.getAttribLocation(pr, name); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 4, g.FLOAT, false, 32, i * 16); }
+        this.buf = g.createBuffer() as WebGLBuffer;
+        for (const n of ["p", "uv", "c"]) { this.loc[n] = g.getAttribLocation(pr, n); g.enableVertexAttribArray(this.loc[n] as number); }
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         g.bindTexture(g.TEXTURE_2D, g.createTexture());
         for (const [key, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, key, val);
         g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
-        for (const n of ["view", "size", "box", "cloth", "live", "tint", "fade"]) this.at[n] = g.getUniformLocation(pr, n);
+        for (const n of ["view", "off", "tint", "fade"]) this.at[n] = g.getUniformLocation(pr, n);
         g.uniform4f(this.at.view ?? null, ...view);
-        g.uniform2f(this.at.size ?? null, sheet.size[0] as number, sheet.size[1] as number);
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+        for (const [f, a] of Object.entries(sheet.poses))
+        {
+            const js: Joints = {};
+            for (const [n, v] of Object.entries(a.joints)) js[n] = typeof v === "number" ? [v, 0] : [v[0] as number, v[1] as number];
+            this.pose[f] = js;
+            this.meshes[f] = { body: this.mesh(f, "body"), shield: this.mesh(f, "shield"), arm: this.mesh(f, "arm") };
+        }
+        this.from = this.to = String(spec.stance);
+        this.joints = this.pose[this.to] as Joints;
+        this.step(0);
+    }
+
+    /** 絵の1部品を、曲げられる網にする。網の点ごとに、近い骨ほど強く引っぱられるよう、重みを決めておく */
+    private mesh(frame: string, part: PartName): Mesh
+    {
+        const g = this.gl, [ax, ay, w, h, ox, oy] = (this.sheet.poses[frame] as PoseArt).parts[part] as [number, number, number, number, number, number];
+        const nx = Math.max(1, Math.ceil(w / CELL)), ny = Math.max(1, Math.ceil(h / CELL)), js = this.pose[frame] as Joints, bones = BONES[part], n = (nx + 1) * (ny + 1), cl = js.cl as P;
+        const rest = new Float32Array(n * 2), uv = new Float32Array(n * 2), cloth = new Float32Array(n), weights = new Float32Array(n * bones.length), idx: number[] = [];
+        for (let j = 0, v = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, v++)
+        {
+            const x = ox + w * i / nx, y = oy + h * j / ny;
+            rest.set([x, y], v * 2);
+            uv.set([(ax + w * i / nx) / (this.sheet.size[0] as number), (ay + h * j / ny) / (this.sheet.size[1] as number)], v * 2);
+            if (part === "body") cloth[v] = Math.max(0, 1 - Math.hypot((x - cl[0]) / 42, (y - cl[1] - 12) / 62)) * 1.6;
+            let sum = 0;
+            bones.forEach((b, q) =>
+            {
+                const A = js[b.a] as P, B = js[b.b] as P, dx = B[0] - A[0], dy = B[1] - A[1], s = Math.min(1, Math.max(0, ((x - A[0]) * dx + (y - A[1]) * dy) / Math.max(1, dx * dx + dy * dy)));
+                const e = 1 / (Math.max(0, Math.hypot(x - A[0] - dx * s, y - A[1] - dy * s) - (b.reach ?? 0)) + 4) ** SHARP[part];
+                weights[v * bones.length + q] = e; sum += e;
+            });
+            for (let q = 0; q < bones.length; q++) weights[v * bones.length + q] = (weights[v * bones.length + q] as number) / sum;
+            if (i < nx && j < ny) idx.push(v, v + 1, v + nx + 1, v + 1, v + nx + 2, v + nx + 1);
+        }
+        const index = g.createBuffer() as WebGLBuffer;
+        g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, index);
+        g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), g.STATIC_DRAW);
+        return { frame, part, rest, uv, cloth, weights, index, count: idx.length, bones };
     }
 
     play(name: string): void
     {
         const m = this.spec.motions[name];
         if (!m) return;
-        this.motion = m; this.now = 0; this.busy = true;
+        this.motion = m; this.now = 0; this.busy = true; this.trail = [];
+    }
+
+    /** ある瞬間の姿勢に、腰のずれと上半身の傾きを足す。足は動かさない */
+    private bend(js: Joints, hx: number, hy: number, lean: number): Joints
+    {
+        const o = { ...js }, h = js.hip as P, c = Math.cos(lean), s = Math.sin(lean);
+        for (const n of UPPER) { const p = js[n] as P, x = p[0] - h[0], y = p[1] - h[1]; o[n] = [h[0] + x * c - y * s + hx, h[1] + x * s + y * c + hy]; }
+        for (const n of HIPS) { const p = js[n] as P; o[n] = [p[0] + hx, p[1] + hy]; }
+        for (const n of ["k1", "k2"]) { const p = js[n] as P; o[n] = [p[0] + hx * 0.6, p[1] + hy * 0.4]; }
+        return o;
     }
 
     step(dt: number): void
     {
         this.time += dt;
-        for (const h of this.ghosts) h.left -= dt;
-        this.ghosts = this.ghosts.filter(h => h.left > 0);
-        const m = this.motion;
-        this.calmness = m ? Math.max(0, this.calmness - dt * 12) : Math.min(1, this.calmness + dt * 2);
-        if (!m) return;
-        this.now += dt;
-        const shot = m.shots.reduce((a, b) => b.t <= this.now ? b : a), e = 1 - (1 - Math.min(1, (this.now - shot.t) / shot.move)) ** 3;
-        if (shot.f !== this.frame) { this.ghosts.push({ f: this.frame, k: this.k, s: this.s, left: GHOST_SEC }); this.frame = shot.f; }
-        this.k = shot.k[0] + (shot.k[1] - shot.k[0]) * e;
-        this.s = shot.s[0] + (shot.s[1] - shot.s[0]) * e;
-        if (this.now >= m.len) { this.motion = null; this.busy = false; this.k = 0; this.s = 1; this.frame = this.spec.stance; }
+        const m = this.motion, stance = String(this.spec.stance), before = this.joints.hip as P;
+        this.calmness = m ? Math.max(0, this.calmness - dt * 10) : Math.min(1, this.calmness + dt * 1.5);
+        let js = this.pose[stance] as Joints;
+        this.from = this.to = stance; this.k = 1;
+        if (m)
+        {
+            this.now += dt;
+            const first: FrameKey = { t: 0, f: this.spec.stance, ease: "lin" }, i = m.keys.findIndex(q => q.t > this.now), b = m.keys[i] ?? first, a = m.keys[i - 1] ?? first;
+            if (i < 0) { this.motion = null; this.busy = false; }
+            else
+            {
+                const u = EASE[b.ease](Math.min(1, (this.now - a.t) / (b.t - a.t))), v = (k: "hx" | "hy" | "lean"): number => mix(a[k] ?? 0, b[k] ?? 0, u);
+                this.from = String(a.f); this.to = String(b.f); this.k = u;
+                js = between(this.pose[this.from] as Joints, this.pose[this.to] as Joints, u, this.sheet.poses[this.from]?.behind !== this.sheet.poses[this.to]?.behind);
+                const up = (b.lift ?? 0) * Math.sin(Math.PI * u);
+                for (const n of ["a2", "t2"]) { const p = js[n] as P; js[n] = [p[0], p[1] - up]; }
+                js = this.bend(js, v("hx"), v("hy"), v("lean"));
+            }
+        }
+        // 息：肩と頭がゆっくり上下し、剣と盾も少しだけついてくる
+        const br = this.calmness * (0.5 - 0.5 * Math.cos(this.time * 6.2832 / BREATH_SEC));
+        if (br > 0)
+        {
+            js = this.bend(js, 0, br * 1.2, br * 0.012);
+            for (const n of ["neck", "top", "sh", "el", "wr", "po", "ti"]) { const p = js[n] as P; js[n] = [p[0], p[1] + br * BREATH_Y]; }
+            for (const n of ["s0", "s1"]) { const p = js[n] as P; js[n] = [p[0], p[1] + br * 1.5]; }
+        }
+        // 腰の布：腰の動きに遅れてついてくる（ばね）
+        if (dt > 0)
+        {
+            const h = js.hip as P, wind = Math.sin(this.time * 1.9) * 26 + Math.sin(this.time * 3.1) * 12;
+            for (const q of [0, 1] as const)
+            {
+                const v = (h[q] - before[q]) / dt, acc = -90 * this.lag[q] - 9 * this.lagV[q] - v * (q ? 2 : 7) + (q ? 0 : wind * 6 * this.calmness);
+                this.lagV[q] += acc * dt; this.lag[q] = Math.max(-26, Math.min(26, this.lag[q] + this.lagV[q] * dt));
+            }
+        }
+        this.joints = js;
+        for (const t of this.trail) t.age += dt;
+        this.trail = this.trail.filter(t => t.age < TRAIL_SEC * 2);
+        if (m && this.now >= m.trail[0] && this.now <= m.trail[1]) { const a = js.po as P, b = js.ti as P; this.trail.push({ a: mixP(a, b, 0.42), b: mixP(a, b, 1.02), age: 0 }); }
     }
 
     draw(): void
@@ -104,33 +214,80 @@ export class FrameHero
         const g = this.gl;
         g.viewport(0, 0, this.canvas.width, this.canvas.height);
         g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
-        for (const h of this.ghosts) this.pose(h.f, h.k, h.s, h.left / GHOST_SEC * GHOST_MAX, true);
-        this.pose(this.frame, this.k, this.s, 1, false);
-        for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
+        // まん中の少しの間だけ、次の絵を重ねて濃くしていく
+        const mixIn = this.from === this.to ? 1 : Math.min(1, Math.max(0, (this.k - 0.5 + SWAP / 2) / SWAP)), show: [Mesh, Float32Array, number][] = [];
+        const behind = (this.sheet.poses[mixIn < 0.5 ? this.from : this.to] as PoseArt).behind;
+        for (const part of (behind ? ["shield", "body", "arm"] : ["body", "shield", "arm"]) as PartName[])
+            for (const [f, a] of [[this.from, mixIn < 1 ? 1 : 0], [this.to, mixIn]] as const)
+                if (a > 0) { const q = (this.meshes[f] as Record<PartName, Mesh>)[part]; show.push([q, this.skin(q), a]); }
+        g.uniform4f(this.at.tint ?? null, ...this.spec.glow, 0.13);
+        for (let i = 0; i < 6; i++)
+        {
+            const q = i * Math.PI / 3;
+            g.uniform2f(this.at.off ?? null, Math.cos(q) * GLOW_PX, Math.sin(q) * GLOW_PX);
+            for (const [s, v, a] of show) this.put(s, v, a);
+        }
+        g.uniform2f(this.at.off ?? null, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0);
+        for (const [s, v, a] of show) this.put(s, v, a);
+        this.sweep();
+        for (const a of this.motion?.shocks ?? []) this.shock(a, this.now - a.t);
     }
 
-    private pose(f: number, k: number, s: number, fade: number, ghost: boolean): void
+    /** 網の点を、いまの骨の位置へ動かす */
+    private skin(s: Mesh): Float32Array
     {
-        const g = this.gl, [x, y, w, h, ox, oy] = this.sheet.frames[f] as FrameBox, z = this.spec.sway, idle = f === this.spec.stance && !ghost ? this.calmness : 0;
-        g.uniform4f(this.at.box ?? null, x, y, w, h);
-        if (z && idle) g.uniform4f(this.at.cloth ?? null, ...z.c, ...z.r); else g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0);
-        g.uniform4f(this.at.live ?? null, -this.spec.breath * idle * (0.5 - 0.5 * Math.cos(this.time * 6.2832 / BREATH_SEC)), (z?.m ?? 0) * idle * Math.sin(this.time * 2.2), 0, 0);
-        g.uniform4f(this.at.tint ?? null, ...this.spec.ghost, ghost ? 0.7 : 0);
-        g.uniform1f(this.at.fade ?? null, fade);
-        const v: number[] = [];
-        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const py = (b * h - oy) * s; v.push(a * w - ox - py * k, py, a, b, 0, 0, 0, 0); }
-        this.strip(v);
+        const A = this.pose[s.frame] as Joints, B = this.joints, n = s.bones.length, out = new Float32Array(s.rest.length);
+        const T = s.bones.map(b =>
+        {
+            const a0 = A[b.a] as P, b0 = B[b.a] as P, point = b.a === b.b, a1 = A[point ? "neck" : b.b] as P, b1 = B[point ? "neck" : b.b] as P, qa = point ? A.hip as P : a0, qb = point ? B.hip as P : b0;
+            const q = angle(qa, a1), r = angle(qb, b1), l = point ? 1 : dist(b0, b1) / dist(a0, a1), w = b.wide ? (B.sw as P)[0] / (A.sw as P)[0] : 1;
+            const c = Math.cos(q), d = Math.sin(q), e = Math.cos(r), f = Math.sin(r);
+            return [e * l * c + f * w * d, e * l * d - f * w * c, f * l * c - e * w * d, f * l * d + e * w * c, a0[0], a0[1], b0[0], b0[1]];
+        });
+        for (let v = 0; v < out.length / 2; v++)
+        {
+            const x = s.rest[v * 2] as number, y = s.rest[v * 2 + 1] as number, c = s.cloth[v] as number;
+            let X = 0, Y = 0;
+            for (let q = 0; q < n; q++)
+            {
+                const w = s.weights[v * n + q] as number, t = T[q] as number[];
+                if (w < 0.002) continue;
+                const dx = x - (t[4] as number), dy = y - (t[5] as number);
+                X += w * ((t[0] as number) * dx + (t[1] as number) * dy + (t[6] as number)); Y += w * ((t[2] as number) * dx + (t[3] as number) * dy + (t[7] as number));
+            }
+            out[v * 2] = X + c * this.lag[0]; out[v * 2 + 1] = Y + c * this.lag[1];
+        }
+        return out;
     }
 
-    private arc(a: Arc, t: number): void
+    private put(s: Mesh, v: Float32Array, fade: number): void
+    {
+        const g = this.gl, p = this.loc.p as number, uv = this.loc.uv as number, c = this.loc.c as number;
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf);
+        g.bufferData(g.ARRAY_BUFFER, v.byteLength * 2, g.DYNAMIC_DRAW); g.bufferSubData(g.ARRAY_BUFFER, 0, v); g.bufferSubData(g.ARRAY_BUFFER, v.byteLength, s.uv);
+        g.vertexAttribPointer(p, 2, g.FLOAT, false, 0, 0); g.vertexAttribPointer(uv, 2, g.FLOAT, false, 0, v.byteLength);
+        g.disableVertexAttribArray(c); g.vertexAttrib4f(c, 0, 0, 0, 0);
+        g.uniform1f(this.at.fade ?? null, fade);
+        g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, s.index);
+        g.drawElements(g.TRIANGLES, s.count, g.UNSIGNED_SHORT, 0);
+    }
+
+    /** 剣が通った跡。実際の剣の位置をつないで帯にする */
+    private sweep(): void
+    {
+        const v: number[] = [], n = this.trail.length;
+        this.trail.forEach((t, i) => { const p = Math.max(0, 1 - t.age / (TRAIL_SEC * 2)) ** 1.5, e = Math.min(1, i / 6) * p; v.push(...t.b, -1, 0, 0.84, 0.93, 1, e * 0.95, ...mixP(t.b, t.a, 0.25 + 0.75 * p), -1, 0, 0.84, 0.93, 1, 0); });
+        if (n > 1) this.strip(v);
+    }
+
+    private shock(a: Shock, t: number): void
     {
         if (t < 0 || t > a.grow + a.fade) return;
-        const grow = Math.min(1, t / a.grow), power = 1 - Math.max(0, t - a.grow) / a.fade, v: number[] = [];
-        for (let i = 0; i <= ARC_STEPS; i++)
+        const grow = Math.min(1, t / a.grow), power = 1 - Math.max(0, t - a.grow) / a.fade, v: number[] = [], r = mix(a.r[0], a.r[1], Math.min(1, t / (a.grow + a.fade)));
+        for (let i = 0; i <= 40; i++)
         {
-            const n = i / ARC_STEPS, q = (a.a[0] + (a.a[1] - a.a[0]) * grow * n) * Math.PI / 180, r = a.r[0] + (a.r[1] - a.r[0]) * grow * n;
-            const thick = a.thin * r * Math.sin(Math.PI * Math.min(1, n * 0.92 + 0.04)) * power, c = Math.cos(q), s = Math.sin(q), glow = power * n * 0.95;      // 先（新しい方）ほど明るい
-            v.push(a.c[0] + c * r, a.c[1] + s * r, -1, 0, ...a.color, glow, a.c[0] + c * (r - thick), a.c[1] + s * (r - thick), -1, 0, ...a.color, 0);
+            const n = i / 40, q = mix(a.a[0], a.a[1], n) * Math.PI / 180, w = Math.sin(Math.PI * n), c = Math.cos(q), s = Math.sin(q);
+            v.push(a.c[0] + c * r, a.c[1] + s * r, -1, 0, ...a.color, w * power * grow, a.c[0] + c * r * (1 - a.thin * w), a.c[1] + s * r * (1 - a.thin * w), -1, 0, ...a.color, 0);
         }
         this.strip(v);
     }
@@ -138,30 +295,34 @@ export class FrameHero
     private strip(v: number[]): void
     {
         const g = this.gl;
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf);
         g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.DYNAMIC_DRAW);
+        g.enableVertexAttribArray(this.loc.c as number);
+        for (const [n, size, at] of [["p", 2, 0], ["uv", 2, 8], ["c", 4, 16]] as const) g.vertexAttribPointer(this.loc[n] as number, size, g.FLOAT, false, 32, at);
+        g.uniform1f(this.at.fade ?? null, 1);
         g.drawArrays(g.TRIANGLE_STRIP, 0, v.length / 8);
     }
 }
 
 /** ノア：盾で殴って、斬り下ろす（ユーザーが選んだ動き。姿勢の見本は Tools/pose-guides/noa-attack/）。構えは、足が両方とも床に着いている8番 */
 export const NOA: FrameSpec = {
-    stance: 8, ghost: [0.43, 0.61, 1], breath: 5, sway: { c: [150, 250], r: [34, 62], m: 5 },
+    stance: 8, glow: [0.43, 0.61, 1],
     motions: {
         attack: {
-            len: 1.5, hit: 0.29,
-            shots: [
-                { t: 0, f: 8, k: [0, -0.13], s: [1, 0.94], move: 0.15 },             // ため：後ろへ引いて沈む
-                { t: 0.15, f: 3, k: [-0.16, 0.02], s: [0.96, 1], move: 0.12 },       // 踏み出し
-                { t: 0.26, f: 4, k: [-0.10, 0.07], s: [0.97, 1], move: 0.09 },       // 盾打ち
-                { t: 0.50, f: 5, k: [0.10, -0.05], s: [0.94, 1.02], move: 0.14 },    // 振り上げ
-                { t: 0.67, f: 6, k: [-0.05, 0.10], s: [1.03, 1], move: 0.07 },       // 振り下ろし
-                { t: 0.74, f: 7, k: [-0.12, 0.04], s: [1.04, 0.98], move: 0.12 },    // 斬り。止めて見せる
-                { t: 1.12, f: 8, k: [0.12, 0], s: [0.93, 1], move: 0.36 },           // 引いて構えに戻る
+            len: 1.62, hit: 0.34, trail: [0.70, 0.90],
+            keys: [
+                { t: 0, f: 8, ease: "lin" },
+                { t: 0.13, f: 8, ease: "out", hx: -9, hy: 12, lean: -0.10 },         // ため：後ろへ引いて沈む
+                { t: 0.27, f: 3, ease: "io", hx: -4, hy: 3, lean: -0.05, lift: 14 },   // 踏み出し
+                { t: 0.35, f: 4, ease: "in", hx: 4, lift: 8 },                       // 盾打ち
+                { t: 0.50, f: 4, ease: "out", hx: 9, hy: 2, lean: 0.05 },            // 押し込む
+                { t: 0.68, f: 5, ease: "io", hx: -2, hy: -4, lean: -0.04 },          // 振り上げ
+                { t: 0.75, f: 6, ease: "in" },                                       // 振り下ろし
+                { t: 0.84, f: 7, ease: "lin", hx: 2 },                               // 斬り
+                { t: 1.12, f: 7, ease: "out", hx: 9, hy: 5, lean: 0.05 },            // 止めて見せる
+                { t: 1.62, f: 8, ease: "io", lift: 10 },                             // 引いて構えに戻る
             ],
-            arcs: [
-                { t: 0.28, grow: 0.08, fade: 0.16, c: [215, -205], a: [-52, 58], r: [150, 175], thin: 0.12, color: [1, 0.86, 0.6] },     // 盾の衝撃
-                { t: 0.70, grow: 0.07, fade: 0.24, c: [200, -300], a: [-100, 30], r: [262, 330], thin: 0.34, color: [0.82, 0.92, 1] },   // 剣の軌跡
-            ],
+            shocks: [{ t: 0.34, grow: 0.05, fade: 0.2, c: [215, -205], a: [-52, 58], r: [140, 190], thin: 0.12, color: [1, 0.86, 0.6] }],
         },
     },
 };
