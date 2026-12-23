@@ -2,7 +2,7 @@
 // 絵はコードで描く（素材は使わない）。1階分を1回だけ描いて、とっておく。下絵は地図の部屋の並びとは関係なく、いつも同じ（隠れた部屋の場所を漏らさない）。
 import { Pt, Rand, closedPath, seeded } from "./mapshape";
 import { Pen } from "./mappen";
-import { MAP_TINT, MapLook, SIZE } from "./skin";
+import { MAP, MAP_TINT, SIZE, SKIN } from "./skin";
 
 export const DENSITY = 2;                                  // 描く細かさ（舞台の何倍か）
 /** 地図の窓：左右のパネルの間。下絵と縁取りは、ここに合わせる */
@@ -33,10 +33,10 @@ function cloud(rand: Rand): (x: number, y: number) => number
     return (x, y) => one(x, y) * 0.5 + one(x * 2.3 + 9, y * 2.3 + 4) * 0.28 + one(x * 5.7 + 3, y * 5.7 + 8) * 0.22;
 }
 
-function paper(ctx: CanvasRenderingContext2D, look: MapLook, tint: string, rand: Rand): void
+function paper(ctx: CanvasRenderingContext2D, tint: string, rand: Rand): void
 {
     const w = SIZE.stageW * DENSITY / NOISE, h = SIZE.stageH * DENSITY / NOISE, [cv, c2] = newCanvas(w, h, 1), im = c2.createImageData(w, h);
-    const lo = rgb(look.paper[0]), hi = rgb(look.paper[1]), big = cloud(rand), k = NOISE / DENSITY;
+    const lo = rgb(MAP.paper[0]), hi = rgb(MAP.paper[1]), big = cloud(rand), k = NOISE / DENSITY;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
     {
         const n = big(x * k / 74, y * k / 74), fiber = big(x * k / 30, y * k / 4), t = Math.max(0, Math.min(1, (n - 0.5) * 1.7 + 0.5 + (fiber - 0.5) * 0.35)), i = (y * w + x) * 4;
@@ -49,12 +49,12 @@ function paper(ctx: CanvasRenderingContext2D, look: MapLook, tint: string, rand:
     ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = 0.30; ctx.fillStyle = tint; ctx.fillRect(0, 0, SIZE.stageW, SIZE.stageH);
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // 紙のすじと、しみ
-    const pen = new Pen(ctx, look.line, rand);
+    const pen = new Pen(ctx, MAP.line, rand);
     for (let i = 0; i < 420; i++) { const x = rand() * 800, y = rand() * 450, l = 3 + rand() * 12, a = (rand() - 0.5) * 0.7; pen.line([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], 0.5, 0.05 + rand() * 0.10, 0); }
     for (let i = 0; i < 6; i++)      // 水のしみ：ふちだけが濃く残る、いびつな輪
     {
         const x = WINDOW.x + rand() * WINDOW.w, y = WINDOW.y + rand() * WINDOW.h, r = 14 + rand() * 30, ring = new Path2D(closedPath(Array.from({ length: 11 }, (_, k) => { const g = k / 11 * Math.PI * 2, d = r * (0.82 + rand() * 0.36); return [x + Math.cos(g) * d, y + Math.sin(g) * d] as const; })));
-        ctx.fillStyle = ctx.strokeStyle = look.dark; ctx.globalAlpha = 0.03; ctx.fill(ring);
+        ctx.fillStyle = ctx.strokeStyle = SKIN.dark; ctx.globalAlpha = 0.03; ctx.fill(ring);
         ctx.save(); ctx.clip(ring); ctx.globalAlpha = 0.045; for (const lw of [2, 5, 10]) { ctx.lineWidth = lw; ctx.stroke(ring); } ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -62,15 +62,15 @@ function paper(ctx: CanvasRenderingContext2D, look: MapLook, tint: string, rand:
     for (const [x0, y0, x1, y1] of [[WINDOW.x, 0, WINDOW.x + 46, 0], [WINDOW.x + WINDOW.w, 0, WINDOW.x + WINDOW.w - 46, 0], [0, WINDOW.y, 0, WINDOW.y + 46], [0, WINDOW.y + WINDOW.h, 0, WINDOW.y + WINDOW.h - 46]] as const)
     {
         const g = ctx.createLinearGradient(x0, y0, x1, y1);
-        g.addColorStop(0, look.dark + "78"); g.addColorStop(0.4, look.dark + "26"); g.addColorStop(1, look.dark + "00");
+        g.addColorStop(0, SKIN.dark + "78"); g.addColorStop(0.4, SKIN.dark + "26"); g.addColorStop(1, SKIN.dark + "00");
         ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE.stageW, SIZE.stageH);
     }
     // 折り目：片側が光り、片側がかげる
     for (const [a, b] of [[[CX - 82, 0], [CX - 80, 450]], [[CX + 84, 0], [CX + 81, 450]], [[0, CY + 3], [800, CY - 2]]] as [Pt, Pt][])
     {
         const v = a[0] !== 0, o = v ? 1.2 : 0, q = v ? 0 : 1.2;
-        ctx.lineWidth = 1.6; ctx.globalAlpha = 0.30; ctx.strokeStyle = look.dark; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-        ctx.lineWidth = 1.0; ctx.globalAlpha = 0.22; ctx.strokeStyle = look.paper[1]; ctx.beginPath(); ctx.moveTo(a[0] + o, a[1] + q); ctx.lineTo(b[0] + o, b[1] + q); ctx.stroke();
+        ctx.lineWidth = 1.6; ctx.globalAlpha = 0.30; ctx.strokeStyle = SKIN.dark; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        ctx.lineWidth = 1.0; ctx.globalAlpha = 0.22; ctx.strokeStyle = MAP.paper[1]; ctx.beginPath(); ctx.moveTo(a[0] + o, a[1] + q); ctx.lineTo(b[0] + o, b[1] + q); ctx.stroke();
     }
     ctx.globalAlpha = 1;
 }
@@ -235,11 +235,11 @@ function frame(p: Pen, a: number): void
 const ART: readonly ((p: Pen, tint: string, a: number) => void)[] = [gate, bones, heart];
 
 /** 紙と下絵（1階分）。縁取りは、闇をかぶせたあとに重ねたいので、別の1枚にして返す */
-export function drawSheet(floorIndex: number, look: MapLook): { sheet: HTMLCanvasElement; border: HTMLCanvasElement }
+export function drawSheet(floorIndex: number): { sheet: HTMLCanvasElement; border: HTMLCanvasElement }
 {
     const n = Math.min(floorIndex, ART.length - 1), tint = MAP_TINT[n] as string, [sheet, ctx] = newCanvas(), [border, c2] = newCanvas();
-    paper(ctx, look, tint, seeded(n, 11));
-    (ART[n] as typeof gate)(new Pen(ctx, look.line, seeded(n, 12)), tint, look.art);
-    frame(new Pen(c2, look.frame, seeded(n, 13)), 0.8);
+    paper(ctx, tint, seeded(n, 11));
+    (ART[n] as typeof gate)(new Pen(ctx, MAP.line, seeded(n, 12)), tint, MAP.art);
+    frame(new Pen(c2, MAP.frame, seeded(n, 13)), 0.8);
     return { sheet, border };
 }
