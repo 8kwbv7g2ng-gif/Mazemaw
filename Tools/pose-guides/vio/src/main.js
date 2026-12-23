@@ -1,5 +1,5 @@
 // マネキンを描く。体の組み立ては noa-attack と同じ考え方で、体を細くし、帽子・眼鏡・地図の束を足した
-import * as T from "three"; import { MOTIONS } from "./poses.mjs";
+import * as T from "three"; import { IDEAS, SET, MOTIONS } from "./poses.mjs";
 const D=Math.PI/180,V=(x,y,z)=>new T.Vector3(x,y,z),wood=c=>new T.MeshStandardMaterial({color:c,roughness:.62,side:T.DoubleSide});
 // 地図の紙：道すじと印だけの簡単な絵
 const paper=(()=>{const c=document.createElement("canvas");c.width=128;c.height=256;const x=c.getContext("2d");x.fillStyle="#e2cd9b";x.fillRect(0,0,128,256);x.strokeStyle="#a8895a";x.lineWidth=3;for(let i=0;i<7;i++){x.strokeRect(14+(i%2)*38,14+i*34,46+(i%3)*12,24);}x.strokeStyle="#b8402f";x.lineWidth=5;x.beginPath();x.moveTo(30,20);x.lineTo(90,70);x.lineTo(40,130);x.lineTo(96,190);x.lineTo(70,236);x.stroke();const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;})();
@@ -12,9 +12,9 @@ const roll=(g,c,ax,len=.62,r=.042)=>{const a=c.clone().addScaledVector(ax,-len/2
 // 帯状の紙。pts＝通り道、side＝幅の向き（無ければ、通り道に直角で少し手前へ傾ける）
 function strip(g,pts,w,side){const cv=new T.CatmullRomCurve3(pts),n=40,pos=[],uv=[],ix=[];for(let i=0;i<=n;i++){const p=cv.getPoint(i/n),t=cv.getTangent(i/n),s=side||V(-t.y,t.x,.55).normalize();for(const e of[-1,1]){const q=p.clone().addScaledVector(s,e*w/2);pos.push(q.x,q.y,q.z);uv.push(e*.5+.5,1-i/n);}if(i<n){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2);}}
   const b=new T.BufferGeometry();b.setAttribute("position",new T.Float32BufferAttribute(pos,3));b.setAttribute("uv",new T.Float32BufferAttribute(uv,2));b.setIndex(ix);b.computeVertexNormals();g.add(new T.Mesh(b,M.sheet));return cv.getPoint(1);}
-function hat(){const h=new T.Group(),brim=new T.Mesh(new T.CylinderGeometry(.235,.25,.014,36),M.hat);h.add(brim);const cr=new T.Mesh(new T.CylinderGeometry(.095,.118,.13,28),M.hat);cr.position.y=.068;h.add(cr);const top=new T.Mesh(new T.SphereGeometry(.095,24,12),M.hat);top.scale.y=.35;top.position.y=.133;h.add(top);const bd=new T.Mesh(new T.CylinderGeometry(.121,.121,.024,28),M.band);bd.position.y=.022;h.add(bd);
+function hat(fe){const h=new T.Group(),brim=new T.Mesh(new T.CylinderGeometry(.235,.25,.014,36),M.hat);h.add(brim);const cr=new T.Mesh(new T.CylinderGeometry(.095,.118,.13,28),M.hat);cr.position.y=.068;h.add(cr);const top=new T.Mesh(new T.SphereGeometry(.095,24,12),M.hat);top.scale.y=.35;top.position.y=.133;h.add(top);const bd=new T.Mesh(new T.CylinderGeometry(.121,.121,.024,28),M.band);bd.position.y=.022;h.add(bd);
   // 羽根：本人の右うしろへ流す（z＝顔の向き、x＝本人の左）
-  const cv=new T.QuadraticBezierCurve3(V(-.10,.05,.02),V(-.16,.20,-.10),V(-.16,.13,-.36));for(let i=0;i<9;i++){const f=i/8,o=new T.Mesh(new T.SphereGeometry(1,14,10),M.feather);o.position.copy(cv.getPoint(f));const s=.026+.034*Math.sin(Math.PI*Math.min(1,f*.85+.12));o.scale.set(s*.5,s,s*1.1);h.add(o);}
+  const fq=(x,y,z,n)=>V(x,y+Math.sin(fe*D)*n,z*Math.cos(fe*D)),cv=new T.QuadraticBezierCurve3(V(-.10,.05,.02),fq(-.16,.20,-.10,.08),fq(-.16,.13,-.36,.36));for(let i=0;i<9;i++){const f=i/8,o=new T.Mesh(new T.SphereGeometry(1,14,10),M.feather);o.position.copy(cv.getPoint(f));const s=.026+.034*Math.sin(Math.PI*Math.min(1,f*.85+.12));o.scale.set(s*.5,s,s*1.1);h.add(o);}
   return h;}
 function figure(P){
   const g=new T.Group(),p=P.p,hip=V(...P.hip),fr=a=>V(Math.sin(a*D),0,Math.cos(a*D)),rt=a=>V(-Math.cos(a*D),0,Math.sin(a*D));
@@ -23,10 +23,10 @@ function figure(P){
   const egg=(c,u,ri,s,m)=>{const o=new T.Mesh(new T.SphereGeometry(1,26,18),m);o.position.copy(c);o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(ri,u,ri.clone().cross(u).normalize()));o.scale.set(...s);g.add(o);};
   egg(hip.clone().addScaledVector(up,.02),V(0,1,0),pr,[.145,.12,.115],M.body);ball(g,hip.clone().addScaledVector(up,.15),.098,M.joint);egg(chest,up,cr,[.18,.21,.125],M.body);limb(g,neck.clone().addScaledVector(up,-.03),neck.clone().addScaledVector(up,.07),.045,.042,M.joint);
   // 頭・眼鏡・帽子
-  const hf=V(Math.sin(P.head[0]*D)*Math.cos(P.head[1]*D),-Math.sin(P.head[1]*D),Math.cos(P.head[0]*D)*Math.cos(P.head[1]*D)),hu=V(0,1,0).addScaledVector(hf,-hf.y).normalize(),hr=hu.clone().cross(hf).normalize(),hc=neck.clone().addScaledVector(up,.09).add(V(0,.08,0)).addScaledVector(hf,.02);
+  const hf=V(Math.sin(P.head[0]*D)*Math.cos(P.head[1]*D),-Math.sin(P.head[1]*D),Math.cos(P.head[0]*D)*Math.cos(P.head[1]*D)),ax=V(0,1,0).lerp(up,P.HT).normalize(),hu=ax.clone().addScaledVector(hf,-hf.dot(ax)).normalize(),hr=hu.clone().cross(hf).normalize(),hc=neck.clone().addScaledVector(up,.09).addScaledVector(ax,.08).addScaledVector(hf,.02);
   egg(hc,hu,hr.clone().negate(),[.088,.122,.1],M.body);const nose=new T.Mesh(new T.ConeGeometry(.016,.045,12),M.joint);nose.position.copy(hc).addScaledVector(hf,.106).addScaledVector(hu,-.008);nose.quaternion.setFromUnitVectors(V(0,1,0),hf);g.add(nose);
   const hm=new T.Matrix4().makeBasis(hr,hu,hf);for(const s of[-1,1]){const q=new T.Mesh(new T.TorusGeometry(.026,.005,8,24),M.joint);q.position.copy(hc).addScaledVector(hf,.1).addScaledVector(hr,s*.035).addScaledVector(hu,.022);q.quaternion.setFromRotationMatrix(hm);g.add(q);}
-  const h=hat(),free=new T.Quaternion().setFromEuler(new T.Euler(P.HR[0]*D,(P.head[0]+P.HR[1])*D,P.HR[2]*D,"XZY"));h.position.copy(hc).addScaledVector(hu,.068).addScaledVector(hf,-.008).lerp(V(...P.HC),P.HA);h.quaternion.setFromRotationMatrix(hm).slerp(free,P.HA);g.add(h);
+  const h=hat(P.FE),free=new T.Quaternion().setFromEuler(new T.Euler(P.HR[0]*D,(P.head[0]+P.HR[1])*D,P.HR[2]*D,"XZY"));h.position.copy(hc).addScaledVector(hu,.068).addScaledVector(hf,-.008).lerp(V(...P.HC),P.HA);h.quaternion.setFromRotationMatrix(hm).slerp(free,P.HA);g.add(h);
   // 腕
   let lh;for(const[s,H,m]of[[1,P.RH,M.R],[-1,P.LH,M.L]]){
     const sh=chest.clone().addScaledVector(up,.12).addScaledVector(cr,s*.205),pole=V(0,-1,0).addScaledVector(cr,s*.45).addScaledVector(pf,-.3),[el,wr]=ik(sh,V(...H),.31,.29,pole);
@@ -35,8 +35,8 @@ function figure(P){
   }
   // 地図の束と、垂れた1枚
   const bk=V(...P.BK).normalize(),bc=V(...P.BC),bn=V(0,1,0).addScaledVector(bk,-bk.y).normalize();
-  if(p.rolls>1)roll(g,bc.clone().addScaledVector(bn,.045),bk);roll(g,bc.clone().addScaledVector(bn,-.043),bk,.6);
-  if(P.SL>.02){const w=.3,a=bc.clone().addScaledVector(bn,-.075).add(V(0,0,-.02)),q=[0,.33,.66,1].map((f,i)=>a.clone().add(V([0,-.015,.015,-.02][i],-P.SL*f,[0,.02,0,.03][i])));const e=strip(g,q,w,bk);if(P.SL>.3)roll(g,e,bk,w+.04,.026);}
+  if(p.rolls>1)roll(g,bc.clone().addScaledVector(bn,.045).lerp(V(...P.B2),P.B2A),bk.clone().lerp(V(...P.K2),P.B2A).normalize());roll(g,bc.clone().addScaledVector(bn,-.043),bk,.6);
+  if(P.SL>.02){const w=.3,sd=V(...P.SD).normalize(),wv=Math.min(1,Math.abs(sd.y)*2),a=bc.clone().addScaledVector(bn,-.075).add(V(0,0,-.02)),q=[0,.33,.66,1].map((f,i)=>a.clone().addScaledVector(sd,P.SL*f).add(V([0,-.015,.015,-.02][i]*wv+P.FE*.0016*f,0,[0,.02,0,.03][i]*wv)));const e=strip(g,q,w,bk);if(P.SL>.3)roll(g,e,bk,w+.04,.026);}
   // 左手の1本と、ほどけた地図
   if(p.one){const lk=V(...P.LK).normalize();roll(g,lh.clone().addScaledVector(lk,p.strip?0:.22),lk,p.strip?.34:.6,p.strip?.03:.044);}
   if(p.strip){const q=P.RB.map(o=>lh.clone().add(V(...o)));const e=strip(g,q,.25);const t=q[4].clone().sub(q[3]).normalize();roll(g,e,V(-t.y,t.x,.55).normalize(),.28,.026);}
@@ -48,11 +48,13 @@ function figure(P){
   }
   return g;
 }
+const star=(g,x,y,d,a)=>{const mt=new T.MeshBasicMaterial({color:"#f0a63c",transparent:true,opacity:a});for(let i=0;i<8;i++){const q=i/8*Math.PI*2,r=.14+d*1.1,l=(i%2?.12:.22),n=new T.Mesh(new T.ConeGeometry(.022,l,6),mt);n.position.set(x+Math.cos(q)*r,y+Math.sin(q)*r,.5);n.rotation.z=q-Math.PI/2;g.add(n);}};
 // 練習台（敵の場所の目印）と、当たりの光。見本を Muse に渡すときは消す
-function target(m,t){const g=new T.Group(),d=t-m.hit,sh=d>0&&d<.35?Math.sin(d*50)*.05*(1-d/.35):0,x=m.post;limb(g,V(x,0,0),V(x+sh,1.42,0),.05,.05,M.post2);limb(g,V(x+sh*.6,.72,0),V(x+sh,1.36,0),.14,.14,M.post);
-  if(d>=0&&d<.3){const a=1-d/.3,mt=new T.MeshBasicMaterial({color:"#f0a63c",transparent:true,opacity:a});const c=V(x-.12,1.22,.45);
+function target(m,t){const g=new T.Group(),d=t-m.hit;if(m.breath)return g;if(m.fx==="ball"){const[cx,cy]=m.fxAt;if(d>-.22&&d<0)ball(g,V(cx-d*9,cy,.1),.07,M.post2);if(d>=0&&d<.3)star(g,cx,cy,d,1-d/.3);return g;}
+  const sh=d>0&&d<.35?Math.sin(d*50)*.05*(1-d/.35):0,x=m.post;limb(g,V(x,0,0),V(x+sh,1.42,0),.05,.05,M.post2);limb(g,V(x+sh*.6,.72,0),V(x+sh,1.36,0),.14,.14,M.post);
+  if(d>=0&&d<.3){const a=1-d/.3;const c=V(x-.12,1.22,.45);
     if(m.fx==="beam"){const b=new T.Mesh(new T.CylinderGeometry(.16*a+.02,.16*a+.02,2.6,24),new T.MeshBasicMaterial({color:"#f4c14e",transparent:true,opacity:.75*a}));b.position.set(x,1.4,.25);g.add(b);c.x=x;}
-    for(let i=0;i<8;i++){const q=i/8*Math.PI*2,r=.14+d*1.1,l=(i%2?.12:.22),n=new T.Mesh(new T.ConeGeometry(.022,l,6),mt);n.position.set(c.x+Math.cos(q)*r,c.y+Math.sin(q)*r,c.z);n.rotation.z=q-Math.PI/2;g.add(n);}}
+    star(g,c.x,c.y,d,a);}
   return g;}
 const scene=new T.Scene();scene.add(new T.HemisphereLight("#ffffff","#8a7f78",1.7));const sun=new T.DirectionalLight("#fff4e2",2.4);sun.position.set(-2,4,4);scene.add(sun);
 const floor=new T.Mesh(new T.PlaneGeometry(30,3.2),new T.MeshBasicMaterial({color:"#d9d6d2"}));floor.rotation.x=-Math.PI/2;floor.position.y=-.012;scene.add(floor);
@@ -60,7 +62,11 @@ const cam=new T.PerspectiveCamera(16,1,.1,50);cam.position.set(.60,1.25,9.5);cam
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(R.domElement);R.setClearColor("#ececec");
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,E={in:k=>k*k,out:k=>1-(1-k)**3,io:k=>k*k*(3-2*k),lin:k=>k};
 // 束は前後が同じ形なので、近い方の向きへ回す（BK）
-const at=(m,t)=>{const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}return o;};
-let props=true;window.plain=()=>{props=false;floor.visible=false;};
-window.shot=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=new T.Group();g.add(figure(at(MOTIONS[m],t)));if(props)g.add(target(MOTIONS[m],t));scene.add(g);R.render(scene,cam);scene.remove(g);return R.domElement.toDataURL("image/jpeg",.95);};
-window.info=MOTIONS.map(m=>({name:m.name,len:m.len,hit:m.hit,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.ok=1;
+const at=(m,t)=>{t=Math.min(m.len,Math.max(0,t));const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}
+  if(m.breath){const w=t/m.breath*Math.PI*2,y=-.012*(.5-.5*Math.cos(w));for(const n of["hip","LH","RH","BC"])o[n][1]+=y;o.lean+=y*60;o.FE+=9*Math.sin(w-.7);}return o;};
+let props=true;window.plain=()=>{props=false;floor.visible=false;cam.position.set(.46,1.06,8.2);cam.lookAt(.46,.98,0);};
+const draw=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=new T.Group();g.add(figure(at(m,t)));if(props)g.add(target(m,t));scene.add(g);R.render(scene,cam);scene.remove(g);g.traverse(o=>o.geometry?.dispose());return R.domElement;};
+window.shot=(m,t,w,h)=>draw(MOTIONS[m],t,w,h).toDataURL("image/jpeg",.95);
+// 題と速さを入れた動画の1こま
+const C2=document.createElement("canvas"),X=C2.getContext("2d");window.film=(m,t,w,h,title,note)=>{C2.width=w;C2.height=h;const b=60;X.fillStyle="#2e2838";X.fillRect(0,0,w,b);X.textBaseline="middle";X.font="34px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,b/2+2);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,w-18,b/2+2);X.textAlign="left";X.drawImage(draw(MOTIONS[m],t,w,h-b),0,b);return C2.toDataURL("image/jpeg",.92);};
+window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length)};

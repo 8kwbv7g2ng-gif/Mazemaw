@@ -1,0 +1,29 @@
+// マネキンの一覧・動画・Muse に渡す見本を作る。
+// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions> [sheet] [film] [guide]
+import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { GUIDES } from "./guides.mjs";
+const { chromium } = createRequire(import.meta.url)("playwright"), [, , bundle, out, group, ...what] = process.argv, FPS = 30, SLOW = .3, JOBS = 4;
+const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+const open = async () => { const p = await b.newPage(); p.on("pageerror", e => { console.error("エラー:", e.message); process.exitCode = 1; }); await p.setContent("<body></body>"); await p.addScriptTag({ content: readFileSync(bundle, "utf8") }); return p; };
+const g = await open(), info = await g.evaluate(n => window.groups[n], group), page = await b.newPage();
+const css = `*{margin:0;box-sizing:border-box}body{background:#ececec;font-family:IPAGothic,sans-serif;color:#222}b{display:block;background:#2e2838;color:#f0b45c;font-weight:400;font-size:26px;padding:6px 14px;height:44px}.r{display:flex}figure{position:relative}img{display:block}i{position:absolute;left:10px;top:6px;font-style:normal;font-size:20px}s{position:absolute;left:10px;bottom:4px;text-decoration:none;font-size:15px;color:#666}`;
+const save = async (name, w, body) => { await page.setViewportSize({ width: w, height: 600 }); await page.setContent(`<style>${css}</style>${body}`); await page.screenshot({ path: join(out, name), fullPage: true }); };
+// 姿勢の一覧
+if (what.includes("sheet")) {
+  const W = 300, H = 240, cols = Math.max(...info.map(m => m.keys.length)); let rows = "";
+  for (const [i, m] of info.entries()) { rows += `<b>${i + 1}　${m.name}</b><div class=r>`; for (const [t, n] of m.keys) rows += `<figure><img src="${await g.evaluate(a => window.shot(...a), [m.i, t, W, H])}"><i>${n}${Math.abs(t - m.hit) < .001 && t > 0 && !n.includes("当た") ? "（当たり）" : ""}</i><s>${t.toFixed(2)}秒</s></figure>`; rows += "</div>"; }
+  await save(`${group}.png`, W * cols, rows);
+}
+// 動画：1つずつ、ふつうの速さとゆっくり。くり返す動き（待機）は、ふつうの速さで2周
+if (what.includes("film")) {
+  const dir = join(out, `_${group}`), jobs = []; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+  for (const [i, m] of info.entries()) for (const slow of m.loop ? [0, 0] : [0, 0, 1]) { const v = slow ? SLOW : 1, total = Math.round(m.loop ? m.len * FPS : ((m.len + m.pre) / v + m.stay) * FPS);
+    for (let f = 0; f < total; f++) jobs.push([jobs.length, [m.i, Math.min(m.len, f / FPS * v - m.pre), 960, 720, `${i + 1}　${m.name}`, slow ? "ゆっくり" : "ふつうの速さ"]]); }
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.film(...a), jobs[q][1])).split(",")[1], "base64")); }));
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
+}
+// Muse に渡す見本：1枚に4つ（左上→右上→左下→右下）。目印と床は消す
+if (what.includes("guide")) {
+  await g.evaluate(() => window.plain());
+  for (const [name, poses] of Object.entries(GUIDES)) { let h = ""; for (const [m, t] of poses) h += `<img style="float:left" src="${await g.evaluate(a => window.shot(...a), [info[m].i, t, 1000, 560])}">`; await save(`guide_${name}.png`, 2000, h); }
+}
+await b.close();
