@@ -8,6 +8,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const LIST = [
     { name: "待機", kind: 2, move: 4, now: [0, 0.86, 1.0, 1.36] }, { name: "防御", kind: 0, move: 0, now: [0.09, 0.145, 0.2, 0.27] }, { name: "被ダメージ", kind: 1, move: 0, now: [0.07, 0.16, 0.24, 0.33] },
     { name: "死亡", kind: 3, move: 3, now: [0.24, 0.4, 0.66, 1.3, 0.333, 0.5, 0.6, 0.8] }, { name: "3連撃", now: [0.13, 0.21, 0.29, 0.36, 0.44, 0.51, 0.54, 0.65, 0.73, 0.77, 0.9, 1.04] },
+    { name: "防御（横向き。立ち絵＋お手本4枚）", kind: 4, move: 5, now: [0, 0.09, 0.145, 0.2, 0.27] },
 ];
 const js = (await build({ entryPoints: [join(dirname(fileURLToPath(import.meta.url)), "count.ts")], bundle: true, write: false, format: "iife", nodePaths: process.env.THREE_DIR ? [process.env.THREE_DIR] : [] })).outputFiles[0].text;
 const b = await chromium.launch(), rows = await Promise.all(LIST.map(async (m, i) =>

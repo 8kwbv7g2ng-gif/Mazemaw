@@ -53,4 +53,23 @@ export const SPINS: Move[] = [
             // しまうとき：もう1回まわして、そのまま腰へ差す（抜くときと同じ絵が使える）
             { s: "R", t0: 2.1, t1: 2.44, from: GRIP, turns: 1 + (HANG - GRIP) / 360 }, { s: "L", t0: 2.1, t1: 2.44, from: GRIP, turns: 1 + (LHANG - GRIP) / 360 }]),
 ];
-export const SIDE: Record<string, Move> = { idle: SPINS[4] as Move };
+
+/** 防御1「刃を十字に組む」の横向き。真横から見ても十字が見えるように、左手を前（敵の側）、右手をうしろに離し、刃を画面の中で交差させる。
+ *  腰の刀は輪に指を通して引き抜き、前へ半回転させてから柄をにぎる（逆手のまま刃を上へ向けると、手首が折れて見えるため）。右ひじは少し外（見る人の側）へ張り、前腕と刃が一直線にならないようにする */
+const CR = 60, CL = 126, PULLR: V3 = [0.13, -0.17, 0.2], PULLL: V3 = [0.33, -0.12, -0.1], GR: V3 = [0.29, 0.03, 0.14], GL: V3 = [0.5, 0.06, -0.06], DOWNR: V3 = [-0.7, -0.3, 1], DOWNL: V3 = [0.05, -1, -0.35];
+const step = (r: number, l: number): Pick<Pose, "rf" | "lf"> => ({ rf: [r, 0, SBASE.rf[2] as number, SBASE.rf[3] as number, 0], lf: [l, 0, SBASE.lf[2] as number, SBASE.lf[3] as number, 0] });
+const drawn = { h: [-0.005, 0.78, 0] as V3, ct: [7, -2] as [number, number], R: PULLR, Rp: OUTR, L: PULLL, Lp: OUTL, ...step(-0.17, 0.18) };
+const guard: Move = {
+    id: "防御1", name: "刃を十字に組む", note: "輪に指を通して引き抜き、前で十字に組んで、押されながら受け止める", fx: [0.21, [0.4, 1.4, 0.3]], draw: [0.09, 0.145, 0.2, 0.27],
+    clip: clip(SBASE, [start,
+        { t: 0.09, m: "flow", h: [0.005, 0.815, 0], ct: [9, -2], L: LHIP, Lp: LBACK },
+        { t: 0.145, m: "flow", ...drawn },
+        { t: 0.2, m: "hit", h: [-0.02, 0.735, 0], pt: [3, 0], ct: [10, 0], ht: [8, 0], R: GR, L: GL, Rp: DOWNR, Lp: DOWNL, Rh: 1, Lh: 1, Rk: dir(CR), Lk: dir(CL), ...step(-0.29, 0.27) },
+        { t: 0.27, m: "hit", h: [-0.12, 0.69, 0], pt: [-3, 0], ct: [-9, 0], ht: [4, 0], R: [GR[0] - 0.05, GR[1] + 0.01, GR[2]], L: [GL[0] - 0.05, GL[1] + 0.02, GL[2]] },
+        { t: 0.44, h: [-0.06, 0.72, 0], pt: [1, 0], ct: [2, 0], ht: [6, 0], R: [GR[0] - 0.02, GR[1] + 0.01, GR[2]], L: [GL[0] - 0.02, GL[1] + 0.01, GL[2]] },
+        { t: 0.515, m: "flow", ...drawn },      // 戻りは、抜くとき（0.145秒）と同じ形を通る。同じ絵を逆向きに使えるので、描く枚数が増えない
+        { t: 0.58, m: "flow", h: [0, 0.815, 0], ct: [7, -2], R: SBASE.R, Rp: SBASE.Rp, Rk: SBASE.Rk, Rh: 0, L: LHIP, Lp: LBACK, Lk: SBASE.Lk, Lh: 0, ...step(-0.12, 0.14) }, end(0.72)], true, [
+        { s: "R", t0: 0.09, t1: 0.2, from: HANG, turns: (CR - HANG) / 360, grab: 0.03 }, { s: "L", t0: 0.09, t1: 0.2, from: LHANG, turns: (CL - LHANG) / 360, grab: 0.03 },
+        { s: "R", t0: 0.46, t1: 0.58, from: CR, turns: (HANG - CR) / 360, grab: 0.03 }, { s: "L", t0: 0.46, t1: 0.58, from: CL, turns: (LHANG - CL) / 360, grab: 0.03 }]),
+};
+export const SIDE: Record<string, Move> = { idle: SPINS[4] as Move, guard };

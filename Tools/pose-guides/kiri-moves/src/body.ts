@@ -18,7 +18,7 @@ export interface Pose
 /** w＝輪の持ち方（0＝柄をにぎる、1＝人差し指を輪に通す）、up＝投げ上げた高さ、v＝回る速さ（度/秒。＋は、下→前→上） */
 export interface Ring { w: number; up: number; v: number }
 /** クナイ回し：t0〜t1 秒の間、from 度（0＝前、90＝上）から turns 回転。even＝ずっと同じ速さ。toss＝投げ上げ [始まり, 終わり, 高さ] */
-export interface Spin { s: "R" | "L"; t0: number; t1: number; from: number; turns: number; even?: boolean; toss?: [number, number, number] }
+export interface Spin { s: "R" | "L"; t0: number; t1: number; from: number; turns: number; even?: boolean; toss?: [number, number, number]; /** 指を通す・にぎり直すのにかける秒（書かなければ GRAB） */ grab?: number }
 export type Key = Partial<Pose> & {
     t: number;
     /** 着き方：書かない＝止まる、flow＝通りすぎる、hit＝勢いよく着いて止まる */ m?: "flow" | "hit";
@@ -103,7 +103,7 @@ function twirl(p: Pose, c: Clip, t: number): void
     {
         if (t < q.t0 || t > q.t1) continue; const f = (x: number): number => { const u = Math.max(0, Math.min(1, (x - q.t0) / (q.t1 - q.t0))); return q.turns * 360 * (q.even ? u : roll(u)); }, a = (q.from + f(t)) * D;
         p[`${q.s}k`] = [Math.cos(a), Math.sin(a), 0]; p[`${q.s}h`] = 1; const e = 1 / 240, h = q.toss ? (t - q.toss[0]) / (q.toss[1] - q.toss[0]) : -1;
-        (p.ring ??= {})[q.s] = { w: q.even ? 1 : Math.min(1, (t - q.t0) / GRAB, (q.t1 - t) / GRAB), up: q.toss && h > 0 && h < 1 ? q.toss[2] * 4 * h * (1 - h) : 0, v: (f(t + e) - f(t - e)) / (2 * e) };
+        (p.ring ??= {})[q.s] = { w: q.even ? 1 : Math.min(1, (t - q.t0) / (q.grab ?? GRAB), (q.t1 - t) / (q.grab ?? GRAB)), up: q.toss && h > 0 && h < 1 ? q.toss[2] * 4 * h * (1 - h) : 0, v: (f(t + e) - f(t - e)) / (2 * e) };
     }
 }
 export function sample(c: Clip, time: number): Pose

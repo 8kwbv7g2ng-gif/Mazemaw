@@ -4,12 +4,12 @@
 // 決まりの数値は、12枚の絵を動かした ../../prototype-kiri-frames の実績から取った（曲げ方の式も、その blend と同じ）
 import * as T from "three";
 import { Doll, sample } from "./body";
-import { KINDS as FRONT, type Kind } from "./moves";
-import { SPINS } from "./side";
+import { KINDS as FRONT, type Kind, type Move } from "./moves";
+import { SIDE, SPINS } from "./side";
 import "../../kiri-combo/src/main";
 
-/** 4番目に、横向きのクナイ回し（side.ts）を足す */
-const KINDS: Kind[] = [...FRONT, { key: "spin", name: "クナイ回し", rest: 0, cx: 0, moves: SPINS }];
+/** 4番目に、横向きの動き（side.ts のクナイ回し5案と、防御）を足す */
+const KINDS: Kind[] = [...FRONT, { key: "spin", name: "横向き", rest: 0, cx: 0, moves: [...SPINS, SIDE.guard as Move] }];
 type P2 = [number, number];
 /** ある瞬間の、絵の中での関節の場所（m）。over＝体などに重なっている手足 */
 interface Shot { /** 刀だけを別に回せる間（輪に指を通して、体に重ならない所で回している）の手 */ spin?: string; /** 輪に指を通している手（書いてあるときは、にぎった手の絵と使い分ける） */ ring?: string; t: number; J: Record<string, P2>; /** 刀を腰から抜いている手 */ held: string; over: Set<string>; speed: Record<string, number> }
