@@ -27,7 +27,7 @@
 ```
 FRAMES of this guide (idle: he flips a coin and catches it):
 1 relaxed stance, coin in his left hand. 2 body sinks slightly, coin in hand. 3 body starts to rise, coin in hand. 4 left hand at its highest, thumb flicking the coin, coin still on the hand. 5 left hand open and empty, he begins to look up. 6 left hand open and empty, head tilted back the most, eyes looking up. 7 left hand open and empty, palm ready to catch, head coming back down. 8 the coin is back in his left hand, hand slightly lower.
-In all 8 frames: hat on his head, right hand resting on his hip, both feet flat and not moving at all.
+In all 8 frames: hat on his head, right hand resting on his hip, both feet planted exactly as in the guide and not moving at all.
 ```
 
 ## 選ぶ前の5案
