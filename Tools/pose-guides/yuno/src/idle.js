@@ -2,17 +2,17 @@
 // 座標は1枚の絵の画素。y は下が＋
 const BREATH = 3.4, N = 2;      // BREATH＝息の1周の秒数、N＝星の数
 const VERT = `attribute vec2 p;varying vec2 v;uniform vec4 view;void main(){v=view.xy+vec2(p.x*.5+.5,.5-p.y*.5)*view.zw;gl_Position=vec4(p,0.,1.);}`;
-const FRAG = `precision highp float;varying vec2 v;uniform sampler2D tex;uniform vec2 size,box,gem,lean;uniform vec4 cell;uniform float t,mixing;uniform vec3 star[${N}];uniform float big;
+const FRAG = `precision highp float;varying vec2 v;uniform sampler2D tex;uniform vec2 size,box,from,gem,lean;uniform vec4 cell;uniform float t,mixing;uniform vec3 star[${N}];uniform float big;
 float blob(vec2 q,vec2 c,vec2 r){return 1.-smoothstep(.45,1.,length((q-c)/r));}
 float wave(float sec,float lag){return sin(t*6.2832/sec-lag);}
 float glint(vec2 d,float s){vec2 e=abs(d)/s;float r=length(e),w=1.-smoothstep(.7,1.4,r);return exp(-r*r*14.)+.75*w*(exp(-e.x*2.6-e.y*e.y*420.)+exp(-e.y*2.6-e.x*e.x*420.));}      // 十字に光る星
 void main(){
   vec2 q=v,d=vec2(0.);
-  float low=smoothstep(.62,.97,q.y/box.y),rod=smoothstep(142.,150.,q.x)*(1.-smoothstep(300.,330.,q.y));      // つえの棒は曲げない
-  d.x+=3.6*low*sqrt(low)*(1.-rod)*(wave(3.6,q.y*.022+q.x*.013)+.35*wave(1.9,q.y*.037-q.x*.03));            // すそ
-  d.x+=1.8*blob(q,vec2(118.,222.),vec2(40.,28.))*wave(3.1,.8);                                            // そで
-  d.x+=1.5*blob(q,vec2(92.,94.)+lean,vec2(16.,26.))*wave(2.7,.4);                                         // えり足の髪
-  d.x-=(1.-smoothstep(.72,1.,length((q-gem)/vec2(19.,29.))))*max(0.,q.y-gem.y+20.)*.07*wave(2.2,.5);         // しずく：上のはしを中心に、ふり子でゆれる
+  float low=smoothstep(.62,.97,q.y/box.y),rod=smoothstep(272.,280.,q.x+from.x)*(1.-smoothstep(467.,497.,q.y+from.y));      // つえの棒は曲げない
+  d.x+=2.6*low*sqrt(low)*(1.-rod)*(wave(3.6,q.y*.022+q.x*.013)+.35*wave(1.9,q.y*.037-q.x*.03));            // すそ
+  d.x+=1.3*blob(q+from,vec2(248.,389.),vec2(40.,28.))*wave(3.1,.8);                                            // そで
+  d.x+=1.2*blob(q+from,vec2(215.,257.)+lean,vec2(16.,26.))*wave(2.7,.4);                                         // えり足の髪
+  d.x-=(1.-smoothstep(.72,1.,length((q-gem)/vec2(19.,29.))))*max(0.,q.y-gem.y+20.)*.05*wave(2.2,.5);         // しずく：上のはしを中心に、ふり子でゆれる
   vec2 k=q-d;vec4 c=vec4(0.);
   if(k.x>1.&&k.y>1.&&k.x<box.x-1.&&k.y<box.y-1.)c=mix(texture2D(tex,(cell.xy*box+k)/size),texture2D(tex,(cell.zw*box+k)/size),mixing);
   vec2 g=k-gem;float beat=.5+.5*wave(2.8,0.),in_=(1.-smoothstep(.8,1.,length(g/vec2(17.,24.))))*smoothstep(.15,.4,c.b-c.g);
@@ -35,8 +35,8 @@ export class Idle {
     g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
-    this.at = Object.fromEntries(["size", "box", "gem", "lean", "cell", "t", "mixing", "star", "big", "view"].map(n => [n, g.getUniformLocation(pr, n)]));
-    g.uniform2f(this.at.size, ...art.size); g.uniform2f(this.at.box, ...art.box);
+    this.at = Object.fromEntries(["size", "box", "from", "gem", "lean", "cell", "t", "mixing", "star", "big", "view"].map(n => [n, g.getUniformLocation(pr, n)]));
+    g.uniform2f(this.at.size, ...art.size); g.uniform2f(this.at.box, ...art.box); g.uniform2f(this.at.from, ...art.from);
   }
   /** t 秒の姿を、2D の絵 ctx いっぱいに描く。big は星の大きさ（小さく表示するときは大きめにして、見えるようにする） */
   paint(ctx, t, big = 1) {

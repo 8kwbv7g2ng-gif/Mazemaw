@@ -6,7 +6,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
-W, H, K, COUNT, COLS = 500, 562, 2, 16, 4      # 1マスの大きさ、計算するときの拡大、できあがりの枚数、まとめ画像の横の数
+W, H, K, COUNT, COLS = 500, 562, 2, 10, 5      # 1マスの大きさ、計算するときの拡大、できあがりの枚数、まとめ画像の横の数
+LOW, HIGH = .33, .83      # 息の幅（0＝1番の、はききった姿、1＝8番の、吸いきった姿）。半分だけ使い、静かに立っている感じにする（ユーザーが選んだ）
 # 使う絵。3番は2・4番とほぼ同じ、5番は口の形がちがい、7番は頭が6番より前へ戻るので使わない
 KEYS = [1, 2, 4, 6, 8]
 BASE, HEM, HEAD, ROD = 4, (150, 470, 300, 540), (195, 215, 300, 290), (280, 215, 312, 300)
@@ -80,7 +81,7 @@ def between(a, b, ab, ba, u):
 pairs = [(F[a], F[b], moves(F[a], F[b]), moves(F[b], F[a])) for a, b in zip(KEYS, KEYS[1:])]
 out = []
 for i in range(COUNT):
-    u = i / (COUNT - 1)
+    u = LOW + (HIGH - LOW) * i / (COUNT - 1)
     j = min(len(pairs) - 1, sum(v <= u for v in way[1:]))
     out.append(cv2.resize(between(*pairs[j], float(np.clip((u - way[j]) / (way[j + 1] - way[j]), 0, 1))), (W, H), interpolation=cv2.INTER_AREA))
 
@@ -99,7 +100,7 @@ al = atlas[..., 3:]
 im = Image.fromarray(np.dstack([np.clip(atlas[..., :3] / np.maximum(al, 1) * 255, 0, 255), al]).round().astype(np.uint8), "RGBA")
 f = io.BytesIO()
 im.save(f, "WEBP", quality=86, method=6)
-data = {"box": [w, h], "cols": COLS, "size": list(im.size), "gems": gems, "head": [round((heads[KEYS[-1]][k] - heads[KEYS[0]][k]) / K, 1) for k in (0, 1)],
+data = {"box": [w, h], "from": [int(x0), int(y0)], "cols": COLS, "size": list(im.size), "gems": gems, "head": [round((heads[KEYS[-1]][k] - heads[KEYS[0]][k]) / K * (HIGH - LOW), 1) for k in (0, 1)],
         "image": "data:image/webp;base64," + base64.b64encode(f.getvalue()).decode()}
 to = Path(__file__).resolve().parent.parent / "idle-art.js"
 # 絵を文字にして入れるのは、公開ページでは別ファイルの絵を WebGL に渡せないことがあるため
