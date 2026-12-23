@@ -1,7 +1,8 @@
 """ヴィオの待機（8コマ＋呼吸）を動画にして確かめる。ゲームに入れるときは、下の PLAY と warp の式を src/client/frames.ts に写す。
 
-使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ>
-決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする
+使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵> | power]
+　full＝1周全体を大きく（何も書かないときはこれ）、battle＝戦闘画面に置いて並べる、power＝呼吸の大きさ3通り
+決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）
 """
 import contextlib, importlib.util, io, subprocess, sys
 from multiprocessing import Pool
@@ -25,8 +26,9 @@ def ss(a, b, x):
 def warp(im, ox, oy, t, power=1.0):
     """息と風で、絵を少しだけゆがめる。x＝後ろ足からの横、h＝床からの高さ（画素）。床の近くは動かさないので、足はすべらない"""
     H, W = im.shape[:2]
+    power, ox, oy, z = power * SIZE, ox / SIZE, oy / SIZE, SIZE          # 下の数は、立った背が約680画素のときのもの
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    x, h, p = xx - ox, oy - yy, t / BREATH % 1
+    x, h, p = xx / z - ox, oy - yy / z, t / BREATH % 1
     b = ss(0, .4, p) if p < .4 else 1 - ss(.4, 1, p)                       # 吸うのは速め、吐くのはゆっくり
     w, w2 = np.sin(t / WIND * 2 * np.pi), np.sin(t / WIND * 2 * np.pi - 1.1)
     up = RISE * b * ss(360, 500, h) + FEATHER * w * ss(0, 110, 42 - x) * ss(570, 600, h)
@@ -42,20 +44,25 @@ def frames():
     spec = importlib.util.spec_from_file_location("art", ROOT / "tools/make-frame-art.py")
     art = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(art)
+    art.METRE *= SIZE
     with contextlib.redirect_stdout(io.StringIO()):
         return {o["n"]: (np.asarray(o["im"].convert("RGBa")).astype(np.float32), o["ox"], o["oy"]) for o in art.sheets(art.SETS["vio"]) if o["n"] <= 8}
 
 
+MODE = sys.argv[2] if len(sys.argv) > 2 else "full"
+SIZE = 1.34 if MODE == "full" else 1              # full は、Muse の絵の細かさのまま見せる
 FR = frames()
 POWERS = [(.5, "ひかえめ"), (1, "ふつう"), (1.8, "大きめ")]
-STAGE = Path(sys.argv[2]) if len(sys.argv) > 2 else None      # 戦闘画面の絵（キャラを消した 1500×845）があれば、右に並べる
+STAGE = Path(sys.argv[3]) if MODE == "battle" else None      # 戦闘画面の絵（キャラを消した 1500×845）
+START = 12.2                                                 # full は、4秒の呼吸のあとに地図が出る所から始める
+SCENES = [(0, "呼吸"), (16.2, "手を下ろす"), (16.59, "地図を引き出す"), (17.2, "地図を指さす"), (18.75, "地図をしまう"), (19.3, "眼鏡を上げる"), (19.92, "呼吸")]
 
 
 def still(t, power=1.0):
     n = [k for s, k in PLAY if s <= t % LOOP + 1e-6][-1]
     im, ox, oy = FR[n]
-    pad = np.pad(im, ((14, 0), (8, 8), (0, 0)))                # 上へ動いた羽根が切れないように、すき間を足す
-    return Image.fromarray(warp(pad, ox + 8, oy + 14, t, power).clip(0, 255).astype(np.uint8), "RGBa"), ox + 8, oy + 14
+    pad = np.pad(im, ((20, 0), (8, 8), (0, 0)))                # 上へ動いた羽根が切れないように、すき間を足す
+    return Image.fromarray(warp(pad, ox + 8, oy + 20, t, power).clip(0, 255).astype(np.uint8), "RGBa"), ox + 8, oy + 20
 
 
 def put(bg, body, x, y, z):
@@ -74,6 +81,22 @@ def main_frame(k):
         both = Image.new("RGB", (520 + 1348, 760))
         both.paste(c, (0, 0)); both.paste(s.resize((1348, 760), Image.Resampling.LANCZOS), (520, 0))
         c = both
+    return c.size, c.tobytes()
+
+
+def full_frame(k):
+    t = (START + k / FPS) % LOOP
+    c = Image.new("RGB", (720, 1120), "#1e1a24")
+    put(c, still(t), 278, 965, 1)
+    d = ImageDraw.Draw(c)
+    font = lambda s: ImageFont.truetype(next(str(p) for p in Path("/usr/share/fonts").rglob("*pag.ttf")), s)
+    d.rectangle((0, 1000, 720, 1120), fill="#2e2838")
+    d.text((360, 1032), [n for s, n in SCENES if s <= t + 1e-6][-1], font=font(32), fill="#f0b45c", anchor="mm")
+    at = lambda s: 40 + 640 * ((s - START) % LOOP) / LOOP      # 目盛り：明るい所＝地図を出す場面
+    d.rounded_rectangle((40, 1070, 680, 1080), 5, fill="#5a5068")
+    d.rounded_rectangle((at(16.2), 1070, at(19.92), 1080), 5, fill="#c79a4e")
+    d.ellipse((at(t) - 9, 1066, at(t) + 9, 1084), fill="#ffffff")
+    d.text((680, 1102), f"{k / FPS:4.1f} / 20秒", font=font(20), fill="#cfc8da", anchor="rm")
     return c.size, c.tobytes()
 
 
@@ -99,6 +122,5 @@ def film(job, count, path):
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1])
-    film(main_frame, round(LOOP * FPS), out / "vio_idle.mp4")
-    film(power_frame, round(8 * FPS), out / "vio_idle_power.mp4")
+    job, seconds, name = {"full": (full_frame, LOOP, "vio_idle_full.mp4"), "battle": (main_frame, LOOP, "vio_idle.mp4"), "power": (power_frame, 8, "vio_idle_power.mp4")}[MODE]
+    film(job, round(seconds * FPS), Path(sys.argv[1]) / name)
