@@ -3,19 +3,19 @@
 ユーザーが5案から1番を選んだ（2026-12-23）。待機・被ダメージ・ガード・死亡は `../jack-moves/`。
 
 - `0_jack.png`：Muse に渡すキャラの見本（もとは `src/client/art/jack.webp`。まわりの光とコインの軌跡の線を消した）
-- `guide_A.png`（1〜8）・`guide_B.png`（9〜16）・`guide_C.png`（17〜24）：Muse に渡す姿勢の見本。横4×縦2で、並びは左上から右へ、次に下の段
+- `guide_A.png`（決めの姿8つ）・`guide_B.png`・`guide_C.png`（その間を1つおき）：Muse に渡す姿勢の見本。横4×縦2で、並びは左上から右へ、次に下の段。時間の順との対応は `../jack-moves/frames.json` の `attack.order`
 - `overview.png`：選ぶ前の5案の一覧
 - `src/`：見本を作ったプログラム。姿勢と時間は `poses.mjs` の1つ目（three.js 0.170 と esbuild でまとめ、ブラウザで `shot(番号, 秒, 幅, 高さ)`。`check()` は足の滑りと床もぐりの点検、`pick()` はコマの時刻を選ぶ、`gap()` はコマの間に動く距離）。ゲームには入らない
 - 橙＝本人の右の手足（手前。腰の手）、青＝本人の左の手足（奥。コインの手）。緑の布は、コートのすその揺れ方の見本
 
-24コマ（構えは、待機の1番を使う）。時刻は `../jack-moves/frames.json`。一覧の絵は `../jack-moves/poses.png`。0.33 秒に当たる。コインは 1〜6 と 22〜24 だけ手にある。
+24コマ（構えは、待機の1番を使う）。時刻は `../jack-moves/frames.json`。一覧の絵は `../jack-moves/poses.png`。0.33 秒に当たる。コインは、時間の順で 1〜6 と 22〜24 だけ手にある。
 
 飛んでいるコインは、ゲームの側で別に描く。
 
 ## 背景は青（ノアと違う）
 
-ジャックは帽子とコートが緑なので、緑の背景だと切り抜くときに服まで消える。背景は青 `#0000FF` で頼む。`tools/make-frame-art.py` の `key()` は緑だけなので、絵が届いたら、青も消せるように直してから切り抜く。
+ジャックは帽子とコートが緑なので、緑の背景だと切り抜くときに服まで消える。背景は青 `#0000FF` で頼む。青の消し方は `../jack-moves/src/build-idle.py` の `key()`。
 
 ## Muse への依頼
 
-依頼は `docs/muse-inbox.md` から出す（14枚とも同じ文。文は `muse-prompt.txt`、依頼書は `tools/make-muse-requests.py` が作る）。待機の1枚目ができたら、ほかの依頼に付けて、顔・線・色をそろえる。
+依頼は `docs/muse-inbox.md` から出す（共通の文は `muse-prompt.txt`、8体それぞれの説明は `../jack-moves/cells.json`、依頼書は `tools/make-muse-requests.py` が作る）。待機の1枚目ができたら、ほかの依頼に付けて、顔・線・色をそろえる。

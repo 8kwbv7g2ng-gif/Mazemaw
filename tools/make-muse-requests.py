@@ -1,6 +1,7 @@
 """Muse（絵を描く AI）への依頼書を作る。docs/muse-inbox.md（入口）と、docs/muse/<名前>.md（1枚につき1つ）を書き出す。
 使い方：python3 tools/make-muse-requests.py [ブランチ名]   （省くと、今のブランチ。既定のブランチに入ったあとは HEAD を渡す）
 どの依頼も画像で頼む（動画では頼まない）。見本を Image 1 にするのは、キャラの絵を先に置くと、Muse がその姿を8回写してしまったため。
+8体の説明（cells.json）がまだ無い絵は、依頼書を出さない。説明なしで頼むと、同じ姿が並びやすいため（待機の1回目の失敗）
 できた絵を Tools/character-src/<名前>.webp に置いてもう一度動かすと、「できた」に変わり、次の依頼書が出る
 """
 import hashlib
@@ -16,7 +17,7 @@ RAW, PAGE = f"https://raw.githubusercontent.com/{REPO}/{REF}/", f"https://github
 
 G = "Tools/pose-guides/"
 CHAR, PROMPT = G + "jack-attack/0_jack.png", G + "jack-attack/muse-prompt.txt"
-CELLS = json.loads((ROOT / G / "jack-moves/cells.json").read_text())   # 8体それぞれの様子（ある動きだけ）
+CELLS = json.loads((ROOT / G / "jack-moves/cells.json").read_text())   # 8体それぞれの様子。まだ書いていない絵は None
 MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
          ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
 FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができたら待機の残りを、待機が3枚そろったら、ほかの動きを頼む
@@ -82,13 +83,14 @@ idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
 for key, ja, path, count in MOVES:
     for q in range(count):
         name, title = f"jack_{key}_{q + 1}", f"ジャック　{ja}　{q + 1}枚目"
-        done, ready = (ROOT / art(name)).exists(), name == FIRST or (idle[0] if key == "idle" else all(idle))
+        cells = CELLS.get(key, [None] * count)[q]
+        done, ready = (ROOT / art(name)).exists(), bool(cells) and (name == FIRST or (idle[0] if key == "idle" else all(idle)))
         if ready:
-            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", CELLS.get(key, [None] * count)[q], CELLS["note"].get(key, [None] * count)[q])
+            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", cells, CELLS["note"].get(key, [None] * count)[q])
             if not done and now is None:
                 now = (name, title, msg)
-        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機ができてから）"
-        cut = ("決めの姿8つ（1周）" if q == 0 else "間の8コマ") if key == "idle" else f"{q * 8 + 1}〜{q * 8 + 8}"
+        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（前の絵ができてから）"
+        cut = ("決めの姿8つ（始めから終わりまで）" if q == 0 else "間の8コマ") if key in ("idle", "attack") else f"{q * 8 + 1}〜{q * 8 + 8}"
         rows.append(f"| {ja} {q + 1}枚目 | {cut} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
 
 head = f"""# Muse への依頼ボックス

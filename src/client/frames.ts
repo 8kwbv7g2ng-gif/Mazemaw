@@ -9,6 +9,10 @@ export interface FrameSheet { size: number[]; frames: Record<string, number[]> }
 export interface Shot { t: number; f: number; k: [number, number]; s: [number, number]; move: number }
 /** 刃や盾の軌跡。中心 c のまわりを、角度 a（度。0＝右、＋で時計回り）から a へ。r は外の半径 */
 export interface Arc { t: number; grow: number; fade: number; c: [number, number]; a: [number, number]; r: [number, number]; thin: number; color: [number, number, number] }
+/** 手を離れて飛ぶ物（コイン）。a から b へ、山なりに飛ぶ。up＝まっすぐ結んだ線から上がる高さ、turns＝その間に回る数 */
+export interface Toss { t: [number, number]; a: [number, number]; b: [number, number]; up: number; turns: number }
+/** 構えのあいだ、くり返す動き。shots は [始まる秒, 絵の番号] */
+export interface FrameIdle { len: number; shots: [number, number][]; toss: Toss }
 export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[] }
 export interface FrameSpec
 {
@@ -16,6 +20,7 @@ export interface FrameSpec
     ghost: [number, number, number];      // 残像の色
     breath: number;                       // 息で頭が動く大きさ
     sway: { c: [number, number]; r: [number, number]; m: number } | null;   // 構えのとき揺れる布（構えの絵の中の座標）
+    idle: FrameIdle | null;               // 絵を切りかえて動く待機。無いキャラは、息と布だけで動かす
     motions: Record<string, FrameMotion>;
 }
 
@@ -43,6 +48,7 @@ export class FrameHero
     private readonly at: Record<string, WebGLUniformLocation | null> = {};
     private time = 0;
     private now = 0;
+    private idleAt = 0;                   // 待機のくり返しの中の秒
     private motion: FrameMotion | null = null;
     private frame: number;
     private k = 0;
@@ -80,7 +86,7 @@ export class FrameHero
     {
         const m = this.spec.motions[name];
         if (!m) return;
-        this.motion = m; this.now = 0; this.busy = true;
+        this.motion = m; this.now = 0; this.idleAt = 0; this.busy = true;
     }
 
     step(dt: number): void
@@ -90,13 +96,21 @@ export class FrameHero
         this.ghosts = this.ghosts.filter(h => h.left > 0);
         const m = this.motion;
         this.calmness = m ? Math.max(0, this.calmness - dt * 12) : Math.min(1, this.calmness + dt * 2);
-        if (!m) return;
+        if (!m) { this.idle(dt); return; }
         this.now += dt;
         const shot = m.shots.reduce((a, b) => b.t <= this.now ? b : a), e = 1 - (1 - Math.min(1, (this.now - shot.t) / shot.move)) ** 3;
         if (shot.f !== this.frame) { this.ghosts.push({ f: this.frame, k: this.k, s: this.s, left: GHOST_SEC }); this.frame = shot.f; }
         this.k = shot.k[0] + (shot.k[1] - shot.k[0]) * e;
         this.s = shot.s[0] + (shot.s[1] - shot.s[0]) * e;
         if (this.now >= m.len) { this.motion = null; this.busy = false; this.k = 0; this.s = 1; this.frame = this.spec.stance; }
+    }
+
+    private idle(dt: number): void
+    {
+        const d = this.spec.idle;
+        if (!d) return;
+        this.idleAt = (this.idleAt + dt) % d.len;
+        this.frame = d.shots.reduce((a, b) => b[0] <= this.idleAt ? b : a)[1];
     }
 
     draw(): void
@@ -106,6 +120,7 @@ export class FrameHero
         g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
         for (const h of this.ghosts) this.pose(h.f, h.k, h.s, h.left / GHOST_SEC * GHOST_MAX, true);
         this.pose(this.frame, this.k, this.s, 1, false);
+        if (!this.motion && this.spec.idle) this.toss(this.spec.idle.toss, this.idleAt);
         for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
     }
 
@@ -119,6 +134,20 @@ export class FrameHero
         g.uniform1f(this.at.fade ?? null, fade);
         const v: number[] = [];
         for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const py = (b * h - oy) * s; v.push(a * w - ox - py * k, py, a, b, 0, 0, 0, 0); }
+        this.strip(v);
+    }
+
+    private toss(o: Toss, t: number): void
+    {
+        const box = this.sheet.frames.coin as FrameBox | undefined;
+        if (!box || t < o.t[0] || t >= o.t[1]) return;
+        const g = this.gl, u = (t - o.t[0]) / (o.t[1] - o.t[0]), [x, y, w, h] = box;
+        const px = o.a[0] + (o.b[0] - o.a[0]) * u, py = o.a[1] + (o.b[1] - o.a[1]) * u - 4 * o.up * u * (1 - u);
+        const thin = Math.max(0.16, Math.abs(Math.cos(u * o.turns * Math.PI * 2)));      // 回って見えるよう、横幅を変える。真横を向いても消えないだけ残す
+        g.uniform4f(this.at.box ?? null, x, y, w, h);
+        g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0); g.uniform4f(this.at.live ?? null, 0, 0, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0); g.uniform1f(this.at.fade ?? null, 1);
+        const v: number[] = [];
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) v.push(px + (a - 0.5) * w * thin, py + (b - 0.5) * h, a, b, 0, 0, 0, 0);
         this.strip(v);
     }
 
@@ -145,7 +174,7 @@ export class FrameHero
 
 /** ノア：盾で殴って、斬り下ろす（ユーザーが選んだ動き。姿勢の見本は Tools/pose-guides/noa-attack/）。構えは、足が両方とも床に着いている8番 */
 export const NOA: FrameSpec = {
-    stance: 8, ghost: [0.43, 0.61, 1], breath: 5, sway: { c: [150, 250], r: [34, 62], m: 5 },
+    stance: 8, ghost: [0.43, 0.61, 1], breath: 5, sway: { c: [150, 250], r: [34, 62], m: 5 }, idle: null,
     motions: {
         attack: {
             len: 1.5, hit: 0.29,
@@ -164,4 +193,19 @@ export const NOA: FrameSpec = {
             ],
         },
     },
+};
+
+/** ジャック：コインを軽くはじいて、受ける（ユーザーが選んだ待機。姿勢の見本は Tools/pose-guides/jack-moves/）。攻撃などの絵は、まだ無い */
+export const JACK: FrameSpec = {
+    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 0, sway: null,
+    idle: {
+        len: 2.4,
+        shots: [
+            [0, 1], [0.075, 2], [0.117, 3], [0.158, 4], [0.24, 5], [0.292, 6], [0.325, 7], [0.36, 8],
+            [0.392, 9], [0.433, 10], [0.492, 11], [0.66, 12], [0.792, 13], [0.883, 14], [1.02, 15], [1.083, 16],
+            [1.12, 17], [1.167, 18], [1.34, 19], [1.5, 20], [1.6, 21], [1.7, 22], [1.86, 23], [2.125, 24],
+        ],
+        toss: { t: [0.385, 1.115], a: [132, -359], b: [134, -346], up: 78, turns: 3 },      // 8番で手を離れ、16番で上げた手に落ちる
+    },
+    motions: {},
 };

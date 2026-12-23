@@ -68,4 +68,5 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
 .hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
 .hero.rig[data-char="noa"]{left:55px;top:-17px;width:298px;height:240px}
+.hero.rig[data-char="jack"]{left:135px;top:38px;width:112px;height:182px}
 .hero canvas,.hero img{width:100%;height:100%;display:block}
