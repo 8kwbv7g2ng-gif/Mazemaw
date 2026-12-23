@@ -50,7 +50,9 @@ function coat(g,k,P,C){const N=30,R=9,pos=[],idx=[];const w=k.hip.clone().addSca
 function figure(g,P,C,withHat,vest){
   const k=skel(P),egg=(p,u,ri,s,m,geo)=>{const o=add(g,geo??new T.SphereGeometry(1,26,18),m);o.position.copy(p);o.quaternion.copy(basis(ri,u,ri.clone().cross(u).normalize()));o.scale.set(...s);};
   egg(k.hip.clone().addScaledVector(k.up,.02),k.pu,k.pr,[.155,.125,.115],M.body);ball(g,k.hip.clone().addScaledVector(k.up,.14),.10,M.joint);egg(k.chest,k.up,k.cr,[.185,.205,.125],M.body);
-  if(vest){const f=(w,a,b)=>new T.SphereGeometry(1.03,20,18,Math.PI*1.5-w,w*2,a,b);egg(k.chest,k.up,k.cr,[.185,.205,.125],M.band,f(.52,.35,2.6));egg(k.hip.clone().addScaledVector(k.up,.02),k.pu,k.pr,[.155,.125,.115],M.joint,f(.16,.3,1.6));}   // 胸の前の目印（ベスト）。卵形の胴だけでは、どちらを向いているか分からないためlimb(g,k.neck.clone().addScaledVector(k.up,-.03),k.neck.clone().addScaledVector(k.up,.06),.045,.043,M.joint);
+  // 胸の前の目印（ベスト）。卵形の胴だけでは、どちらを向いているか分からないため
+  if(vest){const f=(w,a,b)=>new T.SphereGeometry(1.03,20,18,Math.PI*1.5-w,w*2,a,b);egg(k.chest,k.up,k.cr,[.185,.205,.125],M.band,f(.52,.35,2.6));egg(k.hip.clone().addScaledVector(k.up,.02),k.pu,k.pr,[.155,.125,.115],M.joint,f(.16,.3,1.6));}
+  limb(g,k.neck.clone().addScaledVector(k.up,-.03),k.neck.clone().addScaledVector(k.up,.06),.045,.043,M.joint);
   egg(k.head,k.hu,k.hr,[.092,.125,.105],M.body);const nose=add(g,new T.ConeGeometry(.017,.05,12),M.joint);nose.position.copy(k.head).addScaledVector(k.hf,.112);nose.quaternion.setFromUnitVectors(V(0,1,0),k.hf);for(const s of[-1,1])ball(g,k.head.clone().addScaledVector(k.hf,.090).addScaledVector(k.hr,s*.036).addScaledVector(k.hu,.018),.012,M.joint);
   for(const[a,G,m]of[[k.R,P.RG,M.R],[k.L,P.LG,M.L]]){ball(g,a.sh,.070,m);limb(g,a.sh.clone().lerp(a.el,.12),a.el.clone().lerp(a.sh,.1),.050,.042,m);ball(g,a.el,.043,M.joint);limb(g,a.el.clone().lerp(a.wr,.1),a.wr,.041,.030,m);hand(g,a,G,m);}
   for(const[l,m]of[[k.RL,M.R],[k.LL,M.L]]){ball(g,l.hj,.082,M.joint);limb(g,l.hj.clone().lerp(l.kn,.1),l.kn.clone().lerp(l.hj,.08),.078,.058,m);ball(g,l.kn,.059,M.joint);limb(g,l.kn.clone().lerp(l.ak,.1),l.ak.clone().lerp(l.kn,.05),.056,.042,m);

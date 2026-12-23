@@ -21,6 +21,7 @@ CELLS = json.loads((ROOT / G / "jack-moves/cells.json").read_text())   # 8体そ
 MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
          ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
 FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができたら待機の残りを、待機が3枚そろったら、ほかの動きを頼む
+STANCE = "jack_stance"   # 立ち絵の描き直し（敵の方へ向ける）。2体だけの絵なので、8コマの依頼とは別の文を使う
 DONE = G + "jack-moves/finished_idle.jpg"   # 2枚目からの依頼に付ける、できあがりの見本（コートの揺れを小さく直したもの）
 
 
@@ -46,6 +47,9 @@ def message(name, links, text):
 def request(name, title, guide, cells, note):
     links = [("姿勢の見本", guide), ("キャラの見本", CHAR)] + ([("先にできた絵", DONE)] if name != FIRST else [])
     text = (ROOT / PROMPT).read_text().strip()
+    if name == STANCE:
+        links = [("姿勢の見本", guide), ("今の立ち絵", G + "jack-moves/jack_now.png")]
+        text = (ROOT / G / "jack-moves/stance-prompt.txt").read_text().strip()
     if cells:
         text += ("\n\n" + note if note else "") + "\n\nTHE 8 FRAMES (top row left to right, then bottom row):\n" + "\n".join(f"{i + 1}. {c}" for i, c in enumerate(cells))
         text += "\nBefore you finish, compare the 8 figures. If two of them have the same arm, legs or coat hem, redraw them from image 1."
@@ -78,10 +82,14 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 
 
 # 頼むのを止めておく理由。立ち絵を描き直すと、どの依頼も見本が変わるため、決まるまで新しい絵を頼まない。頼めるようになったら空にする
-HOLD = "立ち絵の向きを決めてから"
+HOLD = "新しい立ち絵ができてから"
 rows, now = [], None
 (ROOT / "docs/muse").mkdir(exist_ok=True)
 idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
+stance = request(STANCE, "ジャック　立ち絵（敵の方へ向ける）", G + "jack-moves/guide_stance.png", None, None)
+if not (ROOT / art(STANCE)).exists():
+    now = (STANCE, "ジャック　立ち絵（敵の方へ向ける）", stance)
+rows.append(f"| 立ち絵の描き直し | 2体（コインを持つ手・開いた手） | {'**今はこれ**' if now else 'できた'} | [依頼書]({PAGE}docs/muse/{STANCE}.md) |")
 for key, ja, path, count in MOVES:
     for q in range(count):
         name, title = f"jack_{key}_{q + 1}", f"ジャック　{ja}　{q + 1}枚目"
