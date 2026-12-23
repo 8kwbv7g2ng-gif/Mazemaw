@@ -7,7 +7,7 @@ function ik(a,t,l1,l2,pole){const d=t.clone().sub(a);const L=Math.min(d.length()
 // 大盾：上が欠けた形、少し丸みがある
 const bend=g=>{const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,p.getZ(i)-p.getX(i)**2*.9);g.computeVertexNormals();return g;};
 const grid=(w,h,y,z)=>{const g=new T.BoxGeometry(w,h,.03,14,1,1);g.translate(0,y,z);return bend(g);};
-const topY=x=>x<-.17?.52-(x+.32)*.13:x<-.10?.50+(x+.17)*1.5:.605+(x+.10)*.14,botY=x=>-.66+(Math.abs(x)/.32)**2*.26;
+const topY=X=>{const x=-X;return x<-.17?.52-(x+.32)*.13:x<-.10?.50+(x+.17)*1.5:.605+(x+.10)*.14;},botY=x=>-.66+(Math.abs(x)/.32)**2*.26;
 const plate=(()=>{const g=new T.PlaneGeometry(.64,1,64,12),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);p.setY(i,botY(x)+(p.getY(i)+.5)*(topY(x)-botY(x)));}return bend(g);})();
 const BK=1.32; // 太さ（よろいの大柄な体）
 function figure(P){
@@ -38,5 +38,6 @@ const cam=new T.PerspectiveCamera(16,1,.1,50);cam.position.set(.44,1.25,9.6);cam
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(R.domElement);R.setClearColor("#ececec");
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*k):a+(b-a)*k,E={in:k=>k*k,out:k=>1-(1-k)**3,io:k=>k*k*(3-2*k),lin:k=>k};
 const at=(m,t)=>{const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<t)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={};for(const n in A)if(n!=="name"&&n!=="e")o[n]=mix(A[n],B[n],k);return o;};
+window.plain=()=>{floor.visible=false;cam.position.set(.40,1.30,9.8);cam.lookAt(.40,1.22,0);};
 window.shot=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=figure(at(MOTIONS[m],t));scene.add(g);R.render(scene,cam);scene.remove(g);return R.domElement.toDataURL("image/jpeg",.95);};
 window.info=MOTIONS.map(m=>({name:m.name,len:m.len,keys:m.keys.map(k=>[k.at,k.name])}));window.ok=1;
