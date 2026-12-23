@@ -7,7 +7,7 @@ export interface Kind { key: string; name: string; /** 動きの後に止めて�
 const ft = (x: number, z: number, yaw: number, pitch = 0, up = 0): number[] => [x, lift(pitch) + up, z, yaw, pitch];
 const RS: V3 = [-0.2, -0.29, 0.13], LS: V3 = [0.17, -0.31, 0.06];                                                       // 腰の刀に手を添える所
 /** 構え：右手を腰の刀に添え、左手を前（敵の方）に出す */
-const BASE: Pose = {
+export const BASE: Pose = {
     h: [0, 0.865, 0], py: 20, cy: 22, hy: 36, pt: [3, 0], ct: [5, 2], ht: [3, 4], R: RS, L: [0.36, -0.13, 0.13], Rw: 0, Lw: 0, Rp: [-0.8, -0.2, -0.3], Lp: [0.1, -1, -0.3], Rk: [-0.25, -1, 0.05], Lk: [0.25, -1, 0], Rh: 0, Lh: 0, Rr: 0,
     rf: ft(-0.21, 0.1, 6), lf: ft(0.21, -0.05, 50), rn: [0.05, 0.2, 1], ln: [0.8, 0.2, 0.8],
 };

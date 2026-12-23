@@ -1,25 +1,24 @@
 # キリの描き直し：画像AIへの依頼文（8枚）
 
 `src/request.mjs` が書き出したもの。直すときは、そちらを直して作り直す。1回に添付するのは2枚：キリの見本（`0_キリの見本.png`。もとは `Tools/character-src/kiri_body.webp`）と、お手本1枚。
-4人の順番は、左上 → 右上 → 左下 → 右下（待機だけは横1列で、左から順）。
+4人の順番は、左上 → 右上 → 左下 → 右下。
 
 ## 1. 待機
 
-刀に手を添えて立つ → 刀を抜く → 立てて持つ → 輪に指を通して回す。お手本：`../kiri-request/1-idle.png`
+刀に手を添えて立つ → 刀を抜く → 立てて持つ → 輪に指を通して回す。お手本：`guide_idle.png`
 
 ```
 Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same layout: 4 full-body figures standing side by side in ONE row, feet on the same level, in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (calm ready stance, he draws one kunai and spins it):
-1. FAR LEFT: standing calmly, right hand resting on the handle of the kunai at his right hip, left hand held out in front. Both kunai are at the belt.
-2. CENTER-LEFT: same stance. The right hand has just pulled the right kunai out of the belt, blade pointing down and out to the left of the picture.
-3. CENTER-RIGHT: same stance. The right hand holds the kunai upright in front of his right shoulder, blade pointing up and slightly to the left of the picture.
-4. FAR RIGHT: same stance. His right index finger is through the RING of the kunai and the kunai is spinning: at this moment it sticks out horizontally to the left of the picture. Nothing overlaps the blade.
-The head, body, both legs, both feet and the LEFT arm are the same in all 4 figures. Only the RIGHT arm and the right kunai change.
+1. TOP-LEFT: standing calmly, right hand resting on the handle of the kunai at his right hip, left hand held out in front. Both kunai are at the belt.
+2. TOP-RIGHT: same stance. The right hand has just pulled the right kunai out of the belt, blade pointing down and out to the left of the picture.
+3. BOTTOM-LEFT: same stance. The right hand holds the kunai upright in front of his right shoulder, blade pointing up.
+4. BOTTOM-RIGHT: same stance. His right index finger is through the RING of the kunai and the kunai is spinning: at this moment it sticks out horizontally to the left of the picture. Nothing overlaps the blade.
 
 VIEW ANGLE (most important): three-quarter FRONT view, the same as image 1. NOT a side view, NOT a profile. The chest and belly are turned toward the viewer: the gold belt buckle is near the center of the belt, the whole brown chest strap and both shoulders are visible, and both eyes are visible whenever his face is not turned down.
 POSE: copy each mannequin exactly: body lean, head tilt, every elbow, knee, hand, foot and blade angle. Orange limbs = his right arm and leg (left side of the picture). Blue limbs = his left arm and leg (right side of the picture). These colors are only labels: do not copy them.
@@ -39,7 +38,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (he draws both kunai and blocks an attack coming from the right):
 1. TOP-LEFT: knees bent, both hands gripping the handles of the two kunai at his hips.
@@ -65,7 +64,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (he is knocked back by a hit from the right, then recovers):
 1. TOP-LEFT: the moment of the hit: chest pushed back to the left of the picture, arms thrown loose.
@@ -91,7 +90,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (exhausted, his legs give way, he sinks to his knees and his head drops):
 1. TOP-LEFT: his knees are buckling, body still upright, arms loose.
@@ -117,7 +116,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (first slash of a three-hit attack toward the right):
 1. TOP-LEFT: body lowered, both hands on the handles of the two kunai at his hips.
@@ -143,7 +142,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (second slash, then he raises both kunai overhead):
 1. TOP-LEFT: lunging to the right, the LEFT arm slashes down to the right. The right hand holds its kunai low behind him.
@@ -169,7 +168,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (third slash with both kunai, then he returns to his stance):
 1. TOP-LEFT: deep lunge to the right, both arms slash down together, both blades pointing to the right and slightly down.
@@ -195,7 +194,7 @@ Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
 IMAGE 2: a pose guide with 4 wooden mannequins.
 
-TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures in the same places as the mannequins.
 
 THE 4 FIGURES (in-between moments of the same collapse: his legs give way and he sinks down to sit on the floor):
 1. TOP-LEFT: falling onto his knees: both knees bent deeply, feet leaving the floor behind him, body upright.

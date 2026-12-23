@@ -1,0 +1,78 @@
+// 新しい立ち絵（ほぼ横向き）を見本にした、画像AIへの依頼を作る。使い方：THREE_DIR=… node Tools/pose-guides/kiri-moves/src/side-request.mjs
+// 出力：../../kiri-request/ に、キリの見本（character-side.png）・お手本（<番号>.png）・画像AIが読む指示（<番号>.md）。.tmp/kiri-request/ に、動きを見る動画
+import { build } from "esbuild";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
+const here = dirname(fileURLToPath(import.meta.url)), share = join(here, "../../kiri-request"), out = resolve(".tmp/kiri-request"); mkdirSync(out, { recursive: true });
+/** 外から画像を開くときの場所。このブランチを取り込んだら、名前を書き換えて作り直す */
+const RAW = "https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/", ROW = ["FAR LEFT", "CENTER-LEFT", "CENTER-RIGHT", "FAR RIGHT"];
+/** move＝side.ts の動き。fig＝左から順の姿勢（英語）。same＝4人で同じ所 */
+const SHEETS = [
+    { id: "1-idle-side", move: "idle", ja: "待機", title: "he stands calmly, draws one kunai and spins it on his finger",
+        same: "The head, face, scarf, body, both legs, both feet and the LEFT arm are exactly the same in all 4 figures. Only the RIGHT arm and the right kunai change. In figures 2, 3 and 4 the right kunai is in his hand, so there is no kunai at his right hip; the left kunai stays at his left hip.", fig: [
+            "exactly the same pose as IMAGE 1: right hand on the handle of the kunai at his right hip.",
+            "the right hand has just pulled the kunai out of the belt and brings it forward in front of his belly, fist around the handle, blade pointing down.",
+            "the right forearm is raised in front of his chest, above the left arm. The fist holds the kunai upright, blade pointing up, a little in front of his face. The blade does not touch or cover his face or hair.",
+            "the right hand stays raised at the same place, now open: his index finger is through the RING at the end of the handle and the kunai is spinning around the finger. At this moment it sticks out horizontally to the right of the picture, ring at the finger, blade tip farthest away. Nothing overlaps this kunai."] },
+];
+const text = s => `# Image request: ${s.ja} (${s.id})
+
+IMAGE 1 (character): ${RAW}character-side.png
+
+![IMAGE 1](${RAW}character-side.png)
+
+IMAGE 2 (pose guide): ${RAW}${s.id}.png
+
+![IMAGE 2](${RAW}${s.id}.png)
+
+Open and look at both images before drawing. If you cannot open one of them, do not guess: say which link failed.
+
+## Instructions
+
+IMAGE 1: the character, a young ninja, already drawn in the correct direction, style, colors and proportions.
+IMAGE 2: a pose guide with 4 wooden mannequins standing side by side.
+
+TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with 4 full-body figures side by side in ONE row, feet on the same level, in the same places as the mannequins.
+
+THE 4 FIGURES (${s.title}):
+${s.fig.map((f, i) => `${i + 1}. ${ROW[i]}: ${f}`).join("\n")}
+${s.same}
+
+DIRECTION (most important): the same as IMAGE 1 in all 4 figures: almost a side view, facing the RIGHT edge of the picture. Do not turn him toward the viewer.
+POSE: copy each mannequin exactly: every elbow, hand and blade angle. Orange limbs = his right arm and leg (nearer to us). Blue limbs = his left arm and leg (farther from us). These colors are only labels: do not copy them.
+SIZE: same height as the mannequins. All 4 figures are the same size.
+CHARACTER: identical in all 4 figures and identical to image 1: same face, hair, black mask, scarf with one loose end behind him, dark clothes, brown strap, belt with gold buckle and hanging cloth, pouch, leg wraps, split-toe shoes, same line art and shading.
+WEAPONS: exactly two black kunai with a ring at the end of the handle, the same shape and size as in image 1. No other weapons.
+BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow, no motion lines, no blur.
+DO NOT DRAW: the mannequins, orange or blue limbs, text, numbers, borders, grid lines, extra arms, hands or legs. Nothing cropped: whole bodies and whole blades inside the picture. Figures must not touch each other.
+`;
+const js = (await build({ entryPoints: [join(here, "guide.ts")], bundle: true, write: false, format: "iife", nodePaths: process.env.THREE_DIR ? [process.env.THREE_DIR] : [] })).outputFiles[0].text;
+const b = await chromium.launch(), page = async () => { const p = await b.newPage(); p.on("pageerror", e => { console.error("NG", e.message); process.exitCode = 1; }); await p.setContent("<body></body>"); await p.addScriptTag({ content: js }); return p; };
+const p = await page();
+writeFileSync(join(share, "character-side.png"), Buffer.from(await p.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement("canvas"); c.width = 1500; c.height = 2000; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, 1500, 2000); return c.toDataURL("image/png").split(",")[1]; }, "data:image/webp;base64," + readFileSync(join(here, "../../../character-src/kiri_side.webp")).toString("base64")), "base64"));
+await Promise.all(SHEETS.map(async s =>
+{
+    const q = await page();
+    // お手本：1人ずつ大きく描き、間を同じ幅にして横に並べる。足の高さはそろえる
+    const png = await q.evaluate(move =>
+    {
+        const m = SIDE[move], W = 2000, H = 1120, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#ececec"; g.fillRect(0, 0, W, H);
+        const cut = m.draw.map(t =>
+        {
+            const o = document.createElement("canvas"); o.width = 1200; o.height = H; const k = o.getContext("2d", { willReadFrequently: true }); k.drawImage(plain(m, t, 1200, H, 13.6, 0.95), 0, 0); const d = k.getImageData(0, 0, 1200, H).data; let l = 1200, r = 0, a = H, z = 0;
+            for (let y = 0; y < H; y++) for (let x = 0; x < 1200; x++) { const i = (y * 1200 + x) * 4; if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 40) { l = Math.min(l, x); r = Math.max(r, x); a = Math.min(a, y); z = Math.max(z, y); } } return { o, l, r, a, z };
+        });
+        const gap = (W - cut.reduce((n, q) => n + q.r - q.l, 0)) / 5, up = Math.round(H / 2 - (cut[0].a + cut[0].z) / 2); let x = gap * 1.25; if (gap < 60) throw new Error("人と人の間がせまい"); if (cut.some(q => q.a < 4 || q.z > H - 5 || q.l < 4 || q.r > 1195)) throw new Error("枠からはみ出した");
+        for (const q of cut) { g.drawImage(q.o, q.l - 4, q.a - 4, q.r - q.l + 8, q.z - q.a + 8, Math.round(x) - 4, q.a - 4 + up, q.r - q.l + 8, q.z - q.a + 8); x += q.r - q.l + gap * 0.94; }
+        return c.toDataURL("image/png").split(",")[1];
+    }, s.move);
+    writeFileSync(join(share, s.id + ".png"), Buffer.from(png, "base64")); writeFileSync(join(share, s.id + ".md"), text(s));
+    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, `${s.id}.mp4`)], { stdio: ["pipe", "inherit", "inherit"] }), done = new Promise(r => ff.on("close", r));
+    const len = await q.evaluate(m => SIDE[m].clip.len, s.move), n = Math.round(len * 30), one = []; for (let i = 0; i < n; i++) one.push(Buffer.from(await q.evaluate(([m, t]) => { const c = document.createElement("canvas"); c.width = 720; c.height = 900; const g = c.getContext("2d"); g.fillStyle = "#ececec"; g.fillRect(0, 0, 720, 900); g.drawImage(shoot(SIDE[m], t, 720, 900, 0.1, true), 0, 0); return c.toDataURL("image/jpeg", 0.92).split(",")[1]; }, [s.move, i / 30]), "base64"));
+    for (let k = 0; k < 3; k++) for (const f of one) ff.stdin.write(f); ff.stdin.end(); await done;
+}));
+await b.close();

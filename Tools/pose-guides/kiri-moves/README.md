@@ -4,7 +4,7 @@
 
 - `overview_guard.png`（防御）・`overview_hurt.png`（被ダメージ）・`overview_idle.png`（待機）・`overview_down.png`（死亡）：案ごとに、絵に描く4つの瞬間
 - 敵は画面の右。橙＝本人の右の手足（画面の左）、青＝本人の左の手足（敵の側）。体の向きは `../kiri-combo/` と同じくらいの斜め前向き。武器は、これまでの絵に合わせて、くないの形
-- `../kiri-request/1-idle.png`（待機）・`guide_guard.png`・`guide_hurt.png`・`guide_down.png`・`guide_down2.png`（死亡だけ2枚）：選ばれた案の、画像AIに渡すお手本（左上 → 右上 → 左下 → 右下。待機だけは、大きく写すため横1列）。依頼文は `REQUEST.md`（3連撃の3枚の分も入っている）
+- `guide_idle.png`（待機）・`guide_guard.png`・`guide_hurt.png`・`guide_down.png`・`guide_down2.png`（死亡だけ2枚）：選ばれた案の、画像AIに渡すお手本（左上 → 右上 → 左下 → 右下。待機だけは、大きく写すため横1列）。依頼文は `REQUEST.md`（3連撃の3枚の分も入っている）
 - どの動きも、待機5の最初の構え（`src/moves.ts` の `BASE`）から始まり、死亡のほかは、そこへ戻る。死亡は、最後の形で止まる
 
 | | 1 | 2 | 3 | 4 | 5 |
