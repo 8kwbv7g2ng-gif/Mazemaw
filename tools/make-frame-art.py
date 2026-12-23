@@ -21,7 +21,7 @@ SETS = {
     # マネキンの見本と同じ並びで描いた絵。見本と同じ名前の絵を src から読み、まだ届いていない絵は飛ばす。
     # sheets：名前、横と縦の人数、マスの真ん中に来る場所（メートル）、1メートルの画素（Tools/pose-guides/vio/src/guides.mjs の SHEETS と同じ）
     "vio": {"src": "Tools/character-src/vio", "guide": "Tools/pose-guides/vio", "glow": (228, 170, 77),
-            "sheets": [("sheet1a_idle", 4, 1, -.03, .99, 440), ("sheet1b_map", 3, 1, .02, .99, 440), ("sheet1c_map", 3, 1, .02, .99, 440), ("sheet2_attack", 4, 2, .14, 1.06, 213.46), ("sheet3_attack", 4, 2, .14, 1.06, 213.46),
+            "sheets": [("sheet1a_idle", 4, 1, -.03, .99, 440), ("sheet1b_map", 3, 1, .08, .99, 440), ("sheet1c_map", 3, 1, .08, .99, 440), ("sheet2_attack", 4, 2, .14, 1.06, 213.46), ("sheet3_attack", 4, 2, .14, 1.06, 213.46),
                        ("sheet4_guard", 4, 2, .08, 1.06, 213.46), ("sheet5_damage", 4, 2, .08, 1.06, 213.46), ("sheet6_down", 4, 2, .14, 1.06, 213.46), ("sheet7_down", 3, 2, .56, 1.06, 213.46)]},
 }
 PAD = 16
