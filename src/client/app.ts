@@ -7,6 +7,7 @@ import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
+import { gearArt } from "./gearart";
 import { Room, createRoom, joinRoom } from "./net";
 
 interface App
@@ -306,15 +307,23 @@ function mapHtml(): string
 
 interface CardPos { ba?: number; bg?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
 
-/** カードの見た目：枠・費用・名前・絵・効果の説明。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方＝金） */
-/** 武器・防具・アイテムの見た目（カードと同じ大きさ） */
+/** 武器・防具・アイテムの見た目（カードと同じ大きさ）。武器と防具は、カードと同じく「名前・絵・効果・種類」の順に並べる。アイテムの絵は、まだ無い */
 function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: number, top: number): string
 {
     const d = gearDef(kind, id);
     const cls = kind === "weapon" ? "t-atk" : kind === "armor" ? "t-def" : "t-mix";
     const mark = kind === "weapon" ? "武器" : kind === "armor" ? "防具" : "道具";
-    const eff = kind === "weapon" ? "攻撃に <b>＋" + (d?.bonus ?? 0) + "</b>" : kind === "armor" ? "守りに <b>＋" + (d?.bonus ?? 0) + "</b>" : (d?.use === "move" ? (d.range ?? 0) + "マス移動" : d?.use === "jump" ? "2マス先へ跳ぶ" : d?.use === "warpSeen" ? "行った所へ" : d?.use === "gatherAll" ? "全員を呼ぶ" : d?.use === "gatherOne" ? "1人を呼ぶ" : d?.use === "swap" ? "場所を交換" : d?.use === "healOne" ? "仲間を回復" : d?.use === "healAll" ? "みんなを回復" : d?.use === "giveCoin" ? "コインを渡す" : d?.use === "moveWith" ? "2人で移動" : d?.use === "healSelf" ? "体力回復" : d?.use === "buffAtk" ? "攻撃強化" : d?.use === "buffDef" ? "守り強化" : d?.use === "hitEnemy" ? "敵にダメージ" : d?.use === "energy" ? "エネルギー＋" : "（あとで）");
+    if (kind !== "item")
+        return '<div class="card gear ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm">' + esc(d?.name ?? "？") + '</span><img src="' + gearArt(kind, id) + '" alt="" draggable="false"><span class="ds">' + (kind === "weapon" ? "攻撃に" : "守りに") + " <b>＋" + (d?.bonus ?? 0) + '</b></span><span class="kd">' + mark + "</span></div>";
+    const eff = (d?.use === "move" ? (d.range ?? 0) + "マス移動" : d?.use === "jump" ? "2マス先へ跳ぶ" : d?.use === "warpSeen" ? "行った所へ" : d?.use === "gatherAll" ? "全員を呼ぶ" : d?.use === "gatherOne" ? "1人を呼ぶ" : d?.use === "swap" ? "場所を交換" : d?.use === "healOne" ? "仲間を回復" : d?.use === "healAll" ? "みんなを回復" : d?.use === "giveCoin" ? "コインを渡す" : d?.use === "moveWith" ? "2人で移動" : d?.use === "healSelf" ? "体力回復" : d?.use === "buffAtk" ? "攻撃強化" : d?.use === "buffDef" ? "守り強化" : d?.use === "hitEnemy" ? "敵にダメージ" : d?.use === "energy" ? "エネルギー＋" : "（あとで）");
     return '<div class="card ' + cls + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm" style="margin-left:4px">' + mark + '</span><span class="nm" style="margin:14px 0 0 4px;font-size:14px">' + esc(d?.name ?? "？") + '</span><span class="ds" style="margin-top:14px">' + eff + "</span></div>";
+}
+
+/** 持ち物の画面で、いま装備している物を左右に見せる。何も無ければ、空の枠 */
+function wornHtml(kind: "weapon" | "armor", id: string | null, left: number, top: number): string
+{
+    if (id !== null) return '<div class="worn">' + gearCardHtml(kind, id, left, top) + "</div>";
+    return '<div class="worn"><div class="card gear none" style="left:' + left + "px;top:" + top + 'px"><span class="nm">なし</span><span class="kd">' + (kind === "weapon" ? "武器" : "防具") + "</span></div></div>";
 }
 
 /** レリックの見た目（カードと同じ大きさ） */
@@ -337,6 +346,7 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
     return out.join("");
 }
 
+/** カードの見た目：枠・費用・名前・絵・効果の説明。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方＝金） */
 function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
     const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0;
@@ -572,8 +582,7 @@ function inventoryHtml(): string
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:center"><span style="width:300px;text-align:left;line-height:1.3"><b>' + esc(d?.name ?? "？") + '</b><br><small>' + esc(d?.text ?? "") + "</small></span>" +
             (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
-        body = "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
-            "<div>武器 " + esc(gearDef("weapon", m.weapon)?.name ?? "なし") + "　防具 " + esc(gearDef("armor", m.armor)?.name ?? "なし") + "</div>" +
+        body = wornHtml("weapon", m.weapon, 8, 157) + wornHtml("armor", m.armor, 688, 157) + "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
             "<div style=\"max-width:560px;line-height:1.5\">レリック：" + (m.relics.length ? m.relics.map(id => "<b>" + esc(relicDef(id)?.name ?? "？") + "</b>（" + esc(relicDef(id)?.text ?? "") + "）").join("　") : "まだ無い") + "</div><div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）</div>" + rows;
     }
     else
@@ -585,7 +594,7 @@ function inventoryHtml(): string
             (c.a > 0 && c.g > 0 ? "反撃 " + c.a + "／" + c.g : c.a > 0 ? "攻撃 " + c.a : "守り " + c.g) + "＋".repeat(c.n) + (n > 1 ? " ×" + n : "") + "</span>").join("");
         body = '<div style="max-width:620px;line-height:1.9">' + chips + "</div>";
     }
-    return '<div class="over" style="background:var(--dark);gap:10px"><div class="t" style="font-size:30px">' + who_ + " の持ち物</div>" +
+    return '<div class="over" style="background:var(--dark);gap:8px"><div class="t" style="font-size:30px">' + who_ + " の持ち物</div>" +
         '<div style="display:flex;gap:8px">' + pick + '</div><div style="display:flex;gap:8px">' + tabs + "</div>" + body +
         '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
 }
