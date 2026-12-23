@@ -17,12 +17,16 @@ export interface Pose
     fist: number;                                      // 0.5 より大きいと、左に見える手を、横から見た強いこぶしに替える
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
+    held: number; kf: number; kb: number;              // 0.5 より大きいと武器を手に持つ。kf・kb＝左・右に見える手の刃の向き（ひじから先の向きが 0）
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, fist: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, fist: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0, held: 0, kf: 0, kb: 0 };
 
 export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
 export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number] }   // hit＝当たる瞬間、ghost＝残像を出す間
+
+/** 手や腰に付ける物（武器・さや）。絵は右向きに置き、chains の a が握る所。show＝いつ見せるか（held＝抜いている間、away＝しまっている間）。grip＝手首から握る所までの距離 */
+export interface Prop { n: string; on: "hand-front" | "hand-back" | "hip"; show: "held" | "away" | "always"; at?: [number, number]; angle?: number; grip?: number }
 
 export interface RigSpec
 {
@@ -30,6 +34,7 @@ export interface RigSpec
     chains: Record<string, Chain>;
     hip: [number, number]; knee: { ff: number; bf: number };      // 腰の中心、ひざまでの距離
     cloths: { n: string; from: "body" | "hip"; points: number; stiff: number; drag: number; wind: number; flutter: number }[];
+    props?: Prop[];
     base: Pose;                                        // 構えの姿勢。どの動きも、ここから始まりここへ戻る
     motions: Record<string, Motion>;
 }
@@ -281,14 +286,22 @@ export class Rig
         }
         const arm = curves["arm-front"] as Curve, u = ch("arm-front");                      // こぶしの絵は右向き。腕の向きに合わせて回す
         curves.fist = bend(ch("fist"), warp(arm, u.b[0], u.b[1]), (arm.ang[SAMPLES] as number) + Math.atan2(u.b[1] - u.a[1], u.b[0] - u.a[0]) + p.afw * RAD, []);
-        const hide = p.fist > 0.5 ? "hand-front" : "fist";
+        const hide = new Set([p.fist > 0.5 ? "hand-front" : "fist"]);
+        for (const w of sp.props ?? [])
+        {
+            if (w.show !== "always" && (w.show === "held") !== p.held > 0.5) hide.add(w.n);
+            if (w.on === "hip") { curves[w.n] = bend(ch(w.n), onHip(w.at ?? sp.hip), pel + (w.angle ?? 0) * RAD, []); continue; }
+            const front = w.on === "hand-front", an = front ? "arm-front" : "arm-back", c = ch(an), a = curves[an] as Curve, wrist = warp(a, c.b[0], c.b[1]);
+            const fore = (a.ang[SAMPLES] as number) + Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), palm = rot(w.grip ?? 0, 0, fore + (front ? p.afw : p.abw) * RAD);
+            curves[w.n] = bend(ch(w.n), [wrist[0] + palm[0], wrist[1] + palm[1]], fore + (front ? p.kf : p.kb) * RAD, []);
+        }
         let i = 0;
         this.parts.forEach((part, k) =>
         {
             const cv = curves[part.n] as Curve, flutter = sp.cloths.find(c => c.n === part.n)?.flutter ?? 0;
             for (const q of this.grid[k] as { x: number; y: number }[])
             {
-                const r: V = part.n === hide ? [-999, -999] : warp(cv, q.x, q.y);
+                const r: V = hide.has(part.n) ? [-999, -999] : warp(cv, q.x, q.y);
                 if (flutter)
                 {
                     const far = clamp((q.y - cv.c.a[1]) / (cv.c.b[1] - cv.c.a[1]), 0, 1.1), w = Math.sin(this.time * 6.2 - far * 5 + k * 1.7) * flutter * far;   // 布の先ほど細かくはためく
