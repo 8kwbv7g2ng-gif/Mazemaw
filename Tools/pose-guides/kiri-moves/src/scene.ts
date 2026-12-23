@@ -15,10 +15,11 @@ export function shoot(m: Move, t: number, w: number, h: number, cx: number, shad
     ["hip", "head", "Rankle", "Lankle"].forEach((k, i) => { const o = shade[i] as T.Mesh, p = J[k] as T.Vector3, s = (i < 2 ? 0.75 : 0.42) * (1 + p.y * 0.25); o.visible = shadow; o.position.set(p.x, 0.002 + i * 0.001, p.z); o.scale.set(s, s, 1); (o.material as T.MeshBasicMaterial).opacity = Math.max(0, (i < 2 ? 0.95 : 0.8) - p.y * (i < 2 ? 0.6 : 1.4)); });
     R.render(S, cam); return R.domElement;
 }
-/** 画像AIに渡す見本：影なし。3連撃の見本（../kiri-combo）と同じカメラなので、キャラの大きさがそろう。体が枠の真ん中に来るように、カメラを横へ動かす。fov＝写す広さ（小さいほど大きく写る） */
-export function plain(m: Move, t: number, w: number, h: number, fov = 16, cy = 1.12): HTMLCanvasElement
+/** 画像AIに渡す見本：影なし。3連撃の見本（../kiri-combo）と同じカメラなので、キャラの大きさがそろう。体が枠の真ん中に来るように、カメラを横へ動かす。fov＝写す広さ（小さいほど大きく写る）。aim＝刃の向きだけを変えて描く（度。回っている刃は切り離して回すので、重ならない向きにしてよい） */
+export function plain(m: Move, t: number, w: number, h: number, fov = 16, cy = 1.12, aim?: Partial<Record<"R" | "L", number>>): HTMLCanvasElement
 {
-    const { J } = doll.set(sample(m.clip, t)), X = Object.values(J).map(q => q.x), x = (Math.min(...X) + Math.max(...X)) / 2; R.setSize(w, h, false); for (const o of shade) o.visible = false;
+    const p = sample(m.clip, t); for (const s of ["R", "L"] as const) { const a = aim?.[s]; if (a !== undefined) p[`${s}k`] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180), 0]; }
+    const { J } = doll.set(p), X = Object.values(J).map(q => q.x), x = (Math.min(...X) + Math.max(...X)) / 2; R.setSize(w, h, false); for (const o of shade) o.visible = false;
     cam.fov = fov; cam.aspect = w / h; cam.position.set(x, 1.3, 9.6); cam.lookAt(x, cy, 0); cam.updateProjectionMatrix(); R.setClearColor("#ececec", 1); R.render(S, cam); cam.fov = 14; return R.domElement;
 }
 /** 待機の構えのまま、体ごと敵の方へ回して描く。yaw＝体の向き、head＝顔の向き（0＝見る人の方、90＝真横）。fov＝写す広さ、cx・cy＝枠の真ん中に来る場所（m） */
