@@ -3,6 +3,7 @@
 どの依頼も画像で頼む（動画では頼まない）。見本を Image 1 にするのは、キャラの絵を先に置くと、Muse がその姿を8回写してしまったため。
 できた絵を Tools/character-src/<名前>.webp に置いてもう一度動かすと、「できた」に変わり、次の依頼書が出る
 """
+import hashlib
 import json
 import subprocess
 import sys
@@ -25,9 +26,18 @@ def art(name):
     return f"Tools/character-src/{name}.webp"
 
 
-def message(name, links):
-    return "\n".join([f"Read this request and make the image exactly as written: {RAW}docs/muse/{name}.md",
-                      *[f"Image {i + 1}: {RAW}{p}" for i, (_, p) in enumerate(links)],
+def ver(data):
+    """中身が変わると URL も変わるようにする印。Muse が、前に開いた古い絵や文を使い回さないため"""
+    return "?v=" + hashlib.sha1(data).hexdigest()[:6]
+
+
+def raw(path):
+    return RAW + path + ver((ROOT / path).read_bytes())
+
+
+def message(name, links, text):
+    return "\n".join([f"Read this request and make the image exactly as written: {RAW}docs/muse/{name}.md{ver(text.encode())}",
+                      *[f"Image {i + 1}: {raw(p)}" for i, (_, p) in enumerate(links)],
                       "If you cannot open any of these links, do not make anything. Tell me which link failed."])
 
 
@@ -37,7 +47,7 @@ def request(name, title, guide, cells):
     if cells:
         text += "\n\nTHE 8 FRAMES (top row left to right, then bottom row):\n" + "\n".join(f"{i + 1}. {c}" for i, c in enumerate(cells))
         text += "\nBefore you finish, compare the 8 figures. If two of them have the same arm, legs or coat hem, redraw them from image 1."
-    pics = "\n\n".join(f"**Image {i + 1}**（{t}）\n\n![Image {i + 1}]({RAW}{p})" for i, (t, p) in enumerate(links))
+    pics = "\n\n".join(f"**Image {i + 1}**（{t}）\n\n![Image {i + 1}]({raw(p)})" for i, (t, p) in enumerate(links))
     (ROOT / f"docs/muse/{name}.md").write_text(f"""# {title}（{name}）
 
 For the image AI: follow only the "Request" section below. The rest is a note for people.
@@ -47,7 +57,7 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-{message(name, links)}
+{message(name, links, text)}
 ```
 
 ## 2. 「開けない」と言われたら
@@ -62,7 +72,7 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 {text}
 ```
 """)
-    return message(name, links)
+    return message(name, links, text)
 
 
 rows, now = [], None
