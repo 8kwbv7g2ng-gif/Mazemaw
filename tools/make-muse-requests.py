@@ -1,5 +1,6 @@
 """Muse（絵を描く AI）への依頼書を作る。docs/muse-inbox.md（入口）と、docs/muse/<名前>.md（1枚につき1つ）を書き出す。
 使い方：python3 tools/make-muse-requests.py [ブランチ名]   （省くと、今のブランチ。既定のブランチに入ったあとは HEAD を渡す）
+待機は動画で頼む（画像だと、Muse がもとの絵の姿を8回写してしまい、コートも固まったため）。
 できた絵を Tools/character-src/<名前>.webp に置いてもう一度動かすと、「できた」に変わり、次の依頼書が出る
 """
 import subprocess
@@ -13,35 +14,35 @@ RAW, PAGE = f"https://raw.githubusercontent.com/{REPO}/{REF}/", f"https://github
 
 G = "Tools/pose-guides/"
 CHAR, PROMPT = G + "jack-attack/0_jack.png", G + "jack-attack/muse-prompt.txt"
-MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
+START, VIDEO = G + "jack-moves/idle_start.png", G + "jack-moves/muse-prompt-idle-video.txt"
+MOVES = [("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
          ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
-FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができるまで、ほかは頼まない
+FIRST = "jack_idle_video"   # 顔と線の基準。これができるまで、ほかは頼まない
 
 
 def art(name):
     return f"Tools/character-src/{name}.webp"
 
 
-def message(name, links):
-    return "\n".join([f"Read this request and make the image exactly as written: {RAW}docs/muse/{name}.md",
+def message(name, links, kind):
+    return "\n".join([f"Read this request and make the {kind} exactly as written: {RAW}docs/muse/{name}.md",
                       *[f"Image {i + 1}: {RAW}{p}" for i, (_, p) in enumerate(links)],
-                      "If you cannot open any of these links, do not draw anything. Tell me which link failed."])
+                      "If you cannot open any of these links, do not make anything. Tell me which link failed."])
 
 
-def request(name, title, guide):
-    links = [("キャラの見本", CHAR), ("姿勢の見本", guide)] + ([("先にできた絵", art(FIRST))] if name != FIRST else [])
-    text = (ROOT / PROMPT).read_text().strip()
+def request(name, title, links, prompt=PROMPT, kind="image"):
+    text = (ROOT / prompt).read_text().strip()
     pics = "\n\n".join(f"**Image {i + 1}**（{t}）\n\n![Image {i + 1}]({RAW}{p})" for i, (t, p) in enumerate(links))
     (ROOT / f"docs/muse/{name}.md").write_text(f"""# {title}（{name}）
 
-For the image AI: follow only the "Request" section below. The rest is a note for people.
+For the {kind} AI: follow only the "Request" section below. The rest is a note for people.
 
 ## 1. Museに貼る文
 
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-{message(name, links)}
+{message(name, links, kind)}
 ```
 
 ## 2. 「開けない」と言われたら
@@ -56,21 +57,25 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 {text}
 ```
 """)
-    return message(name, links)
+    return message(name, links, kind)
 
 
-rows, now = [], None
+def state(name, ready, now):
+    return "できた" if (ROOT / art(name)).exists() else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機ができてから）"
+
+
 base = (ROOT / art(FIRST)).exists()
+first = ("ジャック　待機（コインを投げて受ける）　動画", request(FIRST, "ジャック　待機（コインを投げて受ける）　動画", [("最初の1コマ", START), ("キャラの見本", CHAR)], VIDEO, "video"))
+now = None if base else (FIRST, *first)
+rows = [f"| 待機（コインを投げて受ける） | 動画5秒 | {state(FIRST, True, now)} | [依頼書]({PAGE}docs/muse/{FIRST}.md) |"]
 for key, ja, path, count in MOVES:
     for q in range(count):
         name, title = f"jack_{key}_{q + 1}", f"ジャック　{ja}　{q + 1}枚目"
-        done, ready = (ROOT / art(name)).exists(), base or f"jack_{key}_{q + 1}" == FIRST
-        if ready:
-            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png")
-        if ready and not done and now is None:
-            now = (name, title, msg)
-        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機の1枚目ができてから）"
-        rows.append(f"| {ja} {q + 1}枚目 | {q * 8 + 1}〜{q * 8 + 8} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
+        if base:
+            msg = request(name, title, [("キャラの見本", CHAR), ("姿勢の見本", f"{G}{path}{'ABC'[q]}.png"), ("先にできた絵", art(FIRST))])
+            if now is None and not (ROOT / art(name)).exists():
+                now = (name, title, msg)
+        rows.append(f"| {ja} {q + 1}枚目 | {q * 8 + 1}〜{q * 8 + 8} | {state(name, base, now)} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if base else "|"))
 
 head = f"""# Muse への依頼ボックス
 
@@ -82,7 +87,7 @@ if now:
 
 1. 下の文を、右上のコピーの印でコピーする
 2. Museに貼って送る（画像は付けなくてよい）
-3. できた絵を、Claude Code のチャットに送る
+3. できたもの（{'動画' if now[0] == FIRST else '絵'}）を、Claude Code のチャットに送る
 
 ```
 {now[2]}
@@ -91,12 +96,12 @@ if now:
 Museに「開けない」と言われたら、[依頼書]({PAGE}docs/muse/{now[0]}.md) の「2.」のとおりに、画像を付けて頼む。
 
 """
-(ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
+(ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 頼むもの | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
 
 ## できた絵が届いたら（Claude Code の仕事）
 
-1. 見本と重ねて、姿勢・大きさ・コインの有無・背景を1コマずつ点検する
-2. `Tools/character-src/<依頼書の名前>.webp` に置き、`python3 tools/make-muse-requests.py` で次の依頼書を出す
+1. 見本と重ねて、姿勢・大きさ・コインの有無・背景・コートの動きを1コマずつ点検する（8コマが同じ絵になっていないか、必ず測る）
+2. `Tools/character-src/<依頼書の名前>.webp` に置き（動画は、使うコマを並べた1枚にする）、`python3 tools/make-muse-requests.py` で次の依頼書を出す
 3. 動きにして、ユーザーに動画で見せる
 """)
 print("今頼むもの：", now and now[0], "／ 参照：", REF)

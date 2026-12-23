@@ -37,10 +37,13 @@ const PIPS={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,1]
 function die(g,p,q,s){const d=new T.Group();add(d,new T.BoxGeometry(1,1,1),M.die);const F=[[5,V(0,1,0),V(1,0,0)],[2,V(0,-1,0),V(1,0,0)],[6,V(0,0,1),V(1,0,0)],[1,V(0,0,-1),V(1,0,0)],[4,V(1,0,0),V(0,1,0)],[3,V(-1,0,0),V(0,1,0)]];
   for(const[n,N,U]of F){const W=N.clone().cross(U);for(const[a,b]of PIPS[n]){const o=add(d,new T.SphereGeometry(n===1?.16:.095,12,8),n===1?M.pip1:M.pip);o.position.copy(N).multiplyScalar(.485).addScaledVector(U,a*.27).addScaledVector(W,b*.27);o.scale.set(1-Math.abs(N.x)*.7,1-Math.abs(N.y)*.7,1-Math.abs(N.z)*.7);}}
   d.position.copy(p);d.quaternion.copy(q);d.scale.setScalar(s);g.add(d);}
-// 長いコートのすそ。前は開いている。揺れは sim の値。寝ているときは体にそって流れ、床に着いた分は横に広がる
-function coat(g,k,P,C){const N=30,R=9,pos=[],idx=[];const w=k.hip.clone().addScaledVector(k.up,.16),L=.66,ax=V(0,-1,0).lerp(k.up.clone().negate(),sm((k.ang-35)/50)).normalize(),Q=new T.Quaternion().setFromUnitVectors(V(0,-1,0),ax),hx=C.x-k.hip.x,hz=C.z-k.hip.z,off=Math.hypot(hx,hz);
+// 長いコートのすそ。前は開いている。揺れは sim の値。C.w＝風の波の進み（0〜2π。待機だけ。1周でもとの形に戻る）。
+// 寝ているときは体にそって流れ、床に着いた分は横に広がる
+function coat(g,k,P,C){const N=30,R=9,pos=[],idx=[];const w=k.hip.clone().addScaledVector(k.up,.16),L=.66,ax=V(0,-1,0).lerp(k.up.clone().negate(),sm((k.ang-35)/50)).normalize(),Q=new T.Quaternion().setFromUnitVectors(V(0,-1,0),ax),hx=C.x-k.hip.x,hz=C.z-k.hip.z,off=Math.hypot(hx,hz),wv=C.w;
+  // 風：遅い波1つと、速さのちがう小さい波2つを重ねる。すその左右（f）で山の位置をずらし、同じ形で止まる瞬間を作らない
+  const wind=(u,f)=>wv==null?[0,0,0]:[-.085*u**1.5-.075*u**1.4*Math.sin(wv-2.1*u+f*.35)-.022*u**1.6*Math.sin(3*wv-3.6*u+f*1.1),.030*u**1.3*Math.sin(2*wv-2.6*u+f*.8),.045*u**1.4*Math.sin(2*wv-2.8*u+f*1.3)];
   for(let r=0;r<=R;r++){const u=r/R,c=w.clone().addScaledVector(ax,L*u*(1-Math.min(.45,C.fl*.9))).add(V(hx,0,hz).multiplyScalar(Math.pow(u,1.4)));c.y+=(.085-c.y)*k.lie*Math.min(1,u*2.2);
-    for(let i=0;i<=N;i++){const f=(38+284*i/N),a=(P.yaw+(C.yaw-P.yaw)*u+180-(f-180))*D,rad=.135+(.10+C.fl)*Math.pow(u,1.15)+.012*Math.sin(f*D*7)*u,o=V(Math.sin(a)*rad,off*off*.5*u*u,Math.cos(a)*rad*.85).applyQuaternion(Q);o.y*=1-.72*k.lie;o.z*=1+.35*k.lie;const q=c.clone().add(o),low=Math.max(0,.03-q.y);
+    for(let i=0;i<=N;i++){const f=(38+284*i/N),a=(P.yaw+(C.yaw-P.yaw)*u+180-(f-180))*D,rad=.135+(.10+C.fl)*Math.pow(u,1.15)+.012*Math.sin(f*D*7)*u,o=V(Math.sin(a)*rad,off*off*.5*u*u,Math.cos(a)*rad*.85).applyQuaternion(Q);o.y*=1-.72*k.lie;o.z*=1+.35*k.lie;const W=wind(u,(f-180)*D),q=c.clone().add(o).add(V(W[0],W[1]*(1+Math.sin(a)*-.4),W[2])),low=Math.max(0,.03-q.y);
       const h=V(o.x,0,o.z);if(h.length()>.001)h.normalize();q.addScaledVector(h,Math.min(low,.5)*.55*(1-k.lie));q.y=Math.max(.03+.004*Math.sin(i*1.7+r),q.y);pos.push(q.x,q.y,q.z);}}
   for(let r=0;r<R;r++)for(let i=0;i<N;i++){const a=r*(N+1)+i;idx.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1);}
   const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();add(g,geo,M.coat);}
@@ -121,8 +124,8 @@ const Rr=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});docume
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*k):a+(b-a)*k,E={in:k=>k*k,out:k=>1-(1-k)**3,io:k=>k*k*(3-2*k),lin:k=>k};
 const at=(m,t)=>{const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<t)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={};for(const n in A)if(n!=="name"&&n!=="e")o[n]=mix(A[n],B[n],k);return o;};
 // すその揺れ：腰に、ばねで遅れてついてくる
-const DT=1/240,sim=MOTIONS.map(m=>{const out=[],P0=at(m,0);let x=P0.hip[0],z=0,yw=P0.yaw,vx=0,vz=0,vy=0,fl=0;const n=Math.ceil(m.len/DT);
-  for(let i=0;i<=n;i++){const P=at(m,i*DT),k=skel(P),tx=P.hip[0]-k.up.x*.22,tz=P.hip[2]-k.up.z*.22;vx+=((tx-x)*120-vx*11)*DT;vz+=((tz-z)*120-vz*11)*DT;vy+=((P.yaw-yw)*170-vy*15)*DT;x+=vx*DT;z+=vz*DT;yw+=vy*DT;fl+=(Math.min(.34,Math.abs(vy)*.00032)-fl)*DT*14;out.push({x,z,yaw:yw,fl});}
+const DT=1/240,sim=MOTIONS.map(m=>{const out=[],P0=at(m,0);let x=P0.hip[0],z=0,yw=P0.yaw,vx=0,vz=0,vy=0,fl=0;const n=Math.ceil(m.len/DT),lap=m.cat==="idle"?n:0;
+  for(let i=-lap;i<=n;i++){const P=at(m,(i<0?i+n:i)*DT),k=skel(P),tx=P.hip[0]-k.up.x*.22,tz=P.hip[2]-k.up.z*.22;vx+=((tx-x)*120-vx*11)*DT;vz+=((tz-z)*120-vz*11)*DT;vy+=((P.yaw-yw)*170-vy*15)*DT;x+=vx*DT;z+=vz*DT;yw+=vy*DT;fl+=(Math.min(.34,Math.abs(vy)*.00032)-fl)*DT*14;if(i>=0)out.push({x,z,yaw:yw,fl,w:lap?i/n*Math.PI*2:null});}
   return out;});
 window.shot=(mi,t,w,h,o={})=>{const m=MOTIONS[mi];Rr.setSize(w,h,false);cam.aspect=w/h;floor.visible=!o.guide;const mv=m.cat!=="attack",cx=o.cx??(mv?m.cx??0:.52),cy=o.cy??(mv?1.03:1.19);cam.position.set(cx,cy+.12,o.d??(mv?9.8:10.7));cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();
   const g=new T.Group(),th=o.hold??t,k=figure(g,at(m,th),sim[mi][Math.min(sim[mi].length-1,Math.round(th/DT))],mv?!m.hat:(m.kind!=="hat"||t<=.09||t>=m.back));if(mv)moveProps(g,m,t,k,o.guide);else if(o.guide){if(t<=m.rel||t>=m.back)coin(g,k.L.tip.clone().addScaledVector(k.L.n,.03),1.2);}else{dummy(g,m,t);props(g,m,t,k);}scene.add(g);Rr.render(scene,cam);scene.remove(g);g.traverse(q=>q.geometry&&q.geometry.dispose());return Rr.domElement.toDataURL(o.png?"image/png":"image/jpeg",.95);};
