@@ -4,12 +4,11 @@ const REPO = "8kwbv7g2ng-gif/mazemaw", BRANCH = "claude/sharp-babbage-f0cyud";  
 const GUIDE = "Tools/pose-guides/yuno", SAVE = "Tools/character-src/yuno";
 const out = path.dirname(path.dirname(fileURLToPath(import.meta.url))), raw = f => `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${f}`;
 const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", "");
-const BASE = { "0_side": "", "1a_idle": "", "1b_idle": "1a_idle" }, base = n => BASE[n] ?? "1_idle_v1";      // 3枚目に添付する、顔と服の基準の絵（"" は無し）。横向きの立ち絵が決まったら、それに変える
+
 
 fs.rmSync(out + "/requests", { recursive: true, force: true }); fs.mkdirSync(out + "/requests");
 SHEETS.forEach(s => {
-  const images = [["ユノの絵（the character）", GUIDE + "/0_yuno.png"], ["姿勢の見本（the pose guide）", `${GUIDE}/${s.file}.png`]];
-  if (base(name(s))) images.push(["前にできた絵（a finished sheet of the same character）", `${SAVE}/${base(name(s))}.jpg`]);
+  const images = [["ユノの絵（the character）", GUIDE + "/0_yuno_side.png"], ["姿勢の見本（the pose guide）", `${GUIDE}/${s.file}.png`]];
   fs.writeFileSync(`${out}/requests/${name(s)}.md`, `# ユノの絵 ${s.title}
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->

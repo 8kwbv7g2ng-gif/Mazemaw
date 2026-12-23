@@ -1,8 +1,7 @@
-"""待機の絵を作る：Muse の横向きの立ち絵（0_side。5人）を切り抜いて大きくする。動きは src/idle.js が、1枚の形を変えて作る。ゲームには入らない
-使い方：python3 src/idle-art.py ../../character-src/yuno/0_side.jpg モデルのフォルダ [確かめ用.png]   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ idle-art.js
+"""待機の絵を作る：横向きの立ち絵（0_side_3。つえを直した1人）を切り抜いて大きくする。動きは src/idle.js が、1枚の形を変えて作る。ゲームには入らない
+使い方：python3 src/idle-art.py ../../character-src/yuno/0_side_3.png モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ idle-art.js と、Muse に渡すユノの絵 0_yuno_side.png
 モデル：Real-ESRGAN の realesr-animevideov3-x4（BSD-3-Clause）。PyPI の realesrgan-ncnn-py 2.0.0 の whl に入っている .param と .bin"""
 import base64, io, json, sys
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import cv2
 import numpy as np
@@ -10,7 +9,6 @@ from PIL import Image
 
 # 座標は「人物の高さが約463」の大きさにそろえる（前の待機と同じ。動きの幅の数字を使い回せる）。絵の1画素は、その 1/UNIT
 W, H, UNIT, FINE, GEM = 340, 562, 1.717, 3, (256.6, 139.5)      # 切り出す大きさ、絵の細かさ、できあがりの細かさ、宝石の中心を置く所
-COUNT = 5
 sheet = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(np.float32)
 back = np.median(sheet[:30].reshape(-1, 3), 0)      # 背景の緑
 PW, PH = round(W * UNIT), round(H * UNIT)
@@ -19,20 +17,17 @@ soft = lambda a, b, v: (lambda k: k * k * (3 - 2 * k))(np.clip((v - a) / (b - a)
 blur = lambda a, r: cv2.GaussianBlur(a, (0, 0), r)
 
 
-def people():
-    """背景の緑を引いて、5人を左から順に切り抜く（色は、透明度をかけた値）。宝石の中心を GEM に合わせる"""
+def person():
+    """背景の緑を引いて切り抜く（色は、透明度をかけた値）。宝石の中心を GEM に合わせる"""
     al = 1 - np.clip((sheet[..., 1] - np.maximum(sheet[..., 0], sheet[..., 2]) - 8) / (back[1] - max(back[0], back[2]) - 30), 0, 1)
     rgb = np.clip(sheet - (1 - al[..., None]) * back, 0, 255)
     rgb[..., 1] = np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2]))
     lab, st = cv2.connectedComponentsWithStats((al > .5).astype(np.uint8), connectivity=8)[1:3]
-    who = sorted(sorted(range(1, len(st)), key=lambda k: -st[k, 4])[:COUNT], key=lambda k: st[k, 0])
-    for k in who:
-        keep = cv2.dilate((lab == k).astype(np.uint8), np.ones((5, 5)))
-        a = np.dstack([rgb, al * 255]).astype(np.float32) * keep[..., None]
-        gem = (a[..., 2] > a[..., 1] + 60) & (a[..., 0] > a[..., 1] + 20) & (a[..., 3] > 128) & (np.arange(len(a))[:, None] < len(a) * .37)
-        gy, gx = np.where(gem)
-        x, y = gx.mean() - GEM[0] * UNIT, gy.mean() - GEM[1] * UNIT
-        yield cv2.warpAffine(a, np.float32([[1, 0, -x], [0, 1, -y]]), (PW, PH), flags=cv2.INTER_CUBIC).clip(0, 255)
+    a = np.dstack([rgb, al * 255]).astype(np.float32) * cv2.dilate((lab == 1 + st[1:, 4].argmax()).astype(np.uint8), np.ones((5, 5)))[..., None]
+    gem = (a[..., 2] > a[..., 1] + 60) & (a[..., 0] > a[..., 1] + 20) & (a[..., 3] > 128) & (np.arange(len(a))[:, None] < len(a) * .37)
+    gy, gx = np.where(gem)
+    x, y = gx.mean() - GEM[0] * UNIT, gy.mean() - GEM[1] * UNIT
+    return cv2.warpAffine(a, np.float32([[1, 0, -x], [0, 1, -y]]), (PW, PH), flags=cv2.INTER_CUBIC).clip(0, 255)
 
 
 def spread(f, w0, radii):
@@ -87,30 +82,16 @@ def enlarge(a):
     return o.clip(0, 255)
 
 
-if __name__ == "__main__":
-    x0, y0, x1, y1 = 14, 32, 290, 524      # 左右は、なびいたすそと宝石のゆれが入る広さ
-    size, flat = ((x1 - x0) * FINE, (y1 - y0) * FINE), [fix(a)[round(y0 * UNIT):round(y1 * UNIT), round(x0 * UNIT):round(x1 * UNIT)] for a in people()]
-    with ProcessPoolExecutor() as pool:      # 1人ずつ別の計算なので、同時に進める
-        big = list(pool.map(enlarge, [f[..., :3] for f in flat]))
-    pics = []
-    for f, b in zip(flat, big):
-        rgb = cv2.resize(b, size, interpolation=cv2.INTER_AREA) * .8 + cv2.resize(f[..., :3], size, interpolation=cv2.INTER_CUBIC) * .2      # もとの絵の塗りを、少し残す
-        al = ((cv2.resize(f[..., 3], size, interpolation=cv2.INTER_CUBIC) - 60) / 140 * 255).clip(0, 255)
-        pics.append(Image.fromarray(np.dstack([rgb, al]).clip(0, 255).round().astype(np.uint8), "RGBA"))
-
-    def url(i, kind, **kw):
-        f = io.BytesIO()
-        i.save(f, kind, **kw)
-        return f"data:image/{kind.lower()};base64," + base64.b64encode(f.getvalue()).decode()
-
-    data = []      # hem＝すその左右の端、flare＝左右の端が、平らな時にどれだけ外へ出ているか（5番は左がもう広がっているので小さく）、staff＝腰より下でのつえの場所
-    for i, (f, im) in enumerate(zip(flat, pics)):
-        low = np.where((f[round((440 - y0) * UNIT):, :, 3] > 128).any(0))[0] / UNIT + x0
-        data.append({"box": [x1 - x0, y1 - y0], "from": [x0, y0], "gem": list(GEM), "hem": [round(float(low[0]), 1), round(float(low[-1]), 1)], "flare": [-3, 10] if i == 4 else [-15, 13], "staff": 200 if i == 4 else 216, "image": url(im, "WEBP", quality=88, method=6)})
-    to = Path(__file__).resolve().parent.parent / "idle-art.js"
-    # 絵を文字にして入れるのは、公開ページでは別ファイルの絵を WebGL に渡せないことがあるため
-    to.write_text("// src/idle-art.py が作る。待機の絵（向きちがいの5人）と、宝石・すその端の場所\nconst IDLE_ART = " + json.dumps(data) + ";\n", encoding="utf-8")
-    print("絵", size, "すその端", [d["hem"] for d in data], "容量", to.stat().st_size)
-    if len(sys.argv) > 3:
-        o = np.hstack([np.asarray(p) for p in pics]).astype(np.float32)
-        Image.fromarray((o[..., :3] * (o[..., 3:] / 255) + np.array([47, 40, 56]) * (1 - o[..., 3:] / 255)).clip(0, 255).astype(np.uint8)).save(sys.argv[3])
+x0, y0, x1, y1 = 14, 32, 290, 524      # 左右は、なびいたすそと宝石のゆれが入る広さ
+size, f = ((x1 - x0) * FINE, (y1 - y0) * FINE), fix(person())[round(y0 * UNIT):round(y1 * UNIT), round(x0 * UNIT):round(x1 * UNIT)]
+rgb = cv2.resize(enlarge(f[..., :3]), size, interpolation=cv2.INTER_AREA) * .8 + cv2.resize(f[..., :3], size, interpolation=cv2.INTER_CUBIC) * .2      # もとの絵の塗りを、少し残す
+al = ((cv2.resize(f[..., 3], size, interpolation=cv2.INTER_CUBIC) - 60) / 140 * 255).clip(0, 255)
+pic = Image.fromarray(np.dstack([rgb, al]).clip(0, 255).round().astype(np.uint8), "RGBA")
+low = np.where((f[round((440 - y0) * UNIT):, :, 3] > 128).any(0))[0] / UNIT + x0
+out, file = Path(__file__).resolve().parent.parent, io.BytesIO()
+pic.save(file, "WEBP", quality=88, method=6)
+# hem＝すその左右の端、flare＝その端が、平らな時にどれだけ外へ出ているか、staff＝腰より下でのつえの場所。絵を文字にして入れるのは、公開ページでは別ファイルの絵を WebGL に渡せないことがあるため
+data = {"box": [x1 - x0, y1 - y0], "from": [x0, y0], "gem": GEM, "hem": [round(float(low[0]), 1), round(float(low[-1]), 1)], "flare": [-15, 13], "staff": 212, "image": "data:image/webp;base64," + base64.b64encode(file.getvalue()).decode()}
+(out / "idle-art.js").write_text("// src/idle-art.py が作る。待機の絵と、宝石・すその端の場所\nconst IDLE_ART = " + json.dumps(data) + ";\n", encoding="utf-8")
+pic.save(out / "0_yuno_side.png", optimize=True)
+print("絵", size, "すその端", data["hem"], "容量", (out / "idle-art.js").stat().st_size, (out / "0_yuno_side.png").stat().st_size)

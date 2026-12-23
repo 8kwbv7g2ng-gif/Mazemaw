@@ -42,28 +42,24 @@ void main(){
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 export class Idle {
-  /** arts＝絵の並び（向きちがい）。paint の n で、どれを描くかを選ぶ */
-  static async make(arts) { return new Idle(arts, await Promise.all(arts.map(a => load(a.image)))); }
-  constructor(arts, images) {
-    this.arts = arts; this.canvas = document.createElement("canvas");
+  static async make(art) { return new Idle(art, await load(art.image)); }
+  constructor(art, image) {
+    this.art = art; this.canvas = document.createElement("canvas");
     const o = { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }, two = this.canvas.getContext("webgl2", o), g = this.gl = two ?? this.canvas.getContext("webgl", o), pr = g.createProgram();
     for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(s)); g.attachShader(pr, s); }
     g.linkProgram(pr); g.useProgram(pr);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(g.getAttribLocation(pr, "p"), 2, g.FLOAT, false, 0, 0);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    this.tex = images.map(im => {
-      const x = g.createTexture(); g.bindTexture(g.TEXTURE_2D, x);
-      for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, two ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); if (two) g.generateMipmap(g.TEXTURE_2D);      // 小さく表示しても、線がちらつかないように
-      return x;
-    });
+    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, two ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image); if (two) g.generateMipmap(g.TEXTURE_2D);      // 小さく表示しても、線がちらつかないように
     this.at = Object.fromEntries(["box", "from", "gem", "hem", "flare", "staff", "t", "big", "swing", "star", "view"].map(n => [n, g.getUniformLocation(pr, n)]));
   }
-  /** n 番目の絵の t 秒の姿を、2D の絵 ctx いっぱいに描く。big は星の大きさ（小さく表示するときは大きめにして、見えるようにする） */
-  paint(ctx, t, big = 1, n = 0) {
-    const { width: w, height: h } = ctx.canvas, g = this.gl, A = this.arts[n], { box: [W, H], from: [X, Y] } = A, wide = Math.max(W, H * w / h), high = wide * h / w, a = t * Math.PI * 2 / LOOP;
-    g.bindTexture(g.TEXTURE_2D, this.tex[n]); for (const k of ["box", "from", "gem", "hem", "flare"]) g.uniform2f(this.at[k], ...A[k]); g.uniform1f(this.at.staff, A.staff);
+  /** t 秒の姿を、2D の絵 ctx いっぱいに描く。big は星の大きさ（小さく表示するときは大きめにして、見えるようにする） */
+  paint(ctx, t, big = 1) {
+    const { width: w, height: h } = ctx.canvas, g = this.gl, A = this.art, { box: [W, H], from: [X, Y] } = A, wide = Math.max(W, H * w / h), high = wide * h / w, a = t * Math.PI * 2 / LOOP;
+    for (const k of ["box", "from", "gem", "hem", "flare"]) g.uniform2f(this.at[k], ...A[k]); g.uniform1f(this.at.staff, A.staff);
     if (this.canvas.width < w || this.canvas.height < h) { this.canvas.width = Math.max(w, this.canvas.width); this.canvas.height = Math.max(h, this.canvas.height); }
     // 星：周期の始めの 0.3 の間だけ、ふわっと光って消える [宝石からの x, y, 大きさ]
     const star = new Float32Array([[-4.5, -7.5, 18, 2.9, 0], [5, 8, 13, 3.7, .53]].flatMap(([x, y, s, sec, lag]) => { const n = (t / sec + lag) % 1, v = n < .3 ? Math.sin(n / .3 * Math.PI) : 0; return [x, y, s * v]; }));

@@ -193,11 +193,8 @@ export const GROUPS = [
 ];
 for (const g of GROUPS) for (const m of g.list) m.keys.push(k(m.len, "", m.end ?? {}, m.back));
 
-// 立ち絵の向きの案（向き：0＝こちら、90＝敵の方＝真横）。もとの立ち絵が正面寄りなので、Muse に5人まとめて描いてもらい、ユーザーが選ぶ
-const stand = (name, body, face, o = {}) => ({ name, len: 1, fx: [], keys: [0, 1].map(at => k(at, at ? "" : name, { yaw: body, cy: body - 2, hd: [face, 1], hip: [.01, .925, 0], lean: 1, RF: [-.05, 0, .08, body - 4], LF: [.04, 0, -.07, body], H: [.315, .97, .16 * Math.cos(body * R) + .06], K: [0, 1, 0], fl: -.12, ...o })) });
-export const SIDE = { id: "side", name: "立ち絵の向き", list: [
-  stand("真横", 90, 90),
-  stand("顔は真横、体は少しだけこちら", 75, 90),
-  stand("体は真横、顔は少しだけこちら", 90, 74),
-  stand("全体に、少しだけこちら", 74, 74),
-  stand("真横で、敵の方へ少し身を乗り出す", 88, 90, { lean: 8, hip: [.02, .915, 0], LF: [.12, 0, -.07, 88], RF: [-.05, 0, .08, 82], H: [.37, .98, .07], K: [.05, 1, 0] }) ] };
+// 決まった動きは、横向きの立ち絵（5案の3番：体は真横、顔は少しだけこちら）に合わせて、体・顔・足を敵の方へ回す。もとの姿勢は斜め（体55度・顔70度）で決めたので、ひねりの差だけを残す
+// 選ばれなかった案は、選んだときの見え方の記録として、斜めのまま残す
+const sideways = p => { const yaw = 90 + (p.yaw - 55) * .2; return { ...p, yaw, cy: yaw - 2 + (p.cy - p.yaw + 5) * .8, hd: [74 + (p.hd[0] - 70) * .6, p.hd[1]],
+  RF: [...p.RF.slice(0, 3), 86 + (p.RF[3] - 40) * .3], LF: [...p.LF.slice(0, 3), 90 + (p.LF[3] - 72) * .3], H: [p.H[0] - .01, p.H[1], p.H[2] + .02], K: [p.K[0], p.K[1], p.K[2] - .10] }; };      // つえの下の先を少し手前へ出し、すそにうもれないようにする（横からは見えない傾き）
+for (const g of GROUPS) for (const n in g.decided) { const m = g.list[n - 1]; m.keys = m.keys.map(sideways); }
