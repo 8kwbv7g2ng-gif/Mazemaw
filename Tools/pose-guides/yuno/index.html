@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ユノの動き 見本</title>
+<meta name="claude:search" content="木のマネキンが動く、ゲームのキャラ「ユノ」の動きの見本。攻撃・待機・被ダメージ・ガード・死亡を5案ずつ見比べ、案を選んで、選んだ番号をコピーできる。暗い紫の背景に、つえを持つ人形と緑の敵が並ぶ。ポーズ見本、アニメの下見、モーションの選択ページ。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--paper:#1e1a24;--panel:#2f2838;--fog:#262030;--ink:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--rule:#4a4056}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:62px}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.65 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3,button,nav a,b{font-family:"Yusei Magic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;font-weight:400}
+header,section,.in{max-width:1180px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:26px 14px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:0 0 8px}
+header p{margin:0;max-width:44em}
+nav{position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1.5px solid var(--rule)}
+nav .in{display:flex;gap:10px;align-items:center;padding-block:6px}
+nav .links{display:flex;flex:1;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 9px;min-height:44px}
+button{font-size:16px;color:var(--ink);background:var(--panel);border:1.5px solid #6d6279;border-radius:8px;min-height:44px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+:is(button,a,textarea):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+section{padding-block:34px 36px;border-bottom:1.5px solid #3a3244}
+h2{font-size:clamp(28px,4.4vw,40px);line-height:1.2;margin:0}
+.lead{margin:2px 0 14px;color:var(--sub);max-width:44em}
+.view{display:grid;gap:12px 32px}
+.stage{position:relative;aspect-ratio:7/5;background:var(--fog);border-radius:8px;overflow:hidden}
+.pic{display:block;background-size:calc(var(--n)*100%) 100%;background-position:calc(var(--i)/max(1,var(--n) - 1)*100%) 0;aspect-ratio:7/5;width:100%}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.stage button{position:absolute;right:10px;top:10px;background:#1e1a24d9}
+h3{font-size:clamp(22px,3vw,30px);line-height:1.25;margin:0 0 6px;text-wrap:balance;word-break:auto-phrase}
+h3 span{color:var(--gold);font-size:1.4em;margin-right:.35em;vertical-align:-.05em}
+.tag{display:inline-block;color:var(--paper);background:var(--gold);border-radius:6px;padding:1px 10px;font-size:14px}
+.text p{margin:6px 0 10px;max-width:34em}
+dl{margin:0 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+dt{color:var(--sub)}dd{margin:0}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;font-size:14px;line-height:1.35}
+.card .box{position:relative;display:block;width:100%;background:var(--fog)}
+.card .name{display:block;padding:6px 8px 8px;overflow-wrap:anywhere}
+.sheet .who{max-width:340px}
+.card .tag{position:absolute;left:5px;top:5px;font-size:13px;padding:0 7px}
+.poses{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pose{padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;font-size:13px;line-height:1.3;border-width:1px}
+.pose span{padding:4px 6px 5px;overflow-wrap:anywhere}
+.pose small{display:block;color:var(--sub);font:500 13px/1.3 "Zen Maru Gothic",sans-serif}
+.sheet{display:grid;gap:12px 28px;margin-top:22px}
+.sheet img{width:100%;height:auto;display:block;border-radius:8px;background:#ececec}
+textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;display:block;margin:0 0 8px}
+.foot{padding-block:18px 24px;color:var(--sub)}
+#bar{position:sticky;bottom:0;z-index:2;background:var(--panel);border-top:1.5px solid var(--gold);padding-bottom:env(safe-area-inset-bottom,0px)}
+#bar .in{display:flex;gap:12px;align-items:center;padding-block:8px}
+#bar p{margin:0;flex:1;line-height:1.4}
+@media(min-width:860px){.view{grid-template:"s t" auto "s p" 1fr "c c"/minmax(0,1.2fr) minmax(0,1fr)}.stage{grid-area:s}.text{grid-area:t}.poses{grid-area:p;align-content:start}.thumbs{grid-area:c;grid-template-columns:repeat(5,minmax(0,1fr))}.sheet{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>ユノの動き 見本</h1>
+<p>マネキンで動きだけを作った見本です。小さい絵を押すと大きく見られます。はじめは、おすすめの案が選んであります。変えたいときは「これにする」を押し、下の帯の「コピー」でチャットに貼ってください。</p>
+</header>
+<nav><div class="in"><div class="links"><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a><a href="#muse">Muse用</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
+<main id="list"></main>
+<section id="muse"><h2>Muse に渡すもの（攻撃）</h2><p class="lead">「ユノの絵」と見本1枚の、2枚を添付して、依頼文を貼ります。見本は3枚あるので、3回に分けます。</p></section>
+<div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
+<div id="bar"><div class="in"><p id="picked"></p><button id="copy">コピー</button></div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script src="strips/shots.js"></script>
+<script src="prompts.js"></script>
+<script>
+// 案の説明 [どんな動きか, 良い所, 注意]。並びは src/poses.js の GROUPS と同じ
+const CATS = [
+ { id: "attack", name: "攻撃", only: [3, 2], tags: { 3: "決定・打撃系", 2: "決定・魔法系" }, lead: "決まった2つです。打撃系のカードは3番、魔法系のカードは2番で動かします。", text: { 
+   3: ["振りかぶって、顔をふせたまま叩く。当てたあと、おそるおそる顔を上げる。", "泣き虫だけど一生懸命、という性格がいちばん出る", "つえが敵にとどくよう、近くまで踏みこませる"],
+   2: ["つえを高く持ち上げ、下の先で床を突く。敵の足もとから光が立ちのぼり、祈るように目をふせる。", "静かで品がある", "敵の足もとに光の柱を出す仕組みを、ゲームに足す"] } },
+ { id: "idle", name: "待機", pick: 1, lead: "戦闘中、何もしていないときにくり返す動きです。いちばん長く目に入ります。", text: {
+   1: ["つえを両手で持ち、ゆっくり息をする。しずくと服のすそが、少しおくれてゆれる。", "ずっと見ていても、じゃまにならない。今の絵のままでも動かせる", "ひかえめなので、性格はあまり出ない"],
+   2: ["息をしたあと、うしろの仲間をふり返ってうなずき、敵に向き直る。", "仲間を気づかう衛生兵らしさが出る", "1人プレイだと、だれを見ているのか分かりにくい。横顔でない絵が要る"],
+   3: ["目をふせて祈ると、しずくがふわっと光る。", "回復役だと、ひと目で分かる", "敵の前で目をふせるので、戦っている感じは弱い"],
+   4: ["片手をつえから離し、そでで目もとをぬぐってから、前を向く。", "泣き虫な性格がいちばん出る", "ずっとくり返すと、しつこい。ときどき出すのに向く"],
+   5: ["つえを敵に向けて少し腰を落とし、体を前後にゆらす。", "戦う気持ちが伝わる", "立ち姿が変わるので、攻撃などの始まりもこの構えに直す"] } },
+ { id: "hurt", name: "被ダメージ", pick: 3, lead: "敵の攻撃を受けたときの動きです。何度も出るので、短くて、痛さが伝わるものが向きます。", text: {
+   1: ["上半身がのけぞり、うしろへ一歩さがって、すぐ立て直す。", "いちばん短く、テンポがよい", "だれにでも合う動きで、ユノらしさは少ない"],
+   2: ["おなかを手でおさえて、体を折る。", "痛さがはっきり伝わる", "少し重たい印象になる"],
+   3: ["よろけて、床についたつえにすがり、なんとか立ち直る。", "体は弱いけれど倒れない、というユノらしさが出る。3番の死亡ともつながる", "少し長めなので、続けて攻撃されたときは途中で切る"],
+   4: ["そでで顔をかばい、体をちぢめる。そのあと、そっと敵を見る。", "こわがりな性格が出る", "ガードの動きと見まちがえやすい"],
+   5: ["片ひざをつき、つえを支えに立ち上がる。", "大きなダメージだと伝わる", "毎回だと長い。大ダメージのときだけに向く"] } },
+ { id: "guard", name: "ガード", pick: 2, lead: "守りのカードを出したとき・守りで攻撃を受けたときの動きです。", text: {
+   1: ["両手を広げてつえを立て、敵の一撃を受け止める。", "光の絵が要らず、いちばん作りやすい", "細いつえで受けるので、少し頼りない"],
+   2: ["つえを前にかざすと、しずくから光の壁が立つ。", "守っていることが、ひと目で分かる。魔法の攻撃ともそろう", "光の壁の絵を、ゲームに足す"],
+   3: ["つえのうしろにしゃがんで、頭をふせる。そっと顔を上げる。", "こわがりな性格が出て、かわいい", "しゃがんだ絵が新しく要る"],
+   4: ["つえをうしろに引き、右手の前に光の丸い盾を出す。", "はでで、かっこいい", "指の絵がくずれやすい。光の盾の絵も要る"],
+   5: ["つえを体の前でくるくる回して、はじく。", "動きが大きく、見ていて楽しい", "おとなしい性格とは合いにくい。回るつえを、別の絵で作る"] } },
+ { id: "down", name: "死亡", pick: 3, lead: "体力が0になったときの動きです。最後の姿勢のまま止まります。蘇生のカードがあるので、起き上がれる姿勢だと、あとが楽です。", text: {
+   1: ["ひざから崩れ、つえを落として、前に倒れる。", "倒れたことが、いちばんはっきり分かる", "寝た姿の絵は、Muse で形がくずれやすい。横に場所をとる"],
+   2: ["はじかれて、あお向けに倒れる。つえも飛ぶ。", "強い攻撃を受けた感じが出る", "寝た姿の絵がむずかしい。少し乱暴に見える"],
+   3: ["つえにすがりながら、ずるずると座りこみ、うなだれる。しずくの光も消える。", "静かで悲しい。場所をとらず、蘇生で立ち上がる動きにもつなげやすい", "生きているようにも見えるので、色を暗くするなどの工夫が要る"],
+   4: ["つえを手放し、両手を組んで祈ったまま、動かなくなる。", "僧らしく、心に残る", "祈る待機や、魔法の攻撃の祈りと似る"],
+   5: ["ひざをついて空を見上げ、光の粒になって消える。つえだけが残る。", "寝た姿の絵が要らず、いちばん印象に残る", "体が消えるので、倒れた仲間がどこにいるか分かりにくい"] } },
+];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, KEY = "yuno-motion-picks", players = [], views = [];
+let chosen = {}, speed = 1;
+try { chosen = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* 覚えられない端末では、おすすめから始める */ }
+for (const c of CATS) if (c.pick && !(chosen[c.id] >= 1 && chosen[c.id] <= 5)) chosen[c.id] = c.pick;
+
+const strip = (id, n, i) => { const e = el("i", "pic"); e.style.cssText = `--n:${SHOTS[id][n - 1].shots.length};--i:${i};background-image:url(strips/${id}-${n}.webp)`; return e; };
+const peak = (id, n) => { const s = SHOTS[id][n - 1], at = s.still ? s.len : s.hit ? s.hit + .06 : s.len * .45; return s.shots.reduce((b, x, i) => Math.abs(x[0] - at) < Math.abs(s.shots[b][0] - at) ? i : b, 0); };
+const nums = c => c.only ?? [1, 2, 3, 4, 5];
+
+for (const c of CATS) {
+  const sec = el("section"), view = el("div", "view"), stage = el("div", "stage"), text = el("div", "text"), poses = el("div", "poses"), thumbs = el("div", "thumbs"), cv = el("canvas"), stop = el("button"), back = el("span");
+  sec.id = c.id; stop.id = "play-" + c.id; cv.setAttribute("role", "img"); stage.append(back, cv, stop); view.append(stage, thumbs, text, poses);
+  sec.append(el("h2", "", c.name), el("p", "lead", c.lead), view); document.getElementById("list").append(sec);
+  const v = { c, cv, stop, text, poses, back, cards: {}, now: chosen[c.id] ?? c.only[0], big: true }; views.push(v);
+  for (const n of nums(c)) {
+    const s = SHOTS[c.id][n - 1], card = el("button", "card"), box = el("span", "box"), small = el("canvas");
+    const p = { id: c.id, n, len: s.len, rest: s.still ? 1.1 : s.hit ? .55 : 0, t: 0, run: !calm, view: v, small }; players.push(p); if (calm) p.t = s.shots[peak(c.id, n)][0];
+    card.id = `${c.id}-${n}`; box.append(strip(c.id, n, peak(c.id, n)), small); if (c.tags || c.pick === n) box.append(el("b", "tag", c.tags?.[n] ?? "おすすめ"));
+    card.append(box, el("span", "name", `${n}　${s.name}`)); card.onclick = () => { v.now = n; p.t = 0; p.run = !calm; show(v); }; v.cards[n] = card; thumbs.append(card);
+  }
+  stop.onclick = () => { const p = player(v); p.run = !p.run; if (p.run && p.t >= p.len) p.t = 0; mark(v, -1); };
+  show(v);
+}
+function player(v) { return players.find(p => p.id === v.c.id && p.n === v.now); }
+function mark(v, on) { const p = player(v); v.stop.textContent = p.run ? "とめる" : "動かす"; v.dirty = true; [...v.poses.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === on))); }
+function show(v) {
+  const { c, now } = v, s = SHOTS[c.id][now - 1], [feel, good, care] = c.text[now], h = el("h3"), dl = el("dl"), p = player(v);
+  for (const n in v.cards) v.cards[n].setAttribute("aria-pressed", String(+n === now));
+  v.cv.setAttribute("aria-label", s.name); v.back.replaceChildren(strip(c.id, now, peak(c.id, now)));
+  h.append(el("span", "", String(now)), s.name);
+  const time = s.still ? `倒れるまで約${s.shots.at(-1)[0].toFixed(1)}秒` : !s.hit ? `1周 ${s.len.toFixed(1)}秒` : c.id === "attack" ? `当たるまで ${s.hit.toFixed(2)}秒、全体 ${s.len.toFixed(2)}秒` : c.id === "hurt" ? `当たってから ${(s.len - s.hit).toFixed(2)}秒` : `構えるまで ${s.shots[1][0].toFixed(2)}秒、全体 ${s.len.toFixed(2)}秒`;
+  for (const [k, x] of [["良い所", good], ["注意", care], ["時間", time]]) dl.append(el("dt", "", k), el("dd", "", x));
+  v.text.replaceChildren(h, el("p", "", feel), dl);
+  if (c.pick) { const b = el("button", "", chosen[c.id] === now ? "選んでいる案です" : "これにする"); b.id = "choose-" + c.id; b.setAttribute("aria-pressed", String(chosen[c.id] === now)); b.onclick = () => { chosen[c.id] = now; try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch { /* 覚えられなくても、選ぶことはできる */ } show(v); }; v.text.append(b); }
+  v.poses.replaceChildren(...s.shots.map(([at, name], i) => { const b = el("button", "pose"), t = el("span", "", name); b.id = `pose-${c.id}-${i + 1}`; t.append(el("small", "", at.toFixed(2) + "秒")); b.append(strip(c.id, now, i), t); b.onclick = () => { p.t = at; p.run = false; mark(v, i); }; return b; }));
+  mark(v, -1); picked();
+}
+function line() { return "ユノの動き：" + CATS.filter(c => c.pick).map(c => c.name + chosen[c.id]).join("、"); }
+function picked() { document.getElementById("picked").textContent = line().replace("ユノの動き：", "選んだ案　"); }
+async function copy(b, text, box) { const old = b.dataset.label ?? (b.dataset.label = b.textContent); try { await navigator.clipboard.writeText(text); b.textContent = "コピーした"; } catch { if (box) { box.focus(); box.select(); } b.textContent = box ? "選択した" : "できない"; } setTimeout(() => b.textContent = old, 1800); }
+document.getElementById("copy").onclick = e => copy(e.currentTarget, line() + " にする");
+document.getElementById("slow").onclick = e => { speed = speed === 1 ? .25 : 1; e.currentTarget.setAttribute("aria-pressed", String(speed !== 1)); };
+
+for (const [id, name] of [["strike_A", "打撃 その1：構え、振りかぶり、振り出し"], ["strike_B", "打撃 その2：叩く、はね返り、そっと見る、引き"], ["magic", "魔法：持ち上げ、振り下ろし、突く、祈る"]]) {
+  const d = el("div", "sheet"), im = el("img"), r = el("div"), t = el("textarea"), b = el("button", "", "依頼文をコピー");
+  im.src = `guide_${id}.png`; im.alt = name; im.width = 2000; im.height = 1120; im.loading = "lazy"; t.readOnly = true; t.value = PROMPT(FIGURES[id]); t.id = "prompt-" + id; t.setAttribute("aria-label", name + "の依頼文"); b.id = "copy-" + id; b.onclick = () => copy(b, t.value, t);
+  r.append(el("h3", "", name), t, b); d.append(im, r); document.getElementById("muse").append(d);
+}
+{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "3回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse .lead").after(d); }
+
+const watch = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; e.target.dirty = true; }), { rootMargin: "60px" });
+for (const v of views) watch.observe(v.cv); for (const p of players) watch.observe(p.small);
+addEventListener("resize", () => { for (const v of views) v.cv.dirty = true; for (const p of players) p.small.dirty = true; });
+</script>
+<script type="module">
+// 立体が使えない端末では、下の import か new Stage が失敗し、姿勢の絵（strips）だけが残る
+import { Stage, GROUPS } from "./src/mannequin.js";
+const stage = new Stage(), motion = p => GROUPS.find(g => g.id === p.id).list[p.n - 1];
+function put(cv, p, max) {
+  const w = Math.round(Math.min(max, cv.clientWidth * Math.min(2, devicePixelRatio))), h = Math.round(w * 5 / 7);
+  if (!w) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  stage.paint(cv.getContext("2d"), motion(p), Math.min(p.len, p.t), w, h);
+}
+let last = performance.now(), turn = 0;
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now; turn++;
+  players.forEach((p, i) => {
+    const v = p.view, main = v.now === p.n, big = main && v.cv.seen;
+    if (!big && !p.small.seen) return;
+    if (p.run) { p.t += dt * speed; if (p.t > p.len + p.rest * speed) p.t = 0; }
+    if (big && (p.run || v.dirty || v.cv.dirty)) { put(v.cv, p, 1100); v.dirty = v.cv.dirty = false; p.small.dirty = true; }
+    if (p.small.seen && (p.run || p.small.dirty) && (turn + i) % 3 === 0) { put(p.small, p, 440); p.small.dirty = false; }      // 小さい絵は、軽くするため3こまに1回
+  });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
