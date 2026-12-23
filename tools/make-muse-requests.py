@@ -1,0 +1,102 @@
+"""Muse（絵を描く AI）への依頼書を作る。docs/muse-inbox.md（入口）と、docs/muse/<名前>.md（1枚につき1つ）を書き出す。
+使い方：python3 tools/make-muse-requests.py [ブランチ名]   （省くと、今のブランチ。既定のブランチに入ったあとは HEAD を渡す）
+できた絵を Tools/character-src/<名前>.webp に置いてもう一度動かすと、「できた」に変わり、次の依頼書が出る
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "8kwbv7g2ng-gif/Mazemaw"
+REF = sys.argv[1] if len(sys.argv) > 1 else subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
+RAW, PAGE = f"https://raw.githubusercontent.com/{REPO}/{REF}/", f"https://github.com/{REPO}/blob/{REF}/"
+
+G = "Tools/pose-guides/"
+CHAR, PROMPT = G + "jack-attack/0_jack.png", G + "jack-attack/muse-prompt.txt"
+MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
+         ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
+FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができるまで、ほかは頼まない
+
+
+def art(name):
+    return f"Tools/character-src/{name}.webp"
+
+
+def message(name, links):
+    return "\n".join([f"Read this request and make the image exactly as written: {RAW}docs/muse/{name}.md",
+                      *[f"Image {i + 1}: {RAW}{p}" for i, (_, p) in enumerate(links)],
+                      "If you cannot open any of these links, do not draw anything. Tell me which link failed."])
+
+
+def request(name, title, guide):
+    links = [("キャラの見本", CHAR), ("姿勢の見本", guide)] + ([("先にできた絵", art(FIRST))] if name != FIRST else [])
+    text = (ROOT / PROMPT).read_text().strip()
+    pics = "\n\n".join(f"**Image {i + 1}**（{t}）\n\n![Image {i + 1}]({RAW}{p})" for i, (t, p) in enumerate(links))
+    (ROOT / f"docs/muse/{name}.md").write_text(f"""# {title}（{name}）
+
+For the image AI: follow only the "Request" section below. The rest is a note for people.
+
+## 1. Museに貼る文
+
+右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
+
+```
+{message(name, links)}
+```
+
+## 2. 「開けない」と言われたら
+
+下の画像を長押しで保存し、**この順番で**Museに付けて、「Request」の文を貼る。
+
+{pics}
+
+## Request
+
+```
+{text}
+```
+""")
+    return message(name, links)
+
+
+rows, now = [], None
+base = (ROOT / art(FIRST)).exists()
+for key, ja, path, count in MOVES:
+    for q in range(count):
+        name, title = f"jack_{key}_{q + 1}", f"ジャック　{ja}　{q + 1}枚目"
+        done, ready = (ROOT / art(name)).exists(), base or f"jack_{key}_{q + 1}" == FIRST
+        if ready:
+            msg = request(name, title, f"{G}{path}{'ABC'[q]}.png")
+        if ready and not done and now is None:
+            now = (name, title, msg)
+        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（待機の1枚目ができてから）"
+        rows.append(f"| {ja} {q + 1}枚目 | {q * 8 + 1}〜{q * 8 + 8} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
+
+head = f"""# Muse への依頼ボックス
+
+絵を描く AI（Muse）への依頼は、ここから出す。このファイルと `docs/muse/` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
+
+"""
+if now:
+    head += f"""## 今頼むもの：{now[1]}
+
+1. 下の文を、右上のコピーの印でコピーする
+2. Museに貼って送る（画像は付けなくてよい）
+3. できた絵を、Claude Code のチャットに送る
+
+```
+{now[2]}
+```
+
+Museに「開けない」と言われたら、[依頼書]({PAGE}docs/muse/{now[0]}.md) の「2.」のとおりに、画像を付けて頼む。
+
+"""
+(ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
+
+## できた絵が届いたら（Claude Code の仕事）
+
+1. 見本と重ねて、姿勢・大きさ・コインの有無・背景を1コマずつ点検する
+2. `Tools/character-src/<依頼書の名前>.webp` に置き、`python3 tools/make-muse-requests.py` で次の依頼書を出す
+3. 動きにして、ユーザーに動画で見せる
+""")
+print("今頼むもの：", now and now[0], "／ 参照：", REF)
