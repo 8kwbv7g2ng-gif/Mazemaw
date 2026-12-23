@@ -40,7 +40,7 @@
   ],
   "attack": [
    "These 8 figures are the 8 key moments of one attack: he flicks a coin at an enemy on the right, touches his hat, and catches the coin when it comes back.\nImage 2 is his FINAL look. His clothes, face, body proportions and drawing style are exactly the same as in image 2: same hat, feather, scarf, belt, brown belt pouch and buttons. The poses come from image 1, not from image 2.\nPROPORTIONS: he is tall and slim, about 7.5 heads tall, with a small head, a long torso and long legs, as in image 2. Never make the head bigger or the legs shorter.\nBODY DIRECTION: the enemy stands on the RIGHT side. The dark red band on each mannequin shows the middle of his chest (his vest and scarf), and the thin brown strip under the belt shows the front of his hips. Turn his chest and hips exactly that far to the right in every figure, never toward the viewer. His face is almost a profile, looking right. Do not draw the band or the strip themselves.\nFoot distance: exactly as wide as the mannequin's feet in image 1, never wider.\nThe coat sways only a little. The hem always hangs down below his knees and never streams out sideways.",
-   null,
+   "These 8 figures are in-between frames of one attack. They fill the gaps between the 8 finished figures in image 3 (count them: 1 2 3 4 in the top row, 5 6 7 8 in the bottom row).\nImage 3 decides his face, clothes, body size, coat shape, feet and drawing style: draw exactly the same man. Image 2 is the same man standing still. The poses come from image 1. Never copy a whole figure from image 3: every pose here is new.\nPROPORTIONS: he is tall and slim, about 7.5 heads tall, with a small head, a long torso and long legs, as in image 2. Never make the head bigger or the legs shorter.\nBODY DIRECTION: the enemy stands on the RIGHT side. The dark red band on each mannequin shows the middle of his chest (his vest and scarf), and the thin brown strip under the belt shows the front of his hips. Turn his chest and hips exactly that far to the right in every figure, never toward the viewer. His face is almost a profile, looking right. Do not draw the band or the strip themselves.\nFEET: the front lower leg (on the right) goes straight down from the knee, as in image 1. The sole is flat and level. Never stretch the front leg out, never lift the toes. The back foot stays in exactly the same place in all 8 figures.\nThe coat sways only a little. The hem always hangs down below his knees and never streams out sideways.",
    null
   ]
  },
@@ -55,7 +55,16 @@
    "stepping back: his front foot (on the right) just lifted off the floor; right hand in front of his ribs; left hand open at chin height, palm up, waiting for the coin, no coin; coat hem hangs almost straight down.",
    "catch: feet closer together, knees bent; left hand at shoulder height, palm up, the coin lying in his palm; right hand back on his hip; a satisfied smile; coat hem hangs almost straight down."
   ],
-  null,
+  [
+   "between the standing man in image 2 and figure 1 of image 3, halfway: knees a little bent, his front foot (on the right) just lifted off the floor, sole level; left hand at chin height, holding the coin upright between thumb and fingertips; right hand on his hip.",
+   "between figure 1 and figure 2 of image 3, halfway: stepping to the right, knees bent, his front foot just above the floor, sole level; left elbow bent and low, left hand in front of his shoulder at chin height, reaching toward the right, holding the coin; right hand on his hip.",
+   "between figure 4 and figure 5 of image 3, closer to figure 4: wide low stance; left arm high, open empty hand above the top of his hat, no coin; right hand has just left his hip, now at his belt, elbow bent.",
+   "between figure 4 and figure 5 of image 3, halfway: wide stance; left arm high, open empty hand at the height of his hat, no coin; right hand on its way up, in front of his chest at shoulder height, right elbow pointing left.",
+   "between figure 4 and figure 5 of image 3, closer to figure 5: standing a little higher; left elbow at shoulder height, forearm up, empty hand beside the hat, no coin; right hand beside his cheek, almost at the hat brim, chin a little down.",
+   "between figure 5 and figure 6 of image 3, closer to figure 6: left hand open at the height of his hat brim, no coin; right hand coming down from the hat, now at his scarf, fingers near his collar; his front foot just above the floor, sole level.",
+   "between figure 7 and figure 8 of image 3, halfway: his front foot just above the floor, sole level, a little closer to the back foot; left hand open at chin height, palm up, waiting for the coin, no coin; right hand coming down to his belt.",
+   "between figure 8 of image 3 and the standing man in image 2, halfway: both feet on the floor, knees a little bent; left hand at chin height, holding the coin upright between thumb and fingertips; right hand on his hip; a satisfied smile."
+  ],
   null
  ]
 }

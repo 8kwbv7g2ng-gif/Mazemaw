@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）、ノアとジャックはコマ送り（frames.ts）で動く（ジャックは、まだ待機だけ。手だけでコインを投げる）。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアとジャックはコマ送り（frames.ts）で動く（ジャックは、待機と攻撃。コインが敵まで飛ぶので、枠が広い）。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -90,7 +90,7 @@ const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Ob
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -580, 745, 600], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
-    jack: { urls: [jackFrames], view: [-110, -500, 320, 520], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FrameHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
+    jack: { urls: [jackFrames], view: [-190, -560, 1480, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FrameHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];

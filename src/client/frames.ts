@@ -14,7 +14,11 @@ export interface Arc { t: number; grow: number; fade: number; c: [number, number
 export interface Toss { t: number[]; a: number[]; b: number[]; up: number; turns: number }
 /** 腕だけが動く待機。shots は [始まる秒, 腕の絵の名前]。腕の絵の最後の2つの数は、構えの絵の中の場所 */
 export interface ArmIdle { len: number; shots: (string | number)[][]; toss: Toss }
-export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[] }
+/** 攻撃で飛ばす物。r＝絵に対する大きさ、tail＝後ろに引く光の長さ（0〜1。飛んだ道のりに対する割合） */
+export interface Fly extends Toss { r: number; tail: number; color: [number, number, number] }
+/** 当たった所の、星形の光。r＝とがった先までの長さ */
+export interface Spark { t: number; fade: number; c: [number, number]; r: number; color: [number, number, number] }
+export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[] }
 export interface FrameSpec
 {
     stance: number;                       // 構えの絵の番号
@@ -116,6 +120,8 @@ export class FrameHero
         this.pose(this.frame, this.k, this.s, 1, false);
         if (!this.motion && this.sheet.idle) this.toss(this.sheet.idle.toss, this.idleAt);
         for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
+        for (const f of this.motion?.flies ?? []) { this.tail(f, this.now); this.toss(f, this.now, f.r); }
+        for (const p of this.motion?.sparks ?? []) this.spark(p, this.now - p.t);
     }
 
     /** 息。0＝吸いきった（絵のまま）、1＝はききった */
@@ -146,7 +152,7 @@ export class FrameHero
         this.strip(v);
     }
 
-    private toss(o: Toss, t: number): void
+    private toss(o: Toss, t: number, size = 1): void
     {
         const box = this.sheet.frames.coin as FrameBox | undefined;
         const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number];
@@ -157,8 +163,33 @@ export class FrameHero
         g.uniform4f(this.at.box ?? null, x, y, w, h);
         g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0); g.uniform4f(this.at.live ?? null, 0, 0, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0); g.uniform1f(this.at.fade ?? null, 1);
         const v: number[] = [];
-        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) v.push(px + (a - 0.5) * w * thin, py + (b - 0.5) * h, a, b, 0, 0, 0, 0);
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) v.push(px + (a - 0.5) * w * thin * size, py + (b - 0.5) * h * size, a, b, 0, 0, 0, 0);
         this.strip(v);
+    }
+
+    /** 飛ぶ物の後ろの光。速い物は1こまで大きく進むので、光が無いと、どこから来たか分からない */
+    private tail(o: Fly, t: number): void
+    {
+        const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number], n = 24, v: number[] = [];
+        if (t < t0 || t > t1 + 0.08) return;                  // 当たったあとも、すぐには消さない
+        const u1 = Math.min(1, (t - t0) / (t1 - t0)), u0 = Math.max(0, u1 - o.tail), power = 1 - Math.max(0, t - t1) / 0.08, at = (u: number): [number, number] => [ax + (bx - ax) * u, ay + (by - ay) * u - 4 * o.up * u * (1 - u)];
+        for (let i = 0; i <= n; i++)
+        {
+            const q = i / n, u = u0 + (u1 - u0) * q, [x, y] = at(u), [x2, y2] = at(u + 0.01), l = Math.hypot(x2 - x, y2 - y) || 1, w = 9 * o.r * q, nx = -(y2 - y) / l * w, ny = (x2 - x) / l * w;
+            v.push(x + nx, y + ny, -1, 0, ...o.color, q * q * power, x - nx, y - ny, -1, 0, ...o.color, q * q * power);
+        }
+        this.strip(v);
+    }
+
+    private spark(p: Spark, t: number): void
+    {
+        if (t < 0 || t > p.fade) return;
+        const u = t / p.fade, power = (1 - u) ** 2, grow = 0.55 + 0.45 * (1 - (1 - u) ** 4);
+        for (let i = 0; i < 8; i++)                          // とがった光を8本。1本おきに短くする
+        {
+            const q = (i * 45 + 12) * Math.PI / 180, r = p.r * grow * (i % 2 ? 0.55 : 1), c = Math.cos(q), s = Math.sin(q), w = p.r * 0.09 * power, [x, y] = p.c;
+            this.strip([x - s * w, y + c * w, -1, 0, ...p.color, power, x + s * w, y - c * w, -1, 0, ...p.color, power, x + c * r, y + s * r, -1, 0, ...p.color, 0]);
+        }
     }
 
     private arc(a: Arc, t: number): void
@@ -205,8 +236,32 @@ export const NOA: FrameSpec = {
     },
 };
 
-/** ジャック：体は息だけ、手はコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。攻撃などの絵は、まだ無い */
+/** ジャック：体は息だけ、手はコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。
+ *  攻撃は、コインを指ではじいて撃ち、帽子に手をやり、戻ってきたコインを受ける（ユーザーが選んだ動き）。今は決めの姿8つで、間のコマが届いたら足す。絵の番号は、100＋時間の順の番号（1〜24）。
+ *  敵の場所は戦闘画面の配置で決まるので、飛ぶ先（1130, -240）と枠の広さ（hero.ts の view・style.css）は、いっしょに直す */
 export const JACK: FrameSpec = {
     stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 110 }, sway: null,     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
-    motions: {},
+    motions: {
+        attack: {
+            len: 1.4, hit: 0.33,
+            shots: [
+                { t: 0, f: 1, k: [0, -0.03], s: [1, 0.985], move: 0.06 },
+                { t: 0.05, f: 102, k: [0.03, -0.03], s: [1.01, 0.985], move: 0.10 },     // 引き：足を上げ、手を引く
+                { t: 0.15, f: 105, k: [-0.06, 0.02], s: [1.02, 0.99], move: 0.11 },      // ねらい：大きく踏み込む
+                { t: 0.27, f: 107, k: [0.03, 0], s: [0.985, 1], move: 0.06 },            // はじいた直後
+                { t: 0.33, f: 108, k: [0.03, -0.02], s: [0.99, 1.005], move: 0.16 },     // 反動。止めて見せる
+                { t: 0.56, f: 114, k: [-0.02, 0], s: [0.985, 1], move: 0.16 },           // 帽子に手
+                { t: 0.76, f: 117, k: [0.01, 0], s: [1, 1], move: 0.08 },                // 手を下ろす
+                { t: 0.85, f: 119, k: [0.01, -0.01], s: [1, 1], move: 0.12 },            // 足を引く
+                { t: 1.0, f: 122, k: [0, 0], s: [1.012, 0.995], move: 0.16 },            // 受け止めて、少し沈む
+                { t: 1.26, f: 1, k: [0, 0], s: [0.985, 1], move: 0.14 },
+            ],
+            arcs: [],
+            flies: [
+                { t: [0.27, 0.33], a: [234.5, -293.6], b: [1130, -240], up: 0, turns: 1, r: 1.5, tail: 0.75, color: [1, 0.82, 0.35] },
+                { t: [0.33, 1.0], a: [1130, -240], b: [161, -279], up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
+            ],
+            sparks: [{ t: 0.33, fade: 0.26, c: [1130, -240], r: 150, color: [1, 0.88, 0.5] }],
+        },
+    },
 };
