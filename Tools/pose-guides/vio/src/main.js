@@ -64,9 +64,13 @@ const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,E={in:
 // 束は前後が同じ形なので、近い方の向きへ回す（BK）
 const at=(m,t)=>{t=Math.min(m.len,Math.max(0,t));const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}
   if(m.breath){const w=t/m.breath*Math.PI*2,y=-.012*(.5-.5*Math.cos(w));for(const n of["hip","LH","RH","BC"])o[n][1]+=y;o.lean+=y*60;o.FE+=9*Math.sin(w-.7);}return o;};
-let props=true;window.plain=()=>{props=false;floor.visible=false;cam.position.set(.46,1.06,8.2);cam.lookAt(.46,.98,0);};
+let props=true;window.plain=(x=.08)=>{props=false;floor.visible=false;cam.position.set(x,1.13,9.6);cam.lookAt(x,1.06,0);};
 const draw=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=new T.Group();g.add(figure(at(m,t)));if(props)g.add(target(m,t));scene.add(g);R.render(scene,cam);scene.remove(g);g.traverse(o=>o.geometry?.dispose());return R.domElement;};
 window.shot=(m,t,w,h)=>draw(MOTIONS[m],t,w,h).toDataURL("image/jpeg",.95);
 // 題と速さを入れた動画の1こま
 const C2=document.createElement("canvas"),X=C2.getContext("2d");window.film=(m,t,w,h,title,note)=>{C2.width=w;C2.height=h;const b=60;X.fillStyle="#2e2838";X.fillRect(0,0,w,b);X.textBaseline="middle";X.font="34px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,b/2+2);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,w-18,b/2+2);X.textAlign="left";X.drawImage(draw(MOTIONS[m],t,w,h-b),0,b);return C2.toDataURL("image/jpeg",.92);};
 window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length)};
+// コマ送りの比べ動画：左右の台本（[始まる秒, 動き, 絵の秒]）を同じ時刻で並べる。同じ絵は一度だけ描く
+const memo=new Map(),still=(m,t)=>{const k=m+"/"+t;if(!memo.has(k)){const c=document.createElement("canvas");c.width=640;c.height=560;c.getContext("2d").drawImage(draw(MOTIONS[m],t,640,560),0,0);memo.set(k,c);}return memo.get(k);};
+window.duo=(A,B,t,title,note,la,lb)=>{props=false;C2.width=1280;C2.height=660;X.fillStyle="#2e2838";X.fillRect(0,0,1280,100);X.textBaseline="middle";X.font="32px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,30);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,1262,30);X.textAlign="center";X.fillText(la,320,78);X.fillText(lb,960,78);X.textAlign="left";
+  [A,B].forEach((L,i)=>{const s=L.reduce((a,b)=>b[0]<=t+1e-6?b:a);X.drawImage(still(s[1],s[2]),i*640,100);});X.fillStyle="#2e2838";X.fillRect(638,100,4,560);return C2.toDataURL("image/jpeg",.92);};

@@ -1,6 +1,6 @@
 // マネキンの一覧・動画・Muse に渡す見本を作る。
-// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions> [sheet] [film] [guide]
-import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { GUIDES } from "./guides.mjs";
+// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions> [sheet] [film] [guide] [duo]
+import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { SHEETS, PLAY, OLD } from "./guides.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), [, , bundle, out, group, ...what] = process.argv, FPS = 30, SLOW = .3, JOBS = 4;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 const open = async () => { const p = await b.newPage(); p.on("pageerror", e => { console.error("エラー:", e.message); process.exitCode = 1; }); await p.setContent("<body></body>"); await p.addScriptTag({ content: readFileSync(bundle, "utf8") }); return p; };
@@ -21,9 +21,18 @@ if (what.includes("film")) {
   await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.film(...a), jobs[q][1])).split(",")[1], "base64")); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
 }
-// Muse に渡す見本：1枚に4つ（左上→右上→左下→右下）。目印と床は消す
+// Muse に渡す見本：1枚に8人（最後だけ6人）。並びは左上から右へ。目印と床は消す。大きさは Muse の絵と同じ 2048×1152
 if (what.includes("guide")) {
-  await g.evaluate(() => window.plain());
-  for (const [name, poses] of Object.entries(GUIDES)) { let h = ""; for (const [m, t] of poses) h += `<img style="float:left" src="${await g.evaluate(a => window.shot(...a), [info[m].i, t, 1000, 560])}">`; await save(`guide_${name}.png`, 2000, h); }
+  for (const [name, { cols, cells, x }] of Object.entries(SHEETS)) { await g.evaluate(v => window.plain(v), x); const w = Math.floor(2048 / cols), h = 576; let body = `<div style="width:2048px;height:1152px;overflow:hidden">`;
+    for (const [m, t] of cells) body += `<img style="float:left${cells.indexOf(cells.find(c => c[0] === m && c[1] === t)) % cols === 0 && 2048 % cols ? ";margin-left:1px" : ""}" src="${await g.evaluate(a => window.shot(...a), [info[m].i, t, w, h])}">`;
+    await save(`${name}.png`, 2048, body + "</div>"); }
+}
+// 比べ動画：前の16コマと、今のコマ数
+if (what.includes("duo")) {
+  const dir = join(out, "_duo"); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); let n = 0; const map = L => L.map(([a, m, t]) => [a, info[m].i, t]), jobs = [];
+  for (const [i, m] of info.entries()) for (const slow of m.loop ? [0, 0] : [0, 0, 1]) { const v = slow ? SLOW : 1, total = Math.round((m.loop ? m.len : (m.len / v + .5)) * FPS), cnt = L => new Set(L.map(x => x[1] + "/" + x[2])).size;
+    for (let f = 0; f < total; f++) jobs.push([n++, [map(OLD[i]), map(PLAY[i]), Math.min(m.len, f / FPS * v), `${i + 1}　${m.name}`, slow ? "ゆっくり" : "ふつうの速さ", `前の案（${cnt(OLD[i])}コマ）`, `今回（${cnt(PLAY[i])}コマ）`]]); }
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.duo(...a), jobs[q][1])).split(",")[1], "base64")); }));
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-movflags", "+faststart", join(out, "frames.mp4")].map(String)); rmSync(dir, { recursive: true });
 }
 await b.close();
