@@ -6,6 +6,7 @@ import {
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
+import { foeHtml, groupLimit, mountFoes, playFoes, preloadFoes } from "./foe";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { Room, createRoom, joinRoom } from "./net";
 
@@ -363,9 +364,10 @@ function handHtml(hand: Card[], ro = false, bo: { a: number; g: number } = { a: 
     }).join("");
 }
 
-function monsterSvg(boss: boolean, left = 530, top = 66, w = 170, h = 150): string
+/** ボスの絵（仮。ふつうの敵は foe.ts） */
+function bossSvg(left = 530, top = 66, w = 170, h = 150): string
 {
-    const f = boss ? SKIN.boss : SKIN.enemy;
+    const f = SKIN.boss;
     return '<svg class="abs" style="left:' + left + 'px;top:' + top + 'px" width="' + w + '" height="' + h + '" viewBox="-4 -8 56 56"><g fill="' + SKIN.dark + '"><ellipse cx="23" cy="42" rx="25" ry="4.6" opacity=".35"/><ellipse cx="23" cy="42" rx="20" ry="3" opacity=".6"/></g><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
 }
 
@@ -376,13 +378,13 @@ const targetFoe = (b: Battle): number => pickFoe(b, app.target);
 function foesHtml(b: Battle): string
 {
     const n = foeCount(b), w = Math.floor(290 / n), tg = targetFoe(b);
+    const limit = groupLimit(Array.from({ length: n }, (_, i) => foeHp(b, i).name), w, 84);
     let h = '<div class="abs foeveil"></div>';
     for (let i = 0; i < n; i++)
     {
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
-        const size = Math.min(w - 8, 120);
         const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)) +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + foeHtml(i, f.name, f.hp, x + w / 2, 170, x, x + w, 84, limit) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
             '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
@@ -437,7 +439,7 @@ function battleHtml(pl: number = ME): string
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
     const fxX = app.fxSide === "enemy" ? 530 : 100;
-    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
+    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : b.kind === "boss" ? bossSvg() : foeHtml(0, b.enemy.name, b.enemy.hp, 615, 211, 508, 792, 150)) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b>" + (b.counter?.[pl] ? '<br><span style="color:' + SKIN.atk + '">反撃 ' + b.counter[pl] + "</span>" : "") + (b.parry?.includes(pl) ? '<br><span style="color:' + SKIN.def + '">受け流し</span>' : "") + (b.taunt === pl ? '<br><span style="color:' + SKIN.def + '">かばい中</span>' : "") + "</div>" +
@@ -665,11 +667,23 @@ function render(): void
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
-    if (app.run) preloadBackdrop(app.run.floorIndex);
+    if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); }
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
-    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack") + "s"; e.classList.add("on"); } app.fx = ""; }
+    let hit = 0;                                          // 攻撃を始めてから、当たるまでの秒数。数字とダメージの動きは、当たる瞬間に出す
+    if (app.fx)
+    {
+        const e = document.getElementById("fx");
+        if (e)
+        {
+            if (app.fxSide === "enemy") hit = playHero("attack");
+            const struck = app.fxSide === "me" && (app.fx.startsWith("－") || app.fx === "防いだ！");      // 敵の攻撃を受けた
+            e.textContent = app.fx; e.style.animationDelay = (struck ? playFoes("attack") : hit) + "s"; e.classList.add("on");
+        }
+        app.fx = "";
+    }
+    mountFoes(hit);
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------

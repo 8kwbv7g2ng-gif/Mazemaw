@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import floors from "../../data/floors.json";
+import type { EnemySpec } from "../../src/core/battle.js";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
 import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
@@ -397,7 +399,7 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
         const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
         const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
         expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
-        expect(lb.enemy.pat[0]![0]).toBeGreaterThan(bb.enemy.pat[0]![0]);
+        expect(lb.enemy.pat.map(x => x[0])).toEqual(bb.enemy.pat.map(x => x[0] * 2));       // 休み（0）は、0 のまま
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
         expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
         expect(pressureNote(1)).toBe(""); expect(pressureNote(12)).not.toBe(""); expect(pressureNote(20)).toContain("ダメージ");
@@ -692,6 +694,7 @@ describe("battle items（戦闘で使うアイテム）", () =>
         act(r, 0, { t: "use", i: 0 });                                                       // 力の薬
         act(r, 0, { t: "use", i: 0 });                                                       // 鉄の薬
         expect(b.bonus![0]).toEqual({ a: 3, g: 3 });
+        b.enemy.hp = b.enemy.max = 100;                                                      // 出る敵の体力によらず、途中で倒れないように
         const e0 = b.enemy.hp; act(r, 0, { t: "use", i: 0 }); expect(b.enemy.hp).toBe(e0 - 12);
         const en = b.st[0]!.energy; act(r, 0, { t: "use", i: 0 }); expect(b.st[0]!.energy).toBe(en + 2);
         expect(r.members[0]!.items).toEqual([]);
@@ -880,7 +883,7 @@ describe("地図のメモ・イベントは全員同じ", () =>
 
 function parseSaveRoundTrip(r: Run): boolean { const b = parseSave(serialize(r)); return b.ok && JSON.stringify(b.run.floor.memos) === JSON.stringify(r.floor.memos); }
 
-describe("効果つきカードと、1階の敵5種（J1）", () =>
+describe("効果つきカードと、階ごとの敵10種", () =>
 {
     function duel(n = 2): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> }
     {
@@ -889,12 +892,19 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは330種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは330種、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
         expect(CARD_DEFS.length).toBe(330); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(330);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
-        expect(enemiesFor(0).length).toBe(5);
-        for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
+        const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
+        expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
+        for (const e of all) { expect(e.max).toBeGreaterThan(0); expect(e.pat.some(x => (x[0] as number) > 0), e.name).toBe(true); expect(e.text.length).toBeGreaterThan(0); expect(e.name).not.toMatch(/[ＡＢＣ]$/); }      // 末尾のＡＢＣは、群れの印に使う
+    });
+    it("2・3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、1階とだいたい同じ", () =>
+    {
+        const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length;
+        const rate = (i: number): number => { const l = enemiesFor(i); return l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo); };
+        for (const i of [1, 2]) expect(Math.abs(rate(i) - rate(0)), i + 1 + "階").toBeLessThan(0.05);
     });
     it("連斬は2回当たる／運まかせは、当たりとはずれがある／捨て身は体力が減る（0にはならない）", () =>
     {
@@ -925,11 +935,14 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         act(r, 0, { t: "merge", a: 0, b: 1 });
         expect(b.st[0]!.hand.at(-1)).toEqual({ a: 10, g: 0, n: 1, id: "k1" });
     });
-    it("敵5種は、1階で出会うたびにランダムに出る。保存して読んでも同じ", () =>
+    it("敵は、その階の10種から、出会うたびにランダムに出る。保存して読んでも同じ", () =>
     {
-        const names = new Set<string>();
-        for (let s = 1; s <= 40; s++) { const r = newRun(s, 1); names.add(startSoloBattle(r, 0).enemy.name); }
-        expect(names.size).toBe(5);
+        for (const i of [0, 1, 2])
+        {
+            const names = new Set<string>();
+            for (let s = 1; s <= 120; s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
+            expect([...names].sort()).toEqual(enemiesFor(i).map(e => e.name).sort());
+        }
         const r = newRun(5, 1); startSoloBattle(r, 0);
         const back = parseSave(serialize(r)); expect(back.ok && back.run.solo[0]!.enemy.name).toBe(r.solo[0]!.enemy.name);
     });

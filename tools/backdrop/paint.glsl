@@ -12,19 +12,7 @@ out vec4 o;
 
 const float EYE = 1.10, FOCAL = 520.0, HORIZON = 118.0;      // shape.glsl と同じにする
 
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + vec2(1,1)), f.x), f.y); }
-float f2(vec2 p) { return n2(p) * 0.55 + n2(p * 2.1 + 5.0) * 0.28 + n2(p * 4.3 + 9.0) * 0.17; }
-float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x)
-{
-    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float f3(vec3 p) { return n3(p) * 0.6 + n3(p * 2.2 + 4.0) * 0.4; }
-/** ひび：もようの境目だけを、細い線にする */
-float crack(vec3 p, float w) { return 1.0 - smoothstep(0.0, w, abs(f3(p) - 0.5)); }
+//#common
 
 vec4 geo(vec2 px) { return texture(uGeo, vec2(px.x / 800.0, 1.0 - px.y / 450.0)); }
 
@@ -57,14 +45,14 @@ void main()
     v = clamp(mix(v, band, 0.40), 0.0, 1.0);
 
     vec3 mid = uMid, light = uLight;
-    float pat = f3(P * 1.5), tone = n3(P * vec3(2.3, 3.1, 2.3) + 8.0);
+    float pat = f3(P * 1.5), tone = noise(P * vec3(2.3, 3.1, 2.3) + 8.0);
     // さび・土の汚れ：キャラの革や真ちゅうに近い茶色を、壁や床にも混ぜる
-    float stain = smoothstep(0.52, 0.74, f3(P * vec3(2.6, 0.9, 2.6) + 3.0)) * (0.55 + 0.45 * n3(P * 9.0));
+    float stain = smoothstep(0.52, 0.74, f3(P * vec3(2.6, 0.9, 2.6) + 3.0)) * (0.55 + 0.45 * noise(P * 9.0));
     if (uFloor == 0)
     {
         mid = mix(mid, uStain, stain * 0.55); light = mix(light, uStain * 2.0, stain * 0.35);
         // こけ：上を向いた所と、下のほうの石に付く
-        float moss = smoothstep(0.50, 0.62, pat + max(n.y, 0.0) * 0.10 - P.y * 0.04) * smoothstep(0.30, 0.55, n3(P * 11.0));
+        float moss = smoothstep(0.50, 0.62, pat + max(n.y, 0.0) * 0.10 - P.y * 0.04) * smoothstep(0.30, 0.55, noise(P * 11.0));
         mid = mix(mid, uAccent, moss * 0.70); light = mix(light, uAccent * 1.9, moss * 0.50);
         mid *= 0.88 + 0.24 * tone; light *= 0.92 + 0.16 * tone;
     }
@@ -95,13 +83,13 @@ void main()
     if (!made && mt != 9.0)
     {
         vec3 t1 = abs(n.y) > 0.6 ? P.xzy : vec3(abs(n.x) > 0.6 ? P.z : P.x, P.y, P.z);
-        float s1 = n3(vec3(t1.x * 9.0 + t1.y * 4.0, t1.y * 46.0 - t1.x * 9.0, 1.0)), s2 = n3(vec3(t1.x * 52.0 + t1.y * 14.0, t1.y * 8.0, 7.0));
+        float s1 = noise(vec3(t1.x * 9.0 + t1.y * 4.0, t1.y * 46.0 - t1.x * 9.0, 1.0)), s2 = noise(vec3(t1.x * 52.0 + t1.y * 14.0, t1.y * 8.0, 7.0));
         float dark = smoothstep(0.70, 0.86, s1) * 0.55 + smoothstep(0.74, 0.90, s2) * 0.40;
-        float pale = smoothstep(0.80, 0.92, n3(vec3(t1.x * 11.0 - t1.y * 5.0, t1.y * 50.0 + t1.x * 12.0, 3.0))) * smoothstep(0.18, 0.55, v);
+        float pale = smoothstep(0.80, 0.92, noise(vec3(t1.x * 11.0 - t1.y * 5.0, t1.y * 50.0 + t1.x * 12.0, 3.0))) * smoothstep(0.18, 0.55, v);
         col *= 1.0 - dark * 0.55 * close;
         col += (light * 0.55 + 0.03) * pale * 0.50 * close;
         // ひび
-        float cr = crack(P * (uFloor == 0 ? 1.7 : 1.3) + 5.0, 0.012 + 0.004 * z * 0.2) * smoothstep(0.42, 0.60, n3(P * 1.1 + 20.0));
+        float cr = crack(P * (uFloor == 0 ? 1.7 : 1.3) + 5.0, 0.012 + 0.004 * z * 0.2) * smoothstep(0.42, 0.60, noise(P * 1.1 + 20.0));
         col = mix(col, uShade * 0.35, cr * 0.80 * close * (uFloor == 2 ? 0.6 : 1.0));
     }
 

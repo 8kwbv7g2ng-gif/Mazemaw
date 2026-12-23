@@ -43,7 +43,7 @@ const RAD = Math.PI / 180;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (v: number): number => { const x = clamp(v, 0, 1); return x * x * (3 - 2 * x); };
 const rot = (x: number, y: number, r: number): V => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
-const EASES: Record<Ease, (x: number) => number> = {
+export const EASES: Record<Ease, (x: number) => number> = {
     in: x => x * x * x, out: x => 1 - (1 - x) ** 3, both: smooth, line: x => x,
     snap: x => 1 - (1 - x) ** 5 * Math.cos(x * 5),     // 一気に出て、少し行きすぎて止まる
 };

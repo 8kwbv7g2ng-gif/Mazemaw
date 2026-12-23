@@ -23,6 +23,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .shade{position:absolute;left:0;top:0;z-index:-1}
 .shade i{position:absolute;left:-21px;top:-5.5px;width:42px;height:11px;background:radial-gradient(closest-side,var(--dark) 25%,transparent)}
 .shade i:first-child{left:-64px;top:-11px;width:128px;height:22px;background:radial-gradient(closest-side,color-mix(in srgb,var(--dark) 94%,transparent),transparent)}
+/* 敵の絵（foe.ts）と、足もとの影 */
+.foe{pointer-events:none}
+.foe>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.foe>i{position:absolute;background:radial-gradient(closest-side,var(--dark) 30%,color-mix(in srgb,var(--dark) 60%,transparent) 65%,transparent)}
 /* 敵が複数のときの名前は、絵の明るい所にかかるので、文字のまわりだけ暗くする */
 #stage[data-backdrop]>.abs,#stage[data-backdrop]>div>.abs{text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .abs{position:absolute}

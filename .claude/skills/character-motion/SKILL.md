@@ -1,6 +1,6 @@
 ---
 name: character-motion
-description: 戦闘のキャラの動き（構え・待機・攻撃・防御・ダメージ・倒れる）を作る・直す・動画やマネキンから写すときの手順と点検。src/client/rig.ts・rigs.ts、tools/make-rig-art.py を触る前に読む
+description: 戦闘のキャラの動き（構え・待機・攻撃・防御・ダメージ・倒れる）を作る・直す・動画やマネキンから写すときの手順と点検。src/client/rig.ts・rigs.ts・foes.ts（敵の動き）、tools/make-rig-art.py を触る前に読む
 ---
 
 骨組みは自前（`src/client/rig.ts`＝仕組み、`rigs.ts`＝キャラごとの姿勢と動き、`tools/make-rig-art.py`＝絵の切り分け）。構えの形と動きの好みを決めるのはユーザー（`docs/shared-decisions.md`）。
@@ -10,6 +10,14 @@ description: 戦闘のキャラの動き（構え・待機・攻撃・防御・�
 - **骨組み**（`src/client/rig.ts`。キリ）：1枚の絵を部品に分けて動かす。待機や小さな動きに向く
 
 確認用に、`?char=noa` を URL に付けると、1人プレイのキャラを変えられる。
+
+## 敵の動き（`src/client/foes.ts` に書き足すだけ）
+ふつうの敵30体は、部品に分けた絵を `src/client/foe.ts` が軸でつないで描く。**動きはまだ1つも無い**（あとから付ける、とユーザーが決めた）。
+1. `node tools/foe-check.mjs s1` で、部品の名前・親・軸の図を見る（id は `data/enemies.json`）。部品の名前は `head`・`torso`・`armL`→`foreL`→`itemL`、`armR`→`foreR`→`itemR`、`thighL`→`shinL`、`thighR`→`shinR`、`back`。獣・翼・尻尾・2つめの頭などは、敵ごとに名前が違う。L が敵の前（画面の左＝プレイヤーの側）
+2. `FOE_MOTIONS` に `敵の id → 動きの名前 → { len, hit, keys }` を書く。id を `all` にすると、自分の動きを持たない敵がみんな使う。名前は `idle`（待機。`loop: true`）・`attack`・`hurt`・`down`（倒れる。`stay: true`）。書いたものだけが、その場面で動く
+3. `r` は度で＋が時計回り、`x`・`y` は舞台の値で右・下が＋、`s` は大きさ。親を動かすと子も付いてくる。書かない部品は立ち姿のまま。`root` は体全体（軸は足もと）。攻撃は左（−）へ踏み込む
+4. 隠れていた所も描いてあるが、大きく回すと継ぎ目が見える。**腕・足は 25〜30度、頭は 10〜15度まで**を目安にし、`node tools/foe-check.mjs s1 attack` の画像を必ず目で見る
+5. 絵を直すときは `tools/enemy/list.mjs`（30体の表）と `tools/enemy/parts.glsl` → `WHO=s1 node tools/make-enemies.mjs`
 
 ## 資料（英語。要るものだけ読む）
 - `references/principles.md`：アニメの12原則のゲーム向け版。コマ数の目安、作風ごとの加減
