@@ -2,9 +2,7 @@
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->
 
-- できた絵の名前と置き場所（save the result as）：`Tools/character-src/yuno/8_down.png`
-- ブランチ（branch）：`claude/sharp-babbage-f0cyud`
-- 人が入れるとき：[ここを開いて、絵を選ぶ](https://github.com/8kwbv7g2ng-gif/mazemaw/upload/claude/sharp-babbage-f0cyud/Tools/character-src/yuno)（名前はそのままでよい）
+- できた絵は、Claude のチャットに送る。Claude が `Tools/character-src/yuno/8_down` として、リポジトリに入れる
 
 ## 添付する絵（images to attach, in this order）
 
@@ -13,13 +11,13 @@
 2. Image 2：姿勢の見本（the pose guide）
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_8_down.png
 3. Image 3：1回目にできた絵（a finished sheet of the same character）
-   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.png
+   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.jpg
 
 ![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png)
 
 ![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_8_down.png)
 
-![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.png)
+![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle.jpg)
 
 ## 依頼文（prompt）
 
@@ -32,7 +30,7 @@ Redraw image 2, replacing each mannequin with the character from image 1. Make O
 ANIMATION: the figures are consecutive frames of one smooth animation, numbered from left to right, top row first. Neighbouring figures differ only a little. Draw every small difference in pose, and keep everything else exactly the same from frame to frame.
 POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow and hand, and the exact angle and height of the staff. Orange arm = the character's right arm (near side). Blue arm = the character's left arm (far side). These colors are only labels: do not copy them. All figures face right.
 FACE AND ACTION: 1 and 2: legs giving way, clinging to the staff, exhausted. 3: both knees on the ground, eyes half closed. 4 to 6: slowly sitting down on the heels, still holding the staff, eyes closing. 7: head hanging down, eyes closed. 8: no strength left, the crystal drop dark and dull. From 3 on, the robe spreads on the ground around the knees.
-STAFF: exactly ONE staff per figure, the same length as in the guide (as tall as the character), the same gnarled wood, the same hook, and one purple crystal drop hanging from the hook. Both hands grip the staff where the mannequin's hands are.
+STAFF: exactly ONE staff per figure, the same length as in the guide (as tall as the character), the same gnarled wood, the same hook, and one purple crystal drop hanging from the hook, at exactly the angle shown in the guide. Both hands grip the staff where the mannequin's hands are.
 ROBE: the long robe reaches the ground and hides the legs, with the same outline as the white skirt in the guide. Only the tips of the shoes may show.
 CHARACTER: identical in all 8 figures and identical to image 1: same face, same head size, hair, scarf, sleeves, vest, bag, same proportions, same colors, same line art and shading. Hair, scarf, sleeves and robe swing only a little from one frame to the next.
 BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow, no light effects, no motion blur.

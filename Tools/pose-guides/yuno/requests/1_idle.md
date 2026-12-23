@@ -2,9 +2,7 @@
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->
 
-- できた絵の名前と置き場所（save the result as）：`Tools/character-src/yuno/1_idle.png`
-- ブランチ（branch）：`claude/sharp-babbage-f0cyud`
-- 人が入れるとき：[ここを開いて、絵を選ぶ](https://github.com/8kwbv7g2ng-gif/mazemaw/upload/claude/sharp-babbage-f0cyud/Tools/character-src/yuno)（名前はそのままでよい）
+- できた絵は、Claude のチャットに送る。Claude が `Tools/character-src/yuno/1_idle` として、リポジトリに入れる
 
 ## 添付する絵（images to attach, in this order）
 
@@ -28,7 +26,7 @@ Redraw image 2, replacing each mannequin with the character from image 1. Make O
 ANIMATION: the figures are consecutive frames of one smooth animation, numbered from left to right, top row first. Neighbouring figures differ only a little. Draw every small difference in pose, and keep everything else exactly the same from frame to frame.
 POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow and hand, and the exact angle and height of the staff. Orange arm = the character's right arm (near side). Blue arm = the character's left arm (far side). These colors are only labels: do not copy them. All figures face right.
 FACE AND ACTION: One slow, quiet breath while standing. In all 8 figures the face is the same: eyes open, calm, a little timid, looking to the right, mouth closed. 1: breathed out, shoulders low, chin slightly down. 4: neutral standing pose. 8: breathed in, chest and shoulders raised, chin slightly up. From 1 to 8 the crystal drop swings gently from left to right, and the robe hem, sleeves, scarf ends and hair tips drift a little from left to right. The feet stay in exactly the same place.
-STAFF: exactly ONE staff per figure, the same length as in the guide (as tall as the character), the same gnarled wood, the same hook, and one purple crystal drop hanging from the hook. Both hands grip the staff where the mannequin's hands are.
+STAFF: exactly ONE staff per figure, the same length as in the guide (as tall as the character), the same gnarled wood, the same hook, and one purple crystal drop hanging from the hook, at exactly the angle shown in the guide. Both hands grip the staff where the mannequin's hands are.
 ROBE: the long robe reaches the ground and hides the legs, with the same outline as the white skirt in the guide. Only the tips of the shoes may show.
 CHARACTER: identical in all 8 figures and identical to image 1: same face, same head size, hair, scarf, sleeves, vest, bag, same proportions, same colors, same line art and shading. Hair, scarf, sleeves and robe swing only a little from one frame to the next.
 BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow, no light effects, no motion blur.

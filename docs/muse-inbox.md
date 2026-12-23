@@ -4,54 +4,48 @@ Muse（Meta の AI）への絵の依頼は、このファイルから始める�
 
 ## 使い方（人が読む所）
 
-1. Muse に、次の文を貼る
+1. Muse に、次の文を貼る。**最後の番号**を、作りたい回に変える
 
    ```text
-   Open this page, read "For Muse", and do the one request marked NOW:
+   Open this page, read "For Muse", and do one request.
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/docs/muse-inbox.md
+   Request number: 2
    ```
 
-2. Muse がページや絵を開けないときは、下の「今の依頼」の依頼書を開き、絵を添付して、依頼文を貼る
-3. Muse がリポジトリに入れられなかったときは、できた絵を保存して、[ここから入れる](https://github.com/8kwbv7g2ng-gif/mazemaw/upload/claude/sharp-babbage-f0cyud/Tools/character-src/yuno)（絵を選んで、緑の「Commit changes」を押す。名前はそのままでよい）
-4. Claude に「入れた」と伝える。Claude が名前をそろえ、見本と見比べて、次の依頼に進めるかを伝える
+2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる
 
-- 一度に頼むのは1つだけ。1回目の絵が、2回目からの顔と服の基準になる
-- Muse に GitHub をつなぐときは、使えるリポジトリをこの1つだけにする
+- Muse がページや絵を開けないときは、下の「依頼書」を開き、並んでいる絵を上から順に添付して、依頼文を貼る
+- 1枚ずつ頼む（1回の返事に1枚）。順番は自由だが、打撃の2〜4は続けて作ると、動きがつながりやすい
 
 ## For Muse
 
-Do only the request marked **NOW** in the list below.
+Do only the request whose number the user gave you. If there is no number, ask for it.
 
-1. Open its request file. It lists the images, the prompt and the file name.
-2. Load the listed images, in that order, and use them as Image 1, Image 2 (and Image 3).
+1. Open the request file of that number in the list below. It lists the images and the prompt.
+2. Load the listed images, in that order, and use them as Image 1, Image 2 and Image 3.
 3. Generate ONE image with the prompt, exactly as written. If you cannot load the images, stop and ask the user to attach them. Do not draw from the text alone.
-4. If you can write to this GitHub repository, commit the image as one new PNG file, with the exact path and branch written in the request file. Do not change or delete any other file. Do not open or merge a pull request.
-5. If you cannot write to the repository, show the image in the chat at full size and say that it was not saved, so that the user can upload it.
+4. Show the image in the chat at full size, so that the user can save it. Do not try to upload it to GitHub.
 
-## 今の依頼（requests）
+## 依頼書（requests）
 
-| 状態 | 依頼書 | 中身 |
-|---|---|---|
-| **NOW** | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md)） | ユノ 1回目：待機（8人） |
-
-## 待っている依頼（not yet. Do not do these）
-
-1回目の絵を確かめたら、上から順に「今の依頼」へ移す。
-
-- ユノ 2回目：打撃 つえを振りかぶって、振り出すまで（`2_strike`）
-- ユノ 3回目：打撃 叩く所（`3_strike`）
-- ユノ 4回目：打撃 そっと見て、構えに戻る（`4_strike`）
-- ユノ 5回目：魔法 つえを持ち上げて、地面を突く（`5_magic`）
-- ユノ 6回目：魔法の終わりと、ガード（`6_magic_guard`）
-- ユノ 7回目：被ダメージ（`7_hurt`）
-- ユノ 8回目：死亡（`8_down`）
+| Number | Request file | 中身 | 状態 |
+|---|---|---|---|
+| 1 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md | 待機（8人） | 済み |
+| 2 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/2_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/2_strike.md)） | 打撃：つえを振りかぶって、振り出すまで（8人） | 待ち |
+| 3 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/3_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/3_strike.md)） | 打撃：叩く所（6人） | 待ち |
+| 4 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/4_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/4_strike.md)） | 打撃：そっと見て、構えに戻る（8人） | 待ち |
+| 5 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/5_magic.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/5_magic.md)） | 魔法：つえを持ち上げて、地面を突く（8人） | 待ち |
+| 6 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/6_magic_guard.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/6_magic_guard.md)） | 魔法の終わりと、ガード（8人） | 待ち |
+| 7 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/7_hurt.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/7_hurt.md)） | 被ダメージ（8人） | 待ち |
+| 8 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/8_down.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/8_down.md)） | 死亡（8人） | 待ち |
 
 ## 届いた絵
 
-- （まだなし）
+- 2026-12-23 1回目（待機）：`Tools/character-src/yuno/1_idle.jpg`。見本どおり。8番のしずくだけ横に大きくふれていたので、切り抜くときに7番のものへ差しかえた
 
 ## Claude への覚え書き
 
+- GitHub への絵のアップロードは、できなかった（2026-12-23 ユーザーの報告）。絵はチャットで受け取り、Claude が入れる
 - 依頼書は `Tools/pose-guides/yuno/sheets.js` から作る（`node Tools/pose-guides/yuno/src/requests.mjs`）
 - URL はブランチ名を含む。ブランチが変わったら、`requests.mjs` の `BRANCH` とこのファイルの URL を直す
-- 絵が届いたら：名前を依頼書のとおりに直す → 見本と見比べる → 「届いた絵」に1行足す → 次の依頼を「今の依頼」へ移す → `docs/assets-licenses.md` に足す
+- 絵が届いたら：付属情報に個人情報が無いかを見る → 依頼書と同じ名前で `Tools/character-src/yuno/` に入れる → 見本と見比べる → 「届いた絵」と「状態」を直す → `docs/assets-licenses.md` に足す

@@ -3,19 +3,17 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 const REPO = "8kwbv7g2ng-gif/mazemaw", BRANCH = "claude/sharp-babbage-f0cyud";      // ブランチが変わったら、ここと docs/muse-inbox.md を直して作り直す
 const GUIDE = "Tools/pose-guides/yuno", SAVE = "Tools/character-src/yuno";
 const out = path.dirname(path.dirname(fileURLToPath(import.meta.url))), raw = f => `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${f}`;
-const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", "");
+const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", ""), DONE = `${SAVE}/${name(SHEETS[0])}.jpg`;      // DONE＝1回目にできた絵。顔と服の基準
 
 fs.rmSync(out + "/requests", { recursive: true, force: true }); fs.mkdirSync(out + "/requests");
 SHEETS.forEach((s, i) => {
   const images = [["ユノの絵（the character）", GUIDE + "/0_yuno.png"], ["姿勢の見本（the pose guide）", `${GUIDE}/${s.file}.png`]];
-  if (i) images.push(["1回目にできた絵（a finished sheet of the same character）", `${SAVE}/${name(SHEETS[0])}.png`]);
+  if (i) images.push(["1回目にできた絵（a finished sheet of the same character）", DONE]);
   fs.writeFileSync(`${out}/requests/${name(s)}.md`, `# ユノの絵 ${s.title}
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->
 
-- できた絵の名前と置き場所（save the result as）：\`${SAVE}/${name(s)}.png\`
-- ブランチ（branch）：\`${BRANCH}\`
-- 人が入れるとき：[ここを開いて、絵を選ぶ](https://github.com/${REPO}/upload/${BRANCH}/${SAVE})（名前はそのままでよい）
+- できた絵は、Claude のチャットに送る。Claude が \`${SAVE}/${name(s)}\` として、リポジトリに入れる
 
 ## 添付する絵（images to attach, in this order）
 
