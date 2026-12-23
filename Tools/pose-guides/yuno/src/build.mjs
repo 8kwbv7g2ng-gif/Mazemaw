@@ -26,20 +26,28 @@ const drawGroup = async i => { const p = await open(), g = await p.evaluate(i =>
   return { hit: m.hit, len: m.len, still: m.still, shots: l.map(k => [k.at, k.name]), name: m.name, img: c.toDataURL("image/webp", .82) };
 }) }))[0], i); await overview(p, g); await p.close(); return g; };
 
-// Muse に渡す見本（1枚に2×2。左上→右上→左下→右下）。[種類, 案の番号, 秒]。待機は構えの絵を使うので、見本は無い
-const SHEETS = {
-  strike_A: [["attack", 3, 0], ["attack", 3, .18], ["attack", 3, .235], ["attack", 3, .285]], strike_B: [["attack", 3, .33], ["attack", 3, .42], ["attack", 3, .84], ["attack", 3, 1.08]],
-  magic: [["attack", 2, .18], ["attack", 2, .245], ["attack", 2, .30], ["attack", 2, .66]],
-  hurt: [["hurt", 3, .25], ["hurt", 3, .42], ["hurt", 3, .68], ["hurt", 3, .94]], guard_down: [["guard", 2, .30], ["down", 3, 1.05], ["down", 3, 1.50], ["down", 3, 1.95]],
+// Muse に渡す見本（sheets.js の SHEETS）。1マスの真ん中に人が来るように、横の位置だけを合わせる。大きさと床の高さは、全部同じ
+const { SHEETS } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS }")(), EDGE = 14;
+const drawSheet = async ({ file, cols, list }) => {
+  const p = await open(), { url, tight } = await p.evaluate(([cols, list]) => {
+    const c = document.createElement("canvas"), x = c.getContext("2d"), w = Math.floor(2000 / cols), h = 560, tight = []; c.width = 2000; c.height = 1120; x.fillStyle = "#ececec"; x.fillRect(0, 0, 2000, 1120);
+    const t = document.createElement("canvas"), y = t.getContext("2d", { willReadFrequently: true }); t.width = 1400; t.height = h;
+    list.forEach(([id, i, at], n) => {
+      const m = M.GROUPS.find(g => g.id === id).list[i - 1]; y.drawImage(G.draw(m, at + 1e-6, 1400, h), 0, 0);
+      const d = y.getImageData(0, 0, 1400, h).data; let a = 1400, b = 0, top = h, low = 0;
+      for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 24) { const q = k / 4, u = q % 1400, v = (q / 1400) | 0; a = Math.min(a, u); b = Math.max(b, u); top = Math.min(top, v); low = Math.max(low, v); }
+      tight.push(Math.round(Math.min((w - (b - a)) / 2, top, h - low)));
+      x.drawImage(t, Math.round((a + b) / 2 - w / 2), 0, w, h, n % cols * w, ((n / cols) | 0) * h, w, h);
+    });
+    return { url: c.toDataURL("image/png"), tight };
+  }, [cols, list]);
+  if (Math.min(...tight) < EDGE) console.log(file, "マスの端に近い", tight.join(" "));
+  save(file + ".png", url); await p.close();
 };
-const drawSheets = async () => { const p = await open(); for (const [name, list] of Object.entries(SHEETS)) save(`guide_${name}.png`, await p.evaluate(list => {
-  const c = document.createElement("canvas"), x = c.getContext("2d"), pose = (id, i) => M.GROUPS.find(g => g.id === id).list[i - 1]; c.width = 2000; c.height = 1120;
-  list.forEach(([id, i, t], n) => x.drawImage(G.draw(pose(id, i), t + 1e-6, 1000, 560), n % 2 * 1000, (n >> 1) * 560));
-  return c.toDataURL("image/png");
-}, list)); };
 
 // 種類ごとに別のページで、同時に作る（1つずつより速い）
-const [, ...groups] = await Promise.all([drawSheets(), ...[0, 1, 2, 3, 4].map(drawGroup)]);
+const groups = await Promise.all([0, 1, 2, 3, 4].map(drawGroup));
+await Promise.all(SHEETS.map(drawSheet));
 fs.mkdirSync(out + "/strips", { recursive: true });
 for (const g of groups) g.list.forEach((d, i) => save(`strips/${g.id}-${i + 1}.webp`, d.img));
 fs.writeFileSync(out + "/strips/shots.js", "// strips/*.webp に並ぶ姿勢の [秒, 名前]。src/poses.js から作る\nconst SHOTS = {\n" + groups.map(g => ` ${g.id}: [\n` + g.list.map(({ name, hit, len, still, shots }) => "  " + JSON.stringify({ name, hit, len, still, shots })).join(",\n") + "\n ]").join(",\n") + "\n};\n");

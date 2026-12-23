@@ -257,18 +257,19 @@ export class Stage {
     return this.gl.domElement;
   }
   /** 2D の絵（ctx）へ w×h で写す。大きさを変えるたびに作り直すと重いので、画面は大きい方に合わせたまま、左下だけを使う */
-  paint(ctx, m, t, w, h) {
+  paint(ctx, m, t, w, h, pose) {
     if (w > (this.W ?? 0) || h > (this.H ?? 0)) { this.W = Math.max(w, this.W ?? 0); this.H = Math.max(h, this.H ?? 0); this.gl.setSize(this.W, this.H, false); }
     this.gl.setViewport(0, 0, w, h);
-    this.render(m, t, w, h);
+    this.render(m, t, w, h, pose);
     ctx.drawImage(this.gl.domElement, 0, this.H - h, w, h, 0, 0, w, h);
   }
-  render(m, t, w, h) {
-    const P = at(m, t), J = solve(P), c = this.cam, high = this.high ?? VIEW_H, midY = this.midY ?? 1.27, wide = high * w / h;
+  /** pose＝[案, 秒] を渡すと、敵と光は m の t 秒のまま、体だけをその姿勢にする（コマ送りの見え方を確かめる用） */
+  render(m, t, w, h, [pm, pt] = [m, t]) {
+    const P = at(pm, pt), J = solve(P), c = this.cam, high = this.high ?? VIEW_H, midY = this.midY ?? 1.27, wide = high * w / h;
     c.aspect = w / h; c.position.set(this.midX ?? LEFT + wide / 2, midY + .2, high / 2 / Math.tan(8 * D)); c.lookAt(this.midX ?? LEFT + wide / 2, midY, 0); c.updateProjectionMatrix();
     for (const o of [M.body, M.R, M.L, M.joint, this.skirt.material]) { o.opacity = 1 - P.gone; o.visible = P.gone < .98; if (o !== this.skirt.material && o.transparent !== P.gone > 0) { o.transparent = P.gone > 0; o.needsUpdate = true; } }
     this.used = 0;
-    const gem = this.figure(m, t, P, J); this.hem(m, t, P, J); this.target(m, t); this.effects(m, t, P, J, gem);
+    const gem = this.figure(pm, pt, P, J); this.hem(pm, pt, P, J); this.target(m, t); this.effects(m, t, P, J, gem);
     for (let n = this.used; n < this.pool.length; n++) this.pool[n].visible = false;
     this.gl.render(this.scene, c);
   }

@@ -38,6 +38,8 @@ h3 span{color:var(--gold);font-size:1.4em;margin-right:.35em;vertical-align:-.05
 .text p{margin:6px 0 10px;max-width:34em}
 dl{margin:0 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 dt{color:var(--sub)}dd{margin:0}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.text .see{margin:0 0 4px;color:var(--sub)}
 .thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .card{padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;font-size:14px;line-height:1.35}
 .card .box{position:relative;display:block;width:100%;background:var(--fog)}
@@ -58,17 +60,17 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <body>
 <header>
 <h1>ユノの動き 見本</h1>
-<p>ユノの動きが全部決まりました。次は、Muse でユノの絵にします。下の5回分の依頼文を、順番に使ってください。決まった動きと、ほかの案は、その下で見られます。</p>
+<p>なめらかに動くように、コマ数を増やしました。攻撃（打撃）は、8枚から22枚になります。「見え方」のボタンで、前のコマ数と見比べられます。</p>
 </header>
 <nav><div class="in"><div class="links"><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li>「ユノの絵」と、見本1枚の、2枚を添付する</li><li>その見本の「依頼文をコピー」を押して、貼る</li><li>できた絵を保存して、チャットに送る（1枚ずつでも大丈夫）</li></ol></section>
+<ol class="lead"><li>まず1回目だけを作って、チャットに送る（顔や服がそろうかを、先に確かめます）</li><li>添付するのは「ユノの絵」と、その回の見本</li><li>2回目からは、1回目にできた絵も、3枚目として添付する（顔や服がそろいやすくなります）</li><li>「依頼文をコピー」を押して、貼る</li></ol></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script src="strips/shots.js"></script>
-<script src="prompts.js"></script>
+<script src="sheets.js"></script>
 <script>
 // 案の説明 [どんな動きか, 良い所, 注意]。並びは src/poses.js の GROUPS と同じ
 const CATS = [
@@ -115,7 +117,7 @@ for (const c of CATS) {
   const v = { c, cv, stop, text, poses, back, cards: {}, now: c.only?.[0] ?? +Object.keys(c.tags)[0], big: true }; views.push(v);
   for (const n of nums(c)) {
     const s = SHOTS[c.id][n - 1], card = el("button", "card"), box = el("span", "box"), small = el("canvas");
-    const p = { id: c.id, n, len: s.len, rest: s.still ? 1.1 : s.hit ? .55 : 0, t: 0, run: !calm, view: v, small }; players.push(p); if (calm) p.t = s.shots[peak(c.id, n)][0];
+    const p = { id: c.id, n, key: `${c.id}-${n}`, mode: "now", len: s.len, rest: s.still ? 1.1 : s.hit ? .55 : 0, t: 0, run: !calm, view: v, small }; players.push(p); if (calm) p.t = s.shots[peak(c.id, n)][0];
     card.id = `${c.id}-${n}`; box.append(strip(c.id, n, peak(c.id, n)), small); if (c.tags[n]) box.append(el("b", "tag", c.tags[n]));
     card.append(box, el("span", "name", `${n}　${s.name}`)); card.onclick = () => { v.now = n; p.t = 0; p.run = !calm; show(v); }; v.cards[n] = card; thumbs.append(card);
   }
@@ -132,18 +134,25 @@ function show(v) {
   const time = s.still ? `倒れるまで約${s.shots.at(-1)[0].toFixed(1)}秒` : !s.hit ? `1周 ${s.len.toFixed(1)}秒` : c.id === "attack" ? `当たるまで ${s.hit.toFixed(2)}秒、全体 ${s.len.toFixed(2)}秒` : c.id === "hurt" ? `当たってから ${(s.len - s.hit).toFixed(2)}秒` : `構えるまで ${s.shots[1][0].toFixed(2)}秒、全体 ${s.len.toFixed(2)}秒`;
   for (const [k, x] of [["良い所", good], ["注意", care], ["時間", time]]) dl.append(el("dt", "", k), el("dd", "", x));
   v.text.replaceChildren(h, el("p", "", feel), dl);
+  if (PLAY[p.key]) {      // 決まった動きだけ、できた絵のコマ数で動かして見比べられる
+    const row = el("div", "modes"), count = list => new Set(list.map(f => f.slice(1).join())).size; row.setAttribute("role", "group"); row.setAttribute("aria-label", "見え方");
+    for (const [mode, name] of [["now", `今回 ${count(PLAY[p.key])}枚`], ["before", `前 ${count(BEFORE[p.key])}枚`], ["full", "見本のまま"]]) {
+      const b = el("button", "", name); b.id = `mode-${c.id}-${mode}`; b.setAttribute("aria-pressed", String(p.mode === mode)); b.onclick = () => { p.mode = mode; p.t = 0; p.run = true; show(v); }; row.append(b);
+    }
+    v.text.append(el("p", "see", "見え方"), row);
+  }
   v.poses.replaceChildren(...s.shots.map(([at, name], i) => { const b = el("button", "pose"), t = el("span", "", name); b.id = `pose-${c.id}-${i + 1}`; t.append(el("small", "", at.toFixed(2) + "秒")); b.append(strip(c.id, now, i), t); b.onclick = () => { p.t = at; p.run = false; mark(v, i); }; return b; }));
   mark(v, -1);
 }
 async function copy(b, text, box) { const old = b.dataset.label ?? (b.dataset.label = b.textContent); try { await navigator.clipboard.writeText(text); b.textContent = "コピーした"; } catch { if (box) { box.focus(); box.select(); } b.textContent = box ? "選択した" : "できない"; } setTimeout(() => b.textContent = old, 1800); }
 document.getElementById("slow").onclick = e => { speed = speed === 1 ? .25 : 1; e.currentTarget.setAttribute("aria-pressed", String(speed !== 1)); };
 
-for (const [id, name] of [["strike_A", "1回目　打撃の前半：構え、振りかぶり、振り出し、振り下ろし"], ["strike_B", "2回目　打撃の後半：叩く、はね返り、そっと見る、引き"], ["magic", "3回目　魔法：持ち上げ、振り下ろし、突く、祈る"], ["hurt", "4回目　被ダメージ：よろける、つえをつく、すがる、立ち直る"], ["guard_down", "5回目　ガードと死亡：つえをかざす、ひざをつく、座りこむ、うなだれる"]]) {
-  const d = el("div", "sheet"), im = el("img"), r = el("div"), t = el("textarea"), b = el("button", "", "依頼文をコピー");
-  im.src = `guide_${id}.png`; im.alt = name; im.width = 2000; im.height = 1120; im.loading = "lazy"; t.readOnly = true; t.value = PROMPT(FIGURES[id]); t.id = "prompt-" + id; t.setAttribute("aria-label", name + "の依頼文"); b.id = "copy-" + id; b.onclick = () => copy(b, t.value, t);
-  r.append(el("h3", "", name), t, b); d.append(im, r); document.getElementById("muse").append(d);
+for (const sheet of SHEETS) {
+  const { file, title } = sheet, d = el("div", "sheet"), im = el("img"), r = el("div"), t = el("textarea"), b = el("button", "", "依頼文をコピー");
+  im.src = file + ".png"; im.alt = title; im.width = 2000; im.height = 1120; im.loading = "lazy"; t.readOnly = true; t.value = PROMPT(sheet); t.id = "prompt-" + file; t.setAttribute("aria-label", title + "の依頼文"); b.id = "copy-" + file; b.onclick = () => copy(b, t.value, t);
+  r.append(el("h3", "", title), t, b); d.append(im, r); document.getElementById("muse").append(d);
 }
-{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "5回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。待機は、1回目の左上の「構え」の絵をゆらして作るので、頼まなくて大丈夫です。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
+{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "7回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
 
 const watch = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; e.target.dirty = true; }), { rootMargin: "60px" });
 for (const v of views) watch.observe(v.cv); for (const p of players) watch.observe(p.small);
@@ -157,7 +166,8 @@ function put(cv, p, max) {
   const w = Math.round(Math.min(max, cv.clientWidth * Math.min(2, devicePixelRatio))), h = Math.round(w * 5 / 7);
   if (!w) return;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  stage.paint(cv.getContext("2d"), motion(p), Math.min(p.len, p.t), w, h);
+  const t = Math.min(p.len, p.t), list = { now: PLAY, before: BEFORE }[p.mode]?.[p.key], f = list?.findLast(f => f[0] <= t + 1e-6);
+  stage.paint(cv.getContext("2d"), motion(p), t, w, h, f && [motion({ id: f[1], n: f[2] }), f[3] + 1e-6]);
 }
 let last = performance.now(), turn = 0;
 function loop(now) {
