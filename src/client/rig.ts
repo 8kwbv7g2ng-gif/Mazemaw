@@ -17,8 +17,9 @@ export interface Pose
     kf: number; kb: number;                            // 左・右に見える手の小刀の向き（腕の向きから測る。0＝腕の先へまっすぐ）
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
+    held: number;                                      // 0.5 より大きい間は、武器を抜いて手に持っている（show で絵を選ぶのに使う）
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0, held: 0 };
 
 export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
@@ -34,6 +35,8 @@ export interface RigSpec
     // 服：fabric は、体の速さに遅れてふくらむ大きさ。ここに書いた部品には、曲げた所のシワと、動きで流れるシワも出る
     fabric: Record<string, number>;
     same: Record<string, string>;                      // 別の部品とまったく同じに動く部品（まぶた＝頭）
+    grips?: Record<string, "hand-front" | "hand-back">;   // 手の代わりに出す絵（武器を握った手）。chains の a＝手首、b＝ひじから先の向き
+    show?: Record<string, (p: Pose) => boolean>;       // いつ見せるか。書かなかった部品は、いつも見せる
     base: Pose;                                        // 構えの姿勢。どの動きも、ここから始まりここへ戻る
     motions: Record<string, Motion>;
 }
@@ -194,6 +197,7 @@ export class Rig
     private grid: { x: number; y: number }[][] = [];
     private curves: Record<string, Curve> = {};
     private slack: Record<string, Slack> = {};
+    private hidden = new Set<string>();
     private mat: Float32Array;                       // 頂点ごとの、シワを描くための4つの数値（FRAG の k）
     private verts: Float32Array;
     private index: number;
@@ -372,6 +376,12 @@ export class Rig
             const a = curves[arm] as Curve, at = warp(a, ch(hand).a[0], ch(hand).a[1]);
             curves[hand] = bend(ch(hand), at, (a.ang[SAMPLES] as number) + w * RAD, []);
         }
+        for (const [n, hand] of Object.entries(sp.grips ?? {}))
+        {
+            const h = curves[hand] as Curve, c = ch(n), arm = ch(hand === "hand-front" ? "arm-front" : "arm-back");     // 絵ごとに手の向きが違うので、ひじから先の向きに合わせて回す
+            curves[n] = bend(c, h.pos[0] as V, (h.ang[0] as number) + Math.atan2(arm.b[1] - arm.a[1], arm.b[0] - arm.a[0]) - Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), []);
+        }
+        this.hidden = new Set(Object.entries(sp.show ?? {}).filter(([, on]) => !on(p)).map(([n]) => n));
         for (const [n, arm, k] of [["knife-front", "arm-front", p.kf], ["knife-back", "arm-back", p.kb]] as const)
         {
             const a = curves[arm] as Curve, c = ch(arm), dir = (a.ang[SAMPLES] as number) + Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), end = warp(a, c.b[0], c.b[1]);
@@ -404,10 +414,10 @@ export class Rig
         this.parts.forEach((part, k) =>
         {
             const cv = this.curves[part.n] as Curve, cloth = sp.cloths.find(c => c.n === part.n), flutter = cloth?.flutter ?? 0, slack = this.slack[part.n], wrinkle = slack !== undefined || flutter > 0;
-            const half = Math.max(8, Math.min(part.w, part.h) * 0.28), step = cv.len / SAMPLES;
+            const half = Math.max(8, Math.min(part.w, part.h) * 0.28), step = cv.len / SAMPLES, hide = this.hidden.has(part.n) || (part.n === "lids" && !shut);
             for (const q of this.grid[k] as { x: number; y: number }[])
             {
-                const r: V = part.n === "lids" && !shut ? [-999, -999] : warp(cv, q.x, q.y);
+                const r: V = hide ? [-999, -999] : warp(cv, q.x, q.y);
                 const rx = q.x - cv.c.a[0], ry = q.y - cv.c.a[1], s = rx * cv.u[0] + ry * cv.u[1], n = -rx * cv.u[1] + ry * cv.u[0], far = clamp(s / cv.len, 0, 1.1);
                 let squeeze = 0, push = 0;
                 if (flutter)
