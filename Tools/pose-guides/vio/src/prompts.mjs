@@ -8,23 +8,39 @@ const branch = process.argv[2] ?? "claude/bold-heisenberg-zl0dn8", repo = "8kwbv
 const raw = `https://raw.githubusercontent.com/${repo}/${branch}/Tools/pose-guides/vio`;
 const root = new URL("../../../../docs/muse-prompts/vio/", import.meta.url);
 // その見本だけの注意。手と足は、見本より元の絵の形に引っぱられやすいので、言葉でも書く
-const STAND = "Legs: standing relaxed, legs close together and almost straight, both feet pointing right. Not bow-legged, no wide stance.";
+const STAND = "Legs close together and almost straight, both feet pointing right.";
 const NOTE = {
     sheet1a_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.`,
     sheet1b_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 touching the map rolls, 2 at the top of the hanging map, 3 index finger pointing at the hanging map, 4 back at the glasses.\nSame drawing of the character as the last picture you made.`,
 };
 
+const OPEN = "Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.";
+const LOOK = "Background: flat green #00FF00. No shadows, no text, nothing cropped.";
+const put = name => `Save it to GitHub ${repo}, branch ${branch}, as Tools/character-src/vio/${name}.png. If you can't, show it here.\n`;
+
 mkdirSync(root, { recursive: true });
-for (const [name, { cells }] of Object.entries(SHEETS))
-    writeFileSync(new URL(`${name}.txt`, root), `Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
-1. Character: ${raw}/0_vio.png
+// 1枚目：敵の方を向いた立ち絵。元の絵は正面向きで、そのまま渡すと、体と足が正面向きのまま写されるため（2026-12-23）
+writeFileSync(new URL("key.txt", root), `${OPEN}
+1. Character design: ${raw}/0_vio.png
+2. Body angle and pose: ${raw}/key.png
+
+Make a NEW full-body drawing of this character, one person, portrait 9:16, highest resolution you can (4K if possible). Do not trace image 1: there the character faces the camera. Here the enemy stands to the right, outside the picture, and the character faces the enemy.
+Turn the whole body to the right as in image 2 (three-quarter side view): face, chest, hips, knees and both feet point right. The coat buttons are near the right edge of the body, like the gold buttons on the mannequin. Neither foot points left or at the camera.
+Legs close together and almost straight. Right arm (orange, near side) holds the map rolls, left hand (blue, far side) touches the glasses.
+From image 1 take only the design: face, long dark hair, round glasses, hat with red feather, navy coat with gold stars, boots, maps, ink-and-color style. Clean sharp lines, fine detail, no roughness.
+${LOOK}
+
+${put("key")}`);
+// 2枚目から：できた立ち絵を、キャラの元の絵として使う
+for (const [name, { cells }] of Object.entries(SHEETS).filter(([n]) => n !== "key"))
+    writeFileSync(new URL(`${name}.txt`, root), `${OPEN}
+1. Character: ${raw.replace("pose-guides", "character-src")}/key.png
 2. Pose guide: ${raw}/${name}.png
 
-Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all ${cells.length} mannequins with the character from image 1. Copy the pose, position and size from image 2, not from image 1 (orange = right arm and leg, blue = left).
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all ${cells.length} mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
 ${NOTE[name] ?? "Both hands must be visible and in the same place as the mannequin's hands."}
-Quality: clean sharp ink lines, smooth edges, fine detail. Image 1 is small and rough: copy its design, not its roughness.
-They are frames of one animation, so face, clothes and size must be identical in all ${cells.length}.
-Background: flat green #00FF00. No shadows, no text, nothing cropped.
+They are frames of one animation, so face, clothes and size must be identical in all ${cells.length}. Clean sharp ink lines, smooth edges.
+${LOOK}
 
-Save it to GitHub ${repo}, branch ${branch}, as Tools/character-src/vio/${name}.png. If you can't, show it here.
-`);
+${put(name)}`);

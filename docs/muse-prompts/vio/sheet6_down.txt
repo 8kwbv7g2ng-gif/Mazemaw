@@ -1,11 +1,11 @@
 Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
-1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio/key.png
 2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet6_down.png
 
-Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all 8 mannequins with the character from image 1. Copy the pose, position and size from image 2, not from image 1 (orange = right arm and leg, blue = left).
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all 8 mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
 Both hands must be visible and in the same place as the mannequin's hands.
-Quality: clean sharp ink lines, smooth edges, fine detail. Image 1 is small and rough: copy its design, not its roughness.
-They are frames of one animation, so face, clothes and size must be identical in all 8.
+They are frames of one animation, so face, clothes and size must be identical in all 8. Clean sharp ink lines, smooth edges.
 Background: flat green #00FF00. No shadows, no text, nothing cropped.
 
 Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet6_down.png. If you can't, show it here.

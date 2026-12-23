@@ -21,11 +21,11 @@ if (what.includes("film")) {
   await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.film(...a), jobs[q][1])).split(",")[1], "base64")); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
 }
-// Muse に渡す見本：人数と大きさは guides.mjs の SHEETS。並びは左上から右へ。目印と床は消す。大きさは Muse の絵と同じ 2048×1152
+// Muse に渡す見本：人数と大きさは guides.mjs の SHEETS。並びは左上から右へ。目印と床は消す。大きさは Muse の絵と同じ 2048×1152（key だけ縦長）
 if (what.includes("guide")) {
-  for (const [name, { cols, rows, cells, x, y, m: metre }] of Object.entries(SHEETS)) { const w = Math.floor(2048 / cols), h = 1152 / rows; await g.evaluate(a => window.plain(...a), [x, y, h / (2 * Math.tan(8 * Math.PI / 180) * metre)]); let body = `<div style="width:2048px;height:1152px;overflow:hidden">`;
-    for (const [m, t] of cells) body += `<img style="float:left${cells.indexOf(cells.find(c => c[0] === m && c[1] === t)) % cols === 0 && 2048 % cols ? ";margin-left:1px" : ""}" src="${await g.evaluate(a => window.shot(...a), [info[m].i, t, w, h])}">`;
-    await save(`${name}.png`, 2048, body + "</div>"); }
+  for (const [name, { cols, rows, cells, x, y, m: metre, w: W = 2048, h: H = 1152 }] of Object.entries(SHEETS)) { const w = Math.floor(W / cols), h = H / rows; await g.evaluate(a => window.plain(...a), [x, y, h / (2 * Math.tan(8 * Math.PI / 180) * metre)]); let body = `<div style="width:${W}px;height:${H}px;overflow:hidden">`;
+    for (const [m, t] of cells) body += `<img style="float:left${cells.indexOf(cells.find(c => c[0] === m && c[1] === t)) % cols === 0 && W % cols ? ";margin-left:1px" : ""}" src="${await g.evaluate(a => window.shot(...a), [info[m].i, t, w, h])}">`;
+    await save(`${name}.png`, W, body + "</div>"); }
 }
 // 比べ動画：前の16コマと、今のコマ数
 if (what.includes("duo")) {

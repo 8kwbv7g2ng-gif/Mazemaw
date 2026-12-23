@@ -13,6 +13,8 @@ const cells = (m, from = 0, to = 99) => FRAMES[m].slice(from, to).map(t => [m, t
 // 1枚に8人だと1人の背が約400画素で粗いので、待機は4人ずつの2枚にして、約2倍に大きくした（ほかの動きは、待機が決まってから同じように直す）
 const SMALL = { rows: 2, y: 1.06, m: 213.46 }, BIG = { cols: 4, rows: 1, x: -.03, y: .99, m: 440 };
 export const SHEETS = {
+ // 全コマの元にする、敵の方を向いた立ち絵。1人だけを縦長に大きく描く
+ key: { cols: 1, rows: 1, x: -.08, y: .99, m: 860, w: 1152, h: 2048, cells: cells(0, 0, 1) },
  sheet1a_idle: { ...BIG, cells: cells(0, 0, 4) }, sheet1b_idle: { ...BIG, cells: cells(0, 4) }, sheet2_attack: { ...SMALL, cols: 4, x: .14, cells: cells(1, 0, 8) }, sheet3_attack: { ...SMALL, cols: 4, x: .14, cells: cells(1, 8) },
  sheet4_guard: { ...SMALL, cols: 4, x: .08, cells: cells(2) }, sheet5_damage: { ...SMALL, cols: 4, x: .08, cells: cells(3) }, sheet6_down: { ...SMALL, cols: 4, x: .14, cells: cells(4, 0, 8) }, sheet7_down: { ...SMALL, cols: 3, x: .56, cells: cells(4, 8) },
 };

@@ -22,6 +22,10 @@ function figure(P){
   const chest=hip.clone().addScaledVector(up,.36),neck=hip.clone().addScaledVector(up,.54);
   const egg=(c,u,ri,s,m)=>{const o=new T.Mesh(new T.SphereGeometry(1,26,18),m);o.position.copy(c);o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(ri,u,ri.clone().cross(u).normalize()));o.scale.set(...s);g.add(o);};
   egg(hip.clone().addScaledVector(up,.02),V(0,1,0),pr,[.145,.12,.115],M.body);ball(g,hip.clone().addScaledVector(up,.15),.098,M.joint);egg(chest,up,cr,[.18,.21,.125],M.body);limb(g,neck.clone().addScaledVector(up,-.03),neck.clone().addScaledVector(up,.07),.045,.042,M.joint);
+  // コートの前の合わせ目・ボタン・えり・ベルトの金具。卵の形だけでは胸の向きが読めず、Muse が正面向きに描いたので足した
+  const cf=up.clone().cross(cr).normalize(),skin=(v,h)=>chest.clone().addScaledVector(up,.212*Math.sin(v*D)).addScaledVector(cr,.182*Math.cos(v*D)*Math.sin(h*D)).addScaledVector(cf,.127*Math.cos(v*D)*Math.cos(h*D));
+  for(let v=-50;v<20;v+=10)limb(g,skin(v,0),skin(v+10,0),.007,.007,M.hat);for(const v of[-40,-22,-4,14])ball(g,skin(v,0),.016,M.band);for(const s of[-1,1])for(let q=0;q<4;q++)limb(g,skin(20+q*11,s*q*11),skin(31+q*11,s*(q+1)*11),.011,.011,M.hat);
+  ball(g,hip.clone().addScaledVector(pf,.118).add(V(0,.05,0)),.024,M.band);
   // 頭・眼鏡・帽子
   const hf=V(Math.sin(P.head[0]*D)*Math.cos(P.head[1]*D),-Math.sin(P.head[1]*D),Math.cos(P.head[0]*D)*Math.cos(P.head[1]*D)),ax=V(0,1,0).lerp(up,P.HT).normalize(),hu=ax.clone().addScaledVector(hf,-hf.dot(ax)).normalize(),hr=hu.clone().cross(hf).normalize(),hc=neck.clone().addScaledVector(up,.09).addScaledVector(ax,.08).addScaledVector(hf,.02);
   egg(hc,hu,hr.clone().negate(),[.088,.122,.1],M.body);const nose=new T.Mesh(new T.ConeGeometry(.016,.045,12),M.joint);nose.position.copy(hc).addScaledVector(hf,.106).addScaledVector(hu,-.008);nose.quaternion.setFromUnitVectors(V(0,1,0),hf);g.add(nose);
@@ -44,7 +48,7 @@ function figure(P){
   for(const[s,F,toe,m]of[[1,P.RF,P.toeR,M.R],[-1,P.LF,P.toeL,M.L]]){
     const hj=hip.clone().addScaledVector(pr,s*.09).add(V(0,-.03,0)),yd=fr(F[3]),an=V(F[0],F[1]+.1+Math.sin(Math.max(0,toe)*D)*.17,F[2]),[kn,ak]=ik(hj,an,.43,.42,yd.clone().add(V(.25,.1,0)));
     ball(g,hj,.075,M.joint);limb(g,hj.clone().lerp(kn,.1),kn.clone().lerp(hj,.08),.072,.055,m);ball(g,kn,.054,M.joint);limb(g,kn.clone().lerp(ak,.1),ak.clone().lerp(kn,.05),.051,.038,m);
-    const td=yd.clone().multiplyScalar(Math.cos(toe*D)).add(V(0,-Math.sin(toe*D),0));limb(g,ak.clone().addScaledVector(td,-.03).add(V(0,-.05,0)),ak.clone().addScaledVector(td,.17).add(V(0,-.06,0)),.043,.035,m);
+    const td=yd.clone().multiplyScalar(Math.cos(toe*D)).add(V(0,-Math.sin(toe*D),0));limb(g,ak.clone().addScaledVector(td,-.03).add(V(0,-.05,0)),ak.clone().addScaledVector(td,.17).add(V(0,-.06,0)),.043,.035,m);ball(g,ak.clone().addScaledVector(td,.178).add(V(0,-.06,0)),.036,M.joint);
   }
   return g;
 }
