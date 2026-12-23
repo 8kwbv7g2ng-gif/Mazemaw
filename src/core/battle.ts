@@ -381,6 +381,9 @@ function onKills(b: Battle, was: FoeSnap, who: readonly number[]): void
     });
 }
 
+/** 状態異常の敵か（しびれの敵は、そもそも攻撃しないので見なくてよい） */
+const isSick = (st: { bleed?: Bleed[]; poison?: number; weak?: number }): boolean => (st.bleed?.length ?? 0) > 0 || (st.poison ?? 0) > 0 || (st.weak ?? 0) > 0;
+
 /** 倒れていて、まだ蘇生できる仲間 */
 const revivable = (b: Battle, p: number): number[] => b.down.filter(q => q !== p && !(b.noRevive ?? []).includes(q));
 
@@ -831,7 +834,7 @@ export function endRound(b: Battle): RoundResult
     for (const i of liveFoes(b))
     {
         const { dmg, target, victims } = intentOf(b, i), st = foeSt(b, i);
-        const sick = (st.bleed?.length ?? 0) > 0 || (st.poison ?? 0) > 0 || (st.weak ?? 0) > 0;                 // 状態異常の敵か（しびれは、そもそも攻撃しない）
+        const sick = isSick(st);
         if ((st.stun ?? 0) > 0) st.stun = (st.stun as number) - 1; else if ((st.weak ?? 0) > 0) st.weak = (st.weak as number) - 1;
         for (const p of victims)
         {
@@ -843,6 +846,20 @@ export function endRound(b: Battle): RoundResult
     }
     dropHands();
     return { damage, fallen, lost: partyDown(b), ...(bled > 0 ? { bled } : {}) };
+}
+
+/** いま番を終えたら、p が敵の攻撃で受けるダメージ（守り・受け流し・パッシブを入れた数。画面に出す）。戦いの状態は変えない */
+export function previewHit(b: Battle, p: number): number
+{
+    if (!isUp(b, p)) return 0;
+    const c = JSON.parse(JSON.stringify(b)) as Battle;                       // 1戦に1回のものなどを使ってしまわないように、写しで計算する
+    let sum = 0;
+    for (const i of liveFoes(c))
+    {
+        const { dmg, target, victims } = intentOf(c, i);
+        if (victims.includes(p)) sum += enemyHit(c, p, i, dmg, target, isSick(foeSt(c, i)));
+    }
+    return sum;
 }
 
 /** 敵 i の攻撃を、p が1回受ける。守り・受け流し・反撃・パッシブを入れて、体力を減らす。減った量を返す（倒れたかどうかは、体力が0かで分かる） */

@@ -22,6 +22,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Code → Design（デザインへの質問・依頼）
 
+- 2026-12-23 #37：「階の最初にパッシブを3つから1つ選ぶ画面」を、モックなしの仮の見た目で入れた（`src/client/app.ts` の `passiveHtml`）。戦闘の左下の「1戦に1回」ボタン（`skillHtml`）も仮。モックをもらえたら差し替える
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）

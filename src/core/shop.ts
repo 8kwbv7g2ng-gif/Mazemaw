@@ -47,7 +47,7 @@ export function makeStock(run: Run): Good[]
 export function priceFor(m: { relics: string[]; passives?: string[] }, price: number): number
 {
     const off = relicSum(m.relics, "shopDiscount") + passiveSum(m.passives, "shopOff");
-    return off > 0 ? Math.max(1, Math.round(price * (100 - off) / 100)) : price;
+    return off > 0 ? Math.min(price, Math.max(1, Math.round(price * (100 - off) / 100))) : price;      // 値引きで、もとの値段より高くなることはない
 }
 
 export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
