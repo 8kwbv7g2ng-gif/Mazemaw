@@ -1,0 +1,96 @@
+// カードの絵を作る。絵はコードで描く方針なので、素材は使わない。
+// 立体の部品（tools/card-art/parts.glsl）を、カードごとの置き方（tools/card-art/cards-*.mjs）で組み合わせ、塗り・ペンの線・演出（paint.glsl）をのせる。
+// 使い方：node tools/make-card-art.mjs        全部を作り直す
+//         IDS=k1,k2 node tools/make-card-art.mjs   その絵だけ（書き直しの確認に。OUT＝別の場所に出す）
+// 出すもの：src/client/art/cards/<カードの id>.webp と index.json（絵のある id と、中身のしるし。しるしが変わると、ブラウザが新しい絵を読み直す）
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
+
+// 98×84＝カードの内側の幅×絵の高さ（舞台の目盛り）。3倍で書き出す（スマホの細かい画面で約2.6倍、フルHDのPCで約2.4倍なので）
+const SCALE = Number(process.env.SCALE || 3), SS = Number(process.env.SS || 2), QUALITY = 0.82, WORKERS = 4;
+const dir = new URL("./card-art/", import.meta.url), OUT = process.env.OUT || new URL("../src/client/art/cards", import.meta.url).pathname;
+const read = f => readFileSync(new URL(f, dir), "utf-8"), parts = read("parts.glsl"), paint = read("paint.glsl"), f = n => { const s = String(+n.toFixed(4)); return s.includes(".") ? s : s + ".0"; };
+
+// 部品を包む、おおよその形。ここから遠い所では、細かい形を調べない（刀を11本並べても重くならないように）。書いていない部品は、いつも細かく調べる
+const SWORD = "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.62, 0.12, 0.0), 0.32, 0.32)", BALL = "length(q) - ";
+const BOUND = { katana: SWORD, katanaBlood: SWORD, katanaRust: SWORD, bladeOnly: SWORD, greatsword: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.72, 0.0, 0.0), 0.66, 0.30)", sheathed: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(3.70, 0.45, 0.0), 0.50, 0.50)", kunai: "cap(q, vec3(-0.70, 0.0, 0.0), vec3(1.25, 0.0, 0.0), 0.22, 0.22)", skull: BALL + "0.85", mask: BALL + "1.35", helm: BALL + "1.55", maw: BALL + "1.45", fangs: BALL + "1.15", heart: BALL + "0.90", drop: BALL + "0.80", goblet: BALL + "1.0", blossom: BALL + "1.0", bird: BALL + "1.45", shield: BALL + "1.55", anvil: BALL + "1.35", scroll: BALL + "1.45", fist: "cap(q, vec3(0.1, 0.0, 0.0), vec3(-1.15, 0.0, 0.0), 0.50, 0.32)" };
+
+/** 道具の置き方を、GLSL の文にする */
+const place = ([call, x, y, z, rz = 0, ry = 0, rx = 0, s = 1]) =>
+    `    q = p - vec3(${f(x)}, ${f(y)}, ${f(z)});` + (rz ? ` q.xy = rot(${f(rz)}) * q.xy;` : "") + (ry ? ` q.xz = rot(${f(ry)}) * q.xz;` : "") + (rx ? ` q.yz = rot(${f(rx)}) * q.yz;` : "") + ` q /= ${f(s)}; ` + (b => b ? `h.x = ${b}; if (h.x > 0.2) h.yz = vec2(0.0); else h = ${call};` : `h = ${call};`)(BOUND[call.match(/^\w+/)[0]]) + ` h.x *= ${f(s)}; r = U(r, h);\n`;
+
+const jobs = [], want = process.env.IDS?.split(",");
+for (const file of readdirSync(dir).filter(n => /^cards-.*\.mjs$/.test(n)).sort())
+{
+    const { color, cards } = await import(new URL(file, dir));
+    for (const [id, c] of Object.entries(cards)) if (!want || want.includes(id)) jobs.push({ id, color: { ...color, ...(c.deep ? c : {}) }, c, shape: parts.replace("/*MAP*/", c.o.map(place).join("")), paint: paint.replace("/*BACK*/", "    " + (c.back || "")).replace("/*FRONT*/", "    " + (c.front || "")) });
+}
+
+// まだカードごとの絵が無い役割は、見本の絵（Tools/style-samples/card-art/）を縮めて、その役割の全カードに仮に使う。cards-<役割>.mjs を足したら、ここから消す
+const STANDIN = { defense: "a_guardian", support: "a_tactician", heal: "a_cleric", luck: "a_wildcard" };
+const shrink = async ({ src, w, h, q }) => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, w, h); return c.toDataURL("image/webp", q); };
+
+/** ブラウザの中で1枚描く */
+async function draw({ job, w, h, ss, q })
+{
+    const W = w * ss, H = h * ss, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const gl = cv.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
+    if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("この環境の WebGL2 では描けない");
+    const prog = src =>
+    {
+        const p = gl.createProgram();
+        for (const [type, s] of [[gl.VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);gl_Position=vec4(p,0.0,1.0);}"], [gl.FRAGMENT_SHADER, src]])
+        {
+            const o = gl.createShader(type); gl.shaderSource(o, s); gl.compileShader(o);
+            if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(job.id + "\n" + gl.getShaderInfoLog(o));
+            gl.attachShader(p, o);
+        }
+        gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        return p;
+    };
+    const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, H, 0, gl.RGBA, gl.FLOAT, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
+    const g = tex(), m = tex(); gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, g, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, m, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, W, H);
+    const u = (p, n) => gl.getUniformLocation(p, n), a = prog(job.shape); gl.useProgram(a); gl.uniform2f(u(a, "uRes"), W, H);
+    // 一度に描くと重くて止められるので、小さく区切って描く
+    gl.enable(gl.SCISSOR_TEST);
+    for (let y = 0; y < H; y += 84) for (let x = 0; x < W; x += 196) { gl.scissor(x, y, 196, 84); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); await new Promise(r => setTimeout(r)); }
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const b = prog(job.paint), c = job.c, rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255); gl.useProgram(b); gl.uniform2f(u(b, "uRes"), W, H);
+    gl.uniform3fv(u(b, "uDeep"), rgb(job.color.deep)); gl.uniform3fv(u(b, "uRole"), rgb(job.color.role)); gl.uniform3fv(u(b, "uPale"), rgb(job.color.pale));
+    gl.uniform2fv(u(b, "uC"), c.c ?? [49, 41]); gl.uniform1f(u(b, "uGlow"), c.glow ?? 1); gl.uniform4fv(u(b, "uLamp"), c.lamp ?? [0, 0, 0, 0]); gl.uniform3fv(u(b, "uLampCol"), c.lampCol ?? [1.0, 0.55, 0.28]);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g); gl.uniform1i(u(b, "uGeo"), 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m); gl.uniform1i(u(b, "uMat"), 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
+    const out = document.createElement("canvas"); out.width = w; out.height = h; const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(cv, 0, 0, w, h);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return out.toDataURL("image/webp", q);
+}
+
+mkdirSync(OUT, { recursive: true });
+const t0 = Date.now(), index = existsSync(OUT + "/index.json") ? JSON.parse(readFileSync(OUT + "/index.json", "utf-8")) : {};
+const save = (id, url) => { const data = Buffer.from(url.split(",")[1], "base64"); writeFileSync(OUT + "/" + id + ".webp", data); index[id] = createHash("md5").update(data).digest("hex").slice(0, 6); count++; return data.length; };
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+let bytes = 0, count = 0; const bad = [], queue = [...jobs];
+try
+{
+    const first = await browser.newPage();
+    for (const [role, name] of Object.entries(STANDIN)) if (!want || want.includes("role_" + role))
+        bytes += save("role_" + role, await first.evaluate(shrink, { src: "data:image/webp;base64," + readFileSync(new URL("../Tools/style-samples/card-art/" + name + ".webp", import.meta.url)).toString("base64"), w: 98 * SCALE, h: 84 * SCALE, q: QUALITY }));
+    await first.close();
+    await Promise.all(Array.from({ length: Math.min(WORKERS, queue.length) }, async () =>
+    {
+        const page = await browser.newPage(); page.setDefaultTimeout(0);
+        for (let job; (job = queue.shift());)
+        {
+            try { const url = await page.evaluate(draw, { job, w: 98 * SCALE, h: 84 * SCALE, ss: SS, q: QUALITY }); bytes += save(job.id, url); }
+            catch (e) { bad.push(job.id + "：" + String(e.message).slice(0, 400)); }
+        }
+    }));
+}
+finally { await browser.close(); }
+writeFileSync(OUT + "/index.json", JSON.stringify(Object.fromEntries(Object.entries(index).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))), null, 0).replace(/,/g, ",\n") + "\n");
+console.log(count + "枚", Math.round(bytes / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒");
+if (bad.length) { console.error("描けなかった絵：\n" + bad.join("\n")); process.exit(1); }
