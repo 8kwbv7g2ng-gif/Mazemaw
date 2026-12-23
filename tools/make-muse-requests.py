@@ -77,6 +77,8 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
     return message(name, links, text)
 
 
+# 頼むのを止めておく理由。立ち絵を描き直すと、どの依頼も見本が変わるため、決まるまで新しい絵を頼まない。頼めるようになったら空にする
+HOLD = "立ち絵の向きを決めてから"
 rows, now = [], None
 (ROOT / "docs/muse").mkdir(exist_ok=True)
 idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
@@ -87,9 +89,9 @@ for key, ja, path, count in MOVES:
         done, ready = (ROOT / art(name)).exists(), bool(cells) and (name == FIRST or (idle[0] if key == "idle" else all(idle)))
         if ready:
             msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", cells, CELLS["note"].get(key, [None] * count)[q])
-            if not done and now is None:
+            if not done and now is None and not HOLD:
                 now = (name, title, msg)
-        state = "できた" if done else "**今はこれ**" if now and now[0] == name else "頼める" if ready else "まだ（前の絵ができてから）"
+        state = "できた" if done else "**今はこれ**" if now and now[0] == name else f"止めている（{HOLD}）" if ready and HOLD else "頼める" if ready else "まだ（前の絵ができてから）"
         cut = ("決めの姿8つ（始めから終わりまで）" if q == 0 else "間の8コマ") if key in ("idle", "attack") else f"{q * 8 + 1}〜{q * 8 + 8}"
         rows.append(f"| {ja} {q + 1}枚目 | {cut} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
 
@@ -112,6 +114,8 @@ if now:
 Museに「開けない」と言われたら、[依頼書]({PAGE}docs/muse/{now[0]}.md) の「2.」のとおりに、画像を付けて頼む。
 
 """
+elif HOLD:
+    head += f"## 今は頼まない（{HOLD}）\n\n決まったら、ここに貼る文が出る。\n\n"
 (ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
 
 ## できた絵が届いたら（Claude Code の仕事）
