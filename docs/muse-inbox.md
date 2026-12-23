@@ -9,10 +9,9 @@
 3. できた絵を、Claude Code のチャットに送る
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_3.md?v=4cf550
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_3.md?v=532ba7
 Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_C.png?v=6f6ee0
 Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
-Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/finished_2.jpg?v=9b8622
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
