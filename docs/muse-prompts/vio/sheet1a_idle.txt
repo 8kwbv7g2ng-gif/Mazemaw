@@ -1,0 +1,12 @@
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png
+2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1a_idle.png
+
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all 4 mannequins with the character from image 1. Copy the pose, position and size from image 2, not from image 1 (orange = right arm and leg, blue = left).
+Legs: standing relaxed, legs close together and almost straight, both feet pointing right. Not bow-legged, no wide stance.
+Left hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.
+Quality: clean sharp ink lines, smooth edges, fine detail. Image 1 is small and rough: copy its design, not its roughness.
+They are frames of one animation, so face, clothes and size must be identical in all 4.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet1a_idle.png. If you can't, show it here.

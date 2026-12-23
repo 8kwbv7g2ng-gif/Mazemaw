@@ -1,4 +1,4 @@
-// Muse に描いてもらうコマ（54コマ・7枚）と、ゲームでの出し方。
+// Muse に描いてもらうコマ（54コマ）と、ゲームでの出し方。
 // 動きの番号は SET の順（0＝待機、1＝攻撃、2＝ガード、3＝被ダメージ、4＝死亡）。コマは、その動きの何秒目の姿勢かで表す
 // 速く動く所は細かく（約24〜30コマ／秒）、止まる所は少なく。構えは待機の1コマ目を、どの動きでも使い回す
 export const FRAMES = [
@@ -9,10 +9,12 @@ export const FRAMES = [
  [.04, .09, .18, .27, .36, .45, .53, .62, .75, .92, 1.06, 1.15, 1.23, 1.32],
 ];
 const cells = (m, from = 0, to = 99) => FRAMES[m].slice(from, to).map(t => [m, t]);
-// cols＝横の人数、x＝マスの真ん中に来る場所（はみ出さないように、動きごとに変える）
+// cols・rows＝横と縦の人数、x・y＝マスの真ん中に来る場所（メートル）、m＝1メートルの画素。tools/make-frame-art.py の SETS にも同じ数を書く
+// 1枚に8人だと1人の背が約400画素で粗いので、待機は4人ずつの2枚にして、約2倍に大きくした（ほかの動きは、待機が決まってから同じように直す）
+const SMALL = { rows: 2, y: 1.06, m: 213.46 }, BIG = { cols: 4, rows: 1, x: -.03, y: .99, m: 440 };
 export const SHEETS = {
- sheet1_idle: { cols: 4, cells: cells(0) }, sheet2_attack: { cols: 4, x: .14, cells: cells(1, 0, 8) }, sheet3_attack: { cols: 4, x: .14, cells: cells(1, 8) },
- sheet4_guard: { cols: 4, cells: cells(2) }, sheet5_damage: { cols: 4, cells: cells(3) }, sheet6_down: { cols: 4, x: .14, cells: cells(4, 0, 8) }, sheet7_down: { cols: 3, x: .56, cells: cells(4, 8) },
+ sheet1a_idle: { ...BIG, cells: cells(0, 0, 4) }, sheet1b_idle: { ...BIG, cells: cells(0, 4) }, sheet2_attack: { ...SMALL, cols: 4, x: .14, cells: cells(1, 0, 8) }, sheet3_attack: { ...SMALL, cols: 4, x: .14, cells: cells(1, 8) },
+ sheet4_guard: { ...SMALL, cols: 4, x: .08, cells: cells(2) }, sheet5_damage: { ...SMALL, cols: 4, x: .08, cells: cells(3) }, sheet6_down: { ...SMALL, cols: 4, x: .14, cells: cells(4, 0, 8) }, sheet7_down: { ...SMALL, cols: 3, x: .56, cells: cells(4, 8) },
 };
 // 出し方：[見せ始める秒, 動きの番号, コマ]。戻りの動きは、行きのコマを逆の順で使い回す
 const own = (m, ...at) => FRAMES[m].map((t, i) => [at[i], m, t]), STAND = t => [t, 0, 0];

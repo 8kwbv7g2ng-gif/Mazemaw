@@ -64,7 +64,7 @@ const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,E={in:
 // 束は前後が同じ形なので、近い方の向きへ回す（BK）
 const at=(m,t)=>{t=Math.min(m.len,Math.max(0,t));const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}
   if(m.breath){const w=t/m.breath*Math.PI*2,y=-.012*(.5-.5*Math.cos(w));for(const n of["hip","LH","RH","BC"])o[n][1]+=y;o.lean+=y*60;o.FE+=9*Math.sin(w-.7);}return o;};
-let props=true;window.plain=(x=.08)=>{props=false;floor.visible=false;cam.position.set(x,1.13,9.6);cam.lookAt(x,1.06,0);};
+let props=true;window.plain=(x,y,d)=>{props=false;floor.visible=false;cam.position.set(x,y+.07,d);cam.lookAt(x,y,0);};
 const draw=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=new T.Group();g.add(figure(at(m,t)));if(props)g.add(target(m,t));scene.add(g);R.render(scene,cam);scene.remove(g);g.traverse(o=>o.geometry?.dispose());return R.domElement;};
 window.shot=(m,t,w,h)=>draw(MOTIONS[m],t,w,h).toDataURL("image/jpeg",.95);
 // 題と速さを入れた動画の1こま

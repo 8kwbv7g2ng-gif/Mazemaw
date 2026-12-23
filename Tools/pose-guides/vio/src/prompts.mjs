@@ -7,6 +7,12 @@ import { SHEETS } from "./guides.mjs";
 const branch = process.argv[2] ?? "claude/bold-heisenberg-zl0dn8", repo = "8kwbv7g2ng-gif/mazemaw";
 const raw = `https://raw.githubusercontent.com/${repo}/${branch}/Tools/pose-guides/vio`;
 const root = new URL("../../../../docs/muse-prompts/vio/", import.meta.url);
+// その見本だけの注意。手と足は、見本より元の絵の形に引っぱられやすいので、言葉でも書く
+const STAND = "Legs: standing relaxed, legs close together and almost straight, both feet pointing right. Not bow-legged, no wide stance.";
+const NOTE = {
+    sheet1a_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.`,
+    sheet1b_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 touching the map rolls, 2 at the top of the hanging map, 3 index finger pointing at the hanging map, 4 back at the glasses.\nSame drawing of the character as the last picture you made.`,
+};
 
 mkdirSync(root, { recursive: true });
 for (const [name, { cells }] of Object.entries(SHEETS))
@@ -14,8 +20,9 @@ for (const [name, { cells }] of Object.entries(SHEETS))
 1. Character: ${raw}/0_vio.png
 2. Pose guide: ${raw}/${name}.png
 
-Redraw image 2 as one 16:9 picture: replace all ${cells.length} mannequins with the character from image 1. Keep every pose, position, size, map and hat exactly as in image 2 (orange = right arm and leg, blue = left).
-Follow the pose of image 2, not of image 1: both hands must be visible and in the same place as the mannequin's hands.
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all ${cells.length} mannequins with the character from image 1. Copy the pose, position and size from image 2, not from image 1 (orange = right arm and leg, blue = left).
+${NOTE[name] ?? "Both hands must be visible and in the same place as the mannequin's hands."}
+Quality: clean sharp ink lines, smooth edges, fine detail. Image 1 is small and rough: copy its design, not its roughness.
 They are frames of one animation, so face, clothes and size must be identical in all ${cells.length}.
 Background: flat green #00FF00. No shadows, no text, nothing cropped.
 
