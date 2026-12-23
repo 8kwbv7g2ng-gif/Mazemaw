@@ -19,9 +19,9 @@ SETS = {
     # use：使うコマ（1〜8）。1・2番は足の形が見本とちがうので使わない
     "noa": {"src": ["noa_attack_a", "noa_attack_b"], "use": [3, 4, 5, 6, 7, 8], "glow": (111, 156, 255)},
     # マネキンの見本と同じ並びで描いた絵。見本と同じ名前の絵を src から読み、まだ届いていない絵は飛ばす。
-    # sheets：名前、横と縦の人数、マスの真ん中に来る場所（メートル）、1メートルの画素（Tools/pose-guides/vio/src/guides.mjs の SHEETS と同じ）
+    # sheets：名前、横と縦の人数、マスの真ん中に来る場所（メートル）、1メートルの画素、見本の大きさ（省くと SHEET）（Tools/pose-guides/vio/src/guides.mjs の SHEETS と同じ）
     "vio": {"src": "Tools/character-src/vio", "guide": "Tools/pose-guides/vio", "glow": (228, 170, 77),
-            "sheets": [("sheet1a_idle", 4, 1, -.03, .99, 440), ("sheet1b_map", 3, 1, .08, .99, 440), ("sheet1c_map", 3, 1, .08, .99, 440), ("sheet2_attack", 4, 2, .14, 1.06, 213.46), ("sheet3_attack", 4, 2, .14, 1.06, 213.46),
+            "sheets": [("sheet1a_idle", 4, 1, -.03, .99, 440), ("sheet1b_map", 3, 1, .08, .99, 440), ("sheet1c_map", 3, 1, .08, .99, 440), ("sheet2a_attack", 2, 2, .18, .99, 440, (2048, 2048)), ("sheet2b_attack", 2, 2, .18, .99, 440, (2048, 2048)),
                        ("sheet4_guard", 4, 2, .08, 1.06, 213.46), ("sheet5_damage", 4, 2, .08, 1.06, 213.46), ("sheet6_down", 4, 2, .14, 1.06, 213.46), ("sheet7_down", 3, 2, .56, 1.06, 213.46)]},
 }
 PAD = 16
@@ -142,10 +142,10 @@ def quads(s):
     return out
 
 
-def people(al, cols, rows):
+def people(al, cols, rows, size):
     """1枚の絵を、マスごとの人に分ける。落ちた帽子や地図のように体から離れた物も、真ん中があるマスの人の物として残す。
     マスの線で切らないので、すそや指が少しはみ出しても欠けない。返すのは、マスごとの [透明度, 離れた物の数]"""
-    small = np.asarray(Image.fromarray(((al > 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).resize((SHEET[0] // 2, SHEET[1] // 2), Image.Resampling.BOX)) > 0
+    small = np.asarray(Image.fromarray(((al > 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).resize((size[0] // 2, size[1] // 2), Image.Resampling.BOX)) > 0
     lab, n, parts = np.zeros(small.shape, int), 0, []
     for y, x in zip(*np.where(small)):
         if lab[y, x]:
@@ -162,7 +162,7 @@ def people(al, cols, rows):
                     st.append((q, p))
         if len(px) * 4 >= MIN_PART:
             j, i = np.mean(px, 0)
-            parts.append((n, int(j * 2 * rows // SHEET[1]) * cols + min(cols - 1, int(i * 2 * cols // SHEET[0]))))
+            parts.append((n, min(rows - 1, int(j * 2 * rows // size[1])) * cols + min(cols - 1, int(i * 2 * cols // size[0]))))
     full = np.kron(lab, np.ones((2, 2), int))
     return [(al * np.isin(full, [k for k, c in parts if c == q]), sum(c == q for _, c in parts) - 1) for q in range(cols * rows)]
 
@@ -176,15 +176,16 @@ def height(al):
 def guide_people(path, cols, rows):
     """見本の画像と、マスごとの人（2回使うので、覚えておく）"""
     g = np.asarray(Image.open(path).convert("RGB")).astype(float)
-    return g, people((np.abs(g - g[2, 2]).max(-1) > 14).astype(float), cols, rows)
+    return g, people((np.abs(g - g[2, 2]).max(-1) > 14).astype(float), cols, rows, g.shape[1::-1])
 
 
 def sheets(s, use_guide=False):
     """見本と同じ並びの絵（ヴィオ）。見本の足と原点のずれを測り、同じだけずらして原点を決めるので、かかとを上げたコマや寝たコマでも位置が合う"""
     out, first, zero = [], 1, None
-    for name, cols, rows, mx, my, metre in s["sheets"]:
+    for name, cols, rows, mx, my, metre, *size in s["sheets"]:
+        size = size[0] if size else SHEET
         g, guide = guide_people(ROOT / s["guide"] / f"{name}.png", cols, rows)
-        w, h = SHEET[0] // cols, SHEET[1] // rows
+        w, h = size[0] // cols, size[1] // rows
         if zero is None:            # 原点＝1コマ目（構え）の後ろ足のかかと。メートルで覚える
             fx, fy = heel(guide[0][0], metre)
             zero = ((fx - w / 2) / metre + mx, my - (fy - h / 2) / metre)
@@ -197,16 +198,16 @@ def sheets(s, use_guide=False):
             rgb, art = g, guide
         else:
             im = Image.open(path).convert("RGB")
-            if abs(im.width / im.height - SHEET[0] / SHEET[1]) > 0.02:
+            if abs(im.width / im.height - size[0] / size[1]) > 0.02:
                 print(f"注意：{path.name} の縦横の比が見本とちがう（{im.width}×{im.height}）")
-            rgb, al = key(im.resize(SHEET, Image.Resampling.LANCZOS) if im.size != SHEET else im)
-            rgb, art = warm_edge(rgb, al), people(al, cols, rows)
+            rgb, al = key(im.resize(size, Image.Resampling.LANCZOS) if im.size != size else im)
+            rgb, art = warm_edge(rgb, al), people(al, cols, rows, size)
         for q in range(cols * rows):
             n, (al, extra), (ga, gextra) = first + q, art[q], guide[q]
             if not (al > 0.5).any():
                 print(f"注意：{n}番の人がいない")
                 continue
-            base = (SHEET[0] % cols // 2 + q % cols * w + w / 2 + (zero[0] - mx) * metre, q // cols * h + h / 2 + (my - zero[1]) * metre)
+            base = (size[0] % cols // 2 + q % cols * w + w / 2 + (zero[0] - mx) * metre, q // cols * h + h / 2 + (my - zero[1]) * metre)
             (ax, ay), (gx, gy) = heel(al, metre), heel(ga, metre)
             fx, fy = ax - gx + base[0], ay - gy + base[1]
             out.append({"n": n, "off": (round((ax - gx) / metre * 100), round((ay - gy) / metre * 100)), "tall": height(al) / height(ga), "extra": extra - gextra, **cut(rgb, al, fx, fy, None if use_guide else s["glow"], METRE / metre)})

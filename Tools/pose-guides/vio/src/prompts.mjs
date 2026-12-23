@@ -11,7 +11,20 @@ const root = new URL("../../../../docs/muse-prompts/vio/", import.meta.url);
 const STAND = "Legs close together and almost straight, both feet pointing right.";
 // 地図が何枚で、どこから来た物かを書く。書かないと、別の地図が増える（2026-12-23 の点検）
 const ONE = `There is exactly ONE open map: the old torn sheet that hangs under the 2 rolls in image 1. It is folded like a paper fan and opens sideways; its real size never changes. Same worn paper, thin brown map lines (ignore the mannequin's boxes and red line). Both hands are always visible, with natural fingers.`;
+// 攻撃：巻物の数と、紙がどこから出るかを書く。書かないと、地図が増えたり、右手が紙のうしろに消えたりする
+const SCROLL = `Order: 1 top left, 2 top right, 3 bottom left, 4 bottom right.
+Always exactly 2 rolls, held by the right hand (orange). The lower roll drops and unrolls like a hanging scroll: its top edge stays in the right hand just under the upper roll, the paper hangs straight down, as wide as the roll, and the rest is still rolled up at the bottom. Worn paper, thin brown map lines (ignore the mannequin's boxes and red line). The right hand and forearm stay in front of the paper. Natural fingers.`;
 const NOTE = {
+    sheet2a_attack: `${SCROLL}
+1: left hand at the glasses, both rolls closed, the old torn sheet hangs under them as in image 1.
+2: the lower roll starts to drop, a little paper shows. From here on, do not draw the torn sheet.
+3: a short piece of map is open.
+4: the map is half open, the left index finger points straight up.`,
+    sheet2b_attack: `${SCROLL}
+Do not draw the torn sheet from image 1.
+1 and 2: the left arm swings down toward the enemy, index finger out; the map opens further.
+3: the left arm is straight, the finger points at the enemy, the map is fully open.
+4: just after 3: leaning a bit more, the hat feather and the bottom of the map swing.`,
     sheet1a_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.`,
     sheet1b_map: `${STAND}\n${ONE}
 1: the left hand grips the front corner of the hanging map, below the rolls. The right hand still holds the rolls.
@@ -44,12 +57,12 @@ ${LOOK}
 
 ${put("key")}`);
 // 2枚目から：できた立ち絵を、キャラの元の絵として使う
-for (const [name, { cells }] of Object.entries(SHEETS).filter(([n]) => n !== "key"))
+for (const [name, { cells, w = 2048, h = 1152 }] of Object.entries(SHEETS).filter(([n]) => n !== "key"))
     writeFileSync(new URL(`${name}.txt`, root), `${OPEN}
 1. Character: ${raw.replace("pose-guides", "character-src")}/key.png
 2. Pose guide: ${raw}/${name}.png
 
-Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all ${cells.length} mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Redraw image 2 as one ${w === h ? "square (1:1)" : "16:9"} picture in the highest resolution you can (4K if possible): replace all ${cells.length} mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
 Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
 ${NOTE[name] ?? "Both hands must be visible and in the same place as the mannequin's hands."}
 They are frames of one animation, so face, clothes and size must be identical in all ${cells.length}. Clean sharp ink lines, smooth edges.

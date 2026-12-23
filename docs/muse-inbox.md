@@ -14,20 +14,20 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heis
 
 依頼文の中には、キャラの絵と見本の URL、守ること、絵の置き場所と名前が入っている。Muse が画像を開けないときは、描かずにそう言う。その場合だけ、依頼文の1と2の画像を付けて、同じ文で頼み直す。
 
-## 依頼中：ヴィオの動き（56コマ）#40
+## 依頼中：ヴィオの動き #40
 
 | 順 | 動き | 人数 | 依頼文（全部コピーして貼る） | 見本（確かめる用） | 状態 |
 |---|---|---|---|---|---|
 | 1 | 立ち絵（敵の方を向いた、全コマの元） | 1人 | [key.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/key.txt) | [key.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/key.png) | できた：`Tools/character-src/vio/key.png`。全コマの元に使う |
 | 2 | 待機（1〜4） | 4人 | [sheet1a_idle.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1a_idle.txt) | [sheet1a_idle.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1a_idle.png) | できた：`sheet1a_idle.png` |
-| 3 | 待機（5〜7。腰の地図をつかんで、上げる） | 3人 | [sheet1b_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1b_map.txt) | [sheet1b_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1b_map.png) | できた：`sheet1b_map.png`。形は見本と少し違うが、寝かせて読む所まで描かれている（下の点検）。動きをユーザーが確かめているところ |
-| 4 | 待機（8〜10。前に広げて、敵の方へ寝かせて読む） | 3人 | [sheet1c_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1c_map.txt) | [sheet1c_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1c_map.png) | 3の絵で足りたので、今は頼まない。3の動きを確かめて、足りないときだけ頼む |
-| 5 | 攻撃（前半） | 8人 | [sheet2_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2_attack.txt) | [sheet2_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2_attack.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 6 | 攻撃（後半） | 8人 | [sheet3_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet3_attack.txt) | [sheet3_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet3_attack.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 7 | ガード | 8人 | [sheet4_guard.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet4_guard.txt) | [sheet4_guard.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet4_guard.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 8 | 被ダメージ | 8人 | [sheet5_damage.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet5_damage.txt) | [sheet5_damage.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet5_damage.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 9 | 死亡（前半） | 8人 | [sheet6_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet6_down.txt) | [sheet6_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet6_down.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 10 | 死亡（後半） | 6人 | [sheet7_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet7_down.txt) | [sheet7_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet7_down.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
+| 3 | 待機（5〜7。腰の地図をつかんで、上げる） | 3人 | [sheet1b_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1b_map.txt) | [sheet1b_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1b_map.png) | できた：`sheet1b_map.png`。形は見本と少し違うが、寝かせて読む所まで描かれている（下の点検）。待機の動きは、これで決まり（ユーザー） |
+| 4 | 待機（8〜10。前に広げて、敵の方へ寝かせて読む） | 3人 | [sheet1c_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1c_map.txt) | [sheet1c_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1c_map.png) | 頼まない（3の絵で足りて、待機が決まった） |
+| 5 | 攻撃（前半） | 4人 | [sheet2a_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2a_attack.txt) | [sheet2a_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2a_attack.png) | 次に頼む。見本を大きく作り直した（正方形に4人） |
+| 6 | 攻撃（後半） | 4人 | [sheet2b_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2b_attack.txt) | [sheet2b_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2b_attack.png) | 5と続けて頼む（同じ会話で頼むと、顔と服がそろいやすい） |
+| 7 | ガード | 8人 | [sheet4_guard.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet4_guard.txt) | [sheet4_guard.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet4_guard.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
+| 8 | 被ダメージ | 8人 | [sheet5_damage.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet5_damage.txt) | [sheet5_damage.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet5_damage.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
+| 9 | 死亡（前半） | 8人 | [sheet6_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet6_down.txt) | [sheet6_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet6_down.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
+| 10 | 死亡（後半） | 6人 | [sheet7_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet7_down.txt) | [sheet7_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet7_down.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
 
 元の絵は [0_vio.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png)。できた絵は `Tools/character-src/vio/` に、見本と同じ名前で置く。名前を変えられないときは、そのまま置けば Claude が直す。
 
@@ -53,6 +53,11 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heis
   - 地図の出し方の直し（ユーザー：大きくなって小さくなっているだけで不自然）：地図の大きさを変えるのをやめた。抱えている太い巻物の口から、巻いた地図を引き抜き（1.5秒）、左はしを右手で押さえて、下へほどく（0.9秒）。しまう時は、巻き上げて口へ戻す。巻いた地図の絵は、抱えている巻物の絵から写した
   - 持ち方の直し（ユーザー：手がなくなるのが不自然。目線が敵で、地図を見ていない。目線まで持ち上げる動きに変える）：巻いた地図のはしを、いつも口から少し出しておき、前の手がそれをつかんで引き抜く。目の高さまで持ち上げて、下へひらいて読む（約4秒）。指さしはやめた。腕は1〜4番の絵を曲げて使い、追加の絵は頼んでいない
   - 点検：毎秒25枚の全部で、急に飛ぶ所は無し。足もとと1周のつなぎ目の差は、255段階中1まで（`check/vio_idle_full.mp4`・`check/vio_idle.mp4`）
+
+- 2026-12-23 攻撃の見本を作り直した（ユーザーが待機を決めたので、次へ進む）：待機で分かったことを当てはめた
+  - 1人の大きさを待機と同じ（約2倍）にした。腕と地図が左右に広がるので、正方形に2人×2段で並べる
+  - 描いてもらうのは16人から8人に減らした。戻りの動きは同じ絵を逆の順で使い、止まっている間の揺れと、間の形は、待機と同じように絵を部品に分けて作る
+  - 地図は「伸びる」のではなく、束の下の1本が落ちてほどける。巻物は、いつも2本。右手は、紙の手前に見える。胸も、もう少し敵の方へ向けた
 
 ### 置く前に見る所
 

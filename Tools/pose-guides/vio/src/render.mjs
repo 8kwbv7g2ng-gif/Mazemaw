@@ -1,5 +1,5 @@
 // マネキンの一覧・動画・Muse に渡す見本を作る。
-// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions|idle|angles|lays> [sheet] [film] [guide] [duo] [grid]
+// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions|idle|angles|lays> [sheet] [film] [guide] [duo] [pair] [grid]
 import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { SHEETS, PLAY, OLD } from "./guides.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), [, , bundle, out, group, ...what] = process.argv, FPS = 30, SLOW = .3, JOBS = 4;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -34,6 +34,14 @@ if (what.includes("duo")) {
     for (let f = 0; f < total; f++) jobs.push([n++, [map(OLD[i]), map(PLAY[i]), Math.min(m.len, f / FPS * v), `${i + 1}　${m.name}`, slow ? "ゆっくり" : "ふつうの速さ", `前の案（${cnt(OLD[i])}コマ）`, `今回（${cnt(PLAY[i])}コマ）`]]); }
   await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.duo(...a), jobs[q][1])).split(",")[1], "base64")); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-movflags", "+faststart", join(out, "frames.mp4")].map(String)); rmSync(dir, { recursive: true });
+}
+// 攻撃の比べ動画：左＝Muse に頼む絵だけ、右＝間の形を足してなめらかにしたあとの目標（1コマ＝1/30秒）
+if (what.includes("pair")) {
+  const dir = join(out, "_pair"), m = info[1], jobs = [], L = PLAY[1].map(([a, k, t]) => [a, info[k].i, t]); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+  for (const slow of [0, 0, 1]) { const v = slow ? SLOW : 1, total = Math.round((m.len / v + .6) * FPS);
+    for (let f = 0; f < total; f++) { const t = Math.min(m.len, f / FPS * v); jobs.push([jobs.length, [L, [[0, m.i, t]], t, m.name, slow ? "ゆっくり" : "ふつうの速さ", "描いてもらう絵だけ（8枚）", "間の形を足したあと（目標）", true]]); } }
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.duo(...a), jobs[q][1])).split(",")[1], "base64")); }));
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-movflags", "+faststart", join(out, "attack.mp4")].map(String)); rmSync(dir, { recursive: true });
 }
 // 候補の比べ（angles＝広げる角度、lays＝倒し具合）：広げて読んでいる姿勢の画像と、つかんでからしまうまでの動画（2回）
 if (what.includes("grid")) {
