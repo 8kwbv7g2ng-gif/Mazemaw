@@ -8,9 +8,9 @@ const S = { hip: [0, .915, 0], yaw: 42, cy: 34, lean: 0, tilt: 0, hd: 64, hp: 0,
   RF: [-.22, 0, .12, 28], LF: [.24, 0, -.06, 64], toeR: 0, toeL: 0, KR: [.25, .1, 0], KL: [.25, .1, 0], SR: [0, -1, 0], SL: [0, -1, 0],
   RH: [-.21, .97, .23], RK: [.55, -.6, -.1], RN: [.3, 0, -1], RG: .35, ER: [-.9, .7, .2],
   LH: [.46, 1.42, .08], LK: [.25, .9, .15], LN: [-.8, .3, .5], LG: .35, EL: [0, 0, 0] };
-const k = (at, name, o, e = "io") => ({ ...S, ...o, at, name, e });
-const turn = { yaw: 402, cy: 394, hd: 424 }; // 1回転したあとの構え
-const FREE = { ER: [0, 0, 0] };
+export const k = (at, name, o, e = "io") => ({ ...S, ...o, at, name, e });
+export const turn = { yaw: 402, cy: 394, hd: 424 }; // 1回転したあとの構え
+export const FREE = { ER: [0, 0, 0] };
 export const MOTIONS = [
  { name: "コインを指ではじいて、撃つ", kind: "coin", tx: 1.86, rel: .27, hits: [[.33, 1]], back: 1.04, len: 1.40, keys: [ k(0, "構え", {}),
    k(.11, "引き", { hip: [-.06, 0.875, 0], yaw: 36, cy: 34, tilt: -3, LF: [.28, .06, -.06, 70], LH: [.28, 1.30, .16], LK: [.7, .65, .2], LN: [-.5, .6, .5], LG: .85 }, "out"),

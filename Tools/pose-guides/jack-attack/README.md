@@ -1,14 +1,42 @@
-# ジャックの攻撃のマネキン（案5つ。ユーザーの選択待ち）
+# ジャックの攻撃（コインを指ではじいて、撃つ）のコマ用マネキン
 
-- `overview.png`：5つの案の姿勢の一覧
-- `src/`：見本を作ったプログラム。`poses.mjs` に姿勢と時間がある（three.js 0.170 と esbuild でまとめ、ブラウザで `shot(案の番号−1, 秒, 幅, 高さ)`。`check()` は足の滑りの点検）。ゲームには入らない
-- 橙＝本人の右の手足（手前）、青＝本人の左の手足（奥）。灰色の人形は敵の代わり。緑の布は、コートのすその揺れ方の見本
-- 構えは今の絵（`src/client/art/jack.webp`）と同じ：奥の手にコイン、手前の手は腰
+ユーザーが5案から1番を選んだ（2026-12-23）。待機・被ダメージ・ガード・死亡の案は `../jack-moves/`。
 
-| 案 | 動き | 当たるまで | 全体 | 気になる所 |
-|---|---|---|---|---|
-| 1 | コインを指ではじいて、撃つ。はね返ったコインを受け止める | 0.33秒 | 1.40秒 | 動きが小さい |
-| 2 | コインを投げ上げ、落ちる前に蹴る。手の甲で受けて、表か裏かを見る | 0.34秒 | 1.70秒 | 敵の近くまで踏み込む。一番長い |
-| 3 | トランプを投げ、くるりと回ってもう一度 | 0.33秒・0.74秒 | 1.50秒 | 背中を向ける姿勢が入り、絵が増える |
-| 4 | 大きなさいころを、振りかぶって投げる。出た目をのぞく | 0.35秒 | 1.62秒 | さいころは今の絵に無い持ち物 |
-| 5 | 帽子を投げる。戻って、頭にのる | 0.35秒 | 1.50秒 | 帽子を取った頭の絵が要る |
+- `0_jack.png`：Muse に渡すキャラの見本（もとは `src/client/art/jack.webp`。まわりの光とコインの軌跡の線を消した）
+- `guide_A.png`（1〜4）・`guide_B.png`（5〜8）：Muse に渡す姿勢の見本。並びは左上→右上→左下→右下
+- `jack_poses.png`：8つの姿勢の一覧（人が見る用）／`overview.png`：選ぶ前の5案の一覧
+- `src/`：見本を作ったプログラム。姿勢と時間は `poses.mjs` の1つ目（three.js 0.170 と esbuild でまとめ、ブラウザで `shot(番号, 秒, 幅, 高さ)`。`check()` は足の滑りと床もぐりの点検）。ゲームには入らない
+- 橙＝本人の右の手足（手前。腰の手）、青＝本人の左の手足（奥。コインの手）。緑の布は、コートのすその揺れ方の見本
+
+| 番号 | 名前 | 秒 | コイン |
+|---|---|---|---|
+| 1 | 構え | 0 | 手 |
+| 2 | 引き | 0.11 | 手 |
+| 3 | ねらい | 0.22 | 手 |
+| 4 | はじく（0.33 に当たる） | 0.27 | 手（このあと飛ぶ） |
+| 5 | 反動 | 0.36 | 無し（飛んでいる） |
+| 6 | 帽子に手 | 0.66 | 無し |
+| 7 | 引く足 | 0.88 | 無し |
+| 8 | 受け止め | 1.04 | 手 |
+
+飛んでいるコインは、ゲームの側で別に描く。
+
+## 背景は青（ノアと違う）
+
+ジャックは帽子とコートが緑なので、緑の背景だと切り抜くときに服まで消える。背景は青 `#0000FF` で頼む。`tools/make-frame-art.py` の `key()` は緑だけなので、絵が届いたら、青も消せるように直してから切り抜く。
+
+## Muse への依頼文（A と B で同じ文。添付は `0_jack.png` と、`guide_A.png` か `guide_B.png`）
+
+```
+Use the two attached images.
+Image 1: the character, a cheerful gambler (wavy brown hair, blue-green eyes, confident smile, tall green hat with a rose-pink band and a large rose-pink feather, long open green coat with brass buttons, rose-pink scarf and vest, dark trousers, brown leather boots, one gold coin). Image 2: a pose guide with 4 wooden mannequins.
+
+Redraw image 2, replacing each mannequin with the gambler from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures, same positions, same size, same camera.
+
+POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow, wrist, knee, hand and foot. Orange limbs = his right arm and leg (near side). Blue limbs = his left arm and leg (far side). These colors are only labels: do not copy them. All 4 figures face right. Both feet are exactly where the guide puts them.
+COIN: draw the gold coin only where the mannequin holds one, in his LEFT hand. If the mannequin's hand is empty, draw no coin.
+COAT: the pale green cloth on the mannequin shows only how far the coat tails swing. Draw his full long green coat, open at the front, knee length.
+CHARACTER: identical in all 4 figures and identical to image 1: same face, hair, hat, feather on the back side of the hat, scarf, coat, vest, belt chain, boots, same proportions, same colors, same line art and shading. Feather, scarf and coat tails may swing with the movement.
+BACKGROUND: flat pure blue #0000FF everywhere. No floor, no shadow, no glow around the body, no motion trails, no motion blur.
+Do NOT draw: the mannequin, orange or blue limbs, text, numbers, borders, grid lines, extra arms, legs or fingers, a second coin. Nothing cropped: the whole body, hat and feather inside the picture, figures must not touch each other.
+```
