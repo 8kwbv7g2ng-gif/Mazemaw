@@ -84,13 +84,13 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 export const hasHero = (id: string): boolean => id in HEROES;
 
 /** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
-interface Actor { readonly canvas: HTMLCanvasElement; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
+interface Actor { readonly canvas: HTMLCanvasElement; busy: boolean; play(name: string, aim?: [number, number]): void; step(dt: number): void; draw(): void }
 interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -580, 745, 600], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
-    jack: { urls: [jackFrames], view: [-190, -560, 1480, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FrameHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
+    jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FrameHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
@@ -143,11 +143,12 @@ function mountRig(box: HTMLElement, id: string): boolean
     return true;
 }
 
-/** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
-export function playHero(name: string): number
+/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string, at?: [number, number]): number
 {
     if (!rig?.canvas.isConnected || calm()) return 0;
-    rig.play(name);
+    const box = rig.canvas.parentElement, [vx, vy, vw, vh] = (RIGS[rigId] as ActorDef).view;
+    rig.play(name, at && box ? [(at[0] - box.offsetLeft) / box.offsetWidth * vw + vx, (at[1] - box.offsetTop) / box.offsetHeight * vh + vy] : undefined);
     return RIGS[rigId]?.hit[name] ?? 0;
 }
 

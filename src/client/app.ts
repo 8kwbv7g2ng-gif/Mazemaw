@@ -27,6 +27,7 @@ interface App
     log: string[];
     mergeMode: boolean;
     target: number;               // 戦闘で狙う敵（敵が複数のとき）
+    struck: number;               // 今の攻撃を当てた敵。倒すと target は別の敵に移るので、動きのために別に覚える
     sel: number[];
     bmsg: string;
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
@@ -45,7 +46,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -151,7 +152,8 @@ function onCard(i: number): void
         if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
         render(); return;
     }
-    dispatch({ t: "card", i, e: targetFoe(b) });
+    app.struck = targetFoe(b);
+    dispatch({ t: "card", i, e: app.struck });
 }
 function onMerge(): void
 {
@@ -371,6 +373,20 @@ function monsterSvg(boss: boolean, left = 530, top = 66, w = 170, h = 150): stri
 /** 狙う敵（押して選んだ敵。倒れていたら、生きている最初の敵） */
 const targetFoe = (b: Battle): number => pickFoe(b, app.target);
 
+/** 敵の絵の場所 [左, 上, 幅, 高さ]。1体のときは大きく、複数のときは横に並べる */
+function foeBox(b: Battle, i: number): [number, number, number, number]
+{
+    const n = foeCount(b), w = Math.floor(290 / n), size = Math.min(w - 8, 120);
+    return n < 2 ? [530, 66, 170, 150] : [510 + i * w + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)];
+}
+
+/** 飛ばした物を当てる場所。顔のまん中ではなく、こちらを向いた側の端 */
+function foeSpot(b: Battle, i: number): [number, number]
+{
+    const [x, y, w, h] = foeBox(b, i);
+    return [x + w * 0.23, y + h * 0.42];
+}
+
 /** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態・次の行動を、敵ごとに出す */
 function foesHtml(b: Battle): string
 {
@@ -379,9 +395,8 @@ function foesHtml(b: Battle): string
     for (let i = 0; i < n; i++)
     {
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
-        const size = Math.min(w - 8, 120);
         const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)) +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", ...foeBox(b, i)) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
             '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
@@ -666,7 +681,8 @@ function render(): void
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
-    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack") + "s"; e.classList.add("on"); } app.fx = ""; }
+    const fight = app.run ? battleOf(app.run, ME) : null, foe = fight ? foeSpot(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined;
+    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack", foe) + "s"; e.classList.add("on"); } app.fx = ""; }
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------

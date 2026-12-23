@@ -6,19 +6,21 @@ export type FrameBox = [number, number, number, number, number, number];
 /** idle は、体を止めたまま、腕の絵だけを切りかえる待機（無いキャラは、息と布だけで動かす） */
 export interface FrameSheet { size: number[]; frames: Record<string, number[]>; idle?: ArmIdle }
 
-/** 1つの姿勢を見せる間。k＝傾き（＋で頭が敵の方へ）、s＝縦の伸び。[始まり, 終わり]。快く見えるよう、始めの move 秒で動ききる */
-export interface Shot { t: number; f: number; k: [number, number]; s: [number, number]; move: number }
+/** 1つの姿勢を見せる間。k＝傾き（＋で頭が敵の方へ）、s＝縦の伸び。[始まり, 終わり]。快く見えるよう、始めの move 秒で動ききる。
+ *  ghost＝この姿勢に変わるときの残像の濃さ（0〜1。書かなければ1）。コマの間が細かい所は、薄くしないと残像が重なって見づらい */
+export interface Shot { t: number; f: number; k: [number, number]; s: [number, number]; move: number; ghost?: number }
 /** 刃や盾の軌跡。中心 c のまわりを、角度 a（度。0＝右、＋で時計回り）から a へ。r は外の半径 */
 export interface Arc { t: number; grow: number; fade: number; c: [number, number]; a: [number, number]; r: [number, number]; thin: number; color: [number, number, number] }
 /** 手を離れて飛ぶ物（コイン）。a から b へ、山なりに飛ぶ。up＝まっすぐ結んだ線から上がる高さ、turns＝その間に回る数。JSON から読むので、組の長さは決めない */
 export interface Toss { t: number[]; a: number[]; b: number[]; up: number; turns: number }
 /** 腕だけが動く待機。shots は [始まる秒, 腕の絵の名前]。腕の絵の最後の2つの数は、構えの絵の中の場所 */
 export interface ArmIdle { len: number; shots: (string | number)[][]; toss: Toss }
-/** 攻撃で飛ばす物。r＝絵に対する大きさ、tail＝後ろに引く光の長さ（0〜1。飛んだ道のりに対する割合） */
-export interface Fly extends Toss { r: number; tail: number; color: [number, number, number] }
-/** 当たった所の、星形の光。r＝とがった先までの長さ */
-export interface Spark { t: number; fade: number; c: [number, number]; r: number; color: [number, number, number] }
-export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[] }
+/** 攻撃で飛ばす物。hand＝手の場所。way が go なら手から敵へ、back なら敵から手へ飛ぶ。r＝絵に対する大きさ、tail＝後ろに引く光の長さ（0〜1。飛んだ道のりに対する割合） */
+export interface Fly { t: [number, number]; hand: [number, number]; way: "go" | "back"; up: number; turns: number; r: number; tail: number; color: [number, number, number] }
+/** 敵に当たった所の、星形の光。r＝とがった先までの長さ */
+export interface Spark { t: number; fade: number; r: number; color: [number, number, number] }
+/** aim＝敵に当たる場所。戦闘画面からねらった敵の場所が渡されたら、そちらを使う */
+export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[]; aim?: [number, number] }
 export interface FrameSpec
 {
     stance: number;                       // 構えの絵の番号
@@ -56,11 +58,12 @@ export class FrameHero
     private now = 0;
     private idleAt = 0;                   // 待機のくり返しの中の秒
     private motion: FrameMotion | null = null;
+    private aim: [number, number] = [0, 0];
     private frame: number;
     private k = 0;
     private s = 1;
     private calmness = 1;                 // 1＝待機（息と布が動く）、0＝攻撃中
-    private ghosts: { f: number; k: number; s: number; left: number }[] = [];
+    private ghosts: { f: number; k: number; s: number; left: number; power: number }[] = [];
 
     constructor(readonly canvas: HTMLCanvasElement, private readonly spec: FrameSpec, private readonly sheet: FrameSheet, image: HTMLImageElement, view: [number, number, number, number])
     {
@@ -88,11 +91,11 @@ export class FrameHero
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     }
 
-    play(name: string): void
+    play(name: string, aim?: [number, number]): void
     {
         const m = this.spec.motions[name];
         if (!m) return;
-        this.motion = m; this.now = 0; this.idleAt = 0; this.busy = true;
+        this.motion = m; this.aim = aim ?? m.aim ?? [0, 0]; this.now = 0; this.idleAt = 0; this.busy = true;
     }
 
     step(dt: number): void
@@ -105,7 +108,7 @@ export class FrameHero
         if (!m) { this.idleAt = (this.idleAt + dt) % (this.sheet.idle?.len ?? 1); return; }
         this.now += dt;
         const shot = m.shots.reduce((a, b) => b.t <= this.now ? b : a), e = 1 - (1 - Math.min(1, (this.now - shot.t) / shot.move)) ** 3;
-        if (shot.f !== this.frame) { this.ghosts.push({ f: this.frame, k: this.k, s: this.s, left: GHOST_SEC }); this.frame = shot.f; }
+        if (shot.f !== this.frame) { this.ghosts.push({ f: this.frame, k: this.k, s: this.s, left: GHOST_SEC, power: shot.ghost ?? 1 }); this.frame = shot.f; }
         this.k = shot.k[0] + (shot.k[1] - shot.k[0]) * e;
         this.s = shot.s[0] + (shot.s[1] - shot.s[0]) * e;
         if (this.now >= m.len) { this.motion = null; this.busy = false; this.k = 0; this.s = 1; this.frame = this.spec.stance; }
@@ -116,11 +119,11 @@ export class FrameHero
         const g = this.gl;
         g.viewport(0, 0, this.canvas.width, this.canvas.height);
         g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
-        for (const h of this.ghosts) this.pose(h.f, h.k, h.s, h.left / GHOST_SEC * GHOST_MAX, true);
+        for (const h of this.ghosts) this.pose(h.f, h.k, h.s, h.left / GHOST_SEC * GHOST_MAX * h.power, true);
         this.pose(this.frame, this.k, this.s, 1, false);
         if (!this.motion && this.sheet.idle) this.toss(this.sheet.idle.toss, this.idleAt);
         for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
-        for (const f of this.motion?.flies ?? []) { this.tail(f, this.now); this.toss(f, this.now, f.r); }
+        for (const f of this.motion?.flies ?? []) { const o = { ...f, a: f.way === "go" ? f.hand : this.aim, b: f.way === "go" ? this.aim : f.hand }; this.tail(o, this.now); this.toss(o, this.now, f.r); }
         for (const p of this.motion?.sparks ?? []) this.spark(p, this.now - p.t);
     }
 
@@ -168,7 +171,7 @@ export class FrameHero
     }
 
     /** 飛ぶ物の後ろの光。速い物は1こまで大きく進むので、光が無いと、どこから来たか分からない */
-    private tail(o: Fly, t: number): void
+    private tail(o: Fly & Toss, t: number): void
     {
         const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number], n = 24, v: number[] = [];
         if (t < t0 || t > t1 + 0.08) return;                  // 当たったあとも、すぐには消さない
@@ -187,7 +190,7 @@ export class FrameHero
         const u = t / p.fade, power = (1 - u) ** 2, grow = 0.55 + 0.45 * (1 - (1 - u) ** 4);
         for (let i = 0; i < 8; i++)                          // とがった光を8本。1本おきに短くする
         {
-            const q = (i * 45 + 12) * Math.PI / 180, r = p.r * grow * (i % 2 ? 0.55 : 1), c = Math.cos(q), s = Math.sin(q), w = p.r * 0.09 * power, [x, y] = p.c;
+            const q = (i * 45 + 12) * Math.PI / 180, r = p.r * grow * (i % 2 ? 0.55 : 1), c = Math.cos(q), s = Math.sin(q), w = p.r * 0.09 * power, [x, y] = this.aim;
             this.strip([x - s * w, y + c * w, -1, 0, ...p.color, power, x + s * w, y - c * w, -1, 0, ...p.color, power, x + c * r, y + s * r, -1, 0, ...p.color, 0]);
         }
     }
@@ -237,31 +240,39 @@ export const NOA: FrameSpec = {
 };
 
 /** ジャック：体は息だけ、手はコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。
- *  攻撃は、コインを指ではじいて撃ち、帽子に手をやり、戻ってきたコインを受ける（ユーザーが選んだ動き）。今は決めの姿8つで、間のコマが届いたら足す。絵の番号は、100＋時間の順の番号（1〜24）。
- *  敵の場所は戦闘画面の配置で決まるので、飛ぶ先（1130, -240）と枠の広さ（hero.ts の view・style.css）は、いっしょに直す */
+ *  攻撃は、コインを指ではじいて撃ち、帽子に手をやり、戻ってきたコインを受ける（ユーザーが選んだ動き）。24コマのうち、今は16コマ。残りの8コマが届いたら足す。絵の番号は、100＋時間の順の番号（1〜24）。
+ *  コインは、ねらった敵へ飛ぶ（場所は app.ts の foeSpot）。敵の並びを変えたら、枠の広さ（hero.ts の view・style.css）もいっしょに直す */
 export const JACK: FrameSpec = {
     stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 110 }, sway: null,     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
     motions: {
         attack: {
-            len: 1.4, hit: 0.33,
+            len: 1.4, hit: 0.33, aim: [1130, -240],
             shots: [
-                { t: 0, f: 1, k: [0, -0.03], s: [1, 0.985], move: 0.06 },
-                { t: 0.05, f: 102, k: [0.03, -0.03], s: [1.01, 0.985], move: 0.10 },     // 引き：足を上げ、手を引く
-                { t: 0.15, f: 105, k: [-0.06, 0.02], s: [1.02, 0.99], move: 0.11 },      // ねらい：大きく踏み込む
-                { t: 0.27, f: 107, k: [0.03, 0], s: [0.985, 1], move: 0.06 },            // はじいた直後
-                { t: 0.33, f: 108, k: [0.03, -0.02], s: [0.99, 1.005], move: 0.16 },     // 反動。止めて見せる
-                { t: 0.56, f: 114, k: [-0.02, 0], s: [0.985, 1], move: 0.16 },           // 帽子に手
-                { t: 0.76, f: 117, k: [0.01, 0], s: [1, 1], move: 0.08 },                // 手を下ろす
-                { t: 0.85, f: 119, k: [0.01, -0.01], s: [1, 1], move: 0.12 },            // 足を引く
-                { t: 1.0, f: 122, k: [0, 0], s: [1.012, 0.995], move: 0.16 },            // 受け止めて、少し沈む
-                { t: 1.26, f: 1, k: [0, 0], s: [0.985, 1], move: 0.14 },
+                { t: 0, f: 1, k: [0, -0.01], s: [1, 1], move: 0.03, ghost: 0 },
+                { t: 0.033, f: 101, k: [-0.01, -0.02], s: [1, 0.995], move: 0.06, ghost: 0.3 },
+                { t: 0.09, f: 102, k: [-0.02, -0.03], s: [1, 0.99], move: 0.05, ghost: 0.3 },      // 引き：足を上げ、手を引く
+                { t: 0.14, f: 104, k: [-0.02, 0], s: [1, 1], move: 0.05, ghost: 0.4 },      // 踏み出す
+                { t: 0.19, f: 105, k: [-0.02, 0.02], s: [1.01, 0.99], move: 0.08, ghost: 0.6 },      // ねらい：大きく踏み込む
+                { t: 0.27, f: 107, k: [0.03, 0], s: [0.985, 1], move: 0.06, ghost: 1 },      // はじいた直後
+                { t: 0.33, f: 108, k: [0.01, -0.02], s: [0.99, 1.005], move: 0.1, ghost: 0.6 },      // 反動。手が上まで流れる
+                { t: 0.433, f: 109, k: [-0.02, -0.015], s: [1.002, 1], move: 0.07, ghost: 0.2 },
+                { t: 0.508, f: 111, k: [-0.015, -0.01], s: [1, 1], move: 0.07, ghost: 0.3 },      // 右手が帽子へ
+                { t: 0.583, f: 113, k: [-0.01, -0.005], s: [1, 1], move: 0.07, ghost: 0.4 },
+                { t: 0.65, f: 114, k: [-0.005, 0], s: [0.995, 1], move: 0.11, ghost: 0.3 },      // 帽子に手。少し止める
+                { t: 0.767, f: 116, k: [0, 0], s: [1, 1], move: 0.05, ghost: 0.5 },      // 手を下ろす
+                { t: 0.81, f: 117, k: [0, 0.005], s: [1, 1], move: 0.05, ghost: 0.2 },
+                { t: 0.87, f: 119, k: [0.005, 0.005], s: [1, 1], move: 0.05, ghost: 0.3 },      // 足を引く
+                { t: 0.92, f: 120, k: [0.005, 0], s: [1, 1], move: 0.08, ghost: 0.4 },      // 手のひらで待つ
+                { t: 1, f: 122, k: [0, 0], s: [1.012, 0.995], move: 0.14, ghost: 0.4 },      // 受け止めて、少し沈む
+                { t: 1.175, f: 123, k: [0, 0], s: [0.996, 1], move: 0.1, ghost: 0.4 },
+                { t: 1.29, f: 1, k: [0, 0], s: [1, 1], move: 0.1, ghost: 0.3 },
             ],
             arcs: [],
             flies: [
-                { t: [0.27, 0.33], a: [234.5, -293.6], b: [1130, -240], up: 0, turns: 1, r: 1.5, tail: 0.75, color: [1, 0.82, 0.35] },
-                { t: [0.33, 1.0], a: [1130, -240], b: [161, -279], up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
+                { t: [0.27, 0.33], hand: [234.5, -293.6], way: "go", up: 0, turns: 1, r: 1.5, tail: 0.75, color: [1, 0.82, 0.35] },
+                { t: [0.33, 1.0], hand: [161, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
             ],
-            sparks: [{ t: 0.33, fade: 0.26, c: [1130, -240], r: 150, color: [1, 0.88, 0.5] }],
+            sparks: [{ t: 0.33, fade: 0.26, r: 150, color: [1, 0.88, 0.5] }],
         },
     },
 };

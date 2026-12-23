@@ -10,7 +10,7 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_2.md?v=24d4f9
 Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_B.png?v=407a40
 Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
-Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/finished_1.jpg?v=754136
+Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/finished_1.jpg?v=1cf8e0
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
@@ -28,7 +28,7 @@ If you cannot open any of these links, do not make anything. Tell me which link 
 
 **Image 3**（先にできた絵）
 
-![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/finished_1.jpg?v=754136)
+![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/finished_1.jpg?v=1cf8e0)
 
 ## Request
 

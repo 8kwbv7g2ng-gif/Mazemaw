@@ -51,7 +51,7 @@ def request(name, title, guide, cells, note):
     if not name.startswith("jack_idle"):
         links = [("姿勢の見本", guide), ("キャラの見本", LOOK)]
         if name in ("jack_attack_2", "jack_attack_3"):
-            links.append(("先にできた絵", G + "jack-attack/finished_1.jpg"))      # 足の置き方を直した1枚目（attack_art.py）
+            links.append(("先にできた絵", G + f"jack-attack/finished_{int(name[-1]) - 1}.jpg"))      # 足やコートを直した、1つ前の絵（attack_art.py）
     if name == STANCE:
         links = [("姿勢の見本", guide), ("今の立ち絵", G + "jack-moves/jack_now.png")]
         text = (ROOT / G / "jack-moves/stance-prompt.txt").read_text().strip()
