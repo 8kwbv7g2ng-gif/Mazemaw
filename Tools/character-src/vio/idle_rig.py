@@ -364,30 +364,44 @@ def mix(art, front, a, b, pa, pb, s, move=0, swap=(.4, .6)):
 
 
 # ---- 4. 何秒に何をするか ----------------------------------------------------------------
-# 1周20秒。0〜3.6秒と、終わりの少しは、眼鏡に手をやったまま呼吸だけ
-DOWN = (3.6, 4.7)            # 手を、眼鏡からあごの前へ下ろす
-REACH = (4.45, 5.55)         # 腰の地図へ手をのばす
-PULL = (5.8, 7.2)            # つまんで、前へ引き出す
-LIFT = (7.15, 8.5)           # 前へ持ち上げて、敵の方へ寝かせる
-BOTH = (8.5, 9.5)            # 右手を下にそえて、両手で持つ → 読む
+# 1周20秒。0〜6.2秒と、終わりの少しは、眼鏡に手をやったまま呼吸だけ
+# 地図を見るまでは約3秒で、きびきびと（2026-12-23 ユーザー）。始まりと終わりだけゆっくりにして、途中で手を止めない
+DOWN = (6.25, 6.7)           # 手を、眼鏡からあごの前へ下ろす
+REACH = (6.7, 7.4)           # 腰の地図へ手をのばす
+PULL = (7.45, 8.25)          # つまんで、前へ引き出す
+LIFT = (8.25, 9.0)           # 前へ持ち上げて、敵の方へ寝かせる
+UNDERHAND = (8.55, 9.5)      # その間に、右手を地図の下へ出す
+BOTH = (9.0, 9.5)            # 両手で持つ → 読む
 APART = (13.6, 14.4)         # 右手を巻物へもどす
 SINK = (14.3, 15.5)          # 地図を下ろす
 STOW = (15.5, 16.8)          # 腰へもどす
-LEAVE = (17.0, 18.1)         # 手をはなす
-RAISE = (17.85, 18.9)        # 手を眼鏡へ上げる
+LEAVE = (17.0, 18.0)         # 手をはなす
+RAISE = (18.0, 18.9)         # 手を眼鏡へ上げる
 PUSH = (18.95, 19.25, 19.4, 19.8)      # 眼鏡を上げて、もどす
 READ = 1.5                   # 読んでいる間の、小さなゆれの速さ
 
 
-def on(a, b, t):
-    """a の間に 0→1、b の間に 1→0"""
-    return float(ss(*a, t) * (1 - ss(*b, t)))
+def start(a, b, x):
+    """ゆっくり始まって、止まらずに次の動きへ渡す"""
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (2 - t)
+
+
+def stop(a, b, x):
+    """前の動きの速さを受けついで、ゆっくり止まる"""
+    return 1 - start(-b, -a, -x)
+
+
+def on(a, b, t, up=ss, down=ss):
+    """a の間に 0→1、b の間に 1→0。up・down＝速さの変わり方"""
+    return float(up(*a, t) * (1 - down(*b, t)))
 
 
 def pose(t):
     t = t % LOOP
     return dict(
-        low=2 * on(DOWN, RAISE, t), reach=on(REACH, LEAVE, t), pull=on(PULL, STOW, t), lift=on(LIFT, SINK, t), both=on(BOTH, APART, t),
+        low=2 * on(DOWN, RAISE, t, start, stop), reach=on(REACH, LEAVE, t, stop, start), pull=on(PULL, STOW, t, start), lift=on(LIFT, SINK, t, stop), both=on(BOTH, APART, t),
+        right=on(UNDERHAND, APART, t),
         push=on(PUSH[:2], PUSH[2:], t), look=on((REACH[0] + .1, REACH[1]), (LEAVE[0] + .2, LEAVE[1]), t),
         eyes=on((REACH[0] + .1, REACH[0] + .3), (LEAVE[1] - .5, LEAVE[1] - .3), t), wave=(t - BOTH[1]) * READ,
     )
@@ -413,9 +427,9 @@ def draw(t):
     m = EYES * (1 - p["eyes"])
     body = (BODY * (1 - m) + _ahead * m).astype(np.float32)
     right, rolls = RIGHT["b"], ROLLS
-    if both > 0:
-        right = mix(RIGHT, None, "b", "c", RIGHT_MARK["b"], RIGHT_MARK["c"], both)[0]
-        rolls = bend([ROLLS], ROLL_MARK["b"], between(ROLL_MARK["b"], ROLL_MARK["c"], both))[0]
+    if p["right"] > 0:
+        right = mix(RIGHT, None, "b", "c", RIGHT_MARK["b"], RIGHT_MARK["c"], p["right"])[0]
+        rolls = bend([ROLLS], ROLL_MARK["b"], between(ROLL_MARK["b"], ROLL_MARK["c"], p["right"]))[0]
     body = bow(over(right, over(rolls, body)), 6.5 * p["look"] * (1 - .35 * k) + (2 + .8 * np.sin(p["wave"])) * both - 2 * p["push"])
 
     if s <= 0:                                            # 眼鏡 → あごの前（1〜3番の絵）
@@ -455,6 +469,6 @@ def draw(t):
     g = np.radians(1.2 * np.sin(p["wave"]) * both)        # 紙の先が、ゆっくり上下する
     sheet = blend(a, b, polar(MARK[a], MARK[b], f) @ np.array([[np.cos(g), np.sin(g)], [-np.sin(g), np.cos(g)]]) + hold, float(ss(*swap, f)))
     if both <= 0:
-        free = float(ss(.8, 1, k))                        # 右手が前へ出るときは、地図が右手の上になる
+        free = float(max(ss(.8, 1, k), ss(0, .1, p["right"])))                        # 右手が前へ出るときは、地図が右手の上になる
         sheet = sheet * (UNDER * (1 - free) + free)
     return over(arm * front, over(sheet, over(body, arm)))
