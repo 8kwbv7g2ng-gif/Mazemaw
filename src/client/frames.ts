@@ -15,10 +15,10 @@ export interface Arc { t: number; grow: number; fade: number; c: [number, number
 export interface Toss { t: number[]; a: number[]; b: number[]; up: number; turns: number }
 /** 腕だけが動く待機。shots は [始まる秒, 腕の絵の名前]。腕の絵の最後の2つの数は、構えの絵の中の場所 */
 export interface ArmIdle { len: number; shots: (string | number)[][]; toss: Toss }
-/** 攻撃で飛ばす物。hand＝手の場所。way が go なら手から敵へ、back なら敵から手へ飛ぶ。r＝絵に対する大きさ、tail＝後ろに引く光の長さ（0〜1。飛んだ道のりに対する割合） */
-export interface Fly { t: [number, number]; hand: [number, number]; way: "go" | "back"; up: number; turns: number; r: number; tail: number; color: [number, number, number] }
-/** 敵に当たった所の、星形の光。r＝とがった先までの長さ */
-export interface Spark { t: number; fade: number; r: number; color: [number, number, number] }
+/** 攻撃で飛ばす物。hand＝手の場所。way が go なら手から敵へ、back なら敵から手へ飛ぶ。r＝絵に対する大きさ、tail＝後ろに引く光の長さ（0〜1。飛んだ道のりに対する割合）、core＝光のまん中に重ねる白い筋の強さ（0〜1） */
+export interface Fly { t: [number, number]; hand: [number, number]; way: "go" | "back"; up: number; turns: number; r: number; tail: number; core?: number; color: [number, number, number] }
+/** 星形の光。c＝場所（書かなければ、敵に当たった所）、r＝とがった先までの長さ、glow＝まん中の丸い光の半径、ring＝広がる輪の、最後の半径 */
+export interface Spark { t: number; fade: number; c?: [number, number]; r: number; glow?: number; ring?: number; color: [number, number, number] }
 /** aim＝敵に当たる場所。戦闘画面からねらった敵の場所が渡されたら、そちらを使う */
 export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[]; aim?: [number, number] }
 export interface FrameSpec
@@ -173,24 +173,44 @@ export class FrameHero
     /** 飛ぶ物の後ろの光。速い物は1こまで大きく進むので、光が無いと、どこから来たか分からない */
     private tail(o: Fly & Toss, t: number): void
     {
-        const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number], n = 24, v: number[] = [];
+        const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number], n = 24;
         if (t < t0 || t > t1 + 0.08) return;                  // 当たったあとも、すぐには消さない
-        const u1 = Math.min(1, (t - t0) / (t1 - t0)), u0 = Math.max(0, u1 - o.tail), power = 1 - Math.max(0, t - t1) / 0.08, at = (u: number): [number, number] => [ax + (bx - ax) * u, ay + (by - ay) * u - 4 * o.up * u * (1 - u)];
-        for (let i = 0; i <= n; i++)
+        const beam = (wide: number, color: [number, number, number], bright: number): void =>
         {
-            const q = i / n, u = u0 + (u1 - u0) * q, [x, y] = at(u), [x2, y2] = at(u + 0.01), l = Math.hypot(x2 - x, y2 - y) || 1, w = 9 * o.r * q, nx = -(y2 - y) / l * w, ny = (x2 - x) / l * w;
-            v.push(x + nx, y + ny, -1, 0, ...o.color, q * q * power, x - nx, y - ny, -1, 0, ...o.color, q * q * power);
-        }
-        this.strip(v);
+            const v: number[] = [];
+            for (let i = 0; i <= n; i++)
+            {
+                const q = i / n, u = u0 + (u1 - u0) * q, [x, y] = at(u), [x2, y2] = at(u + 0.01), l = Math.hypot(x2 - x, y2 - y) || 1, w = wide * o.r * q, nx = -(y2 - y) / l * w, ny = (x2 - x) / l * w;
+                v.push(x + nx, y + ny, -1, 0, ...color, q * q * power * bright, x - nx, y - ny, -1, 0, ...color, q * q * power * bright);
+            }
+            const [x, y] = at(u1), [x0, y0] = at(u1 - 0.01), l = Math.hypot(x - x0, y - y0) || 1, dx = (x - x0) / l * wide * o.r, dy = (y - y0) / l * wide * o.r;
+            for (let i = 1; i <= 6; i++)                     // 先を丸くする（四角く切れて見えるため）
+            {
+                const c = Math.cos(i / 6 * Math.PI / 2), f = Math.sin(i / 6 * Math.PI / 2);
+                v.push(x + dx * f - dy * c, y + dy * f + dx * c, -1, 0, ...color, power * bright, x + dx * f + dy * c, y + dy * f - dx * c, -1, 0, ...color, power * bright);
+            }
+            this.strip(v);
+        };
+        const u1 = Math.min(1, (t - t0) / (t1 - t0)), u0 = Math.max(0, u1 - o.tail), power = 1 - Math.max(0, t - t1) / 0.08, at = (u: number): [number, number] => [ax + (bx - ax) * u, ay + (by - ay) * u - 4 * o.up * u * (1 - u)];
+        beam(9, o.color, 1);
+        if (o.core) beam(3.5, [1, 1, 1], o.core);
     }
 
     private spark(p: Spark, t: number): void
     {
         if (t < 0 || t > p.fade) return;
-        const u = t / p.fade, power = (1 - u) ** 2, grow = 0.55 + 0.45 * (1 - (1 - u) ** 4);
+        const u = t / p.fade, power = (1 - u) ** 2, grow = 0.55 + 0.45 * (1 - (1 - u) ** 4), [x, y] = p.c ?? this.aim, steps = 32;
+        const disc = (r0: number, r1: number, a0: number, a1: number): void =>      // 輪。内がわの半径 r0・明るさ a0 から、外がわの r1・a1 へ
+        {
+            const v: number[] = [];
+            for (let i = 0; i <= steps; i++) { const q = i / steps * Math.PI * 2, c = Math.cos(q), s = Math.sin(q); v.push(x + c * r0, y + s * r0, -1, 0, ...p.color, a0, x + c * r1, y + s * r1, -1, 0, ...p.color, a1); }
+            this.strip(v);
+        };
+        if (p.glow) disc(0, p.glow * grow, power * 0.9, 0);
+        if (p.ring) { const r = p.ring * (1 - (1 - u) ** 3), w = p.ring * 0.16 * (1 - u); disc(Math.max(0, r - w), r, 0, power * 0.9); disc(r, r + w * 0.4, power * 0.9, 0); }
         for (let i = 0; i < 8; i++)                          // とがった光を8本。1本おきに短くする
         {
-            const q = (i * 45 + 12) * Math.PI / 180, r = p.r * grow * (i % 2 ? 0.55 : 1), c = Math.cos(q), s = Math.sin(q), w = p.r * 0.09 * power, [x, y] = this.aim;
+            const q = (i * 45 + 12) * Math.PI / 180, r = p.r * grow * (i % 2 ? 0.55 : 1), c = Math.cos(q), s = Math.sin(q), w = p.r * 0.09 * power;
             this.strip([x - s * w, y + c * w, -1, 0, ...p.color, power, x + s * w, y - c * w, -1, 0, ...p.color, power, x + c * r, y + s * r, -1, 0, ...p.color, 0]);
         }
     }
@@ -277,10 +297,13 @@ export const JACK: FrameSpec = {
             ],
             arcs: [],
             flies: [
-                { t: [0.27, 0.33], hand: [243, -299], way: "go", up: 0, turns: 1, r: 1.5, tail: 0.75, color: [1, 0.82, 0.35] },
+                { t: [0.27, 0.33], hand: [243, -299], way: "go", up: 0, turns: 1, r: 2.6, tail: 0.9, core: 0.9, color: [1, 0.78, 0.28] },
                 { t: [0.33, 1.0], hand: [161, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
             ],
-            sparks: [{ t: 0.33, fade: 0.26, r: 150, color: [1, 0.88, 0.5] }],
+            sparks: [
+                { t: 0.27, fade: 0.14, c: [243, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
+                { t: 0.33, fade: 0.36, r: 250, glow: 120, ring: 170, color: [1, 0.86, 0.45] },             // 当たった所
+            ],
         },
     },
 };
