@@ -3,7 +3,7 @@ Muse の絵をそのまま並べると、顔（目の大きさ・口）と服の
 1. 頭は、立ち絵の1枚だけを使う。向きと場所をなめらかに動かし、うるんだひとみ・泣きそうな眉と口・閉じた目をかき足す（うるんだ目はユーザーが決めた）
 2. つえと宝石も、立ち絵の1本を動かす
 3. 体は、立ち絵と Muse の6枚（POSES）の目印（MARKS）を、なめらかな線の上で動かし、いちばん近い姿の絵をその形に変える
-使い方：python3 src/strike.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-strike-*.webp・frames.js・mouths.webp（口の案）。約35秒"""
+使い方：python3 src/strike.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-strike-*.webp・frames.js。約35秒"""
 import json, pickle, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -57,7 +57,7 @@ def poly(pts, shape, blur=.8):
 TEARS = [([(442, 344), (452, 354.3), (465, 346)], 5.2), ([(485.8, 357), (490, 366), (495, 361)], 3.2)]      # 下まぶたの線（手前と奥の目）と、たまった涙の深さ
 # 口の形 [線（3点）, 波の高さ, 開きぐあい, 歯]。立ち絵の画素
 MOUTHS = {"wave": ([(466.5, 400.6), (474.8, 397.2), (483, 399.6)], 1, 0, 0), "sulk": ([(467.5, 402), (475.5, 395.2), (483.2, 399.8)], 0, 0, 0), "part": ([(470.5, 399.4), (476.5, 396.4), (483, 398.4)], 0, 4, 0), "ajar": ([(468.5, 399.4), (476, 394.8), (483.6, 397.6)], 0, 7.4, 0), "clench": ([(466.5, 399.4), (475, 396), (483.6, 397.8)], .4, 5, 1)}
-MOUTH = "wave"
+MOUTH = "wave"      # ユーザーが決めた
 
 
 def curve(p, n=80):
@@ -286,12 +286,6 @@ def pack(frames, wide=2400, high=1700):
     return [trim(a) for a in sheets], places
 
 
-def mouth_sheet():
-    """口の案を、目を開けた顔と閉じた顔で並べる（ページで選んでもらう用）"""
-    shots = [[np.dstack([face(REF[..., :3], shut, 1, 0, m), REF[..., 3]])[225:440, 325:540] for m in MOUTHS] for shut in (0, 1)]
-    return Image.fromarray(np.vstack([np.hstack(row) for row in shots]).round().astype(np.uint8))
-
-
 if __name__ == "__main__":
     cv2.setNumThreads(1)      # 計算役を分ける前に OpenCV が自分で分かれると、待ち合ったまま止まる
     span = lambda a, b, n: [round(a + (b - a) * i / n, 4) for i in range(1, n + 1)]
@@ -314,5 +308,4 @@ if __name__ == "__main__":
     shots = [{"at": t, "name": name(t), "cut": c, "head": k} for t, c, k in zip(times, places, skulls)]
     data = {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], "strike": {"files": files, "hit": HIT, "end": END, "shots": shots}}
     (HERE / "frames.js").write_text("// src/strike.py が作る。打撃のこま。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head＝こまの中の、頭の真ん中、scale＝立ち絵の画素との比\nconst FRAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
-    mouth_sheet().save(HERE / "mouths.webp", quality=90)
     print(len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
