@@ -18,7 +18,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heis
 
 | 順 | 動き | 人数 | 依頼文（全部コピーして貼る） | 見本（確かめる用） | 状態 |
 |---|---|---|---|---|---|
-| 1 | 立ち絵（敵の方を向いた、全コマの元） | 1人 | [key.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/key.txt) | [key.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/key.png) | **依頼中（先にこれだけ）** |
+| 1 | 立ち絵（敵の方を向いた、全コマの元） | 1人 | [key.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/key.txt) | [key.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/key.png) | 届いた。向きは合格。**ユーザーの確認待ち** |
 | 2 | 待機（1〜4） | 4人 | [sheet1a_idle.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1a_idle.txt) | [sheet1a_idle.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1a_idle.png) | 立ち絵が決まってから |
 | 3 | 待機（5〜8） | 4人 | [sheet1b_idle.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1b_idle.txt) | [sheet1b_idle.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1b_idle.png) | 待機（1〜4）のあと、同じ会話で頼む |
 | 4 | 攻撃（前半） | 8人 | [sheet2_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2_attack.txt) | [sheet2_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2_attack.png) | 待機が決まってから。見本を大きく作り直すので、まだ頼まない |
@@ -39,6 +39,8 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heis
 
 - 2026-12-23 待機の2回目（1〜4番。描き直し）：きれいさ・足の開き・奥の手はよくなった。体が正面を向き、片足が敵と反対を向いているので、敵と向き合って見えない（ユーザー「向き合ってる？」）。戦闘画面にキリ・ノアと並べて確かめた
   - 直したこと：元の絵（正面向き）の体をそのまま写していたので、先に、敵の方を向いた立ち絵を1枚描いてもらい、それを全コマの元にする。見本は、体をもっと敵の方へ回し、胸のボタン・ベルトの金具・つま先の色で向きが読めるようにした
+
+- 2026-12-23 立ち絵（1回目）：体・顔・両方のつま先が敵の方を向いた。背の高さも見本と同じ。戦闘画面にキリ・ノアと並べて確かめた。元の絵とちがう所は、ズボンのひし形の模様、うしろへ流れた髪、少し明るい羽根
 
 ### 置く前に見る所
 

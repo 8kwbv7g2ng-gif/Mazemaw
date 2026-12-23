@@ -74,9 +74,9 @@ def biggest(m):
 
 
 def heel(al, metre):
-    """体の一番下と、下から 28 センチの間で一番左の所（後ろ足のかかと。寝た姿勢では足の先）。両足がくっついた絵や、寝た姿勢でも読める"""
+    """体の一番下と、下から 10 センチの間で一番左の所（後ろ足のかかと。寝た姿勢では足の先）。両足がくっついた絵や、寝た姿勢でも読める。コートのすそ（床から約20センチ）を足と読みちがえないよう、幅は狭くする"""
     ys = np.where((al > 0.5).any(1))[0]
-    return float(np.where((al[max(0, ys.max() - round(metre * .28)):ys.max() + 1] > 0.5).any(0))[0][0]), float(ys.max())
+    return float(np.where((al[max(0, ys.max() - round(metre * .10)):ys.max() + 1] > 0.5).any(0))[0][0]), float(ys.max())
 
 
 def foot(al):
