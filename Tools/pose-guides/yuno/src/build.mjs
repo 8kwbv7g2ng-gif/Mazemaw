@@ -51,4 +51,4 @@ await Promise.all(SHEETS.map(drawSheet));
 fs.mkdirSync(out + "/strips", { recursive: true });
 for (const g of groups) g.list.forEach((d, i) => save(`strips/${g.id}-${i + 1}.webp`, d.img));
 fs.writeFileSync(out + "/strips/shots.js", "// strips/*.webp に並ぶ姿勢の [秒, 名前]。src/poses.js から作る\nconst SHOTS = {\n" + groups.map(g => ` ${g.id}: [\n` + g.list.map(({ name, hit, len, still, shots }) => "  " + JSON.stringify({ name, hit, len, still, shots })).join(",\n") + "\n ]").join(",\n") + "\n};\n");
-await b.close(); srv.close();
+await b.close(); srv.close(); await import("./requests.mjs");
