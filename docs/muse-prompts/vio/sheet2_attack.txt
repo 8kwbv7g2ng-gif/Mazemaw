@@ -1,34 +1,9 @@
-Draw one picture for my game: a sprite sheet with 8 figures of the same character, 4 across x 2 down. They are 8 consecutive frames of one smooth animation (attack, first half: open the map and point at the enemy).
-
-GET THE TWO REFERENCE PICTURES (open them yourself, I attach nothing)
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
 1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png
-2. Pose guide, 8 wooden mannequins: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2_attack.png
-They are also in the public GitHub repository 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, folder Tools/pose-guides/vio.
-If you can open them: redraw picture 2 with every mannequin replaced by the character of picture 1, copying each pose, position and size exactly. Orange limbs = right arm and leg (near side), blue limbs = left arm and leg (far side); do not copy these colors.
-If you cannot open them: tell me so in one line, then draw from the text below.
+2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2_attack.png
 
-CHARACTER (identical in all 8 figures)
-A tall, slim, calm strategist. Long straight dark hair past the shoulders, warm light skin, blue eyes, round glasses. Wide-brimmed navy hat with a gold star and a big ragged red feather sweeping back to the left. Long navy coat to the calves with gold piping and gold starburst ornaments, navy vest with brass buttons, brown belt with a pouch, dark brown trousers, tall laced brown boots. Carries two old rolled parchment maps; the lower one has a loose sheet with a torn edge and a red route drawn on it. Style: dark fantasy storybook, inked line art with hatching, thin golden edge light on the outlines.
+Redraw image 2 as one 16:9 picture: replace all 8 mannequins with the character from image 1. Keep every pose, position, size, map and hat exactly as in image 2 (orange = right arm and leg, blue = left).
+They are frames of one animation, so face, clothes and size must be identical in all 8.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
 
-LAYOUT
-One 16:9 picture, 2048x1152 or larger, 4 equal columns x 2 equal rows, one figure per cell. Side view, everyone faces right, where the enemy is. Same camera and same scale in every cell: a standing figure with hat is 35% of the picture height. The floor line is at 45% of the picture height for the top row and 95% for the bottom row. "Near" = right arm or leg, closer to the viewer. "Far" = left arm or leg. The back leg is the near one (left in the picture), the front leg is the far one.
-
-POSES (left to right, top row first)
-1. Far hand pushes the glasses up at hat-brim height. Near arm holds the maps at the waist, tilted up to the right. Weight on the back leg.
-2. Almost the same as figure 1, body sinks a tiny bit.
-3. Almost the same, body starts to move forward to the right. Far hand still at the glasses.
-4. Near hand lifts the maps to chest height and the sheet starts to unroll. Far hand leaves the face, still at cheek height. Front foot lifts a little off the floor.
-5. Near arm swings back to the left and lifts the maps to head height behind the body; the sheet hangs half unrolled with a small roller at its lower end. Far index finger points straight up, elbow bent. Front foot in the air, toes up.
-6. Maps higher and further back, near arm almost straight; sheet three quarters unrolled. Far index finger points up and to the right. Front foot about to land, toes up.
-7. Sheet almost fully unrolled. Far arm opens to the right, forearm 45 degrees up, index finger pointing up-right. Front foot lands, body sinks into a lunge.
-8. KEY POSE. Deep lunge to the right. Far arm fully stretched to the right at shoulder height, index finger pointing at the enemy. Near arm holds the maps high behind, at hat height, sheet fully unrolled down to hip height. Back heel lifted, front foot flat.
-
-RULES
-- The frames are played one after another, so it must look like one single drawing that moves: same head size, body height, line thickness, light direction and ornaments in every figure. Coat tails, hair and feather change only a little from frame to frame.
-- Exactly one hat and two maps per figure, two arms, two legs, both boots visible.
-- Background flat pure green #00FF00. No floor, no shadow, no glow, no light effects, no motion blur.
-- No text, numbers, borders or grid lines. No mannequin parts. No blood, no wounds. Nothing cropped, figures do not touch each other.
-
-SAVE THE RESULT
-If you can write to GitHub: add the finished picture to 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet2_attack.png with the commit message "ヴィオの絵 sheet2_attack (#40)". Change no other file, open no pull request. Then tell me it is saved.
-If you cannot: show me the finished picture here.
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet2_attack.png. If you can't, show it here.

@@ -12,7 +12,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heis
 2. Muse が GitHub につながっていれば、絵は `Tools/character-src/<キャラ>/` に直接入る。つながっていなければ絵が表示されるので、[この画面](https://github.com/8kwbv7g2ng-gif/mazemaw/upload/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio)から入れて、緑の「Commit changes」を押す
 3. Claude に「置いた」と伝える。Claude が見本と並べて動かし、下の表の「状態」を直す
 
-依頼文の中には、キャラの絵と見本の URL、1人ずつの姿勢の説明、絵の置き場所と名前が入っている。Muse が画像を開けないときは、そう言ってから、姿勢の説明だけで描く（見本とのずれは大きくなる）。その場合だけ、`0_vio.png` と見本の2枚を付けて頼み直す。
+依頼文の中には、キャラの絵と見本の URL、守ること、絵の置き場所と名前が入っている。Muse が画像を開けないときは、描かずにそう言う。その場合だけ、`0_vio.png` と見本の2枚を付けて、同じ文で頼み直す。
 
 ## 依頼中：ヴィオの動き（54コマ、7枚）#40
 
