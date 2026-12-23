@@ -185,6 +185,9 @@ const curve = (p0: V, p1: V, p2: V, p3: V, f: number): V =>
 const ARC_VERT = "attribute vec2 p;attribute vec2 e;uniform vec4 view;varying vec2 v;void main(){v=e;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
 const ARC_FRAG = "precision mediump float;varying vec2 v;void main(){float a=v.y*smoothstep(0.,.75,v.x);vec3 c=mix(vec3(1.,.66,.27),vec3(1.,.97,.88),smoothstep(.35,.95,v.x));gl_FragColor=vec4(c*a,a)*.95;}";
 
+/** 足首から、足の裏のまん中までのずれ */
+const SOLE = [6, 31] as const;
+
 export class Rig
 {
     private gl: WebGLRenderingContext;
@@ -208,6 +211,8 @@ export class Rig
     private arcProg: WebGLProgram | null = null;
     private buf: Record<"q" | "p" | "m" | "arc", WebGLBuffer | null> = { q: null, p: null, m: null, arc: null };
     onHit: (() => void) | null = null;
+    /** 足の裏の場所（右・下が＋）と、床からの高さ。足もとの影を付けるために使う */
+    feet: [number, number, number][] = [];
 
     constructor(readonly canvas: HTMLCanvasElement, private spec: RigSpec, private parts: PartImage[], images: [TexImageSource, TexImageSource], private view: [number, number, number, number])
     {
@@ -364,6 +369,8 @@ export class Rig
             "leg-back": leg(ch("leg-back"), sp.knee.bf, onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
         };
         for (const n of Object.keys(cl)) curves[n] = (cl[n] as Cloth).curve();
+        const sole = (n: string, dx: number, dy: number): [number, number, number] => [ch(n).b[0] + dx + SOLE[0], ch(n).b[1] + SOLE[1], Math.max(0, -dy)];
+        this.feet = [sole("leg-front", p.ffx, p.ffy), sole("leg-back", p.bfx, p.bfy)];
         curves.pelvis = bend(ch("pelvis"), onHip(ch("pelvis").a), pel * 0.6, []);
         curves.belt = bend(ch("belt"), onHip(ch("belt").a), pel + lean * 0.12, []);
         // 手は腕の先（手首）につく

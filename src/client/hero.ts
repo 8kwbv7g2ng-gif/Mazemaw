@@ -31,24 +31,25 @@ const MAX_SWAY = 4;
 const BREATH_SEC = 3.4, BREATH_Y = 4.5;   // 呼吸の1往復の秒数と、頭が上下する大きさ
 const FRAME_MS = 33;                      // 約30コマ／秒。電池を使いすぎないため
 
-const HEROES: Record<string, { url: string; sway: Sway[] }> = {
-    kiri: { url: kiri, sway: [
+/** feet は、足の裏の場所（足もとの影を置く） */
+const HEROES: Record<string, { url: string; feet: [number, number, number][]; sway: Sway[] }> = {
+    kiri: { url: kiri, feet: [[128, 352, 0], [192, 345, 0]], sway: [
         { c: [78, 200], r: [56, 110], a: [112, 200], b: [50, 200], m: [7, 13], s: 2.6 },      // なびく布
         { c: [147, 45], r: [34, 24], a: [147, 66], b: [140, 34], m: [3.5, 0], s: 3.4 },       // 髪
     ] },
-    noa: { url: noa, sway: [
+    noa: { url: noa, feet: [[64, 351, 0], [180, 343, 0]], sway: [
         { c: [143, 248], r: [15, 48], a: [143, 208], b: [143, 280], m: [6, 0], s: 2.8 },      // 腰の布
     ] },
-    vio: { url: vio, sway: [
+    vio: { url: vio, feet: [[97, 351, 0], [172, 347, 0]], sway: [
         { c: [96, 47], r: [32, 24], a: [122, 47], b: [74, 47], m: [2, 6], s: 2.4 },           // 帽子の羽根
         { c: [92, 285], r: [30, 60], a: [92, 225], b: [92, 315], m: [8, 0], s: 3.0 },         // コートのすそ（左）
         { c: [180, 285], r: [22, 60], a: [180, 225], b: [180, 315], m: [8, 0], s: 3.0 },      // コートのすそ（右）
     ] },
-    yuno: { url: yuno, sway: [
+    yuno: { url: yuno, feet: [[82, 350, 0], [150, 350, 0]], sway: [
         { c: [205, 80], r: [20, 34], a: [205, 60], b: [205, 98], m: [5, 0], s: 2.2 },         // つえのしずく
         { c: [105, 325], r: [85, 75], a: [105, 250], b: [105, 350], m: [7, 0], s: 3.4 },      // 服のすそ
     ] },
-    jack: { url: jack, sway: [
+    jack: { url: jack, feet: [[112, 346, 0], [182, 350, 0]], sway: [
         { c: [75, 262], r: [50, 55], a: [118, 235], b: [45, 275], m: [5, 11], s: 2.6 },       // コートのすそ（左）
         { c: [186, 270], r: [20, 50], a: [186, 225], b: [186, 298], m: [6, 0], s: 2.6 },      // コートのすそ（右）
         { c: [165, 138], r: [18, 32], a: [160, 112], b: [168, 160], m: [6, 0], s: 2.2 },      // えりまきの先
@@ -82,7 +83,7 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 export const hasHero = (id: string): boolean => id in HEROES;
 
 /** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
-interface Actor { readonly canvas: HTMLCanvasElement; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
+interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
 interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const RIGS: Record<string, ActorDef> = {
@@ -105,6 +106,7 @@ function rigLoop(now: number): void
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
         rig.draw();
+        moveShade(rig.feet);
         // 描くのが追いつかず、こまの間隔がのび続けたら、一度だけ細かさを半分にする
         gaps.push(real);
         if (gaps.length >= 20)
@@ -136,6 +138,8 @@ function mountRig(box: HTMLElement, id: string): boolean
     box.classList.add("rig");
     box.replaceChildren(rig.canvas);
     rig.draw();
+    addShade(box, r.view);
+    moveShade(rig.feet);
     if (!calm() && !rigRaf) { rigLast = performance.now(); rigRaf = requestAnimationFrame(rigLoop); }
     return true;
 }
@@ -190,7 +194,40 @@ function setup(): boolean
     return true;
 }
 
-function still(box: Element, id: string): void { const h = HEROES[id]; if (h) box.innerHTML = '<img src="' + h.url + '" alt="">'; }
+function still(box: HTMLElement, id: string): void
+{
+    const h = HEROES[id];
+    if (!h) return;
+    box.innerHTML = '<img src="' + h.url + '" alt="">';
+    addShade(box, [0, 0, W, H]); moveShade(h.feet);
+}
+
+// ---- 足もとの影。影が無いと、背景の床に立って見えない。左右の足の下に濃い影、間に広く薄い影を置き、足の動きに付いていく ----
+const WIDE = 64;                                   // 広い影の、もとの幅の半分（style.css の .shade i:first-child）
+const shade = document.createElement("div");
+shade.className = "shade"; shade.innerHTML = "<i></i><i></i><i></i>";
+let shadeView: [number, number, number, number] = [0, 0, W, H], shadeK = 1;      // 絵の座標から、舞台の座標へ直すための値
+
+function addShade(box: HTMLElement, view: [number, number, number, number]): void
+{
+    box.prepend(shade);
+    shadeView = view; shadeK = box.offsetWidth / view[2];
+}
+
+function moveShade(feet: [number, number, number][]): void
+{
+    const at = feet.map(([x, y, up]) => ({ x: (x - shadeView[0]) * shadeK, y: (y - shadeView[1]) * shadeK, up: up * shadeK })), [a, b] = at, [wide, ...spots] = Array.from(shade.children) as HTMLElement[];
+    if (!a || !b || !wide) return;
+    wide.style.transform = "translate(" + ((a.x + b.x) / 2).toFixed(1) + "px," + ((a.y + b.y) / 2).toFixed(1) + "px) scaleX(" + (0.62 + Math.abs(a.x - b.x) / 2 / WIDE).toFixed(3) + ")";
+    spots.forEach((e, i) =>
+    {
+        const f = at[i];
+        if (!f) return;
+        const low = Math.max(0.25, 1 - f.up / 18);        // 足を上げたら、影は薄く小さくなる
+        e.style.transform = "translate(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px) scale(" + low.toFixed(2) + ")";
+        e.style.opacity = low.toFixed(2);
+    });
+}
 
 function draw(now: number): void
 {
@@ -228,6 +265,7 @@ export function mountHero(): void
         shown = id;
     }
     box.appendChild(canvas);
+    addShade(box, [0, 0, W, H]); moveShade(h.feet);
     draw(performance.now());
     if (!raf) raf = requestAnimationFrame(loop);
 }

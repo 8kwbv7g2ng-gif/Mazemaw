@@ -13,8 +13,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes sway{0%,100%{opacity:.30}9%{opacity:.72}17%{opacity:.48}29%{opacity:.95}38%{opacity:.60}47%{opacity:.78}58%{opacity:.12}69%{opacity:.52}76%{opacity:.36}88%{opacity:.85}}
 @keyframes pulse{0%,100%{opacity:.10}12%{opacity:.90}24%{opacity:.42}36%{opacity:.75}62%{opacity:.16}}
 @media (prefers-reduced-motion:reduce){.backdrop>.lit,#stage[data-backdrop="3"] .lit{animation:none}}
-/* 幕：文字がじかに載る上の帯と、名前・体力・手札のある下のほうは、黒い紙の色へ落として読めるようにする */
-.backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 142px,color-mix(in srgb,var(--paper) 68%,transparent) 180px,color-mix(in srgb,var(--paper) 86%,transparent) 212px,color-mix(in srgb,var(--paper) 90%,transparent) 300px,var(--paper) 430px)}
+/* 幕：文字がじかに載る上の帯と、名前・体力・手札のある下のほうは、黒い紙の色へ落として読めるようにする。足もとの床（y=215 まで）は見せる（立っている場所が分かるように） */
+.backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 192px,color-mix(in srgb,var(--paper) 70%,transparent) 217px,color-mix(in srgb,var(--paper) 88%,transparent) 236px,color-mix(in srgb,var(--paper) 90%,transparent) 300px,var(--paper) 430px)}
+/* キャラの手前を舞うチリ */
+.dust{position:absolute;z-index:2;pointer-events:none}
+/* 敵が複数のとき：名前が床の上に来るので、その後ろだけ、だ円に暗くする */
+.foeveil{left:470px;top:150px;width:330px;height:104px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--paper) 88%,transparent) 55%,transparent)}
+/* 足もとの影（hero.ts）。1つめが広く薄い影、あとの2つが足の真下の濃い影 */
+.shade{position:absolute;left:0;top:0;z-index:-1}
+.shade i{position:absolute;left:-21px;top:-5.5px;width:42px;height:11px;background:radial-gradient(closest-side,var(--dark) 25%,transparent)}
+.shade i:first-child{left:-64px;top:-11px;width:128px;height:22px;background:radial-gradient(closest-side,color-mix(in srgb,var(--dark) 94%,transparent),transparent)}
 /* 敵が複数のときの名前は、絵の明るい所にかかるので、文字のまわりだけ暗くする */
 #stage[data-backdrop]>.abs,#stage[data-backdrop]>div>.abs{text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .abs{position:absolute}
@@ -78,7 +86,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.lg .nm.s{font-size:12px;margin-top:4px}
 .card.lg .kd{font-size:9px!important;white-space:nowrap}
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く */
-.hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none}
+.hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
 .hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
 .hero.rig[data-char="noa"]{left:55px;top:-17px;width:298px;height:240px}

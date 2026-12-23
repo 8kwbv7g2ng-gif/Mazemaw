@@ -18,8 +18,10 @@ const LOOKS: readonly Look[] = [
     { base: floor3, lit: floor3Lit, x: 0.8, y: -5.0 },     // 心臓の間：床から、ふわりと上がる
 ];
 
-const COUNT = 64;                      // チリの数（変更前 46。スマホの大きさでは気づけなかった）
-const TOP = 56, BOTTOM = 236;          // チリを出す高さ（上の帯の下から、足もとまで）
+/** チリを出す場所と数。near はキャラの手前（数を少なく、大きめ）。手前にも舞うと、キャラが背景の中にいるように見える。文字と行動の枠にはかけない */
+interface Zone { x: number; y: number; w: number; h: number; count: number; size: number; alpha: number }
+const FAR: Zone = { x: 0, y: 56, w: SIZE.stageW, h: 176, count: 60, size: 1, alpha: 1 };
+const NEAR: Zone = { x: 44, y: 62, w: 250, h: 150, count: 9, size: 1.35, alpha: 0.42 };
 const FRAME_MS = 1000 / 30;            // 30回/秒で足りる（docs/quality-bar.md。電池のため、それ以上は描かない）
 const DOT = 32;                        // チリ1つの元の絵の大きさ（縮めて使う）
 const DENSITY = 2;                     // 描く細かさ（舞台の何倍か）
@@ -31,8 +33,10 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 /** 階の見た目。階を増やして絵がまだ無いときは、いちばん奥の絵を使う */
 const lookOf = (floorIndex: number): number => Math.min(floorIndex, LOOKS.length - 1);
 
-let box: HTMLElement | null = null, ctx: CanvasRenderingContext2D | null = null, dot: HTMLCanvasElement | null = null;
-let motes: Mote[] = [], shown = -1, raf = 0, last = 0;
+interface Layer { zone: Zone; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null; motes: Mote[] }
+
+let box: HTMLElement | null = null, layers: Layer[] = [], dot: HTMLCanvasElement | null = null;
+let shown = -1, raf = 0, last = 0;
 const loaded = new Map<string, HTMLImageElement>();
 
 /** 先に読んでおく（戦闘に入った瞬間に、絵が遅れて出ないように） */
@@ -50,7 +54,7 @@ export function preloadBackdrop(floorIndex: number): void
 /** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
 export function setStage(stage: HTMLElement, html: string, floorIndex: number | null): void
 {
-    for (const c of Array.from(stage.childNodes)) if (c !== box) c.remove();
+    for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas) c.remove();
     if (floorIndex === null) hide(stage);
     else show(stage, lookOf(floorIndex));
     stage.insertAdjacentHTML("beforeend", html);
@@ -59,7 +63,7 @@ export function setStage(stage: HTMLElement, html: string, floorIndex: number | 
 function hide(stage: HTMLElement): void
 {
     delete stage.dataset.backdrop;
-    box?.remove();                     // 外すと、ループは次の回で止まる
+    box?.remove(); layers[1]?.canvas.remove();      // 外すと、ループは次の回で止まる
 }
 
 function show(stage: HTMLElement, n: number): void
@@ -74,22 +78,29 @@ function show(stage: HTMLElement, n: number): void
         dot = drawDot(SKIN.motes[n] ?? SKIN.motes[0]);
         shown = n;
     }
-    if (!box.isConnected) stage.prepend(box);
+    if (!box.isConnected) stage.prepend(box, (layers[1] as Layer).canvas);
     if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
 }
 
-/** 重ねる順：弱い光の絵 → 強い光の絵 → チリ → 文字の所を暗くする幕 */
+/** 重ねる順：弱い光の絵 → 強い光の絵 → 奥のチリ → 文字の所を暗くする幕。手前のチリだけは、キャラより前に置く（style.css の .dust） */
 function build(): HTMLElement
 {
     const b = document.createElement("div");
     b.className = "backdrop";
-    b.innerHTML = '<i></i><i class="lit"></i><canvas></canvas><i class="veil"></i>';
-    const cv = b.querySelector("canvas") as HTMLCanvasElement;
-    cv.width = SIZE.stageW * DENSITY; cv.height = (BOTTOM - TOP) * DENSITY;
-    cv.style.top = TOP + "px"; cv.style.height = BOTTOM - TOP + "px";
-    ctx = cv.getContext("2d");
-    motes = Array.from({ length: COUNT }, () => ({ x: Math.random() * SIZE.stageW, y: TOP + Math.random() * (BOTTOM - TOP), z: Math.random() ** 1.6, sway: 4 + Math.random() * 9, phase: Math.random() * Math.PI * 2, blink: 0.25 + Math.random() * 0.5 }));
+    b.innerHTML = '<i></i><i class="lit"></i><i class="veil"></i>';
+    layers = [FAR, NEAR].map(makeLayer);
+    (layers[1] as Layer).canvas.className = "dust";
+    b.insertBefore((layers[0] as Layer).canvas, b.lastChild);
     return b;
+}
+
+function makeLayer(z: Zone): Layer
+{
+    const cv = document.createElement("canvas");
+    cv.width = z.w * DENSITY; cv.height = z.h * DENSITY;
+    Object.assign(cv.style, { left: z.x + "px", top: z.y + "px", width: z.w + "px", height: z.h + "px" });
+    const motes = Array.from({ length: z.count }, () => ({ x: Math.random() * z.w, y: Math.random() * z.h, z: Math.random() ** 1.6, sway: 4 + Math.random() * 9, phase: Math.random() * Math.PI * 2, blink: 0.25 + Math.random() * 0.5 }));
+    return { zone: z, canvas: cv, ctx: cv.getContext("2d"), motes };
 }
 
 /** まわりがぼけた粒。毎回ぼかすと重いので、先に1つ描いておく */
@@ -110,26 +121,28 @@ function loop(now: number): void
     if (!box?.isConnected) return;     // 戦闘の画面を離れたら止まる
     if (now - last >= FRAME_MS - 2)
     {
-        drawMotes(now / 1000, last ? Math.min(0.1, (now - last) / 1000) : 0);      // ほかのタブから戻ったときに、粒が飛ばないように上限を付ける
+        const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;      // ほかのタブから戻ったときに、粒が飛ばないように上限を付ける
+        for (const l of layers) drawMotes(l, now / 1000, dt);
         last = now;
     }
     if (!calm()) raf = requestAnimationFrame(loop);
 }
 
-function drawMotes(t: number, dt: number): void
+function drawMotes(l: Layer, t: number, dt: number): void
 {
+    const { ctx, zone } = l;
     if (!ctx || !dot) return;
-    const k = LOOKS[shown] as Look, h = BOTTOM - TOP;
+    const k = LOOKS[shown] as Look;
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    for (const m of motes)
+    for (const m of l.motes)
     {
-        const speed = 0.5 + m.z;
-        m.x = (m.x + k.x * speed * dt + SIZE.stageW) % SIZE.stageW;
-        m.y = TOP + (m.y - TOP + k.y * speed * dt + h) % h;
+        const speed = (0.5 + m.z) * zone.size;
+        m.x = (m.x + k.x * speed * dt + zone.w) % zone.w;
+        m.y = (m.y + k.y * speed * dt + zone.h) % zone.h;
         const x = m.x + Math.sin(t * 0.35 + m.phase) * m.sway, y = m.y + Math.sin(t * 0.27 + m.phase * 2) * m.sway * 0.5;
-        const edge = Math.min(1, (m.y - TOP) / 24, (BOTTOM - m.y) / 24, m.x / 20, (SIZE.stageW - m.x) / 20);       // 端で急に消えたり出たりしないように、うすくする
-        const size = 4.5 + m.z * 9;             // ぼけた縁まで入れた大きさ（変更前 2.6〜8）
-        ctx.globalAlpha = Math.max(0, edge) * (0.45 + 0.50 * (0.5 + 0.5 * Math.sin(t * m.blink * 2 + m.phase)));
-        ctx.drawImage(dot, (x - size / 2) * DENSITY, (y - TOP - size / 2) * DENSITY, size * DENSITY, size * DENSITY);
+        const edge = Math.min(1, m.y / 24, (zone.h - m.y) / 24, m.x / 24, (zone.w - m.x) / 24);       // 端で急に消えたり出たりしないように、うすくする
+        const size = (4.5 + m.z * 9) * zone.size;             // ぼけた縁まで入れた大きさ
+        ctx.globalAlpha = Math.max(0, edge) * zone.alpha * (0.45 + 0.50 * (0.5 + 0.5 * Math.sin(t * m.blink * 2 + m.phase)));
+        ctx.drawImage(dot, (x - size / 2) * DENSITY, (y - size / 2) * DENSITY, size * DENSITY, size * DENSITY);
     }
 }

@@ -80,6 +80,8 @@ export class FrameHero
     private to: string;
     private k = 1;
     private joints: Joints;
+    /** 足の裏の場所（右・下が＋）と、床からの高さ。足もとの影を付けるために使う */
+    feet: [number, number, number][] = [];
     private lag: P = [0, 0];              // 腰の布の遅れ
     private lagV: P = [0, 0];
     private trail: { a: P; b: P; age: number }[] = [];
@@ -168,7 +170,7 @@ export class FrameHero
         this.time += dt;
         const m = this.motion, stance = String(this.spec.stance), before = this.joints.hip as P;
         this.calmness = m ? Math.max(0, this.calmness - dt * 10) : Math.min(1, this.calmness + dt * 1.5);
-        let js = this.pose[stance] as Joints;
+        let js = this.pose[stance] as Joints, up = 0;
         this.from = this.to = stance; this.k = 1;
         if (m)
         {
@@ -180,7 +182,7 @@ export class FrameHero
                 const u = EASE[b.ease](Math.min(1, (this.now - a.t) / (b.t - a.t))), v = (k: "hx" | "hy" | "lean"): number => mix(a[k] ?? 0, b[k] ?? 0, u);
                 this.from = String(a.f); this.to = String(b.f); this.k = u;
                 js = between(this.pose[this.from] as Joints, this.pose[this.to] as Joints, u, this.sheet.poses[this.from]?.behind !== this.sheet.poses[this.to]?.behind);
-                const up = (b.lift ?? 0) * Math.sin(Math.PI * u);
+                up = (b.lift ?? 0) * Math.sin(Math.PI * u);
                 for (const n of ["a2", "t2"]) { const p = js[n] as P; js[n] = [p[0], p[1] - up]; }
                 js = this.bend(js, v("hx"), v("hy"), v("lean"));
             }
@@ -204,6 +206,8 @@ export class FrameHero
             }
         }
         this.joints = js;
+        const sole = (a: P, t: P, high: number): [number, number, number] => [(a[0] + t[0]) / 2, Math.max(a[1], t[1]) + high + 6, high];
+        this.feet = [sole(js.a1 as P, js.t1 as P, 0), sole(js.a2 as P, js.t2 as P, up)];
         for (const t of this.trail) t.age += dt;
         this.trail = this.trail.filter(t => t.age < TRAIL_SEC * 2);
         if (m && this.now >= m.trail[0] && this.now <= m.trail[1]) { const a = js.po as P, b = js.ti as P; this.trail.push({ a: mixP(a, b, 0.42), b: mixP(a, b, 1.02), age: 0 }); }

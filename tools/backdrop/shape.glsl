@@ -5,11 +5,12 @@ precision highp float;
 uniform int uFloor;      // 0=石の回廊 1=あばらの通路 2=心臓の間
 uniform vec2 uRes;
 layout(location = 0) out vec4 oGeo;    // 向き xyz、奥行き（光線の長さ）
-layout(location = 1) out vec4 oMat;    // 材質、陰（0〜1）、（あき）、溝や筋の強さ
-layout(location = 2) out vec4 oLit;    // 奥の光からの明るさ（影つき）。x=光が弱いとき、y=光が強いとき（光の場所も少しずれる）
+layout(location = 1) out vec4 oMat;    // 材質（1=床 2=壁 3=柱 4=門 5=土 6=骨 7=肉 8=血管 9=心臓 10=火 11=鉄 12=革・木）、陰（0〜1）、（あき）、溝や筋の強さ
+layout(location = 2) out vec4 oLit;    // 奥の光からの明るさ（影つき）。x=光が弱いとき、y=光が強いとき（光の場所も少しずれる）。z=灯り（たいまつ・ランタン）からの明るさ
 
-// ---- 目の位置。舞台（800×450）の y=150 が目の高さ。キャラの足もと（y=215 あたり）が約6m 先の床に合う ----
-const float EYE = 0.75, FOCAL = 520.0, HORIZON = 150.0;
+// ---- 目の位置。キャラ（足もと y=215、背の高さ約150px＝1.7m）が、約6m 先の床に立って見えるように合わせた。
+//      目の高さはキャラの胸のあたり（変更前 EYE 0.75・HORIZON 150。低すぎて、キャラだけ別の目線に見えた） ----
+const float EYE = 1.10, FOCAL = 520.0, HORIZON = 118.0;
 
 float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -50,11 +51,11 @@ vec2 stoneHall(vec3 p)
     gGroove = 0.0;
     float rough = (fbm(p * 2.6) - 0.5) * 0.10;
     // 床の敷石
-    float fl = p.y - blocks(p.xz + vec2(0.4, 0.0), vec2(1.7, 1.25), 3.0) * 0.55 - rough * 0.6;
+    float fl = p.y - blocks(p.xz + vec2(0.4, 0.0), vec2(1.05, 0.78), 3.0) * 0.40 - rough * 0.6;
     float gFloor = gGroove; gGroove = 0.0;
     vec2 res = vec2(fl, 1.0);
     // 左右の壁と、上のアーチ
-    float wall = 5.7 - abs(p.x) - (abs(p.x) > 4.6 ? blocks(p.zy, vec2(1.5, 0.72), sign(p.x) * 5.0) : 0.0) - rough;
+    float wall = 5.7 - abs(p.x) - (abs(p.x) > 4.6 ? blocks(p.zy, vec2(1.05, 0.46), sign(p.x) * 5.0) : 0.0) - rough;
     float vault = -ellipse(vec2(p.x, p.y - 1.2), vec2(6.3, 3.9)) - rough;
     float w = min(wall, vault);
     float gWall = gGroove; gGroove = 0.0;
@@ -63,8 +64,8 @@ vec2 stoneHall(vec3 p)
     for (int i = 0; i < 2; i++)
     {
         vec3 q = vec3(abs(p.x) - 4.75, p.y, p.z - (i == 0 ? 7.6 : 11.6));
-        float drum = abs(fract(q.y / 0.78) - 0.5) * 0.78;                    // 輪切りの石を積んだ柱
-        float col = length(q.xz) - 0.47 - 0.05 * smoothstep(0.0, 0.07, 0.39 - drum) - rough;
+        float drum = abs(fract(q.y / 0.52) - 0.5) * 0.52;                    // 輪切りの石を積んだ柱
+        float col = length(q.xz) - 0.47 - 0.05 * smoothstep(0.0, 0.05, 0.26 - drum) - rough;
         col = min(col, box(q - vec3(0, 0.16, 0), vec3(0.68, 0.2, 0.68)) - 0.05 - rough);
         col = min(col, box(q - vec3(0, 0.50, 0), vec3(0.56, 0.1, 0.56)) - 0.05 - rough);
         col = min(col, box(q - vec3(0, 3.15, 0), vec3(0.66, 0.16, 0.66)) - 0.05 - rough);
@@ -77,9 +78,9 @@ vec2 stoneHall(vec3 p)
     vec2 m = vec2(p.x, p.y - 0.25);
     float hole = ellipse(m, vec2(4.35, 2.35));
     float a = atan(m.y / 2.35, m.x / 4.35);
-    float slab = max(abs(p.z - 15.0) - 0.7 - blocks(p.xy, vec2(1.3, 0.62), 9.0), -hole) - rough;
-    float vs = abs(fract(a * 3.5) - 0.5) / 3.5 * 3.0;                         // 口のふちの石（くさび形に並ぶ）
-    float lip = length(vec2(max(abs(hole - 0.22) - 0.26, 0.0), max(abs(p.z - 14.5) - 0.62, 0.0))) - 0.07 - 0.05 * smoothstep(0.0, 0.08, 0.42 - vs) - rough;
+    float slab = max(abs(p.z - 15.0) - 0.7 - blocks(p.xy, vec2(0.95, 0.42), 9.0), -hole) - rough;
+    float vs = abs(fract(a * 5.0) - 0.5) / 5.0 * 3.0;                         // 口のふちの石（くさび形に並ぶ）
+    float lip = length(vec2(max(abs(hole - 0.22) - 0.26, 0.0), max(abs(p.z - 14.5) - 0.62, 0.0))) - 0.07 - 0.05 * smoothstep(0.0, 0.06, 0.29 - vs) - rough;
     float gate = min(slab, lip);
     // 上の歯と下の歯。長さはばらばら。1本おきに欠けている
     for (int i = -5; i <= 5; i++)
@@ -97,7 +98,7 @@ vec2 stoneHall(vec3 p)
     // くずれた石
     for (int i = 0; i < 9; i++)
     {
-        float fi = float(i), s = mix(0.14, 0.42, h1(fi + 0.5));
+        float fi = float(i), s = mix(0.09, 0.30, h1(fi + 0.5));
         vec3 c = vec3((mod(fi, 2.0) < 0.5 ? -1.0 : 1.0) * mix(3.3, 5.1, h1(fi + 11.0)), s * 0.45, mix(6.2, 13.0, h1(fi + 21.0)));
         vec3 r = p - c; float an = h1(fi + 31.0) * 3.0; r.xz = mat2(cos(an), -sin(an), sin(an), cos(an)) * r.xz; r.xy = mat2(0.94, -0.34, 0.34, 0.94) * r.xy;
         res = opU(res, vec2(box(r, vec3(s, s * 0.6, s * 0.8)) - 0.04 - rough, 3.0));
@@ -144,10 +145,10 @@ vec2 ribHall(vec3 p)
     // 床に散らばる骨と、大きな頭の骨（右の手前）
     for (int i = 0; i < 8; i++)
     {
-        float fi = float(i), an = h1(fi + 3.0) * 6.28, L = mix(0.3, 0.75, h1(fi + 8.0));
-        vec3 c = vec3((mod(fi, 2.0) < 0.5 ? -1.0 : 1.0) * mix(2.5, 4.3, h1(fi + 13.0)) + bend(6.0 + fi), 0.10, 6.3 + fi * 0.95), d = vec3(cos(an) * L, 0.10, sin(an) * L);
-        float b = capsule(p, c - d, c + d, 0.075, 0.075);
-        b = smin(b, min(length(p - c - d - vec3(0.05, 0.03, 0.05)), length(p - c + d - vec3(-0.05, 0.03, 0.05))) - 0.13, 0.08);
+        float fi = float(i), an = h1(fi + 3.0) * 6.28, L = mix(0.16, 0.34, h1(fi + 8.0));
+        vec3 c = vec3((mod(fi, 2.0) < 0.5 ? -1.0 : 1.0) * mix(2.5, 4.3, h1(fi + 13.0)) + bend(6.0 + fi), 0.03, 6.0 + fi * 0.8), d = vec3(cos(an) * L, 0.04, sin(an) * L);
+        float b = capsule(p, c - d, c + d, 0.032, 0.032);
+        b = smin(b, min(length(p - c - d - vec3(0.02, 0.01, 0.02)), length(p - c + d - vec3(-0.02, 0.01, 0.02))) - 0.058, 0.035);
         res = opU(res, vec2(b, 6.0));
     }
     vec3 s = p - vec3(4.35, 0.62, 8.3); s.xz = mat2(0.86, -0.5, 0.5, 0.86) * s.xz;
@@ -235,7 +236,81 @@ vec2 heartHall(vec3 p)
     return res;
 }
 
-vec2 scene(vec3 p) { return uFloor == 0 ? stoneHall(p) : uFloor == 1 ? ribHall(p) : heartHall(p); }
+// ---- 先に来た冒険者の灯りと落とし物。キャラと同じ、鉄・革・木でできた物を置いて、人のいる世界につなげる ----
+/** 灯りの芯の場所（1階は左右の柱のたいまつ、2階は骨につるしたランタン、3階は床のランタン） */
+vec3 lampPos(int i)
+{
+    if (uFloor == 0) return vec3(i == 0 ? -4.02 : 4.02, 1.60, 6.95);
+    if (uFloor == 1) return vec3(-3.95, 1.34, 6.9);
+    return vec3(-3.75, 0.22, 6.5);
+}
+
+/** 剣：刃・つば・にぎり。base に刺さり、dir へのびる */
+vec2 sword(vec3 p, vec3 base, vec3 dir)
+{
+    vec3 u = normalize(dir), s = normalize(cross(u, vec3(0.0, 0.0, 1.0))), q = p - base;
+    float h = dot(q, u), x = dot(q, s), z = dot(q, cross(u, s));
+    float blade = box(vec3(x, h - 0.32, z), vec3(0.036 - 0.004 * step(0.86, noise(vec3(h * 40.0, x * 9.0, 1.0))), 0.36, 0.006)) - 0.004;
+    float guard = box(vec3(x, h - 0.70, z), vec3(0.13, 0.016, 0.022)) - 0.008;
+    float grip = capsule(vec3(x, h, z), vec3(0, 0.70, 0), vec3(0, 0.88, 0), 0.021, 0.021), pom = length(vec3(x, h - 0.91, z)) - 0.034;
+    vec2 r = vec2(min(blade, min(guard, pom)), 11.0);
+    return opU(r, vec2(grip, 12.0));
+}
+
+/** ランタン：鉄の枠と、中の火 */
+vec2 lantern(vec3 p, vec3 c)
+{
+    vec3 q = p - c; float an = atan(q.z, q.x), r = length(q.xz);
+    float bars = length(vec2(r - 0.095, mod(an + 0.3, 1.0472) * 0.095 - 0.05)) - 0.010;
+    float cage = max(bars, abs(q.y) - 0.13);
+    float caps = min(box(vec3(r, abs(q.y) - 0.14, 0.0), vec3(0.11, 0.014, 0.02)) - 0.006, capsule(q, vec3(0, 0.15, 0), vec3(0, 0.23, 0), 0.055, 0.018));
+    float ring = length(vec2(length(q.xy - vec2(0.0, 0.29)) - 0.05, q.z)) - 0.009;
+    vec2 res = vec2(min(min(cage, caps), ring), 11.0);
+    return opU(res, vec2(length(q * vec3(1.25, 0.85, 1.25)) - 0.062, 10.0));
+}
+
+vec2 props(vec3 p, vec2 res)
+{
+    if (uFloor == 0)
+    {
+        // 柱のたいまつ：鉄の受け金具、木の柄、炎
+        vec3 q = vec3(abs(p.x), p.y, p.z), f = lampPos(1);
+        if (length(q - f) < 1.4)
+        {
+            float arm = min(capsule(q, vec3(4.42, 1.26, 7.25), f + vec3(0.02, -0.28, 0.02), 0.022, 0.022), length(vec2(length((q - f - vec3(0, -0.20, 0)).xz) - 0.075, q.y - f.y + 0.20)) - 0.016);
+            res = opU(res, vec2(arm, 11.0));
+            res = opU(res, vec2(capsule(q, f + vec3(0.05, -0.52, 0.03), f + vec3(0.0, -0.10, 0.0), 0.028, 0.052), 12.0));
+            vec3 g = q - f - vec3(0.02 * sin(q.y * 17.0), 0.0, 0.0); g.y -= 0.05;
+            float fl = length(vec3(g.x, max(g.y, 0.0) * 0.42 + min(g.y, 0.0), g.z)) - 0.085;
+            res = opU(res, vec2(fl * 0.5, 10.0));
+        }
+        if (length(p - vec3(1.35, 0.2, 7.6)) < 1.6) res = opU(res, sword(p, vec3(1.42, -0.14, 7.5), vec3(0.24, 1.0, 0.15)));
+    }
+    else if (uFloor == 1)
+    {
+        vec3 c = lampPos(0);
+        if (length(p - c) < 1.8)
+        {
+            res = opU(res, lantern(p, c));
+            res = opU(res, vec2(capsule(p, c + vec3(0.0, 0.33, 0.0), c + vec3(-0.12, 1.5, 0.05), 0.010, 0.010), 11.0));      // つるす鎖
+        }
+        if (length(p - vec3(1.3, 0.2, 7.4)) < 1.6) res = opU(res, sword(p, vec3(1.30, -0.10, 7.3), vec3(-0.30, 1.0, 0.1)));
+    }
+    else
+    {
+        if (length(p - lampPos(0)) < 1.2) res = opU(res, lantern(p, lampPos(0)));
+        if (length(p - vec3(1.4, 0.2, 7.4)) < 1.6) res = opU(res, sword(p, vec3(1.38, -0.08, 7.3), vec3(0.34, 1.0, 0.1)));
+    }
+    return res;
+}
+
+vec2 scene(vec3 p)
+{
+    vec2 r = uFloor == 0 ? stoneHall(p) : uFloor == 1 ? ribHall(p) : heartHall(p); float g = gGroove;
+    vec2 q = props(p, r);
+    gGroove = q.y >= 10.0 ? 0.0 : g;
+    return q;
+}
 
 /** 奥の光の場所。弱いときと強いときで少しずらす（ゲームで2枚を行き来させると、影もゆれて見える） */
 vec3 glowPos(bool strong)
@@ -266,14 +341,23 @@ void main()
         if (r.x < 0.0006 * t || t > 42.0) break;
         t += r.x * 0.72;
     }
-    if (t > 42.0) { oGeo = vec4(0.0, 0.0, -1.0, 42.0); oMat = vec4(0.0, 1.0, 0.0, 0.0); oLit = vec4(1.0); return; }
+    if (t > 42.0) { oGeo = vec4(0.0, 0.0, -1.0, 42.0); oMat = vec4(0.0, 1.0, 0.0, 0.0); oLit = vec4(1.0, 1.0, 0.0, 0.0); return; }
     vec3 p = ro + rd * t; r = scene(p); float groove = gGroove;
     vec2 e = vec2(0.0016 * t * 0.6 + 0.001, 0.0);
     vec3 n = normalize(vec3(scene(p + e.xyy).x - scene(p - e.xyy).x, scene(p + e.yxy).x - scene(p - e.yxy).x, scene(p + e.yyx).x - scene(p - e.yyx).x));
     float ao = 0.0, w = 1.0;
     for (int i = 1; i <= 6; i++) { float d = 0.09 * float(i * i) * 0.5; ao += w * max(d - scene(p + n * d).x, 0.0); w *= 0.62; }
     ao = clamp(1.0 - ao * 1.5, 0.0, 1.0);
-    oLit = vec4(litBy(p, n, glowPos(false)), litBy(p, n, glowPos(true)), 0.0, 0.0);
+    // 灯りの明るさ。芯そのものの中へは光線が入らないので、影は手前で打ち切る
+    float lamp = 0.0;
+    for (int i = 0; i < (uFloor == 0 ? 2 : 1); i++)
+    {
+        vec3 L = lampPos(i) - p; float ld = length(L); L /= ld;
+        float sh = 1.0, s = 0.10;
+        for (int k = 0; k < 28; k++) { if (s > ld - 0.32) break; float d = scene(p + n * 0.03 + L * s).x; sh = min(sh, 10.0 * d / s + 0.05); s += clamp(d, 0.05, 0.5); if (sh < 0.02) break; }
+        lamp += clamp(sh, 0.0, 1.0) * (max(dot(n, L), 0.0) * 0.85 + 0.15) / (0.35 + ld * ld * 0.55);
+    }
+    oLit = vec4(litBy(p, n, glowPos(false)), litBy(p, n, glowPos(true)), lamp, 0.0);
     oGeo = vec4(n, t);
     oMat = vec4(r.y, ao, 0.0, groove);
 }

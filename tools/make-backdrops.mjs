@@ -10,11 +10,13 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const SCALE = Number(process.env.SCALE || 2), SS = Number(process.env.SS || 1.5), OUT = process.env.OUT || "src/client/art", QUALITY = 0.82;
 
 // 階ごとの色。暗い所は、画面の地（skin.ts の paper #1e1a24・dark #14111a）に近づける。
-// 金（押せる・自分の印）と赤（危険）は、画面の意味と紛れるので、背景の主な色には使わない
+// stain（さび・土の汚れ）は、キャラの革・真ちゅう・さびの茶に合わせた色。キャラと背景に同じ色があると、同じ世界に見える。
+// lamp（たいまつ・ランタン）は、画面の金（押せる・自分の印 #ffb85c）と紛れないように、赤茶に寄せて暗くする。赤（危険）は使わない
+const LAMP = "#cf7f45";
 const FLOORS = [
-    { name: "石の回廊", shade: "#16131f", mid: "#443f5c", light: "#8f8fae", glow: "#a9c4cf", accent: "#3f5a50" },
-    { name: "あばらの通路", shade: "#14111a", mid: "#40343a", light: "#80695a", glow: "#8accb2", accent: "#cfc09a" },
-    { name: "心臓の間", shade: "#120e1c", mid: "#33234a", light: "#6d4a86", glow: "#ff9db4", accent: "#7d2a52" },
+    { name: "石の回廊", shade: "#13111a", mid: "#443f4a", light: "#968e8c", glow: "#a9c2cc", accent: "#46553c", stain: "#6b442c", lamp: LAMP },
+    { name: "あばらの通路", shade: "#131015", mid: "#42363a", light: "#8c7763", glow: "#86c6b2", accent: "#d0bf99", stain: "#5f3d28", lamp: LAMP },
+    { name: "心臓の間", shade: "#120d1a", mid: "#35254a", light: "#735080", glow: "#fb9aae", accent: "#7f2b4c", stain: "#54302c", lamp: LAMP },
 ];
 
 const dir = new URL("./backdrop/", import.meta.url), shape = readFileSync(new URL("shape.glsl", dir), "utf-8"), paint = readFileSync(new URL("paint.glsl", dir), "utf-8");
@@ -61,7 +63,7 @@ try
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             const b = prog(paint); gl.useProgram(b); gl.uniform1i(u(b, "uFloor"), floor); gl.uniform2f(u(b, "uRes"), W, H);
             const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-            for (const [n, c] of [["uShade", f.shade], ["uMid", f.mid], ["uLight", f.light], ["uGlow", f.glow], ["uAccent", f.accent]]) gl.uniform3fv(u(b, n), rgb(c));
+            for (const [n, c] of [["uShade", f.shade], ["uMid", f.mid], ["uLight", f.light], ["uGlow", f.glow], ["uAccent", f.accent], ["uStain", f.stain], ["uLamp", f.lamp]]) gl.uniform3fv(u(b, n), rgb(c));
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g); gl.uniform1i(u(b, "uGeo"), 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m); gl.uniform1i(u(b, "uMat"), 1);
             gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, l); gl.uniform1i(u(b, "uLit"), 2);
