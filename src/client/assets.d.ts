@@ -1,0 +1,2 @@
+/** 画像は、ビルド（esbuild の file ローダー）で、置き場所の文字列になる */
+declare module "*.webp" { const url: string; export default url; }

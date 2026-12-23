@@ -63,3 +63,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.lg .ds b{font-size:15px}
 .card.lg .nm.s{font-size:12px;margin-top:4px}
 .card.lg .kd{font-size:9px!important;white-space:nowrap}
+/* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く */
+.hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none}
+.hero canvas,.hero img{width:100%;height:100%;display:block}

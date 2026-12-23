@@ -5,6 +5,7 @@ import {
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
+import { hasHero, mountHero, preloadHero } from "./hero";
 import { Room, createRoom, joinRoom } from "./net";
 
 interface App
@@ -396,7 +397,13 @@ function intentsHtml(b: Battle, blk: number): string
     return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk : "") + "</div></div>";
 }
 
-/** 自分のキャラ（盾と剣を持った冒険者）。左を向いて、敵と向かい合う */
+/** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す */
+function heroHtml(id: string): string
+{
+    return hasHero(id) ? '<div class="abs hero" id="hero" data-char="' + id + '"></div>' : heroSvg();
+}
+
+/** 仮のキャラ（盾と剣を持った冒険者）。右の敵と向かい合う */
 function heroSvg(): string
 {
     const ink = SKIN.ink;
@@ -426,7 +433,7 @@ function battleHtml(pl: number = ME): string
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
     const fxX = app.fxSide === "enemy" ? 530 : 100;
-    return topbar() + heroSvg() + (multi ? "" : monsterSvg(b.kind === "boss")) +
+    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b>" + (b.counter?.[pl] ? '<br><span style="color:' + SKIN.atk + '">反撃 ' + b.counter[pl] + "</span>" : "") + (b.parry?.includes(pl) ? '<br><span style="color:' + SKIN.def + '">受け流し</span>' : "") + (b.taunt === pl ? '<br><span style="color:' + SKIN.def + '">かばい中</span>' : "") + "</div>" +
@@ -653,6 +660,9 @@ function render(): void
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     stageEl.innerHTML = h;
+    const mine = app.run?.members[ME]?.char;
+    if (mine) preloadHero(mine);
+    mountHero();
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; e.classList.add("on"); } app.fx = ""; }
 }
 

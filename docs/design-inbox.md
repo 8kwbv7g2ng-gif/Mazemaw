@@ -20,7 +20,7 @@ Claude Design への指示と、ユーザーからの決定はここに書く。
 
 ## 依頼中
 
-- 2026-12-23 Issue #40〜#44：キャラのモーション（絵の部品分けと、動きの見本5つ）。まずキリ1人
+- 2026-12-23 Issue #40〜#44：キャラのモーション（絵の部品分けと、動きの見本4つ。待機は Code が作った）。まずキリ1人
   - 依頼文の全文：`docs/design-prompt-motion.md`
   - 成果物：`Tools/design-mock-characters/motion/`、ブランチ `claude/design-characters`
 

@@ -17,7 +17,7 @@ const stripWoff = {
 await build({
     entryPoints: ["src/client/main.ts", "src/client/lobby.ts"],
     bundle: true, format: "esm", outdir: "dist",
-    loader: { ".woff2": "file" }, assetNames: "assets/[name]-[hash]",
+    loader: { ".woff2": "file", ".webp": "file" }, assetNames: "assets/[name]-[hash]",
     plugins: [stripWoff], logLevel: "info",
 });
 mkdirSync("dist", { recursive: true });

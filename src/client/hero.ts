@@ -1,0 +1,153 @@
+// 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
+// 絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
+import kiri from "./art/kiri.webp";
+import noa from "./art/noa.webp";
+import vio from "./art/vio.webp";
+import yuno from "./art/yuno.webp";
+import jack from "./art/jack.webp";
+
+/** 揺れる範囲。座標は 260×380 の絵の中の数値 */
+interface Sway
+{
+    c: [number, number];   // 範囲（だ円）の中心
+    r: [number, number];   // だ円の半径。ふちに近いほど動きが弱くなる
+    a: [number, number];   // 根元（動かない所）
+    b: [number, number];   // 先（一番動く所）
+    m: [number, number];   // 先が動く大きさ（横・縦）
+    s: number;             // 1往復の秒数
+}
+
+const W = 260, H = 380;
+const MAX_SWAY = 4;
+const BREATH_SEC = 3.4, BREATH_Y = 4.5;   // 呼吸の1往復の秒数と、頭が上下する大きさ
+const FRAME_MS = 33;                      // 約30コマ／秒。電池を使いすぎないため
+
+const HEROES: Record<string, { url: string; sway: Sway[] }> = {
+    kiri: { url: kiri, sway: [
+        { c: [78, 200], r: [56, 110], a: [112, 200], b: [50, 200], m: [7, 13], s: 2.6 },      // なびく布
+        { c: [147, 45], r: [34, 24], a: [147, 66], b: [140, 34], m: [3.5, 0], s: 3.4 },       // 髪
+    ] },
+    noa: { url: noa, sway: [
+        { c: [143, 248], r: [15, 48], a: [143, 208], b: [143, 280], m: [6, 0], s: 2.8 },      // 腰の布
+    ] },
+    vio: { url: vio, sway: [
+        { c: [96, 47], r: [32, 24], a: [122, 47], b: [74, 47], m: [2, 6], s: 2.4 },           // 帽子の羽根
+        { c: [92, 285], r: [30, 60], a: [92, 225], b: [92, 315], m: [8, 0], s: 3.0 },         // コートのすそ（左）
+        { c: [180, 285], r: [22, 60], a: [180, 225], b: [180, 315], m: [8, 0], s: 3.0 },      // コートのすそ（右）
+    ] },
+    yuno: { url: yuno, sway: [
+        { c: [205, 80], r: [20, 34], a: [205, 60], b: [205, 98], m: [5, 0], s: 2.2 },         // つえのしずく
+        { c: [105, 325], r: [85, 75], a: [105, 250], b: [105, 350], m: [7, 0], s: 3.4 },      // 服のすそ
+    ] },
+    jack: { url: jack, sway: [
+        { c: [75, 262], r: [50, 55], a: [118, 235], b: [45, 275], m: [5, 11], s: 2.6 },       // コートのすそ（左）
+        { c: [186, 270], r: [20, 50], a: [186, 225], b: [186, 298], m: [6, 0], s: 2.6 },      // コートのすそ（右）
+        { c: [165, 138], r: [18, 32], a: [160, 112], b: [168, 160], m: [6, 0], s: 2.2 },      // えりまきの先
+        { c: [96, 46], r: [24, 20], a: [114, 52], b: [84, 42], m: [1, 5], s: 2.2 },           // 帽子の羽根
+    ] },
+};
+
+const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
+const FRAG = `precision highp float;
+varying vec2 v;uniform sampler2D tex;uniform float t;
+uniform vec4 area[${MAX_SWAY}];uniform vec4 axis[${MAX_SWAY}];uniform vec3 move[${MAX_SWAY}];
+void main(){
+  vec2 q=v*vec2(${W}.,${H}.),d=vec2(0.);
+  d.y-=${BREATH_Y.toFixed(1)}*(.5-.5*cos(t*6.2832/${BREATH_SEC.toFixed(1)}))*smoothstep(330.,110.,q.y);
+  for(int i=0;i<${MAX_SWAY};i++){
+    vec4 e=area[i],x=axis[i];vec3 m=move[i];
+    if(m.z<=0.)continue;
+    vec2 k=(q-e.xy)/e.zw,l=x.zw-x.xy;
+    float in_=1.-smoothstep(.55,1.,length(k)),far=clamp(dot(q-x.xy,l)/dot(l,l),0.,1.2);
+    d+=m.xy*in_*far*sin(t*6.2832/m.z-far*1.8);
+  }
+  vec2 u=(q-d)/vec2(${W}.,${H}.);
+  gl_FragColor=(u.x<0.||u.y<0.||u.x>1.||u.y>1.)?vec4(0.):texture2D(tex,u);
+}`;
+
+let canvas: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;
+let broken = false, shown = "", raf = 0, last = 0;
+const images: Record<string, HTMLImageElement> = {};
+const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;   // 「動きを減らす」設定の端末では動かさない
+
+export const hasHero = (id: string): boolean => id in HEROES;
+
+/** 絵を先に読んでおく（最初の戦闘で待たせない） */
+export function preloadHero(id: string): void
+{
+    const h = HEROES[id];
+    if (!h || images[id]) return;
+    const im = new Image();
+    im.src = h.url;
+    images[id] = im;
+}
+
+function setup(): boolean
+{
+    if (gl) return true;
+    if (broken) return false;
+    canvas = document.createElement("canvas");
+    canvas.width = W * 2; canvas.height = H * 2;
+    gl = canvas.getContext("webgl", { premultipliedAlpha: true });
+    const g = gl, pr = g?.createProgram() ?? null;
+    if (!g || !pr) { broken = true; gl = null; return false; }
+    for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]] as const)
+    {
+        const s = g.createShader(type) as WebGLShader;
+        g.shaderSource(s, src); g.compileShader(s); g.attachShader(pr, s);
+    }
+    g.linkProgram(pr);
+    if (!g.getProgramParameter(pr, g.LINK_STATUS)) { broken = true; gl = null; return false; }
+    g.useProgram(pr);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+    const loc = g.getAttribLocation(pr, "p");
+    g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    for (const [k, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, k, val);
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    prog = pr;
+    // 端末が描画の資源を取り上げたら、作り直さずに止まった絵へ切りかえる
+    canvas.addEventListener("webglcontextlost", () => { const box = canvas?.parentElement, id = shown; broken = true; gl = null; shown = ""; if (box) still(box, id); });
+    return true;
+}
+
+function still(box: Element, id: string): void { const h = HEROES[id]; if (h) box.innerHTML = '<img src="' + h.url + '" alt="">'; }
+
+function draw(now: number): void
+{
+    if (!gl || !prog) return;
+    gl.uniform1f(gl.getUniformLocation(prog, "t"), calm() ? 0 : now / 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function loop(now: number): void
+{
+    raf = 0;
+    if (!gl || !canvas?.isConnected) return;          // 戦闘の画面を離れたら止まる
+    if (now - last >= FRAME_MS - 2) { last = now; draw(now); }
+    if (!calm()) raf = requestAnimationFrame(loop);
+}
+
+/** 画面を作り直したあとに呼ぶ。id="hero" の枠があれば、絵を入れて動かす */
+export function mountHero(): void
+{
+    const box = document.getElementById("hero"), id = box?.dataset.char ?? "", h = HEROES[id];
+    if (!box || !h) return;
+    preloadHero(id);
+    const im = images[id] as HTMLImageElement;
+    if (!im.complete || !im.naturalWidth) { im.addEventListener("load", mountHero, { once: true }); return; }
+    if (!setup() || !gl || !prog || !canvas) { still(box, id); return; }
+    if (shown !== id)
+    {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        const pad = Array.from({ length: MAX_SWAY }, (_, i) => h.sway[i]);
+        gl.uniform4fv(gl.getUniformLocation(prog, "area"), pad.flatMap(s => s ? [...s.c, ...s.r] : [0, 0, 1, 1]));
+        gl.uniform4fv(gl.getUniformLocation(prog, "axis"), pad.flatMap(s => s ? [...s.a, ...s.b] : [0, 0, 1, 1]));
+        gl.uniform3fv(gl.getUniformLocation(prog, "move"), pad.flatMap(s => s ? [...s.m, s.s] : [0, 0, 0]));
+        shown = id;
+    }
+    box.appendChild(canvas);
+    draw(performance.now());
+    if (!raf) raf = requestAnimationFrame(loop);
+}
