@@ -20,7 +20,7 @@ CELLS = json.loads((ROOT / G / "jack-moves/cells.json").read_text())   # 8体そ
 MOVES = [("idle", "待機", "jack-moves/guide_idle_", 3), ("attack", "攻撃", "jack-attack/guide_", 3), ("damage", "被ダメージ", "jack-moves/guide_damage_", 3),
          ("guard", "ガード", "jack-moves/guide_guard_", 2), ("down", "死亡", "jack-moves/guide_down_", 3)]
 FIRST = "jack_idle_1"   # 顔と線の基準になる絵。これができたら待機の残りを、待機が3枚そろったら、ほかの動きを頼む
-DONE = G + "jack-moves/finished_idle.jpg"   # 2枚目からの依頼に付ける、できあがりの見本（コートがつながらなかった6体目を消したもの）
+DONE = G + "jack-moves/finished_idle.jpg"   # 2枚目からの依頼に付ける、できあがりの見本（コートの揺れを小さく直したもの）
 
 
 def art(name):

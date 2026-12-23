@@ -41,7 +41,7 @@ function die(g,p,q,s){const d=new T.Group();add(d,new T.BoxGeometry(1,1,1),M.die
 // 寝ているときは体にそって流れ、床に着いた分は横に広がる
 function coat(g,k,P,C){const N=30,R=9,pos=[],idx=[];const w=k.hip.clone().addScaledVector(k.up,.16),L=.66,ax=V(0,-1,0).lerp(k.up.clone().negate(),sm((k.ang-35)/50)).normalize(),Q=new T.Quaternion().setFromUnitVectors(V(0,-1,0),ax),hx=C.x-k.hip.x,hz=C.z-k.hip.z,off=Math.hypot(hx,hz),wv=C.w;
   // 風：遅い波1つと、速さのちがう小さい波2つを重ねる。すその左右（f）で山の位置をずらし、同じ形で止まる瞬間を作らない
-  const wind=(u,f)=>wv==null?[0,0,0]:[-.115*u**1.5-.125*u**1.4*Math.sin(wv-2.1*u+f*.35)-.030*u**1.6*Math.sin(3*wv-3.6*u+f*1.1),.040*u**1.3*Math.sin(2*wv-2.6*u+f*.8),.055*u**1.4*Math.sin(2*wv-2.8*u+f*1.3)];
+  const wind=(u,f)=>wv==null?[0,0,0]:[-.070*u**1.5-.055*u**1.4*Math.sin(wv-2.1*u+f*.35)-.016*u**1.6*Math.sin(3*wv-3.6*u+f*1.1),.020*u**1.3*Math.sin(2*wv-2.6*u+f*.8),.030*u**1.4*Math.sin(2*wv-2.8*u+f*1.3)];
   for(let r=0;r<=R;r++){const u=r/R,c=w.clone().addScaledVector(ax,L*u*(1-Math.min(.45,C.fl*.9))).add(V(hx,0,hz).multiplyScalar(Math.pow(u,1.4)));c.y+=(.085-c.y)*k.lie*Math.min(1,u*2.2);
     for(let i=0;i<=N;i++){const f=(38+284*i/N),a=(P.yaw+(C.yaw-P.yaw)*u+180-(f-180))*D,rad=.135+(.10+C.fl)*Math.pow(u,1.15)+.012*Math.sin(f*D*7)*u,o=V(Math.sin(a)*rad,off*off*.5*u*u,Math.cos(a)*rad*.85).applyQuaternion(Q);o.y*=1-.72*k.lie;o.z*=1+.35*k.lie;const W=wind(u,(f-180)*D),q=c.clone().add(o).add(V(W[0],W[1]*(1+Math.sin(a)*-.4),W[2])),low=Math.max(0,.03-q.y);
       const h=V(o.x,0,o.z);if(h.length()>.001)h.normalize();q.addScaledVector(h,Math.min(low,.5)*.55*(1-k.lie));q.y=Math.max(.03+.004*Math.sin(i*1.7+r),q.y);pos.push(q.x,q.y,q.z);}}
@@ -146,4 +146,4 @@ window.pick=(mi,n,end,first,calm=.5)=>{ // calm：止まっている所にもコ
 // となりのコマとの間に、一番動く関節が何 m 動くか（コマ数が足りているかの目安）
 window.gap=(mi,ts,loop)=>{const m=MOTIONS[mi],q=loop?[...ts,m.len]:[0,...ts];return q.slice(1).map((t,i)=>+Math.max(...J(m,mi,t).slice(0,11).map((p,j)=>p.distanceTo(J(m,mi,q[i])[j]))).toFixed(3));};
 // 1コマの様子を数で返す（Muse への依頼文で、8体それぞれの違いを言葉にするため）。hem＝すその中心が腰からどれだけ後ろ（−）か
-window.pose=(mi,t)=>{const m=MOTIONS[mi],P=at(m,t),C=sim[mi][Math.round(t/DT)],w=C.w??0;return{hip:P.hip[1],hand:P.LH[1],open:P.LG,head:P.hp,coin:!m.coin?.some((c,i)=>c[2]?.top&&t>m.coin[i-1][0]&&t<c[0]),hem:C.x-P.hip[0]-.115-.125*Math.sin(w-2.1)-.030*Math.sin(3*w-3.6)};};
+window.pose=(mi,t)=>{const m=MOTIONS[mi],P=at(m,t),C=sim[mi][Math.round(t/DT)],w=C.w??0;return{hip:P.hip[1],hand:P.LH[1],open:P.LG,head:P.hp,coin:!m.coin?.some((c,i)=>c[2]?.top&&t>m.coin[i-1][0]&&t<c[0]),hem:C.x-P.hip[0]-.070-.055*Math.sin(w-2.1)-.016*Math.sin(3*w-3.6)};};

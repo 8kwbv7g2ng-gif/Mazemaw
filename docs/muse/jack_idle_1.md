@@ -7,8 +7,8 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_1.md?v=c91906
-Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_A.png?v=c167d7
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_1.md?v=08fa7c
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_A.png?v=d2b95d
 Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
@@ -19,7 +19,7 @@ If you cannot open any of these links, do not make anything. Tell me which link 
 
 **Image 1**（姿勢の見本）
 
-![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_A.png?v=c167d7)
+![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_A.png?v=d2b95d)
 
 **Image 2**（キャラの見本）
 
@@ -45,13 +45,13 @@ BACKGROUND: flat pure blue #0000FF everywhere. No floor, no shadow, no glow, no 
 Do NOT draw: mannequins, orange or blue limbs, text, numbers, borders, grid lines, extra arms, legs or fingers, a second hat, a second coin. Nothing cropped, and figures do not touch each other.
 
 THE 8 FRAMES (top row left to right, then bottom row):
-1. wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings a little to the left.
-2. wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem hangs almost straight down, narrow.
-3. wide stance, knees lightly bent, body high; left hand as high as his hat brim, holding the coin; chin a little up; coat hem hangs almost straight down, narrow.
+1. wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem hangs almost straight down.
+2. wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem hangs almost straight down.
+3. wide stance, knees lightly bent, body high; left hand as high as his hat brim, holding the coin; chin a little up; coat hem hangs almost straight down.
 4. wide stance, knees lightly bent, body high; left hand at eye height, open and empty, no coin; face tilted up, eyes looking up; coat hem swings a little to the left.
-5. wide stance, knees lightly bent, body high; left hand as high as his hat brim, open and empty, no coin; chin a little up; coat hem swings to the left, behind his legs.
-6. wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem swings to the left, behind his legs.
-7. wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem streams far out to the left, at its widest.
-8. wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings to the left, behind his legs.
+5. wide stance, knees lightly bent, body high; left hand as high as his hat brim, open and empty, no coin; chin a little up; coat hem swings a little to the left.
+6. wide stance, knees bent a little more; left hand at chin height, holding the coin; looking straight ahead; coat hem swings a little to the left.
+7. wide stance, knees deeply bent, whole body lower; left hand low, at shoulder height, holding the coin; chin down; coat hem swings to the left, still below his knees.
+8. wide stance, knees lightly bent, body high; left hand at eye height, holding the coin; looking straight ahead; coat hem swings a little to the left.
 Before you finish, compare the 8 figures. If two of them have the same arm, legs or coat hem, redraw them from image 1.
 ```
