@@ -227,13 +227,13 @@ const T: Record<string, () => void> = {
     "yuno-3B": () => { const b = fight(["yuno-3B"], { hp: P.hp - 3 }); cast(b, "k186"); expect(b.hp[0]).toBe(P.hp); expect(me(b).block).toBe(5); },
     "yuno-3C": () => { const b = fight(["yuno-3C"], { hp: 5 }); usePassive(b, 0, "actHeal2", MISS); cast(b, "k186"); expect(b.hp[0]).toBe(21); cast(b, "k186"); expect(b.hp[0]).toBe(29); },
     // ---- カルロ ----
-    "carlo-1A": () => { const b = fight(["carlo-1A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(b.hp[1]).toBe(30); const c = fight(["carlo-1A"]); cast(c, "k196"); expect(c.summons![0]!.a).toBe(5); },
+    "carlo-1A": () => { const b = fight(["carlo-1A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(b.hp[1]).toBe(35); const c = fight(["carlo-1A"]); cast(c, "k196"); expect(c.summons![0]!.a).toBe(5); },
     "carlo-1B": moreHp("carlo-1B", 6),
     "carlo-1C": () => { const b = fight(["carlo-1C"], { n: 2 }); b.hp[1] = 0; b.down = [1]; expect(spend(b, "k41")).toBe(2); expect(cardCost(b, 0, card("k196"))).toBe(1); expect(spend(fight(["carlo-1C"]), "k197")).toBe(1); },
     "carlo-2A": () => { const b = fight(["carlo-2A"]); expect(me(b).block).toBe(6); turn(b); expect(me(b).block).toBe(0); },
     "carlo-2B": () => { const b = fight(["carlo-2B"], { n: 2, dmg: 5, to: "all", kind: "boss" }); b.hp[1] = 3; turn(b); expect(b.down).toEqual([1]); expect(hit(b, A)).toBe(11); turn(b); expect(hit(b, A)).toBe(11); const c = fight(["carlo-2B"]), l: number[] = []; for (let i = 0; i < 4; i++) { cast(c, "k196"); l.push(hit(c, A)); } expect(l).toEqual([8, 10, 12, 12]); },
-    "carlo-2C": () => { const b = fight(["carlo-2C"], { hp: 5, dmg: 25 }); turn(b); expect(b.hp[0]).toBe(20); expect(b.down).toEqual([]); endTurn(b, 0); endRound(b); expect(b.down).toEqual([0]); },
-    "carlo-3A": () => { const b = fight(["carlo-3A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(me(b, 1).block).toBe(20); const c = fight(["carlo-3A"]); cast(c, "k196"); expect(me(c).block).toBe(5); },
+    "carlo-2C": () => { const b = fight(["carlo-2C"], { hp: 5, dmg: 35 }); turn(b); expect(b.hp[0]).toBe(30); expect(b.down).toEqual([]); endTurn(b, 0); endRound(b); expect(b.down).toEqual([0]); },
+    "carlo-3A": () => { const b = fight(["carlo-3A"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41"); expect(me(b, 1).block).toBe(30); const c = fight(["carlo-3A"]); cast(c, "k196"); expect(me(c).block).toBe(5); },
     "carlo-3B": () => { const b = fight(["carlo-3B"], { n: 2 }); b.hp[1] = 0; b.down = [1]; cast(b, "k41", { rng: MISS }); expect(me(b).hand.length).toBe(2); const c = fight(["carlo-3B"]); cast(c, "k196", { rng: MISS }); expect(me(c).hand.length).toBe(2); },
     "carlo-3C": endure("carlo-3C"),
     // ---- マリン ----
