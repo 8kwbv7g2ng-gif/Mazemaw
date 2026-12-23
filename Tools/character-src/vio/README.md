@@ -4,4 +4,4 @@ Muse で作った絵を、ここに置く。名前は見本と同じにする：
 
 頼み方と、頼む順番は `docs/muse-inbox.md`。
 
-今の待機の動き（前の案。`sheet1b_map.png` と `sheet1c_map.png` が届いたら、新しい動きに作り直す）は `idle_rig.py`（絵を部品に分けて、間の形を作る。何秒に何をするかも、ここ）、呼吸は `idle_preview.py`（動画で確かめる道具でもある）。`check/` は、点検の動画と、絵の書き出し前のもの。`check/idle_3b_v1_muse.png` は `idle_rig.py` が部品に使うので、消さない。
+待機の動きは `idle_rig.py`（`sheet1a_idle.png` と `sheet1b_map.png` を部品に分けて、間の形を作る。何秒に何をするかも、ここ）、呼吸は `idle_preview.py`（動画で確かめる道具でもある）。`check/` は、点検の動画と、使わなくなった前の絵。

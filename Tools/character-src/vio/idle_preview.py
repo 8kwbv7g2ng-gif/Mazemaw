@@ -1,8 +1,8 @@
 """ヴィオの待機を動画にして確かめる。腕と地図の動きは idle_rig.py、その上に、ここの warp で呼吸と風を足す。
 
-使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵> | power]
-　full＝1周全体を大きく（何も書かないときはこれ）、battle＝それに加えて、戦闘画面に置いた動画も作る、power＝呼吸の大きさ3通り
-決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。地図は目の高さまで持ち上げて読む。出す速さは遅めに、動きは滑らかに。手は、いつも見える所を通す
+使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵>]
+　full＝1周全体を大きく（何も書かないときはこれ）、battle＝それに加えて、戦闘画面に置いた動画も作る
+決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。腰の地図を手に取り、自分の前に広げて、敵の方へほとんど水平に寝かせて読む。出す速さは遅めに、動きは滑らかに。手は、いつも見える所を通す
 """
 import subprocess, sys
 from multiprocessing import Pool
@@ -35,10 +35,9 @@ def warp(im, ox, oy, t, power=1.0):
 
 
 MODE = sys.argv[2] if len(sys.argv) > 2 else "full"
-POWERS = [(.5, "ひかえめ"), (1, "ふつう"), (1.8, "大きめ")]
 STAGE = Path(sys.argv[3]) if MODE == "battle" else None      # 戦闘画面の絵（キャラを消した 1500×845）
-START = 4.6                                                  # full は、少し呼吸したあとに地図が出る所から始める
-SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.REACH[0], "巻いた地図をつかむ"), (rig.PULL[0], "引き抜く"), (rig.RAISE[0], "目の高さまで持ち上げる"), (rig.FALL[0], "地図をひらく"), (rig.FALL[1], "地図を読む"), (rig.ROLL[0], "地図を巻き上げる"), (rig.LOWER[0], "下ろして、しまう"), (rig.LIFT[0], "手を上げる"), (rig.PUSH[0], "眼鏡を上げる")]
+START = 1.6                                                  # full は、少し呼吸したあとに地図が出る所から始める
+SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.REACH[0], "腰の地図へ手をのばす"), (rig.PULL[0], "前へ引き出す"), (rig.LIFT[0], "敵の方へ寝かせる"), (rig.BOTH[0], "両手で持って、読む"), (rig.APART[0], "地図を下ろす"), (rig.STOW[0], "腰へもどす"), (rig.LEAVE[0], "手を上げる"), (rig.PUSH[0], "眼鏡を上げる")]
 
 
 def still(t, power=1.0):
@@ -61,30 +60,19 @@ def stage_frame(body):
 
 def full_frame(k):
     t = (START + k / FPS) % LOOP
-    c = Image.new("RGB", (720, 1120), "#1e1a24")
+    c = Image.new("RGB", (760, 1120), "#1e1a24")
     body = still(t)
-    put(c, body, 270, 975, 1)
+    put(c, body, 290, 975, 1)
     d = ImageDraw.Draw(c)
     font = lambda s: ImageFont.truetype(next(str(p) for p in Path("/usr/share/fonts").rglob("*pag.ttf")), s)
-    d.rectangle((0, 1000, 720, 1120), fill="#2e2838")
-    d.text((360, 1032), [n for s, n in SCENES if s <= t + 1e-6][-1], font=font(32), fill="#f0b45c", anchor="mm")
-    at = lambda s: 40 + 640 * ((s - START) % LOOP) / LOOP      # 目盛り：明るい所＝地図を出す場面
-    d.rounded_rectangle((40, 1070, 680, 1080), 5, fill="#5a5068")
+    d.rectangle((0, 1000, 760, 1120), fill="#2e2838")
+    d.text((380, 1032), [n for s, n in SCENES if s <= t + 1e-6][-1], font=font(32), fill="#f0b45c", anchor="mm")
+    at = lambda s: 40 + 680 * ((s - START) % LOOP) / LOOP      # 目盛り：明るい所＝地図を出す場面
+    d.rounded_rectangle((40, 1070, 720, 1080), 5, fill="#5a5068")
     d.rounded_rectangle((at(rig.DOWN[0]), 1070, at(rig.PUSH[3]), 1080), 5, fill="#c79a4e")
     d.ellipse((at(t) - 9, 1066, at(t) + 9, 1084), fill="#ffffff")
-    d.text((680, 1102), f"{k / FPS:4.1f} / 20秒", font=font(20), fill="#cfc8da", anchor="rm")
+    d.text((720, 1102), f"{k / FPS:4.1f} / 20秒", font=font(20), fill="#cfc8da", anchor="rm")
     return [c] + ([stage_frame(body)] if STAGE else [])
-
-
-def power_frame(k):
-    c = Image.new("RGB", (1260, 660), "#1e1a24")
-    d = ImageDraw.Draw(c)
-    d.rectangle((0, 0, 1260, 44), fill="#2e2838")
-    f = ImageFont.truetype(next(str(p) for p in Path("/usr/share/fonts").rglob("*pag.ttf")), 26)
-    for i, (p, name) in enumerate(POWERS):
-        put(c, still(k / FPS, p), i * 420 + 168, 630, .84 / SIZE)
-        d.text((i * 420 + 210, 23), name, font=f, fill="#f0b45c", anchor="mm")
-    return [c]
 
 
 def film(job, count, paths):
@@ -105,7 +93,4 @@ def film(job, count, paths):
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    if MODE == "power":
-        film(power_frame, 8 * FPS, [folder / "vio_idle_power.mp4"])
-    else:
-        film(full_frame, round(LOOP * FPS), [folder / "vio_idle_full.mp4", folder / "vio_idle.mp4"])
+    film(full_frame, round(LOOP * FPS), [folder / "vio_idle_full.mp4", folder / "vio_idle.mp4"])
