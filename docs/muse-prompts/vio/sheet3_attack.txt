@@ -1,0 +1,34 @@
+Draw one picture for my game: a sprite sheet with 8 figures of the same character, 4 across x 2 down. They are 8 consecutive frames of one smooth animation (attack, second half: hold the pointing pose, then roll the map up again).
+
+GET THE TWO REFERENCE PICTURES (open them yourself, I attach nothing)
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png
+2. Pose guide, 8 wooden mannequins: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet3_attack.png
+They are also in the public GitHub repository 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, folder Tools/pose-guides/vio.
+If you can open them: redraw picture 2 with every mannequin replaced by the character of picture 1, copying each pose, position and size exactly. Orange limbs = right arm and leg (near side), blue limbs = left arm and leg (far side); do not copy these colors.
+If you cannot open them: tell me so in one line, then draw from the text below.
+
+CHARACTER (identical in all 8 figures)
+A tall, slim, calm strategist. Long straight dark hair past the shoulders, warm light skin, blue eyes, round glasses. Wide-brimmed navy hat with a gold star and a big ragged red feather sweeping back to the left. Long navy coat to the calves with gold piping and gold starburst ornaments, navy vest with brass buttons, brown belt with a pouch, dark brown trousers, tall laced brown boots. Carries two old rolled parchment maps; the lower one has a loose sheet with a torn edge and a red route drawn on it. Style: dark fantasy storybook, inked line art with hatching, thin golden edge light on the outlines.
+
+LAYOUT
+One 16:9 picture, 2048x1152 or larger, 4 equal columns x 2 equal rows, one figure per cell. Side view, everyone faces right, where the enemy is. Same camera and same scale in every cell: a standing figure with hat is 35% of the picture height. The floor line is at 45% of the picture height for the top row and 95% for the bottom row. "Near" = right arm or leg, closer to the viewer. "Far" = left arm or leg. The back leg is the near one (left in the picture), the front leg is the far one.
+
+POSES (left to right, top row first)
+1. Deep lunge to the right, far arm stretched to the right, index finger pointing. Near arm holds the maps high behind at hat height; the fully unrolled sheet swings to the left. Feather curls down behind the head.
+2. Same lunge and same pointing arm. The sheet hangs straight again, the feather flips up.
+3. Same lunge. Far arm bends a little, finger slightly up. Maps a little lower.
+4. Rising from the lunge. Far forearm 60 degrees up, finger pointing up-right. Maps drop to shoulder height, sheet half rolled up.
+5. Far index finger points straight up, elbow bent in front of the chest. Maps at chest height behind, only a short sheet hangs.
+6. Standing taller. Far hand closed, at chin height. Maps against the chest, very short sheet.
+7. Far hand moves toward the face. Maps slide down toward the waist.
+8. Far hand almost at the glasses. Maps under the near arm at the waist, tilted up to the right. Almost the calm standing pose.
+
+RULES
+- The frames are played one after another, so it must look like one single drawing that moves: same head size, body height, line thickness, light direction and ornaments in every figure. Coat tails, hair and feather change only a little from frame to frame.
+- Exactly one hat and two maps per figure, two arms, two legs, both boots visible.
+- Background flat pure green #00FF00. No floor, no shadow, no glow, no light effects, no motion blur.
+- No text, numbers, borders or grid lines. No mannequin parts. No blood, no wounds. Nothing cropped, figures do not touch each other.
+
+SAVE THE RESULT
+If you can write to GitHub: add the finished picture to 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet3_attack.png with the commit message "ヴィオの絵 sheet3_attack (#40)". Change no other file, open no pull request. Then tell me it is saved.
+If you cannot: show me the finished picture here.

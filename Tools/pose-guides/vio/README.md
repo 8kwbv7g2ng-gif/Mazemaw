@@ -32,7 +32,7 @@
 
 ## Muse への依頼
 
-依頼文・頼む順番・できた絵の置き場所は `docs/muse-inbox.md`（ここには書かない）。
+頼む順番とできた絵の置き場所は `docs/muse-inbox.md`、貼るだけの依頼文は `docs/muse-prompts/vio/`（`src/prompts.mjs` が作る）。
 
 ## このあと
 
