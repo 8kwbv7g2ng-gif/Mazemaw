@@ -1,2 +1,2 @@
-import { burst, inspect, KINDS, plain, shoot } from "./scene";
-Object.assign(window, { plain, shoot, burst, inspect, KINDS });
+import { burst, inspect, KINDS, plain, shoot, turned } from "./scene";
+Object.assign(window, { plain, turned, shoot, burst, inspect, KINDS });
