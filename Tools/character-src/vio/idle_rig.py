@@ -7,6 +7,7 @@ a・b・c（sheet1b_map.png の3人。a＝地図を引き出した、b＝持ち�
 座標は、1メートル＝440画素の絵（720×1010）の画素。後ろ足のかかとが (250, 960)
 """
 import importlib.util
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -351,9 +352,9 @@ def bow(im, deg):
     return r
 
 
-def mix(art, front, a, b, pa, pb, s, move=0, swap=(.4, .6)):
-    """腕の絵 a から b への間の形。move＝目印ごとに足すずれ、swap＝2枚を重ねて入れかえる間（短いほど、にじまない）"""
-    dst, w = between(pa, pb, s) + move, float(ss(*swap, s))
+def mix(art, front, a, b, pa, pb, s, move=0, swap=.5):
+    """腕の絵 a から b への間の形。move＝目印ごとに足すずれ、swap＝2枚を入れかえる所。動きが速いので、重ねて透けさせず、一瞬で替える"""
+    dst, w = between(pa, pb, s) + move, float(s >= swap)
     im, fr = np.zeros((H, W, 4), np.float32), np.zeros((H, W, 1), np.float32)
     for k, p, z in ((a, pa, 1 - w), (b, pb, w)):
         if z > 0:
@@ -364,20 +365,21 @@ def mix(art, front, a, b, pa, pb, s, move=0, swap=(.4, .6)):
 
 
 # ---- 4. 何秒に何をするか ----------------------------------------------------------------
-# 1周20秒。0〜6.2秒と、終わりの少しは、眼鏡に手をやったまま呼吸だけ
-# 地図を見るまでは約3秒で、きびきびと（2026-12-23 ユーザー）。始まりと終わりだけゆっくりにして、途中で手を止めない
-DOWN = (6.25, 6.7)           # 手を、眼鏡からあごの前へ下ろす
-REACH = (6.7, 7.4)           # 腰の地図へ手をのばす
-PULL = (7.45, 8.25)          # つまんで、前へ引き出す
-LIFT = (8.25, 9.0)           # 前へ持ち上げて、敵の方へ寝かせる
-UNDERHAND = (8.55, 9.5)      # その間に、右手を地図の下へ出す
-BOTH = (9.0, 9.5)            # 両手で持つ → 読む
-APART = (13.6, 14.4)         # 右手を巻物へもどす
-SINK = (14.3, 15.5)          # 地図を下ろす
-STOW = (15.5, 16.8)          # 腰へもどす
-LEAVE = (17.0, 18.0)         # 手をはなす
-RAISE = (18.0, 18.9)         # 手を眼鏡へ上げる
-PUSH = (18.95, 19.25, 19.4, 19.8)      # 眼鏡を上げて、もどす
+# 1周20秒。0〜7.4秒と、16.5秒からは、眼鏡に手をやったまま呼吸だけ
+# 地図を見るまでも、しまうのも、約2秒できびきびと（2026-12-23 ユーザー）。始まりと終わりだけゆっくりにして、途中で手を止めない
+DOWN = (7.4, 7.7)            # 手を、眼鏡からあごの前へ下ろす
+REACH = (7.7, 8.17)          # 腰の地図へ手をのばす
+PULL = (8.2, 8.7)            # つまんで、前へ引き出す
+LIFT = (8.7, 9.2)            # 前へ持ち上げて、敵の方へ寝かせる
+UNDERHAND = (8.9, 9.5)       # その間に、右手を地図の下へ出す
+BOTH = (9.2, 9.5)            # 両手で持つ → 読む
+APART = (13.6, 13.9)         # 左手だけに持ちかえる
+BACK = (13.6, 14.1)          # 右手を巻物へもどす
+SINK = (13.9, 14.4)          # 地図を下ろす
+STOW = (14.4, 14.9)          # 腰へもどす
+LEAVE = (14.95, 15.4)        # 手をはなす
+RAISE = (15.4, 15.7)         # 手を眼鏡へ上げる
+PUSH = (15.8, 16.0, 16.15, 16.5)       # 眼鏡を上げて、もどす
 READ = 1.5                   # 読んでいる間の、小さなゆれの速さ
 
 
@@ -400,10 +402,10 @@ def on(a, b, t, up=ss, down=ss):
 def pose(t):
     t = t % LOOP
     return dict(
-        low=2 * on(DOWN, RAISE, t, start, stop), reach=on(REACH, LEAVE, t, stop, start), pull=on(PULL, STOW, t, start), lift=on(LIFT, SINK, t, stop), both=on(BOTH, APART, t),
-        right=on(UNDERHAND, APART, t),
-        push=on(PUSH[:2], PUSH[2:], t), look=on((REACH[0] + .1, REACH[1]), (LEAVE[0] + .2, LEAVE[1]), t),
-        eyes=on((REACH[0] + .1, REACH[0] + .3), (LEAVE[1] - .5, LEAVE[1] - .3), t), wave=(t - BOTH[1]) * READ,
+        low=2 * on(DOWN, RAISE, t, start, stop), reach=on(REACH, LEAVE, t, stop, start), pull=on(PULL, STOW, t, start, stop), lift=on(LIFT, SINK, t, stop, start), both=on(BOTH, APART, t),
+        right=on(UNDERHAND, BACK, t),
+        push=on(PUSH[:2], PUSH[2:], t), look=on((DOWN[0] + .1, REACH[1]), (LEAVE[0], RAISE[1]), t),
+        eyes=on((REACH[0] + .1, REACH[0] + .3), (LEAVE[1] - .3, LEAVE[1] - .1), t), wave=(t - BOTH[1]) * READ,
     )
 
 
@@ -420,9 +422,16 @@ def blend(k0, k1, dst, w):
     return m
 
 
+@lru_cache
+def resting():
+    return draw(0)
+
+
 def draw(t):
     """奥から順に：左腕 → 体 → 巻物 → 右腕 → 地図 → 左手。返す絵は、色に透明度をかけた形"""
     p = pose(t)
+    if p["low"] <= 0 and p["push"] <= 0 and t % LOOP:       # 呼吸だけの間は、同じ絵（呼吸は idle_preview.py が足す）
+        return resting()
     both, s, q, k = p["both"], p["reach"], p["pull"], p["lift"]
     m = EYES * (1 - p["eyes"])
     body = (BODY * (1 - m) + _ahead * m).astype(np.float32)
@@ -436,11 +445,11 @@ def draw(t):
         i = min(int(p["low"]), 1)
         a, b = str(i + 1), str(i + 2)
         push = np.clip((330 - UP["1"][:, 1:]) / 60, 0, 1) * vec(-3, -5) * p["push"]
-        arm, front, _ = mix(ARM, FRONT, a, b, UP[a], UP[b], p["low"] - i, push, (.36, .64))
+        arm, front, _ = mix(ARM, FRONT, a, b, UP[a], UP[b], p["low"] - i, push)
         return over(arm * front, over(MAP["r"] * UNDER, over(body, arm)))
 
     if k <= 0:                                            # ひじを中心に、手を腰へ下ろし、地図をつまんで、前へ引き出す
-        full, w = float(ss(.75, 1, q)), float(ss(.45, .62, s))
+        full, w = float(ss(.75, 1, q)), float(s >= .54)
         aim = AIM3 + (AIMA + HIP_TURN - AIM3) * s if s < 1 else AIMA + HIP_TURN * (1 - q)
         elbow = E3 * (1 - s) + HIP * s if s < 1 else HIP * (1 - q) + EA * q
         arm, front = np.zeros((H, W, 4), np.float32), np.zeros((H, W, 1), np.float32)
@@ -456,18 +465,18 @@ def draw(t):
             return over(arm * front, over(MAP["r"] * UNDER, im))
         slip = MARK["r"][0] - carried(LOWER["a"][0], EA, HIP, HIP_TURN)          # つかんだ瞬間の、指と紙のわずかなずれ。引く間に消す
         hold = carried(LOWER["a"][0], EA, elbow, aim - AIMA) * (1 - q) + (carried(MARK["a"][0], EA, elbow, aim - AIMA)) * q + slip * (1 - ss(0, .5, q))
-        sheet = blend("r", "a", polar(MARK["r"], MARK["a"], q) + hold, float(ss(0, .05, q)))
+        sheet = blend("r", "a", polar(MARK["r"], MARK["a"], q) + hold, float(q >= .02))
         return over(rigid(ARM["a"] * FRONT["a"], EA, elbow, aim - AIMA), over(sheet * UNDER, over(arm * front, im)))
 
     if both <= 0:                                         # 持ち上げて、寝かせる
-        a, b, f, swap, move = "a", "b", k, (.66, .82), 0
+        a, b, f, swap, move = "a", "b", k, .74, 0
     else:                                                 # 右手をそえて、読む。左手は、読む所を少しなぞる
-        a, b, f, swap = "b", "c", both, (.42, .58)
+        a, b, f, swap = "b", "c", both, .5
         move = vec(1, 1, 1, 1, 1, 1, 1, .5, .5, 0, 0)[:, None] * vec(1, -.2) * 5 * np.sin(p["wave"] + .6) * both
     arm, front, tips = mix(ARM, FRONT, a, b, LOWER[a], LOWER[b], f, move, swap)
     hold = between(LOWER[a], LOWER[b], f)[0] + (MARK[a][0] - LOWER[a][0]) * (1 - f) + (MARK[b][0] - LOWER[b][0]) * f
     g = np.radians(1.2 * np.sin(p["wave"]) * both)        # 紙の先が、ゆっくり上下する
-    sheet = blend(a, b, polar(MARK[a], MARK[b], f) @ np.array([[np.cos(g), np.sin(g)], [-np.sin(g), np.cos(g)]]) + hold, float(ss(*swap, f)))
+    sheet = blend(a, b, polar(MARK[a], MARK[b], f) @ np.array([[np.cos(g), np.sin(g)], [-np.sin(g), np.cos(g)]]) + hold, float(f >= swap))
     if both <= 0:
         free = float(max(ss(.8, 1, k), ss(0, .1, p["right"])))                        # 右手が前へ出るときは、地図が右手の上になる
         sheet = sheet * (UNDER * (1 - free) + free)
