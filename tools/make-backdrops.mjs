@@ -1,4 +1,5 @@
-// 階ごとの戦闘の背景（src/client/art/bg_floor1〜3.webp）を作る。絵はコードで描く方針なので、素材は使わない。
+// 階ごとの戦闘の背景を作る。絵はコードで描く方針なので、素材は使わない。
+// 1つの階に2枚：bg_floor1.webp＝奥の光が弱いとき、bg_floor1_lit.webp＝強いとき。ゲームで2枚を行き来させて、光をゆらす（src/client/backdrop.ts）。
 // 立体を計算で組み立て（tools/backdrop/shape.glsl）、塗りとペンの線をのせる（paint.glsl）。
 // 使い方：node tools/make-backdrops.mjs   （playwright が入っている環境で。1枚だけなら FLOOR=2、下書きは SCALE=1 SS=1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -27,7 +28,7 @@ try
     for (const no of only)
     {
         const t0 = Date.now();
-        const url = await page.evaluate(async ({ shape, paint, floor, f, w, h, ss, q }) =>
+        const urls = await page.evaluate(async ({ shape, paint, floor, f, w, h, ss, q }) =>
         {
             const W = w * ss, H = h * ss, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
             const gl = cv.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
@@ -45,10 +46,10 @@ try
                 return p;
             };
             const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, H, 0, gl.RGBA, gl.FLOAT, null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
-            const g = tex(), m = tex(), fb = gl.createFramebuffer();
+            const g = tex(), m = tex(), l = tex(), fb = gl.createFramebuffer();
             gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, g, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, m, 0);
-            gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, g, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, m, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, l, 0);
+            gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
             gl.viewport(0, 0, W, H);
             const u = (p, n) => gl.getUniformLocation(p, n);
             // 1工程目。一度に描くと重くて止められるので、小さく区切って描く
@@ -63,15 +64,19 @@ try
             for (const [n, c] of [["uShade", f.shade], ["uMid", f.mid], ["uLight", f.light], ["uGlow", f.glow], ["uAccent", f.accent]]) gl.uniform3fv(u(b, n), rgb(c));
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g); gl.uniform1i(u(b, "uGeo"), 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m); gl.uniform1i(u(b, "uMat"), 1);
-            gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
+            gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, l); gl.uniform1i(u(b, "uLit"), 2);
             const out = document.createElement("canvas"); out.width = w; out.height = h;
-            const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(cv, 0, 0, w, h);
+            const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high";
+            const res = [0, 1].map(pow => { gl.uniform1f(u(b, "uPow"), pow); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); c2.drawImage(cv, 0, 0, w, h); return out.toDataURL("image/webp", q); });
             gl.getExtension("WEBGL_lose_context")?.loseContext();
-            return out.toDataURL("image/webp", q);
+            return res;
         }, { shape, paint, floor: no - 1, f: FLOORS[no - 1], w: 800 * SCALE, h: 450 * SCALE, ss: SS, q: QUALITY });
-        const data = Buffer.from(url.split(",")[1], "base64"), path = OUT + "/bg_floor" + no + ".webp";
-        writeFileSync(path, data);
-        console.log(path, FLOORS[no - 1].name, Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒");
+        urls.forEach((url, i) =>
+        {
+            const data = Buffer.from(url.split(",")[1], "base64"), path = OUT + "/bg_floor" + no + (i ? "_lit" : "") + ".webp";
+            writeFileSync(path, data);
+            console.log(path, FLOORS[no - 1].name, Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒");
+        });
     }
 }
 finally { await browser.close(); }

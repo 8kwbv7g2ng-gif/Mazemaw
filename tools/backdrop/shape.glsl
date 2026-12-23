@@ -5,7 +5,8 @@ precision highp float;
 uniform int uFloor;      // 0=石の回廊 1=あばらの通路 2=心臓の間
 uniform vec2 uRes;
 layout(location = 0) out vec4 oGeo;    // 向き xyz、奥行き（光線の長さ）
-layout(location = 1) out vec4 oMat;    // 材質、陰（0〜1）、奥の光からの明るさ（影つき）、溝や筋の強さ
+layout(location = 1) out vec4 oMat;    // 材質、陰（0〜1）、（あき）、溝や筋の強さ
+layout(location = 2) out vec4 oLit;    // 奥の光からの明るさ（影つき）。x=光が弱いとき、y=光が強いとき（光の場所も少しずれる）
 
 // ---- 目の位置。舞台（800×450）の y=150 が目の高さ。キャラの足もと（y=215 あたり）が約6m 先の床に合う ----
 const float EYE = 0.75, FOCAL = 520.0, HORIZON = 150.0;
@@ -236,7 +237,23 @@ vec2 heartHall(vec3 p)
 
 vec2 scene(vec3 p) { return uFloor == 0 ? stoneHall(p) : uFloor == 1 ? ribHall(p) : heartHall(p); }
 
-vec3 glowPos() { return uFloor == 0 ? vec3(0.0, 1.9, 19.0) : uFloor == 1 ? vec3(-6.4, 2.0, 25.0) : HEART + vec3(0.0, 0.0, -3.4); }
+/** 奥の光の場所。弱いときと強いときで少しずらす（ゲームで2枚を行き来させると、影もゆれて見える） */
+vec3 glowPos(bool strong)
+{
+    if (uFloor == 0) return strong ? vec3(0.9, 2.3, 18.4) : vec3(-0.6, 1.7, 19.2);
+    if (uFloor == 1) return strong ? vec3(-5.7, 2.7, 23.6) : vec3(-6.7, 1.8, 25.4);
+    return HEART + (strong ? vec3(0.3, 0.4, -3.7) : vec3(-0.1, -0.1, -3.2));
+}
+
+/** 奥の光が当たる明るさ（やわらかい影つき） */
+float litBy(vec3 p, vec3 n, vec3 from)
+{
+    vec3 L = from - p; float ld = length(L); L /= ld;
+    float drop = uFloor == 1 ? 0.0035 : uFloor == 2 ? 0.030 : 0.007;            // 光の弱まり方。心臓の光は近くだけ、2階の光は手前の骨まで届かせる
+    float sh = 1.0, s = 0.12;
+    for (int i = 0; i < 48; i++) { float d = scene(p + n * 0.03 + L * s).x; sh = min(sh, 9.0 * d / s + 0.05); s += clamp(d, 0.05, 0.6); if (s > ld - 0.5 || sh < 0.02) break; }
+    return clamp(sh, 0.0, 1.0) * max(dot(n, L), 0.0) / (1.0 + ld * ld * drop);
+}
 
 void main()
 {
@@ -249,18 +266,14 @@ void main()
         if (r.x < 0.0006 * t || t > 42.0) break;
         t += r.x * 0.72;
     }
-    if (t > 42.0) { oGeo = vec4(0.0, 0.0, -1.0, 42.0); oMat = vec4(0.0, 1.0, 1.0, 0.0); return; }
+    if (t > 42.0) { oGeo = vec4(0.0, 0.0, -1.0, 42.0); oMat = vec4(0.0, 1.0, 0.0, 0.0); oLit = vec4(1.0); return; }
     vec3 p = ro + rd * t; r = scene(p); float groove = gGroove;
     vec2 e = vec2(0.0016 * t * 0.6 + 0.001, 0.0);
     vec3 n = normalize(vec3(scene(p + e.xyy).x - scene(p - e.xyy).x, scene(p + e.yxy).x - scene(p - e.yxy).x, scene(p + e.yyx).x - scene(p - e.yyx).x));
     float ao = 0.0, w = 1.0;
     for (int i = 1; i <= 6; i++) { float d = 0.09 * float(i * i) * 0.5; ao += w * max(d - scene(p + n * d).x, 0.0); w *= 0.62; }
     ao = clamp(1.0 - ao * 1.5, 0.0, 1.0);
-    // 奥の光が届くか（やわらかい影）
-    vec3 L = glowPos() - p; float ld = length(L); L /= ld;
-    float drop = uFloor == 1 ? 0.0035 : uFloor == 2 ? 0.030 : 0.012;            // 光の弱まり方。心臓の光は近くだけ、2階の光は手前の骨まで届かせる
-    float sh = 1.0, s = 0.12;
-    for (int i = 0; i < 48; i++) { float d = scene(p + n * 0.03 + L * s).x; sh = min(sh, 9.0 * d / s + 0.05); s += clamp(d, 0.05, 0.6); if (s > ld - 0.5 || sh < 0.02) break; }
+    oLit = vec4(litBy(p, n, glowPos(false)), litBy(p, n, glowPos(true)), 0.0, 0.0);
     oGeo = vec4(n, t);
-    oMat = vec4(r.y, ao, clamp(sh, 0.0, 1.0) * max(dot(n, L), 0.0) / (1.0 + ld * ld * drop), groove);
+    oMat = vec4(r.y, ao, 0.0, groove);
 }
