@@ -12,14 +12,16 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
 # box＝体の入る範囲 [左, 上, 右, 下]、up・low＝上の手・下の手の中心、rod＝Muse のつえの線（2点）、face＝顔の右の端（ここより左は、つえではない）、top＝頭の上の高さ（つえの線が頭の上に残るときだけ書く）、foot＝うしろ足の先の x（書かなければ、いちばん下の行から探す）。tall＝まっすぐ立ったときの、足から頭の上までの高さ、thin＝横の細さ、tail＝手より下にも Muse のつえがあるか
-SHEETS = {"strike-1": {"file": "side_1_strike_v1.jpg", "tall": 338, "thin": .80, "tail": True, "at": [.03, .06, .095, .13, .18, .21, .24], "people": [
-    dict(box=(116, 186, 349, 547), up=(313, 288), low=(327, 319), rod=((270, 190), (405, 495)), face=254),
-    dict(box=(631, 181, 844, 547), up=(778, 207), low=(816, 245), rod=((680, 115), (930, 360)), face=752),
-    dict(box=(1156, 176, 1364, 547), up=(1303, 194), low=(1341, 229), rod=((1205, 105), (1478, 352)), face=1274),
-    dict(box=(1661, 176, 1869, 547), up=(1781, 193), low=(1819, 219), rod=((1650, 115), (1965, 312)), face=1766, top=198),
-    dict(box=(171, 731, 379, 1114), up=(301, 756), low=(343, 789), rod=((165, 672), (468, 880)), face=286, top=765),
-    dict(box=(646, 746, 864, 1114), up=(808, 770), low=(839, 801), rod=((735, 712), (975, 945)), face=768),
-    dict(box=(1116, 746, 1349, 1114), up=(1322, 794), low=(1328, 829), rod=((1300, 690), (1385, 1050)), face=1262)]},      # 8人目は、つえを振る向きが逆なので使わない
+SHEETS = {
+    "strike-1": {"file": "side_1b_strike.jpg", "tall": 348, "thin": 1, "tail": True, "at": [.03, .06, .095, .13, .18, .21, .24, .27], "people": [
+    dict(box=(158, 200, 326, 541), up=(297, 254), low=(310, 278), rod=((288, 236), (320, 296)), face=256, foot=191),
+    dict(box=(659, 194, 834, 541), up=(770, 215), low=(790, 237), rod=((748, 190), (809, 259)), face=736, foot=714),
+    dict(box=(1167, 183, 1339, 541), up=(1278, 205), low=(1298, 226), rod=((1255, 181), (1318, 247)), face=1244, foot=1219),
+    dict(box=(1667, 174, 1856, 541), up=(1768, 194), low=(1789, 211), rod=((1741, 172), (1812, 230)), face=1745, foot=1735),
+    dict(box=(196, 747, 369, 1100), up=(296, 767), low=(317, 783), rod=((270, 747), (340, 801)), face=273, top=762, foot=249),
+    dict(box=(684, 752, 846, 1100), up=(801, 774), low=(819, 800), rod=((783, 749), (835, 822)), face=763, foot=725),
+    dict(box=(1150, 762, 1320, 1100), up=(1296, 785), low=(1302, 809), rod=((1290, 759), (1310, 838)), face=1245, foot=1186),
+    dict(box=(1571, 774, 1820, 1100), up=(1799, 813), low=(1790, 835), rod=((1810, 786), (1748, 943)), face=1743, foot=1642)]},
     "strike-2": {"file": "side_2_strike.jpg", "tall": 425, "thin": 1, "tail": False, "at": [.30, .33, .39, .51, .615, .68], "people": [
     dict(box=(143, 194, 396, 566), up=(372, 264), low=(358, 283), rod=((394, 235), (358, 283)), face=344, foot=195),
     dict(box=(780, 192, 1047, 566), up=(1041, 319), low=(1006, 322), rod=((1075, 318), (1006, 322)), face=975, foot=831),
@@ -27,7 +29,7 @@ SHEETS = {"strike-1": {"file": "side_1_strike_v1.jpg", "tall": 338, "thin": .80,
     dict(box=(141, 744, 403, 1115), up=(393, 869), low=(358, 874), rod=((430, 863), (358, 874)), face=331, foot=191),
     dict(box=(788, 742, 1047, 1115), up=(1042, 866), low=(1007, 870), rod=((1080, 861), (1007, 870)), face=981, foot=839),
     dict(box=(1434, 742, 1695, 1115), up=(1688, 856), low=(1652, 862), rod=((1725, 849), (1652, 862)), face=1623, foot=1484)]}}
-W, H, FOOT, HALF = 1720, 1980, (380, 1950), .6      # 1こまの大きさと、うしろ足の先を置く所（立ち絵の画素）。HALF＝しまう時の縮め方
+W, H, FOOT, HALF = 1800, 1980, (460, 1950), .6      # 1こまの大きさと、うしろ足の先を置く所（立ち絵の画素）。HALF＝しまう時の縮め方
 REF = np.asarray(Image.open(HERE / "0_yuno_side.png")).astype(np.float32)
 STAND = (295, 1429, 1237)      # 立ち絵の、うしろ足の場所（x, y）と、足から頭の上までの高さ
 soft = lambda a, b, v: (lambda k: k * k * (3 - 2 * k))(np.clip((v - a) / (b - a), 0, 1))
@@ -124,7 +126,9 @@ def body(job):
     d = np.float32([qx - px, qy - py]) / np.hypot(qx - px, qy - py)
     along = lambda u, v: (u - px) * d[0] + (v - py) * d[1]
     far, ends = np.abs((x - px) * d[1] - (y - py) * d[0]), (along(x, y) < along(hx, hy) - 13) | s["tail"] & (along(x, y) > along(kx, ky) + 13)
-    hand = ((l > 72) & (a > 6) & (b > 4) & (np.minimum(np.hypot(x - hx, y - hy), np.hypot(x - kx, y - ky)) < 26)).astype(np.uint8)
+    skin = (l > 72) & (a > 6) & (b > 4) & (b < 30) | (l > 50) & (a > 6) & (b > 2) & (b < a * 1.15 + 6) & (b < 24)      # 明るい肌と、指のかげの赤み。つえの木は、もっと黄色い
+    near = (np.minimum(np.hypot(x - hx, y - hy), np.hypot(x - kx, y - ky)) < 26) & (along(x, y) > along(hx, hy) - 17) & (along(x, y) < along(kx, ky) + 17)
+    hand = cv2.morphologyEx((skin & near).astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
     hand = cv2.dilate(cv2.morphologyEx(hand, cv2.MORPH_OPEN, np.ones((2, 2))), np.ones((3, 3))) > 0
     white, blue, wood = (l > 66) & (np.abs(a) < 7) & (b < 14), b < -6, (b > 6) & (l < 74) & (a > 2) | (l < 30)
     cloth = cv2.dilate(cv2.erode((white | blue).astype(np.uint8), np.ones((3, 3))), np.ones((5, 5))) > 0
