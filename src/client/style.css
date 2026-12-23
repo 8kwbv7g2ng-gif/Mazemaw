@@ -3,6 +3,10 @@
 html,body{margin:0;height:100%;background:var(--dark);overflow:hidden}
 body{display:flex;align-items:center;justify-content:center;font-family:var(--font-body);color:var(--text)}
 #stage{position:relative;width:800px;height:450px;background:var(--paper);flex:none;transform-origin:center center;overflow:hidden;user-select:none;-webkit-user-select:none}
+/* 戦闘の背景（backdrop.ts が階の絵を入れる）。文字がじかに載る上の帯と、名前・体力・手札のある下のほうは、黒い紙の色へ落として読めるようにする */
+#stage[data-backdrop]{background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 142px,color-mix(in srgb,var(--paper) 58%,transparent) 180px,color-mix(in srgb,var(--paper) 86%,transparent) 212px,color-mix(in srgb,var(--paper) 90%,transparent) 300px,var(--paper) 430px),var(--backdrop) center/cover no-repeat,var(--paper)}
+/* 敵が複数のときの名前は、絵の明るい所にかかるので、文字のまわりだけ暗くする */
+#stage[data-backdrop]>.abs,#stage[data-backdrop]>div>.abs{text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .abs{position:absolute}
 .hd{font-family:var(--font-head);font-weight:400}
 .pl{position:absolute;top:8px;width:188px;height:52px;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4}

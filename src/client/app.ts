@@ -5,6 +5,7 @@ import {
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
+import { preloadBackdrop, setBackdrop } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { Room, createRoom, joinRoom } from "./net";
 
@@ -663,6 +664,9 @@ function render(): void
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     stageEl.innerHTML = h;
+    const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
+    setBackdrop(stageEl, inBattle ? (app.run as Run).floorIndex : null);
+    if (app.run) preloadBackdrop(app.run.floorIndex);
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
