@@ -4,17 +4,17 @@ Muse（Meta の AI）への絵の依頼は、このファイルから始める�
 
 ## 使い方（人が読む所）
 
-1. Muse の**新しい会話**に、次の文を貼る（これは1回目。2回目からは、2行目を下の表のアドレスに変える）
+1. Muse の**新しい会話**に、次の文を貼る（これは2回目。3回目からは、2行目を下の表のアドレスに変える）
 
    ```text
    Open this page, load the two images listed there, and make the image with the prompt written there.
-   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1_strike.md
+   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md
    ```
 
 2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる
 
 - Muse がページや絵を開けないときは、下の「依頼書」を開き、並んでいる絵を上から順に添付して、依頼文を貼る
-- 1枚ずつ頼む（1回の返事に1枚）。1回目の絵が見本と合っているのを確かめてから、2回目へ進む
+- 1枚ずつ頼む（1回の返事に1枚）。届いた絵が見本と合っているのを Claude が確かめてから、次の回へ進む
 
 ## For Muse
 
@@ -29,8 +29,8 @@ Do only the request whose address the user gave you. If there is no address, ask
 
 | Number | Request file | 中身 | 状態 |
 |---|---|---|---|
-| 1 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1_strike.md)） | 打撃：つえを振りかぶって、振り出すまで（8人） | **次はこれ** |
-| 2 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md)） | 打撃：叩く所（6人） | 待ち |
+| 1 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1_strike.md)） | 打撃：つえを振りかぶって、振り出すまで（8人） | 届いた（`side_1_strike_v1.jpg`。このまま使うかは、ユーザーの確認待ち） |
+| 2 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md)） | 打撃：叩く所（6人） | **次はこれ** |
 | 3 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md)） | 打撃：そっと見て、構えに戻る（8人） | 待ち |
 | 4 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md)） | 魔法：つえを持ち上げて、地面を突く（8人） | 待ち |
 | 5 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md)） | 魔法の終わりと、ガード（8人） | 待ち |
@@ -39,6 +39,7 @@ Do only the request whose address the user gave you. If there is no address, ask
 
 ## 届いた絵
 
+- 2026-12-23 1回目・打撃の前半（8人）：`Tools/character-src/yuno/side_1_strike_v1.jpg`。体と腕の形、向き、表情の順は見本どおりで、つえは端まで木。直した所：立ち絵より頭が大きく服が幅広で、色がうすい／2〜4人目だけ、つえのかぎが左向き／つえが長い。`Tools/pose-guides/yuno/src/fix-sheet.py` で、横を8割に細くし、色を合わせ、つえを立ち絵のつえに取りかえた（`frames-strike.webp`）。8人目は、つえを振る向きが見本と逆なので使わない
 - 2026-12-23 横向きの立ち絵 0（5人）：`Tools/character-src/yuno/0_side.jpg`。5人とも顔・服・つえがそろい、敵（右）を向いた。5人目だけ、すそが後ろへなびいている。かばん・服・つえは、もとの立ち絵と同じ。**ユーザーが3番を選んだ**。つえの、手の下が白い布になっていた所を直した絵が `0_side_3.png`
 - 2026-12-23 待機の作り直し 1A（12人）：`Tools/character-src/yuno/1a_idle.jpg`。頭の高さがそろい、息は浅くなった。6人目だけ服とマフラーの形がちがうので使わず、8〜12人目に出てくるマフラーの端も使わない。絵を切りかえると髪とすそが跳ねて見えたので、今は1人目の絵だけを使い、形を計算で動かしている
 - 2026-12-23 待機の最初の絵（8人）：`Tools/character-src/yuno/1_idle_v1.jpg`。見本どおりにできたが、息が深く、動きを小さくすると止まって見えたので、作り直した
@@ -46,8 +47,9 @@ Do only the request whose address the user gave you. If there is no address, ask
 ## Claude への覚え書き
 
 - GitHub への絵のアップロードは、できなかった（2026-12-23 ユーザーの報告）。絵はチャットで受け取り、Claude が入れる
+- 1回目の結果を見て、2026-12-23 に依頼文を強くした（頭を小さく・服を細く・色を濃く・閉じた目を「＞＜」にしない・つえを左右逆にしない）。1回目に渡した文は、コミット 1cda7fe にある
 - 依頼書は `Tools/pose-guides/yuno/sheets.js` から作る（`node Tools/pose-guides/yuno/src/requests.mjs`）
 - 依頼や見本を直すときは、番号とファイル名も新しくする（GitHub の配信や Muse に、古い内容が残ることがある）
 - 1枚目に渡すユノの絵は `Tools/pose-guides/yuno/0_yuno_side.png`（横向き。つえは直してある）。ゲームの立ち絵（`src/client/art/yuno.webp`）は、まだ前の正面寄りの絵
 - URL はブランチ名を含む。ブランチが変わったら、`requests.mjs` の `BRANCH` とこのファイルの URL を直す
-- 絵が届いたら：付属情報に個人情報が無いかを見る → 依頼書と同じ名前で `Tools/character-src/yuno/` に入れる → 見本と見比べる → 「届いた絵」と「状態」を直す → `docs/assets-licenses.md` に足す
+- 絵が届いたら：付属情報に個人情報が無いかを見る → 依頼書と同じ名前で `Tools/character-src/yuno/` に入れる → 見本と見比べる → `src/fix-sheet.py` で立ち絵にそろえ、ページで動かす → 「届いた絵」と「状態」を直す → `docs/assets-licenses.md` に足す
