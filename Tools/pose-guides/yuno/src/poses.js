@@ -5,7 +5,7 @@
 // fR/fL＝つえから離した手 [離す強さ 0〜1, x, y, z]、pR/pL＝1なら手のひらを前へ開く、fl＝すその広がり
 // tilt＝右への傾き、lie＝寝た姿勢（0〜1）、gone＝体が消えた割合（0〜1）
 const S = { hip: [0, .885, 0], yaw: 55, cy: 50, lean: 2, hd: [70, 2], RF: [-.07, 0, .09, 40], LF: [.10, 0, -.06, 72], toeR: 0, toeL: 0,
-  H: [.30, .94, .16], K: [.02, 1, 0], n: [0, 0, 1], s: 0, g: .10, fR: [0, .2, 1, .2], fL: [0, .3, 1, 0], pR: 0, pL: 0, fl: 0, tilt: 0, lie: 0, gone: 0 };
+  H: [.30, .94, .16], K: [.02, 1, 0], n: [0, 0, 1], s: 0, g: .10, fR: [0, .2, 1, .2], fL: [0, .3, 1, 0], pR: 0, pL: 0, fl: 0, tilt: 0, lie: 0, gone: 0, w: 0 };      // w＝しずくとすそのゆれ（−1〜1。＋で敵の方）
 const k = (at, name, o, e = "io") => ({ ...S, ...o, at, name, e });
 const R = Math.PI / 180, round = a => ({ yaw: S.yaw - a, cy: S.cy - a, hd: [S.hd[0] - a, S.hd[1]], RF: [...S.RF.slice(0, 3), S.RF[3] - a], LF: [...S.LF.slice(0, 3), S.LF[3] - a] });
 
@@ -65,9 +65,9 @@ const ATTACK = [
 // 待機。くり返すので、終わりは始まりと同じ。len＝1周の秒
 const B = { hip: [0, .80, 0], yaw: 62, cy: 62, lean: 9, hd: [76, 2], RF: [-.20, 0, .11, 40], LF: [.22, 0, -.08, 78], H: [.42, 1.00, .17], K: [.42, .90, -.06] };      // 5番の構え
 const IDLE = [
- { name: "静かに息をする", len: 3.4, keys: [ k(0, "構え", {}),
-   k(1.5, "息を吸う", { hip: [0, .902, 0], lean: -1.5, hd: [70, -3], H: [.295, .985, .16], K: [-.02, 1, 0] }),
-   k(2.7, "息をはく", { hip: [.004, .872, 0], lean: 4.5, hd: [70, 7], H: [.305, .915, .16], K: [.04, 1, 0] }) ], fx: [] },
+ { name: "静かに息をする", len: 3.4, back: "in", keys: [ k(0, "構え", {}),
+   k(1.5, "息を吸う", { hip: [0, .905, 0], lean: -3, hd: [70, -5], H: [.292, 1.0, .16], K: [-.035, 1, 0], w: 1 }, "out"),
+   k(2.7, "息をはく", { hip: [.004, .866, 0], lean: 6.5, hd: [70, 9], H: [.308, .895, .16], K: [.06, 1, 0], w: -1 }) ], fx: [] },
  { name: "仲間のほうを、ふり返る", len: 4.0, keys: [ k(0, "構え", {}),
    k(.9, "息を吸う", { hip: [0, .893, 0], lean: 0, H: [.30, .955, .16], K: [0, 1, 0] }),
    k(1.45, "ふり返る", { hip: [-.02, .885, 0], yaw: 46, cy: 24, lean: 1, hd: [-34, 2], H: [.25, .95, .22], K: [-.04, 1, .03] }),
@@ -187,4 +187,4 @@ export const GROUPS = [
  { id: "guard", name: "ガード", decided: { 2: "" }, list: GUARD },
  { id: "down", name: "死亡", decided: { 3: "" }, list: DOWN },
 ];
-for (const g of GROUPS) for (const m of g.list) m.keys.push(k(m.len, "", m.end ?? {}));
+for (const g of GROUPS) for (const m of g.list) m.keys.push(k(m.len, "", m.end ?? {}, m.back));

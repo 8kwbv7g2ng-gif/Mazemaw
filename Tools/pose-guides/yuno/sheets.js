@@ -2,28 +2,32 @@
 // SHEETS：file＝見本の名前、cols＝横の人数（2段）、list＝[種類, 案の番号, 秒]（左上から右へ、次に下の段）、act＝表情と動き
 const at = (id, n, ...times) => times.map(t => [id, n, t]);
 const SHEETS = [
-  { file: "guide_1_strike", title: "1回目　打撃：構えから、振り出しまで", cols: 4, list: at("attack", 3, 0, .03, .06, .095, .18, .21, .24, .27),
-    act: `1: calm, standing ready, eyes open. 2 to 4: lifting the staff up and back, getting scared. 5: staff highest behind the head, scared but determined, eyes wet with tears. 6 to 8: starting to swing the staff forward, both eyes squeezed tightly shut, teeth clenched.` },
-  { file: "guide_2_strike", title: "2回目　打撃：叩く所", cols: 3, list: at("attack", 3, .30, .33, .39, .51, .615, .68),
+  { file: "guide_1_idle", title: "1回目　待機：静かに息をする", cols: 4, list: at("idle", 1, 2.70, 3.104, 3.272, 0, .137, .309, .555, 1.50),
+    act: `One slow, quiet breath while standing. In all 8 figures the face is the same: eyes open, calm, a little timid, looking to the right, mouth closed. 1: breathed out, shoulders low, chin slightly down. 4: neutral standing pose. 8: breathed in, chest and shoulders raised, chin slightly up. From 1 to 8 the crystal drop swings gently from left to right, and the robe hem, sleeves, scarf ends and hair tips drift a little from left to right. The feet stay in exactly the same place.` },
+  { file: "guide_2_strike", title: "2回目　打撃：つえを振りかぶって、振り出すまで", cols: 4, list: at("attack", 3, .03, .06, .095, .13, .18, .21, .24, .27),
+    act: `1 to 4: lifting the staff up and back, eyes open, getting scared. 5: staff highest behind the head, scared but determined, eyes wet with tears. 6 to 8: starting to swing the staff forward, both eyes squeezed tightly shut, teeth clenched.` },
+  { file: "guide_3_strike", title: "3回目　打撃：叩く所", cols: 3, list: at("attack", 3, .30, .33, .39, .51, .615, .68),
     act: `In all 6 figures both eyes are squeezed tightly shut and the face is turned down. 1: swinging the staff down, teeth clenched. 2: the hit. 3: the staff bounces up a little. 4 and 5: holding still, afraid to look. 6: starting to lift the staff.` },
-  { file: "guide_3_strike", title: "3回目　打撃：そっと見て、構えに戻る", cols: 4, list: at("attack", 3, .715, .745, .78, .85, .93, .99, 1.07, 1.19),
+  { file: "guide_4_strike", title: "4回目　打撃：そっと見て、構えに戻る", cols: 4, list: at("attack", 3, .715, .745, .78, .85, .93, .99, 1.07, 1.19),
     act: `1 and 2: lifting the head, both eyes still shut. 3 to 5: timidly looking to the right with only one eye open, worried. 6 to 8: both eyes open, relieved, returning to a calm stance.` },
-  { file: "guide_4_magic", title: "4回目　魔法：つえを持ち上げて、地面を突く", cols: 4, list: at("attack", 2, .03, .08, .18, .22, .25, .28, .435, .585),
+  { file: "guide_5_magic", title: "5回目　魔法：つえを持ち上げて、地面を突く", cols: 4, list: at("attack", 2, .03, .08, .18, .22, .25, .28, .435, .585),
     act: `1 and 2: lifting the staff, serious. 3: staff at its highest, looking up. 4 and 5: bringing the staff down fast. 6: the bottom tip of the staff hits the ground, firm eyes looking right. 7: eyes gently closing. 8: praying, eyes closed.` },
-  { file: "guide_5_magic_guard", title: "5回目　上の段は魔法の終わり、下の段はガード", cols: 4, list: [...at("attack", 2, .725, .815, .925, 1.045), ...at("guard", 2, .04, .09, .18, .51)],
+  { file: "guide_6_magic_guard", title: "6回目　上の段は魔法の終わり、下の段はガード", cols: 4, list: [...at("attack", 2, .725, .815, .925, 1.045), ...at("guard", 2, .04, .09, .18, .51)],
     act: `Top row is the end of a prayer. 1: eyes closed, head bowed. 2: rising, eyes half open. 3 and 4: standing up, eyes open, calm. Bottom row is a block. 5 and 6: pushing the staff out in front. 7: holding it firmly, brave, serious eyes looking right. 8: pushed back a little by a blow, teeth clenched. Do not draw any shield or light.` },
-  { file: "guide_6_hurt", title: "6回目　被ダメージ", cols: 4, list: at("hurt", 3, .25, .325, .38, .515, .68, .785, .875, 1.015),
+  { file: "guide_7_hurt", title: "7回目　被ダメージ", cols: 4, list: at("hurt", 3, .25, .325, .38, .515, .68, .785, .875, 1.015),
     act: `1: just hit, thrown backward, eyes squeezed shut in pain, mouth open. 2 and 3: stumbling, planting the staff on the ground to stop the fall, one eye shut. 4 and 5: clinging to the staff with both hands, head down, eyes shut, tears. 6 to 8: standing up again, eyes wet but looking at the enemy on the right.` },
-  { file: "guide_7_down", title: "7回目　死亡", cols: 4, list: at("down", 3, .85, .96, 1.05, 1.22, 1.355, 1.515, 1.73, 1.95),
+  { file: "guide_8_down", title: "8回目　死亡", cols: 4, list: at("down", 3, .85, .96, 1.05, 1.22, 1.355, 1.515, 1.73, 1.95),
     act: `1 and 2: legs giving way, clinging to the staff, exhausted. 3: both knees on the ground, eyes half closed. 4 to 6: slowly sitting down on the heels, still holding the staff, eyes closing. 7: head hanging down, eyes closed. 8: no strength left, the crystal drop dark and dull. From 3 on, the robe spreads on the ground around the knees.` },
 ];
 
 // できた絵を見せる順番。[見せ始める秒, 種類, 案の番号, 絵の秒]。構え・被ダメージの絵は使い回し、ガードは逆の順で構えに戻る
 const own = (id, n) => SHEETS.flatMap(s => s.list).filter(f => f[0] === id && f[1] === n).map(f => [f[2], ...f]);
-const stance = t => [t, "attack", 3, 0], reel = [stance(0), [.19, "hurt", 3, .25], [.33, "hurt", 3, .325], [.40, "hurt", 3, .38], [.54, "hurt", 3, .515], [.72, "hurt", 3, .68]];
+const stance = t => [t, "idle", 1, 0], reel = [stance(0), [.19, "hurt", 3, .25], [.33, "hurt", 3, .325], [.40, "hurt", 3, .38], [.54, "hurt", 3, .515], [.72, "hurt", 3, .68]];
 const G = (t, pic) => [t, "guard", 2, pic];
 const PLAY = {
-  "attack-3": [...own("attack", 3), stance(1.29)],
+  // 待機は、息を吸う→はく→戻る。8枚を行ったり来たりさせる（[見せ始める秒, 何枚目]）
+  "idle-1": [[0, 4], [.065, 5], [.218, 6], [.418, 7], [.75, 8], [1.683, 7], [1.832, 6], [1.947, 5], [2.05, 4], [2.167, 3], [2.308, 2], [2.487, 1], [2.986, 2], [3.195, 3], [3.339, 4]].map(([t, n]) => [t, ...SHEETS[0].list[n - 1]]),
+  "attack-3": [stance(0), ...own("attack", 3), stance(1.29)],
   "attack-2": [stance(0), ...own("attack", 2), stance(1.14)],
   "hurt-3": [...reel, ...own("hurt", 3).slice(5), stance(1.14)],
   "guard-2": [stance(0), ...own("guard", 2).slice(0, 3), G(.46, .51), G(.62, .18), G(.95, .09), G(1.04, .04), stance(1.12)],
@@ -31,7 +35,8 @@ const PLAY = {
 };
 // 増やす前の案（1枚に4人、5回分）。ページで見比べるためだけに残す
 const BEFORE = {
-  "attack-3": [0, .18, .235, .285, .33, .42, .84, 1.08].map(t => [t, "attack", 3, t]),
+  "idle-1": [stance(0)],
+  "attack-3": [stance(0), ...[.18, .235, .285, .33, .42, .84, 1.08].map(t => [t, "attack", 3, t])],
   "attack-2": [stance(0), ...[.18, .245, .30, .66].map(t => [t, "attack", 2, t]), [.92, "attack", 3, 1.08], stance(1.14)],
   "hurt-3": [stance(0), [.19, "hurt", 3, .25], ...[.42, .68, .94].map(t => [t, "hurt", 3, t]), stance(1.14)],
   "guard-2": [stance(0), G(.10, .18), stance(1.0)],

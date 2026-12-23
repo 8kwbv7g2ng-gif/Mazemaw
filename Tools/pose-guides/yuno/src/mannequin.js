@@ -182,7 +182,7 @@ export class Stage {
     const q = J.q; this.staff.position.copy(q.O); this.staff.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(q.C, q.K, q.N));
     // しずくは、かぎの先からぶら下がる。速く動くと、遅れてなびく
     const tip = onStaff(q, ...TIP), lag = tip.clone().sub(tipAt(m, t - .03)).multiplyScalar(-2.2); if (lag.length() > 1.6) lag.setLength(1.6);
-    const hang = add(lag, UP, -1).normalize(); if (tip.y < .14) hang.set(q.C.x * .5 + .2, (.055 - tip.y) / .1, q.C.z).normalize();      // 床に落ちたら、寝かせる
+    const hang = add(lag, UP, -1); hang.x += .26 * P.w; hang.normalize(); if (tip.y < .14) hang.set(q.C.x * .5 + .2, (.055 - tip.y) / .1, q.C.z).normalize();      // 床に落ちたら、寝かせる
     const gem = add(tip, hang, .1);
     const o = this.mesh(this.sphere, M.gem); o.position.copy(gem); o.quaternion.setFromUnitVectors(V(0, -1, 0), hang); o.scale.set(.05, .088, .05);
     const w = this.mesh(this.cone, M.gem); w.position.copy(tip).addScaledVector(hang, .035); w.quaternion.setFromUnitVectors(V(0, -1, 0), hang); w.scale.set(.036, .08, .036);
@@ -192,7 +192,7 @@ export class Stage {
   hem(m, t, P, J) {
     const pos = this.skirt.geometry.attributes.position, drag = V(...at(m, Math.max(0, t - .05)).hip).sub(J.hip).multiplyScalar(.9), top = add(J.hip, J.up, .1), [A, B] = J.legs;
     const leg = (l, u) => (u < .5 ? l.hj.clone().lerp(l.kn, u * 2) : l.kn.clone().lerp(l.ak, u * 2 - 1)).lerp(l.hj.clone().lerp(l.kn, u).lerp(l.kn.clone().lerp(l.ak, u), u), .6);      // ひざの角を丸める
-    drag.x += .014 * Math.sin(t / m.len * Math.PI * 2);
+    drag.x += .014 * Math.sin(t / m.len * Math.PI * 2) + .05 * P.w;
     for (let i = 0; i <= RINGS; i++) {
       const u = i / RINGS, r = (.12 + .115 * u ** .8) * (1 + P.fl * u * .7), y = top.y + (Math.min(top.y * .5, .05 + P.fl * .22) - top.y) * u, pull = Math.max(0, 1 - u * 5);
       const ds = [[leg(A, u), 1, r], [leg(B, u), 1, r]];

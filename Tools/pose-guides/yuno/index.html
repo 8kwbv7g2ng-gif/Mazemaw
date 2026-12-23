@@ -63,11 +63,11 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <body>
 <header>
 <h1>ユノの動き 見本</h1>
-<p>ユノの動きは、待機のキラキラも含めて、全部決まりました。次は、Muse で絵を作ります。まず1回目だけ作って、チャットに送ってください。</p>
+<p>ユノの動きは、待機のキラキラも含めて、全部決まりました。次は、Muse で絵を作ります。まず1回目の「待機」だけ作って、チャットに送ってください。</p>
 </header>
 <nav><div class="in"><div class="links"><a href="#muse">Muse用</a><a href="#kira">キラキラ</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li>まず1回目だけを作って、チャットに送る（顔や服がそろうかを、先に確かめます）</li><li>添付するのは「ユノの絵」と、その回の見本</li><li>2回目からは、1回目にできた絵も、3枚目として添付する（顔や服がそろいやすくなります）</li><li>「依頼文をコピー」を押して、貼る</li></ol></section>
+<ol class="lead"><li>まず1回目（待機）だけを作って、チャットに送る（顔や服がそろうかを、先に確かめます）</li><li>添付するのは「ユノの絵」と、その回の見本</li><li>2回目からは、1回目にできた絵も、3枚目として添付する（顔や服がそろいやすくなります）</li><li>「依頼文をコピー」を押して、貼る</li></ol></section>
 <section id="kira"><h2>待機のキラキラ</h2><p class="lead">本物のユノの絵を、息・髪・そで・すそ・しずくに分けてゆらしています。光り方は、1番に決まりました。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div><div class="text" id="kira-text"></div><div class="thumbs" id="kira-cards"></div></div></section>
 <main id="list"></main>
@@ -158,7 +158,7 @@ for (const sheet of SHEETS) {
   im.src = file + ".png"; im.alt = title; im.width = 2000; im.height = 1120; im.loading = "lazy"; t.readOnly = true; t.value = PROMPT(sheet); t.id = "prompt-" + file; t.setAttribute("aria-label", title + "の依頼文"); b.id = "copy-" + file; b.onclick = () => copy(b, t.value, t);
   r.append(el("h3", "", title), t, b); d.append(im, r); document.getElementById("muse").append(d);
 }
-{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "7回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
+{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "8回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
 
 const watch = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; e.target.dirty = true; }), { rootMargin: "60px" });
 for (const v of views) watch.observe(v.cv); for (const p of players) watch.observe(p.small);
