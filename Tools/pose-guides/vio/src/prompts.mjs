@@ -11,7 +11,7 @@ const root = new URL("../../../../docs/muse-prompts/vio/", import.meta.url);
 const STAND = "Legs close together and almost straight, both feet pointing right.";
 const NOTE = {
     sheet1a_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.`,
-    sheet1b_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 touching the map rolls, 2 at the top of the hanging map, 3 index finger pointing at the hanging map, 4 back at the glasses.\nSame drawing of the character as the last picture you made.`,
+    sheet1b_idle: `${STAND}\nLeft hand (blue), open and relaxed, not a fist, always visible in front of the body: 1 touching the front end of the map rolls, 2 beside the right hand, 3 index finger pointing at the hanging map, 4 back at the glasses.\nIn 1 to 3 the head is bowed and the eyes look down at the hanging map, which hangs a little longer. In 4 the head is up again.\nSame drawing, size and colors as the last picture you made.`,
 };
 
 const OPEN = "Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.";
