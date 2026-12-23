@@ -44,13 +44,3 @@ They are frames of one animation, so face, clothes and size must be identical in
 ${LOOK}
 
 ${put(name)}`);
-// 待機5〜8の直し：6番（左から2人目）だけを、地図を引き出す途中の形に描き直す。1枚の中の1人だけを変えるので、大きさと位置がずれない
-writeFileSync(new URL("sheet1b_idle_fix.txt", root), `Open this image from my GitHub repo. If you can't open it, stop and tell me.
-${raw.replace("pose-guides", "character-src")}/sheet1b_idle.png
-
-Redraw this picture exactly as it is, but change ONLY person 2 (second from the left). Persons 1, 3 and 4 stay the same.
-New person 2: the moment just before person 1, when the map in front is only half pulled out. Copy person 1 (same head, body, legs, map rolls and right hand), but the map in front is short, about half as long. The left arm and left hand must be visible: the left hand pinches the edge of that short map, close to the right hand.
-Same size, same place, feet on the same line. 16:9, highest resolution you can (4K if possible), clean sharp lines.
-${LOOK}
-
-${put("sheet1b_idle_v2")}`);
