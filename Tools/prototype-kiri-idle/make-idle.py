@@ -19,12 +19,13 @@ EASE = {"both": smooth, "in": lambda x: clamp(x) ** 2, "out": lambda x: 1 - (1 -
 # 腕の姿勢の時間割：(秒, 姿勢, そこへ向かう速さの付け方)。姿勢の名前は parts.py の JR・JL
 JL["hip"] = [(395, 285), (364, 369), (408, 442), (413, 476)]      # 左手が、体の向こうの左腰でクナイをにぎる所（ひじは体のうしろに隠れる）
 JL["past"] = [(395, 285), (404, 396), (497, 384), (533, 379)]     # 前の構えへ戻るとき、少し行きすぎる所
-KEYR = [(0, "D", "both"), (0.52, "D", "both"), (0.65, 1, "in"), (0.80, 2, "out"), (1.72, 2, "both"), (1.80, 3, "out"), (2.10, 3, "both"), (2.27, 1, "in"), (2.45, "D", "out"), (LEN, "D", "both")]
-KEYL = [(0, "D", "both"), (0.26, "hip", "both"), (0.34, "hip", "both"), (0.49, 0, "both"), (0.65, 1, "in"), (0.80, 2, "out"), (1.72, 2, "both"), (1.80, 3, "out"), (2.10, 3, "both"), (2.24, 1, "in"), (2.35, 0, "line"), (2.47, "hip", "out"), (2.60, "hip", "both"), (2.90, "past", "both"), (3.16, "D", "both"), (LEN, "D", "both")]
+JR["hold"], JL["hold"] = [(303, 262), (312, 392), (434, 466), (483, 489)], [(395, 285), (455, 388), (541, 441), (570, 460)]     # 回し終えて、逆手でつかんで止める所
+KEYR = [(0, "D", "both"), (0.52, "D", "both"), (0.65, 1, "in"), (0.80, 2, "out"), (1.70, 2, "both"), (1.80, "hold", "out"), (2.10, "hold", "both"), (2.24, 2, "both"), (2.38, 1, "line"), (2.55, "D", "out"), (LEN, "D", "both")]
+KEYL = [(0, "D", "both"), (0.26, "hip", "both"), (0.34, "hip", "both"), (0.49, 0, "both"), (0.65, 1, "in"), (0.80, 2, "out"), (1.70, 2, "both"), (1.80, "hold", "out"), (2.10, "hold", "both"), (2.22, 2, "both"), (2.34, 1, "line"), (2.45, 0, "line"), (2.57, "hip", "out"), (2.70, "hip", "both"), (3.00, "past", "both"), (3.26, "D", "both")] + [(LEN, "D", "both")]
 # どの絵を使うか：(この秒から, 絵)
-ARTR = [(0, "D"), (0.585, 1), (0.71, 2), (1.755, 3), (2.17, 2), (2.23, 1), (2.36, "D")]
-ARTL = [(0, "D"), (0.15, 0), (0.565, 1), (0.71, 2), (1.755, 3), (2.15, 2), (2.21, 1), (2.295, 0), (2.755, "D")]
-GRAB = 0.10                     # 輪が、にぎった所と指の間を移るのにかかる秒
+ARTR = [(0, "D"), (0.585, 1), (0.71, 2), (1.745, 3), (2.15, 2), (2.33, 1), (2.46, "D")]
+ARTL = [(0, "D"), (0.15, 0), (0.565, 1), (0.71, 2), (1.745, 3), (2.15, 2), (2.30, 1), (2.395, 0), (2.855, "D")]
+GRAB = 0.085                    # 輪が、にぎった所と指の間を移るのにかかる秒
 
 def polar(a, b): return math.hypot(b[0] - a[0], b[1] - a[1]), math.atan2(b[1] - a[1], b[0] - a[0])
 def near(a, b): return a + math.atan2(math.sin(b - a), math.cos(b - a))
@@ -38,7 +39,7 @@ def art(table, t): return [n for s, n in table if s <= t + 1e-9][-1]
 
 def spin(t, side):
     """クナイの向き（度。減ると 下→前→上→うしろ）と、指が輪に通っている割合"""
-    hang, start, grip = (HANGR, HANGR, GRIPR) if side == "R" else (HANGL, HELDL, GRIPL); a0, a1, b0, b1 = 0.50, 1.78, 2.10, 2.45
+    hang, start, grip = (HANGR, HANGR, GRIPR) if side == "R" else (HANGL, HELDL, GRIPL); a0, a1, b0, b1 = 0.50, 1.78, 2.10, 2.55
     if t < a0: return hang + (start - hang) * smooth((t - 0.34) / 0.15), 0.0
     if t < a1:
         x, up = (t - a0) / (a1 - a0), 0.30; g = (x * x / (2 * up) if x < up else x - up / 2) / (1 - up / 2)     # 初めは重く、すぐ同じ速さになり、そのままつかむ
@@ -72,13 +73,12 @@ def pull(im, A, B, side):
 def onhand(at, A, B):
     """絵の中の点 at が、曲げたあとどこへ行くか（手の骨について動く）"""
     aa, ab = polar(A[2], A[3])[1], polar(B[2], B[3])[1]; d = ab - aa; x, y = at[0] - A[2][0], at[1] - A[2][1]; return B[2][0] + x * math.cos(d) - y * math.sin(d), B[2][1] + x * math.sin(d) + y * math.cos(d)
-def ring(table, J, R, t, j, w):
-    """輪の中心。絵が切り替わる前後は、2つの絵の輪の位置をなめらかにつなぐ"""
-    i = max(k for k, (s, _) in enumerate(table) if s <= t + 1e-9); at = lambda n: onhand(R[n], J[n], j); p = at(table[i][1])
-    for k, sign in ((i, -1), (i + 1, 1)):
+def ring(table, J, R, t, j):
+    """輪の中心。指を通している絵（1・2）の間は、輪は指から離れない。にぎる・指を通す動きは、にぎっている絵の側だけで、輪の位置をなめらかに移す（半分まで。残りは切り替わりの1コマで進め、輪が手から浮いて見えないようにする）"""
+    i = max(k for k, (s, _) in enumerate(table) if s <= t + 1e-9); at = lambda n: onhand(R[n], J[n], j); me = table[i][1]; p = at(me); hook = lambda n: n in (1, 2)
+    for k, other in ((i, i - 1), (i + 1, i + 1)):
         if 0 < k < len(table):
-            s = table[k][0]; d = abs(t - s); half = 0.055
-            if d < half: o = at(table[k - 1][1] if sign < 0 else table[k][1]); f = 0.5 * (1 - smooth(d / half)); p = (p[0] + (o[0] - p[0]) * f, p[1] + (o[1] - p[1]) * f)
+            o = table[other][1]; d = abs(t - table[k][0]); f = 0.0 if hook(me) and not hook(o) else 0.5 * (1 - smooth(d / GRAB)); q = at(o) if f else p; p = (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)
     return p
 
 REACH = (-14, 0)                # 左腰では、柄の右側からにぎる（手が帯の留め金に隠れきらないように）。そのときの輪のずれ
@@ -97,7 +97,7 @@ def blade(knife, at, deg, back, near=1.0):
 def sway(t):
     """体の息・沈み・布のゆれ。できあがりの各画素が、どこから来るかのずれ（x, y）"""
     f = 2 * math.pi * t / LEN; breath = 1.8 * math.sin(f * 2 - 0.6)
-    sink = 7 * (smooth((t - 0.26) / 0.24) - smooth((t - 0.56) / 0.2)) - 2.5 * (smooth((t - 0.6) / 0.16) - smooth((t - 0.9) / 0.3)) + 4 * (smooth((t - 1.75) / 0.07) - smooth((t - 1.85) / 0.3)) + 5 * (smooth((t - 2.24) / 0.2) - smooth((t - 2.5) / 0.4))
+    sink = 7 * (smooth((t - 0.26) / 0.24) - smooth((t - 0.56) / 0.2)) - 2.5 * (smooth((t - 0.6) / 0.16) - smooth((t - 0.9) / 0.3)) + 4 * (smooth((t - 1.75) / 0.07) - smooth((t - 1.85) / 0.3)) + 5 * (smooth((t - 2.32) / 0.2) - smooth((t - 2.58) / 0.4))
     lean = 3.5 * (smooth((t - 0.26) / 0.24) - smooth((t - 0.58) / 0.2)) - 2.5 * (smooth((t - 0.62) / 0.2) - smooth((t - 1.75) / 0.12)) + 3 * (smooth((t - 1.76) / 0.08) - smooth((t - 2.1) / 0.3))
     legs = np.clip((FLOOR - YY) / (FLOOR - 500), 0, 1); up = np.clip((520 - YY) / 300, 0, 1.4)
     return lean * up ** 1.5 + 1.2 * math.sin(f + 0.5) * up, sink * legs + breath * np.clip((470 - YY) / 170, 0, 1)
@@ -114,13 +114,14 @@ def frame(t, dt=1 / 60):
     if P is None: P = build()
     t = t % LEN; prev = (t - dt) % LEN; out = np.zeros((H, W, 4), np.float32)
     na, jl, al, wl = bent(P, ARTL, KEYL, JL, t, "L"); nr, jr, ar, wr = bent(P, ARTR, KEYR, JR, t, "R"); turn = lambda s, a: (lambda d: d if abs(d) < 60 else 0)(spin(prev, s)[0] - a)
-    # 奥から：左のクナイ → 左腕 → 体 → 右のクナイ → 右腕
-    heldL, heldR = 0.30 <= t < 2.50, 0.50 <= t < 2.45
-    o = 1 - smooth((t - 0.34) / 0.13) if t < 1 else smooth((t - 2.37) / 0.1); at = ring(ARTL, JL, RINGL, t, jl, wl)
+    # 奥から：左のクナイ → 左腕 → 体 → 右のクナイ → 右腕。回している間は、左は指先だけクナイの手前、右は指先だけクナイの奥（指が輪に通る）
+    heldL, heldR = 0.30 <= t < 2.60, 0.50 <= t < 2.55
+    o = 1 - smooth((t - 0.34) / 0.13) if t < 1 else smooth((t - 2.47) / 0.1); at = ring(ARTL, JL, RINGL, t, jl)
     kl = blade(P["knife"], (at[0] + REACH[0] * o, at[1] + REACH[1] * o), al, turn("L", al), 1 - 0.5 * o) if heldL else P["hipL"]
-    out = over(pull(P["L", na], JL[na], jl, "L"), kl); dx, dy = cloth(t); out = over(cv2.remap(P["body"], XX - dx.astype(np.float32), YY - dy.astype(np.float32), cv2.INTER_CUBIC).clip(0, 255), out)
-    kr = blade(P["knife"], ring(ARTR, JR, RINGR, t, jr, wr), ar, turn("R", ar)) if heldR else P["hipR"]
-    out = over(pull(P["R", nr], JR[nr], jr, "R"), over(kr, out)); dx, dy = sway(t)
+    tip = lambda s, n, J, j: pull(P[s, n, "tip"], J[n], j, s) if (s, n, "tip") in P else None; tl, tr = tip("L", na, JL, jl), tip("R", nr, JR, jr); arm = pull(P["L", na], JL[na], jl, "L")
+    out = over(arm, kl) if tl is None else over(tl, over(kl, arm)); dx, dy = cloth(t); out = over(cv2.remap(P["body"], XX - dx.astype(np.float32), YY - dy.astype(np.float32), cv2.INTER_CUBIC).clip(0, 255), out)
+    kr = blade(P["knife"], ring(ARTR, JR, RINGR, t, jr), ar, turn("R", ar)) if heldR else P["hipR"]
+    out = over(pull(P["R", nr], JR[nr], jr, "R"), over(kr, out if tr is None else over(tr, out))); dx, dy = sway(t)
     return np.clip(cv2.remap(out, (XX - dx).astype(np.float32), (YY - dy).astype(np.float32), cv2.INTER_CUBIC, borderValue=(0, 0, 0, 0)), 0, 255)
 
 def scene(f):
@@ -131,8 +132,9 @@ def shot(a): return scene(frame(*a))
 
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".tmp/kiri-idle"); fps = int(sys.argv[2]) if len(sys.argv) > 2 else 60; out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor() as ex: F = [f[20:980, 90:850] for f in ex.map(shot, [(k / fps, 1 / fps) for k in range(round(LEN * fps))], chunksize=6)]
-    h, w = F[0].shape[:2]; ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "kiri-idle.mp4")], stdin=subprocess.PIPE)
-    for slow in (1, 1, 3, 1):
-        for f in F: [ff.stdin.write(f.tobytes()) for _ in range(slow)]
+    with ProcessPoolExecutor() as ex: A = list(ex.map(shot, [(k / fps, 1 / fps) for k in range(round(LEN * fps))], chunksize=6))
+    F = [f[20:980, 90:850] for f in A]; Z = [cv2.resize(f[240:730, 300:688], (760, 960), interpolation=cv2.INTER_CUBIC) for f in A[round(0.3 * fps):round(2.7 * fps)]]     # Z＝手元の拡大
+    h, w = F[0].shape[:2]; ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "kiri-idle.mp4")], stdin=subprocess.PIPE)
+    for G, slow in ((F, 1), (F, 1), (Z, 4), (F, 1)):
+        for f in G: [ff.stdin.write(f.tobytes()) for _ in range(slow)]
     ff.stdin.close(); assert ff.wait() == 0; print(len(F), "コマ", out / "kiri-idle.mp4")
