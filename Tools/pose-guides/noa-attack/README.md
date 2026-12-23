@@ -33,3 +33,8 @@ CHARACTER: identical in all 4 figures and identical to image 1: same helmet, sam
 BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow around the body, no slash effects, no motion blur.
 Do NOT draw: the mannequin, orange limbs, text, numbers, borders, grid lines, extra arms or legs, a second sword or shield. Nothing cropped: the whole body, sword and shield inside the picture, figures must not touch each other.
 ```
+
+## できた絵と使い方（2026-12-23）
+
+ユーザーが Muse で作った2枚は `Tools/character-src/noa_attack_a.webp`・`noa_attack_b.webp`。`python3 tools/make-frame-art.py noa` で切り抜き、`src/client/frames.ts` の `NOA` で動かす。
+1番は足先が浮き、2番は手前の足が上がっていて見本とちがうので、使っていない。構えは、両足が床に着いている8番を使う。

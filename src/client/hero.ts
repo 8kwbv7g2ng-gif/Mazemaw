@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）で動く。ほかのキャラは、骨組みができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアはコマ送り（frames.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -9,7 +9,10 @@ import jack from "./art/jack.webp";
 import kiriRig from "./art/kiri_rig.webp";
 import kiriGlow from "./art/kiri_glow.webp";
 import kiriParts from "./art/kiri_rig.json";
-import { PartImage, Rig, RigSpec } from "./rig";
+import noaFrames from "./art/noa_frames.webp";
+import noaSheet from "./art/noa_frames.json";
+import { FrameHero, NOA } from "./frames";
+import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
@@ -78,14 +81,16 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 
 export const hasHero = (id: string): boolean => id in HEROES;
 
-/** 骨組みで動くキャラ。描く範囲は、踏み込みとなびく布の分だけ、絵の枠より広い（style.css の .hero.rig と合わせる） */
-const RIGS: Record<string, { spec: RigSpec; parts: PartImage[]; urls: [string, string] }> = {
-    kiri: { spec: KIRI, parts: kiriParts.parts, urls: [kiriRig, kiriGlow] },
+/** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
+interface Actor { readonly canvas: HTMLCanvasElement; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
+interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
+const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
+const RIGS: Record<string, ActorDef> = {
+    kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
+    noa: { urls: [noaFrames], view: [-215, -580, 745, 600], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
 };
-const RIG_VIEW: [number, number, number, number] = [-40, -10, 490, 390];
-const RIG_PX = 1.5;                                 // 絵の座標1あたりの画素数
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
-let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
+let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
 const rigReady: Record<string, HTMLImageElement[]> = {};
 const rigFailed = new Set<string>();
 
@@ -105,7 +110,7 @@ function rigLoop(now: number): void
         if (gaps.length >= 20)
         {
             const mid = gaps.sort((a, b) => a - b)[10] as number, cv = rig.canvas;
-            if (mid > FRAME_MS + SLOW_MS && cv.width > RIG_VIEW[2]) { cv.width = RIG_VIEW[2] * RIG_PX / 2; cv.height = RIG_VIEW[3] * RIG_PX / 2; }
+            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); }
             gaps = [];
         }
     }
@@ -118,12 +123,12 @@ function mountRig(box: HTMLElement, id: string): boolean
     const r = RIGS[id];
     if (!r || rigFailed.has(id)) return false;
     const ims = rigReady[id] ?? [];
-    if (ims.length < 2 || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
+    if (ims.length < r.urls.length || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
     if (!rig || rigId !== id)
     {
         const cv = document.createElement("canvas");
-        cv.width = RIG_VIEW[2] * RIG_PX; cv.height = RIG_VIEW[3] * RIG_PX;
-        try { rig = new Rig(cv, r.spec, r.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], RIG_VIEW); }
+        cv.width = r.view[2] * r.px; cv.height = r.view[3] * r.px;
+        try { rig = r.make(cv, ims, r.view); }
         catch { rig = null; rigFailed.add(id); return false; }
         rigId = id;
         cv.addEventListener("webglcontextlost", () => { rig = null; rigFailed.add(id); mountHero(); });
@@ -140,7 +145,7 @@ export function playHero(name: string): number
 {
     if (!rig?.canvas.isConnected || calm()) return 0;
     rig.play(name);
-    return RIGS[rigId]?.spec.motions[name]?.hit ?? 0;
+    return RIGS[rigId]?.hit[name] ?? 0;
 }
 
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */

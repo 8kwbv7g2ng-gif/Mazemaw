@@ -77,7 +77,10 @@ function readMp(): { names: string[]; run: Run } | null
 function newGame(): void
 {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
-    app.run = newRun(seed, 1); app.view = "play"; app.me = ME = 0; app.names = []; app.room = null; app.paused = null;
+    app.run = newRun(seed, 1); app.view = "play"; app.me = ME = 0;
+    const test = new URLSearchParams(location.search).get("char") ?? "", mine = app.run.members[ME];      // 確認用：?char=noa で、動きを見たいキャラにする（キャラ選択の画面ができたら消す）
+    if (mine && hasHero(test)) mine.char = test;
+    app.names = []; app.room = null; app.paused = null;
     app.log = ["迷宮に入った。1マスずつ進もう。"];
     app.msg = "進みたいマスを押してください（光っているマス）";
     app.bmsg = ""; app.mergeMode = false; app.sel = [];
