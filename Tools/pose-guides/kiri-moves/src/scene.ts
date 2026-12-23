@@ -10,7 +10,7 @@ const tex = new T.CanvasTexture(blob), shade = ["hip", "head", "Rankle", "Lankle
 /** 描いて、キャンバスを返す。shadow＝床の影を付ける（人が見る用。AI に渡す見本には付けない） */
 export function shoot(m: Move, t: number, w: number, h: number, cx: number, shadow: boolean): HTMLCanvasElement
 {
-    const { J } = doll.set(sample(m.clip, t)); if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
+    doll.trails = shadow; const { J } = doll.set(sample(m.clip, t)); doll.trails = false; if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
     cam.aspect = w / h; cam.position.set(cx, 1.35, 9.6); cam.lookAt(cx, 0.93, 0); cam.updateProjectionMatrix(); R.setClearColor("#ffffff", 0);
     ["hip", "head", "Rankle", "Lankle"].forEach((k, i) => { const o = shade[i] as T.Mesh, p = J[k] as T.Vector3, s = (i < 2 ? 0.75 : 0.42) * (1 + p.y * 0.25); o.visible = shadow; o.position.set(p.x, 0.002 + i * 0.001, p.z); o.scale.set(s, s, 1); (o.material as T.MeshBasicMaterial).opacity = Math.max(0, (i < 2 ? 0.95 : 0.8) - p.y * (i < 2 ? 0.6 : 1.4)); });
     R.render(S, cam); return R.domElement;

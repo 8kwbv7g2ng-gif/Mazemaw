@@ -1,12 +1,12 @@
-# Image request: 待機 (1-idle-side)
+# Image request: 待機 (1-idle-spin)
 
 IMAGE 1 (character): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side.png
 
 ![IMAGE 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side.png)
 
-IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-side.png
+IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-spin.png
 
-![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-side.png)
+![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-spin.png)
 
 Open and look at both images before drawing. If you cannot open one of them, do not guess: say which link failed.
 
@@ -17,11 +17,11 @@ IMAGE 2: a pose guide with 4 wooden mannequins standing side by side.
 
 TASK: redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image, as large as possible, with 4 full-body figures side by side in ONE row, feet on the same level, in the same places as the mannequins.
 
-THE 4 FIGURES (he stands calmly, draws one kunai and spins it on his finger):
+THE 4 FIGURES (KUNAI SPIN: he pulls one kunai out by its ring, twirls it around his index finger, then catches it by the handle):
 1. FAR LEFT: exactly the same pose as IMAGE 1: right hand on the handle of the kunai at his right hip.
-2. CENTER-LEFT: the right hand has just pulled the kunai out of the belt and brings it forward in front of his belly, fist around the handle, blade pointing down.
-3. CENTER-RIGHT: the right forearm is raised in front of his chest, above the left arm. The fist holds the kunai upright, blade pointing up, a little in front of his face. The blade does not touch or cover his face or hair.
-4. FAR RIGHT: the right hand stays raised at the same place, now open: his index finger is through the RING at the end of the handle and the kunai is spinning around the finger. At this moment it sticks out horizontally to the right of the picture, ring at the finger, blade tip farthest away. Nothing overlaps this kunai.
+2. CENTER-LEFT: he has just pulled the kunai out of the belt by its RING. The right hand is in front of his belly, index finger stretched forward THROUGH the ring at the end of the handle. The kunai hangs from this finger and swings forward: blade pointing down and to the right. The hand does not hold the handle.
+3. CENTER-RIGHT: the right forearm is held out in front of his chest, just above the left arm, index finger stretched forward to the right of the picture, the other fingers curled. The RING of the kunai is around this index finger and the kunai is spinning around it. At this moment it stands straight UP above the finger: ring at the bottom, blade tip at the top. The hand does not hold the handle; there is empty background between the kunai and his face.
+4. FAR RIGHT: the right hand is at the same place, but now it has caught the kunai: a closed fist around the MIDDLE of the handle, blade pointing horizontally to the right of the picture, the ring sticking out behind the fist.
 The head, face, scarf, body, both legs, both feet and the LEFT arm are exactly the same in all 4 figures. Only the RIGHT arm and the right kunai change. In figures 2, 3 and 4 the right kunai is in his hand, so there is no kunai at his right hip; the left kunai stays at his left hip.
 
 DIRECTION (most important): the same as IMAGE 1 in all 4 figures: almost a side view, facing the RIGHT edge of the picture. Do not turn him toward the viewer.

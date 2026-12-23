@@ -13,7 +13,12 @@ export interface Pose
     /** 刃の向き。持っているのは Rh・Lh が 1 の間（ほかの間は腰に差している） */ Rk: V3; Lk: V3; Rh: number; Lh: number; /** 1＝右の刀を、柄の先の輪に指を通して持つ（回すとき） */ Rr: number;
     /** 足首：[x, 床からの高さ, z, つま先の向き, つま先を下げる角度] */ rf: number[]; lf: number[];
     /** ひざを向ける方 */ rn: V3; ln: V3;
+    /** クナイ回しの途中（sample が Clip.spins から書く） */ ring?: Partial<Record<"R" | "L", Ring>>;
 }
+/** w＝輪の持ち方（0＝柄をにぎる、1＝人差し指を輪に通す）、up＝投げ上げた高さ、v＝回る速さ（度/秒。＋は、下→前→上） */
+export interface Ring { w: number; up: number; v: number }
+/** クナイ回し：t0〜t1 秒の間、from 度（0＝前、90＝上）から turns 回転。even＝ずっと同じ速さ。toss＝投げ上げ [始まり, 終わり, 高さ] */
+export interface Spin { s: "R" | "L"; t0: number; t1: number; from: number; turns: number; even?: boolean; toss?: [number, number, number] }
 export type Key = Partial<Pose> & {
     t: number;
     /** 着き方：書かない＝止まる、flow＝通りすぎる、hit＝勢いよく着いて止まる */ m?: "flow" | "hit";
@@ -56,7 +61,7 @@ function bend(m: Limb): T.Vector3
 const NUM: (keyof Pose)[] = ["h", "py", "cy", "hy", "pt", "ct", "ht", "R", "L", "Rp", "Lp", "Rk", "Lk", "Rr", "rf", "lf", "rn", "ln"];
 const chestOf = (p: Pose): T.Vector3 => v3(p.h).add(V(0, 0.14, 0).applyQuaternion(turn(p.py, p.pt))).add(V(0, 0.23, 0).applyQuaternion(turn(p.cy, p.ct)));
 
-export interface Clip { keys: (Pose & Key)[]; len: number; loop: boolean; /** ひじ・ひざの向き（BAKE コマ/秒）。急に裏返らないように、動き全体でつないで、なめらかにしたもの */ bends?: Record<typeof LIMBS[number], T.Vector3[]> }
+export interface Clip { keys: (Pose & Key)[]; len: number; loop: boolean; /** ひじ・ひざの向き（BAKE コマ/秒）。急に裏返らないように、動き全体でつないで、なめらかにしたもの */ bends?: Record<typeof LIMBS[number], T.Vector3[]>; spins?: Spin[] }
 const BAKE = 120;
 /** 体の中心と、手足4本の付け根・行き先 */
 function skeleton(p: Pose): { hip: T.Vector3; chest: T.Vector3; waist: T.Vector3; qp: T.Quaternion; qc: T.Quaternion; limbs: Record<typeof LIMBS[number], Limb> }
@@ -83,10 +88,23 @@ function bake(c: Clip): Clip
     return { ...c, bends: out };
 }
 /** 書いていない項目は、1つ前のこまと同じ */
-export function clip(base: Pose, keys: Key[], loop = false): Clip
+export function clip(base: Pose, keys: Key[], loop = false, spins: Spin[] = []): Clip
 {
     let last: Pose = base; const out = keys.map(k => { const p = { ...last, ...k } as Pose & Key; if (!k.m) delete p.m; if (!k.slide) delete p.slide; last = p; return p; });
-    return bake({ keys: out, len: out[out.length - 1]?.t ?? 0, loop });
+    return bake({ keys: out, len: out[out.length - 1]?.t ?? 0, loop, spins });
+}
+/** 0〜1 の間に進む割合：始めの2割で速くなり、終わりの2割で遅くなる */
+const roll = (u: number): number => { const a = 0.2, v = 1 / (1 - a); return u < a ? v * u * u / (2 * a) : u > 1 - a ? 1 - v * (1 - u) * (1 - u) / (2 * a) : v * (u - a / 2); };
+/** 指を通すとき・にぎり直すときにかける秒 */
+const GRAB = 0.09;
+function twirl(p: Pose, c: Clip, t: number): void
+{
+    for (const q of c.spins ?? [])
+    {
+        if (t < q.t0 || t > q.t1) continue; const f = (x: number): number => { const u = Math.max(0, Math.min(1, (x - q.t0) / (q.t1 - q.t0))); return q.turns * 360 * (q.even ? u : roll(u)); }, a = (q.from + f(t)) * D;
+        p[`${q.s}k`] = [Math.cos(a), Math.sin(a), 0]; p[`${q.s}h`] = 1; const e = 1 / 240, h = q.toss ? (t - q.toss[0]) / (q.toss[1] - q.toss[0]) : -1;
+        (p.ring ??= {})[q.s] = { w: q.even ? 1 : Math.min(1, (t - q.t0) / GRAB, (q.t1 - t) / GRAB), up: q.toss && h > 0 && h < 1 ? q.toss[2] * 4 * h * (1 - h) : 0, v: (f(t + e) - f(t - e)) / (2 * e) };
+    }
 }
 export function sample(c: Clip, time: number): Pose
 {
@@ -120,7 +138,7 @@ export function sample(c: Clip, time: number): Pose
     }
     p.Rh = u >= 1 ? b.Rh : a.Rh; p.Lh = u >= 1 ? b.Lh : a.Lh;
     if (c.bends) for (const k of LIMBS) { const B = c.bends[k], i0 = Math.floor(t * BAKE), v0 = B[Math.min(B.length - 1, i0)] as T.Vector3, v1 = B[Math.min(B.length - 1, i0 + 1)] as T.Vector3; p[POLE[k]] = v0.clone().lerp(v1, t * BAKE - i0).toArray(); }
-    return p;
+    delete p.ring; twirl(p, c, t); return p;
 }
 
 const wood = (c: string): T.Material => new T.MeshStandardMaterial({ color: c, roughness: 0.62 });
@@ -132,6 +150,17 @@ export class Doll
     readonly g = new T.Group(); private readonly parts = new Map<string, T.Object3D>();
     private get(k: string, make: () => T.Object3D): T.Object3D { let o = this.parts.get(k); if (!o) { o = make(); this.parts.set(k, o); this.g.add(o); } return o; }
     private ball(k: string, p: T.Vector3, r: number, m: T.Material): void { this.get(k, () => new T.Mesh(new T.SphereGeometry(r, 26, 18), m)).position.copy(p); }
+    /** 回っている刃のうしろに残る、うすい跡。人が見る動画だけに出す */
+    trails = false;
+    private trail(k: string, at: T.Vector3, dir: T.Vector3, v: number): void
+    {
+        const o = this.get(k, () =>
+        {
+            const n = 24, P: number[] = [], C: number[] = [], I: number[] = []; for (let i = 0; i <= n; i++) { const a = -i / n, f = (1 - i / n) ** 1.6; for (const r of [0.2, 0.45]) { P.push(Math.cos(a) * r, Math.sin(a) * r, 0); C.push(0.3, 0.33, 0.38, f * (r > 0.3 ? 0.6 : 0.25)); } if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+            const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("color", new T.Float32BufferAttribute(C, 4)); g.setIndex(I); return new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false }));
+        }) as T.Mesh;
+        const s = Math.min(1, Math.abs(v) / 1100); o.visible = this.trails && s > 0.25; o.position.copy(at); o.rotation.z = Math.atan2(dir.y, dir.x); o.scale.y = Math.sign(v); (o.material as T.MeshBasicMaterial).opacity = s;
+    }
     private limb(k: string, a: T.Vector3, b: T.Vector3, r1: number, r2: number, m: T.Material): void
     {
         const d = b.clone().sub(a), L = d.length(), o = this.get(k, () => new T.Mesh(new T.CylinderGeometry(r2, r1, 1, 26), m)); o.scale.y = L; o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(UP, d.divideScalar(L || 1)); this.ball(k + "a", a, r1, m); this.ball(k + "b", b, r2, m);
@@ -173,7 +202,14 @@ export class Doll
             this.ball(s + "sh", sh, 0.062, M.joint); this.limb(s + "ua", sh.clone().lerp(a.mid, 0.12), a.mid.clone().lerp(sh, 0.1), 0.05, 0.041, m); this.ball(s + "el", a.mid, 0.043, M.joint);
             this.limb(s + "fa", a.mid.clone().lerp(wr, 0.1), wr, 0.04, 0.029, m); this.ball(s + "wr", wr, 0.031, M.joint); this.ball(s + "ha", a.end, 0.046, m);
             const stow = hip.clone().add(V(S * 0.17, 0.055, 0.045).applyQuaternion(qp)); J[s + "stow"] = stow;
-            if (p[`${s}h`] > 0.5) { { const k = v3(p[`${s}k`]).normalize(); this.kunai(s + "ku", a.end.clone().addScaledVector(k, s === "R" ? p.Rr * 0.115 : 0), k); } } else this.kunai(s + "ku", stow, V(S * 0.22, -1, -0.12).applyQuaternion(qp));
+            const ring = p.ring?.[s], show = (on: boolean, ...n: string[]): void => { for (const q of n) { const o = this.parts.get(s + q); if (o) o.visible = on; } }; show(!!ring && ring.w > 0.4, "fi", "fia", "fib"); show(false, "tr");
+            if (ring)
+            {
+                // 人差し指を前へ伸ばし、その先の輪を中心にして、クナイが回る。にぎるときは、柄の真ん中が手に来る
+                const k = v3(p[`${s}k`]), tip = a.end.clone().add(V(0.085, 0.022, 0.2)), eye = tip.clone().add(V(0, ring.up, 0)), held = a.end.clone().addScaledVector(k, 0), hung = eye.clone().addScaledVector(k, 0.115);
+                this.kunai(s + "ku", held.lerp(hung, ring.up > 0 ? 1 : ring.w), k); if (ring.w > 0.4) this.limb(s + "fi", a.end, tip.clone().add(V(0.02, 0.004, 0.012)), 0.017, 0.013, m); this.trail(s + "tr", eye, k, ring.v);
+            }
+            else if (p[`${s}h`] > 0.5) { { const k = v3(p[`${s}k`]).normalize(); this.kunai(s + "ku", a.end.clone().addScaledVector(k, s === "R" ? p.Rr * 0.115 : 0), k); } } else this.kunai(s + "ku", stow, V(S * 0.22, -1, -0.12).applyQuaternion(qp));
             J[s + "hand"] = a.end; J[s + "elbow"] = a.mid; over[s] = a.over;
             const f = s === "R" ? p.rf : p.lf, hj = limbs[`${s}f`].a, k = place(`${s}f`), pitch = (f[4] ?? 0) * D, yaw = (f[3] as number) * D;
             this.ball(s + "hj", hj, 0.075, M.joint); this.limb(s + "th", hj.clone().lerp(k.mid, 0.1), k.mid.clone().lerp(hj, 0.08), 0.078, 0.055, m); this.ball(s + "kn", k.mid, 0.057, M.joint);
