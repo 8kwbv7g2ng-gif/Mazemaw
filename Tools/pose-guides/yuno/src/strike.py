@@ -65,7 +65,8 @@ def poly(pts, shape, blur=.8):
     return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), blur)
 
 
-TEARS = [([(442, 344), (452, 354.3), (465, 346)], 5.2), ([(485.8, 357), (490, 366), (495, 361)], 3.2)]      # 下まぶたの線（手前と奥の目）と、たまった涙の深さ
+LIDS = [[(443, 342), (446.7, 349), (453, 353), (459, 352), (464, 347.5), (467, 342.5)], [(486, 357), (488.5, 363), (491, 366), (494, 362), (496, 356)]]      # 下まぶたの線（手前と奥の目）。もとの絵の線にそう
+GLINTS = [[((448.3, 339.2), (2.5, 3.1), .95), ((455.6, 346), (1.5, 1.8), .85), ((451, 348.4), (1.1, .8), .6)], [((488.8, 355.5), (1.3, 2), .8), ((491.6, 361.4), (.9, 1.1), .7)]]      # ひとみの光 [場所, 大きさ, こさ]（手前と奥の目）
 # 口の形 [線（3点）, 波の高さ, 開きぐあい, 歯]。立ち絵の画素
 MOUTHS = {"wave": ([(466.5, 400.6), (474.8, 397.2), (483, 399.6)], 1, 0, 0), "sulk": ([(467.5, 402), (475.5, 395.2), (483.2, 399.8)], 0, 0, 0), "part": ([(470.5, 399.4), (476.5, 396.4), (483, 398.4)], 0, 4, 0), "ajar": ([(468.5, 399.4), (476, 394.8), (483.6, 397.6)], 0, 7.4, 0), "clench": ([(466.5, 399.4), (475, 396), (483.6, 397.8)], .4, 5, 1)}
 MOUTH = "wave"      # ユーザーが決めた
@@ -77,29 +78,50 @@ def curve(p, n=80):
     return a * (1 - k) ** 2 + 2 * (2 * b - (a + e) / 2) * k * (1 - k) + e * k * k
 
 
-# 涙の案 [粒（場所は目を開けた時・閉じた時, 大きさ, 下を向く角度）, すじ（ほおを流れる線）, 飛ぶ粒]。立ち絵の画素
+# 涙の案 {目を開けた時, 閉じた時}。線＝[(x, y, 太さの半分)…]、光＝(x, y, 大きさ)。立ち絵の画素
+_edge = lambda x, y: [(x + 2, y - 5.5, .8), (x + .9, y - 3.4, 1.3), (x + .2, y - 1.4, 2.1), (x, y, 2.6), (x, y + .7, 2.7)]      # 目じりの粒
+_run = lambda x: [(449.6 + x, 353, 1.8), (448.2 + x, 357, 1.1), (446.8 + x, 365, .85), (446.2 + x, 373, 1.15), (446.3 + x, 379, .95), (446.7 + x, 384, 1.5), (447.2 + x, 388, 2.2), (447.5 + x, 391, 2.8), (447.6 + x, 392.6, 3)]      # ほおのすじ
+_well = lambda y: [[(449.4, 352.4 + y, .7), (452.8, 353.8 + y, 1.5), (456.4, 352.9 + y, .7)], [(452.9, 354 + y, 1.5), (452.6, 356.4 + y, 1.15), (452.3, 358.8 + y, 1.8), (452.1, 361 + y, 2.7), (452.1, 362.4 + y, 3)]]      # 下まぶたからこぼれる粒
+_many = lambda x, y: [[(443.4 + x, 347.5 + y, 1.2), (442 + x * .8, 353 + y * .8, .8), (441 + x * .4, 360 + y * .3, .8), (440.7 + x * .15, 365, 1.5), (440.9, 368, 2.4), (441, 369.6, 2.8)], [(454.6, 353.4, 1.5), (453.4, 360, .9), (452.6, 369, .9), (452.5, 377, 1.4), (453, 382, 2.3), (453.4, 385.6, 3.2), (453.5, 387.4, 3.5)], [(449.4, 353, 1.5), (449, 356, 2.2), (449, 357.4, 2.5)]]
 DROPS = {
-    "corner": ([((442.5, 353), (438, 353), 8.4)], [], []),
-    "brim": ([((451.5, 361.5), (452, 358.5), 10.5), ((491, 370), (491, 367.5), 5)], [], []),
-    "stream": ([((448.5, 394), (447.5, 394), 8)], [([(450.5, 354), (446.5, 373), (448.5, 391)], [(450.5, 352), (446, 372), (447.5, 391)], 4.4)], []),
-    "big": ([((442, 354), (438, 354), 8), ((455, 374), (453, 372), 10), ((443.5, 393), (441, 393), 8.6), ((490.5, 372), (490.5, 370), 5)], [], []),
-    "fly": ([((442, 352.5), (437, 352), 7.6)], [], [((421, 343), 8.4, 70), ((404, 329), 7, 58), ((399, 352), 5.6, 82), ((428, 322), 5.4, 40), ((385, 340), 5, 70)])}
-TEAR = None      # 動きに入れる涙。まだ決まっていない
+    "corner": [([_edge(442.6, 352)], [(441.7, 351.3, .95)]), ([_edge(438.4, 353.6)], [(437.5, 352.9, .95)])],
+    "brim": [(_well(0) + [[(490.6, 366, 1), (490.5, 369, 1.7)]], [(451, 361, 1.1), (455.6, 353, .6), (490.1, 368.4, .6)]), (_well(-.6) + [[(490.3, 363, 1), (490.2, 365.8, 1.6)]], [(451, 360.4, 1.1), (489.8, 365.2, .6)])],
+    "stream": [([_run(0)], [(446.6, 391.4, 1.05), (445.7, 372, .5)]), ([_run(-.4)], [(446.2, 391.4, 1.05), (445.3, 372, .5)])],
+    "big": [(_many(0, 0) + [[(490.5, 367, 1), (490.4, 371, 1.9)]], [(440, 368.6, .95), (452.2, 386, 1.2), (448.1, 356.6, .85), (490, 370.4, .6)]), (_many(-3.2, 2.4) + [[(490.2, 364, 1), (490.1, 368, 1.9)]], [(440, 368.6, .95), (452.2, 386, 1.2), (448.1, 356.6, .85), (489.7, 367.4, .6)])],
+    "fly": [([_edge(442.6, 352)], [(441.7, 351.3, .95)]), ([_edge(438.4, 353.4), [(432, 346.4, .4), (428, 344.8, 1.5), (425, 343.6, 2.7)], [(417, 337, .3), (413, 334.6, 1.3), (410.8, 333, 2.3)], [(416, 350.4, .3), (412, 349.6, 1.1), (409.8, 349.2, 1.9)], [(428, 333, .3), (425, 329.8, 1), (423.6, 328, 1.7)], [(400, 341, .2), (396.6, 339.6, .9), (395, 339, 1.4)]], [(437.5, 352.7, .9), (424.4, 342.7, .9), (410.3, 332.2, .8), (409.3, 348.6, .6)])]}
+TEAR = "brim"      # 動きに入れる涙。仮（ユーザーに5案から選んでもらう）
 
 
-def drop(c, u, v, size, turn, z):
-    """涙の粒を1つかく。(u, v)＝粒の丸い所の真ん中、size＝幅、turn＝とがった先の向き（0＝上）"""
+def water(c, strokes, glints, at, z, size=1):
+    """肌の上の、透明な涙。下の色を残し、光の来る左上のふちの内がわを少し暗く、右下の内がわを明るくする。ふちの線は、絵の線と同じ茶色で、右下だけ細く"""
+    ends = at(np.float32([q[:2] for line in strokes for q in line]))
+    (l, t), (r_, b) = np.maximum(0, ends.min(0).astype(int) - 7 * z), ends.max(0).astype(int) + 7 * z      # 涙のまわりだけを計算する
+    whole, c, start = c, c[t:b, l:r_], np.float32([l, t])
+    here, at = at, lambda p: here(p) - start
     gy, gx = np.mgrid[0:c.shape[0], 0:c.shape[1]].astype(np.float32)
-    k, r_ = np.radians(turn), size * z / 2
-    x, y = ((gx - u) * np.cos(k) - (gy - v) * np.sin(k)) / r_, ((gx - u) * np.sin(k) + (gy - v) * np.cos(k)) / r_
-    wide = np.where(y > 0, 1 - y ** 2, np.clip(1 + y / 2.3, 0, 1) ** 1.5 * (1 - .12 * y)).clip(0, None) ** np.where(y > 0, .5, 1)
-    far = np.where((y > 1) | (y < -2.3), -9, (wide - np.abs(x)) * r_)
-    body, rim = np.clip(far + .5, 0, 1), np.clip(1 - np.abs(far - .3 * z) / (.42 * z), 0, 1) * (far > -.5)
-    lay = lambda c, m, col: c * (1 - m[..., None]) + np.float32(col) * m[..., None]
-    c = lay(c, body * .7, [212, 238, 253])
-    c = lay(c, body * np.clip(.2 + y * .8, 0, 1) * .5, [128, 192, 238])
-    c = lay(c, rim * .7, [78, 134, 190])
-    return lay(c, np.clip(1.25 - np.hypot(x + .3, y - .1) * 3.4, 0, 1), [255, 255, 255])
+    deep = np.full(c.shape[:2], -99, np.float32)
+    for line in strokes:
+        p = np.float32(line)
+        q = np.float32([np.interp(np.linspace(0, len(p) - 1, 14 * len(p)), np.arange(len(p)), p[:, k]) for k in range(3)]).T
+        for (u, v), rad in zip(at(q[:, :2]), q[:, 2]):
+            deep = np.maximum(deep, rad * size * z - np.hypot(gx - u, gy - v))
+    blur, lay = lambda m, k: cv2.GaussianBlur(m.astype(np.float32), (0, 0), k * z), lambda c, m, col: c * (1 - m[..., None]) + np.float32(col) * m[..., None]
+    inside = np.clip(deep + .5, 0, 1)
+    soft_ = blur(inside, .8)
+    lit = -(cv2.Sobel(soft_, cv2.CV_32F, 1, 0) * -.55 + cv2.Sobel(soft_, cv2.CV_32F, 0, 1) * -.83)      # ＋＝光の来る側のふち
+    lit = lit / (np.abs(lit).max() + 1e-6)
+    ring = np.exp(-(deep / (.75 * z)) ** 2) * inside
+    out = lay(c, blur(np.roll(inside, (round(.9 * z), round(.5 * z)), (0, 1)), .7) * (1 - inside) * .42, [212, 138, 112])      # 肌に落ちる、うすい影
+    out = lay(out, inside * .4, [212, 229, 243])      # 目の青が、少しだけ映る
+    out = lay(out, blur(inside * np.clip(lit, 0, 1), .3) * .55, [170, 158, 168])
+    out = lay(out, blur(inside * np.clip(-lit, 0, 1), .35) * 1.1, [255, 253, 250])
+    out = lay(out, np.exp(-((deep + .2 * z) / (.42 * z)) ** 2) * np.clip(.45 - lit, 0, 1) * .55, [150, 98, 84])
+    for u, v, k in glints:
+        u, v = at(np.float32([u, v]))
+        out = lay(out, np.clip((k * size * z - np.hypot((gx - u) * 1.25 + (gy - v) * .3, gy - v)) / (.5 * z), 0, 1) * .95, [255, 255, 255])
+    done = whole.copy()
+    done[t:b, l:r_] = c + cv2.GaussianBlur((out - c).astype(np.float32), (0, 0), .3 * z)
+    return done
 
 
 def face(rgb, shut, wet, t=0, mouth=None, tear=None):
@@ -126,7 +148,7 @@ def face(rgb, shut, wet, t=0, mouth=None, tear=None):
 
     # 眉は、鼻の側を上げて「ハの字」に。ほおに赤み
     c = cv2.remap(c, gx, (gy + wet * z * 4.6 * np.clip((px - 456) / 12, -.7, 1) * bump(458, 316, 15, 8)).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    red = wet * .3 * bump(450, 372, 13, 7)[..., None]
+    red = wet * (.22 * bump(450, 371, 15, 8) + .3 * bump(453, 356, 12, 3.4))[..., None]      # ほおと、下まぶたの赤み
     c = c * (1 - red) + np.float32([238, 128, 110]) * red
     # 口：もとの線を肌の色で消し、新しい形をかく。顔のりんかくは残す
     if wet > 0:
@@ -149,41 +171,38 @@ def face(rgb, shut, wet, t=0, mouth=None, tear=None):
                 c = lay(c, hole * np.clip(1 - np.abs(gy - (top + floor) / 2) / (.4 * z), 0, 1) * .7, [150, 104, 92])
             c = lay(c, np.clip(1 - np.abs(gy - floor) / (.5 * z), 0, 1) * (q > .04) * (q < .97) * .5, [160, 100, 80])
         c = lay(c, bump(474.5, (406 if not down else 401.5 + down * .95), 5, 1) * .22 * wet, [205, 130, 104])      # 下くちびるのかげ
-        c = lay(c, ink(p, 1.5 + .35 * wet, .5) * .9, [120, 60, 48])
-    shade = np.clip((gy - at([0, 331])[1]) / (24 * z), 0, 1)[..., None] * .55 + .45
-    for (top, low, lid, thick), (rim, deep) in zip(EYES, TEARS):
+        c = lay(c, ink(p, 1.5 + .35 * wet, .5) * .9, [124, 70, 54])
+    if shut > 0:
+        # まぶたの色：まわりの肌の色を、目の所へなめらかに広げる
+        small, hide = rgb[y0:y1, x0:x1].astype(np.float32), np.zeros((y1 - y0, x1 - x0), np.uint8)
+        for e in EYES:
+            cv2.fillPoly(hide, [(np.float32(e[2]) - [x0, y0]).round().astype(np.int32)], 255)
+        flesh = (small[..., 0] > 236) & (small[..., 1] > 176) & (small[..., 2] > 130) & (cv2.dilate(hide, np.ones((5, 5), np.uint8)) == 0)
+        skin = cv2.resize(cv2.GaussianBlur(spread(small, flesh.astype(np.float32), (3, 6, 14, 40)), (0, 0), 1.5), (c.shape[1], c.shape[0]), interpolation=cv2.INTER_CUBIC)
+    for (top, low, lid, thick), rim in zip(EYES, LIDS):
         line = curve(at((1 - shut) * np.float32(top) + shut * np.float32(low)))
         lash = line_y(line)
         if wet > 0 and shut < 1:
-            edge = curve(at(rim))
-            floor = np.interp(gx[0], edge[:, 0], edge[:, 1], left=-99, right=-99)[None]
-            open_ = np.clip((gy - lash) / z, 0, 1)
-            sway = np.sin(t * 38), np.cos(t * 31)      # 光が、小さくゆれる
-            size = (deep * (1.15 + .14 * np.sin(gx / z * 1.4 + t * 22))) * wet * z
-            pool = cv2.GaussianBlur((np.clip((gy - (floor - size)) / z + .5, 0, 1) * np.clip((floor - gy) / z + .5, 0, 1) * open_).astype(np.float32), (0, 0), z * .3)
-            up = np.clip((floor - gy) / np.maximum(size, 1), 0, 1)[..., None]
-            c = c * (1 - .66 * pool[..., None]) + (np.float32([240, 250, 255]) * (1 - up) + np.float32([134, 196, 238]) * up) * .66 * pool[..., None]      # 下まぶたにたまった涙
-            c = lay(c, pool * np.clip(1 - np.abs(floor - size - gy) / (.7 * z), 0, 1) * .8, [255, 255, 255])
-            for (u, v), rad in (((-.16, -1.5), .5), ((.24, -.98), .3), ((-.3, -.72), .2)):      # ひとみの、大きな光と小さな光
-                mid = edge[40] + (np.float32([u, v]) * deep * 2 + np.float32(sway) * .35) * z
-                c = lay(c, np.clip(rad * deep * z - np.hypot(gx - mid[0], (gy - mid[1]) * .82) + .5, 0, 1) * wet * np.clip((gy - lash) / z - .8, 0, 1), [255, 255, 255])
+            # うるんだ目：もとの目の形と線は変えない。下まぶたの内がわに涙がたまって光り、ひとみに、やわらかい光が入る
+            p = at(np.float32(rim))
+            floor = np.interp(gx[0], p[:, 0], p[:, 1], left=-99, right=-99)[None]
+            open_, up = np.clip((gy - lash) / z - .6, 0, 1), (floor - gy) / z      # up＝下まぶたの線からの高さ（画素）
+            k, near = 1 if thick > 2.5 else .62, wet * (1 - .5 * (thick < 2.5))
+            sway = np.sin(t * 38) * .3, np.cos(t * 31) * .25      # 光が、小さくゆれる
+            c = lay(c, np.exp(-((up - 4.6 * k) / (3.4 * k)) ** 2) * (up > .3) * open_ * .34 * near, [214, 228, 238])
+            c = lay(c, cv2.GaussianBlur((np.exp(-((up - 1.5 * k) / (.62 * k)) ** 2) * (.7 + .3 * np.sin(gx / z * 1.1 + t * 22))).astype(np.float32), (0, 0), .25 * z) * open_ * .95 * near, [250, 251, 252])
+            for (u, v), (a, b), full in GLINTS[0 if thick > 2.5 else 1]:
+                mid = at(np.float32([u + sway[0], v + sway[1]]))
+                far = np.hypot(((gx - mid[0]) + (gy - mid[1]) * .25) / a, (gy - mid[1]) / b) / z
+                c = lay(c, np.clip((1 - far) * 2.2, 0, 1) * full * wet * open_, [252, 253, 255])
         if shut > 0:
-            m = poly(at(lid), c.shape[:2], z * .7) * np.clip((lash - gy) / z + .5 + 99 * (shut >= 1), 0, 1)
-            tone = shade * (1 if thick > 2.5 else .35)      # 奥の目は、髪のかげの中
-            c = c * (1 - m[..., None]) + (np.float32([232, 176, 138]) * (1 - tone) + np.float32([249, 208, 172]) * tone) * m[..., None]
-            c = lay(c, ink(line + [0, thick * .62 * z], 1.5) * .75 * wet * shut, [226, 244, 255])      # 閉じたまつげの下に、にじむ涙
+            m = poly(at(np.float32(lid) + (np.float32(lid) - np.mean(lid, 0)) * (.03 if thick > 2.5 else .16)), c.shape[:2], z * .9) * np.clip((lash - gy) / z + .5 + 99 * (shut >= 1), 0, 1)
+            c = c * (1 - m[..., None]) + skin * m[..., None]
+            c = lay(c, np.exp(-((lash - gy) / z / 3.2) ** 2) * (gy < lash) * m * .3, [222, 150, 118])      # まつげの上の、まぶたの丸みのかげ
+            c = lay(c, ink(line[14:70] + [0, thick * .7 * z], .9) * .6 * wet * shut, [250, 250, 250])      # 閉じたまつげの下に、にじむ涙
             c = lay(c, ink(line, thick), [44, 22, 18])
-    beads, streams, flying = DROPS.get(tear or TEAR, ([], [], []))
-    for wide, tight, size in streams:
-        p, m = curve(at(np.float32(wide) * (1 - shut) + np.float32(tight) * shut)), np.zeros(c.shape[:2], np.float32)
-        for u, v in p:
-            m = np.maximum(m, size * z / 2 - np.hypot(gx - u, gy - v))
-        c = lay(c, np.clip(m / z * 2, 0, 1) * .6 * wet, [214, 238, 252])
-        c = lay(c, np.clip(1 - np.abs(m - .35 * z) / (.4 * z), 0, 1) * (m > 0) * .55 * wet, [96, 150, 198])
-    for a, b, size in beads:
-        c = drop(c, *at(np.float32(a) * (1 - shut) + np.float32(b) * shut), size * wet, 0, z)
-    for a, size, turn in flying:
-        c = drop(c, *at(a), size * wet, turn, z) if shut > .5 else c
+    if (tear or TEAR) and wet > 0:
+        c = water(c, *DROPS[tear or TEAR][int(shut > .5)], at, z, wet)
     done = rgb.copy()
     done[y0:y1, x0:x1] = cv2.resize(c, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
     return done.clip(0, 255)
