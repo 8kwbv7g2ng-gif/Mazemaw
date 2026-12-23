@@ -64,7 +64,7 @@ dt{color:var(--sub)}dd{margin:0}
 .sheet img{width:100%;height:auto;display:block;border-radius:8px;background:#ececec}
 textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;display:block;margin:0 0 8px}
 .foot{padding-block:18px 24px;color:var(--sub)}
-@media(min-width:860px){.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.two .stage{grid-area:auto}.two .row{grid-area:2/1/3/-1}.film{gap:4px}.film button{flex:1 0 64px}.film canvas{height:76px}.step{grid-template-columns:repeat(3,120px) minmax(0,1fr);align-items:center}.step p{grid-column:auto;padding-left:8px}.two .tall{aspect-ratio:3/2}.stage.tall{aspect-ratio:2/1}.view{grid-template:"s t" auto "s p" 1fr "c c"/minmax(0,1.2fr) minmax(0,1fr)}.stage{grid-area:s}.text{grid-area:t}.poses{grid-area:p;align-content:start}.thumbs{grid-area:c;grid-template-columns:repeat(5,minmax(0,1fr))}.sheet{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.two .stage{grid-area:auto}.two .row{grid-area:2/1/3/-1}.step{grid-template-columns:repeat(3,120px) minmax(0,1fr);align-items:center}.step p{grid-column:auto;padding-left:8px}.two .tall{aspect-ratio:3/2}.stage.tall{aspect-ratio:2/1}.view{grid-template:"s t" auto "s p" 1fr "c c"/minmax(0,1.2fr) minmax(0,1fr)}.stage{grid-area:s}.text{grid-area:t}.poses{grid-area:p;align-content:start}.thumbs{grid-area:c;grid-template-columns:repeat(5,minmax(0,1fr))}.sheet{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -75,7 +75,7 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <nav><div class="in"><div class="links"><a href="#kira">待機</a><a href="#hit">打撃</a><a href="#idle">見本</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="kira"><h2>できた待機</h2><p class="lead">横向きの立ち絵1枚の形を、なめらかに変えて動かしています。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
-<section id="hit"><h2>できた打撃</h2><p class="lead">振りかぶって叩くまで、14枚の絵をつなげました。最後の、そっと見て構えに戻る所は、3回目の絵が届いてからつなぎます。</p>
+<section id="hit"><h2>できた打撃</h2><p class="lead">顔は立ち絵の1枚にそろえ、目は振り下ろすときだけ閉じます。間のコマを足して、構えに戻る所までなめらかにつなぎました。</p>
 <div class="two"><div><div class="stage tall"><canvas id="hit-big" role="img" aria-label="ユノがつえを振りかぶって叩く"></canvas></div>
 <div class="step"><button id="hit-prev">前のコマ</button><button id="hit-run">とめる</button><button id="hit-next">次のコマ</button><p id="hit-name"></p></div></div>
 <div class="row"><p class="lead">コマの絵を押すと、そのコマで止まります。</p><div class="film" id="hit-film"></div></div>
@@ -220,32 +220,31 @@ try { art = await Idle.make(IDLE_ART); requestAnimationFrame(loop); }
 catch { game.remove(); big.replaceWith(el("p", "lead", "この端末では、待機の動きを表示できません。別のブラウザで開いてください。")); }
 </script>
 <script type="module">
-// できた打撃。立ち絵 → Muse の絵（frames-strike-*.webp）の順に見せる。うしろ足の場所をそろえる
-const [w, h] = FRAMES.size, k = FRAMES.scale, [fx, fy] = FRAMES.foot, [sx, sy] = FRAMES.stand, parts = FRAMES.list.strike;
-const START = .7, BACK = START + 1, END = BACK + .8;      // START＝構えて待つ秒、BACK＝構えに戻す秒（3回目の絵が届くまでの仮）
+// できた打撃（src/strike.py が作ったこま）。1こまずつ見せる
+const k = FRAMES.scale, { files, shots, end } = FRAMES.strike;
+const START = .7, END = START + end;      // START＝構えて待つ秒
 const GAME = 162 / 1476;      // ゲームでの立ち絵の大きさ（高さ162画素の枠に、1476画素の絵を入れている）
+const L = Math.min(...shots.map(s => s.cut[5])), T = Math.min(...shots.map(s => s.cut[6])), w = Math.max(...shots.map(s => s.cut[5] + s.cut[3])) - L, h = Math.max(...shots.map(s => s.cut[6] + s.cut[4])) - T;      // どのこまも入る、いちばん小さい枠
 const pic = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const big = document.getElementById("hit-big"), game = document.getElementById("hit-game");
-const film = document.getElementById("hit-film"), name = document.getElementById("hit-name"), play = document.getElementById("hit-run");
+const big = document.getElementById("hit-big"), game = document.getElementById("hit-game"), film = document.getElementById("hit-film"), name = document.getElementById("hit-name"), play = document.getElementById("hit-run");
 let time = 0, last = performance.now(), seen = true, shown = "", run = !calm, mark = -1;
-function put(cv, shot, stand, zoom) {
-  const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W) return;
-  cv.width = W; cv.height = H; const c = cv.getContext("2d"), z = zoom ? zoom * d / k : Math.min(H * .97 / h, W * .97 / w), x = (W - w * z) / 2, y = H * .97 - h * z; c.imageSmoothingQuality = "high";
-  if (shot.sheet) c.drawImage(shot.sheet, shot.n * w, 0, w, h, x, y, w * z, h * z); else c.drawImage(stand, x + (fx - sx) * k * z, y + (fy - sy) * k * z, stand.width * k * z, stand.height * k * z);
-}
 try {
-  const [stand, ...sheets] = await Promise.all(["0_yuno_side.png", ...parts.map(p => p.file)].map(pic));
-  const shots = [{ from: 0, name: "構え" }, ...parts.flatMap((p, i) => p.at.map((t, n) => ({ from: t + START, name: p.name[n], sheet: sheets[i], n })))];      // from＝見せ始める秒、n＝絵の左から何番目
-  const now = () => time >= BACK ? 0 : shots.findLastIndex(s => s.from <= time + 1e-6);
-  const go = n => { n = (n + shots.length) % shots.length; time = shots[n].from; run = false; };
+  const sheets = await Promise.all(files.map(pic));
+  const from = n => n ? shots[n].at + START : 0, now = () => shots.findLastIndex((s, n) => from(n) <= time + 1e-6);
+  const go = n => { n = (n + shots.length) % shots.length; time = from(n); run = false; };
+  const put = (cv, n, zoom) => {
+    const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W) return;
+    cv.width = W; cv.height = H; const c = cv.getContext("2d"), z = zoom ? zoom * d / k : Math.min(H * .95 / h, W * .97 / w), [i, x, y, a, b, ox, oy] = shots[n].cut;
+    c.imageSmoothingQuality = "high"; c.drawImage(sheets[i], x, y, a, b, (W - w * z) / 2 + (ox - L) * z, H * .97 - (h - oy + T) * z, a * z, b * z);
+  };
   document.getElementById("hit-prev").onclick = () => go(now() - 1); document.getElementById("hit-next").onclick = () => go(now() + 1); play.onclick = () => { run = !run; };
   const cells = shots.map((s, n) => { const b = el("button"), cv = el("canvas"); b.append(cv, el("span", "", String(n + 1))); b.setAttribute("aria-label", `${n + 1}コマ目　${s.name}`); b.onclick = () => go(n); film.append(b); return b; });
-  new ResizeObserver(() => cells.forEach((b, n) => put(b.firstChild, shots[n], stand))).observe(film);
+  new ResizeObserver(() => cells.forEach((b, n) => put(b.firstChild, n))).observe(film);
   new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(document.getElementById("hit"));
   const loop = t => {
     requestAnimationFrame(loop); if (run && seen) time = (time + Math.min(.1, (t - last) / 1000) * speed) % END; last = t;
     const n = now(), key = [n, run, big.clientWidth, big.clientHeight, devicePixelRatio].join();
-    if (!seen || key === shown) return; shown = key; put(big, shots[n], stand); put(game, shots[n], stand, GAME);
+    if (!seen || key === shown) return; shown = key; put(big, n); put(game, n, GAME);
     play.textContent = run ? "とめる" : "動かす"; name.textContent = `${n + 1} / ${shots.length}　${shots[n].name}`;
     if (mark >= 0) cells[mark].removeAttribute("aria-current"); cells[mark = n].setAttribute("aria-current", "true");
     const c = cells[n]; if (!run && (c.offsetLeft < film.scrollLeft || c.offsetLeft + c.offsetWidth > film.scrollLeft + film.clientWidth)) film.scrollLeft = c.offsetLeft - (film.clientWidth - c.offsetWidth) / 2;      // 止めているときだけ、今のコマが見える所まで送る

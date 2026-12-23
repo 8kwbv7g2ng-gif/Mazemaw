@@ -1,19 +1,15 @@
-"""Muse の動きの絵を、立ち絵（0_yuno_side.png）にそろえる。ゲームには入らない
-Muse は動きの絵になると、頭と服を大きく・色をうすく描き、つえの長さやかぎの向きも1人ずつ変えてしまう。そこで、
-1. つえを外す  2. 横を8割に細くし、背の高さと色を立ち絵に合わせる  3. 立ち絵の本物のつえを、両手を通る線の上に持たせる
-使い方：python3 src/fix-sheet.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-*.webp と frames.js
-絵が届くたびに、SHEETS に1人ずつの数字（手の場所など）を足す。約25秒"""
-import json, sys
-from concurrent.futures import ProcessPoolExecutor
+"""Muse の動きの絵を、立ち絵（0_yuno_side.png）にそろえる。src/strike.py が使う。ゲームには入らない
+Muse は動きの絵になると、頭と服を大きく・色をうすく描き、つえの長さやかぎの向きも1人ずつ変えてしまう。そこで、つえを外し、背の高さと色を立ち絵に合わせる。つえは、立ち絵の本物を1本の絵にして返す
+絵が届くたびに、SHEETS に1人ずつの数字（手の場所など）を足す"""
 from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent.parent
-# box＝体の入る範囲 [左, 上, 右, 下]、up・low＝上の手・下の手の中心、rod＝Muse のつえの線（2点）、face＝顔の右の端（ここより左は、つえではない）、top＝頭の上の高さ（つえの線が頭の上に残るときだけ書く）、foot＝うしろ足の先の x（書かなければ、いちばん下の行から探す）。tall＝まっすぐ立ったときの、足から頭の上までの高さ、thin＝横の細さ、tail＝手より下にも Muse のつえがあるか
+# box＝体の入る範囲 [左, 上, 右, 下]、up・low＝上の手・下の手の中心、rod＝Muse のつえの線（2点）、face＝顔の右の端（ここより左は、つえではない）、top＝頭の上の高さ（つえの線が頭の上に残るときだけ書く）、foot＝うしろ足の先の x（書かなければ、いちばん下の行から探す）。tall＝まっすぐ立ったときの、足から頭の上までの高さ、thin＝横の細さ、tail＝手より下にも Muse のつえがあるか、end＝Muse のつえの下の端の高さ（ここより下は消さない）
 SHEETS = {
-    "strike-1": {"file": "side_1b_strike.jpg", "tall": 348, "thin": 1, "tail": True, "at": [.03, .06, .095, .13, .18, .21, .24, .27], "name": ["振りかぶる"] * 4 + ["いちばん上"] + ["振り出す"] * 3, "people": [
+    "strike-1": {"file": "side_1b_strike.jpg", "tall": 348, "thin": 1, "tail": True, "people": [
     dict(box=(158, 200, 326, 541), up=(297, 254), low=(310, 278), rod=((288, 236), (320, 296)), face=256, foot=191),
     dict(box=(659, 194, 834, 541), up=(770, 215), low=(790, 237), rod=((748, 190), (809, 259)), face=736, foot=714),
     dict(box=(1167, 183, 1339, 541), up=(1278, 205), low=(1298, 226), rod=((1255, 181), (1318, 247)), face=1244, foot=1219),
@@ -21,15 +17,15 @@ SHEETS = {
     dict(box=(196, 747, 369, 1100), up=(296, 767), low=(317, 783), rod=((270, 747), (340, 801)), face=273, top=762, foot=249),
     dict(box=(684, 752, 846, 1100), up=(801, 774), low=(819, 800), rod=((783, 749), (835, 822)), face=763, foot=725),
     dict(box=(1150, 762, 1320, 1100), up=(1296, 785), low=(1302, 809), rod=((1290, 759), (1310, 838)), face=1245, foot=1186),
-    dict(box=(1571, 774, 1820, 1100), up=(1799, 813), low=(1790, 835), rod=((1810, 786), (1748, 943)), face=1743, foot=1642)]},
-    "strike-2": {"file": "side_2_strike.jpg", "tall": 425, "thin": 1, "tail": False, "at": [.30, .33, .39, .51, .615, .68], "name": ["振り下ろす", "当たる", "はね返る", "こわくて動けない", "こわくて動けない", "つえを上げ始める"], "people": [
+    dict(box=(1571, 774, 1820, 1100), up=(1799, 813), low=(1790, 835), rod=((1810, 786), (1748, 943)), face=1743, foot=1642, end=988)]},
+    "strike-2": {"file": "side_2_strike.jpg", "tall": 425, "thin": 1, "tail": False, "people": [
     dict(box=(143, 194, 396, 566), up=(372, 264), low=(358, 283), rod=((394, 235), (358, 283)), face=344, foot=195),
     dict(box=(780, 192, 1047, 566), up=(1041, 319), low=(1006, 322), rod=((1075, 318), (1006, 322)), face=975, foot=831),
     dict(box=(1430, 194, 1699, 566), up=(1684, 310), low=(1650, 317), rod=((1720, 303), (1650, 317)), face=1625, foot=1481),
     dict(box=(141, 744, 403, 1115), up=(393, 869), low=(358, 874), rod=((430, 863), (358, 874)), face=331, foot=191),
     dict(box=(788, 742, 1047, 1115), up=(1042, 866), low=(1007, 870), rod=((1080, 861), (1007, 870)), face=981, foot=839),
     dict(box=(1434, 742, 1695, 1115), up=(1688, 856), low=(1652, 862), rod=((1725, 849), (1652, 862)), face=1623, foot=1484)]}}
-W, H, FOOT, HALF = 1800, 1980, (460, 1950), .6      # 1こまの大きさと、うしろ足の先を置く所（立ち絵の画素）。HALF＝しまう時の縮め方
+W, H, FOOT = 1800, 1980, (460, 1950)      # 1こまの大きさと、うしろ足の先を置く所（立ち絵の画素）
 REF = np.asarray(Image.open(HERE / "0_yuno_side.png")).astype(np.float32)
 STAND = (295, 1429, 1237)      # 立ち絵の、うしろ足の場所（x, y）と、足から頭の上までの高さ
 soft = lambda a, b, v: (lambda k: k * k * (3 - 2 * k))(np.clip((v - a) / (b - a), 0, 1))
@@ -132,7 +128,7 @@ def body(job):
     hand = cv2.dilate(cv2.morphologyEx(hand, cv2.MORPH_OPEN, np.ones((2, 2))), np.ones((3, 3))) > 0
     white, blue, wood = (l > 66) & (np.abs(a) < 7) & (b < 14), b < -6, (b > 6) & (l < 74) & (a > 2) | (l < 30)
     cloth = cv2.dilate(cv2.erode((white | blue).astype(np.uint8), np.ones((3, 3))), np.ones((5, 5))) > 0
-    rod = (far < 13) & wood & ~hand & ~blue & ~white & (s["tail"] | (along(x, y) < along(kx, ky))) | (x > p["face"]) & ends & ~hand & (far < 30) & (~cloth | (far < 13) & wood) | (x > p["face"]) & (y < hy - 14) & ends & ~hand | (y < p.get("top", 0)) & (x < hx - 12)
+    rod = (far < 13) & wood & ~hand & ~blue & ~white & (y < p.get("end", 9999)) & (s["tail"] | (along(x, y) < along(kx, ky))) | (x > p["face"]) & ends & ~hand & (far < 30) & (~cloth | (far < 13) & wood & ~blue) & (y < p.get("end", 9999)) | (x > p["face"]) & (y < hy - 14) & ends & ~hand | (y < p.get("top", 0)) & (x < hx - 12)
     al = al * ~rod
     n, lab, st, _ = cv2.connectedComponentsWithStats((al > .5).astype(np.uint8), connectivity=8)
     al = al * cv2.dilate(np.isin(lab, [i for i in range(1, n) if st[i, 4] > 60]).astype(np.uint8), np.ones((3, 3)))
@@ -165,45 +161,3 @@ def body(job):
     shoe = p["foot"] - x0 if "foot" in p else shoe[shoe < shoe[0] + 30].mean()
     place = lambda v: np.float32([(v[0] - x0 - shoe) * k * thin + FOOT[0], (v[1] - y0 - low) * k + FOOT[1]])
     return mult(np.dstack([big, alpha])), place((x0, y0)), place(p["up"]), place(p["low"]), s["tail"]
-
-
-def scene(made, tool, hang):
-    """つえ・宝石を持たせて、1こまにする。手の絵は、つえの前に重なる"""
-    (pic, at, up, low, tail), (staff, gem, grip, tip) = made, tool
-    if not tail:      # Muse が手より下を描いていない絵では、下の端が背中の向こうへ出ないように短くする
-        staff = staff * (np.arange(len(staff)) < grip[1] + 470)[:, None, None]
-    turn = lambda r: np.float32([[np.cos(r), -np.sin(r)], [np.sin(r), np.cos(r)]])
-    r = turn(np.arctan2(*(np.float32([up[0] - low[0], low[1] - up[1]]))))
-    move = lambda r, frm, to: np.hstack([r, (np.float32(to) - r @ np.float32(frm))[:, None]])
-    m = move(r, grip, (up + low) / 2)
-    out = cv2.warpAffine(gem, move(turn(hang), (62, 4), r @ tip + m[:, 2]), (W, H), flags=cv2.INTER_AREA)
-    for layer in (cv2.warpAffine(staff, m, (W, H), flags=cv2.INTER_AREA), cv2.warpAffine(pic, move(np.eye(2, dtype=np.float32), (0, 0), at), (W, H), flags=cv2.INTER_LINEAR)):
-        out = out * (1 - layer[..., 3:] / 255) + layer
-    # 手とつえの間の細いすき間（Muse のつえを消したあと）を、まわりの色でうめる
-    cx, cy = ((up + low) / 2).astype(int)
-    part = out[max(0, cy - 130):cy + 130, max(0, cx - 130):cx + 130]
-    solid = (part[..., 3] > 250).astype(np.uint8)
-    gap = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))) * (1 - part[..., 3] / 255)
-    part += np.dstack([spread(part[..., :3], solid.astype(np.float32), (2, 5, 9)), np.full(gap.shape, 255, np.float32)]) * cv2.GaussianBlur(gap.astype(np.float32), (0, 0), .7).clip(0, 1 - part[..., 3] / 255)[..., None]
-    small = cv2.resize(out, None, fx=HALF, fy=HALF, interpolation=cv2.INTER_AREA)
-    return np.dstack([np.where(small[..., 3:] > 0, small[..., :3] / np.maximum(small[..., 3:], 1) * 255, 0), small[..., 3]]).clip(0, 255).round().astype(np.uint8)
-
-
-if __name__ == "__main__":
-    tool, data, jobs = real_staff(), {}, [(Path(sys.argv[1]) / s["file"], s, p, sys.argv[2]) for s in SHEETS.values() for p in s["people"]]
-    with ProcessPoolExecutor() as pool:
-        done = pool.map(body, jobs)
-        made = {name: [next(done) for _ in s["people"]] for name, s in SHEETS.items()}
-    last = None
-    for name, s in SHEETS.items():
-        shots, leans = [], []
-        for m in made[name]:
-            lean = float(np.arctan2(m[2][0] - m[3][0], m[3][1] - m[2][1]))
-            shots.append(scene(m, tool, -.9 * np.clip(lean - (lean if last is None else last), -.5, .5)))      # 宝石は、つえの動きと反対へなびく
-            last = lean
-            leans.append(round(np.degrees(lean)))
-        Image.fromarray(np.hstack(shots), "RGBA").save(HERE / f"frames-{name}.webp", quality=88, method=6)
-        data.setdefault(name.split("-")[0], []).append({"file": f"frames-{name}.webp", "at": s["at"], "name": s["name"]})
-        print(name, len(shots), "枚", "つえの角度", leans, "容量", (HERE / f"frames-{name}.webp").stat().st_size)
-    # size＝1こまの大きさ、foot＝1こまの中の、うしろ足の場所。stand＝立ち絵（0_yuno_side.png）の中の、うしろ足の場所。scale＝立ち絵の画素との比
-    (HERE / "frames.js").write_text("// src/fix-sheet.py が作る。Muse の絵を立ち絵にそろえた、動きのこま。at＝見せ始める秒、name＝何をしている所か\nconst FRAMES = " + json.dumps({"scale": HALF, "size": [round(W * HALF), round(H * HALF)], "foot": FOOT, "stand": STAND[:2], "list": data}, ensure_ascii=False) + ";\n", encoding="utf-8")

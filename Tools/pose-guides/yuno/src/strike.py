@@ -1,0 +1,247 @@
+"""打撃の動き（構え → 振りかぶる → 叩く → 構えに戻る）を、1秒60コマで作る。ゲームには入らない
+Muse の絵をそのまま並べると、顔（目の大きさ・口）と服の形が1枚ごとに変わり、がたついて見えた（ユーザーの指摘）。そこで、
+1. 頭は、立ち絵の1枚だけを使う。向きと場所をなめらかに動かし、目はまぶたの線を下ろして閉じる
+2. つえと宝石も、立ち絵の1本を動かす
+3. 体は、立ち絵と Muse の6枚（POSES）の目印（MARKS）を、なめらかな線の上で動かし、いちばん近い姿の絵をその形に変える
+使い方：python3 src/strike.py ../../character-src/yuno モデルのフォルダ   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ frames-strike-*.webp と frames.js。約25秒"""
+import json, pickle, sys, tempfile
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+import cv2
+import numpy as np
+from PIL import Image
+from fix_sheet import FOOT, H, HERE, REF, SHEETS, STAND, W, body, mult, real_staff, soft, spread
+
+Z, KEEP = .6, .5      # 計算する大きさと、しまう大きさ（立ち絵の画素との比）
+w, h, O = round(W * Z), round(H * Z), (FOOT[0] - STAND[0], FOOT[1] - STAND[1])
+# 場所の数字は、1こま（1800×1980。うしろ足の先が FOOT）の画素。1＝立ち絵、ほかは Muse の絵 [シート, 何人目]
+POSES = {1: None, 2: ("strike-1", 0), 6: ("strike-1", 4), 8: ("strike-1", 6), 9: ("strike-1", 7), 10: ("strike-2", 0), 11: ("strike-2", 1)}
+# 体の目印：えりの後ろ・前、背中、腰の後ろ・前、かばんの上・左下・右下、そで口の下の内がわ・先・上、奥のそで口、前かけの前・後ろの先、すその左の先、すその帯の左・真ん中、すその右、スカートの右・左、すその下
+NAMES = "nb nf ub wb wf bt bl br ci ct cw fc af ab HL BL HM HR DR DL HB".split()
+MARKS = {k: np.float32(v) for k, v in {
+    1: [(470, 950), (662, 1045), (462, 1150), (470, 1290), (672, 1250), (430, 1275), (375, 1515), (500, 1520), (598, 1415), (625, 1438), (735, 1245), (715, 1225), (715, 1575), (575, 1610), (385, 1920), (408, 1830), (605, 1860), (825, 1895), (785, 1650), (415, 1650), (600, 1945)],
+    2: [(478, 1010), (690, 1055), (478, 1120), (530, 1290), (700, 1270), (480, 1300), (378, 1550), (525, 1550), (755, 1290), (840, 1285), (880, 1060), (770, 1020), (738, 1600), (600, 1615), (352, 1890), (412, 1800), (650, 1860), (842, 1890), (815, 1650), (445, 1650), (600, 1945)],
+    6: [(365, 1060), (560, 1020), (400, 1150), (492, 1290), (625, 1270), (432, 1310), (355, 1560), (500, 1565), (688, 1140), (755, 1095), (700, 880), (585, 880), (740, 1580), (585, 1610), (355, 1890), (412, 1805), (650, 1860), (838, 1895), (822, 1650), (435, 1650), (600, 1945)],
+    8: [(485, 1040), (685, 1010), (510, 1150), (545, 1285), (705, 1265), (485, 1305), (390, 1550), (540, 1560), (790, 1175), (850, 1160), (868, 960), (775, 920), (755, 1590), (610, 1615), (352, 1890), (412, 1800), (650, 1860), (838, 1895), (822, 1650), (455, 1650), (600, 1945)],
+    9: [(600, 1050), (800, 1045), (590, 1170), (575, 1310), (735, 1250), (490, 1275), (350, 1480), (485, 1535), (869, 1262), (925, 1255), (955, 1060), (910, 980), (702, 1649), (492, 1625), (235, 1730), (290, 1735), (622, 1880), (840, 1900), (822, 1650), (395, 1640), (590, 1945)],
+    10: [(590, 1085), (775, 1160), (540, 1200), (520, 1290), (665, 1260), (460, 1260), (345, 1490), (480, 1530), (770, 1360), (850, 1370), (925, 1150), (870, 1130), (725, 1560), (540, 1620), (365, 1910), (405, 1840), (640, 1870), (985, 1785), (860, 1690), (410, 1650), (620, 1945)],
+    11: [(590, 1080), (775, 1150), (540, 1200), (505, 1290), (665, 1270), (450, 1255), (340, 1480), (485, 1530), (795, 1400), (845, 1425), (915, 1230), (860, 1180), (725, 1570), (545, 1610), (375, 1915), (405, 1840), (610, 1860), (825, 1900), (780, 1650), (415, 1650), (600, 1945)]}.items()}
+HEADS = {1: (0, (555, 821)), 2: (-14, (530, 887)), 6: (-36, (388, 928)), 8: (-26, (529, 910)), 9: (-16, (667, 931)), 10: (25, (746, 1007)), 11: (24, (735, 994))}      # 頭の傾き（度）と、頭の真ん中。Muse の絵の頭と立ち絵の頭を見比べて測った
+# Muse の頭を消す範囲（えり巻きのふちにそう）と、消し残しのよごれ
+CUT = {
+    2: [(400, 1012), (470, 1010), (500, 995), (530, 990), (560, 990), (600, 998), (630, 1006), (655, 1008), (672, 1000), (700, 960), (715, 700), (400, 700)],
+    6: [(200, 1060), (340, 1056), (362, 1050), (385, 1030), (410, 1015), (445, 1004), (500, 999), (524, 1000), (533, 985), (540, 950), (545, 900), (545, 700), (200, 700)],
+    8: [(400, 1042), (485, 1036), (505, 1020), (530, 1008), (560, 1000), (640, 997), (662, 998), (668, 985), (672, 960), (690, 920), (700, 850), (700, 700), (400, 700)],
+    9: [(530, 1040), (600, 1038), (625, 1024), (655, 1017), (690, 1022), (720, 1031), (750, 1036), (792, 1037), (800, 1025), (805, 980), (830, 900), (830, 700), (530, 700)],
+    10: [(600, 1000), (612, 1036), (632, 1048), (660, 1062), (690, 1078), (708, 1088), (718, 1100), (730, 1122), (752, 1146), (766, 1147), (780, 1140), (830, 1105), (880, 1070), (900, 1040), (910, 850), (600, 850)],
+    11: [(560, 1000), (600, 1033), (635, 1040), (655, 1058), (685, 1068), (700, 1082), (715, 1103), (732, 1124), (746, 1136), (757, 1136), (775, 1130), (830, 1120), (900, 1080), (900, 850), (560, 850)]}
+DIRT = {9: [(748, 1478), (762, 1515), (772, 1545), (781, 1572), (788, 1592), (830, 1600), (830, 1478)], 10: [(954, 1065), (952, 1050), (970, 1020), (1000, 1020), (986, 1052), (970, 1063)], 11: [(1042, 1224), (1100, 1218), (1100, 1246), (1046, 1243)]}
+# 通る姿 [秒, 絵, 通りすぎる（1）・ゆっくり止まる（0）・ぶつかって止まる（2）]。押してから当たるまで 0.35 秒（docs の決まり）。BACK〜END で構えに戻る
+KEYS, HIT, BACK, END = [(0, 1, 0), (.075, 2, 1), (.17, 6, 0), (.25, 8, 1), (.285, 9, 1), (.317, 10, 1), (.35, 11, 2)], .35, .8, 1.25
+SAME = {(2, 6), (6, 8)}      # ほとんど同じ絵で、重ねてもぼやけない組。ほかの組は重ねると2重に見えるので、近い方の1枚だけを使う
+name = lambda t: "構え" if t <= 0 else "振りかぶる" if t < .16 else "いちばん上" if t < .19 else "振り下ろす" if t < HIT - .001 else "当たる" if t < HIT + .02 else "はね返る" if t < .48 else "こわくて動けない" if t < .77 else "そっと見る" if t <= BACK + .001 else "構えに戻る"
+
+# ---- 頭 ----
+JAW = [(402, 395), (412, 404), (425, 411), (440, 418), (452, 424.5), (460, 426), (466, 423), (471, 413)]      # あごの線（立ち絵の画素。下の3つも）
+NAPE = [(280, 408), (300, 408), (318, 411), (332, 413), (346, 414), (358, 409), (366, 402), (376, 400), (388, 404), (398, 412), (402, 400)]      # 髪の下のふち
+EYES = [([(434, 338), (451, 331), (468, 341)], [(437, 346.5), (452, 350.5), (468, 346)], [(431, 339), (436, 334), (451, 330), (463, 332), (470, 342), (469, 348), (462, 354), (448, 355), (438, 350)], 2.7),
+        ([(485, 348), (490, 344.5), (497, 350)], [(485.5, 357), (490, 360.5), (495, 360)], [(484, 349), (486.5, 344), (490, 343), (493.5, 346), (496, 352), (496.5, 358), (494, 364), (490, 366), (486, 360)], 2.0)]      # 手前と奥の目 [開いた時のまつげ, 閉じた時のまつげ, おおう範囲, 線の太さ]
+
+
+def poly(pts, shape, blur=.8):
+    m = np.zeros(shape, np.uint8)
+    cv2.fillPoly(m, [(np.float32(pts) * 16).round().astype(np.int32)], 255, cv2.LINE_AA, 4)
+    return cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), blur)
+
+
+def lids(rgb, shut):
+    """目を閉じる（0＝開いたまま、.5＝半分、1＝閉じる）。まつげの線より上を肌の色でおおう"""
+    if not shut:
+        return rgb
+    x0, y0, x1, y1, z = 425, 322, 512, 378, 6
+    c = cv2.resize(rgb[y0:y1, x0:x1], None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
+    at = lambda p: (np.float32(p) - [x0, y0] + .5) * z
+    gy, gx = np.mgrid[0:c.shape[0], 0:c.shape[1]].astype(np.float32)
+    shade = np.clip((gy - at([0, 331])[1]) / (24 * z), 0, 1)[..., None] * .55 + .45
+    for top, low, lid, thick in EYES:
+        a, b, e = at((1 - shut) * np.float32(top) + shut * np.float32(low))
+        k = np.linspace(0, 1, 80)[:, None]
+        line = a * (1 - k) ** 2 + 2 * (2 * b - (a + e) / 2) * k * (1 - k) + e * k * k
+        m = poly(at(lid), c.shape[:2], z * .7)
+        if shut < 1:
+            m = m * np.clip((np.interp(gx[0], line[:, 0], line[:, 1])[None] - gy) / z + .5, 0, 1)
+        c = c * (1 - m[..., None]) + (np.float32([232, 176, 138]) * (1 - shade) + np.float32([249, 208, 172]) * shade) * m[..., None]
+        ink = np.zeros(c.shape[:2], np.float32)
+        for n, (px, py) in enumerate(line):
+            ink = np.maximum(ink, np.clip(thick * z / 2 * (.35 + .65 * np.sin(np.pi * min(1, n / 79 * .8 + .2))) - np.hypot(gx - px, gy - py) + .5, 0, 1))
+        c = c * (1 - ink[..., None]) + np.float32([44, 22, 18]) * ink[..., None]
+    out = rgb.copy()
+    out[y0:y1, x0:x1] = cv2.resize(c, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
+    return out.clip(0, 255)
+
+
+# ---- 部品の絵 ----
+def make_parts(made):
+    """部品をそろえる：姿ごとの、頭とつえの無い体。頭（目が開く・半分・閉じる）。首"""
+    size, full, small = REF.shape[:2], (H, W), lambda a: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
+    R = REF.copy()
+    R[..., 3] *= 1 - poly([(470, 409), (482, 404), (486, 434), (464, 434), (466, 428)], size, .6)      # あごの下に残っていた、よけいな色
+    head = poly([(200, 150), (200, 408)] + NAPE + [(396, 384)] + JAW + [(474, 409), (490, 409), (545, 380), (545, 150)], size)
+    neck = poly([(340, 395), (402, 390), (425, 408), (440, 418), (436, 470), (400, 452), (360, 424)], size, 1)
+    rod = np.maximum(poly([(560, 0), (560, 560), (590, 660), (600, 648), (625, 640), (655, 650), (700, 700), (828, 700), (828, 0)], size, .6), poly([(588, 799), (632, 799), (634, 1150), (625, 1143), (613, 1085), (604, 1030), (596, 975), (590, 940), (586, 870)], size, .6))
+    layer = lambda keep: np.dstack([R[..., :3], R[..., 3] * keep])
+    bodies = {1: small(cv2.warpAffine(mult(layer((1 - head) * (1 - rod))), np.float32([[1, 0, O[0]], [0, 1, O[1]]]), (W, H)))}
+    for i, cut in CUT.items():
+        pic, at, up, low = made[i][:4]
+        f = cv2.warpAffine(pic, np.float32([[1, 0, at[0]], [0, 1, at[1]]]), (W, H))
+        if i in DIRT:
+            f *= (1 - poly(DIRT[i], full, .6))[..., None]
+        m = poly(cut, full, 1.2)
+        keep = f * (1 - m)[..., None]
+        solid = (keep[..., 3] > 250).astype(np.float32)
+        ring = np.clip(cv2.GaussianBlur(solid, (0, 0), 9) * 3 - .55, 0, 1) * m * (f[..., 3] / 255)      # 頭の下にかくれる所：えり巻きの内がわの、かげ
+        bodies[i] = small(np.clip(keep + np.dstack([spread(keep[..., :3], solid, (4, 12)) * .62, np.full(full, 255, np.float32)]) * ring[..., None], 0, 255))
+    return bodies, [mult(np.dstack([lids(R[..., :3], s), R[..., 3] * head])) for s in (0, .5, 1)], mult(layer(neck)), real_staff()
+
+
+# ---- 動き ----
+def setup(path):
+    """それぞれの計算役が、部品の絵と、姿ごとの数字を読む"""
+    global BODY, HEAD, NECK, STAFF, HANDS, STATE
+    cv2.setNumThreads(1)
+    (BODY, HEAD, NECK, STAFF), HANDS = pickle.loads(Path(path).read_bytes())
+    STATE = {}      # 姿の数字：目印、つえを持つ所・向き・両手の間、頭の向き・場所
+    for i, (a, b) in HANDS.items():
+        STATE[i] = np.concatenate([MARKS[i].ravel(), (a + b) / 2, [np.arctan2(a[0] - b[0], b[1] - a[1]), np.linalg.norm(a - b), np.radians(HEADS[i][0])], HEADS[i][1]])
+
+
+def pose(t):
+    """t 秒の姿の数字と、使う絵2枚・まぜぐあい"""
+    if t <= HIT:
+        T, X = [k[0] for k in KEYS], [STATE[k[1]] for k in KEYS]
+        i = min(len(T) - 2, max(0, int(np.searchsorted(T, t + 1e-6)) - 1))
+        rate = lambda j: (X[j + 1] - X[j]) / (T[j + 1] - T[j])
+        speed = lambda j: 0 if KEYS[j][2] == 0 else rate(j - 1) if KEYS[j][2] == 2 else (rate(j - 1) * (T[j + 1] - T[j]) + rate(j) * (T[j] - T[j - 1])) / (T[j + 1] - T[j - 1])
+        d, s = T[i + 1] - T[i], (t - T[i]) / (T[i + 1] - T[i])
+        v = (2 * s ** 3 - 3 * s ** 2 + 1) * X[i] + (s ** 3 - 2 * s ** 2 + s) * d * speed(i) + (3 * s ** 2 - 2 * s ** 3) * X[i + 1] + (s ** 3 - s ** 2) * d * speed(i + 1)
+        a, b = KEYS[i][1], KEYS[i + 1][1]
+        return v, a, b, s, soft(.2, .8, s) if (a, b) in SAME else float(s >= .5)
+    # 当たったあと：つえがはね返り、こわくて少しふるえる
+    u, v, n = t - HIT, STATE[11].copy(), len(NAMES) * 2
+    kick, shake = np.exp(-u * 9) * np.sin(u * 26), .9 * np.sin(u * 75) * soft(.1, .2, u) * (1 - soft(.36, .42, u))
+    lift = -30 * kick + 2.2 * shake
+    for k, g in (("cw", .8), ("ct", .45), ("ci", .4), ("fc", .7)):
+        v[NAMES.index(k) * 2 + 1] += lift * g
+    v[n:] += [-8 * kick, lift, np.radians(.5 * shake - 7 * kick), 0, np.radians(-3 * kick), -4 * kick, .8 * shake - 7 * kick]
+    s = float(soft(BACK, END, t))
+    return v * (1 - s) + STATE[1] * s, 11, 1 if t > BACK else 11, s, float(s >= .5)
+
+
+gy, gx = np.mgrid[0:h + 13:12, 0:w + 13:12].astype(np.float32)
+yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+
+def field(p, q):
+    """目印 p の形に見せるには、もとの絵（目印 q）のどこを写せばよいか。形をくずさず、曲げるだけの変形（moving least squares）"""
+    v, p, q = np.stack([gx.ravel(), gy.ravel()], 1), p * Z, q * Z
+    k = 1 / (((v[:, None] - p[None]) ** 2).sum(-1) + 60) ** 1.35
+    k /= k.sum(1, keepdims=True)
+    ps, qs = k @ p, k @ q
+    ph, qh, d = p[None] - ps[:, None], q[None] - qs[:, None], v - ps
+    a, b = (k[..., None] * ph * qh).sum((1, 2)), (k * (ph[..., 0] * qh[..., 1] - ph[..., 1] * qh[..., 0])).sum(1)
+    n = np.hypot(a, b) + 1e-6
+    size = np.clip(n / ((k * (ph ** 2).sum(-1)).sum(1) + 1e-6), .8, 1.25) / n
+    g = np.stack([(a * d[:, 0] - b * d[:, 1]) * size, (b * d[:, 0] + a * d[:, 1]) * size], 1) + qs
+    return cv2.remap(g.reshape(*gx.shape, 2).astype(np.float32), xx / 12, yy / 12, cv2.INTER_LINEAR)
+
+
+sample = lambda img, m: cv2.remap(img, m, None, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
+
+
+def flow(a, b):
+    """2枚の、細かいずれ"""
+    grey = lambda i: cv2.cvtColor(cv2.resize((i[..., :3] + 118 * (1 - i[..., 3:] / 255)).clip(0, 255).astype(np.uint8), (w // 2, h // 2), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    dis.setFinestScale(1)
+    f = cv2.GaussianBlur(cv2.resize(dis.calc(grey(a), grey(b), None), (w, h)) * 2, (0, 0), 7)
+    return f * np.minimum(1, 34 / np.maximum(np.linalg.norm(f, axis=-1, keepdims=True), 1e-3))
+
+
+def frame(t):
+    v, a, b, s, mix = pose(t)
+    n = len(NAMES) * 2
+    marks, grab, lean, gap, tilt, skull = v[:n].reshape(-1, 2), v[n:n + 2], v[n + 2], v[n + 3], v[n + 4], v[n + 5:]
+    arm = np.float32([np.sin(lean), -np.cos(lean)]) * gap / 2
+    now = np.vstack([marks, grab + arm, grab - arm])      # 手は、いつもつえの上
+    warp = lambda i: field(now, np.vstack([MARKS[i], HANDS[i]]))
+    if (a, b) in SAME and 0 < mix < 1:
+        ma, mb, g = warp(a), warp(b), np.dstack([xx, yy])
+        A, B = sample(BODY[a], ma), sample(BODY[b], mb)
+        move = lambda m, f: cv2.remap(m, (g + f).astype(np.float32), None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        mid = sample(BODY[a], move(ma, s * flow(B, A))) * (1 - mix) + sample(BODY[b], move(mb, (1 - s) * flow(A, B))) * mix
+    else:
+        mid = sample(BODY[b if mix >= .5 else a], warp(b if mix >= .5 else a))
+    staff, gem, grip, tip = STAFF
+    turn = lambda r: np.float32([[np.cos(r), -np.sin(r)], [np.sin(r), np.cos(r)]])
+    to = lambda r, frm, at: np.hstack([turn(r), (np.float32(at) - turn(r) @ np.float32(frm))[:, None]]) * Z
+    put = lambda img, m: cv2.warpAffine(cv2.GaussianBlur(img, (0, 0), .55), m.astype(np.float32), (w, h), flags=cv2.INTER_CUBIC).clip(0, 255)
+    over = lambda below, top: below * (1 - top[..., 3:] / 255) + top
+    spin = (pose(min(t + .02, END))[0][n + 2] - pose(max(t - .02, 0))[0][n + 2]) / .04
+    short = grip[1] + 470 + 300 * (.5 + .5 * np.cos(np.pi * np.clip((np.degrees(lean) - 22) / 30, 0, 1)))      # つえを横にしたとき、下の端が背中の向こうへ出ないように短くする
+    skull_at = to(tilt, (390, 300), skull)
+    shut = soft(.2, .27, t) - soft(.76, .84, t)      # 振り下ろすときに目をつぶり、しばらくしてそっと開ける
+    out = put(gem, to(-np.clip(spin * .035, -.6, .6), (62, 4), grab + turn(lean) @ (tip - grip)))      # 宝石は、つえの動きと反対へなびく
+    for top in (put(staff * np.clip(short - np.arange(len(staff)), 0, 1)[:, None, None], to(lean, grip, grab)), put(NECK, skull_at), mid.clip(0, 255)):
+        out = over(out, top)
+    # 手とつえの間の細いすき間（Muse のつえを消したあと）を、まわりの色でうめる
+    cx, cy = (grab * Z).astype(int)
+    part = out[max(0, cy - 80):cy + 80, max(0, cx - 80):cx + 80]
+    solid = (part[..., 3] > 250).astype(np.uint8)
+    hole = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) * (1 - part[..., 3] / 255)
+    part += np.dstack([spread(part[..., :3], solid.astype(np.float32), (1.5, 3, 6)), np.full(hole.shape, 255, np.float32)]) * cv2.GaussianBlur(hole.astype(np.float32), (0, 0), .5).clip(0, 1 - part[..., 3] / 255)[..., None]
+    out = cv2.resize(over(out, put(HEAD[0 if shut < .25 else 1 if shut < .75 else 2], skull_at)), None, fx=KEEP / Z, fy=KEEP / Z, interpolation=cv2.INTER_AREA)
+    return np.dstack([np.where(out[..., 3:] > 0, out[..., :3] / np.maximum(out[..., 3:], 1) * 255, 0), out[..., 3]]).clip(0, 255).round().astype(np.uint8)
+
+
+def pack(frames, wide=2400, high=1700):
+    """余白を切って、何枚かの大きい絵につめる。返すのは、絵と、こまごとの [絵の番号, 絵の中の x, y, 幅, 高さ, こまの中の x, y]"""
+    sheets, places, x, y, row = [np.zeros((high, wide, 4), np.uint8)], [], 0, 0, 0
+    for f in frames:
+        ys, xs = np.where(f[..., 3] > 8)
+        x0, y0, x1, y1 = max(0, xs.min() - 1), max(0, ys.min() - 1), xs.max() + 2, ys.max() + 2
+        c = f[y0:y1, x0:x1]
+        if x + c.shape[1] > wide:
+            x, y, row = 0, y + row + 2, 0
+        if y + c.shape[0] > high:
+            sheets.append(np.zeros((high, wide, 4), np.uint8))
+            x = y = row = 0
+        sheets[-1][y:y + c.shape[0], x:x + c.shape[1]] = c
+        places.append([len(sheets) - 1, x, y, c.shape[1], c.shape[0], int(x0), int(y0)])
+        x, row = x + c.shape[1] + 2, max(row, c.shape[0])
+    trim = lambda a: a[:np.where(a[..., 3].any(1))[0][-1] + 2, :np.where(a[..., 3].any(0))[0][-1] + 2]
+    return [trim(a) for a in sheets], places
+
+
+if __name__ == "__main__":
+    cv2.setNumThreads(1)      # 計算役を分ける前に OpenCV が自分で分かれると、待ち合ったまま止まる
+    span = lambda a, b, n: [round(a + (b - a) * i / n, 4) for i in range(1, n + 1)]
+    times = [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1]      # 最後のこまは最初の構えと同じなので、入れない。 動きの速い所は1秒60コマ、ふるえている所は30コマ
+    folder, models = Path(sys.argv[1]), sys.argv[2]
+    jobs = [(folder / SHEETS[p[0]]["file"], SHEETS[p[0]], SHEETS[p[0]]["people"][p[1]], models) for p in POSES.values() if p]
+    with ProcessPoolExecutor() as pool:
+        made = dict(zip([i for i, p in POSES.items() if p], pool.map(body, jobs)))
+    hands = {1: (np.float32([790, 1185]), np.float32([782, 1285])), **{i: (m[2], m[3]) for i, m in made.items()}}
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "parts").write_bytes(pickle.dumps((make_parts(made), hands)))
+        with ProcessPoolExecutor(initializer=setup, initargs=(Path(tmp) / "parts",)) as pool:
+            frames = list(pool.map(frame, times))
+    sheets, places = pack(frames)
+    for old in HERE.glob("frames-strike-*.webp"):
+        old.unlink()
+    files = [f"frames-strike-{i + 1}.webp" for i in range(len(sheets))]
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda a: Image.fromarray(a[0]).save(HERE / a[1], quality=88, method=4), zip(sheets, files)))
+    shots = [{"at": t, "name": name(t), "cut": c} for t, c in zip(times, places)]
+    data = {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], "strike": {"files": files, "hit": HIT, "end": END, "shots": shots}}
+    (HERE / "frames.js").write_text("// src/strike.py が作る。打撃のこま。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、scale＝立ち絵の画素との比\nconst FRAMES = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    print(len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
