@@ -18,11 +18,11 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Design → Code（納品・実装への注意）
 
-- （なし）
+- 2026-12-23 #40〜#44 最初の5人の部品分けと動きの見本5つ：`Tools/design-mock-characters/`（部品名・回転の中心は spec.md の4章）
 
 ## Code → Design（デザインへの質問・依頼）
 
-- 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code が作った（`src/client/hero.ts`）ので、モーションの見本は攻撃・防御・ダメージ・倒れるの4つ（`docs/design-prompt-motion.md`）
+- 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

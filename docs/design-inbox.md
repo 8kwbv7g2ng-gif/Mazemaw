@@ -20,17 +20,16 @@ Claude Design への指示と、ユーザーからの決定はここに書く。
 
 ## 依頼中
 
-- 2026-12-23 Issue #40〜#44：キャラのモーション（絵の部品分けと、動きの見本4つ。待機は Code が作った）。まずキリ1人
-  - 依頼文の全文：`docs/design-prompt-motion.md`
-  - 成果物：`Tools/design-mock-characters/motion/`、ブランチ `claude/design-characters`
-
 - 2026-12-22 Issue #40〜#44：キャラクター20人の全身イラスト（役割ごとに4人）
   - 依頼文の全文：`docs/design-prompt-characters.md`（Design はこれを読む）
   - 背景：絵のタッチは「手描きの太い線・ベタ塗り・少しデフォルメ」（描き方と役割ごとのシルエットの型だけを借り、形は独自）。キャラの設定は `data/characters.json`、見本（仮）は `docs/kiri-new.html`
-  - 進み具合：2026-12-23 最初の5人は確定。残り15人が終わったら「済み」へ移す
+  - 進み具合：2026-12-23 最初の5人は確定し、部品分けと動きの見本も納品した。残り15人が終わったら「済み」へ移す
   - 進め方：まず最初の5人（キリ・ノア・ヴィオ・ユノ・ジャック）を納品 → ユーザーが確認 → 残り15人
   - 成果物：`Tools/design-mock-characters/`（`index.html`・`characters/<id>.svg`・`spec.md`）、ブランチ `claude/design-characters`
 
 ## 済み
 
-- （なし）
+- 2026-12-23 Issue #40〜#44：キャラのモーション（絵の部品分けと、動きの見本4つ。待機は Code が作った）。まずキリ1人
+  - 依頼文の全文：`docs/design-prompt-motion.md`
+  - 成果物：`Tools/design-mock-characters/characters/`、ブランチ `claude/design-characters`
+  - 2026-12-23 最初の5人ぶんを納品（SVG の中で部品に分かれた形）
