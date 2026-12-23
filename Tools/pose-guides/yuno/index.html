@@ -68,7 +68,7 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <p>1回目の「待機」の絵ができて、動くようになりました。次は、2回目からの絵を Muse で作ります。</p>
 </header>
 <nav><div class="in"><div class="links"><a href="#kira">できた待機</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
-<section id="kira"><h2>できた待機</h2><p class="lead">Muse の8枚から作った待機です。静かに息をして、すそ・そで・髪がゆれ、つえの宝石だけがときどきキラッと光ります。左下の小さい絵が、ゲームでの大きさです。</p>
+<section id="kira"><h2>できた待機</h2><p class="lead">Muse の8枚から動きを読み取り、絵を大きくして作り直した待機です。静かに息をして、すそ・そで・髪がゆれ、つえの宝石だけがときどきキラッと光ります。左下の小さい絵が、ゲームでの大きさです。</p>
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
 <ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、上にある文を Muse に貼る。作りたい回の番号だけ変える</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる</li><li>Muse が絵を開けないときは、依頼ページからその回の依頼書を開き、並んでいる3枚を添付して、依頼文を貼る</li></ol></section>
@@ -196,11 +196,11 @@ requestAnimationFrame(loop);
 import { Idle } from "./src/idle.js";
 const $ = id => document.getElementById(id), big = $("kira-big"), game = $("kira-game");
 let art = null, dirty = true, seen = true, time = 1.2, last = performance.now();
-function put(cv, glow) { const k = Math.min(2, devicePixelRatio), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } art.paint(cv.getContext("2d"), time, glow); }
+function put(cv, glow) { const k = Math.min(3, devicePixelRatio), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } art.paint(cv.getContext("2d"), time, glow); }
 new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe($("kira")); addEventListener("resize", () => { dirty = true; });
-function loop(t) {      // ゲームの待機と同じ、1秒に約30こま
+function loop(t) {      // 画面が変わるたびに描く（ふつうの画面で1秒に60回）
   requestAnimationFrame(loop);
-  if (t - last < 31 || !seen) return;
+  if (!seen) { last = t; return; }
   if (!calm) time += Math.min(.1, (t - last) / 1000) * speed; last = t;
   if (calm && !dirty) return; dirty = false;
   put(big, 1.1); put(game, 1.7);

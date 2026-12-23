@@ -21,7 +21,7 @@
 Use the attached images.
 Image 1: the character, a gentle young healer (short messy brown hair, blue eyes, white fur scarf, wide white sleeves with blue trim and fur cuffs, blue vest with a brown strap, long white robe with a blue hem, brown leather bag at the back of the waist, a gnarled wooden staff with a hooked top and one hanging purple crystal drop). Image 2: a pose guide with 8 wooden mannequins holding the staff. Image 3 (only if attached): a finished sheet of the same character. Match its face, clothes, colors, line thickness and figure size exactly, but do not copy its poses.
 
-Redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image with the same layout: 4 columns and 2 rows, 8 full-body figures, same positions, same size, same camera.
+Redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image at the highest resolution available, with sharp clean lines and the same layout: 4 columns and 2 rows, 8 full-body figures, same positions, same size, same camera.
 
 ANIMATION: the figures are consecutive frames of one smooth animation, numbered from left to right, top row first. Neighbouring figures differ only a little. Draw every small difference in pose, and keep everything else exactly the same from frame to frame.
 POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow and hand, and the exact angle and height of the staff. Orange arm = the character's right arm (near side). Blue arm = the character's left arm (far side). These colors are only labels: do not copy them. All figures face right.
