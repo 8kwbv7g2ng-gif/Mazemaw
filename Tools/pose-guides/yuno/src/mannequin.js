@@ -1,7 +1,7 @@
 // ユノの動きの案のマネキン。姿勢（poses.js）を立体の人形にして描く。ゲームには入らない
 // 橙＝本人の右の手足（手前）、青＝本人の左の手足（奥）。すその長い服は、足の運びが見えるように半透明にしてある
 import * as T from "three";
-import { GROUPS } from "./poses.js";
+import { GROUPS, SIDE } from "./poses.js";
 
 const D = Math.PI / 180, V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const add = (p, d, l) => p.clone().addScaledVector(d, l), wood = c => new T.MeshStandardMaterial({ color: c, roughness: .62 });
@@ -294,4 +294,4 @@ export function inspect(m) {
   }
   return r;
 }
-export { GROUPS };
+export { GROUPS, SIDE };

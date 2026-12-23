@@ -192,3 +192,12 @@ export const GROUPS = [
  { id: "down", name: "死亡", decided: { 3: "" }, list: DOWN },
 ];
 for (const g of GROUPS) for (const m of g.list) m.keys.push(k(m.len, "", m.end ?? {}, m.back));
+
+// 立ち絵の向きの案（向き：0＝こちら、90＝敵の方＝真横）。もとの立ち絵が正面寄りなので、Muse に5人まとめて描いてもらい、ユーザーが選ぶ
+const stand = (name, body, face, o = {}) => ({ name, len: 1, fx: [], keys: [0, 1].map(at => k(at, at ? "" : name, { yaw: body, cy: body - 2, hd: [face, 1], hip: [.01, .925, 0], lean: 1, RF: [-.05, 0, .08, body - 4], LF: [.04, 0, -.07, body], H: [.315, .97, .16 * Math.cos(body * R) + .06], K: [0, 1, 0], fl: -.12, ...o })) });
+export const SIDE = { id: "side", name: "立ち絵の向き", list: [
+  stand("真横", 90, 90),
+  stand("顔は真横、体は少しだけこちら", 75, 90),
+  stand("体は真横、顔は少しだけこちら", 90, 74),
+  stand("全体に、少しだけこちら", 74, 74),
+  stand("真横で、敵の方へ少し身を乗り出す", 88, 90, { lean: 8, hip: [.02, .915, 0], LF: [.12, 0, -.07, 88], RF: [-.05, 0, .08, 82], H: [.37, .98, .07], K: [.05, 1, 0] }) ] };

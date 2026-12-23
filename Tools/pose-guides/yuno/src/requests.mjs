@@ -3,12 +3,13 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 const REPO = "8kwbv7g2ng-gif/mazemaw", BRANCH = "claude/sharp-babbage-f0cyud";      // ブランチが変わったら、ここと docs/muse-inbox.md を直して作り直す
 const GUIDE = "Tools/pose-guides/yuno", SAVE = "Tools/character-src/yuno";
 const out = path.dirname(path.dirname(fileURLToPath(import.meta.url))), raw = f => `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${f}`;
-const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", ""), DONE = i => `${SAVE}/${i === 1 ? "1a_idle" : "1_idle_v1"}.jpg`;      // 顔と服の基準にする絵。1B は、作り直した 1A。ほかは、それが届くまで、最初に作った待機
+const { SHEETS, PROMPT } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS, PROMPT }")(), name = s => s.file.replace("guide_", "");
+const BASE = { "0_side": "", "1a_idle": "", "1b_idle": "1a_idle" }, base = n => BASE[n] ?? "1_idle_v1";      // 3枚目に添付する、顔と服の基準の絵（"" は無し）。横向きの立ち絵が決まったら、それに変える
 
 fs.rmSync(out + "/requests", { recursive: true, force: true }); fs.mkdirSync(out + "/requests");
-SHEETS.forEach((s, i) => {
+SHEETS.forEach(s => {
   const images = [["ユノの絵（the character）", GUIDE + "/0_yuno.png"], ["姿勢の見本（the pose guide）", `${GUIDE}/${s.file}.png`]];
-  if (i) images.push(["1回目にできた絵（a finished sheet of the same character）", DONE(i)]);
+  if (base(name(s))) images.push(["前にできた絵（a finished sheet of the same character）", `${SAVE}/${base(name(s))}.jpg`]);
   fs.writeFileSync(`${out}/requests/${name(s)}.md`, `# ユノの絵 ${s.title}
 
 <!-- src/requests.mjs が sheets.js から作る。直すときは sheets.js を直す -->

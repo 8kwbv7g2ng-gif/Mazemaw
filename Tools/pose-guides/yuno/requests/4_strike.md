@@ -10,7 +10,7 @@
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png
 2. Image 2：姿勢の見本（the pose guide）
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/guide_4_strike.png
-3. Image 3：1回目にできた絵（a finished sheet of the same character）
+3. Image 3：前にできた絵（a finished sheet of the same character）
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/character-src/yuno/1_idle_v1.jpg
 
 ![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/0_yuno.png)
