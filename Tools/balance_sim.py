@@ -16,17 +16,17 @@ P = dict(
     TRAP=5, HEAL=12, FLOOR_HEAL=12,
     # マスの割合（スタートとボス以外）。地図の大きさは人数で変える（2人=6×6、3〜4人=7×7）。ボスの最小距離は 横+縦-5
     TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, mystery=3, empty=8),
-    # 人数が増えるほどボスのHPを増やす：0.7 + 0.15 * 人数（2人で 1.0 倍、3人で 1.15 倍、4人で 1.3 倍）
+    # 人数が増えるほどボスのHPを増やす：0.4 + 0.3 * 人数（1人で 0.7 倍、2人で 1.0 倍、3人で 1.3 倍、4人で 1.6 倍）
     FLOORS=[
-        dict(name="1階", solo=dict(name="小鬼", max=26, pat=[(7, "self"), (7, "self"), (11, "self")]),
-             boss=dict(name="迷宮の顎", max=95, pat=[(14, "one"), (14, "one"), (9, "all")]), card_scale=1.0),
-        dict(name="2階", solo=dict(name="小鬼", max=36, pat=[(9, "self"), (9, "self"), (14, "self")]),
-             boss=dict(name="迷宮の顎", max=150, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.4),
-        dict(name="3階", solo=dict(name="小鬼", max=48, pat=[(11, "self"), (11, "self"), (17, "self")]),
-             boss=dict(name="迷宮の顎", max=240, pat=[(18, "one"), (18, "one"), (13, "all")]), card_scale=1.8),
+        dict(name="1階", solo=dict(name="小鬼", max=34, pat=[(9, "self"), (9, "self"), (16, "self")]),
+             boss=dict(name="迷宮の顎", max=114, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.0),
+        dict(name="2階", solo=dict(name="小鬼", max=62, pat=[(16, "self"), (16, "self"), (23, "self")]),
+             boss=dict(name="迷宮の顎", max=212, pat=[(21, "one"), (21, "one"), (14, "all")]), card_scale=1.4),
+        dict(name="3階", solo=dict(name="小鬼", max=99, pat=[(23, "self"), (23, "self"), (30, "self")]),
+             boss=dict(name="迷宮の顎", max=400, pat=[(27, "one"), (27, "one"), (20, "all")]), card_scale=1.8),
     ],
 )
-P["BOSS_SCALE"] = (0.7, 0.15)   # ボスのHP倍率 = 0.7 + 0.15 * 人数
+P["BOSS_SCALE"] = (0.4, 0.3)   # ボスのHP倍率 = 0.4 + 0.3 * 人数
 P["SIZE_BY_PLAYERS"] = {2: 24, 3: 30, 4: 30}                 # 通れるマスの数（地図は、四角い箱の中に、枝分かれした通路として作る）
 P["BOX_BY_PLAYERS"] = {2: (8, 6), 3: (9, 7), 4: (9, 7)}   # 地図を作る箱の大きさ（横, 縦）
 P["SHOPS"] = (1, 3)                                         # 商人マスの数（各階、1〜3か所からランダム）。商人の効果は、この試算にはまだ入れていない
@@ -36,7 +36,7 @@ MIN_PER_STEP = 1.0  # 1歩あたりの分（試作2を遊んだ感覚：12歩で
 
 def rnd(x): return int(x + 0.5)
 def boss_hp(mx, n):
-    # 小数のまま掛けると 0.7+0.15*4 が 1.2999… になり、TypeScript 側と丸めがずれる。整数のパーセントで計算する（src/core/battle.ts の bossHpPercent と同じ）
+    # 小数のまま掛けると 0.7+0.15*4 が 1.2999… になり（前の値の例）、TypeScript 側と丸めがずれる。整数のパーセントで計算する（src/core/battle.ts の bossHpPercent と同じ）
     pct = int(round((P["BOSS_SCALE"][0] + P["BOSS_SCALE"][1] * n) * 100))
     return (mx * pct + 50) // 100
 def merge(x, y):

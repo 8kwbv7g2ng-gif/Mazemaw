@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { useFixedNumbers } from "./fixed";
 import floors from "../../data/floors.json";
 import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
 
+useFixedNumbers();
 /*
  * パッシブ180個が、説明文（data/passives.json の text）のとおりに働くかの確かめ。
+ * 数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。いまの data/ の数字と説明文が合っているかは numbers.test.ts で見る。
  * 期待する数は、コードではなく、文から手で出している。1つのパッシブに1つ以上の確かめを必ず置く（無いと落ちる）。
  */
 const P = floors.player;
@@ -253,7 +256,7 @@ const T: Record<string, () => void> = {
     "nero-2A": () => { const b = fight(["nero-2A"]); b.poison = 3; expect(hit(b, "k217")).toBe(9); },
     "nero-2B": healThenHit("nero-2B", "k217"),
     "nero-2C": () => { const b = fight(["nero-2C"]); cast(b, "k217"); expect(me(b).block).toBe(3); },
-    "nero-3A": () => { const b = fight(["nero-3A"], { hp: 10 }); expect(hit(b, "k186")).toBe(8); expect(b.hp[0]).toBe(18); expect(hit(b, "k217")).toBe(6); expect(b.hp[0]).toBe(24); },
+    "nero-3A": () => { const b = fight(["nero-3A"], { hp: 10 }); expect(hit(b, "k186")).toBe(8); expect(b.hp[0]).toBe(18); expect(hit(b, "k217")).toBe(6); expect(b.hp[0]).toBe(21); },
     "nero-3B": () => { const b = fight(["nero-3B"], { hp: 10, foes: 2 }); cast(b, "k217", { e: 0 }); expect(b.hp[0]).toBe(10); b.enemy.hp = 3; cast(b, "k217", { e: 0 }); expect(b.hp[0]).toBe(15); },
     "nero-3C": () => { const b = fight(["nero-3C"], { hp: 10, foes: 2 }); usePassive(b, 0, "actHealAoe", MISS); cast(b, "k186"); expect(b.enemy.hp).toBe(492); expect(b.mobs![0]!.hp).toBe(492); expect(b.hp[0]).toBe(18); cast(b, "k186"); expect(b.enemy.hp).toBe(492); },
     // ---- ジャック（k13＝成功率50％・攻撃14） ----
@@ -316,7 +319,7 @@ describe("パッシブ：180個が、説明文のとおりに働く", () =>
         expect(PASSIVES.filter(d => !T[d.id]).map(d => d.id)).toEqual([]);
         for (const ch of new Set(PASSIVES.map(d => d.char))) for (const f of [1, 2, 3]) expect(passiveOptions(ch, f).map(d => d.slot)).toEqual(["A", "B", "C"]);
     });
-    for (const d of PASSIVES) it(d.id + " " + d.name + "：" + d.text, () => T[d.id]!());
+    for (const d of PASSIVES) it(d.id + " " + d.name, () => T[d.id]!());
 });
 
 describe("パッシブを選ぶ", () =>

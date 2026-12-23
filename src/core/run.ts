@@ -6,7 +6,7 @@ import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
-import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
+import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 
@@ -114,7 +114,7 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(([d, t]) => [(d as number) > 0 ? Math.floor(((d as number) * g.hitPercent + 50) / 100) : d as number, t as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
             b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
             b.mobs = more.map(mk);
@@ -234,17 +234,7 @@ export function restHeal(run: Run, p: number): number
 }
 
 /** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null */
-export function restUpgrade(run: Run, p: number): Card | null
-{
-    const d = (run.members[p] as Member).deck;
-    let k = -1;
-    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
-    if (k < 0) return null;
-    const c = d[k] as Card;
-    const up = { a: roundHalfUp(c.a * floors.player.mergeRate), g: 0, n: 1 };
-    d[k] = up;
-    return up;
-}
+export const restUpgrade = (run: Run, p: number): Card | null => upgradeCard((run.members[p] as Member).deck);
 
 /** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */
 export function trapHit(run: Run, p: number): number

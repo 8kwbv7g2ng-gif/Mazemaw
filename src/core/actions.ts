@@ -1,6 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { effDef } from "./cards";
+import { cardName, effDef } from "./cards";
 import type { Card } from "./cards";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
@@ -369,7 +369,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
         return yes({ msg, log: msg });
     }
     if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
-    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
+    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「" + (u.id === undefined ? "強斬＋" : cardName(u)) + "」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
     if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。", "trap"); }
     retreat(fs, p, ev.back); delete run.ev[p]; advance(run);       // skip（引き返す）
     return yes({ msg: "引き返した。このマスは、あとで。", log: "引き返した。" });

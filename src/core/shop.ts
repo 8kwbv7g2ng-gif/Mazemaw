@@ -1,6 +1,6 @@
 import economy from "../../data/economy.json";
 import { Good } from "./map";
-import { roundHalfUp } from "./cards";
+import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
 import { RELICS, relicDef, relicSum } from "./relic";
 import { passiveSum } from "./passives";
@@ -25,6 +25,9 @@ export function income(run: Run, kind: IncomeKind): number
 
 export function gainCoin(run: Run, p: number, n: number): void { (run.members[p] as Member).coin += n; }
 
+/** カードの値段：数値×割合。効果だけのカード（数値が0）は、珍しさごとの一番安い値段にする（前は0コインだった） */
+export const cardPrice = (c: Card, scale: number): number => Math.max(roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate), roundHalfUp((economy.shop.cardPriceMin[rarityOf(c) - 1] as number) * scale));
+
 /** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
 export function makeStock(run: Run): Good[]
 {
@@ -34,7 +37,7 @@ export function makeStock(run: Run): Good[]
     {
         const party = run.floor.players;
         const cards = Array.from({ length: n }, (_, i) => cardsForChar((run.members[party[i % party.length] as number] as { char: string }).char, 1, scale, rng)[0]).filter((c): c is NonNullable<typeof c> => c !== undefined);   // 人ごとの役割を順に回して並べる
-        const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate) }));
+        const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: cardPrice(c, scale) }));
         const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
         for (const kind of ["weapon", "armor", "item"] as GearKind[])
             rng.shuffle(gearList(kind).filter(d => run.players > 1 || d.group !== "multi")).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));

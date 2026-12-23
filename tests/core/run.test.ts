@@ -101,6 +101,9 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
+        expect(restUpgrade(r, 0)).toBeNull();
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {

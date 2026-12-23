@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+
+useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
 /** パッシブ以外のルールを確かめるので、1階のパッシブは選ばずに始める（選ぶ・効くの確かめは passives.test.ts） */
 const newRun = (seed: number, players: number): Run => { const r = newRunWithPick(seed, players); r.picks = {}; return r; };
@@ -396,11 +399,11 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
 {
     it("10回までは変わらず、超えると小鬼が強くなる。15回を超えると継続ダメージ。ボスは変わらない", () =>
     {
-        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(110); expect(enemyPercent(15)).toBe(150);
+        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(106); expect(enemyPercent(14)).toBe(124); expect(enemyPercent(15)).toBe(130); expect(enemyPercent(99)).toBe(130);   // 130％で止まる
         expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
         const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
         const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
-        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
+        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 130 + 50) / 100));
         expect(lb.enemy.pat[0]![0]).toBeGreaterThan(bb.enemy.pat[0]![0]);
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
         expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
@@ -784,6 +787,13 @@ describe("relic（追加の7つ）", () =>
         r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
         const c0 = r.members[0]!.coin; act(r, 0, { t: "event", c: "pick", i: 0 });
         expect(r.members[0]!.coin - c0).toBe(4 + 6);                                        // 1階の宝箱の収入4 + 袋6
+    });
+    it("カードの値段：効果だけのカードも0コインにならない（珍しさごとに一番安い値段がある）", () =>
+    {
+        expect(cardPrice({ a: 10, g: 0, n: 0 }, 1)).toBe(16);                                    // 数値 10 × 1.6
+        for (const d of CARD_DEFS) for (const s of [1, 1.4, 1.8]) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }, s)).toBeGreaterThanOrEqual(12);
+        const free = CARD_DEFS.find(d => d.a + d.g === 0)!;
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: free.id }, 1.8)).toBeGreaterThan(cardPrice({ a: 0, g: 0, n: 0, id: free.id }, 1));   // 階が進むと高くなる
     });
 });
 

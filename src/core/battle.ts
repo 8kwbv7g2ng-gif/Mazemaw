@@ -36,7 +36,7 @@ export interface Pst
     hitAtk: number;                     // 攻撃されて増えた攻撃の＋（上限を見るため）
     ghostAtk?: number;                  // 亡霊を呼んで増えた攻撃の＋（上限を見るため。無ければ0）
 }
-export interface PlayerBattle { pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
+export interface PlayerBattle { pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -175,7 +175,7 @@ function gainBlock(b: Battle, p: number, n: number): void
     if (n <= 0 || s.noBlock) return;
     s.block += n;
     const h = pv(b, p, "blockHeal");
-    if (h) healHp(b, p, h);
+    if (h && onceTurn(b, p, "blockHeal")) healHp(b, p, h);                    // 1つの番に1回だけ（何度も回復できると、弱い敵を残して体力を満タンにできてしまう）
 }
 /** この戦いの間の、攻撃・守りの＋を増やす */
 function addBonus(b: Battle, p: number, a: number, g = 0): void
@@ -424,7 +424,7 @@ export function usePassive(b: Battle, p: number, k: ActiveFx, rng: Rng): boolean
         while (mySummons(b, p).length < n && (b.summons?.length ?? 0) < 3)
         {
             const m = mySummons(b, p)[0];
-            if (m) (b.summons as Summon[]).push({ ...m }); else addSummon(b, p, PUP);
+            if (m) (b.summons as Summon[]).push({ ...m, turns: Math.min(m.turns, 3), max: Math.min(m.max ?? m.turns, 3) }); else addSummon(b, p, PUP);   // 増えた1体は3番まで（戦いの間ずっといる召喚獣が、そのまま2体になると強すぎる）
         }
     }
     t.used.push(k);
@@ -446,7 +446,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     const armed = takeArms(b, p, c, def, cardCost(b, p, c, true));
     s.hand.splice(idx, 1);
     s.energy -= cost;
-    if (!def?.once) s.disc.push(c);                                          // 「1戦1回」のカードは、捨て札に行かず、この戦いの間は消える
+    if (!def?.once) (s.spent ??= []).push(c);                                // 出したカードは、番の終わりまで脇に置く（その番のうちに引き直せると、引くカードとエネルギーのカードで、番が終わらなくなる）。「1戦1回」のカードは、この戦いの間は消える
     const first = (s.played ?? 0) === 0; s.played = (s.played ?? 0) + 1;
     const was = foeSnap(b), t = pstOf(s), v = (k: PassiveFx): number => passiveSum(s.pas, k);
     resolveCard(b, p, c, def, first, armed, rng, e);
@@ -719,7 +719,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (v("flipAll"))                                                                                  // 全反転：回復はダメージにも、反転回復は回復にもなる
     {
         if (given > 0) reverse(pickFoe(b, tgt), given + v("revPlus"));
-        if (def.revHeal) healTo(lowest(), def.revHeal * x2);
+        if (def.revHeal) healTo(lowest(), Math.floor(def.revHeal * x2 * v("flipAll") / 100));
     }
     if (isHealCard(def0))
     {
@@ -809,7 +809,7 @@ export interface RoundResult { damage: Record<number, number>; fallen: number[];
  */
 export function endRound(b: Battle): RoundResult
 {
-    const dropHands = (): void => { for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.hand); s.hand = []; } };
+    const dropHands = (): void => { for (const p of b.ps) { const s = b.st[p] as PlayerBattle; s.disc = s.disc.concat(s.spent ?? [], s.hand); s.hand = []; delete s.spent; } };
     // 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない
     let bled = 0, bleedOnly = 0;
     const was = foeSnap(b);

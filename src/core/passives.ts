@@ -20,7 +20,7 @@ import type { CardDef } from "./cards";
  *  体力を減らすカード：hurtLess＝減る量－（最低1）／hurtNextAtk＝次の攻撃＋／hurtBlock＝減った量の何％を守りに／hurtEnergy＝エネルギー＋（1番に1回）／hurtDraw＝引く
  *  体力・守り：hpMax＝体力の上限＋／regen＝毎番の回復／endure＝倒れる攻撃を体力1で耐える（1戦に1回）／endureBlock＝耐えたとき守り＋／riseHp＝倒れても、この体力で立ち上がる（1戦に1回）／deathReturn＝倒れる攻撃のダメージを何倍で返す（1戦に1回）
  *    startBlock・turnBlock＝戦いの最初・毎番の守り／lostBlock＝失った体力の何％が毎番の守り／carryBlock＝余った守りの何％を次の番へ／coinBlockPer・coinBlockMax＝コインに応じた毎番の守り／summonBlock＝召喚獣がいれば毎番の守り
- *    defCardG・tauntG・counterCardG＝守り・かばう・反撃のカードの守り＋／guardAllSelf＝全体に守りを与えるカードの、自分の分（％）／blockHeal＝守りが付くたび回復／defNextAtk＝守りカードを出すたび次の攻撃＋／endAtk＝番の終わりに、守りの何％を敵に
+ *    defCardG・tauntG・counterCardG＝守り・かばう・反撃のカードの守り＋／guardAllSelf＝全体に守りを与えるカードの、自分の分（％）／blockHeal＝1つの番に1回、守りが付くと回復／defNextAtk＝守りカードを出すたび次の攻撃＋／endAtk＝番の終わりに、守りの何％を敵に
  *  受けるダメージ：hitLess＝いつも－／firstHitLess＝毎番の最初の攻撃－／tauntLess＝かばっている番－／statusLess＝状態異常の敵から－／summonLess＝召喚獣がいれば－／singleLess＝1人を狙う攻撃を何％減らす
  *    halfMin・halfPct＝守りが halfMin 以上なら、受けるダメージが何％になる／nullHit＝1回のダメージを0に（1戦に1回）／nullRound＝その番の攻撃を全部無効（1戦に1回）
  *  反撃：counterPlus・lowCounter＝反撃＋（lowCounter は体力が半分以下のとき）／turnCounter＝毎番の反撃／thorns＝攻撃されるたび敵にダメージ／reflect＝受けたダメージの何％を返す／hitAtk＝攻撃されるたび攻撃＋（hitAtkMax まで）
@@ -31,7 +31,7 @@ import type { CardDef } from "./cards";
  *  バフ・ためる：buffPlus＝バフの数値＋／buffNextAtk＝バフを出すたび次の攻撃＋／defBuffG＝守りのバフを出すと守り＋／buffCountN・buffCountEnergy＝1つの番にバフを N 枚出したらエネルギー＋／atkToDef＝戦いの中で増えた攻撃の何％を守りにも
  *    chargePlus＝ためる量＋／chargeUseEnergy＝ためた力を使うとエネルギー＋／chargeDmg＝ためた力を使う攻撃のダメージ（％）／giveSelf＝仲間に渡したエネルギーが自分にも入る／tauntEnergy＝かばうを出した番エネルギー＋
  *  回復・蘇生：healPlus＝回復量＋／healOtherSelf＝仲間を回復すると自分も回復／healBlock＝回復した人に守り／healNextAtk・healCardBlock＝回復カードを出すたび次の攻撃＋・守り＋／overHealBlock＝あふれた回復が守りになる
- *    revPlus＝反転回復＋／revPoison＝反転回復に、毒1つごとに＋／flipAll＝回復と反転回復の両方が起きる／revKillHeal＝反転回復で倒すと回復／revivePlus＝蘇生した人の体力＋／reviveBlock＝蘇生した人に守り／reviveDraw＝蘇生カードで引く／allyDownAtk＝仲間が倒れるたび攻撃＋
+ *    revPlus＝反転回復＋／revPoison＝反転回復に、毒1つごとに＋／flipAll＝回復と反転回復の両方が起きる（反転回復からの回復は、この％）／revKillHeal＝反転回復で倒すと回復／revivePlus＝蘇生した人の体力＋／reviveBlock＝蘇生した人に守り／reviveDraw＝蘇生カードで引く／allyDownAtk＝仲間が倒れるたび攻撃＋
  *    1人のとき（蘇生カードで亡霊を呼ぶ）：ghostA＝亡霊の攻撃＋／ghostBlock＝亡霊を呼ぶと自分に守り／ghostAtk＝亡霊を呼ぶたび攻撃＋（ghostAtkMax まで。その戦いの間）
  *  召喚獣：summonA＝攻撃＋／summonMult＝攻撃が何倍／summonLong＝戦う番＋／startSummon＝最初からいる数（data の pup）／summonCardEnergy＝召喚カードでエネルギー＋
  *  運まかせ：luck＝成功率＋／firstLuck＝最初の番の最初の1回だけ＋／missLuck＝外れた次だけ＋／missLuckUp＝外れるたび＋（戦いの間）／oneLuck＝体力1のとき＋／startLuck＝戦いの最初に＋／luckCap＝上限（95％）＋／flipMiss＝外れを成功に（1戦に1回）
@@ -41,7 +41,7 @@ import type { CardDef } from "./cards";
  *  戦いの外：restPlus＝休憩の回復＋／winHeal・winCoin＝勝つたび回復・コイン＋／chestCoinPct＝宝箱のコイン＋％／shopOff＝商人の値引き％／restPayCoin・restPayHeal＝休憩でコインを払って回復
  *    betTile＝ギャンブルマスの成功率＋／betTile2＝勝つと報酬2倍／betTileBack＝外れても、賭けたコインの何％が戻る
  *  使いどきを自分で決めるもの（1戦に1回。ボタンで構える）：actDouble＝次の攻撃カードを2回出す／actFree＝次のカードがコスト0／actHeal2＝次の回復カードの効果2倍／actHealAoe＝次の回復カードの量を敵みんなにも／actHit＝次の運まかせが必ず成功
- *    すぐ効くもの：actRedraw＝手札を全部引き直す／actSummon＝召喚獣の残り番数を戻し、この数までふやす
+ *    すぐ効くもの：actRedraw＝手札を全部引き直す／actSummon＝召喚獣の残り番数を戻し、この数までふやす（ふえた1体は3番まで）
  */
 export type PassiveFx =
     | "actDouble" | "actFree" | "actHeal2" | "actHealAoe" | "actHit" | "actRedraw" | "actSummon" | "allyDownAtk" | "assist" | "atkBlock" | "atkCountEnergy" | "atkCountN" | "atkCountNextEnergy" | "atkCountNextN" | "atkDraw" | "atkDrawN" | "atkPoison" | "atkToDef" | "auraAtk"

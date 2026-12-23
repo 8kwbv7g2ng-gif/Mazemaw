@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { Battle, Rng, alive, allDone, beginRound, bossHpScale, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, starterDeck } from "../../src/core";
+import { Battle, Rng, alive, allDone, beginRound, bossHpScale, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, roundHalfUp, starterDeck } from "../../src/core";
 
 const deck = starterDeck();
 const decks = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, deck]));
@@ -39,10 +39,10 @@ describe("battle（1人）", () =>
         const rng = new Rng(1), b = newSoloBattle(0, 0);
         beginRound(b, rng, decks(1));
         b.st[0]!.block = 5; endTurn(b, 0);
-        expect(intent(b).dmg).toBe(7);
+        const d = intent(b).dmg; expect(d).toBe(floorEnemy(0, "solo").pat[0]![0]);
         const r = endRound(b);
-        expect(r.damage).toEqual({ 0: 2 });
-        expect(b.hp[0]).toBe(floors.player.hp - 2);
+        expect(r.damage).toEqual({ 0: d - 5 });
+        expect(b.hp[0]).toBe(floors.player.hp - (d - 5));
     });
     it("手札の合成はエネルギー1を使い、2枚が1枚になる", () =>
     {
@@ -67,16 +67,27 @@ describe("battle（1人）", () =>
         for (let t = 0; t < 4; t++) { beginRound(b, rng, decks(1)); endTurn(b, 0); endRound(b); }
         expect(b.st[0]!.hand.length + b.st[0]!.draw.length + b.st[0]!.disc.length).toBe(deck.length);
     });
+    it("この番に出したカードは、その番のうちは引き直せない（引くカードを出し続けて、番が終わらなくなることが無い）", () =>
+    {
+        const rng = new Rng(3), b = newBattle("solo", { name: "的", max: 99999, pat: [[1, "one"]] }, [0]);
+        joinBattle(b, 0, [{ a: 4, g: 0, n: 0, id: "k291" }, { a: 4, g: 0, n: 0, id: "k291" }], rng);       // 疾風の抜き：コスト0・1枚引く。前は、2枚だけの山で何度でも出せた
+        beginRound(b, rng, {});
+        let n = 0;
+        while (n < 50 && playCard(b, 0, 0, rng)) n++;
+        expect(n).toBe(2); expect(b.st[0]!.spent!.length).toBe(2);
+        endTurn(b, 0); endRound(b); beginRound(b, rng, {});
+        expect(b.st[0]!.hand.length).toBe(2); expect(b.st[0]!.spent).toBeUndefined();                      // 次の番には、また引ける
+    });
 });
 
 describe("battle（複数人・ボス）", () =>
 {
-    it("ボスの体力は人数で増える（2人=1.0倍、4人=1.3倍。95 × 1.3 = 123.5 は切り上げの124）", () =>
+    it("ボスの体力は人数で増える（1人=0.7倍、2人=1.0倍、3人=1.3倍、4人=1.6倍。小数は四捨五入）", () =>
     {
-        expect(bossHpPercent(2)).toBe(100); expect(bossHpPercent(3)).toBe(115); expect(bossHpPercent(4)).toBe(130);
-        expect(bossHpScale(2)).toBeCloseTo(1.0); expect(bossHpScale(4)).toBeCloseTo(1.3);
+        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBe(100); expect(bossHpPercent(3)).toBe(130); expect(bossHpPercent(4)).toBe(160);
+        expect(bossHpScale(2)).toBeCloseTo(1.0); expect(bossHpScale(4)).toBeCloseTo(1.6);
         expect(newBossBattle(0, 2, [0]).enemy.max).toBe(floorEnemy(0, "boss").max);
-        expect(newBossBattle(0, 4, [0]).enemy.max).toBe(124);
+        expect(newBossBattle(0, 3, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * 1.3));
     });
     it("それぞれが自分の手札・エネルギー・守りを持つ", () =>
     {
@@ -97,10 +108,10 @@ describe("battle（複数人・ボス）", () =>
     it("「全員」の攻撃は全員に当たり、人ごとの守りで減る", () =>
     {
         const { b, rng } = boss(2);
-        // 1階ボスの3番目の行動は「全員に9」
+        const d = floorEnemy(0, "boss").pat[2]![0] as number; expect(floorEnemy(0, "boss").pat[2]![1]).toBe("all");   // 1階ボスの3番目の行動は「全員に」
         b.turn = 3; b.st[0]!.block = 4; b.st[1]!.block = 0;
         const r = endRound(b);
-        expect(r.damage).toEqual({ 0: 5, 1: 9 });
+        expect(r.damage).toEqual({ 0: d - 4, 1: d });
         void rng;
     });
     it("「1人」の攻撃は、番ごとに生きている人を順に狙う", () =>
