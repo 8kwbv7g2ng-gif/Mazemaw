@@ -1,5 +1,5 @@
 // マネキンを描く。体の組み立ては noa-attack と同じ考え方で、体を細くし、帽子・眼鏡・地図の束を足した
-import * as T from "three"; import { IDEAS, SET, MOTIONS } from "./poses.mjs";
+import * as T from "three"; import { IDEAS, SET, TRY, MOTIONS } from "./poses.mjs";
 const D=Math.PI/180,V=(x,y,z)=>new T.Vector3(x,y,z),wood=c=>new T.MeshStandardMaterial({color:c,roughness:.62,side:T.DoubleSide});
 // 地図の紙：道すじと印だけの簡単な絵
 const paper=(()=>{const c=document.createElement("canvas");c.width=128;c.height=256;const x=c.getContext("2d");x.fillStyle="#e2cd9b";x.fillRect(0,0,128,256);x.strokeStyle="#a8895a";x.lineWidth=3;for(let i=0;i<7;i++){x.strokeRect(14+(i%2)*38,14+i*34,46+(i%3)*12,24);}x.strokeStyle="#b8402f";x.lineWidth=5;x.beginPath();x.moveTo(30,20);x.lineTo(90,70);x.lineTo(40,130);x.lineTo(96,190);x.lineTo(70,236);x.stroke();const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;})();
@@ -81,8 +81,10 @@ const draw=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionM
 window.shot=(m,t,w,h)=>draw(MOTIONS[m],t,w,h).toDataURL("image/jpeg",.95);
 // 題と速さを入れた動画の1こま
 const C2=document.createElement("canvas"),X=C2.getContext("2d");window.film=(m,t,w,h,title,note)=>{C2.width=w;C2.height=h;const b=60;X.fillStyle="#2e2838";X.fillRect(0,0,w,b);X.textBaseline="middle";X.font="34px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,b/2+2);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,w-18,b/2+2);X.textAlign="left";X.drawImage(draw(MOTIONS[m],t,w,h-b),0,b);return C2.toDataURL("image/jpeg",.92);};
-window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length),idle:info.slice(IDEAS.length,IDEAS.length+1)};
+window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length,IDEAS.length+SET.length),angles:info.slice(-TRY.length),idle:info.slice(IDEAS.length,IDEAS.length+1)};
 // コマ送りの比べ動画：左右の台本（[始まる秒, 動き, 絵の秒]）を同じ時刻で並べる。同じ絵は一度だけ描く
 const memo=new Map(),still=(m,t)=>{const k=m+"/"+t;if(!memo.has(k)){const c=document.createElement("canvas");c.width=640;c.height=560;c.getContext("2d").drawImage(draw(MOTIONS[m],t,640,560),0,0);memo.set(k,c);}return memo.get(k);};
 window.duo=(A,B,t,title,note,la,lb)=>{props=false;C2.width=1280;C2.height=660;X.fillStyle="#2e2838";X.fillRect(0,0,1280,100);X.textBaseline="middle";X.font="32px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,30);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,1262,30);X.textAlign="center";X.fillText(la,320,78);X.fillText(lb,960,78);X.textAlign="left";
   [A,B].forEach((L,i)=>{const s=L.reduce((a,b)=>b[0]<=t+1e-6?b:a);X.drawImage(still(s[1],s[2]),i*640,100);});X.fillStyle="#2e2838";X.fillRect(638,100,4,560);return C2.toDataURL("image/jpeg",.92);};
+// 候補の比べ：同じ秒の姿勢を、名前を付けて3つずつ2段に並べる
+window.grid=(L,t,c)=>{const b=44;C2.width=c*3;C2.height=(c+b)*2;X.textBaseline="middle";X.font="26px IPAGothic";L.forEach(([m,name],i)=>{const x=i%3*c,y=(i/3|0)*(c+b);X.fillStyle=i?"#2e2838":"#6b6474";X.fillRect(x,y,c,b);X.fillStyle="#f0b45c";X.fillText(name,x+12,y+b/2+1);X.drawImage(draw(MOTIONS[m],t,c,c),x,y+b);X.fillStyle="#2e2838";X.fillRect(x+c-1,y,2,c+b);});return C2.toDataURL("image/jpeg",.93);};

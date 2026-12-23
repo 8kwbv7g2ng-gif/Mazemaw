@@ -1,5 +1,5 @@
 // マネキンの一覧・動画・Muse に渡す見本を作る。
-// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions|idle> [sheet] [film] [guide] [duo]
+// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions|idle|angles> [sheet] [film] [guide] [duo] [grid]
 import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { SHEETS, PLAY, OLD } from "./guides.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), [, , bundle, out, group, ...what] = process.argv, FPS = 30, SLOW = .3, JOBS = 4;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -34,5 +34,12 @@ if (what.includes("duo")) {
     for (let f = 0; f < total; f++) jobs.push([n++, [map(OLD[i]), map(PLAY[i]), Math.min(m.len, f / FPS * v), `${i + 1}　${m.name}`, slow ? "ゆっくり" : "ふつうの速さ", `前の案（${cnt(OLD[i])}コマ）`, `今回（${cnt(PLAY[i])}コマ）`]]); }
   await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.duo(...a), jobs[q][1])).split(",")[1], "base64")); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "28", "-movflags", "+faststart", join(out, "frames.mp4")].map(String)); rmSync(dir, { recursive: true });
+}
+// 候補の比べ（angles）：広げて読んでいる姿勢の画像と、つかんでからしまうまでの動画（2回）
+if (what.includes("grid")) {
+  const dir = join(out, `_${group}`), L = info.map(m => [m.i, m.name]), n = 9.4 * FPS, CAM = [.05, 1.35, 4.6]; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+  const put = async (p, file, t) => writeFileSync(file, Buffer.from((await p.evaluate(a => window.grid(...a), [L, t, 480])).split(",")[1], "base64"));
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); await p.evaluate(a => window.plain(...a), CAM); if (!j) await put(p, join(out, `${group}.jpg`), 7.8); for (let q = j; q < n; q += JOBS) await put(p, join(dir, String(q).padStart(5, "0") + ".jpg"), 2.2 + q / FPS); }));
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-stream_loop", 1, "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
 }
 await b.close();
