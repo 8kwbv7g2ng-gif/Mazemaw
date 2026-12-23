@@ -1,9 +1,16 @@
 // Muse に渡す見本と依頼文、できた絵を動かす順番。ページ（index.html）・道具（src/build.mjs）・README が、ここを正とする
 // SHEETS：file＝見本の名前、cols＝横の人数（2段）、list＝[種類, 案の番号, 秒]（左上から右へ、次に下の段）、act＝表情と動き
 const at = (id, n, ...times) => times.map(t => [id, n, t]);
+// 待機：1周3.4秒を12に分ける。from＝.5 は、その間の12枚。2回分を交互に並べると24枚になる
+const breeze = from => Array.from({ length: 12 }, (_, i) => ["idle", 1, (i + from) / 12 * 3.4]);
+const BREEZE = more => `${more}The character stands still in a soft breeze. This is a seamless loop: after figure 12 comes figure 1 again.
+BREATHING MUST BE VERY SHALLOW: the head stays level and at the same height in all 12 figures, and the shoulders rise and fall only by a hair. Never bend forward, never look down or up, never puff out the chest. The face is the same in all 12 figures: eyes open, calm, a little timid, looking to the right, mouth closed.
+WHAT MOVES CLEARLY IS THE CLOTH: the robe hem, the wide sleeves, the ends of the scarf, the hair tips and the hanging crystal drop swing together, slowly and softly. Figure 1: hanging straight, starting to move to the right. Figure 4: farthest to the right. Figure 7: hanging straight again, moving to the left. Figure 10: farthest to the left. The other figures are evenly in between. The crystal drop always hangs downward and never tilts more than 25 degrees.
+The feet stay in exactly the same place in every cell.`;
 const SHEETS = [
-  { file: "guide_1_idle", title: "1回目　待機：静かに息をする", cols: 4, list: at("idle", 1, 2.70, 3.104, 3.272, 0, .137, .309, .555, 1.50),
-    act: `One slow, quiet breath while standing. In all 8 figures the face is the same: eyes open, calm, a little timid, looking to the right, mouth closed. 1: breathed out, shoulders low, chin slightly down. 4: neutral standing pose. 8: breathed in, chest and shoulders raised, chin slightly up. From 1 to 8 the crystal drop swings gently from left to right, and the robe hem, sleeves, scarf ends and hair tips drift a little from left to right. The feet stay in exactly the same place.` },
+  { file: "guide_1_idle", no: "1", title: "1回目　待機：浅い息と、ゆれる布（12枚）", cols: 6, zoom: 1.3, list: breeze(0), act: BREEZE("") },
+  { file: "guide_1b_idle", no: "1B", title: "1回目の続き　待機：間の12枚", cols: 6, zoom: 1.3, list: breeze(.5),
+    act: BREEZE("These are the in-between frames of image 3: figure 1 here comes between figures 1 and 2 of image 3, and so on. ") },
   { file: "guide_2_strike", title: "2回目　打撃：つえを振りかぶって、振り出すまで", cols: 4, list: at("attack", 3, .03, .06, .095, .13, .18, .21, .24, .27),
     act: `1 to 4: lifting the staff up and back, eyes open, getting scared. 5: staff highest behind the head, scared but determined, eyes wet with tears. 6 to 8: starting to swing the staff forward, both eyes squeezed tightly shut, teeth clenched.` },
   { file: "guide_3_strike", title: "3回目　打撃：叩く所", cols: 3, list: at("attack", 3, .30, .33, .39, .51, .615, .68),
@@ -25,8 +32,7 @@ const own = (id, n) => SHEETS.flatMap(s => s.list).filter(f => f[0] === id && f[
 const stance = t => [t, "idle", 1, 0], reel = [stance(0), [.19, "hurt", 3, .25], [.33, "hurt", 3, .325], [.40, "hurt", 3, .38], [.54, "hurt", 3, .515], [.72, "hurt", 3, .68]];
 const G = (t, pic) => [t, "guard", 2, pic];
 const PLAY = {
-  // 待機は、息を吸う→はく→戻る。8枚を行ったり来たりさせる（[見せ始める秒, 何枚目]）
-  "idle-1": [[0, 4], [.065, 5], [.218, 6], [.418, 7], [.75, 8], [1.683, 7], [1.832, 6], [1.947, 5], [2.05, 4], [2.167, 3], [2.308, 2], [2.487, 1], [2.986, 2], [3.195, 3], [3.339, 4]].map(([t, n]) => [t, ...SHEETS[0].list[n - 1]]),
+  "idle-1": own("idle", 1).sort((a, b) => a[0] - b[0]),      // 2回分（12枚＋間の12枚）を、秒の順に並べる
   "attack-3": [stance(0), ...own("attack", 3), stance(1.29)],
   "attack-2": [stance(0), ...own("attack", 2), stance(1.14)],
   "hurt-3": [...reel, ...own("hurt", 3).slice(5), stance(1.14)],
@@ -35,7 +41,7 @@ const PLAY = {
 };
 // 増やす前の案（1枚に4人、5回分）。ページで見比べるためだけに残す
 const BEFORE = {
-  "idle-1": [stance(0)],
+  "idle-1": Array.from({ length: 8 }, (_, i) => [i * .425, "idle", 1, i * .425]),
   "attack-3": [stance(0), ...[.18, .235, .285, .33, .42, .84, 1.08].map(t => [t, "attack", 3, t])],
   "attack-2": [stance(0), ...[.18, .245, .30, .66].map(t => [t, "attack", 2, t]), [.92, "attack", 3, 1.08], stance(1.14)],
   "hurt-3": [stance(0), [.19, "hurt", 3, .25], ...[.42, .68, .94].map(t => [t, "hurt", 3, t]), stance(1.14)],
@@ -46,7 +52,7 @@ const BEFORE = {
 const PROMPT = ({ cols, act }) => `Use the attached images.
 Image 1: the character, a gentle young healer (short messy brown hair, blue eyes, white fur scarf, wide white sleeves with blue trim and fur cuffs, blue vest with a brown strap, long white robe with a blue hem, brown leather bag at the back of the waist, a gnarled wooden staff with a hooked top and one hanging purple crystal drop). Image 2: a pose guide with ${cols * 2} wooden mannequins holding the staff. Image 3 (only if attached): a finished sheet of the same character. Match its face, clothes, colors, line thickness and figure size exactly, but do not copy its poses.
 
-Redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image at the highest resolution available, with sharp clean lines and the same layout: ${cols} columns and 2 rows, ${cols * 2} full-body figures, same positions, same size, same camera.
+Redraw image 2, replacing each mannequin with the character from image 1. Make ONE 16:9 image at the highest resolution available, with sharp clean lines and the same layout: ${cols} columns and 2 rows, exactly ${cols * 2} full-body figures, same positions, same size, same camera.
 
 ANIMATION: the figures are consecutive frames of one smooth animation, numbered from left to right, top row first. Neighbouring figures differ only a little. Draw every small difference in pose, and keep everything else exactly the same from frame to frame.
 POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow and hand, and the exact angle and height of the staff. Orange arm = the character's right arm (near side). Blue arm = the character's left arm (far side). These colors are only labels: do not copy them. All figures face right.

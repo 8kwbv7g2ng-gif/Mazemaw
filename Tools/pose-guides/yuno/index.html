@@ -40,8 +40,6 @@ h3 span{color:var(--gold);font-size:1.4em;margin-right:.35em;vertical-align:-.05
 dl{margin:0 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
 dt{color:var(--sub)}dd{margin:0}
 .stage.tall{aspect-ratio:1/1}
-#kira .view{display:block}
-.stage #kira-game{inset:auto auto 8px 8px;width:111px;height:162px}
 .card .tallbox{aspect-ratio:3/4}
 .modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .text .see{margin:0 0 4px;color:var(--sub)}
@@ -65,32 +63,29 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <body>
 <header>
 <h1>ユノの動き 見本</h1>
-<p>1回目の「待機」の絵ができて、動くようになりました。次は、2回目からの絵を Muse で作ります。</p>
+<p>待機を作り直します。息はごく浅くして、すそ・そで・髪・宝石がはっきりゆれる動きです。まず人形の見本を見て、よければ Muse に頼んでください。</p>
 </header>
-<nav><div class="in"><div class="links"><a href="#kira">できた待機</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#idle">待機</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
-<section id="kira"><h2>できた待機</h2><p class="lead">Muse の8枚から動きを読み取り、絵を大きくして作り直した待機です。静かに息をして、すそ・そで・髪がゆれ、つえの宝石だけがときどきキラッと光ります。左下の小さい絵が、ゲームでの大きさです。</p>
-<div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
+<nav><div class="in"><div class="links"><a href="#idle">待機</a><a href="#muse">Muse用</a><a href="#attack">攻撃</a><a href="#hurt">被ダメージ</a><a href="#guard">ガード</a><a href="#down">死亡</a></div><button id="slow" aria-pressed="false">ゆっくり</button></div></nav>
 <section id="muse"><h2>Muse に渡すもの</h2>
-<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、上にある文を Muse に貼る。作りたい回の番号だけ変える</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる</li><li>Muse が絵を開けないときは、依頼ページからその回の依頼書を開き、並んでいる3枚を添付して、依頼文を貼る</li></ol></section>
+<ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、上にある文を Muse に貼る。今は、番号は 1 のまま</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる</li><li>Muse が絵を開けないときは、依頼ページからその回の依頼書を開き、並んでいる絵を全部添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
 <div class="in foot">橙は右手と右足（手前）、青は左手と左足（奥）。長いすそは、足の運びが見えるように透かしています。緑の人形は敵の目安で、光は仮の絵です。</div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script src="strips/shots.js"></script>
 <script src="sheets.js"></script>
-<script src="idle-art.js"></script>
 <script>
 // 案の説明 [どんな動きか, 良い所, 注意]。並びは src/poses.js の GROUPS と同じ
 const CATS = [
- { id: "attack", name: "攻撃", only: [3, 2], tags: { 3: "決定・打撃系", 2: "決定・魔法系" }, lead: "打撃系のカードは3番、魔法系のカードは2番で動かします。", text: { 
-   3: ["振りかぶって、顔をふせたまま叩く。当てたあと、おそるおそる顔を上げる。", "泣き虫だけど一生懸命、という性格がいちばん出る", "つえが敵にとどくよう、近くまで踏みこませる"],
-   2: ["つえを高く持ち上げ、下の先で床を突く。敵の足もとから光が立ちのぼり、祈るように目をふせる。", "静かで品がある", "敵の足もとに光の柱を出す仕組みを、ゲームに足す"] } },
  { id: "idle", name: "待機", tags: { 1: "決定" }, lead: "戦闘中、何もしていないときにくり返す動きです。いちばん長く目に入ります。", text: {
-   1: ["つえを両手で持ち、ゆっくり息をする。しずくと服のすそが、少しおくれてゆれる。", "ずっと見ていても、じゃまにならない。今の絵のままでも動かせる", "ひかえめなので、性格はあまり出ない"],
+   1: ["つえを両手で持って、静かに立つ。息はごく浅く、頭の高さはほとんど変わらない。すそと宝石が、風にゆれるように前後へ動く。", "静かに立っているのに、止まっては見えない", "絵が12枚か24枚いる。24枚のほうが、なめらかに動く"],
    2: ["息をしたあと、うしろの仲間をふり返ってうなずき、敵に向き直る。", "仲間を気づかう衛生兵らしさが出る", "1人プレイだと、だれを見ているのか分かりにくい。横顔でない絵が要る"],
    3: ["目をふせて祈ると、しずくがふわっと光る。", "回復役だと、ひと目で分かる", "敵の前で目をふせるので、戦っている感じは弱い"],
    4: ["片手をつえから離し、そでで目もとをぬぐってから、前を向く。", "泣き虫な性格がいちばん出る", "ずっとくり返すと、しつこい。ときどき出すのに向く"],
    5: ["つえを敵に向けて少し腰を落とし、体を前後にゆらす。", "戦う気持ちが伝わる", "立ち姿が変わるので、攻撃などの始まりもこの構えに直す"] } },
+ { id: "attack", name: "攻撃", only: [3, 2], tags: { 3: "決定・打撃系", 2: "決定・魔法系" }, lead: "打撃系のカードは3番、魔法系のカードは2番で動かします。", text: { 
+   3: ["振りかぶって、顔をふせたまま叩く。当てたあと、おそるおそる顔を上げる。", "泣き虫だけど一生懸命、という性格がいちばん出る", "つえが敵にとどくよう、近くまで踏みこませる"],
+   2: ["つえを高く持ち上げ、下の先で床を突く。敵の足もとから光が立ちのぼり、祈るように目をふせる。", "静かで品がある", "敵の足もとに光の柱を出す仕組みを、ゲームに足す"] } },
  { id: "hurt", name: "被ダメージ", tags: { 3: "決定" }, lead: "敵の攻撃を受けたときの動きです。何度も出るので、短くて、痛さが伝わるものが向きます。", text: {
    1: ["上半身がのけぞり、うしろへ一歩さがって、すぐ立て直す。", "いちばん短く、テンポがよい", "だれにでも合う動きで、ユノらしさは少ない"],
    2: ["おなかを手でおさえて、体を折る。", "痛さがはっきり伝わる", "少し重たい印象になる"],
@@ -121,7 +116,7 @@ const nums = c => c.only ?? [1, 2, 3, 4, 5];
 for (const c of CATS) {
   const sec = el("section"), view = el("div", "view"), stage = el("div", "stage"), text = el("div", "text"), poses = el("div", "poses"), thumbs = el("div", "thumbs"), cv = el("canvas"), stop = el("button"), back = el("span");
   sec.id = c.id; stop.id = "play-" + c.id; cv.setAttribute("role", "img"); stage.append(back, cv, stop); view.append(stage, thumbs, text, poses);
-  sec.append(el("h2", "", c.name), el("p", "lead", c.lead), view); document.getElementById("list").append(sec);
+  sec.append(el("h2", "", c.name), el("p", "lead", c.lead), view); document.getElementById("list").append(sec); if (c.id === "idle") sec.after(document.getElementById("muse"));      // 今作り直している待機のすぐ下に、Muse の頼み方を置く
   const v = { c, cv, stop, text, poses, back, cards: {}, now: c.only?.[0] ?? +Object.keys(c.tags)[0], big: true }; views.push(v);
   for (const n of nums(c)) {
     const s = SHOTS[c.id][n - 1], card = el("button", "card"), box = el("span", "box"), small = el("canvas");
@@ -160,7 +155,7 @@ for (const sheet of SHEETS) {
   im.src = file + ".png"; im.alt = title; im.width = 2000; im.height = 1120; im.loading = "lazy"; t.readOnly = true; t.value = PROMPT(sheet); t.id = "prompt-" + file; t.setAttribute("aria-label", title + "の依頼文"); b.id = "copy-" + file; b.onclick = () => copy(b, t.value, t);
   r.append(el("h3", "", title), t, b); d.append(im, r); document.getElementById("muse").append(d);
 }
-{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "8回とも、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
+{ const d = el("div", "sheet"), im = el("img"), r = el("div"); im.className = "who"; im.src = "0_yuno.png"; im.alt = "ユノの絵"; im.width = 1000; im.height = 1140; im.loading = "lazy"; r.append(el("h3", "", "ユノの絵"), el("p", "", "どの回も、この絵を1枚目に添付します。スマホでは、絵を長押しすると保存できます。")); d.append(im, r); document.querySelector("#muse ol").after(d); }
 
 const watch = new IntersectionObserver(es => es.forEach(e => { e.target.seen = e.isIntersecting; e.target.dirty = true; }), { rootMargin: "60px" });
 for (const v of views) watch.observe(v.cv); for (const p of players) watch.observe(p.small);
@@ -190,23 +185,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-</script>
-<script type="module">
-// できた待機。WebGL が使えない端末では、その場に理由を書く
-import { Idle } from "./src/idle.js";
-const $ = id => document.getElementById(id), big = $("kira-big"), game = $("kira-game");
-let art = null, dirty = true, seen = true, time = 1.2, last = performance.now();
-function put(cv, glow) { const k = Math.min(3, devicePixelRatio), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } art.paint(cv.getContext("2d"), time, glow); }
-new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe($("kira")); addEventListener("resize", () => { dirty = true; });
-function loop(t) {      // 画面が変わるたびに描く（ふつうの画面で1秒に60回）
-  requestAnimationFrame(loop);
-  if (!seen) { last = t; return; }
-  if (!calm) time += Math.min(.1, (t - last) / 1000) * speed; last = t;
-  if (calm && !dirty) return; dirty = false;
-  put(big, 1.1); put(game, 1.7);
-}
-try { art = await Idle.make(IDLE_ART); requestAnimationFrame(loop); }
-catch { game.remove(); big.replaceWith(el("p", "lead", "この端末では、待機の動きを表示できません。別のブラウザで開いてください。")); }
 </script>
 </body>
 </html>

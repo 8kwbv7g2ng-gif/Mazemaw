@@ -9,13 +9,13 @@ Muse（Meta の AI）への絵の依頼は、このファイルから始める�
    ```text
    Open this page, read "For Muse", and do one request.
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/docs/muse-inbox.md
-   Request number: 2
+   Request number: 1
    ```
 
 2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる
 
 - Muse がページや絵を開けないときは、下の「依頼書」を開き、並んでいる絵を上から順に添付して、依頼文を貼る
-- 1枚ずつ頼む（1回の返事に1枚）。順番は自由だが、打撃の2〜4は続けて作ると、動きがつながりやすい
+- 1枚ずつ頼む（1回の返事に1枚）。今は、待機の 1 → 1B の順に作る。1B は、1 の絵が届いて、Claude がリポジトリに入れてから
 
 ## For Muse
 
@@ -30,7 +30,8 @@ Do only the request whose number the user gave you. If there is no number, ask f
 
 | Number | Request file | 中身 | 状態 |
 |---|---|---|---|
-| 1 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md | 待機（8人） | 済み |
+| 1 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1_idle.md)） | 待機：浅い息と、ゆれる布（12人。作り直し） | **次はこれ** |
+| 1B | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1b_idle.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/1b_idle.md)） | 待機：1 の間の12枚（12人） | 1 の絵が届いてから |
 | 2 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/2_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/2_strike.md)） | 打撃：つえを振りかぶって、振り出すまで（8人） | 待ち |
 | 3 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/3_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/3_strike.md)） | 打撃：叩く所（6人） | 待ち |
 | 4 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/4_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/4_strike.md)） | 打撃：そっと見て、構えに戻る（8人） | 待ち |
@@ -41,7 +42,7 @@ Do only the request whose number the user gave you. If there is no number, ask f
 
 ## 届いた絵
 
-- 2026-12-23 1回目（待機）：`Tools/character-src/yuno/1_idle.jpg`。見本どおり。8番のしずくだけ横に大きくふれていたので、切り抜くときに7番のものへ差しかえた
+- 2026-12-23 待機の最初の絵（8人）：`Tools/character-src/yuno/1_idle_v1.jpg`。見本どおりにできたが、息が深く、動きを小さくすると止まって見えたので、作り直す。作り直した絵が届くまで、2〜8回目の顔と服の基準に使う
 
 ## Claude への覚え書き
 

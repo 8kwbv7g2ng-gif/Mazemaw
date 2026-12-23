@@ -28,19 +28,25 @@ const drawGroup = async i => { const p = await open(), g = await p.evaluate(i =>
 
 // Muse に渡す見本（sheets.js の SHEETS）。1マスの真ん中に人が来るように、横の位置だけを合わせる。大きさと床の高さは、全部同じ
 const { SHEETS } = new Function(fs.readFileSync(out + "/sheets.js", "utf8") + ";return { SHEETS }")(), EDGE = 14;
-const drawSheet = async ({ file, cols, list }) => {
-  const p = await open(), { url, tight } = await p.evaluate(([cols, list]) => {
-    const c = document.createElement("canvas"), x = c.getContext("2d"), w = Math.floor(2000 / cols), h = 560, tight = []; c.width = 2000; c.height = 1120; x.fillStyle = "#ececec"; x.fillRect(0, 0, 2000, 1120);
-    const t = document.createElement("canvas"), y = t.getContext("2d", { willReadFrequently: true }); t.width = 1400; t.height = h;
+// zoom＝人物を大きくする倍率（背の高い動きが無い待機だけ）。そのときは足の場所も、全部のマスでそろえる
+const drawSheet = async ({ file, cols, list, zoom = 1 }) => {
+  const p = await open(), { url, tight } = await p.evaluate(([cols, list, zoom]) => {
+    const c = document.createElement("canvas"), x = c.getContext("2d"), w = Math.floor(2000 / cols), h = 560, tight = [], W = Math.round(1400 * zoom), H = Math.round(h * zoom), box = []; c.width = 2000; c.height = 1120; x.fillStyle = "#ececec"; x.fillRect(0, 0, 2000, 1120);
+    const t = document.createElement("canvas"), y = t.getContext("2d", { willReadFrequently: true }); t.width = W * list.length; t.height = H;
     list.forEach(([id, i, at], n) => {
-      const m = M.GROUPS.find(g => g.id === id).list[i - 1]; y.drawImage(G.draw(m, at + 1e-6, 1400, h), 0, 0);
-      const d = y.getImageData(0, 0, 1400, h).data; let a = 1400, b = 0, top = h, low = 0;
-      for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 24) { const q = k / 4, u = q % 1400, v = (q / 1400) | 0; a = Math.min(a, u); b = Math.max(b, u); top = Math.min(top, v); low = Math.max(low, v); }
-      tight.push(Math.round(Math.min((w - (b - a)) / 2, top, h - low)));
-      x.drawImage(t, Math.round((a + b) / 2 - w / 2), 0, w, h, n % cols * w, ((n / cols) | 0) * h, w, h);
+      const m = M.GROUPS.find(g => g.id === id).list[i - 1]; y.drawImage(G.draw(m, at + 1e-6, W, H), n * W, 0);
+      const d = y.getImageData(n * W, 0, W, H).data; let a = W, b = 0, top = H, low = 0;
+      for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 24) { const q = k / 4, u = q % W, v = (q / W) | 0; a = Math.min(a, u); b = Math.max(b, u); top = Math.min(top, v); low = Math.max(low, v); }
+      box.push([a, b, top, low]);
+    });
+    const all = [0, 1, 2, 3].map(k => Math[k % 2 ? "max" : "min"](...box.map(o => o[k]))), up = zoom > 1 ? Math.round((all[2] + all[3] - h) / 2) : 0;
+    box.forEach(([a, b, top, low], n) => {
+      if (zoom > 1) [a, b] = all;
+      tight.push(Math.round(Math.min((w - (b - a)) / 2, top - up, h - (low - up))));
+      x.drawImage(t, n * W + Math.round((a + b) / 2 - w / 2), up, w, h, n % cols * w, ((n / cols) | 0) * h, w, h);
     });
     return { url: c.toDataURL("image/png"), tight };
-  }, [cols, list]);
+  }, [cols, list, zoom]);
   if (Math.min(...tight) < EDGE) console.log(file, "マスの端に近い", tight.join(" "));
   save(file + ".png", url); await p.close();
 };

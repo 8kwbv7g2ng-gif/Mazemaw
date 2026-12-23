@@ -1,5 +1,5 @@
 """待機の絵を作る：Muse の1回目（8人）から、動き（体のどこが、どう動くか）を読み取り、構えの1枚を高解像度にする。ゲームには入らない
-使い方：python3 src/idle-art.py ../../character-src/yuno/1_idle.jpg モデルのフォルダ [確かめ用.png]   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ idle-art.js
+使い方：python3 src/idle-art.py ../../character-src/yuno/1_idle_v1.jpg モデルのフォルダ [確かめ用.png]   （numpy・Pillow・opencv-python-headless・ncnn が要る）→ idle-art.js
 モデル：Real-ESRGAN の realesr-animevideov3-x4（BSD-3-Clause）。PyPI の realesrgan-ncnn-py 2.0.0 の whl に入っている .param と .bin"""
 import base64, io, json, sys
 from pathlib import Path
