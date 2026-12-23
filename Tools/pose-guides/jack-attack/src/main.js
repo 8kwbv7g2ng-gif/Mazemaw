@@ -72,18 +72,18 @@ function anc(q,a){if(Array.isArray(a))return{p:V(a[0],a[1],a[2]),q:RZ((a[3]||0)*
   if(a==="open")return{p:q.R.palm.clone().add(V(.13,.02,.02)),q:RZ(80*D)}; // 口を敵に向ける
   return{p:q.R.palm.clone().add(V(.17,.0,0)),q:RZ(172*D)};} // cup：口を上に向ける
 function track(m,t,L,k){let i=0;while(i<L.length-2&&L[i+1][0]<=t)i++;const[ta,a]=L[i],[tb,b0,o={}]=L[i+1];if(a===null)return null;const b=b0===null?a:b0,u=Math.min(1,Math.max(0,(t-ta)/(tb-ta)));
-  if(o.top!=null){const A=anc(skel(at(m,ta)),a),B=anc(skel(at(m,tb)),b),p=hop(A.p,B.p,o.top,u),f=u*u*(3-2*u),q=A.q&&B.q?RZ(-2*Math.PI*(o.spin||0)*u).multiply(A.q.clone().slerp(B.q,f)):null;return{p,q,sp:(o.spin||0)*2*Math.PI*u,flat:(A.w?1-u:0)+(B.w?u:0)>.97?1:0};}
+  if(o.top!=null){const A=anc(skel(at(m,ta)),a),B=anc(skel(at(m,tb)),b),p=hop(A.p,B.p,o.top,u),f=u*u*(3-2*u),q=A.q&&B.q?RZ(-2*Math.PI*(o.spin||0)*u).multiply(A.q.clone().slerp(B.q,f)):null;return{p,q,fly:u>0,sp:(o.spin||0)*2*Math.PI*u,flat:(A.w?1-u:0)+(B.w?u:0)>.97?1:0};}
   const A=anc(k,a),B=anc(k,b),f=u*u*(3-2*u);return{p:A.p.clone().lerp(B.p,f),q:A.q&&B.q?A.q.clone().slerp(B.q,f):null,sp:(o.roll||0)*2*Math.PI*f,flat:A.w&&B.w?1:0};}
 function strike(g,m,t){const[a,h,to,how]=m.hit,B=V(...to),A0=V(2.1,to[1]+(how==="through"?0:.10),to[2]),thru=how==="through",ball2=p=>ball(g,p,.075,M.foe);if(t<a)return;
   if(t<h){const u=(t-a)/(h-a),p=A0.clone().lerp(B,u);tail(g,A0.clone().lerp(B,Math.max(0,u-(thru?.18:.35))),p,.06,M.foeTail);ball2(p);return;}
   if(thru)return;star(g,B.clone().add(V(0,0,.25)),t-h,how==="gone"?.9:1.5);if(how==="gone")return;const u=t-h;if(u<.42)ball2(B.clone().add(V(u*2.4,how==="up"?u*2.6-u*u*5:u*.8-u*u*7,.05)).max(V(-9,.075,-9)));}
-function moveProps(g,m,t,k){const c=track(m,t,m.coin||[[0,"L"],[m.len,"L"]],k);if(c){const o=add(g,new T.CylinderGeometry(.048,.048,.012,24),M.gold);o.position.copy(c.p);c.flat?o.rotation.set(0,0,0):o.rotation.set(1.2+c.sp,0,.5);}
-  if(m.hat){const h=track(m,t,m.hat,k);if(h)hat(g,h.p,h.q);}
+function moveProps(g,m,t,k,guide){const c=track(m,t,m.coin||[[0,"L"],[m.len,"L"]],k);if(c&&!(guide&&(c.fly||c.flat))){const o=add(g,new T.CylinderGeometry(.048,.048,.012,24),M.gold);o.position.copy(c.p);c.flat?o.rotation.set(0,0,0):o.rotation.set(1.2+c.sp,0,.5);}
+  if(m.hat){const h=track(m,t,m.hat,k);if(h&&!(guide&&h.fly))hat(g,h.p,h.q);}
   if(m.fan){let i=0;const F=m.fan;while(i<F.length-2&&F[i+1][0]<t)i++;const w=t<F[0][0]||t>F[F.length-1][0]?0:F[i][1]+(F[i+1][1]-F[i][1])*sm((t-F[i][0])/(F[i+1][0]-F[i][0]));if(w>.02){const n=V(.62,0,.78),d0=k.L.d.clone().addScaledVector(n,-k.L.d.dot(n)).normalize(),s=d0.clone().cross(n).normalize(),o=k.L.palm.clone().addScaledVector(n,.03);
     for(let j=0;j<9;j++){const f=(j-4)*.33*w,d=d0.clone().multiplyScalar(Math.cos(f)).addScaledVector(s,Math.sin(f)),x=d.clone().cross(n).normalize(),z=1.0+1.15*w,G=new T.Group();card(G,V(0,0,0),basis(x.clone().negate(),d,x.clone().negate().cross(d)));G.position.copy(o).addScaledVector(d,.055+.075*z).addScaledVector(n,j*.006);G.scale.setScalar(z);g.add(G);}}}
   if(m.stream){const N=11,R=k.R.palm.clone().add(V(0,.045,0)),L=k.L.palm.clone().add(V(0,.045,0));if(t>.30&&t<2.60)for(let i=0;i<N;i++){let x=0;for(const[a,b,dir]of m.stream){if(t<a)break;const d=(b-a)*.45,st=a+(b-a-d)*i/(N-1),u=Math.min(1,Math.max(0,(t-st)/d));x=dir>0?u:1-u;}
     const p=R.clone().lerp(L,x);p.y+=.26*4*x*(1-x)*.5+i*.004;card(g,p,new T.Quaternion().setFromEuler(new T.Euler(-1.15+.5*Math.sin(x*Math.PI),0,(1-2*x)*1.1*(x>0&&x<1?1:.2))));}}
-  if(m.hit)strike(g,m,t);}
+  if(m.hit&&!guide)strike(g,m,t);}
 function props(g,m,t,k){ // 持ち物と飛び道具
   const K=s=>skel(at(m,s)),kind=m.kind,h=m.hits[0][0],hitP=V(m.tx-.2,1.3,.05),holdL=q=>q.L.tip.clone().addScaledVector(q.L.n,.03);
   if(kind==="coin"){
@@ -125,7 +125,7 @@ const DT=1/240,sim=MOTIONS.map(m=>{const out=[],P0=at(m,0);let x=P0.hip[0],z=0,y
   for(let i=0;i<=n;i++){const P=at(m,i*DT),k=skel(P),tx=P.hip[0]-k.up.x*.22,tz=P.hip[2]-k.up.z*.22;vx+=((tx-x)*120-vx*11)*DT;vz+=((tz-z)*120-vz*11)*DT;vy+=((P.yaw-yw)*170-vy*15)*DT;x+=vx*DT;z+=vz*DT;yw+=vy*DT;fl+=(Math.min(.34,Math.abs(vy)*.00032)-fl)*DT*14;out.push({x,z,yaw:yw,fl});}
   return out;});
 window.shot=(mi,t,w,h,o={})=>{const m=MOTIONS[mi];Rr.setSize(w,h,false);cam.aspect=w/h;floor.visible=!o.guide;const mv=m.cat!=="attack",cx=o.cx??(mv?m.cx??0:.52),cy=o.cy??(mv?1.03:1.19);cam.position.set(cx,cy+.12,o.d??(mv?9.8:10.7));cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();
-  const g=new T.Group(),k=figure(g,at(m,t),sim[mi][Math.min(sim[mi].length-1,Math.round(t/DT))],mv?!m.hat:(m.kind!=="hat"||t<=.09||t>=m.back));if(mv)moveProps(g,m,t,k);else if(o.guide){if(t<=m.rel||t>=m.back)coin(g,k.L.tip.clone().addScaledVector(k.L.n,.03),1.2);}else{dummy(g,m,t);props(g,m,t,k);}scene.add(g);Rr.render(scene,cam);scene.remove(g);g.traverse(q=>q.geometry&&q.geometry.dispose());return Rr.domElement.toDataURL(o.png?"image/png":"image/jpeg",.95);};
+  const g=new T.Group(),k=figure(g,at(m,t),sim[mi][Math.min(sim[mi].length-1,Math.round(t/DT))],mv?!m.hat:(m.kind!=="hat"||t<=.09||t>=m.back));if(mv)moveProps(g,m,t,k,o.guide);else if(o.guide){if(t<=m.rel||t>=m.back)coin(g,k.L.tip.clone().addScaledVector(k.L.n,.03),1.2);}else{dummy(g,m,t);props(g,m,t,k);}scene.add(g);Rr.render(scene,cam);scene.remove(g);g.traverse(q=>q.geometry&&q.geometry.dispose());return Rr.domElement.toDataURL(o.png?"image/png":"image/jpeg",.95);};
 // 点検：床に着いている足が滑っていないか、両足が同時に浮いていないか
 window.check=()=>MOTIONS.map(m=>{const r=[];let a=at(m,0),run={RF:0,LF:0};for(let i=1;i<=m.len*120;i++){const t=i/120,b=at(m,t);for(const f of["RF","LF"]){const d=Math.hypot(b[f][0]-a[f][0],b[f][2]-a[f][2]);if(Math.max(a[f][1],b[f][1])<.012)run[f]+=d;else{if(run[f]>.015)r.push(`${f} ${run[f].toFixed(3)}m滑る 〜${t.toFixed(2)}`);run[f]=0;}}if(Math.min(b.RF[1],b.LF[1])>.03)r.push("両足が浮く "+t.toFixed(2));a=b;}for(const f in run)if(run[f]>.015)r.push(`${f} ${run[f].toFixed(3)}m滑る 〜終わり`);// 床より下に入っていないか（関節の低い所）
 let lo={};for(let i=0;i<=m.len*60;i++){const k=skel(at(m,i/60)),J={頭:[k.head,.09],腰:[k.hip,.11],右ひじ:[k.R.el,.04],左ひじ:[k.L.el,.04],右手:[k.R.tip,.012],左手:[k.L.tip,.012],右ひざ:[k.RL.kn,.055],左ひざ:[k.LL.kn,.055],右足首:[k.RL.ak,.04],左足首:[k.LL.ak,.04]};for(const n in J){const d=J[n][0].y-J[n][1];if(d<-.03&&d<(lo[n]?.[0]??0))lo[n]=[d,i/60];}}
