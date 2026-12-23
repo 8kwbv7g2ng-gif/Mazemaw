@@ -83,8 +83,9 @@ const RIGS: Record<string, { spec: RigSpec; parts: PartImage[]; urls: [string, s
     kiri: { spec: KIRI, parts: kiriParts.parts, urls: [kiriRig, kiriGlow] },
 };
 const RIG_VIEW: [number, number, number, number] = [-40, -10, 490, 390];
-const RIG_PX = 2;                                  // 絵の座標1あたりの画素数
-let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0;
+const RIG_PX = 1.5;                                 // 絵の座標1あたりの画素数
+const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
+let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
 const rigReady: Record<string, HTMLImageElement[]> = {};
 const rigFailed = new Set<string>();
 
@@ -92,13 +93,21 @@ function rigLoop(now: number): void
 {
     rigRaf = 0;
     if (!rig?.canvas.isConnected) return;
-    const dt = Math.min(0.1, (now - rigLast) / 1000);
+    const real = now - rigLast, dt = Math.min(0.1, real / 1000);
     if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く。刃の軌跡がなめらかになるよう、攻撃中は計算も細かくする
     {
         rigLast = now;
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
         rig.draw();
+        // 描くのが追いつかず、こまの間隔がのび続けたら、一度だけ細かさを半分にする
+        gaps.push(real);
+        if (gaps.length >= 20)
+        {
+            const mid = gaps.sort((a, b) => a - b)[10] as number, cv = rig.canvas;
+            if (mid > FRAME_MS + SLOW_MS && cv.width > RIG_VIEW[2]) { cv.width = RIG_VIEW[2] * RIG_PX / 2; cv.height = RIG_VIEW[3] * RIG_PX / 2; }
+            gaps = [];
+        }
     }
     rigRaf = requestAnimationFrame(rigLoop);
 }
