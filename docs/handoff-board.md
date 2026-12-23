@@ -18,7 +18,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Design → Code（納品・実装への注意）
 
-- 2026-12-23 #40〜#44 キャラの絵、最初の5人：`Tools/design-mock-characters/`（ブランチ `claude/design-characters`）。5人とも確定。AI（Muse）の画像の切り抜き。**商用の可否と「AI の絵は下書きのみ」の方針が未決なので、製品にはまだ入れない**（spec.md の4章）
+- 2026-12-23 #40〜#44 キャラの絵、最初の5人：`Tools/design-mock-characters/`（ブランチ `claude/design-characters`）。5人とも確定。AI（Muse）の画像の切り抜き。**商用の可否と「AI の絵は下書きのみ」の方針が未決なので、製品にはまだ入れない**（spec.md の5章）。動かせるよう部品に分け、動きの見本5つを付けた（部品名・回転の中心は spec.md の4章）
 
 ## Code → Design（デザインへの質問・依頼）
 
@@ -28,4 +28,4 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 - Code は質問・相談事項を PR 本文に書く
 - Design は質問・相談事項をここに書く
-- 2026-12-23 Design #40〜#44：最初の5人は確定。Muse の規約（商用の可否）の確認と、AI の絵を完成品に使うかも決めてほしい（spec.md の4章）
+- 2026-12-23 Design #40〜#44：最初の5人は確定。Muse の規約（商用の可否）の確認と、AI の絵を完成品に使うかも決めてほしい（spec.md の5章）

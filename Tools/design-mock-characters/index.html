@@ -17,7 +17,15 @@ figcaption{padding:9px 14px 14px;font-size:14px}figcaption b{font-size:21px;disp
 .stage{width:800px;height:250px;background:#1e1a24;position:relative;border-radius:6px}
 .stage div{position:absolute;left:0;right:0;bottom:14px;height:44px;background:#2f2838}
 .stage img{position:absolute;bottom:18px;height:205px}
-@media(max-width:760px){.big{grid-template-columns:repeat(2,minmax(0,1fr))}.row:not(.big){gap:4px}figcaption{padding:8px 10px 12px;font-size:12.5px}}
+.mv{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.mv button{font:inherit;font-size:15px;color:#3a2115;background:#fff7e6;border:2px solid #4b2d1f;border-radius:8px;min-height:44px;padding:6px 18px;cursor:pointer}
+.mv button[aria-pressed=true]{background:#4b2d1f;color:#f3cf8f}
+.mv button:focus-visible{outline:3px solid #a8435a;outline-offset:2px}
+.play{display:grid;grid-template-columns:repeat(6,1fr);background:linear-gradient(#1e1a24 87%,#2f2838 87%);border-radius:8px;overflow:hidden}
+.play figure{grid-column:span 2;background:linear-gradient(#1e1a24 74%,#2f2838 74%);border:0;border-radius:0}.play figure:nth-child(4){grid-column:2/span 2}
+.play img{display:block;width:100%;aspect-ratio:500/440}.play figcaption{padding:0 0 10px;text-align:center}
+.play.apart img{aspect-ratio:600/500}
+@media(max-width:760px){.play{grid-template-columns:1fr 1fr}.play figure,.play figure:nth-child(4){grid-column:auto}.play figure:nth-child(5){grid-column:1/-1;width:50%;margin:0 auto}.big{grid-template-columns:repeat(2,minmax(0,1fr))}.row:not(.big){gap:4px}figcaption{padding:8px 10px 12px;font-size:12.5px}}
 </style></head><body><main>
 <h1>キャラクターの全身イラスト：最初の5人</h1>
 <div class="row big">
@@ -27,6 +35,24 @@ figcaption{padding:9px 14px 14px;font-size:14px}figcaption b{font-size:21px;disp
 <figure><img src="characters/yuno.svg" alt="ユノの全身"><figcaption><b>ユノ</b>Cleric（回復）<span class="c"><i style="background:#2b5a8e"></i><i style="background:#6d35bd"></i></span></figcaption></figure>
 <figure><img src="characters/jack.svg" alt="ジャックの全身"><figcaption><b>ジャック</b>Wildcard（運まかせ）<span class="c"><i style="background:#2f5231"></i><i style="background:#a8435a"></i></span></figcaption></figure>
 </div>
+<h2>動きの見本</h2>
+<p>ボタンで動きが変わります。くり返し再生します。「部品を見る」は、部品をばらばらに離したところです。</p>
+<div class="mv"><button type="button" data-m="idle" aria-pressed="true">待機</button><button type="button" data-m="attack" aria-pressed="false">攻撃</button><button type="button" data-m="guard" aria-pressed="false">防御</button><button type="button" data-m="damage" aria-pressed="false">ダメージ</button><button type="button" data-m="down" aria-pressed="false">倒れる</button><button type="button" data-m="parts" aria-pressed="false">部品を見る</button></div>
+<div class="play">
+<figure><img src="characters/kiri.svg#idle" alt="キリの動き" data-c="kiri"><figcaption>キリ</figcaption></figure>
+<figure><img src="characters/noa.svg#idle" alt="ノアの動き" data-c="noa"><figcaption>ノア</figcaption></figure>
+<figure><img src="characters/vio.svg#idle" alt="ヴィオの動き" data-c="vio"><figcaption>ヴィオ</figcaption></figure>
+<figure><img src="characters/yuno.svg#idle" alt="ユノの動き" data-c="yuno"><figcaption>ユノ</figcaption></figure>
+<figure><img src="characters/jack.svg#idle" alt="ジャックの動き" data-c="jack"><figcaption>ジャック</figcaption></figure>
+</div>
+<script>
+var play=document.querySelector('.play'),bs=document.querySelectorAll('.mv button');
+bs.forEach(function(b){b.onclick=function(){
+  bs.forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+  play.classList.toggle('apart',b.dataset.m==='parts');
+  play.querySelectorAll('img').forEach(function(i){i.src='characters/'+i.dataset.c+'.svg#'+b.dataset.m});
+}});
+</script>
 <h2>シルエットだけで見分けられるか</h2>
 <div class="row sil">
 <img src="characters/kiri.svg#kiri-sil" alt="キリの影絵"><img src="characters/noa.svg#noa-sil" alt="ノアの影絵"><img src="characters/vio.svg#vio-sil" alt="ヴィオの影絵"><img src="characters/yuno.svg#yuno-sil" alt="ユノの影絵"><img src="characters/jack.svg#jack-sil" alt="ジャックの影絵">
