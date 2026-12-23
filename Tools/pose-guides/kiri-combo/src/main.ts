@@ -38,6 +38,7 @@ function kunai(g: T.Group, at: T.Vector3, k: T.Vector3): void
 
 function figure(p: Pose, scene: number): T.Group
 {
+    const J: Record<string, T.Vector3> = {};      // 関節の場所（コマ数を数える道具 ../kiri-moves/src/count.ts が読む）
     const g = new T.Group(), hip = V(p.hx * UNIT, 0.115 + (129 - p.hy) * UNIT, 0), chestTo = BODY + p.twist * 26, lean = p.lean * 1.05 * D;
     const up = V(0, Math.cos(lean), 0).addScaledVector(face(66), Math.sin(lean)).normalize(), chest = hip.clone().addScaledVector(up, 0.37), neck = hip.clone().addScaledVector(up, 0.54);
     const side = right(chestTo), cr = side.addScaledVector(up, -side.dot(up)).normalize(), cf = cr.clone().cross(up).negate(); if (cf.dot(face(chestTo)) < 0) cf.negate();
@@ -50,6 +51,7 @@ function figure(p: Pose, scene: number): T.Group
     const hf = face(FACE + p.twist * 6).addScaledVector(UP, -0.07 - Math.max(0, p.lean) * 0.004).normalize(), hu = UP.clone().addScaledVector(hf, -hf.y).normalize(), hr = hu.clone().cross(hf).normalize(), hc = neck.clone().addScaledVector(up, 0.1).add(V(0, 0.1, 0)).addScaledVector(hf, 0.02);
     const hd = new T.Mesh(new T.SphereGeometry(1, 32, 24), M.body); hd.position.copy(hc); hd.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(hr, hu, hf)); hd.scale.set(0.095, 0.125, 0.108); g.add(hd);
     const nose = new T.Mesh(new T.ConeGeometry(0.018, 0.05, 16), M.joint); nose.position.copy(hc).addScaledVector(hf, 0.115).addScaledVector(hu, -0.012); nose.quaternion.setFromUnitVectors(UP, hf); g.add(nose);
+    Object.assign(J, { P: hip.clone(), N: neck.clone(), H: hc.clone(), chest: chest.clone(), chestFront: chest.clone().addScaledVector(cf, 0.122), nose: hc.clone().addScaledVector(hf, 0.115), buckle: hip.clone().addScaledVector(up, 0.06).addScaledVector(face(BODY), 0.118) }); g.userData.J = J;
     for (const s of [-1, 1]) ball(g, hc.clone().addScaledVector(hf, 0.094).addScaledVector(hr, s * 0.036).addScaledVector(hu, 0.022), 0.013, M.joint);
     // 腕：絵の中での角度（0＝敵の方、90＝真下）を、少し手前へ向けた面の上に起こす
     for (const [s, a1, bend, wrist, m] of [[1, p.af, p.afe, p.afw, M.R], [-1, p.ab, p.abe, p.abw, M.L]] as const)
@@ -57,7 +59,7 @@ function figure(p: Pose, scene: number): T.Group
         const u = 90 + a1 + p.lean * 0.5, f = u + bend, out = s > 0 ? 0.22 : -0.12, dir = (a: number, z: number): T.Vector3 => face(ARM).multiplyScalar(Math.cos(a * D)).add(V(0, -Math.sin(a * D), z)).normalize();
         const sh = chest.clone().addScaledVector(up, 0.115).addScaledVector(cr, s * 0.205), el = sh.clone().addScaledVector(dir(u, out), 0.285), fd = dir(f, s > 0 ? 0.1 : -0.02), wr = el.clone().addScaledVector(fd, 0.26), hand = wr.clone().addScaledVector(fd, 0.055);
         ball(g, sh, 0.062, M.joint); limb(g, sh.clone().lerp(el, 0.12), el.clone().lerp(sh, 0.1), 0.05, 0.041, m); ball(g, el, 0.043, M.joint); limb(g, el.clone().lerp(wr, 0.1), wr, 0.04, 0.029, m); ball(g, wr, 0.031, M.joint); ball(g, hand, 0.046, m);
-        const held = p.held > 0.5;
+        const held = p.held > 0.5, q = s > 0 ? "R" : "L"; Object.assign(J, { ["S" + q]: sh, ["E" + q]: el, ["W" + q]: hand, ["T" + q]: held ? hand.clone().addScaledVector(dir(f + wrist, 0.05), 0.34) : hip.clone().addScaledVector(right(BODY), s * 0.17).add(V(0, 0.055, 0)).addScaledVector(face(BODY), 0.045).addScaledVector(right(BODY).multiplyScalar(s * 0.22).add(V(0, -1, 0)).addScaledVector(face(BODY), -0.12).normalize(), 0.34) }); if (held) (g.userData.held ??= {})[q] = true;
         if (held) kunai(g, hand, dir(f + wrist, 0.05)); else if (s > 0 || scene > 0) kunai(g, hand, dir(s > 0 ? 112 : 84, 0));      // しまっている間は、腰のくないの握りに手を添える
         else kunai(g, hip.clone().addScaledVector(right(BODY), -0.17).add(V(0, 0.055, 0)).addScaledVector(face(BODY), 0.045), right(BODY).multiplyScalar(-0.22).add(V(0, -1, 0)).addScaledVector(face(BODY), -0.12).normalize());      // 手を離している間も、腰に差しておく
     }
@@ -66,7 +68,8 @@ function figure(p: Pose, scene: number): T.Group
         const hj = hip.clone().addScaledVector(right(BODY), s * 0.092).add(V(0, -0.03, 0)), yd = face(turn), an = V(x * UNIT, 0.085 - y * UNIT + Math.sin(Math.max(0, a) * D) * 0.05, s * 0.1);
         const [kn, ak] = ik(hj, an, 0.41, 0.4, yd.clone().add(V(0.25, 0.1, 0)));
         ball(g, hj, 0.075, M.joint); limb(g, hj.clone().lerp(kn, 0.1), kn.clone().lerp(hj, 0.08), 0.078, 0.055, m); ball(g, kn, 0.057, M.joint); limb(g, kn.clone().lerp(ak, 0.1), ak.clone().lerp(kn, 0.05), 0.052, 0.034, m); ball(g, ak, 0.037, M.joint);
-        const td = yd.clone().multiplyScalar(Math.cos(a * D)).add(V(0, -Math.sin(a * D), 0)); limb(g, ak.clone().addScaledVector(td, -0.035).add(V(0, -0.048, 0)), ak.clone().addScaledVector(td, 0.165).add(V(0, -0.055, 0)), 0.037, 0.03, m);
+        const td = yd.clone().multiplyScalar(Math.cos(a * D)).add(V(0, -Math.sin(a * D), 0)), q = s > 0 ? "R" : "L"; Object.assign(J, { ["L" + q]: hj, ["K" + q]: kn, ["A" + q]: ak, ["O" + q]: ak.clone().addScaledVector(td, 0.165).add(V(0, -0.055, 0)) });
+        limb(g, ak.clone().addScaledVector(td, -0.035).add(V(0, -0.048, 0)), ak.clone().addScaledVector(td, 0.165).add(V(0, -0.055, 0)), 0.037, 0.03, m);
     }
     return g;
 }
@@ -79,7 +82,15 @@ for (const [i, af, afe] of [[3, 12, -10], [4, 34, -44]] as const) { const p = po
 // 1つ目（構え）は、待機の1人目と同じなので描かない。代わりに、斬り下ろしから振りかぶるまでの間が大きいので、途中の姿勢（12番の次）を足す
 const half = (a: Pose, b: Pose, f: number): Pose => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + (b[k as keyof Pose] - v) * f])) as unknown as Pose;
 poses.push({ ...half(poses[6] as Pose, poses[7] as Pose, 0.52), af: -42, afe: -38, ab: -132, abe: -12, held: 1 });      // 両腕が重ならないように、左手（青）を先に上げる
+/** 12枚の間も含めた、t 秒の姿勢。つなぎ方は src/client/rig.ts と同じ式 */
+const soft = (x: number): number => 1 - (1 - x) ** 3, EASE = { in: (x: number) => x ** 3, out: soft, both: (x: number) => x * x * (3 - 2 * x), line: (x: number) => x, snap: soft }, MID = 0.217;      // MID＝斬り下ろし（0.51秒）から振りかぶり（0.65秒）までのうち、途中の姿勢（12番の次）になる所。0.54秒
+/** 始まりと終わりの構え。combo.ts の構えは待機（../../kiri-moves の BASE）と左手が30cmほど違うので、待機に合わせた形 */
+const STAND: Pose = { ...COMBO.base, ab: 9.5, abe: -112.7, af: 47.7, afe: -91.4, ffx: -16.5, bfx: 6.7, ffa: -4.5, bfa: -4.4, lean: 5, twist: 0.1, hy: 6.3, hx: -8 };
+const track: { t: number; ease: (x: number) => number; p: Pose }[] = [{ t: 0, ease: EASE.line, p: STAND }, ...(COMBO.motions.attack?.keys ?? []).map(k => { const i = SCENES.findIndex(s => s[0] === k.t); return { t: k.t, ease: i === 7 ? (x: number) => (soft(MID + (1 - MID) * x) - soft(MID)) / (1 - soft(MID)) : EASE[k.ease], p: k.t === COMBO.motions.attack?.len ? STAND : i > 0 ? poses[i] as Pose : Object.fromEntries(Object.entries(COMBO.base).map(([n, v]) => [n, v + (k.p[n as keyof Pose] ?? 0)])) as unknown as Pose }; }), { t: 0.51 + 0.14 * MID, ease: (x: number) => soft(MID * x) / soft(MID), p: poses[12] as Pose }].sort((a, b) => a.t - b.t);
+const poseAt = (t: number): Pose => { const i = Math.max(1, track.findIndex(k => k.t >= t)), a = track[i - 1] as typeof track[0], b = track[i] as typeof track[0], f = b.ease((t - a.t) / (b.t - a.t)); return { ...half(a.p, b.p, f), held: f > 0.5 ? b.p.held : a.p.held }; };
 Object.assign(window, {
+    /** t 秒の姿勢のマネキン。userData.J に関節の場所が入る */
+    comboFigure: (t: number, p: Partial<Pose> = {}): T.Group => figure({ ...poseAt(t), ...p }, t > 0.05 && t < 1.1 ? 1 : 0),
     names: [...SCENES.map(s => s[1]), "振り上げる途中"],
     /** i 番目の姿勢を描く。体が枠の真ん中に来るように、カメラを横へ動かす */
     shot(i: number, w: number, h: number): string

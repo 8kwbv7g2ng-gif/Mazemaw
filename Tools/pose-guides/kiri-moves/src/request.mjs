@@ -1,4 +1,4 @@
-// 画像AIへの依頼一式を作る：お手本7枚（待機・防御・被ダメージ・死亡と、3連撃の3枚）、キリの見本、1枚ごとの依頼文
+// 画像AIへの依頼一式を作る：お手本8枚（待機・防御・被ダメージ・死亡の2枚と、3連撃の3枚）、キリの見本、1枚ごとの依頼文
 // 使い方：先に ../kiri-combo/src/build.mjs を流してから、THREE_DIR=… node Tools/pose-guides/kiri-moves/src/request.mjs [出力フォルダ（既定 .tmp/kiri-request）]
 // 出力：番号つきの画像と、依頼文をコピーできるページ（kiri-request.html）。このリポジトリには guide_*.png と REQUEST.md を残す
 import { build } from "esbuild";
@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
 const here = dirname(fileURLToPath(import.meta.url)), top = join(here, ".."), out = resolve(process.argv[2] ?? ".tmp/kiri-request"); mkdirSync(out, { recursive: true });
 
-/** ユーザーが選んだ案（2026-12-23：防御1・被ダメージ1・待機5・死亡4）。[種類, 案の番号−1, ファイル名] */
-const PICK = [["idle", 4, "guide_idle.png"], ["guard", 0, "guide_guard.png"], ["hurt", 0, "guide_hurt.png"], ["down", 3, "guide_down.png"]];
+/** ユーザーが選んだ案（2026-12-23：防御1・被ダメージ1・待機5・死亡4）。[種類, 案の番号−1, ファイル名, 描く瞬間（無ければ moves.ts の draw）]。死亡は動きが大きく、4枚では足りない（count.mjs で数えた）ので、間の4枚を足す */
+const PICK = [["idle", 4, "guide_idle.png"], ["guard", 0, "guide_guard.png"], ["hurt", 0, "guide_hurt.png"], ["down", 3, "guide_down.png"], ["down", 3, "guide_down2.png", [0.333, 0.5, 0.6, 0.8]]];
 const POS = ["TOP-LEFT", "TOP-RIGHT", "BOTTOM-LEFT", "BOTTOM-RIGHT"];
 /** 名前・日本語の説明・お手本・4人の姿勢（英語） */
 const SHEETS = [
@@ -49,6 +49,11 @@ const SHEETS = [
         "follow-through: body low and leaning to the right, both blades pointing down to the right.",
         "holding the end of the slash, very low.",
         "stepping back up, both kunai returned to the hips, both hands on their handles."] },
+    { name: "死亡の2枚目", ja: "4番の間に入る4つ：ひざが落ちる途中 → 両ひざをつく → 腰が下がる → 座って頭が下がり始める", file: join(top, "guide_down2.png"), title: "in-between moments of the same collapse: his legs give way and he sinks down to sit on the floor", fig: [
+        "falling onto his knees: both knees bent deeply, feet leaving the floor behind him, body upright.",
+        "on both knees, body upright, arms hanging at his sides.",
+        "still on both knees, hips sinking down toward his heels.",
+        "sitting on the floor on folded legs, knees apart, head just starting to tilt down, eyes half closed."] },
 ];
 const prompt = s => `Use the two attached images.
 IMAGE 1: the character, a young ninja with messy brown hair, blue eyes and a black face mask. The small close-up on the right side of image 1 only shows the design of his weapon (kunai); do not draw that close-up.
@@ -69,9 +74,9 @@ DO NOT DRAW: the mannequin, orange or blue limbs, text, numbers, borders, grid l
 
 const js = (await build({ entryPoints: [join(here, "guide.ts")], bundle: true, write: false, format: "iife", nodePaths: process.env.THREE_DIR ? [process.env.THREE_DIR] : [] })).outputFiles[0].text;
 const b = await chromium.launch(), p = await b.newPage(); p.on("pageerror", e => { console.error("NG", e.message); process.exitCode = 1; }); await p.setContent("<body></body>"); await p.addScriptTag({ content: js });
-for (const [key, i, file] of PICK)
+for (const [key, i, file, times] of PICK)
 {
-    const s = await p.evaluate(([key, i]) => { const m = KINDS.find(k => k.key === key).moves[i], c = document.createElement("canvas"); c.width = 2000; c.height = 1120; const g = c.getContext("2d"); m.draw.forEach((t, n) => g.drawImage(plain(m, t, 1000, 560), n % 2 * 1000, Math.floor(n / 2) * 560)); return c.toDataURL("image/png").split(",")[1]; }, [key, i]);
+    const s = await p.evaluate(([key, i, times]) => { const m = KINDS.find(k => k.key === key).moves[i], c = document.createElement("canvas"); c.width = 2000; c.height = 1120; const g = c.getContext("2d"); (times ?? m.draw).forEach((t, n) => g.drawImage(plain(m, t, 1000, 560), n % 2 * 1000, Math.floor(n / 2) * 560)); return c.toDataURL("image/png").split(",")[1]; }, [key, i, times]);
     writeFileSync(join(top, file), Buffer.from(s, "base64"));
 }
 // キリの見本：もとの絵に、刀の拡大を小さく添える
@@ -85,7 +90,7 @@ writeFileSync(join(out, "0_キリの見本.png"), Buffer.from(ref, "base64")); a
 SHEETS.forEach((s, i) => copyFileSync(s.file, join(out, `${i + 1}_${s.name}.png`)));
 
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"), img = f => "data:image/png;base64," + readFileSync(f).toString("base64");
-writeFileSync(join(top, "REQUEST.md"), `# キリの描き直し：画像AIへの依頼文（7枚）
+writeFileSync(join(top, "REQUEST.md"), `# キリの描き直し：画像AIへの依頼文（8枚）
 
 \`src/request.mjs\` が書き出したもの。直すときは、そちらを直して作り直す。1回に添付するのは2枚：キリの見本（\`0_キリの見本.png\`。もとは \`Tools/character-src/kiri_body.webp\`）と、お手本1枚。
 4人の順番は、左上 → 右上 → 左下 → 右下。
@@ -94,7 +99,7 @@ ${SHEETS.map((s, i) => `## ${i + 1}. ${s.name}\n\n${s.ja}。お手本：\`${s.fi
 writeFileSync(join(out, "kiri-request.html"), `<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>キリの描き直し：画像AIへの依頼</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#15121c;color:#efe6d0;font:16px/1.6 "Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}main{max-width:760px;margin:auto;padding:12px 14px 40px}h1{font-size:20px;margin:0 0 6px}h2{font-size:18px;color:#ffb85c;margin:0}ol{padding-left:1.4em;margin:6px 0 14px}section{background:#241f2e;border:1px solid #4a4259;border-radius:12px;padding:12px;margin:12px 0}img{width:100%;border-radius:8px;margin:8px 0;display:block}p{margin:4px 0}
 button{width:100%;min-height:52px;border:1px solid #ffb85c;border-radius:10px;background:#4a3a20;color:inherit;font:inherit;font-weight:bold;cursor:pointer}button.ok{background:#2c5a3a;border-color:#7fd89a}:focus-visible{outline:3px solid #7fe3ff}textarea{width:100%;height:120px;margin-top:8px;background:#15121c;color:#cfc6b4;border:1px solid #4a4259;border-radius:8px;font:12px/1.5 monospace;padding:8px}</style>
-<main><h1>キリの描き直し（7枚）</h1><ol><li>下の「キリの見本」と、作りたい番号のお手本の、<b>2枚</b>を画像AIに添付する（絵を長押し、または右クリックで保存）</li><li>「依頼文をコピー」を押して、貼り付けて送る</li><li>まず<b>1番だけ</b>作って、よければ残りも作る</li></ol>
+<main><h1>キリの描き直し（8枚）</h1><ol><li>下の「キリの見本」と、作りたい番号のお手本の、<b>2枚</b>を画像AIに添付する（絵を長押し、または右クリックで保存）</li><li>「依頼文をコピー」を押して、貼り付けて送る</li><li>まず<b>1番だけ</b>作って、よければ残りも作る</li></ol>
 <section><h2>0. キリの見本（毎回つける）</h2><img alt="キリの見本" src="${img(join(out, "0_キリの見本.png"))}"></section>
 ${SHEETS.map((s, i) => `<section><h2>${i + 1}. ${s.name}</h2><p>${s.ja}</p><img alt="${s.name}のお手本" src="${img(s.file)}"><button data-i="${i}">依頼文をコピー</button><textarea id="t${i}" readonly aria-label="${s.name}の依頼文">${esc(prompt(s))}</textarea></section>`).join("\n")}
 </main><script>document.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const t=document.getElementById("t"+b.dataset.i);let ok=true;try{await navigator.clipboard.writeText(t.value)}catch{t.focus();t.select();t.setSelectionRange(0,t.value.length);ok=document.execCommand("copy")}b.textContent=ok?"コピーしました":"下の文を長押しでコピーしてください";b.className=ok?"ok":"";setTimeout(()=>{b.textContent="依頼文をコピー";b.className=""},2500)})</script></html>`);
