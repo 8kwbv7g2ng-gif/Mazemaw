@@ -20,6 +20,7 @@ export interface FrameSpec
     stance: number;                       // 構えの絵の番号
     ghost: [number, number, number];      // 残像の色
     breath: number;                       // 息で頭が動く大きさ
+    chest?: { k: number; x: number };     // 息をはいたとき、胸が細くなる割合と、体のまん中の x（構えの絵の中の座標）
     sway: { c: [number, number]; r: [number, number]; m: number } | null;   // 構えのとき揺れる布（構えの絵の中の座標）
     motions: Record<string, FrameMotion>;
 }
@@ -28,13 +29,14 @@ const BREATH_SEC = 3.4, GHOST_SEC = 0.14, GHOST_MAX = 0.42, ARC_STEPS = 56;
 
 const VERT = `attribute vec4 p;attribute vec4 c;uniform vec4 view;varying vec2 u;varying vec4 col;
 void main(){u=p.zw;col=c;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}`;
-// box＝今の絵の範囲。live＝息と布の強さ。残像は、絵の形を1色で塗る（tint.a）
+// box＝今の絵の範囲。live＝息（縦）・布・息（胸の幅）の強さと、体のまん中の x。残像は、絵の形を1色で塗る（tint.a）
 const FRAG = `precision highp float;varying vec2 u;varying vec4 col;
 uniform sampler2D tex;uniform vec2 size;uniform vec4 box;uniform vec4 cloth;uniform vec4 live;uniform vec4 tint;uniform float fade;
 void main(){
   if(u.x<0.){gl_FragColor=vec4(col.rgb*col.a,col.a*.35);return;}
   vec2 q=u*box.zw;
   q.y+=live.x*(1.-smoothstep(.12,.85,u.y));
+  q.x+=live.z*(q.x-live.w)*exp(-60.*(u.y-.33)*(u.y-.33));
   if(cloth.z>0.){vec2 e=(q-cloth.xy)/cloth.zw;q.x-=live.y*(1.-smoothstep(.5,1.,length(e)))*clamp(e.y*.5+.5,0.,1.);}
   if(q.x<0.||q.y<0.||q.x>box.z||q.y>box.w)discard;
   vec4 t=texture2D(tex,(box.xy+q)/size);
@@ -116,12 +118,16 @@ export class FrameHero
         for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
     }
 
+    /** 息。0＝吸いきった（絵のまま）、1＝はききった */
+    private exhale(): number { return 0.5 - 0.5 * Math.cos(this.time * 6.2832 / BREATH_SEC); }
+
     private pose(f: number, k: number, s: number, fade: number, ghost: boolean): void
     {
         const g = this.gl, [x, y, w, h, ox, oy] = this.sheet.frames[f] as FrameBox, z = this.spec.sway, idle = f === this.spec.stance && !ghost ? this.calmness : 0;
         g.uniform4f(this.at.box ?? null, x, y, w, h);
         if (z && idle) g.uniform4f(this.at.cloth ?? null, ...z.c, ...z.r); else g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0);
-        g.uniform4f(this.at.live ?? null, -this.spec.breath * idle * (0.5 - 0.5 * Math.cos(this.time * 6.2832 / BREATH_SEC)), (z?.m ?? 0) * idle * Math.sin(this.time * 2.2), 0, 0);
+        const out = idle * this.exhale(), c = this.spec.chest;
+        g.uniform4f(this.at.live ?? null, -this.spec.breath * out, (z?.m ?? 0) * idle * Math.sin(this.time * 2.2), (c?.k ?? 0) * out, c?.x ?? 0);
         g.uniform4f(this.at.tint ?? null, ...this.spec.ghost, ghost ? 0.7 : 0);
         g.uniform1f(this.at.fade ?? null, fade);
         const v: number[] = [];
@@ -146,7 +152,7 @@ export class FrameHero
         const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number];
         if (!box || t < t0 || t >= t1) return;
         const g = this.gl, u = (t - t0) / (t1 - t0), [x, y, w, h] = box;
-        const px = ax + (bx - ax) * u, py = ay + (by - ay) * u - 4 * o.up * u * (1 - u);
+        const px = ax + (bx - ax) * u, py = ay + (by - ay) * u - 4 * o.up * u * (1 - u) + this.spec.breath * this.calmness * this.exhale();     // 手が息で上下する分、コインも合わせる
         const thin = Math.max(0.16, Math.abs(Math.cos(u * o.turns * Math.PI * 2)));      // 回って見えるよう、横幅を変える。真横を向いても消えないだけ残す
         g.uniform4f(this.at.box ?? null, x, y, w, h);
         g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0); g.uniform4f(this.at.live ?? null, 0, 0, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0); g.uniform1f(this.at.fade ?? null, 1);
@@ -199,8 +205,8 @@ export const NOA: FrameSpec = {
     },
 };
 
-/** ジャック：体は止めたまま、手だけでコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。攻撃などの絵は、まだ無い */
+/** ジャック：体は息だけ、手はコインを軽くはじいて受ける（ユーザーが決めた。絵と時刻は Tools/pose-guides/jack-moves/src/build-hand.py が作る）。攻撃などの絵は、まだ無い */
 export const JACK: FrameSpec = {
-    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 2, sway: { c: [48, 285], r: [46, 74], m: 3 },
+    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 105 }, sway: null,     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
     motions: {},
 };
