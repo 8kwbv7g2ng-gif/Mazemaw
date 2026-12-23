@@ -33,5 +33,6 @@ Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the ch
 
 - `0-stand.png`：`../kiri-moves/src/stand.mjs`。`angles.png`：`../kiri-moves/src/angles.mjs`。`character-side.png`・`1-idle-hip.*`：`../kiri-moves/src/side-request.mjs`（動きは `side.ts`。5案の見比べ動画は `spins.mjs`）。どれも `THREE_DIR=<three 0.170 を入れた node_modules> node …`
 - `../kiri-moves/` の `guide_*.png` と `REQUEST.md` は、前の向き（体20度）のまま。防御・被ダメージ・死亡・3連撃は、横向きのお手本ができるまで頼まない
+- 次の依頼（防御から）は、見本に [character-side-look.png](character-side-look.png)（目線を敵の方へ直した立ち絵。`../../prototype-kiri-idle/parts.py` の `look` で作った）を使い、文にも「目は画面の右端（敵）を見る」と書く。`character-side.png` は目がこちらを見ているので使わない
 - URL はブランチ名を含むので、取り込んだら書き換える
 - お手本を直したら、ファイル名も変える（GitHub の配信に、同じ名前の古い画像が数分残るため）

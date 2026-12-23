@@ -18,9 +18,21 @@ def key(im):
     c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0] * np.where(e, 0.64, 0.85), c[..., 2]))
     return np.dstack([c * (a[..., None] > 0), a * 255]).astype(np.float32)
 
+EYE = [(989.5, 382), (994, 381), (1003, 380.8), (1013, 382), (1020.5, 385), (1026.5, 389), (1030.5, 394), (1033, 400), (1028, 403.5), (1020, 403.6), (1010, 401), (1003, 398), (998, 394)]     # 目の開いている所（立ち絵の元の画素）
+def look(im, to=1023.0, tight=10.0):
+    """目線を敵の方（右）へ向ける。もとの絵はこちらを見ていたので、白目を塗り直し、ひとみを右へ寄せる（横を見ると、ひとみは細く見える）"""
+    x0, y0, z, eye = 980, 372, 4, (1009.4, 390.0); p = cv2.resize(im[y0:y0 + 40, x0:x0 + 64].astype(np.float32), None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC); yy, xx = np.mgrid[0:40 * z, 0:64 * z].astype(np.float32); X, Y = xx / z + x0, yy / z + y0
+    m = np.zeros(p.shape[:2], np.uint8); cv2.fillPoly(m, [np.int32([((x - x0) * z, (y - y0) * z) for x, y in EYE])], 1, cv2.LINE_8); m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.6)[..., None]
+    lid = np.interp(X, [989, 1003, 1013, 1021, 1027, 1031, 1034], [382, 380.8, 382, 385, 389, 394, 400]); shade = np.clip((Y - lid) / 7, 0, 1)[..., None]; shade = shade * np.clip((X - 984) / 20, 0.35, 1)[..., None]; white = np.float32([150, 134, 140]) * (1 - shade) + np.float32([231, 225, 225]) * shade
+    iris = cv2.remap(p, ((((X - to) / 0.84) + eye[0] - x0) * z).astype(np.float32), ((Y - 0.8 - y0) * z).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); k = np.clip((1 - np.hypot((X - to) / (10.6 * 0.84), (Y - 0.8 - eye[1]) / 11.8)) * 10 + 0.5, 0, 1)[..., None]
+    out = p * (1 - m) + (white * (1 - k) + iris * k) * m; im = im.copy(); im[y0:y0 + 40, x0:x0 + 64] = cv2.resize(out, (64, 40), interpolation=cv2.INTER_AREA).clip(0, 255)
+    # 目じりを前へ詰める（白目が広いままだと、横目でにらんでいるように見える）
+    x0, y0, w, h = 955, 358, 75, 64; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); X, Y = xx + x0, yy + y0; s = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
+    d = tight * np.minimum(s((X - 958) / 35), s((1019 - X) / 26)) * np.minimum(s((Y - 360) / 18), s((420 - Y) / 18)); im[y0:y0 + h, x0:x0 + w] = cv2.remap(im[y0:y0 + h, x0:x0 + w], xx - d, yy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); return im
+
 def cells():
     """5枚を、同じ位置・同じ大きさの1コマずつにする。返す順は D（立ち絵）, 1, 2, 3, 4"""
-    s = key(np.asarray(Image.open(SRC / "kiri_side.webp").convert("RGB"))); k, dx, dy = STAND
+    s = key(look(np.asarray(Image.open(SRC / "kiri_side.webp").convert("RGB")))); k, dx, dy = STAND
     s = cv2.resize(s, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); out = {"D": np.clip(cv2.warpAffine(s, np.float32([[1, 0, -dx], [0, 1, -dy]]), (W, H), flags=cv2.INTER_CUBIC), 0, 255)}
     f = key(np.asarray(Image.open(SRC / "kiri_idle_spin.webp").convert("RGB"))); n, L, st, _ = cv2.connectedComponentsWithStats((f[..., 3] > 60).astype(np.uint8), connectivity=8)
     big = sorted((i for i in range(1, n) if st[i, 4] > 50000), key=lambda i: st[i, 0]); assert len(big) == 4, "4人に分けられない"
@@ -126,6 +138,7 @@ def build():
     top = 424 + (xx - 300) * 0.31; band = poly([(303, 415), (346, 415), (347, 452), (303, 446)], 0.8); low = body.copy(); low[430 - 12:452] = body[430:452 + 12]; belt = np.clip(yy - top, 0, 1)
     q = np.dstack([np.full((H, W, 3), (47, 39, 40), np.float32) * (1 - belt[..., None]) + low[..., :3] * belt[..., None], np.full((H, W), 255, np.float32)]); q[..., :3] *= np.clip(np.abs(yy - top) / 1.6, 0.25, 1)[..., None]
     fix = band * np.clip((443 - yy) / 4, 0, 1) * np.clip((yy - 416) / 5, 0, 1); body = q * fix[..., None] + body * (1 - fix[..., None])
+    under = np.zeros((H, W, 4), np.float32); under[:] = (38, 32, 34, 255); body = over(body, under * poly([(267, 258), (276, 243), (284, 232), (293, 226), (304, 221), (322, 226), (330, 240), (305, 250), (288, 252), (278, 262), (270, 264)], 0.8)[..., None])     # えり巻きと肩の間の、すき間をふさぐ影
     front = poly([(416.5, 340), (417, 372), (413, 396), (407, 419), (403, 432), (406, 447), (409, 455), (411.5, 468), (410, 483), (405, 494), (401, 503), (403.5, 512), (412, 538), (600, 538), (600, 340)], 0)   # 胸と腹の前のふち。左腕と左腰のクナイを外す
     body = body * (1 - front[..., None]); p["body"] = body
     return p
