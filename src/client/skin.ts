@@ -41,13 +41,29 @@ export const SKIN = {
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
+/**
+ * 地図の紙と線の色。paper＝紙（暗いむら・明るいむら）、line＝下絵の線、wall＝部屋と通路のふち、floor＝何も無い部屋と通路の床、
+ * frame＝縁取りと方位の印、dark＝まだ行っていない所にかぶせる闇、night＝その闇の濃さ（1 で真っ暗）、art＝下絵の濃さ、trail＝通路の代わりに点線でつなぐ。
+ * 仮：5つの案を並べて、ユーザーが選ぶところ。?map=1〜5 で見比べられる。決まったら、選ばれなかった案は消す
+ */
+export interface MapLook { name: string; paper: readonly [string, string]; line: string; wall: string; floor: string; frame: string; dark: string; night: number; art: number; trail: boolean }
+export const MAP_LOOKS: readonly MapLook[] = [
+    { name: "夜の古地図", paper: ["#33272c", "#82684e"], line: "#e2d0aa", wall: "#e8dcc0", floor: "#3a3244", frame: "#cbb994", dark: "#14111a", night: 0.82, art: 0.70, trail: false },
+    { name: "羊皮紙の古地図", paper: ["#9a7d53", "#d6bd8e"], line: "#3b2a1c", wall: "#2a1d14", floor: "#5a4a3c", frame: "#d6bd8e", dark: "#21160f", night: 0.76, art: 0.78, trail: false },
+    { name: "宝の地図", paper: ["#94703f", "#d3ab6c"], line: "#4a2f1c", wall: "#2f1f14", floor: "#5f4a36", frame: "#e0bd84", dark: "#2a1a0e", night: 0.62, art: 0.60, trail: true },
+    { name: "青墨の測量図", paper: ["#16222f", "#355067"], line: "#b5d2df", wall: "#d8e6ea", floor: "#25384a", frame: "#a9c6d4", dark: "#0c1219", night: 0.84, art: 0.66, trail: false },
+    { name: "生きた皮の地図", paper: ["#52302f", "#a06a5a"], line: "#2a1218", wall: "#1d0d12", floor: "#4a2c32", frame: "#c08a76", dark: "#160a0e", night: 0.78, art: 0.85, trail: false },
+];
+/** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
+export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
+
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 44, minTap: 40 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void

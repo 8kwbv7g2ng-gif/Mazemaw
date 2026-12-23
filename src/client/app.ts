@@ -7,6 +7,8 @@ import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
+import { mapShape } from "./mapshape";
+import { MapScene, mountMap, pawn, pawnPath, roomRing } from "./mapview";
 import { Room, createRoom, joinRoom } from "./net";
 
 interface App
@@ -240,9 +242,12 @@ function memoBadges(fs: Run["floor"], x: number, y: number, ts: number): string
 {
     const cell = fs.memos?.[x + "," + y];
     if (!cell) return "";
-    const w = Math.max(16, Math.floor(ts * 0.46));
+    const w = Math.max(16, Math.floor(ts * 0.36));      // 変更前 0.46。マスを大きくしたので、部屋の印を隠さないように割合を下げた
     return (Object.entries(cell) as [string, string][]).map(([p, m], k) => '<span style="position:absolute;top:1px;left:' + (1 + k * (w + 1)) + "px;width:" + w + "px;height:" + w + "px;border-radius:4px;border:2px solid " + (SKIN.allies[Number(p)] ?? SKIN.ink) + ";background:" + (MEMO_COLOR[m] ?? SKIN.dark) + ';pointer-events:none;box-sizing:border-box;padding:0">' + memoIcon(m, w - 4) + "</span>").join("");
 }
+
+/** いま描く地図の形。mapHtml が作り、画面に入れたあとに mountMap が絵にする */
+let mapScene: MapScene | null = null;
 
 function mapHtml(): string
 {
@@ -259,22 +264,31 @@ function mapHtml(): string
     let x0 = fs.map.w, x1 = -1, y0 = fs.map.h, y1 = -1;
     for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (fs.map.tiles[y]?.[x]?.type !== "wall") { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    const AREA = { x: 156, y: 70, w: 488, h: 328 };
+    const AREA = { x: 164, y: 77, w: 472, h: 314 };      // 地図の縁取りの内側（変更前 156,70 から 488×328）
     const ts = Math.min(SIZE.tile, Math.floor(AREA.w / bw), Math.floor(AREA.h / bh));
     const gx = AREA.x + Math.floor((AREA.w - bw * ts) / 2) - x0 * ts, gy = AREA.y + Math.floor((AREA.h - bh * ts) / 2) - y0 * ts;
+    const shape = mapShape(fs, run.floorIndex, gx, gy, ts), colors: Record<string, string> = {};
+    const spotAt = (x: number, y: number): { cx: number; cy: number; r: number } => shape.spots.find(s => s.x === x && s.y === y) ?? { cx: gx + (x + 0.5) * ts, cy: gy + (y + 0.5) * ts, r: ts * 0.36 };
     let t = "";
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+    for (const s of shape.spots)
     {
-        if (!shown(fs, x, y)) continue;
-        const v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
+        const { x, y } = s, v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
         const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : near.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
-        const doneHere = isDoneFor(fs, x, y, ME) && (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery");
-        const iconKey = doneHere ? "safe" : (v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery" || v === "shop") ? v : "";
-        const label = v === "fog" ? "？" : iconKey ? '<span style="opacity:' + (doneHere ? 0.45 : 1) + '">' + memoIcon(iconKey, Math.floor(ts * 0.58)) + "</span>" : "";
-        const bg = v === "fog" || here || (v === "boss" && !tile?.cleared) ? "" : doneHere ? SKIN.tileDone : (TILE_BG[v] ?? "");
-        t += '<button class="tile ' + (v === "fog" ? "fog" : "") + " " + (isNear ? "near" : "") + " " + (here ? "cur" : "") + (v === "boss" && !tile?.cleared ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="' + (bg ? "background:" + bg + ";" : "") + "left:" + (gx + x * ts + 1) + "px;top:" + (gy + y * ts + 1) + "px;width:" + (ts - 2) + "px;height:" + (ts - 2) + "px;font-size:" + Math.floor(ts * 0.4) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" + label + memoBadges(fs, x, y, ts) + "</button>";
+        const hasMark = v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery";
+        const doneHere = isDoneFor(fs, x, y, ME) && hasMark, bossHere = v === "boss" && !tile?.cleared;
+        const iconKey = doneHere ? "safe" : hasMark || v === "shop" ? v : "";
+        const label = v === "fog" ? "？" : iconKey ? '<span style="opacity:' + (doneHere ? 0.45 : 1) + '">' + memoIcon(iconKey, Math.floor(ts * 0.46)) + "</span>" : "";
+        const bg = doneHere ? SKIN.tileDone : TILE_BG[v];
+        if (bg) colors[x + "," + y] = bg;
+        // 押す場所は升目いっぱいの四角のまま（40 以上）。見える形は、いびつな部屋（地図の絵と roomRing）
+        const box = { x: gx + x * ts + 1, y: gy + y * ts + 1, size: ts - 2 };
+        const kind = isNear ? "near" : bossHere ? "boss" : here ? "cur" : "";
+        t += '<button class="tile' + (v === "fog" ? " fog" : "") + (isNear ? " near" : "") + (here ? " cur" : "") + (bossHere ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + box.x + "px;top:" + box.y + "px;width:" + box.size + "px;height:" + box.size + "px;font-size:" + Math.floor(ts * 0.36) + 'px"' + (isNear ? "" : " tabindex=-1") + ">" +
+            roomRing(s, box, kind) + '<span class="mark" style="transform:translate(' + (s.cx - box.x - box.size / 2).toFixed(1) + "px," + (s.cy - box.y - box.size / 2).toFixed(1) + 'px)">' + label + "</span>" + memoBadges(fs, x, y, ts) + "</button>";
     }
+    const mine = fs.pos[ME] as [number, number], home = spotAt(mine[0], mine[1]);
+    mapScene = { floorIndex: run.floorIndex, shape, colors, me: [home.cx, home.cy] };
     // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる。方向と、直線のマス数も教える（道のりではない）
     let bossMsg = "", arrow = "";
     if (fs.bossFinder !== null && !fs.cleared)
@@ -285,21 +299,25 @@ function mapHtml(): string
         bossMsg = "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印は、ここから（" + (words || "ここ") + "）";
         if (dx || dy)
         {
-            const ang = Math.atan2(dy, dx) * 180 / Math.PI, ax = gx + mx * ts + ts / 2, ay = gy + my * ts + ts / 2;
-            arrow = '<svg class="abs" style="left:' + Math.round(ax - 20) + "px;top:" + Math.round(ay - 20) + 'px;pointer-events:none;z-index:4" width="40" height="40" viewBox="-20 -20 40 40"><g transform="rotate(' + Math.round(ang) + ')"><path d="M10 0 L20 0 M20 0 L14 -5 M20 0 L14 5" stroke="' + SKIN.atk + '" stroke-width="3" stroke-linecap="round" fill="none"/></g></svg>';
+            const ang = Math.atan2(dy, dx) * 180 / Math.PI, { cx: ax, cy: ay, r } = spotAt(mx, my), n = Math.round(r) + 1;      // 部屋の壁のすぐ外に出す（変更前は中心から 10〜20）
+            arrow = '<svg class="abs" style="left:' + Math.round(ax - 36) + "px;top:" + Math.round(ay - 36) + 'px;pointer-events:none;z-index:4" width="72" height="72" viewBox="-36 -36 72 72"><g transform="rotate(' + Math.round(ang) + ')" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+                [[SKIN.dark, 6.5], [SKIN.atk, 3.5]].map(([c, w]) => '<path d="M' + n + " 0H" + (n + 12) + "M" + (n + 6) + " -6L" + (n + 12) + " 0L" + (n + 6) + ' 6" stroke="' + c + '" stroke-width="' + w + '"/>').join("") + "</g></svg>";
         }
     }
-    let dot = "";
-    for (const q of fs.players)
+    // 人の駒。部屋の印を隠さないように、右下に寄せる。同じ部屋に何人もいるときは、左へずらして並べる（自分がいちばん手前）
+    let pawns = "";
+    const crowd = new Map<string, number>();
+    for (const q of [...fs.players].sort((a, b) => (a === ME ? 1 : 0) - (b === ME ? 1 : 0)))
     {
-        const pos = fs.pos[q] as [number, number], off = (q - (fs.players.length - 1) / 2) * 5;
-        dot += '<div class="dot" style="background:' + (SKIN.allies[q] ?? SKIN.allies[0]) + ";left:" + Math.round(gx + pos[0] * ts + ts / 2 - 6 + off) + "px;top:" + Math.round(gy + pos[1] * ts + ts / 2 - 6) + 'px"></div>';
+        const pos = fs.pos[q] as [number, number], k = crowd.get(pos.join()) ?? 0, s = spotAt(pos[0], pos[1]);
+        crowd.set(pos.join(), k + 1);
+        pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * 0.62 - k * 9, s.cy + s.r * 0.86);
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
-    return topbar() +
-        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>' + [["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + memoIcon(k as string, 14) + n + "</span>").join("") + '<span style="color:' + SKIN.gold + '">●</span> 自分<br><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
+    return '<div id="mapart" class="abs"></div>' + topbar() +
+        '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>？ 未知のマス<br>' + [["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px">' + memoIcon(k as string, 14) + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnPath(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
-        t + dot + arrow +
+        t + pawns + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
 }
@@ -669,6 +687,7 @@ function render(): void
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
+    mountMap(mapScene);
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack") + "s"; e.classList.add("on"); } app.fx = ""; }
 }
 
