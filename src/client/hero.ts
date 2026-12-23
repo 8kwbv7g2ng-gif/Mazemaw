@@ -1,10 +1,16 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// 絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
+// キリは骨組み（rig.ts）で動く。ほかのキャラは、骨組みができるまで1枚の絵を揺らすだけ。
+// 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
 import vio from "./art/vio.webp";
 import yuno from "./art/yuno.webp";
 import jack from "./art/jack.webp";
+import kiriRig from "./art/kiri_rig.webp";
+import kiriGlow from "./art/kiri_glow.webp";
+import kiriParts from "./art/kiri_rig.json";
+import { PartImage, Rig, RigSpec } from "./rig";
+import { KIRI } from "./rigs";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
 interface Sway
@@ -72,10 +78,68 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 
 export const hasHero = (id: string): boolean => id in HEROES;
 
+/** 骨組みで動くキャラ。描く範囲は、踏み込みとなびく布の分だけ、絵の枠より広い（style.css の .hero.rig と合わせる） */
+const RIGS: Record<string, { spec: RigSpec; parts: PartImage[]; urls: [string, string] }> = {
+    kiri: { spec: KIRI, parts: kiriParts.parts, urls: [kiriRig, kiriGlow] },
+};
+const RIG_VIEW: [number, number, number, number] = [-40, -10, 430, 390];
+const RIG_PX = 2;                                  // 絵の座標1あたりの画素数
+let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0;
+const rigReady: Record<string, HTMLImageElement[]> = {};
+const rigFailed = new Set<string>();
+
+function rigLoop(now: number): void
+{
+    rigRaf = 0;
+    if (!rig?.canvas.isConnected) return;
+    const dt = Math.min(0.1, (now - rigLast) / 1000);
+    if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く
+    {
+        rigLast = now;
+        const n = Math.max(1, Math.round(dt * 120));
+        for (let i = 0; i < n; i++) rig.step(dt / n);
+        rig.draw();
+    }
+    rigRaf = requestAnimationFrame(rigLoop);
+}
+
+/** 骨組みの絵を枠に入れる。使えないときは false（1枚の絵に切りかえる） */
+function mountRig(box: HTMLElement, id: string): boolean
+{
+    const r = RIGS[id];
+    if (!r || rigFailed.has(id)) return false;
+    const ims = rigReady[id] ?? [];
+    if (ims.length < 2 || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
+    if (!rig || rigId !== id)
+    {
+        const cv = document.createElement("canvas");
+        cv.width = RIG_VIEW[2] * RIG_PX; cv.height = RIG_VIEW[3] * RIG_PX;
+        try { rig = new Rig(cv, r.spec, r.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], RIG_VIEW); }
+        catch { rig = null; rigFailed.add(id); return false; }
+        rigId = id;
+        cv.addEventListener("webglcontextlost", () => { rig = null; rigFailed.add(id); mountHero(); });
+    }
+    box.classList.add("rig");
+    box.replaceChildren(rig.canvas);
+    rig.draw();
+    if (!calm() && !rigRaf) { rigLast = performance.now(); rigRaf = requestAnimationFrame(rigLoop); }
+    return true;
+}
+
+/** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string): number
+{
+    if (!rig?.canvas.isConnected || calm()) return 0;
+    rig.play(name);
+    return RIGS[rigId]?.spec.motions[name]?.hit ?? 0;
+}
+
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */
 export function preloadHero(id: string): void
 {
     const h = HEROES[id];
+    const r = RIGS[id];
+    if (r && !rigReady[id]) rigReady[id] = r.urls.map(u => { const im = new Image(); im.onload = mountHero; im.onerror = () => { rigFailed.add(id); mountHero(); }; im.src = u; return im; });
     if (!h || images[id]) return;
     const im = new Image();
     im.src = h.url;
@@ -135,6 +199,8 @@ export function mountHero(): void
     const box = document.getElementById("hero"), id = box?.dataset.char ?? "", h = HEROES[id];
     if (!box || !h) return;
     preloadHero(id);
+    if (mountRig(box, id)) return;
+    box.classList.remove("rig");
     const im = images[id] as HTMLImageElement;
     if (!im.complete || !im.naturalWidth) { im.addEventListener("load", mountHero, { once: true }); return; }
     if (!setup() || !gl || !prog || !canvas) { still(box, id); return; }

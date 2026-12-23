@@ -5,7 +5,7 @@ import {
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
-import { hasHero, mountHero, preloadHero } from "./hero";
+import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { Room, createRoom, joinRoom } from "./net";
 
 interface App
@@ -663,7 +663,7 @@ function render(): void
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
-    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; e.classList.add("on"); } app.fx = ""; }
+    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack") + "s"; e.classList.add("on"); } app.fx = ""; }
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------
