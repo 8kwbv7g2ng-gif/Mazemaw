@@ -7,10 +7,9 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md?v=423611
-Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=b567f8
-Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d
-Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md?v=5fe3d5
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
@@ -20,15 +19,11 @@ If you cannot open any of these links, do not make anything. Tell me which link 
 
 **Image 1**（姿勢の見本）
 
-![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=b567f8)
+![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753)
 
 **Image 2**（キャラの見本）
 
-![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d)
-
-**Image 3**（先にできた絵）
-
-![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d)
+![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9)
 
 ## Request
 
@@ -50,7 +45,9 @@ BACKGROUND: flat pure blue #0000FF everywhere. No floor, no shadow, no glow, no 
 Do NOT draw: mannequins, orange or blue limbs, text, numbers, borders, grid lines, extra arms, legs or fingers, a second hat, a second coin. Nothing cropped, and figures do not touch each other.
 
 These 8 figures are the 8 key moments of one attack: he flicks a coin at an enemy on the right, touches his hat, and catches the coin when it comes back.
-His clothes, body size and drawing style are exactly the same as in image 3: same hat, feather, belt, brown belt pouch and buttons. The poses come from image 1, not from image 3.
+Image 2 is his FINAL look. His clothes, face, body proportions and drawing style are exactly the same as in image 2: same hat, feather, scarf, belt, brown belt pouch and buttons. The poses come from image 1, not from image 2.
+PROPORTIONS: he is tall and slim, about 7.5 heads tall, with a small head, a long torso and long legs, as in image 2. Never make the head bigger or the legs shorter.
+BODY DIRECTION: the enemy stands on the RIGHT side. The dark red band on each mannequin shows the middle of his chest (his vest and scarf), and the thin brown strip under the belt shows the front of his hips. Turn his chest and hips exactly that far to the right in every figure, never toward the viewer. His face is almost a profile, looking right. Do not draw the band or the strip themselves.
 Foot distance: exactly as wide as the mannequin's feet in image 1, never wider.
 The coat sways only a little. The hem always hangs down below his knees and never streams out sideways.
 
@@ -60,7 +57,7 @@ THE 8 FRAMES (top row left to right, then bottom row):
 3. just after the flick: same wide low stance; left elbow at shoulder height, forearm snapped up, open empty hand at the height of his hat, no coin; right hand near his hip; confident smile; coat hem swings to the left.
 4. recoil: body leans back a little; left arm even higher, open empty hand above the top of his hat, no coin; right hand near his hip; coat hem swings a little to the left.
 5. proud pose: standing higher; right hand raised to his hat brim, chin down, a cool smile; left elbow at shoulder height, forearm straight up, empty hand beside the hat, no coin; coat hem hangs almost straight down.
-6. right hand comes down in front of his right shoulder, right elbow bent; left forearm up, open empty hand at face height, palm up, no coin; front knee bent; coat hem hangs almost straight down.
+6. right hand comes down from the hat, now in front of his chest at shoulder height, right elbow bent; left forearm up, open empty hand at face height, palm up, no coin; front knee bent; coat hem hangs almost straight down.
 7. stepping back: his front foot (on the right) just lifted off the floor; right hand in front of his ribs; left hand open at chin height, palm up, waiting for the coin, no coin; coat hem hangs almost straight down.
 8. catch: feet closer together, knees bent; left hand at shoulder height, palm up, the coin lying in his palm; right hand back on his hip; a satisfied smile; coat hem hangs almost straight down.
 Before you finish, compare the 8 figures. If two of them have the same arm, legs or coat hem, redraw them from image 1.

@@ -11,6 +11,16 @@ const S = { hip: [0, .915, 0], yaw: 42, cy: 34, lean: 0, tilt: 0, hd: 64, hp: 0,
 export const k = (at, name, o, e = "io") => ({ ...S, ...o, at, name, e });
 export const turn = { yaw: 402, cy: 394, hd: 424 }; // 1回転したあとの構え
 export const FREE = { ER: [0, 0, 0] };
+// 選んだ動きを、描き直した立ち絵（ななめ右・7.5頭身）に合わせる。案として並べた動きは、選んだときの形のまま残す
+// 向き：構えの向きを敵の方（90）へ寄せ、そこからのひねりは8割にする。体つき：tall＝1 で、脚を伸ばし、頭を小さくする（main.js の skel）
+const toward = (v, base, now) => v > 90 ? v : v > base ? now + (v - base) * (90 - now) / (90 - base) : now + (v - base) * .8;
+const facingPose = ({ now, ...o }) => {
+  const q = { ...o, ...now };                                              // now＝向きを変えたときだけ使う姿勢（手が二の腕に重なる所など）
+  const up = .05 * Math.min(1, Math.max(0, (q.hip[1] - .3) / .5)), lift = h => [h[0], h[1] + up * Math.min(1, h[1] / .9), h[2]], foot = (f, base, now) => [f[0], f[1], f[2], toward(f[3], base, now)];
+  const RH = String(q.RH) === String(S.RH) ? [-.14, .97, .28] : q.RH;      // 腰に当てた手は、腰が回った分だけ動かす
+  return { ...q, tall: 1, hip: [q.hip[0], q.hip[1] + up, q.hip[2]], yaw: toward(q.yaw, 42, 66), cy: toward(q.cy, 34, 62), hd: toward(q.hd, 64, 80), RF: foot(q.RF, 28, 46), LF: foot(q.LF, 64, 78), RH: lift(RH), LH: lift(q.LH) };
+};
+export const facing = m => ({ ...m, vest: 1, keys: m.keys.map(facingPose), ...(m.stay ? { stay: facingPose({ ...S, ...m.stay }) } : {}) });
 export const MOTIONS = [
  { name: "コインを指ではじいて、撃つ", kind: "coin", tx: 1.86, rel: .27, hits: [[.33, 1]], back: 1.04, len: 1.40, keys: [ k(0, "構え", {}),
    k(.11, "引き", { hip: [-.06, 0.875, 0], yaw: 36, cy: 34, tilt: -3, LF: [.28, .06, -.06, 70], LH: [.28, 1.30, .16], LK: [.7, .65, .2], LN: [-.5, .6, .5], LG: .85 }, "out"),
@@ -18,7 +28,7 @@ export const MOTIONS = [
    k(.27, "はじく", { hip: [.13, 0.82, 0], yaw: 26, cy: 0, tilt: 4, hd: 80, LF: [.44, 0, -.04, 82], toeR: 18, LH: [.88, 1.38, .05], LK: [1, .10, .05], LN: [0, 1, .3], LG: .1 }, "in"),
    k(.36, "反動", { hip: [.07, 0.84, 0], yaw: 24, cy: -4, tilt: -7, hd: 78, LF: [.44, 0, -.04, 82], toeR: 8, LH: [.62, 1.70, .06], LK: [.45, .9, .05], LN: [-.9, .4, .3], LG: .1 }, "out"),
    k(.66, "帽子に手", { hip: [.06, 0.885, 0], yaw: 26, cy: 6, tilt: -5, hd: 72, hp: 8, LF: [.44, 0, -.04, 82], toeR: 4, LH: [.58, 1.58, .08], LK: [.3, .95, .1], LN: [-.9, .3, .4], LG: .2, RH: [-.16, 1.50, .24], RK: [.45, .75, -.2], RN: [.6, -.3, -.6], RG: .3, ...FREE }),
-   k(.88, "引く足", { hip: [.02, 0.905, 0], yaw: 36, cy: 24, LF: [.32, .07, -.05, 72], LH: [.52, 1.42, .10], LK: [.8, .3, .1], LN: [0, 1, .2], LG: .1, RH: [-.24, 1.20, .28], RK: [.3, -.3, -.1], ...FREE }),
+   k(.88, "引く足", { hip: [.02, 0.905, 0], yaw: 36, cy: 24, LF: [.32, .07, -.05, 72], LH: [.52, 1.42, .10], LK: [.8, .3, .1], LN: [0, 1, .2], LG: .1, RH: [-.24, 1.20, .28], RK: [.3, -.3, -.1], ...FREE, now: { RH: [-.02, 1.17, .30], RK: [.8, -.2, -.2], RN: [0, -.4, -1] } }),
    k(1.04, "受け止め", { hip: [0, 0.875, 0], LH: [.50, 1.26, .12], LK: [.85, .2, .15], LN: [0, 1, .2], LG: .4 }, "out") ] },
  { name: "コインを投げ上げ、落ちる前に蹴る", kind: "toss", tx: 1.48, rel: .09, hits: [[.34, 1.5]], back: 1.00, len: 1.70, keys: [ k(0, "構え", {}),
    k(.09, "投げ上げ", { hip: [-.03, 0.885, 0], LH: [.42, 1.74, .10], LK: [0, 1, .1], LG: .05, RF: [-.20, .02, .12, 20], toeR: 14, hp: -10 }, "out"),

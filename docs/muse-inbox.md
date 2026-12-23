@@ -2,9 +2,20 @@
 
 絵を描く AI（Muse）への依頼は、ここから出す。このファイルと `docs/muse/` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
 
-## 今は頼まない（頭身を決めて、見本を直してから）
+## 今頼むもの：ジャック　攻撃　1枚目
 
-決まったら、ここに貼る文が出る。
+1. 下の文を、右上のコピーの印でコピーする
+2. Museに貼って送る（画像は付けなくてよい）
+3. できた絵を、Claude Code のチャットに送る
+
+```
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md?v=5fe3d5
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
+If you cannot open any of these links, do not make anything. Tell me which link failed.
+```
+
+Museに「開けない」と言われたら、[依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md) の「2.」のとおりに、画像を付けて頼む。
 
 ## 一覧
 
@@ -14,7 +25,7 @@
 | 待機 1枚目 | 決めの姿8つ（始めから終わりまで） | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_1.md) |
 | 待機 2枚目 | 間の8コマ | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_2.md) |
 | 待機 3枚目 | 間の8コマ | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_3.md) |
-| 攻撃 1枚目 | 決めの姿8つ（始めから終わりまで） | 止めている（頭身を決めて、見本を直してから） | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md) |
+| 攻撃 1枚目 | 決めの姿8つ（始めから終わりまで） | **今はこれ** | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md) |
 | 攻撃 2枚目 | 間の8コマ | まだ（前の絵ができてから） | |
 | 攻撃 3枚目 | 間の8コマ | まだ（前の絵ができてから） | |
 | 被ダメージ 1枚目 | 1〜8 | まだ（前の絵ができてから） | |

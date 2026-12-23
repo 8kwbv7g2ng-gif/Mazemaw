@@ -1,5 +1,5 @@
-import * as T from "three"; import { MOTIONS as ATTACK } from "./poses.mjs"; import { MOVES } from "../../jack-moves/src/moves.mjs";
-const MOTIONS=[...ATTACK.map(m=>({cat:"attack",...m})),...MOVES];
+import * as T from "three"; import { MOTIONS as ATTACK, facing } from "./poses.mjs"; import { MOVES } from "../../jack-moves/src/moves.mjs";
+const MOTIONS=[...ATTACK.map((m,i)=>({cat:"attack",...(i?m:facing(m))})),...MOVES.map(m=>m.pick&&m.cat!=="idle"?facing(m):m)];
 const D=Math.PI/180,V=(x,y,z)=>new T.Vector3(x,y,z),A=a=>V(...a),wood=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.62,side:T.DoubleSide,...o});
 const M={body:wood("#d9b98c"),R:wood("#d98a5a"),L:wood("#6f94b8"),joint:wood("#5b4636"),hat:wood("#3f7a45"),band:wood("#b8506a"),coat:wood("#4c8a52",{transparent:true,opacity:.5,depthWrite:false}),
   gold:new T.MeshStandardMaterial({color:"#f0b429",roughness:.3,metalness:.3,emissive:"#7a4a00",emissiveIntensity:.45}),card:wood("#fbfaf5"),cardback:wood("#b8344a"),die:wood("#f7f3e8"),pip:wood("#2b2430"),pip1:wood("#c8303a"),
@@ -13,14 +13,14 @@ const basis=(x,y,z)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().ma
 const sm=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u);};
 // 関節の位置だけを出す（持ち物の置き場所にも使う）
 function skel(P){
-  const hip=A(P.hip),pf=fr(P.yaw),pr=rt(P.yaw),cL=Math.cos(P.lean*D),cT=Math.cos(P.tilt*D),up=V(Math.sin(P.tilt*D)*cL,cL*cT,0).addScaledVector(pf,Math.sin(P.lean*D)*cT).normalize(),ang=Math.acos(Math.max(-1,Math.min(1,up.y)))/D,lie=sm((ang-40)/45),pu=V(0,1,0).lerp(up,lie).normalize(),r0=rt(P.cy),cr=r0.clone().addScaledVector(up,-r0.dot(up)).normalize();
+  const tall=P.tall??0,hs=1-.07*tall,hip=A(P.hip),pf=fr(P.yaw),pr=rt(P.yaw),cL=Math.cos(P.lean*D),cT=Math.cos(P.tilt*D),up=V(Math.sin(P.tilt*D)*cL,cL*cT,0).addScaledVector(pf,Math.sin(P.lean*D)*cT).normalize(),ang=Math.acos(Math.max(-1,Math.min(1,up.y)))/D,lie=sm((ang-40)/45),pu=V(0,1,0).lerp(up,lie).normalize(),r0=rt(P.cy),cr=r0.clone().addScaledVector(up,-r0.dot(up)).normalize();
   const chest=hip.clone().addScaledVector(up,.35),neck=hip.clone().addScaledVector(up,.53),h0=fr(P.hd),hf=h0.clone().multiplyScalar(Math.cos(P.hp*D)).add(V(0,-Math.sin(P.hp*D),0));
   // 頭は体の傾きの半分だけついていく（寝たときは全部）
-  const hu0=V(0,1,0).lerp(up,.5+.5*lie).normalize();const hu=hu0.addScaledVector(hf,-hu0.dot(hf)).normalize(),hr=hu.clone().cross(hf).normalize().negate(),head=neck.clone().addScaledVector(up,.07).addScaledVector(hu,.10).addScaledVector(hf,.015);
+  const hu0=V(0,1,0).lerp(up,.5+.5*lie).normalize();const hu=hu0.addScaledVector(hf,-hu0.dot(hf)).normalize(),hr=hu.clone().cross(hf).normalize().negate(),head=neck.clone().addScaledVector(up,.07).addScaledVector(hu,.10*hs).addScaledVector(hf,.015);
   const arm=(s,H,K,N,E)=>{const sh=chest.clone().addScaledVector(up,.12).addScaledVector(cr,s*.215),pole=V(0,-1,0).addScaledVector(cr,s*.45).addScaledVector(pf,-.3).add(A(E)),[el,wr]=ik(sh,A(H),.31,.29,pole),d=A(K).normalize(),n0=A(N),n=n0.addScaledVector(d,-n0.dot(d)).normalize();return{sh,el,wr,d,n,s,palm:wr.clone().addScaledVector(d,.055),tip:wr.clone().addScaledVector(d,.13)};};
-  const leg=(s,F,toe,K,So)=>{const hj=hip.clone().addScaledVector(pr,s*.10).addScaledVector(pu,-.03),yd=fr(F[3]),an=V(F[0],F[1]+.1+Math.sin(Math.max(0,toe)*D)*.16,F[2]),[kn,ak]=ik(hj,an,.43,.42,yd.clone().add(A(K)));
+  const leg=(s,F,toe,K,So)=>{const hj=hip.clone().addScaledVector(pr,s*.10).addScaledVector(pu,-.03),yd=fr(F[3]),an=V(F[0],F[1]+.1+Math.sin(Math.max(0,toe)*D)*.16,F[2]),[kn,ak]=ik(hj,an,.43+.025*tall,.42+.025*tall,yd.clone().add(A(K)));
     const td=yd.clone().multiplyScalar(Math.cos(toe*D)).add(V(0,-Math.sin(toe*D),0)),so=A(So);return{hj,kn,ak,td,so};};
-  return{ang,lie,pu,hip,up,pf,pr,cr,chest,neck,head,hf,hu,hr,R:arm(1,P.RH,P.RK,P.RN,P.ER),L:arm(-1,P.LH,P.LK,P.LN,P.EL),RL:leg(1,P.RF,P.toeR,P.KR,P.SR),LL:leg(-1,P.LF,P.toeL,P.KL,P.SL),hat:{p:head.clone().addScaledVector(hu,.075),q:basis(hr,hu,hr.clone().cross(hu).normalize())}};
+  return{hs,ang,lie,pu,hip,up,pf,pr,cr,chest,neck,head,hf,hu,hr,R:arm(1,P.RH,P.RK,P.RN,P.ER),L:arm(-1,P.LH,P.LK,P.LN,P.EL),RL:leg(1,P.RF,P.toeR,P.KR,P.SR),LL:leg(-1,P.LF,P.toeL,P.KL,P.SL),hat:{p:head.clone().addScaledVector(hu,.075*hs),q:basis(hr,hu,hr.clone().cross(hu).normalize())}};
 }
 function hand(g,a,G,m){ // 手のひら・指4本・親指
   const side=a.n.clone().cross(a.d).normalize().multiplyScalar(a.s);const o=add(g,new T.SphereGeometry(1,16,12),m);o.position.copy(a.palm);o.quaternion.copy(basis(a.d,a.n,a.d.clone().cross(a.n).normalize()));o.scale.set(.056,.024,.042);
@@ -28,7 +28,7 @@ function hand(g,a,G,m){ // 手のひら・指4本・親指
   const b=a.wr.clone().addScaledVector(a.d,.04).addScaledVector(side,.032);limb(g,b,b.clone().addScaledVector(side,.034*(1-G*.5)).addScaledVector(a.d,.045).addScaledVector(a.n,.022*G),.013,.011,m);
 }
 // 帽子。原点はつばの中心
-function hat(g,p,q){const h=new T.Group();const b=add(h,new T.CylinderGeometry(.19,.19,.014,28),M.hat);b.scale.z=.92;add(h,new T.CylinderGeometry(.118,.108,.17,24),M.hat).position.y=.09;add(h,new T.CylinderGeometry(.113,.112,.04,24),M.band).position.y=.03;
+function hat(g,p,q,s=1){const h=new T.Group();h.scale.setScalar(s);const b=add(h,new T.CylinderGeometry(.19,.19,.014,28),M.hat);b.scale.z=.92;add(h,new T.CylinderGeometry(.118,.108,.17,24),M.hat).position.y=.09;add(h,new T.CylinderGeometry(.113,.112,.04,24),M.band).position.y=.03;
   for(let i=0;i<5;i++){const u=i/4,f=add(h,new T.SphereGeometry(1,12,8),M.band);f.scale.set(.02,.036-.012*u,.05);f.position.set(.06,.10+.09*Math.sin(u*2.4),.10+.17*u);f.rotation.x=-.7+u*1.5;}
   h.position.copy(p);h.quaternion.copy(q);g.add(h);return h;}
 const coin=(g,p,spin,r=.048)=>{const c=add(g,new T.CylinderGeometry(r,r,.012,24),M.gold);c.position.copy(p);c.rotation.set(spin,0,.5);};
@@ -53,11 +53,11 @@ function figure(g,P,C,withHat,vest){
   // 胸の前の目印（ベスト）。卵形の胴だけでは、どちらを向いているか分からないため
   if(vest){const f=(w,a,b)=>new T.SphereGeometry(1.03,20,18,Math.PI*1.5-w,w*2,a,b);egg(k.chest,k.up,k.cr,[.185,.205,.125],M.band,f(.52,.35,2.6));egg(k.hip.clone().addScaledVector(k.up,.02),k.pu,k.pr,[.155,.125,.115],M.joint,f(.16,.3,1.6));}
   limb(g,k.neck.clone().addScaledVector(k.up,-.03),k.neck.clone().addScaledVector(k.up,.06),.045,.043,M.joint);
-  egg(k.head,k.hu,k.hr,[.092,.125,.105],M.body);const nose=add(g,new T.ConeGeometry(.017,.05,12),M.joint);nose.position.copy(k.head).addScaledVector(k.hf,.112);nose.quaternion.setFromUnitVectors(V(0,1,0),k.hf);for(const s of[-1,1])ball(g,k.head.clone().addScaledVector(k.hf,.090).addScaledVector(k.hr,s*.036).addScaledVector(k.hu,.018),.012,M.joint);
+  const hs=k.hs;egg(k.head,k.hu,k.hr,[.092*hs,.125*hs,.105*hs],M.body);const nose=add(g,new T.ConeGeometry(.017,.05,12),M.joint);nose.position.copy(k.head).addScaledVector(k.hf,.112*hs);nose.quaternion.setFromUnitVectors(V(0,1,0),k.hf);for(const s of[-1,1])ball(g,k.head.clone().addScaledVector(k.hf,.090*hs).addScaledVector(k.hr,s*.036*hs).addScaledVector(k.hu,.018*hs),.012,M.joint);
   for(const[a,G,m]of[[k.R,P.RG,M.R],[k.L,P.LG,M.L]]){ball(g,a.sh,.070,m);limb(g,a.sh.clone().lerp(a.el,.12),a.el.clone().lerp(a.sh,.1),.050,.042,m);ball(g,a.el,.043,M.joint);limb(g,a.el.clone().lerp(a.wr,.1),a.wr,.041,.030,m);hand(g,a,G,m);}
   for(const[l,m]of[[k.RL,M.R],[k.LL,M.L]]){ball(g,l.hj,.082,M.joint);limb(g,l.hj.clone().lerp(l.kn,.1),l.kn.clone().lerp(l.hj,.08),.078,.058,m);ball(g,l.kn,.059,M.joint);limb(g,l.kn.clone().lerp(l.ak,.1),l.ak.clone().lerp(l.kn,.05),.056,.042,m);
     const t=l.td.clone().addScaledVector(l.so,-l.td.dot(l.so)*(l.so.y<-.99||l.so.length()<.5?0:1)).normalize();limb(g,l.ak.clone().addScaledVector(t,-.03).addScaledVector(l.so,.05),l.ak.clone().addScaledVector(t,.17).addScaledVector(l.so,.06),.046,.036,m);}
-  coat(g,k,P,C);if(withHat)hat(g,k.hat.p,k.hat.q);return k;
+  coat(g,k,P,C);if(withHat)hat(g,k.hat.p,k.hat.q,hs);return k;
 }
 // 敵の代わりの木人。当たると揺れる
 function dummy(g,m,t){let a=0;for(const[h,p]of m.hits)if(t>=h){const u=t-h;a+=p*13*Math.exp(-5.5*u)*Math.sin(16*u+.35);}
@@ -84,7 +84,7 @@ function strike(g,m,t){const[a,h,to,how]=m.hit,B=V(...to),A0=V(2.1,to[1]+(how===
   if(t<h){const u=(t-a)/(h-a),p=A0.clone().lerp(B,u);tail(g,A0.clone().lerp(B,Math.max(0,u-(thru?.18:.35))),p,.06,M.foeTail);ball2(p);return;}
   if(thru)return;star(g,B.clone().add(V(0,0,.25)),t-h,how==="gone"?.9:1.5);if(how==="gone")return;const u=t-h;if(u<.42)ball2(B.clone().add(V(u*2.4,how==="up"?u*2.6-u*u*5:u*.8-u*u*7,.05)).max(V(-9,.075,-9)));}
 function moveProps(g,m,t,k,guide){const c=track(m,t,m.coin||[[0,"L"],[m.len,"L"]],k);if(c&&!(guide&&(c.fly||c.flat))){const o=add(g,new T.CylinderGeometry(.048,.048,.012,24),M.gold);o.position.copy(c.p);c.flat?o.rotation.set(0,0,0):o.rotation.set(1.2+c.sp,0,.5);}
-  if(m.hat){const h=track(m,t,m.hat,k);if(h&&!(guide&&h.fly))hat(g,h.p,h.q);}
+  if(m.hat){const h=track(m,t,m.hat,k);if(h&&!(guide&&h.fly))hat(g,h.p,h.q,k.hs);}
   if(m.fan){let i=0;const F=m.fan;while(i<F.length-2&&F[i+1][0]<t)i++;const w=t<F[0][0]||t>F[F.length-1][0]?0:F[i][1]+(F[i+1][1]-F[i][1])*sm((t-F[i][0])/(F[i+1][0]-F[i][0]));if(w>.02){const n=V(.62,0,.78),d0=k.L.d.clone().addScaledVector(n,-k.L.d.dot(n)).normalize(),s=d0.clone().cross(n).normalize(),o=k.L.palm.clone().addScaledVector(n,.03);
     for(let j=0;j<9;j++){const f=(j-4)*.33*w,d=d0.clone().multiplyScalar(Math.cos(f)).addScaledVector(s,Math.sin(f)),x=d.clone().cross(n).normalize(),z=1.0+1.15*w,G=new T.Group();card(G,V(0,0,0),basis(x.clone().negate(),d,x.clone().negate().cross(d)));G.position.copy(o).addScaledVector(d,.055+.075*z).addScaledVector(n,j*.006);G.scale.setScalar(z);g.add(G);}}}
   if(m.stream){const N=11,R=k.R.palm.clone().add(V(0,.045,0)),L=k.L.palm.clone().add(V(0,.045,0));if(t>.30&&t<2.60)for(let i=0;i<N;i++){let x=0;for(const[a,b,dir]of m.stream){if(t<a)break;const d=(b-a)*.45,st=a+(b-a-d)*i/(N-1),u=Math.min(1,Math.max(0,(t-st)/d));x=dir>0?u:1-u;}
@@ -125,13 +125,13 @@ const floor=new T.Mesh(new T.PlaneGeometry(30,3.2),new T.MeshBasicMaterial({colo
 const cam=new T.PerspectiveCamera(14,1,.1,50);
 const Rr=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(Rr.domElement);Rr.setClearColor("#ececec");
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*k):a+(b-a)*k,E={in:k=>k*k,out:k=>1-(1-k)**3,io:k=>k*k*(3-2*k),lin:k=>k};
-const at=(m,t)=>{const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<t)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={};for(const n in A)if(n!=="name"&&n!=="e")o[n]=mix(A[n],B[n],k);return o;};
+const at=(m,t)=>{const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<t)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={};for(const n in A)if(n!=="name"&&n!=="e"&&n!=="now")o[n]=mix(A[n],B[n],k);return o;};
 // すその揺れ：腰に、ばねで遅れてついてくる
 const DT=1/240,sim=MOTIONS.map(m=>{const out=[],P0=at(m,0);let x=P0.hip[0],z=0,yw=P0.yaw,vx=0,vz=0,vy=0,fl=0;const n=Math.ceil(m.len/DT),lap=m.cat==="idle"?n:0;
   for(let i=-lap;i<=n;i++){const P=at(m,(i<0?i+n:i)*DT),k=skel(P),tx=P.hip[0]-k.up.x*.22,tz=P.hip[2]-k.up.z*.22;vx+=((tx-x)*120-vx*11)*DT;vz+=((tz-z)*120-vz*11)*DT;vy+=((P.yaw-yw)*170-vy*15)*DT;x+=vx*DT;z+=vz*DT;yw+=vy*DT;fl+=(Math.min(.34,Math.abs(vy)*.00032)-fl)*DT*14;if(i>=0)out.push({x,z,yaw:yw,fl,w:lap?i/n*Math.PI*2:null});}
   return out;});
 window.shot=(mi,t,w,h,o={})=>{const m=MOTIONS[mi];Rr.setSize(w,h,false);cam.aspect=w/h;floor.visible=!o.guide;M.coat.opacity=m.cat==="idle"?.75:.5;const mv=m.cat!=="attack",cx=o.cx??(mv?m.cx??0:.52),cy=o.cy??(mv?1.03:1.19);cam.position.set(cx,cy+.12,o.d??(mv?9.8:10.7));cam.lookAt(cx,cy,0);cam.updateProjectionMatrix();
-  const g=new T.Group(),th=o.hold??t,k=figure(g,at(m,th),sim[mi][Math.min(sim[mi].length-1,Math.round(th/DT))],mv?!m.hat:(m.kind!=="hat"||t<=.09||t>=m.back),m.cat==="stance"||o.vest);if(mv)moveProps(g,m,t,k,o.guide);else if(o.guide){if(t<=m.rel||t>=m.back)coin(g,k.L.tip.clone().addScaledVector(k.L.n,.03),1.2);}else{dummy(g,m,t);props(g,m,t,k);}scene.add(g);Rr.render(scene,cam);scene.remove(g);g.traverse(q=>q.geometry&&q.geometry.dispose());return Rr.domElement.toDataURL(o.png?"image/png":"image/jpeg",.95);};
+  const g=new T.Group(),th=o.hold??t,k=figure(g,at(m,th),sim[mi][Math.min(sim[mi].length-1,Math.round(th/DT))],mv?!m.hat:(m.kind!=="hat"||t<=.09||t>=m.back),m.cat==="stance"||m.vest||o.vest);if(mv)moveProps(g,m,t,k,o.guide);else if(o.guide){if(t<=m.rel||t>=m.back)coin(g,k.L.tip.clone().addScaledVector(k.L.n,.03),1.2);}else{dummy(g,m,t);props(g,m,t,k);}scene.add(g);Rr.render(scene,cam);scene.remove(g);g.traverse(q=>q.geometry&&q.geometry.dispose());return Rr.domElement.toDataURL(o.png?"image/png":"image/jpeg",.95);};
 // 点検：床に着いている足が滑っていないか、両足が同時に浮いていないか
 window.check=()=>MOTIONS.map(m=>{const r=[];let a=at(m,0),run={RF:0,LF:0};for(let i=1;i<=m.len*120;i++){const t=i/120,b=at(m,t);for(const f of["RF","LF"]){const d=Math.hypot(b[f][0]-a[f][0],b[f][2]-a[f][2]);if(Math.max(a[f][1],b[f][1])<.012)run[f]+=d;else{if(run[f]>.015)r.push(`${f} ${run[f].toFixed(3)}m滑る 〜${t.toFixed(2)}`);run[f]=0;}}if(Math.min(b.RF[1],b.LF[1])>.03)r.push("両足が浮く "+t.toFixed(2));a=b;}for(const f in run)if(run[f]>.015)r.push(`${f} ${run[f].toFixed(3)}m滑る 〜終わり`);// 床より下に入っていないか（関節の低い所）
 let lo={};for(let i=0;i<=m.len*60;i++){const k=skel(at(m,i/60)),J={頭:[k.head,.09],腰:[k.hip,.11],右ひじ:[k.R.el,.04],左ひじ:[k.L.el,.04],右手:[k.R.tip,.012],左手:[k.L.tip,.012],右ひざ:[k.RL.kn,.055],左ひざ:[k.LL.kn,.055],右足首:[k.RL.ak,.04],左足首:[k.LL.ak,.04]};for(const n in J){const d=J[n][0].y-J[n][1];if(d<-.03&&d<(lo[n]?.[0]??0))lo[n]=[d,i/60];}}
