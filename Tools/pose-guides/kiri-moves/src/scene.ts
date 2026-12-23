@@ -21,11 +21,11 @@ export function plain(m: Move, t: number, w: number, h: number, fov = 16): HTMLC
     const { J } = doll.set(sample(m.clip, t)), X = Object.values(J).map(q => q.x), x = (Math.min(...X) + Math.max(...X)) / 2; R.setSize(w, h, false); for (const o of shade) o.visible = false;
     cam.fov = fov; cam.aspect = w / h; cam.position.set(x, 1.3, 9.6); cam.lookAt(x, 1.12, 0); cam.updateProjectionMatrix(); R.setClearColor("#ececec", 1); R.render(S, cam); cam.fov = 14; return R.domElement;
 }
-/** 待機の構えのまま、体ごと敵の方へ回して描く。yaw＝体の向き、head＝顔の向き（0＝見る人の方、90＝真横） */
-export function turned(yaw: number, head: number, w: number, h: number): HTMLCanvasElement
+/** 待機の構えのまま、体ごと敵の方へ回して描く。yaw＝体の向き、head＝顔の向き（0＝見る人の方、90＝真横）。fov＝写す広さ、cx・cy＝枠の真ん中に来る場所（m） */
+export function turned(yaw: number, head: number, w: number, h: number, fov = 16.4, cx = 0.045, cy = 0.93): HTMLCanvasElement
 {
     const p = sample((KINDS[2] as typeof KINDS[0]).moves[4]!.clip, 0), d = yaw - p.py; p.hy = head - d; doll.set(p); R.setSize(w, h, false); for (const o of shade) o.visible = false; doll.g.rotation.y = d * Math.PI / 180;
-    cam.fov = 16.4; cam.aspect = w / h; cam.position.set(0.045, 1.3, 9.6); cam.lookAt(0.045, 0.93, 0); /* 16.4＝手先まで枠に入る広さ */ cam.updateProjectionMatrix(); R.setClearColor("#ececec", 1); R.render(S, cam); doll.g.rotation.y = 0; return R.domElement;
+    cam.fov = fov; cam.aspect = w / h; cam.position.set(cx, 1.3, 9.6); cam.lookAt(cx, cy, 0); cam.updateProjectionMatrix(); R.setClearColor("#ececec", 1); R.render(S, cam); doll.g.rotation.y = 0; return R.domElement;
 }
 /** 場所 p が、絵の中のどこか（0〜1） */
 export const where = (p: V3): [number, number] => { const v = new T.Vector3(...p).project(cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; };

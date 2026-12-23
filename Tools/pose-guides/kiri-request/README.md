@@ -1,34 +1,36 @@
 # キリの描き直し：リポジトリの画像を見せて、画像AIに頼む
 
-**いまは止めている**：立ち絵をもっと敵の方へ向けることになった（ユーザーが決めた）。向きを [angles.png](angles.png) の5つから選んでもらい、新しい立ち絵を1枚作ってから、それを見本にしてお手本と指示を作り直す。下の貼り付ける文は、それまで使わない。
+立ち絵を、もっと敵の方（画面の右）へ向ける。向きは [angles.png](angles.png) の5「ほぼ横向き」（ユーザーが決めた）。
+先に**新しい立ち絵を1枚**作り、よければ、それを見本にして、待機から順に頼む。
 
-待機から始める（ユーザーが決めた）。残りの動きは、待機の結果を見てから、同じ大きさのお手本にして足す。お手本と依頼文の下書きは `../kiri-moves/REQUEST.md`。
-
-| 番号 | 動き | 画像AIが読む指示 | お手本 | 状態 |
+| 番号 | 絵 | 画像AIが読む指示 | お手本 | 状態 |
 |---|---|---|---|---|
-| 1 | 待機 | [1-idle.md](1-idle.md) | [1-idle.png](1-idle.png) | 立ち絵の向きが決まるのを待っている |
+| 0 | 立ち絵 | [0-stand.md](0-stand.md) | [0-stand.png](0-stand.png) | **いまここ**。絵を待っている |
+| 1 | 待機 | [1-idle.md](1-idle.md) | [1-idle.png](1-idle.png) | 使わない。前の向き（体20度）のまま。立ち絵が決まったら作り直す |
 
-キリの見本（毎回同じ）：[character.png](character.png)
+キリの見本：[character.png](character.png)（向きは前のまま。服・顔・色の見本として使う）
 
-## 画像AIに貼り付ける文（1. 待機）
+## 画像AIに貼り付ける文（0. 立ち絵）
 
 ```
 Please make one image by following the request in my public GitHub repository.
 
 Instructions (read all of it first):
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle.md
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/0-stand.md
 IMAGE 1, the character:
 https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character.png
 IMAGE 2, the pose guide:
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle.png
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/0-stand.png
 
 Open both images and look at them before drawing. If you cannot open any of these links, do not draw from guesswork: tell me which link failed.
 
-Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the character side by side in one row, copying the 4 poses of the pose guide exactly. Three-quarter FRONT view like IMAGE 1, not a side view. Flat pure green #00FF00 background.
+Result: ONE portrait 3:4 image, as large as possible, with ONE full-body figure of the character in the exact pose and direction of the pose guide: almost a side view, facing the RIGHT edge of the picture. Take only his design from IMAGE 1, not its direction. Flat pure green #00FF00 background.
 ```
 
-リンクを開けないと言われたら：`character.png` と `1-idle.png` を保存して添付し、`1-idle.md` の「Instructions」から下を貼る。
+リンクを開けないと言われたら：`character.png` と `0-stand.png` を保存して添付し、`0-stand.md` の「Instructions」から下を貼る。
 
 ## 作り直すとき
 
-`../kiri-moves/src/request.mjs` が、この3つ（見本・お手本・指示）を書き出す。URL はブランチ名を含むので、取り込んだら `RAW` を直して作り直す。
+- `0-stand.png`：`../kiri-moves/src/stand.mjs`。`angles.png`：`../kiri-moves/src/angles.mjs`。どちらも `THREE_DIR=<three 0.170 を入れた node_modules> node …`
+- `character.png`・`1-idle.*`：`../kiri-moves/src/request.mjs`
+- URL はブランチ名を含むので、取り込んだら書き換える
