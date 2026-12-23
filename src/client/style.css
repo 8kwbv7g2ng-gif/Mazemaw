@@ -66,5 +66,5 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く */
 .hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none}
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
-.hero.rig{left:88px;top:38px;width:206px;height:187px;z-index:1}
+.hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
 .hero canvas,.hero img{width:100%;height:100%;display:block}

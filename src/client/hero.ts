@@ -82,7 +82,7 @@ export const hasHero = (id: string): boolean => id in HEROES;
 const RIGS: Record<string, { spec: RigSpec; parts: PartImage[]; urls: [string, string] }> = {
     kiri: { spec: KIRI, parts: kiriParts.parts, urls: [kiriRig, kiriGlow] },
 };
-const RIG_VIEW: [number, number, number, number] = [-40, -10, 430, 390];
+const RIG_VIEW: [number, number, number, number] = [-40, -10, 490, 390];
 const RIG_PX = 2;                                  // 絵の座標1あたりの画素数
 let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0;
 const rigReady: Record<string, HTMLImageElement[]> = {};
@@ -93,10 +93,10 @@ function rigLoop(now: number): void
     rigRaf = 0;
     if (!rig?.canvas.isConnected) return;
     const dt = Math.min(0.1, (now - rigLast) / 1000);
-    if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く
+    if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く。刃の軌跡がなめらかになるよう、攻撃中は計算も細かくする
     {
         rigLast = now;
-        const n = Math.max(1, Math.round(dt * 120));
+        const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
         rig.draw();
     }

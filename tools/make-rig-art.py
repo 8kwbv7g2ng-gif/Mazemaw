@@ -13,7 +13,7 @@ PAD, WIDTH = 10, 1024              # PAD＝光がはみ出す分の余白（出�
 GLOW_BLUR, GLOW_ALPHA = 4, 0.6
 
 CHARS = {"kiri": {
-    "glow": "#e0a048", "scale": 0.392, "origin": (945, 997), "to": (163, 357),      # もとの絵の origin が、出力の to に来る
+    "glow": "#e0a048", "knife": True, "scale": 0.392, "origin": (945, 997), "to": (163, 357),      # もとの絵の origin が、出力の to に来る
     # 帯・小物・布で隠れたズボンを描き足す範囲
     "under": [[(860, 480), (1060, 480), (1060, 576), (1032, 592), (1014, 592), (1006, 572), (1008, 640), (1000, 662), (984, 656), (974, 672), (954, 668), (952, 640), (940, 644), (900, 630), (904, 584), (860, 580)]],
     "parts": {
@@ -62,6 +62,22 @@ def fill_under(im, polys):
             a[y, x] = a[low + (k if k < n else 2 * n - 1 - k), x]
     return Image.fromarray(a, "RGBA")
 
+def knife(k):
+    """小刀（右向き。握りの真ん中が原点）。絵が届くまでの仮の形。k＝出力の座標1あたりの画素数"""
+    s = k * 4; W, H = 66, 16; ox, oy = 14, 8                              # 原点は、画像の左上から (14, 8)
+    im = Image.new("RGBA", (round(W * s), round(H * s))); d = ImageDraw.Draw(im)
+    P = lambda pts: [((x + ox) * s, (y + oy) * s) for x, y in pts]
+    line, w = (24, 20, 22, 255), round(1.1 * s)
+    back = [(8 + t * 40, -2.7 - 2.6 * (t ** 2.2)) for t in np.linspace(0, 1, 24)]              # 峰は少し反る
+    edge = [(48 - t * 40, -5.2 + 8.0 * min(1, (t * 3.2) ** 0.6)) for t in np.linspace(0, 1, 40)]
+    d.polygon(P(back + edge), fill=(120, 128, 142, 255))
+    d.polygon(P([(x, y + 1.9) for x, y in back] + edge), fill=(206, 214, 222, 255))            # 刃の側は明るい
+    d.line(P(back + edge + back[:1]), fill=line, width=w, joint="curve")
+    d.rounded_rectangle((*P([(-11, -2.6)])[0], *P([(8, 2.6)])[0]), radius=1.6 * s, fill=(74, 40, 28, 255), outline=line, width=w)
+    for x in range(-8, 7, 4): d.line(P([(x, -2), (x + 2.6, 2)]), fill=(168, 112, 48, 255), width=round(0.9 * s))
+    d.rounded_rectangle((*P([(6.8, -4.6)])[0], *P([(9.4, 4.6)])[0]), radius=0.8 * s, fill=(190, 138, 58, 255), outline=line, width=w)
+    return im.resize((round(W * k), round(H * k)), Image.LANCZOS), -ox, -oy
+
 cid = sys.argv[1]; C = CHARS[cid]
 src = {"body": key(ROOT / f"Tools/character-src/{cid}_body.webp"), "extra": key(ROOT / f"Tools/character-src/{cid}_extra.webp")}
 src["under"] = fill_under(src["body"], C["under"])
@@ -82,6 +98,10 @@ for name, p in C["parts"].items():
     cut = cut.resize((max(1, round(w * K)), max(1, round(h * K))), Image.LANCZOS)
     box = Image.new("RGBA", (cut.width + pad * 2, cut.height + pad * 2)); box.paste(cut, (pad, pad))
     parts.append({"n": name, "x": (x0 - ox) * s + tx - PAD, "y": (y0 - oy) * s + ty - PAD, "w": box.width / K, "h": box.height / K, "im": box})
+if C.get("knife"):
+    im, kx, ky = knife(K)
+    box = Image.new("RGBA", (im.width + pad * 2, im.height + pad * 2)); box.paste(im, (pad, pad))
+    parts.append({"n": "knife-front", "x": kx - PAD, "y": ky - PAD, "w": box.width / K, "h": box.height / K, "im": box})
 x = y = row = 0
 for p in sorted(parts, key=lambda p: -p["im"].height):                     # 背の高い順に、左から詰める
     if x + p["im"].width > WIDTH: x, y, row = 0, y + row, 0
@@ -95,6 +115,7 @@ out = ROOT / "src/client/art"
 sheet.save(out / f"{cid}_rig.webp", quality=86, method=6)
 g = Image.new("RGBA", (WIDTH, H), C["glow"]); g.putalpha(glow.point(lambda v: int(v * GLOW_ALPHA)))
 g.resize((WIDTH // 2, H // 2), Image.LANCZOS).save(out / f"{cid}_glow.webp", quality=60, method=6)
+for p in [p for p in parts if p["n"] == "knife-front"]: parts.append({**p, "n": "knife-back"})      # 2本目は、同じ絵を使う
 info = {"parts": [{"n": p["n"], **{k: round(p[k], 2) for k in "xywh"},
                    "uv": [round(v, 5) for v in (p["at"][0] / WIDTH, p["at"][1] / H, p["im"].width / WIDTH, p["im"].height / H)]} for p in parts]}
 (out / f"{cid}_rig.json").write_text(json.dumps(info, indent=1) + "\n")

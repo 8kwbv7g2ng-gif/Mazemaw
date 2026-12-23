@@ -14,15 +14,16 @@ export interface Pose
     head: number;
     af: number; afe: number; afw: number;              // 左に見える腕：肩（0＝真下）・ひじ・手首
     ab: number; abe: number; abw: number;              // 右に見える腕
+    kf: number; kb: number;                            // 左・右に見える手の小刀の向き（腕の向きから測る。0＝腕の先へまっすぐ）
     fist: number;                                      // 0.5 より大きいと、左に見える手を、横から見た強いこぶしに替える
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, fist: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, fist: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
 
 export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
-export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number] }   // hit＝当たる瞬間、ghost＝残像を出す間
+export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number]; slash?: { hand: "front" | "back"; t: [number, number] }[] }   // hit＝当たる瞬間、ghost＝残像を出す間、slash＝刃の軌跡を出す間
 
 export interface RigSpec
 {
@@ -44,6 +45,8 @@ const EASES: Record<Ease, (x: number) => number> = {
     snap: x => 1 - (1 - x) ** 5 * Math.cos(x * 5),     // 一気に出て、少し行きすぎて止まる
 };
 
+const HAND = 13;                  // 手首から、小刀を握る所までの長さ
+const ARC_SEC = 0.13;             // 刃の軌跡が消えるまでの秒数
 const COLS = 7, ROWS = 24, SAMPLES = 48;
 
 /** 曲げた部品の、根元からの距離ごとの位置と向き */
@@ -139,6 +142,16 @@ function leg(c: Chain, knee: number, hip: V, foot: V, footAngle: number): Curve
 const VERT = "attribute vec2 p;attribute vec2 q;uniform vec4 view;varying vec2 v;void main(){v=q;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
 const FRAG = "precision mediump float;varying vec2 v;uniform sampler2D tex;uniform float alpha;void main(){gl_FragColor=texture2D(tex,v)*alpha;}";
 
+/** 4つの点を通る、なめらかな曲線（p1 と p2 の間） */
+const curve = (p0: V, p1: V, p2: V, p3: V, f: number): V =>
+{
+    const one = (a: number, b: number, c: number, d: number): number => 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
+    return [one(p0[0], p1[0], p2[0], p3[0]), one(p0[1], p1[1], p2[1], p3[1])];
+};
+
+const ARC_VERT = "attribute vec2 p;attribute vec2 e;uniform vec4 view;varying vec2 v;void main(){v=e;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
+const ARC_FRAG = "precision mediump float;varying vec2 v;void main(){float a=v.y*smoothstep(0.,.75,v.x);vec3 c=mix(vec3(1.,.66,.27),vec3(1.,.97,.88),smoothstep(.35,.95,v.x));gl_FragColor=vec4(c*a,a)*.95;}";
+
 export class Rig
 {
     private gl: WebGLRenderingContext;
@@ -156,22 +169,16 @@ export class Rig
     private now: Partial<Pose> = {};                 // いまの、待機からのずれ
     private start: Partial<Pose> = {};               // 動きの途中で次の動きに入ったときの、始まりのずれ
     private trail: Float32Array[] = [];
+    private arc: { a: V; b: V; t: number; id: number }[] = [];
+    private arcProg: WebGLProgram | null = null;
+    private buf: Record<"q" | "p" | "arc", WebGLBuffer | null> = { q: null, p: null, arc: null };
     onHit: (() => void) | null = null;
 
     constructor(readonly canvas: HTMLCanvasElement, private spec: RigSpec, private parts: PartImage[], images: [TexImageSource, TexImageSource], private view: [number, number, number, number])
     {
         const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: true });
-        const pr = g?.createProgram();
-        if (!g || !pr) throw new Error("WebGL が使えない");
-        this.gl = g; this.prog = pr;
-        for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]] as const)
-        {
-            const s = g.createShader(type) as WebGLShader;
-            g.shaderSource(s, src); g.compileShader(s); g.attachShader(pr, s);
-        }
-        g.linkProgram(pr);
-        if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error("描画の準備に失敗した");
-        g.useProgram(pr);
+        if (!g) throw new Error("WebGL が使えない");
+        this.gl = g; this.prog = this.link(VERT, FRAG);
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         this.tex = images.map(im =>
@@ -197,13 +204,61 @@ export class Rig
         });
         this.index = idx.length;
         this.verts = new Float32Array(uv.length);
-        const attr = (name: string): void => { const l = g.getAttribLocation(pr, name); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0); };
-        g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(uv), g.STATIC_DRAW); attr("q");
-        g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, this.verts, g.DYNAMIC_DRAW); attr("p");
+        this.buf = { q: g.createBuffer(), p: g.createBuffer(), arc: g.createBuffer() };
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf.q); g.bufferData(g.ARRAY_BUFFER, new Float32Array(uv), g.STATIC_DRAW);
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf.p); g.bufferData(g.ARRAY_BUFFER, this.verts, g.DYNAMIC_DRAW);
+        this.arcProg = this.link(ARC_VERT, ARC_FRAG);
         g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), g.STATIC_DRAW);
         const ch = spec.chains;
         this.cloths = Object.fromEntries(spec.cloths.map(c => [c.n, new Cloth(ch[c.n] as Chain, c.points, c.stiff, c.drag, c.wind, c.from === "body" ? 0.22 : 0)]));
         for (let i = 0; i < 240; i++) this.step(1 / 60);          // 布が落ち着いた所から始める
+    }
+
+    private link(vert: string, frag: string): WebGLProgram
+    {
+        const g = this.gl, pr = g.createProgram() as WebGLProgram;
+        for (const [type, src] of [[g.VERTEX_SHADER, vert], [g.FRAGMENT_SHADER, frag]] as const)
+        {
+            const s = g.createShader(type) as WebGLShader;
+            g.shaderSource(s, src); g.compileShader(s); g.attachShader(pr, s);
+        }
+        g.linkProgram(pr);
+        if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error("描画の準備に失敗した");
+        return pr;
+    }
+
+    private attr(prog: WebGLProgram, name: string, buf: WebGLBuffer | null, size: number, stride = 0, from = 0): void
+    {
+        const g = this.gl, l = g.getAttribLocation(prog, name);
+        g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, size, g.FLOAT, false, stride, from);
+    }
+
+    /** 刃が通った所に、三日月形の光を描く。新しいほど、刃先に近いほど明るい */
+    private drawArcs(): void
+    {
+        const g = this.gl, pr = this.arcProg;
+        if (!pr || this.arc.length < 2) return;
+        g.useProgram(pr);
+        g.uniform4fv(g.getUniformLocation(pr, "view"), this.view);
+        for (const id of new Set(this.arc.map(q => q.id)))
+        {
+            const raw = this.arc.filter(q => q.id === id), v: number[] = [], pts: { a: V; b: V; t: number }[] = [];
+            raw.forEach((q, i) =>                                       // 点と点の間を、なめらかな曲線で埋める
+            {
+                const n = raw[i + 1], p0 = raw[i - 1] ?? q;
+                if (!n) { pts.push(q); return; }
+                const n2 = raw[i + 2] ?? n;
+                for (let k = 0; k < 6; k++) { const f = k / 6; pts.push({ a: curve(p0.a, q.a, n.a, n2.a, f), b: curve(p0.b, q.b, n.b, n2.b, f), t: q.t + (n.t - q.t) * f }); }
+            });
+            pts.forEach((q, i) =>
+            {
+                const tail = i / Math.max(1, pts.length - 1), life = tail * Math.max(0, 1 - (this.time - q.t) / ARC_SEC), w = 0.15 + 0.85 * tail;      // 古い所ほど、細く薄く
+                v.push(q.b[0] + (q.a[0] - q.b[0]) * w, q.b[1] + (q.a[1] - q.b[1]) * w, 0, life, q.b[0], q.b[1], 1, life);
+            });
+            g.bindBuffer(g.ARRAY_BUFFER, this.buf.arc); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.DYNAMIC_DRAW);
+            this.attr(pr, "p", this.buf.arc, 2, 16, 0); this.attr(pr, "e", this.buf.arc, 2, 16, 8);
+            g.drawArrays(g.TRIANGLE_STRIP, 0, v.length / 4);
+        }
     }
 
     play(name: string): void { const m = this.spec.motions[name]; if (m) { this.start = this.motion ? this.now : {}; this.motion = m; this.mt = 0; } }
@@ -281,6 +336,15 @@ export class Rig
         }
         const arm = curves["arm-front"] as Curve, u = ch("arm-front");                      // こぶしの絵は右向き。腕の向きに合わせて回す
         curves.fist = bend(ch("fist"), warp(arm, u.b[0], u.b[1]), (arm.ang[SAMPLES] as number) + Math.atan2(u.b[1] - u.a[1], u.b[0] - u.a[0]) + p.afw * RAD, []);
+        for (const [n, arm, k] of [["knife-front", "arm-front", p.kf], ["knife-back", "arm-back", p.kb]] as const)
+        {
+            const a = curves[arm] as Curve, c = ch(arm), dir = (a.ang[SAMPLES] as number) + Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), end = warp(a, c.b[0], c.b[1]);
+            const grip: V = [end[0] + Math.cos(dir) * HAND, end[1] + Math.sin(dir) * HAND], r = dir + k * RAD;
+            curves[n] = bend(ch(n), grip, r, []);
+            const cut = this.motion?.slash?.find(s => n === "knife-" + s.hand && this.mt >= s.t[0] && this.mt <= s.t[1]);
+            if (cut) this.arc.push({ a: [grip[0] + Math.cos(r) * 14, grip[1] + Math.sin(r) * 14], b: [grip[0] + Math.cos(r) * 48, grip[1] + Math.sin(r) * 48], t: this.time, id: cut.t[0] });
+        }
+        this.arc = this.arc.filter(q => this.time - q.t < ARC_SEC);
         const hide = p.fist > 0.5 ? "hand-front" : "fist";
         let i = 0;
         this.parts.forEach((part, k) =>
@@ -304,6 +368,8 @@ export class Rig
         const g = this.gl, m = this.motion;
         g.viewport(0, 0, this.canvas.width, this.canvas.height);
         g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
+        g.useProgram(this.prog);
+        this.attr(this.prog, "q", this.buf.q, 2); this.attr(this.prog, "p", this.buf.p, 2);
         g.uniform4fv(g.getUniformLocation(this.prog, "view"), this.view);
         const pass = (verts: Float32Array, tex: number, alpha: number): void =>
         {
@@ -312,9 +378,10 @@ export class Rig
             g.uniform1f(g.getUniformLocation(this.prog, "alpha"), alpha);
             g.drawElements(g.TRIANGLES, this.index, g.UNSIGNED_SHORT, 0);
         };
-        if (m?.ghost && this.mt >= m.ghost[0] && this.mt <= m.ghost[1]) this.trail.forEach((v, i) => pass(v, 1, 0.22 * (i + 1) / this.trail.length));
+        if (m?.ghost && this.mt >= m.ghost[0] && this.mt <= m.ghost[1]) this.trail.forEach((v, i) => pass(v, 1, 0.13 * (i + 1) / this.trail.length));
         pass(this.verts, 1, 0.8);
         pass(this.verts, 0, 1);
+        this.drawArcs();
         this.trail.push(this.verts.slice());
         if (this.trail.length > 4) this.trail.shift();
     }
