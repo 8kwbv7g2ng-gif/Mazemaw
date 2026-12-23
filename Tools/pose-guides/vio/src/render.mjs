@@ -1,5 +1,5 @@
 // マネキンの一覧・動画・Muse に渡す見本を作る。
-// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions> [sheet] [film] [guide] [duo]
+// 使い方：three@0.170 と esbuild を入れた作業フォルダで main.js をまとめ、node render.mjs <まとめたファイル> <出力先> <ideas|motions|idle> [sheet] [film] [guide] [duo]
 import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { join } from "node:path"; import { SHEETS, PLAY, OLD } from "./guides.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright"), [, , bundle, out, group, ...what] = process.argv, FPS = 30, SLOW = .3, JOBS = 4;
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -13,12 +13,12 @@ if (what.includes("sheet")) {
   for (const [i, m] of info.entries()) { rows += `<b>${i + 1}　${m.name}</b><div class=r>`; for (const [t, n] of m.keys) rows += `<figure><img src="${await g.evaluate(a => window.shot(...a), [m.i, t, W, H])}"><i>${n}${Math.abs(t - m.hit) < .001 && t > 0 && !n.includes("当た") ? "（当たり）" : ""}</i><s>${t.toFixed(2)}秒</s></figure>`; rows += "</div>"; }
   await save(`${group}.png`, W * cols, rows);
 }
-// 動画：1つずつ、ふつうの速さとゆっくり。くり返す動き（待機）は、ふつうの速さで2周
+// 動画：1つずつ、ふつうの速さとゆっくり。くり返す動き（待機）は、ふつうの速さで2周。idle（待機だけ）は、人を大きく映す
 if (what.includes("film")) {
-  const dir = join(out, `_${group}`), jobs = []; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+  const dir = join(out, `_${group}`), jobs = [], SIZE = group === "idle" ? [720, 900] : [960, 720]; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
   for (const [i, m] of info.entries()) for (const slow of m.loop ? [0, 0] : [0, 0, 1]) { const v = slow ? SLOW : 1, total = Math.round(m.loop ? m.len * FPS : ((m.len + m.pre) / v + m.stay) * FPS);
-    for (let f = 0; f < total; f++) jobs.push([jobs.length, [m.i, Math.min(m.len, f / FPS * v - m.pre), 960, 720, `${i + 1}　${m.name}`, slow ? "ゆっくり" : "ふつうの速さ"]]); }
-  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.film(...a), jobs[q][1])).split(",")[1], "base64")); }));
+    for (let f = 0; f < total; f++) jobs.push([jobs.length, [m.i, Math.min(m.len, f / FPS * v - m.pre), ...SIZE, `${i + 1}　${m.name}`, group === "idle" ? "" : slow ? "ゆっくり" : "ふつうの速さ"]]); }
+  await Promise.all(Array.from({ length: JOBS }, async (_, j) => { const p = await open(); if (group === "idle") await p.evaluate(() => window.plain(0, 1.0, 7.9)); for (let q = j; q < jobs.length; q += JOBS) writeFileSync(join(dir, String(jobs[q][0]).padStart(5, "0") + ".jpg"), Buffer.from((await p.evaluate(a => window.film(...a), jobs[q][1])).split(",")[1], "base64")); }));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", FPS, "-i", join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-movflags", "+faststart", join(out, `${group}.mp4`)].map(String)); rmSync(dir, { recursive: true });
 }
 // Muse に渡す見本：人数と大きさは guides.mjs の SHEETS。並びは左上から右へ。目印と床は消す。大きさは Muse の絵と同じ 2048×1152（key だけ縦長）

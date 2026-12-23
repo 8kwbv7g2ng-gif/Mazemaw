@@ -32,15 +32,21 @@ function figure(P){
   const hm=new T.Matrix4().makeBasis(hr,hu,hf);for(const s of[-1,1]){const q=new T.Mesh(new T.TorusGeometry(.026,.005,8,24),M.joint);q.position.copy(hc).addScaledVector(hf,.1).addScaledVector(hr,s*.035).addScaledVector(hu,.022);q.quaternion.setFromRotationMatrix(hm);g.add(q);}
   const h=hat(P.FE),free=new T.Quaternion().setFromEuler(new T.Euler(P.HR[0]*D,(P.head[0]+P.HR[1])*D,P.HR[2]*D,"XZY"));h.position.copy(hc).addScaledVector(hu,.068).addScaledVector(hf,-.008).lerp(V(...P.HC),P.HA);h.quaternion.setFromRotationMatrix(hm).slerp(free,P.HA);g.add(h);
   // 腕
-  let lh;for(const[s,H,m]of[[1,P.RH,M.R],[-1,P.LH,M.L]]){
+  let lh,nh;for(const[s,H,m]of[[1,P.RH,M.R],[-1,P.LH,M.L]]){
     const sh=chest.clone().addScaledVector(up,.12).addScaledVector(cr,s*.205),pole=V(0,-1,0).addScaledVector(cr,s*.45).addScaledVector(pf,-.3),[el,wr]=ik(sh,V(...H),.31,.29,pole);
     ball(g,sh,.07,m);limb(g,sh.clone().lerp(el,.12),el.clone().lerp(sh,.1),.05,.041,m);ball(g,el,.042,M.joint);limb(g,el.clone().lerp(wr,.1),wr,.041,.031,m);const fd=wr.clone().sub(el).normalize(),hand=wr.clone().addScaledVector(fd,.045);ball(g,hand,.05,m);
+    if(s>0)nh=hand;
     if(s<0){lh=hand;if(p.point)limb(g,hand,hand.clone().addScaledVector(fd,.13),.017,.013,m);}
   }
   // 地図の束と、垂れた1枚
   const bk=V(...P.BK).normalize(),bc=V(...P.BC),bn=V(0,1,0).addScaledVector(bk,-bk.y).normalize();
   if(p.rolls>1)roll(g,bc.clone().addScaledVector(bn,.045).lerp(V(...P.B2),P.B2A),bk.clone().lerp(V(...P.K2),P.B2A).normalize());roll(g,bc.clone().addScaledVector(bn,-.043),bk,.6);
   if(P.SL>.02){const w=.3,sd=V(...P.SD).normalize(),wv=Math.min(1,Math.abs(sd.y)*2),a=bc.clone().addScaledVector(bn,-.075).add(V(0,0,-.02)),q=[0,.33,.66,1].map((f,i)=>a.clone().addScaledVector(sd,P.SL*f).add(V([0,-.015,.015,-.02][i]*wv+P.FE*.0016*f,0,[0,.02,0,.03][i]*wv)));const e=strip(g,q,w,bk);if(P.SL>.3)roll(g,e,bk,w+.04,.026);}
+  // 広げる地図（.64×.34）。びょうぶのように4つに折れる。大きさは変えず、両手の間が広いほど平らになる。はさまっている間は、束の下に、たたんだ形で見える
+  if(p.map){const W=.64,H=.34,u=bk.clone().lerp(V(...P.MU).normalize(),P.MH).normalize(),f=bn.clone().lerp(V(...P.MF).normalize(),P.MH);f.addScaledVector(u,-f.dot(u)).normalize();
+    const hang=bc.clone().addScaledVector(bn,-.235).add(V(0,0,-.03)),edge=(h,s)=>h.clone().addScaledVector(u,s).addScaledVector(f,-P.MD),a=hang.clone().lerp(edge(lh,P.MS),P.MH),b=hang.clone().lerp(edge(lh.clone().lerp(nh,P.MA**3),P.MS+(P.MB-P.MS)*P.MA**3),P.MH),d=a.distanceTo(b),h=Math.sqrt(Math.max(.0004,(W*W-d*d)/16));
+    const at=q=>a.clone().lerp(b,q/4).addScaledVector(f,q%2?h:0).add(V(0,0,(q-2)*.006)),pos=[],uv=[];for(let q=0;q<4;q++){const A=at(q),B=at(q+1),c=(p,e,k)=>{const v=p.clone().addScaledVector(u,e*H/2);pos.push(v.x,v.y,v.z);uv.push(e*.5+.5,1-k/4);};c(A,-1,q);c(A,1,q);c(B,-1,q+1);c(A,1,q);c(B,1,q+1);c(B,-1,q+1);}
+    const m=new T.BufferGeometry();m.setAttribute("position",new T.Float32BufferAttribute(pos,3));m.setAttribute("uv",new T.Float32BufferAttribute(uv,2));m.computeVertexNormals();g.add(new T.Mesh(m,M.sheet));}
   // 左手の1本と、ほどけた地図
   if(p.one){const lk=V(...P.LK).normalize();roll(g,lh.clone().addScaledVector(lk,p.strip?0:.22),lk,p.strip?.34:.6,p.strip?.03:.044);}
   if(p.strip){const q=P.RB.map(o=>lh.clone().add(V(...o)));const e=strip(g,q,.25);const t=q[4].clone().sub(q[3]).normalize();roll(g,e,V(-t.y,t.x,.55).normalize(),.28,.026);}
@@ -66,14 +72,16 @@ const cam=new T.PerspectiveCamera(16,1,.1,50);cam.position.set(.60,1.25,9.5);cam
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(R.domElement);R.setClearColor("#ececec");
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):a+(b-a)*k,E={in:k=>k*k,out:k=>1-(1-k)**3,io:k=>k*k*(3-2*k),lin:k=>k};
 // 束は前後が同じ形なので、近い方の向きへ回す（BK）
-const at=(m,t)=>{t=Math.min(m.len,Math.max(0,t));const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}
+// 待機は、姿勢ごとに止まらず、なめらかに通りすぎる（行きすぎない3次の曲線）
+const flow=(L,i,x,g)=>{const n=L.length,v=q=>g(L[q]),h=q=>L[q+1].at-L[q].at,s=q=>(v(q+1)-v(q))/h(q),d=q=>{if(q<=0||q>=n-1)return 0;const a=s(q-1),b=s(q);return a*b<=0?0:3*(h(q-1)+h(q))/((2*h(q)+h(q-1))/a+(h(q)+2*h(q-1))/b);},w=h(i),c=x*x,e=c*x;return(2*e-3*c+1)*v(i)+(e-2*c+x)*w*d(i)+(3*c-2*e)*v(i+1)+(e-c)*w*d(i+1);};
+const at=(m,t)=>{t=Math.min(m.len,Math.max(0,t));const L=m.keys;let i=0;while(i<L.length-2&&L[i+1].at<=t+1e-6)i++;const A=L[i],B=L[i+1],k=E[B.e](Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)))),o={p:k>=1?B.p:A.p};for(const n in A)if(!["name","e","p","skip"].includes(n)){if(m.breath){const x=Math.min(1,Math.max(0,(t-A.at)/(B.at-A.at)));o[n]=Array.isArray(A[n])?A[n].map((_,j)=>flow(L,i,x,K=>K[n][j])):flow(L,i,x,K=>K[n]);continue;}let b=B[n];if(n==="BK"&&A.BK.reduce((s,v,j)=>s+v*b[j],0)<0)b=b.map(v=>-v);o[n]=mix(A[n],b,k);}
   if(m.breath){const w=t/m.breath*Math.PI*2,y=-.012*(.5-.5*Math.cos(w));for(const n of["hip","LH","RH","BC"])o[n][1]+=y;o.lean+=y*60;o.FE+=9*Math.sin(w-.7);}return o;};
 let props=true;window.plain=(x,y,d)=>{props=false;floor.visible=false;cam.position.set(x,y+.07,d);cam.lookAt(x,y,0);};
 const draw=(m,t,w,h)=>{R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const g=new T.Group();g.add(figure(at(m,t)));if(props)g.add(target(m,t));scene.add(g);R.render(scene,cam);scene.remove(g);g.traverse(o=>o.geometry?.dispose());return R.domElement;};
 window.shot=(m,t,w,h)=>draw(MOTIONS[m],t,w,h).toDataURL("image/jpeg",.95);
 // 題と速さを入れた動画の1こま
 const C2=document.createElement("canvas"),X=C2.getContext("2d");window.film=(m,t,w,h,title,note)=>{C2.width=w;C2.height=h;const b=60;X.fillStyle="#2e2838";X.fillRect(0,0,w,b);X.textBaseline="middle";X.font="34px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,b/2+2);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,w-18,b/2+2);X.textAlign="left";X.drawImage(draw(MOTIONS[m],t,w,h-b),0,b);return C2.toDataURL("image/jpeg",.92);};
-window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length)};
+window.info=MOTIONS.map((m,i)=>({i,name:m.name,len:m.len,hit:m.hit??-1,pre:m.pre??0,stay:m.stay??.35,loop:!!m.breath,keys:m.keys.filter(k=>!k.skip).map(k=>[k.at,k.name])}));window.groups={ideas:info.slice(0,IDEAS.length),motions:info.slice(IDEAS.length),idle:info.slice(IDEAS.length,IDEAS.length+1)};
 // コマ送りの比べ動画：左右の台本（[始まる秒, 動き, 絵の秒]）を同じ時刻で並べる。同じ絵は一度だけ描く
 const memo=new Map(),still=(m,t)=>{const k=m+"/"+t;if(!memo.has(k)){const c=document.createElement("canvas");c.width=640;c.height=560;c.getContext("2d").drawImage(draw(MOTIONS[m],t,640,560),0,0);memo.set(k,c);}return memo.get(k);};
 window.duo=(A,B,t,title,note,la,lb)=>{props=false;C2.width=1280;C2.height=660;X.fillStyle="#2e2838";X.fillRect(0,0,1280,100);X.textBaseline="middle";X.font="32px IPAGothic";X.fillStyle="#f0b45c";X.fillText(title,18,30);X.font="24px IPAGothic";X.fillStyle="#fff";X.textAlign="right";X.fillText(note,1262,30);X.textAlign="center";X.fillText(la,320,78);X.fillText(lb,960,78);X.textAlign="left";

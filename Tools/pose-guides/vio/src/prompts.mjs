@@ -9,9 +9,19 @@ const raw = `https://raw.githubusercontent.com/${repo}/${branch}/Tools/pose-guid
 const root = new URL("../../../../docs/muse-prompts/vio/", import.meta.url);
 // その見本だけの注意。手と足は、見本より元の絵の形に引っぱられやすいので、言葉でも書く
 const STAND = "Legs close together and almost straight, both feet pointing right.";
+// 地図が何枚で、どこから来た物かを書く。書かないと、別の地図が増える（2026-12-23 の点検）
+const ONE = `There is exactly ONE open map: the old torn sheet that hangs under the 2 rolls in image 1. It is folded like a paper fan and opens sideways; its real size never changes. Same worn paper, thin brown map lines (ignore the mannequin's boxes and red line). Both hands are always visible, with natural fingers.`;
 const NOTE = {
     sheet1a_idle: `${STAND}\nLeft hand (blue), always visible in front of the body: 1 at the glasses, 2 beside the cheek, 3 at the collar, 4 in front of the chest.`,
-    sheet1b_idle: `${STAND}\nLeft hand (blue), open and relaxed, not a fist, always visible in front of the body: 1 touching the front end of the map rolls, 2 beside the right hand, 3 index finger pointing at the hanging map, 4 back at the glasses.\nIn 1 to 3 the head is bowed and the eyes look down at the hanging map, which hangs a little longer. In 4 the head is up again.\nSame drawing, size and colors as the last picture you made.`,
+    sheet1b_map: `${STAND}\n${ONE}
+1: the left hand grips the front corner of the hanging map, below the rolls. The right hand still holds the rolls.
+2: the left hand has pulled the folded map forward, out from behind the rolls. Nothing hangs under the rolls any more.
+3: the left hand lifts the folded map in front of the belly. The rolls stay tucked under the right arm while the right hand reaches forward to the map.
+In all 3 the head is bowed and the eyes look down at the map, not at the enemy.`,
+    sheet1c_map: `${STAND}\n${ONE}
+The rolls stay tucked under the right arm. Nothing hangs under them.
+1: both hands hold the folded map upright in front of the chest. 2: the hands move apart and the map is half open. 3: the map is wide open in front of the chest, left hand on its left edge, right hand on its lower right corner, face bowed toward it, reading.
+In all 3 the eyes look at the map, not at the enemy. The map stays below the glasses, so the face is visible.`,
 };
 
 const OPEN = "Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.";
