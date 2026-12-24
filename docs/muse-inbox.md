@@ -2,20 +2,35 @@
 
 絵を描く AI（Muse）への依頼は、ここから出す。このファイルと `docs/muse/` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
 
-## 今頼むもの：ジャック　被ダメージ　1枚目
+## 今頼むもの：ジャック　被ダメージ　2枚目
 
 1. 下の文を、右上のコピーの印でコピーする
 2. Museに貼って送る（画像は付けなくてよい）
-3. できた絵を、Claude Code のチャットに送る
+3. できた絵を、Claude Code のチャットに送る（1枚ごとに、Museの新しい会話で頼む。絵は、そろってから送っても、1枚ずつでもよい）
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_1.md?v=3005d3
-Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_damage_A.png?v=b77367
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_2.md?v=ac1bd8
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_damage_B.png?v=31edb0
 Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
-Museに「開けない」と言われたら、[依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_1.md) の「2.」のとおりに、画像を付けて頼む。
+Museに「開けない」と言われたら、[依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_2.md) の「2.」のとおりに、画像を付けて頼む。
+
+## 今頼むもの：ジャック　被ダメージ　3枚目
+
+1. 下の文を、右上のコピーの印でコピーする
+2. Museに貼って送る（画像は付けなくてよい）
+3. できた絵を、Claude Code のチャットに送る（1枚ごとに、Museの新しい会話で頼む。絵は、そろってから送っても、1枚ずつでもよい）
+
+```
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_3.md?v=a44be4
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_damage_C.png?v=3a01c4
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
+If you cannot open any of these links, do not make anything. Tell me which link failed.
+```
+
+Museに「開けない」と言われたら、[依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_3.md) の「2.」のとおりに、画像を付けて頼む。
 
 ## 一覧
 
@@ -28,9 +43,9 @@ Museに「開けない」と言われたら、[依頼書](https://github.com/8kw
 | 攻撃 1枚目 | 決めの姿8つ（始めから終わりまで） | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md) |
 | 攻撃 2枚目 | 間の8コマ | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_2.md) |
 | 攻撃 3枚目 | 間の8コマ | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_3.md) |
-| 被ダメージ 1枚目 | 1〜8 | **今はこれ** | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_1.md) |
-| 被ダメージ 2枚目 | 9〜16 | まだ（前の絵ができてから） | |
-| 被ダメージ 3枚目 | 17〜24 | まだ（前の絵ができてから） | |
+| 被ダメージ 1枚目 | 決めの姿8つ（始めから終わりまで） | できた | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_1.md) |
+| 被ダメージ 2枚目 | 間の8コマ | **今はこれ** | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_2.md) |
+| 被ダメージ 3枚目 | 間の8コマ | **今はこれ** | [依頼書](https://github.com/8kwbv7g2ng-gif/Mazemaw/blob/claude/jolly-hopper-s8rfez/docs/muse/jack_damage_3.md) |
 | ガード 1枚目 | 1〜8 | まだ（前の絵ができてから） | |
 | ガード 2枚目 | 9〜16 | まだ（前の絵ができてから） | |
 | 死亡 1枚目 | 1〜8 | まだ（前の絵ができてから） | |

@@ -88,12 +88,13 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 
 # 頼むのを止めておく理由。立ち絵を描き直すと、どの依頼も見本が変わるため、決まるまで新しい絵を頼まない。頼めるようになったら空にする
 HOLD = ""
-rows, now = [], None
+rows, now, nows = [], None, []
 (ROOT / "docs/muse").mkdir(exist_ok=True)
 idle = [(ROOT / art(f"jack_idle_{i}")).exists() for i in (1, 2, 3)]
 stance = request(STANCE, "ジャック　立ち絵（敵の方へ向ける）", G + "jack-moves/guide_stance.png", None, None)
 if not (ROOT / art(STANCE)).exists():
     now = (STANCE, "ジャック　立ち絵（敵の方へ向ける）", stance)
+    nows.append(now)
 rows.append(f"| 立ち絵の描き直し | 2体（コインを持つ手・開いた手） | {'**今はこれ**' if now else 'できた'} | [依頼書]({PAGE}docs/muse/{STANCE}.md) |")
 for key, ja, path, count in MOVES:
     for q in range(count):
@@ -102,10 +103,11 @@ for key, ja, path, count in MOVES:
         done, ready = (ROOT / art(name)).exists(), bool(cells) and (name == FIRST or (idle[0] if key == "idle" else all(idle)))
         if ready:
             msg = request(name, title, f"{G}{path}{'ABC'[q]}.png", cells, CELLS["note"].get(key, [None] * count)[q])
-            if not done and now is None and not HOLD:
+            if not done and not HOLD and (now is None or nows[0][0].startswith(f"jack_{key}_") and q):      # 2枚目と3枚目は、いっしょに頼める
                 now = (name, title, msg)
-        state = "できた" if done else "**今はこれ**" if now and now[0] == name else f"止めている（{HOLD}）" if ready and HOLD else "頼める" if ready else "まだ（前の絵ができてから）"
-        cut = ("決めの姿8つ（始めから終わりまで）" if q == 0 else "間の8コマ") if key in ("idle", "attack") else f"{q * 8 + 1}〜{q * 8 + 8}"
+                nows.append(now)
+        state = "できた" if done else "**今はこれ**" if name in [n[0] for n in nows] else f"止めている（{HOLD}）" if ready and HOLD else "頼める" if ready else "まだ（前の絵ができてから）"
+        cut = ("決めの姿8つ（始めから終わりまで）" if q == 0 else "間の8コマ") if key in ("idle", "attack", "damage") else f"{q * 8 + 1}〜{q * 8 + 8}"
         rows.append(f"| {ja} {q + 1}枚目 | {cut} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
 
 head = f"""# Muse への依頼ボックス
@@ -113,12 +115,12 @@ head = f"""# Muse への依頼ボックス
 絵を描く AI（Muse）への依頼は、ここから出す。このファイルと `docs/muse/` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
 
 """
-if now:
+for now in nows:
     head += f"""## 今頼むもの：{now[1]}
 
 1. 下の文を、右上のコピーの印でコピーする
 2. Museに貼って送る（画像は付けなくてよい）
-3. できた絵を、Claude Code のチャットに送る
+3. できた絵を、Claude Code のチャットに送る{'（1枚ごとに、Museの新しい会話で頼む。絵は、そろってから送っても、1枚ずつでもよい）' if len(nows) > 1 else ''}
 
 ```
 {now[2]}
@@ -127,7 +129,7 @@ if now:
 Museに「開けない」と言われたら、[依頼書]({PAGE}docs/muse/{now[0]}.md) の「2.」のとおりに、画像を付けて頼む。
 
 """
-elif HOLD:
+if HOLD and not nows:
     head += f"## 今は頼まない（{HOLD}）\n\n決まったら、ここに貼る文が出る。\n\n"
 (ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
 
@@ -137,4 +139,4 @@ elif HOLD:
 2. `Tools/character-src/<依頼書の名前>.webp` に置き、`python3 tools/make-muse-requests.py` で次の依頼書を出す
 3. 動きにして、ユーザーに動画で見せる
 """)
-print("今頼むもの：", now and now[0], "／ 参照：", REF)
+print("今頼むもの：", [n[0] for n in nows], "／ 参照：", REF)

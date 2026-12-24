@@ -19,8 +19,10 @@ export interface ArmIdle { len: number; shots: (string | number)[][]; toss: Toss
 export interface Fly { t: [number, number]; hand: [number, number]; way: "go" | "back"; up: number; turns: number; r: number; tail: number; core?: number; color: [number, number, number] }
 /** 星形の光。c＝場所（書かなければ、敵に当たった所）、r＝とがった先までの長さ、glow＝まん中の丸い光の半径、ring＝広がる輪の、最後の半径 */
 export interface Spark { t: number; fade: number; c?: [number, number]; r: number; glow?: number; ring?: number; color: [number, number, number] }
+/** 体から離れて飛ぶ物（帽子）。sprite＝絵の名前、a から b へ、bow だけふくらんで飛ぶ、turn＝向き（度。＋で時計回り）の始めと終わり */
+export interface Prop { t: [number, number]; sprite: string; a: [number, number]; b: [number, number]; bow: [number, number]; turn: [number, number] }
 /** aim＝敵に当たる場所。戦闘画面からねらった敵の場所が渡されたら、そちらを使う */
-export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[]; aim?: [number, number] }
+export interface FrameMotion { len: number; hit: number; shots: Shot[]; arcs: Arc[]; flies?: Fly[]; sparks?: Spark[]; props?: Prop[]; aim?: [number, number] }
 export interface FrameSpec
 {
     stance: number;                       // 構えの絵の番号
@@ -124,6 +126,7 @@ export class FrameHero
         if (!this.motion && this.sheet.idle) this.toss(this.sheet.idle.toss, this.idleAt);
         for (const a of this.motion?.arcs ?? []) this.arc(a, this.now - a.t);
         for (const f of this.motion?.flies ?? []) { const o = { ...f, a: f.way === "go" ? f.hand : this.aim, b: f.way === "go" ? this.aim : f.hand }; this.tail(o, this.now); this.toss(o, this.now, f.r); }
+        for (const p of this.motion?.props ?? []) this.prop(p, this.now);
         for (const p of this.motion?.sparks ?? []) this.spark(p, this.now - p.t);
     }
 
@@ -160,14 +163,33 @@ export class FrameHero
         const box = this.sheet.frames.coin as FrameBox | undefined;
         const [t0, t1] = o.t as [number, number], [ax, ay] = o.a as [number, number], [bx, by] = o.b as [number, number];
         if (!box || t < t0 || t >= t1) return;
-        const g = this.gl, u = (t - t0) / (t1 - t0), [x, y, w, h] = box;
+        const u = (t - t0) / (t1 - t0), [x, y, w, h] = box;
         const px = ax + (bx - ax) * u, py = ay + (by - ay) * u - 4 * o.up * u * (1 - u) + this.spec.breath * this.calmness * this.exhale();     // 手が息で上下する分、コインも合わせる
         const thin = Math.max(0.16, Math.abs(Math.cos(u * o.turns * Math.PI * 2)));      // 回って見えるよう、横幅を変える。真横を向いても消えないだけ残す
-        g.uniform4f(this.at.box ?? null, x, y, w, h);
-        g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0); g.uniform4f(this.at.live ?? null, 0, 0, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0); g.uniform1f(this.at.fade ?? null, 1);
+        this.still(x, y, w, h);
         const v: number[] = [];
         for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) v.push(px + (a - 0.5) * w * thin * size, py + (b - 0.5) * h * size, a, b, 0, 0, 0, 0);
         this.strip(v);
+    }
+
+    private prop(p: Prop, t: number): void
+    {
+        const box = this.sheet.frames[p.sprite] as FrameBox | undefined;
+        if (!box || t < p.t[0] || t >= p.t[1]) return;
+        const u = (t - p.t[0]) / (p.t[1] - p.t[0]), [x, y, w, h, ox, oy] = box, arch = 4 * u * (1 - u), q = (p.turn[0] + (p.turn[1] - p.turn[0]) * u) * Math.PI / 180, c = Math.cos(q), s = Math.sin(q);
+        const px = p.a[0] + (p.b[0] - p.a[0]) * u + p.bow[0] * arch, py = p.a[1] + (p.b[1] - p.a[1]) * u + p.bow[1] * arch;
+        this.still(x, y, w, h);
+        const v: number[] = [];
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const X = a * w - ox, Y = b * h - oy; v.push(px + X * c - Y * s, py + X * s + Y * c, a, b, 0, 0, 0, 0); }
+        this.strip(v);
+    }
+
+    /** 息や布で動かさずに、絵をそのまま描く用意 */
+    private still(x: number, y: number, w: number, h: number): void
+    {
+        const g = this.gl;
+        g.uniform4f(this.at.box ?? null, x, y, w, h);
+        g.uniform4f(this.at.cloth ?? null, 0, 0, 0, 0); g.uniform4f(this.at.live ?? null, 0, 0, 0, 0); g.uniform4f(this.at.tint ?? null, 0, 0, 0, 0); g.uniform1f(this.at.fade ?? null, 1);
     }
 
     /** 飛ぶ物の後ろの光。速い物は1こまで大きく進むので、光が無いと、どこから来たか分からない */
@@ -304,6 +326,26 @@ export const JACK: FrameSpec = {
                 { t: 0.27, fade: 0.14, c: [243, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
                 { t: 0.33, fade: 0.36, r: 250, glow: 120, ring: 170, color: [1, 0.86, 0.45] },             // 当たった所
             ],
+        },
+        // 攻撃を受けて帽子が飛び、あわてて受け止める（ユーザーが選んだ動き）。今は、Muse の絵3枚のうち1枚目の8コマ。残りが届いたら、間を埋めて24コマにする。
+        // 絵の番号は、200＋時間の順の番号（切り抜きは Tools/pose-guides/jack-moves/src/damage_art.py）。時刻は、同じ所の frames.json から 0.083 を引いたもの（敵の攻撃と同時に、のけぞり始めるため）
+        damage: {
+            len: 1.3, hit: 0.034,
+            shots: [
+                { t: 0, f: 1, k: [0, -0.02], s: [1, 1], move: 0.03, ghost: 0 },
+                { t: 0.034, f: 202, k: [-0.02, -0.05], s: [1, 0.995], move: 0.06, ghost: 0.8 },      // 当たって、帽子が飛ぶ
+                { t: 0.107, f: 204, k: [-0.03, -0.045], s: [0.995, 1], move: 0.1, ghost: 0.7 },      // のけぞる
+                { t: 0.225, f: 207, k: [-0.03, -0.01], s: [1, 1], move: 0.08, ghost: 0.4 },          // 帽子が無いと気づく
+                { t: 0.317, f: 209, k: [-0.01, 0.01], s: [0.995, 1.012], move: 0.26, ghost: 0.4 },   // 見上げて待つ
+                { t: 0.597, f: 213, k: [0, 0], s: [1.015, 1], move: 0.12, ghost: 0.4 },              // 受け止める
+                { t: 0.759, f: 215, k: [0, 0], s: [1.01, 1], move: 0.07, ghost: 0.3 },
+                { t: 0.837, f: 217, k: [0.01, 0], s: [1.01, 0.99], move: 0.12, ghost: 0.3 },         // 深くかぶって、少し沈む
+                { t: 1.0, f: 221, k: [0, 0], s: [0.99, 1], move: 0.12, ghost: 0.3 },
+                { t: 1.2, f: 1, k: [0, 0], s: [0.995, 1], move: 0.1, ghost: 0.3 },
+            ],
+            arcs: [],
+            props: [{ t: [0.034, 0.597], sprite: "hat", a: [24, -362], b: [11, -420], bow: [-62, -68], turn: [18, -360] }],
+            sparks: [{ t: 0.02, fade: 0.22, c: [72, -352], r: 130, glow: 60, color: [1, 0.72, 0.5] }],
         },
     },
 };

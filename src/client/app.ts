@@ -450,7 +450,7 @@ function battleHtml(pl: number = ME): string
     if (!b) return "";
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
-    const fxX = app.fxSide === "enemy" ? 530 : 100;
+    const fxX = app.fxSide === "enemy" ? 530 : 0;            // 自分の側は、キャラに重ならないよう左に出す
     return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
@@ -682,7 +682,8 @@ function render(): void
     if (mine) preloadHero(mine);
     mountHero();
     const fight = app.run ? battleOf(app.run, ME) : null, foe = fight ? foeSpot(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined;
-    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack", foe) + "s"; e.classList.add("on"); } app.fx = ""; }
+    // 自分の側に「－」の数字が出るのは、敵の攻撃を受けたときだけ（防ぎきると「防いだ！」になる）
+    if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack", foe) + "s"; else if (app.fx.startsWith("－")) playHero("damage"); e.classList.add("on"); } app.fx = ""; }
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------

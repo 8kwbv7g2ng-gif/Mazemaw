@@ -1,7 +1,7 @@
 """ジャックの待機（ゲームに入れる形）：体は1枚の絵のまま（息はゲームの側で付ける）、ひじから先だけで、コインを軽くはじいて受ける。ユーザーが「体は呼吸だけ、手はコイントス」と決めた（2026-12-23）
 使い方：python3 build-hand.py   （numpy・Pillow・opencv-python-headless が要る）
 もと：Tools/character-src/jack_stance.webp の左（コインを持つ手。体もこれ）と右（開いた手）。向きと頭身は stance.py で決める
-出力：src/client/art/jack_frames.webp と .json。体1枚＋腕だけの小さな絵＋攻撃のコマ（../../jack-attack/src/attack_art.py）。腕の動きの時刻とコインの飛び方も、json の idle に入る
+出力：src/client/art/jack_frames.webp と .json。体1枚＋腕だけの小さな絵＋攻撃のコマ（../../jack-attack/src/attack_art.py）＋被ダメージのコマと飛ぶ帽子（damage_art.py）。腕の動きの時刻とコインの飛び方も、json の idle に入る
 """
 import importlib.util
 import sys
@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0,str(Path(__file__).parent))
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"jack-attack/src"))
 import attack_art                                             # noqa: E402
+import damage_art                                             # noqa: E402
 import stance                                                 # noqa: E402
 
 ROOT,W,H,png=stance.ROOT,stance.W,stance.H,stance.png
@@ -75,10 +76,12 @@ if __name__=="__main__":
     def side(i):                                               # 重なる2画素では、うすい光を消す（光が2重になり、線に見えるため）
         a=np.asarray(i.crop((x0,0,w,y1))).copy();z=np.zeros(a.shape[:2],bool);z[:,:2]=z[-2:]=True;a[z&(a[...,3]<250)]=0;return Image.fromarray(a)
     for q,i in enumerate(ims): out.append({"n":f"arm{q}","im":side(i),"ox":x0,"oy":0})   # 腕の絵の ox・oy は、体の絵の中の場所
-    for n,f,o,m in [(*c,m) for m in attack_art.DONE for c in attack_art.cells(m)]:                           # 攻撃のコマ。名前は 100＋時間の順の番号（1〜24）
-        at=(220,570);i=png(attack_art.place(o,m,f,attack_art.Q*K,(480,600),at));b=i.getchannel("A").point(lambda v:255 if v>40 else 0).getbbox();b=(b[0]-PAD,b[1]-PAD,b[2]+PAD,b[3]+PAD)
-        out.append({"n":100+n,"im":art.halo(i.crop(b),(134,158,84)),"ox":at[0]-b[0],"oy":at[1]-b[1]})
+    for base,A_,z,n,f,o,m in [(b,a,z,*c,m) for b,a,z in((100,attack_art,attack_art.Q),(200,damage_art,damage_art.Z)) for m in a.DONE for c in a.cells(m)]:      # 名前は、攻撃が 100、被ダメージが 200＋時間の順の番号（1〜24）
+        at=(220,570);i=png(A_.place(o,m,f,z*K,(480,600),at));b=i.getchannel("A").point(lambda v:255 if v>40 else 0).getbbox();b=(b[0]-PAD,b[1]-PAD,b[2]+PAD,b[3]+PAD)
+        out.append({"n":base+n,"im":art.halo(i.crop(b),(134,158,84)),"ox":at[0]-b[0],"oy":at[1]-b[1]})
     c=coin(20,20);out.append({"n":"coin","im":c,"ox":c.width/2,"oy":c.height/2})
+    h=damage_art.hat(damage_art.Z*K);c=Image.new("RGBA",(h.width+2*PAD,h.height+2*PAD));c.paste(h,(PAD,PAD));out.append({"n":"hat","im":art.halo(c,(134,158,84)),"ox":c.width/2,"oy":c.height/2})
     g=lambda p:[round((p[0]-AT[0])*K,1),round((p[1]-AT[1])*K,1)];A=fwd(COIN,0,*[q for q in KEYS if q[0]==OUT][0][2:]);B=fwd(PALM,1,0,0,0)
     idle={"len":LEN,"shots":[[0,"arm0"]]+[[round(REST+t,3),f"arm{uniq.index(p)}"] for t,p in seq[1:]],"toss":{"t":[round(REST+next(t for t,p in seq if p[0]==k),3) for k in(1,2)],"a":g(A),"b":g(B),"up":UP,"turns":3}}
-    art.pack("jack",out,8,{"idle":idle},2);print("腕の絵",len(uniq),"体の枠",box,"体のまん中の x",round(P(470,400)[0]*K-box[0]))
+    big=art.pack("jack",out,14,{"idle":idle},2).size;assert max(big)<=4096,big      # これより大きい画像を読めない端末がある。横に並べる数は、縦横が近くなるように決めた
+    print("腕の絵",len(uniq),"体の枠",box,"体のまん中の x",round(P(470,400)[0]*K-box[0]))
