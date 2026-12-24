@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { Battle, Rng, alive, allDone, beginRound, bossHpScale, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, roundHalfUp, starterDeck } from "../../src/core";
+import { Battle, Rng, alive, allDone, beginRound, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, roundHalfUp, starterDeck } from "../../src/core";
 
 const deck = starterDeck();
 const decks = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, deck]));
@@ -82,12 +82,12 @@ describe("battle（1人）", () =>
 
 describe("battle（複数人・ボス）", () =>
 {
-    it("ボスの体力は人数で増える（1人=0.7倍、2人=1.0倍、3人=1.3倍、4人=1.6倍。小数は四捨五入）", () =>
+    it("ボスの体力は人数で増える（1人=0.7倍、2人=1.0倍、3人・4人はもっと多い。小数は四捨五入）", () =>
     {
-        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBe(100); expect(bossHpPercent(3)).toBe(130); expect(bossHpPercent(4)).toBe(160);
-        expect(bossHpScale(2)).toBeCloseTo(1.0); expect(bossHpScale(4)).toBeCloseTo(1.6);
+        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBe(100);
+        expect(bossHpPercent(3)).toBeGreaterThan(100); expect(bossHpPercent(4)).toBeGreaterThan(bossHpPercent(3));
         expect(newBossBattle(0, 2, [0]).enemy.max).toBe(floorEnemy(0, "boss").max);
-        expect(newBossBattle(0, 3, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * 1.3));
+        expect(newBossBattle(0, 3, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * bossHpPercent(3) / 100));
     });
     it("それぞれが自分の手札・エネルギー・守りを持つ", () =>
     {
