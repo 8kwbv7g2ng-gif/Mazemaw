@@ -74,7 +74,7 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
         {
             lastSeen.set(c.peer, Date.now());
             const m = parseMsg(d);
-            if (!m) { c.send({ v: 1, t: "version", host: PROTOCOL_VERSION }); return; }
+            if (!m) { c.send({ v: 1, t: "version", host: PROTOCOL_VERSION }); return; }      // v は 1 のまま：どの版の相手にも読めるように（protocol.ts の VersionMsg）
             if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
             if (m.t === "pong") return;
             if (m.t === "act")

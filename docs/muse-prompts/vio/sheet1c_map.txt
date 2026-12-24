@@ -1,0 +1,17 @@
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio/key.png
+2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1c_map.png
+
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all 3 mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
+Legs close together and almost straight, both feet pointing right.
+There is exactly ONE open map: the old torn sheet that hangs under the 2 rolls in image 1. It is folded like a paper fan and opens sideways; its real size never changes. Same worn paper, thin brown map lines (ignore the mannequin's boxes and red line). Both hands are always visible, with natural fingers.
+Both hands hold the map in front of the chest: right hand (orange) at the near corner on our side, left hand (blue) at the far corner, showing below the paper on the right. We see the BACK of the paper, with faint map lines showing through; the drawn side faces the character. The rolls stay tucked under the right arm, and nothing hangs under them.
+1: the map is still folded and upright, hands close together.
+2: the map is wide open and upright, like a newspaper.
+3: the open map is laid down away from the character, almost flat like a small table top: the near edge is in the hands, the far edge points right toward the enemy and is only slightly higher. We see it nearly edge-on, as a thin shape. The head bows, reading it.
+In all 3 the eyes look at the map, not at the enemy. The map stays below the chin and never covers the face.
+They are frames of one animation, so face, clothes and size must be identical in all 3. Clean sharp ink lines, smooth edges.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet1c_map.png. If you can't, show it here.

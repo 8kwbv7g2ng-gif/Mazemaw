@@ -1,0 +1,11 @@
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
+1. Character design: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png
+2. Body angle and pose: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/key.png
+
+Make a NEW full-body drawing of this character, one person, portrait 9:16, highest resolution you can (4K if possible). Do not trace image 1: there the character faces the camera. Here the enemy stands to the right, outside the picture, and the character faces the enemy.
+Turn the whole body to the right as in image 2 (three-quarter side view): face, chest, hips, knees and both feet point right. The coat buttons are near the right edge of the body, like the gold buttons on the mannequin. Neither foot points left or at the camera.
+Legs close together and almost straight. Right arm (orange, near side) holds the map rolls, left hand (blue, far side) touches the glasses.
+From image 1 take only the design: face, long dark hair, round glasses, hat with red feather, navy coat with gold stars, boots, maps, ink-and-color style. Clean sharp lines, fine detail, no roughness.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/key.png. If you can't, show it here.

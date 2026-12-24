@@ -5,6 +5,7 @@ import { brush, loop, pawnMark } from "./marks";
 import { Pt, seeded } from "./mapshape";
 import { brightOf, CATEGORIES, Category, packPrefs, parsePrefs, PrefKey, prefs, RANGE_MAX, Row, START } from "./settings";
 import { SKIN } from "./skin";
+import { mountStones } from "./stone";
 import { esc } from "./text";
 import { uiIcon } from "./uiart";
 
@@ -114,6 +115,7 @@ function draw(): void
         CATEGORIES.map((k, i) => '<button type="button" class="setcard" data-card="' + k.id + '" aria-pressed="' + (k.id === c.id) + '" style="left:' + (106 + i * 102) + "px;--r:" + (i - 2) * 4 + "deg;--y:" + Math.abs(i - 2) * 5 + 'px"><b>' + k.name + "</b>" + uiIcon(k.icon, 46, 0.85) + "<small>" + gist(k) + "</small></button>").join("") +
         '<button type="button" class="btn" data-do="quit" style="left:652px;top:312px;width:136px;height:46px">中断する</button><button type="button" class="btn go" data-do="close" style="left:652px;top:368px;width:136px;height:56px">ゲームにもどる</button>' +
         (asking ? '<div class="setask"><div class="askbox" role="alertdialog" aria-label="中断する？"><h4>中断する？</h4><p>' + esc(host.quitText()) + '</p><button type="button" class="btn flow" data-do="leave">タイトルへ</button><button type="button" class="btn flow go" data-do="stay">つづける</button></div></div>' : "");
+    mountStones(pane);
     if (spot) pane.querySelector<HTMLElement>(spot)?.focus({ preventScroll: true });
 }
 

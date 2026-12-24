@@ -39,7 +39,7 @@ const lookOf = (floorIndex: number): number => Math.min(floorIndex, LOOKS.length
 interface Layer { zone: Zone; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null; motes: Mote[] }
 
 let box: HTMLElement | null = null, layers: Layer[] = [], dot: HTMLCanvasElement | null = null;
-let shown = -1, raf = 0, last = 0;
+let shown = -1, drawn = -1, raf = 0, last = 0;      // drawn＝チリを最後に描いた階
 const loaded = new Map<string, HTMLImageElement>();
 
 /** 先に読んでおく（戦闘に入った瞬間に、絵が遅れて出ないように） */
@@ -60,12 +60,13 @@ export function wakeBackdrop(): void
     if (box?.isConnected && !raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
 }
 
-/** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
-export function setStage(stage: HTMLElement, html: string, floorIndex: number | null): void
+/** 舞台の中身を入れ替える。scene は、階の番号（戦闘）か "title"（タイトルと、そこから開く画面）。null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
+export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null): void
 {
     for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas && !(c instanceof HTMLElement && c.dataset.keep)) c.remove();      // data-keep＝設定の画面など、つまんでいる途中で消えると困る物
-    if (floorIndex === null) hide(stage);
-    else show(stage, lookOf(floorIndex));
+    if (scene === null) hide(stage);
+    else if (scene === "title") { show(stage, 0); stage.dataset.backdrop = "title"; }      // 1階の門の絵を、口が真ん中に来るように大きく使う（置き方と幕は style.css）
+    else show(stage, lookOf(scene));
     stage.insertAdjacentHTML("beforeend", html);
 }
 
@@ -88,7 +89,7 @@ function show(stage: HTMLElement, n: number): void
         shown = n;
     }
     if (!box.isConnected) stage.prepend(box, (layers[1] as Layer).canvas);
-    if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
+    if (!raf && !(still() && drawn === n)) { last = 0; raf = requestAnimationFrame(loop); }      // 止めている間は、階ごとに1回だけ描く（変更前は、画面を作り直すたびに1コマ描いて、チリが少し動いていた）
 }
 
 /** 重ねる順：弱い光の絵 → 強い光の絵 → 奥のチリ → 文字の所を暗くする幕。手前のチリだけは、キャラより前に置く（style.css の .dust） */
@@ -132,7 +133,7 @@ function loop(now: number): void
     {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;      // ほかのタブから戻ったときに、粒が飛ばないように上限を付ける
         for (const l of layers) drawMotes(l, now / 1000, dt);
-        last = now;
+        last = now; drawn = shown;
     }
     if (!still()) raf = requestAnimationFrame(loop);
 }

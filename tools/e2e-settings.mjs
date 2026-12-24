@@ -52,7 +52,10 @@ try
         {
             document.querySelector(`[data-card=${c}]`).click();
             for (const e of document.querySelectorAll(".settings button:not(.setcard),.settings input")) { const r = e.getBoundingClientRect(); if (r.height / k < 39.9 || r.width / k < 39.9) bad.push(c + ":" + e.textContent + Math.round(r.width / k) + "x" + Math.round(r.height / k)); }
+            // 石板の絵は、灯りのぶんボタンの外まであるので、測る間だけ消す（見たいのは、文字のはみ出し）
+            const noArt = document.head.appendChild(document.createElement("style")); noArt.textContent = ".btn canvas{display:none}";
             for (const e of document.querySelectorAll(".setrow,.settip,.picks button")) if (e.scrollWidth > e.clientWidth + 1) bad.push(c + " はみ出し:" + e.textContent.slice(0, 20));
+            noArt.remove();
         }
         return bad;
     });
@@ -103,7 +106,9 @@ try
     await tap("[data-act=invclose]");
     ok("敵の体力も、自分と同じ形の棒で出る", await ev(() => { const [a, b] = [document.querySelector(".hp.big:not(.foe)"), document.querySelector(".hp.foe")].map(e => e.getBoundingClientRect()); return document.querySelectorAll(".hp.foe").length === 1 ? Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1 : document.querySelectorAll(".hp.foe").length > 1; }));
     const dots = () => ev(() => document.querySelector(".dust").toDataURL().length + ":" + document.querySelector(".dust").toDataURL().slice(-400));
-    const d0 = await dots(); await page.waitForTimeout(400);
+    await page.waitForTimeout(200); const d0 = await dots();
+    for (let k = 0; k < 2; k++) { await tap("[data-act=merge]"); await page.waitForTimeout(150); }      // 画面を作り直しても（合成のオン・オフ）、チリが1コマも動かないこと
+    await page.waitForTimeout(200);
     ok("背景の動きがオフの間、灯りもチリも止まっている", (await dots()) === d0 && await ev(() => getComputedStyle(document.querySelector(".backdrop .lit")).animationName === "none"));
     await set("view", "dust", 1); await page.waitForTimeout(400);
     const d1 = await dots(); await page.waitForTimeout(400);

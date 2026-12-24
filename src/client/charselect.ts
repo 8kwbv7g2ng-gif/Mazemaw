@@ -9,10 +9,12 @@ import { SIZE } from "./skin";
 import { esc } from "./text";
 import { uiIcon } from "./uiart";
 
-/** 顔の札。w・h＝大きさ、gap＝札の間（ui-rules の「6以上」）、group＝役割の間、label＝役割の名前の高さの位置、top＝1段めの高さの位置。役割ごとに 2列×2段 */
-const TILE = { w: 64, h: 52, gap: 6, group: 18, label: 302, top: 324, bleed: 5 } as const;
+/** 顔の札。w・h＝大きさ、gap＝札の横の間、gapY＝段の間（選ぶと4上がるので、上がっても6以上あくように広い。変更前は6）、group＝役割の間、label＝役割の名前の高さの位置、top＝1段めの高さの位置。役割ごとに 2列×2段 */
+const TILE = { w: 64, h: 52, gap: 6, gapY: 10, group: 18, label: 302, top: 324, bleed: 5 } as const;
 /** 左のチームの行（部屋のときだけ）。1人1行 */
 const TEAM = { top: 58, step: 45, face: 34 } as const;
+/** 決定ボタンの場所。押せないときに後ろへ敷く板（.chrplate）も、同じ場所に置く */
+const OK_AT = "left:566px;top:244px;width:220px;height:48px";
 /** パッシブの一覧。3階×3つ。x＝札の左端（その左に階の名前）、w・h＝札の大きさ、gap＝札の間 */
 const PASSIVE = { x: 62, top: 72, w: 236, h: 96, gap: 8 } as const;
 /** 役割の印。ほかの画面で使っている絵から、意味の近い物を選んだ（仮） */
@@ -35,7 +37,7 @@ function group(role: string, k: number, sel: string, others: readonly LobbyPlaye
 {
     const x0 = LEFT + k * (GROUP_W + TILE.group), four = CHARACTERS.filter(c => c.role === role).sort((a, b) => Number(isPlayable(b.id)) - Number(isPlayable(a.id)));
     return '<div class="abs hd chrrole" style="left:' + x0 + "px;top:" + TILE.label + "px;width:" + GROUP_W + 'px">' + uiIcon(ROLE_ICON[role] ?? "", 18) + esc(roleName(role)) + "</div>" +
-        four.map((c, i) => tile(c.id, c.name, sel, others.filter(p => p.char === c.id).map(p => esc(p.name)).join("・"), x0 + i % 2 * (TILE.w + TILE.gap), TILE.top + Math.floor(i / 2) * (TILE.h + TILE.gap))).join("");
+        four.map((c, i) => tile(c.id, c.name, sel, others.filter(p => p.char === c.id).map(p => esc(p.name)).join("・"), x0 + i % 2 * (TILE.w + TILE.gap), TILE.top + Math.floor(i / 2) * (TILE.h + TILE.gapY))).join("");
 }
 
 /** 右：名前・役割・得意なこと・人がら。data の trait は「得意なこと：人がら」の形 */
@@ -78,15 +80,15 @@ export function charPassivesHtml(sel: string): string
         '<button class="btn go" data-act="chrpasclose" style="left:300px;top:394px;width:200px;height:44px">閉じる</button></div>';
 }
 
-/** sel＝いま選びかけているキャラ、players＝部屋にいる全員（ひとり用は空。ほかの人が選んだキャラは押せない。同じキャラは、早い者勝ち）、me＝自分の番号 */
-export function charSelectHtml(sel: string, players: readonly LobbyPlayer[], me: number): string
+/** sel＝いま選びかけているキャラ、players＝部屋にいる全員（ひとり用は空。ほかの人が選んだキャラは押せない。同じキャラは、早い者勝ち）、me＝自分の番号、status＝部屋の知らせ（選んでいる間に通信が切れたことなどが、分かるように） */
+export function charSelectHtml(sel: string, players: readonly LobbyPlayer[], me: number, status: string): string
 {
     const others = players.filter(p => p.i !== me), room = players.length > 0, lost = others.some(p => p.char === sel), locked = !isPlayable(sel), no = lost || locked, name = esc(charDef(sel)?.name ?? "");
     // 中央のキャラは、戦闘と同じ部品（hero.ts）で動かす。#hero の中の絵は、動く絵が読めるまでの代わり
     return (locked ? '<div class="abs chrnone">' + uiIcon("lock", 120, 0.5) + "</div>" : '<div class="chrstage"><div class="abs hero" id="hero" data-char="' + sel + '">' + standHtml(sel) + "</div></div>") +
-        '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) : profile(sel)) +
+        '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) + '<div class="abs chrstatus">' + esc(status) + "</div>" : profile(sel)) +
         PLAYABLE.map((c, k) => group(c.role, k, sel, others)).join("") +
         '<button class="btn" data-act="chrpas" style="left:566px;top:10px;width:116px;height:40px">パッシブ</button>' +
         '<button class="btn" data-act="charback" style="left:690px;top:10px;width:96px;height:40px">もどる</button>' +
-        '<div class="abs chrplate"></div><button class="btn go chrok' + (no ? " dim" : "") + '"' + (no ? " disabled" : "") + ' data-act="charok" style="left:566px;top:244px;width:220px;height:48px">' + (lost ? "先に選ばれた" : locked ? "まだ使えない" : name + (room ? "にする" : "で始める")) + "</button>";
+        '<div class="abs chrplate" style="' + OK_AT + '"></div><button class="btn go chrok' + (no ? " dim" : "") + '"' + (no ? " disabled" : "") + ' data-act="charok" style="' + OK_AT + '">' + (lost ? "先に選ばれた" : locked ? "まだ使えない" : name + (room ? "にする" : "で始める")) + "</button>";
 }
