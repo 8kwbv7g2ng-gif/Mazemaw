@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）、ノアはコマ送り（frames.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -11,6 +11,9 @@ import kiriGlow from "./art/kiri_glow.webp";
 import kiriParts from "./art/kiri_rig.json";
 import noaFrames from "./art/noa_frames.webp";
 import noaSheet from "./art/noa_frames.json";
+import jackFrames from "./art/jack_frames.webp";
+import jackSheet from "./art/jack_frames.json";
+import { FlipHero, JACK } from "./flip";
 import { FrameHero, NOA, type Quake } from "./frames";
 import { Relight } from "./relight";
 import { Rig } from "./rig";
@@ -85,12 +88,13 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 export const hasHero = (id: string): boolean => id in HEROES;
 
 /** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
-interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
+interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string, aim?: [number, number]): void; step(dt: number): void; draw(): void }
 interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
+    jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
@@ -155,11 +159,12 @@ function shake(q: Quake): void
     if (a) shaking.push(a);
 }
 
-/** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
-export function playHero(name: string): number
+/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string, at?: [number, number]): number
 {
     if (!rig?.canvas.isConnected || calm()) return 0;
-    rig.play(name);
+    const box = rig.canvas.parentElement, [vx, vy, vw, vh] = (RIGS[rigId] as ActorDef).view;
+    rig.play(name, at && box ? [(at[0] - box.offsetLeft) / box.offsetWidth * vw + vx, (at[1] - box.offsetTop) / box.offsetHeight * vh + vy] : undefined);
     shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
     for (const q of RIGS[rigId]?.quake?.[name] ?? []) shake(q);
     return RIGS[rigId]?.hit[name] ?? 0;

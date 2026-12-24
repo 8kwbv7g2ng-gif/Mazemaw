@@ -43,6 +43,7 @@ interface App
     log: string[];
     mergeMode: boolean;
     target: number;               // 戦闘で狙う敵（敵が複数のとき）
+    struck: number;               // 今の攻撃を当てた敵。倒すと target は別の敵に移るので、動きのために別に覚える
     sel: number[];
     bmsg: string;
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
@@ -62,7 +63,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -169,7 +170,8 @@ function onCard(i: number): void
         if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
         render(); return;
     }
-    dispatch({ t: "card", i, e: targetFoe(b) });
+    app.struck = targetFoe(b);
+    dispatch({ t: "card", i, e: app.struck });
 }
 function onMerge(): void
 {
@@ -389,7 +391,7 @@ function handHtml(b: Battle, pl: number, ro = false): string
     }).join("");
 }
 
-function monsterSvg(boss: boolean, left = 530, top = 66, w = 170, h = 150): string
+function monsterSvg(boss: boolean, left: number, top: number, w: number, h: number): string
 {
     const f = boss ? SKIN.boss : SKIN.enemy;
     return '<svg class="abs" style="left:' + left + 'px;top:' + top + 'px" width="' + w + '" height="' + h + '" viewBox="-4 -8 56 56"><g fill="' + SKIN.dark + '"><ellipse cx="23" cy="42" rx="25" ry="4.6" opacity=".35"/><ellipse cx="23" cy="42" rx="20" ry="3" opacity=".6"/></g><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -397,6 +399,21 @@ function monsterSvg(boss: boolean, left = 530, top = 66, w = 170, h = 150): stri
 
 /** 狙う敵（押して選んだ敵。倒れていたら、生きている最初の敵） */
 const targetFoe = (b: Battle): number => pickFoe(b, app.target);
+
+/** 敵の絵の場所 [左, 上, 幅, 高さ]。1体のときは大きく、複数のときは横に並べる */
+function foeBox(b: Battle, i: number): [number, number, number, number]
+{
+    const n = foeCount(b), w = Math.floor(290 / n), size = Math.min(w - 8, 120);
+    return n < 2 ? [530, 66, 170, 150] : [510 + i * w + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)];
+}
+
+/** 飛ばした物を当てる場所。敵の絵の幅と高さに対する割合。顔のまん中ではなく、こちらを向いた側の端 */
+const FOE_HIT = [0.23, 0.42] as const;
+function foeSpot(b: Battle, i: number): [number, number]
+{
+    const [x, y, w, h] = foeBox(b, i);
+    return [x + w * FOE_HIT[0], y + h * FOE_HIT[1]];
+}
 
 /** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態・次の行動を、敵ごとに出す */
 function foesHtml(b: Battle): string
@@ -406,8 +423,7 @@ function foesHtml(b: Battle): string
     for (let i = 0; i < n; i++)
     {
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
-        const size = Math.min(w - 8, 120);
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)) +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", ...foeBox(b, i)) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
             '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
@@ -461,8 +477,8 @@ function battleHtml(pl: number = ME): string
     if (!b) return "";
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = previewHit(b, pl), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = maxHpIn(b, pl);
-    const fxX = app.fxSide === "enemy" ? 530 : 100;
-    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
+    const fxX = app.fxSide === "enemy" ? 530 : 0;            // 自分の側は、キャラに重ならないよう左に出す（変更前 100）
+    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss", ...foeBox(b, 0))) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:60px;width:250px;top:252px;text-align:center;font-size:13px;white-space:nowrap">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + energyDots(en) + "</b>" + "</div>" + stateLine(b, pl) + (ro ? "" : skillHtml(b, pl)) +
@@ -748,9 +764,11 @@ function render(): void
     mountHero();
     mountStones(stageEl);
     mountMap(mapScene);
+    const fight = app.run ? battleOf(app.run, ME) : null, foe = fight ? foeSpot(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined;
     let hit = 0;
     const fx = document.getElementById("fx");
-    if (app.fx) { if (fx) { fx.textContent = app.fx; if (app.fxSide === "enemy") fx.style.animationDelay = (hit = playHero("attack")) + "s"; fx.classList.add("on"); } app.fx = ""; }
+    // 自分の側に「－」の数字が出るのは、敵の攻撃を受けたときだけ（防ぎきると「防いだ！」になる）
+    if (app.fx) { if (fx) { fx.textContent = app.fx; if (app.fxSide === "enemy") fx.style.animationDelay = (hit = playHero("attack", foe)) + "s"; else if (app.fx.startsWith("－")) playHero("damage"); fx.classList.add("on"); } app.fx = ""; }
     const seen = sc === "battle" ? ME : app.watch ?? ME;      // 観戦しているときは、その人の戦い
     if (mountBattleFx(stageEl, inBattle ? battleOf(app.run as Run, seen) : null, seen, hit)) fx?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
 }
