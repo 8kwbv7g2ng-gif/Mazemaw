@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -355,6 +355,30 @@ describe("shop（通貨と商人）", () =>
         expect(again.ok).toBe(false); expect(r.members[1]!.coin).toBe(100);                // 売り切れ（通貨は減らない）
         act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
         expect(r.members[1]!.deck.length).toBe(10);
+    });
+    // 値段が「攻撃＋守り」だけで決まり、回復などの効果だけのカードがタダで並んでいた（2026-12-24 直した）
+    it("商人のカードは、レアリティごとの最低の値段より安くならない（効果だけのカードも、タダにならない）", () =>
+    {
+        const least = [12, 20, 32];
+        let effectOnly = 0;
+        for (const [k, c] of CHARACTERS.entries()) for (const floor of [0, 1, 2]) for (const seed of [k + 1, k + 101])
+        {
+            const r = newRun(seed, 1); r.members[0]!.char = c.id; r.floorIndex = floor;
+            for (const g of makeStock(r)) if (g.kind === "card")
+            {
+                if (g.card.a + g.card.g === 0) effectOnly++;
+                expect(g.price).toBeGreaterThanOrEqual(least[rarityOf(g.card) - 1]!);
+            }
+        }
+        expect(effectOnly).toBeGreaterThan(0);                                             // 効果だけのカードが並ぶ場面を、たしかに試している
+    });
+    it("カードの値段：強いカードは「攻撃＋守り」で決まり、最低の値段では変わらない", () =>
+    {
+        expect(cardPrice({ a: 10, g: 0, n: 0 })).toBe(16);
+        expect(cardPrice({ a: 6, g: 0, n: 0 })).toBe(12);                                  // 計算では 10。通常の最低 12
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k10" })).toBe(12);                       // 集中（通常）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k5" })).toBe(20);                        // 手当て（コスト2＝レア）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k188" })).toBe(32);                      // 命の光（コスト3＝超レア）
     });
     it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
     {
