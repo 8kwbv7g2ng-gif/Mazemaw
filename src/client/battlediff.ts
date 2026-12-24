@@ -1,0 +1,75 @@
+// 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
+// 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
+import { Battle, Card, canMerge, cardCost, foeCount, foeSt, mergeCard } from "../core";
+import floors from "../../data/floors.json";
+import { ailsOf } from "./ails";
+
+/** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく */
+export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean }
+/** ある瞬間の戦い。who＝画面の左にいる人（自分か、観戦している相手）。ails は「敵の番号:種類」→ 強さ */
+export interface Shot { who: number; turn: number; people: Record<number, Person>; ails: Record<string, number> }
+
+/** いまの状態を写しておく。ひとり用は同じ入れものを直していくので、並びは写しを取る（カード1枚ずつは、作り替えられるだけで直されない） */
+export function snap(b: Battle, who: number): Shot
+{
+    const people: Record<number, Person> = {}, ails: Record<string, number> = {};
+    for (const p of b.ps)
+    {
+        const s = b.st[p];
+        if (s) people[p] = { hand: [...s.hand], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done };
+    }
+    for (let i = 0; i < foeCount(b); i++) for (const a of ailsOf(foeSt(b, i))) ails[i + ":" + a.k] = a.power;
+    return { who, turn: b.turn, people, ails };
+}
+
+const same = (x: Card | undefined, y: Card | undefined): boolean => x !== undefined && y !== undefined && x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
+
+/** 合成：main・sub は前の手札での番号（メインが先）。rest は、残ったカードの前の番号（今の並び順）。できたカードは、今の手札の最後。recipe＝決まった2枚から、新しいカードができた（data/recipes.json） */
+export interface Merge { main: number; sub: number; rest: number[]; made: Card; recipe: boolean }
+
+/** その人が、前と今の間に合成したか。カードを出さずに手札が1枚減り、最後のカードが「なくなった2枚の合成」になっていれば、合成 */
+export function mergeOf(prev: Shot, now: Shot, p: number): Merge | null
+{
+    const a = prev.people[p], b = now.people[p];
+    if (!a || !b || prev.turn !== now.turn || a.played !== b.played || b.hand.length !== a.hand.length - 1) return null;
+    const gone: number[] = [], rest: number[] = [];
+    a.hand.forEach((c, i) => { if (rest.length < b.hand.length - 1 && same(c, b.hand[rest.length])) rest.push(i); else gone.push(i); });
+    const [i, j] = gone, made = b.hand[b.hand.length - 1];
+    if (gone.length !== 2 || i === undefined || j === undefined || !made) return null;
+    for (const [main, sub] of [[i, j], [j, i]] as const)
+    {
+        const x = a.hand[main] as Card, y = a.hand[sub] as Card;
+        if (canMerge(x, y) && same(mergeCard(x, y), made)) return { main, sub, rest, made, recipe: x.id !== y.id };
+    }
+    return null;
+}
+
+/** 前と今の間に出したカードの、前の手札での番号。出していなければ -1 */
+export function playedOf(prev: Shot, now: Shot, p: number): number
+{
+    const a = prev.people[p], b = now.people[p];
+    if (!a || !b || prev.turn !== now.turn || b.played !== a.played + 1) return -1;
+    const thrown = b.spent[a.spent.length];                                                // 出したカードは、番の終わりまで脇に置かれる（ほかの手札も減るカードがあるため、まずここを見る。変更前は捨て札を見ていた）
+    const k = thrown ? a.hand.findIndex(c => same(c, thrown)) : -1;
+    return k >= 0 ? k : a.hand.findIndex((c, i) => !same(c, b.hand[i]));                   // 脇に置かれない「1戦1回」のカード
+}
+
+/**
+ * その人のエネルギーが、いくつ増えたか（使った分は、引く前に戻して数える：コスト1で＋2のカードなら 2）。
+ * 番の始まりは、いつもの数（data/floors.json）を超えた分だけを数える。毎番の回復は「増えた」に入れない
+ */
+export function energyGain(prev: Shot | null, now: Shot, p: number): number
+{
+    const b = now.people[p], a = prev?.people[p], base = floors.player.energy;
+    if (!b || b.done) return 0;
+    if (!prev || !a) return now.turn === 1 && b.played === 0 ? Math.max(0, b.energy - base) : 0;      // 戦いの始まりだけ。途中から観戦したときは、カードで増えた分が混ざるので数えない
+    if (prev.turn !== now.turn) return Math.max(0, b.energy - base);
+    const k = playedOf(prev, now, p), cost = k >= 0 ? a.costs[k] ?? 0 : mergeOf(prev, now, p) ? floors.player.mergeCost : 0;
+    return Math.max(0, b.energy - (a.energy - cost));
+}
+
+/** 新しく付いた（強くなった）状態異常。fresh＝いままで無かったもの */
+export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean }[]
+{
+    return Object.entries(now.ails).filter(([k, n]) => n > (prev.ails[k] ?? 0)).map(([key]) => ({ key, fresh: prev.ails[key] === undefined }));
+}

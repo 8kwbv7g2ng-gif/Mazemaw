@@ -1,0 +1,16 @@
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio/key.png
+2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1b_map.png
+
+Redraw image 2 as one 16:9 picture in the highest resolution you can (4K if possible): replace all 3 mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
+Legs close together and almost straight, both feet pointing right.
+There is exactly ONE open map: the old torn sheet that hangs under the 2 rolls in image 1. It is folded like a paper fan and opens sideways; its real size never changes. Same worn paper, thin brown map lines (ignore the mannequin's boxes and red line). Both hands are always visible, with natural fingers.
+1: the left hand grips the front corner of the hanging map, below the rolls. The right hand still holds the rolls.
+2: the left hand has pulled the folded map forward, out from behind the rolls. Nothing hangs under the rolls any more.
+3: the left hand lifts the folded map in front of the belly. The rolls stay tucked under the right arm while the right hand reaches forward to the map.
+In all 3 the head is bowed and the eyes look down at the map, not at the enemy.
+They are frames of one animation, so face, clothes and size must be identical in all 3. Clean sharp ink lines, smooth edges.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet1b_map.png. If you can't, show it here.

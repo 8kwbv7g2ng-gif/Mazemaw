@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>カードの絵 見本3案</title>
+<meta name="claude:search" content="協力デッキ構築ゲーム Mazemaw のカードに付ける絵の見本。5つの役割の代表カードを、道具・人物・版画の3つの描き方で描き、同じカードの形で見比べるページ。カードを押すと絵だけを大きく見られる。暗い迷宮の色の、カードイラスト比較表。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+/* 色と文字は、ゲーム（src/client/skin.ts・style.css）と同じ */
+:root{color-scheme:dark;--paper:#1e1a24;--panel:#2f2838;--dark:#14111a;--cardBg:#2a2431;--ink:#e8dcc0;--text:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--goldBg2:#4a3a20;--atk:#c0605a;--def:#5a88b8;--mix:#a88a3a;--cyan:#7fe3ff;--head:'Yusei Magic','Hiragino Maru Gothic ProN',sans-serif;--body:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--text);font:500 16px/1.7 var(--body);overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:28px 16px 64px}
+h1,h2,h3{font-family:var(--head);font-weight:400;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,5vw,42px)}h2{font-size:clamp(23px,3.4vw,30px);margin-top:64px}h3{font-size:20px}
+p{margin:8px 0 0;max-width:42em}.sub{color:var(--sub);font-size:15px}
+/* 役割ごとの見比べ */
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px clamp(8px,3vw,36px);margin-top:20px}
+.cmp .hd{position:sticky;top:0;z-index:5;background:var(--paper);padding:10px 0 8px;text-align:center;font-family:var(--head);font-size:clamp(16px,2.6vw,22px);line-height:1.2;border-bottom:2px solid var(--ink)}
+.cmp .hd small{display:block;font:500 13px/1.3 var(--body);color:var(--sub)}
+.cmp .role{grid-column:1/-1;margin-top:22px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+.cmp .role span{color:var(--sub);font-size:15px}
+.w{container-type:inline-size;width:100%;max-width:260px;margin:auto}
+/* カード。--u がゲームの舞台の1目盛り */
+.card{--u:calc(100cqw / 104);position:relative;display:block;width:calc(var(--u)*104);height:calc(var(--u)*136);padding:0;background:var(--cardBg);border:calc(var(--u)*3) solid var(--ink);border-radius:calc(var(--u)*10);color:var(--text);font:500 calc(var(--u)*10)/1.2 var(--body);text-align:center;box-shadow:0 calc(var(--u)*3) calc(var(--u)*6) #0008}
+button.card{cursor:pointer}button.card:hover{filter:brightness(1.08)}button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+.t-atk{border-color:var(--atk)}.t-def{border-color:var(--def)}.t-mix{border-color:var(--mix)}
+.card .in{position:absolute;inset:0;background:#14111a;overflow:hidden;border-radius:calc(var(--u)*7)}
+.card img{position:absolute;left:0;top:calc(var(--u)*6);width:100%;height:calc(var(--u)*84);display:block}
+.card .in::before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:calc(var(--u)*30);background:linear-gradient(#14111a 24%,#14111ab0 60%,#14111a00)}
+.card .cost{position:absolute;z-index:3;left:calc(var(--u)*-8);top:calc(var(--u)*-8);width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;background:var(--goldBg2);border:calc(var(--u)*2) solid var(--gold);font:400 calc(var(--u)*14)/calc(var(--u)*20) var(--head)}
+.card .nm{position:absolute;z-index:2;left:calc(var(--u)*14);right:0;top:calc(var(--u)*3);font:400 calc(var(--u)*15)/1.2 var(--head);white-space:nowrap;text-shadow:0 0 calc(var(--u)*2) #14111a,0 0 calc(var(--u)*3) #14111a}
+.card .nm.s{font-size:calc(var(--u)*13)}
+.card .tx{position:absolute;z-index:2;left:0;right:0;bottom:0;min-height:calc(var(--u)*56);padding:calc(var(--u)*9) calc(var(--u)*3) calc(var(--u)*15);background:linear-gradient(#2a243100,#2a2431f2 calc(var(--u)*8),#2a2431);display:flex;flex-direction:column;justify-content:center;text-wrap:balance;border-radius:0 0 calc(var(--u)*7) calc(var(--u)*7)}
+.card .tx b{font:400 calc(var(--u)*17)/1.15 var(--head);color:var(--gold)}
+.card .tx .n{font-size:calc(var(--u)*12)}.card .tx .t{color:var(--text)}.card .tx .p{color:var(--cyan)}
+.card .kd{position:absolute;z-index:3;left:0;right:0;bottom:calc(var(--u)*2);font-size:calc(var(--u)*10);line-height:1.2}
+/* いまのカード（絵なし） */
+.old .nm{position:static;display:block;margin:calc(var(--u)*8) 0 0 calc(var(--u)*10)}
+.old .tx{position:static;background:none;min-height:0;margin:calc(var(--u)*4) calc(var(--u)*8) 0;padding:calc(var(--u)*5) 0 0;border-top:calc(var(--u)*1) solid var(--ink)}
+.old .tx .t{color:var(--sub)}
+/* 手札 */
+.hands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 20px;margin-top:20px}
+.hand{container-type:inline-size;margin-top:8px}
+.stage{--s:calc(100cqw / 540);position:relative;height:calc(var(--s)*200);overflow:hidden;border:2px solid var(--ink);border-radius:8px;background:var(--dark) url(ground.webp) center/cover}
+.stage .w{position:absolute;width:calc(var(--s)*104);top:calc(var(--s)*32);transform-origin:50% 130%}
+/* 比べる表 */
+.pts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px 32px;margin-top:20px}
+.pts dl{margin:10px 0 0;font-size:15px;line-height:1.65}.pts dt{color:var(--gold);font-family:var(--head);margin-top:12px}.pts dd{margin:0}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:14px clamp(20px,6vw,60px);margin-top:20px}
+.ba figure{margin:0}.ba figcaption{text-align:center;margin-top:8px;font-size:15px}
+dialog{width:min(94vw,686px);padding:0;border:2px solid var(--ink);border-radius:10px;background:var(--dark);color:var(--text)}
+dialog::backdrop{background:#0b0910d9}
+dialog img{display:block;width:100%;height:auto}dialog div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+dialog button{flex:none;white-space:nowrap;min-height:44px;padding:0 20px;font:400 16px var(--head);background:var(--goldBg2);color:var(--text);border:2px solid var(--gold);border-radius:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>カードの絵 見本3案</h1>
+<p>役割ごとに代表のカードを1枚ずつ選び、同じカードを3つの描き方で描きました。カードを押すと、絵だけを大きく見られます。</p>
+<div class="cmp" id="cmp"></div>
+
+<h2>手札に並べたとき</h2>
+<p class="sub">1階の背景の上に、いまの手札と同じ並べ方で置いています。小さくても何のカードか分かるかを見てください。</p>
+<div class="hands" id="hands"></div>
+
+<h2>3案の違い</h2>
+<div class="pts">
+<section><h3>案A 道具</h3><dl>
+<dt>良いところ</dt><dd>何のカードか、ひと目で分かる。背景と同じ描き方なので、戦闘の画面になじむ。</dd>
+<dt>気になるところ</dt><dd>「作戦指示」のような、形の無いカードは、何の道具で表すかを考える必要がある。</dd>
+<dt>330枚に増やすとき</dt><dd>剣・盾・びんなどの形を作り、向きや光を変えて使い回す。すべてコードで描ける。</dd></dl></section>
+<section><h3>案B 人物</h3><dl>
+<dt>良いところ</dt><dd>キャラへの愛着がわく。役割の違いがいちばん伝わる。</dd>
+<dt>気になるところ</dt><dd>専用カードは、同じ役割の4人で使う。ザンクで遊んでいても、カードにはキリが出る。小さいと、どのカードも同じ人に見えやすい。</dd>
+<dt>330枚に増やすとき</dt><dd>カードごとに新しいポーズの絵が要る。いま絵があるのは20人のうち5人。AI（Muse）の絵を使うので、商用に使えるかの確認も残っている。</dd></dl></section>
+<section><h3>案C 版画</h3><dl>
+<dt>良いところ</dt><dd>いちばん個性が強く、小さくてもくっきり見える。形の無い効果も、しるしのような絵で表せる。</dd>
+<dt>気になるところ</dt><dd>キャラや背景の細かい絵とは、描き方がはっきり違う。</dd>
+<dt>330枚に増やすとき</dt><dd>平らな形の組み合わせなので、3案の中でいちばん数を増やしやすい。すべてコードで描ける。</dd></dl></section>
+</div>
+<p class="sub">データの量は、330枚そろえて案Aが約3.5MB、案Bが約3MB、案Cが約6MBの見込みです（ゲーム全体の目標は30MB以内）。</p>
+
+<h2>全部のカードに絵を入れる置き方</h2>
+<p>いまは説明が長いカードの絵を省いていて、330枚のうち211枚に絵がありません。絵をカードの上いっぱいに広げ、説明を下から重ねると、長い説明でも絵が残ります。</p>
+<div class="ba" id="ba"></div>
+<p class="sub">役割の色（赤・青・紫・青緑・緑）は仮です。カードの名前・数値・枠の色は、いまのゲームのままです。</p>
+</main>
+<dialog id="dlg" aria-label="絵を大きく見る"><img id="big" alt=""><div><span id="cap"></span><button id="close" type="button">閉じる</button></div></dialog>
+<script>
+{
+const ROLES = [
+ { id: "slayer", role: "Slayer", ja: "攻め", nm: "連続斬り", cost: 1, t: "t-atk", kd: ["攻撃", "--atk"], n: ["2", "ダメージ"], x: "2×5回攻撃", p: "千本突き" },
+ { id: "guardian", role: "Guardian", ja: "守り", nm: "城壁", cost: 2, t: "t-def", kd: ["スキル・レア", "--def"], n: ["16", "守り"], x: "高い守り", p: "破城の一撃" },
+ { id: "tactician", role: "Tactician", ja: "補助", nm: "星読み", cost: 1, t: "t-mix", kd: ["スキル", "--def"], x: "次の攻撃＋6。1枚引く" },
+ { id: "cleric", role: "Cleric", ja: "回復", nm: "命の灯火", cost: 2, t: "t-mix", kd: ["スキル・レア", "--def"], x: "全員に回復4。倒れた仲間がいれば体力4で蘇生" },
+ { id: "wildcard", role: "Wildcard", ja: "運まかせ", nm: "さいころ一撃", cost: 2, t: "t-atk", kd: ["攻撃・レア", "--atk"], n: ["18", "ダメージ"], x: "55％で当たる" },
+];
+const ART = [["a", "案A 道具", "道具を大きく"], ["b", "案B 人物", "キャラの一場面"], ["c", "案C 版画", "1色刷りのしるし"]];
+const WHAT = { a: ["刀と、5回分の残像", "壁のように並ぶ大盾", "星をかこむ天球儀", "仲間4人へ届く灯り", "転がるさいころとコイン"], b: ["キリの5連の斬り", "攻撃を受け止めるノア", "星図の前のヴィオ", "火をともすユノ", "さいころを投げるジャック"], c: ["5回斬られた赤い月", "盾の形をした城", "星をうつす目", "両手で包む火", "地面を割るさいころ"] };
+const inner = (r, k) => (k ? `<span class="in"><img src="${k}_${r.id}.webp" alt=""></span>` : "") + `<span class="cost">${r.cost}</span><span class="nm${r.nm.length > 5 ? " s" : ""}">${r.nm}</span><span class="tx">${r.n ? `<span class="n"><b>${r.n[0]}</b> ${r.n[1]}</span>` : ""}<span class="t">${r.x.replace(/＋\d+。?/g, "<nobr>$&</nobr>").replace(/。(?=[^<])/g, "。<wbr>")}</span>${r.p ? `<span class="p">◇対：${r.p}</span>` : ""}</span><span class="kd" style="color:var(${r.kd[1]})">${r.kd[0]}</span>`;
+const $ = i => document.getElementById(i);
+$("cmp").innerHTML = ART.map(a => `<div class="hd">${a[1]}<small>${a[2]}</small></div>`).join("") + ROLES.map((r, i) => `<div class="role"><h3>${r.role}（${r.ja}）</h3><span>「${r.nm}」</span></div>` + ART.map(a => `<div class="w"><button type="button" class="card ${r.t}" data-k="${a[0]}" data-i="${i}" aria-label="${a[1]}：${r.nm}。${WHAT[a[0]][i]}。大きく見る">${inner(r, a[0])}</button></div>`).join("")).join("");
+$("hands").innerHTML = ART.map(a => `<section><h3>${a[1]}</h3><div class="hand"><div class="stage">${ROLES.map((r, i) => { const m = i - 2; return `<div class="w" style="left:calc(var(--s)*${26 + i * 96});transform:rotate(${m * 4}deg) translateY(calc(var(--s)*${m * m * 3}));z-index:${i + 1}"><div class="card ${r.t}">${inner(r, a[0])}</div></div>`; }).join("")}</div></div></section>`).join("");
+const L = ROLES[3];
+$("ba").innerHTML = `<figure><div class="w"><div class="card old ${L.t}">${inner(L, "")}</div></div><figcaption>いま（絵なし）</figcaption></figure><figure><div class="w"><div class="card ${L.t}">${inner(L, "a")}</div></div><figcaption>新しい置き方（絵は案A）</figcaption></figure>`;
+$("cmp").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const { k, i } = b.dataset, a = ART.find(x => x[0] === k); $("big").src = `${k}_${ROLES[i].id}.webp`; $("big").alt = WHAT[k][i]; $("cap").textContent = `${a[1]}「${ROLES[i].nm}」：${WHAT[k][i]}`; $("dlg").showModal(); });
+$("close").addEventListener("click", () => $("dlg").close());
+$("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
+}
+</script>
+</body>
+</html>

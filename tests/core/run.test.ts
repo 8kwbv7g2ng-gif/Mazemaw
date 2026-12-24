@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
+import { CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -57,6 +57,20 @@ describe("run（戦いとのつなぎ）", () =>
         settleBattle(r, b2, false);
         expect(r.status).toBe("lost");
     });
+    it("ボス戦に負けても、戦っていた人が倒れるだけ。全員が倒れたら、終わり", () =>
+    {
+        const r = newRun(2, 3); const b = startBossBattle(r, 0); joinRunBattle(r, 1);
+        b.hp[0] = 0; b.hp[1] = 0;
+        settleBattle(r, b, false);
+        expect(r.status).toBe("playing"); expect(r.boss).toBeNull();
+        expect([0, 1, 2].map(p => r.members[p]!.hp)).toEqual([0, 0, floors.player.hp]);
+        const b2 = startBossBattle(r, 2); b2.hp[2] = 0;
+        settleBattle(r, b2, false);
+        expect(r.status).toBe("lost");
+        const solo = newRun(2, 1); const b3 = startBossBattle(solo, 0); b3.hp[0] = 0;      // ひとりで遊んでいるときは、負けたら終わり
+        settleBattle(solo, b3, false);
+        expect(solo.status).toBe("lost");
+    });
     it("通しで1回、戦いを最後まで動かせる（番の終わり→次の番→勝ち）", () =>
     {
         const r = newRun(3, 2); const b = startSoloBattle(r, 0);
@@ -104,6 +118,16 @@ describe("run（報酬・イベント）", () =>
         r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
         expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
         expect(restUpgrade(r, 0)).toBeNull();
+    });
+    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。数字が増えないカードは選ばない", () =>
+    {
+        const r = newRun(6, 1), m = r.members[0]!;
+        m.deck.push({ a: 4, g: 0, n: 0, id: "k1" });      // 連斬（2回攻撃）。最初の攻撃（6）より弱いので、これが選ばれる
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
+        expect(m.deck[m.deck.length - 1]).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
+        const one = CARD_DEFS.find(d => d.a === 1 && d.g === 0)!;
+        m.deck = [{ a: 1, g: 0, n: 0, id: one.id }];
+        expect(restUpgrade(r, 0)).toBeNull(); expect(m.deck[0]!.n).toBe(0);
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {
@@ -166,6 +190,27 @@ describe("save（版つきのセーブ）", () =>
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
+    });
+    it("版6〜8のセーブ：戦っている最中の敵に、名前から id が付く（大技を引けるように）。群れの印は外して引き、ボスには付かない", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0), old = JSON.parse(serialize(r)); old.v = 6;
+        old.solo[0].enemy = { name: "石ネズミＡ", max: 20, hp: 20, pat: [[4, "self"]] }; old.solo[0].mobs = [{ name: "小鬼", max: 20, hp: 20, pat: [[4, "self"]] }];
+        expect(b.enemy.id).toBeDefined();
+        const v8 = { ...old, v: 8, picks: {}, members: r.members }, reads = [old, { ...v8, v: 7 }, v8].map(x => parseSave(JSON.stringify(x)));
+        for (const res of reads) if (!res.ok) throw new Error(res.reason); else { expect(res.run.v).toBe(SAVE_VERSION); expect([res.run.solo[0]!.enemy.id, res.run.solo[0]!.mobs![0]!.id, res.run.solo[0]!.enemy.name]).toEqual(["s6", "s1", "石ネズミＡ"]); }
+        const boss = newRun(3, 1); startBossBattle(boss, 0); expect(boss.boss!.enemy.id).toBeUndefined(); const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 6 })); expect(again.ok && again.run.boss).toEqual(boss.boss);
+    });
+    it("版7（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
+    {
+        const r = newRun(3, 2);
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 7 }));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); const b = startBossBattle(res.run, 0); expect(b.enemy.hp).toBe(b.enemy.max); }
+        r.floor.bossHp = 40;
+        const kept = parseSave(serialize(r));
+        expect(kept.ok).toBe(true); if (kept.ok) expect(startBossBattle(kept.run, 0).enemy.hp).toBe(40);
+        const v8 = parseSave(JSON.stringify({ ...r, v: 8 })); expect(v8.ok && v8.run.floor.bossHp).toBe(40);
+        for (const bad of [0, -5, "40", null]) expect(parseSave(JSON.stringify({ ...r, floor: { ...r.floor, bossHp: bad } })).ok).toBe(false);
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

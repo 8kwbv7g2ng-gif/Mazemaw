@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
-import { enemiesFor, groupRule } from "./enemies";
+import { enemiesFor, enemyIds, groupRule } from "./enemies";
 import { relicSum } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { bonusOf } from "./gear";
@@ -28,10 +28,14 @@ import { Rng } from "./rng";
  *        （6 → 7 の変換：passives を空にし、いまの階までの分を、まとめて選べるように picks に入れる。戦いの途中なら、その戦いが終わってから選ぶ）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
+ *  8 …… ボスに負けても挑戦が続くようになり（2026-12-24 ユーザー決定）、地図の状態（floor）に bossHp（ボスの残り体力。まだ負けていなければ項目ごと無い）が増えた。
+ *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
+ *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
+ *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 9;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -107,16 +111,17 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
-    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力は少なめ）
+    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力も攻撃も、1体のときより少なめ）
     {
         const g = groupRule();
         const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(([d, t]) => [(d as number) > 0 ? Math.floor(((d as number) * g.hitPercent + 50) / 100) : d as number, t as Target] as [number, Target]) }; };
+            const cut = (v: number, percent: number): number => Math.floor((v * percent + 50) / 100), attack = more.length > 1 ? g.threeAttackPercent : g.twoAttackPercent;
+            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
-            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat;
             b.mobs = more.map(mk);
             const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
@@ -140,10 +145,11 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     return b;
 }
 
-/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる） */
+/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる。前に負けた戦いがあれば、残った体力から。2026-12-24 ユーザー決定） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
     const b = newBossBattle(run.floorIndex, run.players, [finder]);
+    if (run.floor.bossHp !== undefined) b.enemy.hp = Math.min(b.enemy.max, run.floor.bossHp);
     openBattle(run, b, [finder]);
     run.boss = b;
     return b;
@@ -187,16 +193,15 @@ export function nextBattleRound(run: Run, b: Battle): void
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：ひとりでの挑戦か、ボス戦の全滅なら、挑戦が終わる（status = "lost"）。仲間がいるときのひとりの戦いの負けは、その人が倒れるだけ（全員が倒れたら終わり）。どちらも、その戦いを閉じる。
+ * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
+ * ボス戦も同じ（2026-12-24 ユーザー決定。変更前：ボス戦の全滅は、ほかに元気な仲間がいても終わり）。ボス戦の間、済んだ仲間は歩けず加勢できないので、見つけた人の負けだけで終わると理不尽なため。
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
-    // 負け：ひとりの戦いで、仲間がほかにもいるときは、その人だけが倒れる（挑戦は続く）。ボス戦の全滅や、ひとりで遊んでいるときは、挑戦が終わる
-    if (!won && !(b.kind === "solo" && run.players > 1)) run.status = "lost";
-    if (allDown(run)) run.status = "lost";
+    if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
 }
 
 /** 全員が倒れた（体力0）か */
@@ -291,6 +296,14 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) { members[k] = { ...m, passives: [] }; picks[k] = Array.from({ length: upTo }, (_, i) => i + 1); }
         return { ...old, v: 7, members, picks };
     },
+    7: old => ({ ...old, v: 8 }),
+    8: old =>
+    {
+        const ids = new Map(enemyIds()), named = (f: unknown): unknown => { const x = f as { name?: string }, id = ids.get((x?.name ?? "").replace(/[ＡＢＣ]$/, "")); return id ? { id, ...x } : f; };      // 末尾のＡＢＣは、群れの印
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
+        return { ...old, v: 9, solo };
+    },
     5: old =>
     {
         const members: Record<string, unknown> = {};
@@ -345,6 +358,8 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const bh = x.floor.bossHp;
+    if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
