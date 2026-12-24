@@ -345,12 +345,15 @@ const wearPlus = (kind: Wear, d: GearDef | undefined): string => (kind === "weap
 /** 段（ノーマル・特殊効果・レア）の札。レアだけ金色にする */
 const tierTag = (d: GearDef | undefined): string => '<span class="tier' + (tierOf(d) === 3 ? " rare" : "") + '">' + esc(TIER_NAMES[tierOf(d) - 1] ?? "") + "</span>";
 
+/** 店の武器・防具を並べる位置（2列）。押す場所どうしを6以上離す。カードの大きさは style.css の .card.gear（246×75） */
+const GEAR_POS = { left: 288, top: 214, stepX: 252, stepY: 81 } as const;
+
 /** 店の武器・防具（仮の見た目）。名前と効果が長いので、横長にする。買うのは、押して開く「くわしく見る」画面から（手がかりの文を読んでから選べるように） */
 function gearGoodHtml(kind: Wear, id: string, sid: string, price: number, i: number): string
 {
     const d = gearDef(kind, id);
-    return '<button class="card gear ' + wearClass(kind) + '" data-act="look" data-slot="' + kind + '" data-id="' + id + '" data-sid="' + sid + '" style="left:' + (288 + i % 2 * 252) + "px;top:" + (213 + Math.floor(i / 2) * 82) + 'px">' +
-        "<span>" + gearArt(kind, id, SIZE.gearArt) + tierTag(d) + '</span><span class="tx"><span class="nm">' + esc(d?.name ?? "？") + '</span><span class="ds"><b>' + wearPlus(kind, d) + "</b>　" + price + currencyName +
+    return '<button class="card gear ' + wearClass(kind) + '" data-act="look" data-slot="' + kind + '" data-id="' + id + '" data-sid="' + sid + '" style="left:' + (GEAR_POS.left + i % 2 * GEAR_POS.stepX) + "px;top:" + (GEAR_POS.top + Math.floor(i / 2) * GEAR_POS.stepY) + 'px">' +
+        "<span>" + gearArt(kind, id, SIZE.gearArt) + tierTag(d) + '</span><span class="tx"><span class="nm">' + esc(d?.name ?? "？") + '</span><span class="ds"><b>' + wearPlus(kind, d) + "</b>　<b>" + price + "</b>" + currencyName +
         (d?.effects ?? []).map(e => "<br>・" + esc(effectText(e, "short"))).join("") + "</span></span></button>";
 }
 
@@ -372,7 +375,7 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
     if (sid !== null && pl === ME && me)
     {
         const price = good ? priceFor(me, good.price) : 0, old = gearDef(kind, me[kind]);
-        note = !good ? "ほかの人が、先に買った。" : me.coin < price ? currencyName + "が足りない（あと " + (price - me.coin) + "）" : old ? "いまの「" + old.name + "」（" + wearPlus(kind, old) + "）は、" + sellPrice(old) + currencyName + "で売れる" : "";
+        note = !good ? "ほかの人が、先に買った。" : me.coin < price ? currencyName + "が足りない（あと " + (price - me.coin) + "）" : old ? "買うと、いまの「" + old.name + "」（" + wearPlus(kind, old) + "）は " + sellPrice(old) + currencyName + "で売れる" : "";
         buy = '<button class="btn flow go' + (good && me.coin >= price ? "" : " dim") + '" data-act="buy" data-sid="' + sid + '">' + (good ? price + currencyName + "で買う" : "売り切れ") + "</button>";
     }
     return '<div class="over look"><div class="in"><span class="art ' + wearClass(kind) + '">' + gearArt(kind, id, SIZE.lookArt) + '</span><div class="tx">' + tierTag(d) + '<span class="kd">' + (kind === "weapon" ? "武器" : "防具") + '</span><div class="t">' + esc(d?.name ?? "？") + "</div>" +
@@ -589,12 +592,12 @@ function pic(type: PendingEvent["type"]): string
     return '<path d="M40 150 L70 100 L100 150 L130 100 L160 150 L190 100 L200 150Z" fill="' + SKIN.stone + '" stroke="' + ink + '" stroke-width="3"/><rect x="30" y="150" width="180" height="14" fill="' + SKIN.stoneDark + '"/>';
 }
 
-/** 装備と持ち物の1行 */
+/** 武器・防具・道具を1行ずつ。道具は3つ持つと長いので、入りきらない分は「…」にする（全部は「持ち物」で見られる） */
 function gearLine(m: { weapon: string | null; armor: string | null; items: string[] } | undefined): string
 {
     if (!m) return "";
     const n = (k: "weapon" | "armor" | "item", id: string | null): string => gearDef(k, id)?.name ?? "なし";
-    return "武器 " + n("weapon", m.weapon) + "<br>防具 " + n("armor", m.armor) + "<br>道具 " + (m.items.length ? m.items.map(id => n("item", id)).join("・") : "なし");
+    return "武器 " + n("weapon", m.weapon) + "<br>防具 " + n("armor", m.armor) + '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">道具 ' + (m.items.length ? m.items.map(id => n("item", id)).join("・") : "なし") + "</div>";
 }
 
 function eventHtml(pl: number = ME): string
@@ -650,9 +653,10 @@ function eventHtml(pl: number = ME): string
         '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
-        '<div class="panel" style="left:24px;top:324px;width:240px;height:86px;padding:4px 10px;font-size:12px;line-height:1.25">体力 ' + hp + "／" + maxHpOf(run.members[pl] ?? {}) + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "<br>" + gearLine(run.members[pl]) + "</div>" +
-        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? (app.shopTab === 1 ? "武器・防具は、押すとくわしく見られる。" : "") + "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
-        (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
+        '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.35">体力 ' + hp + "／" + maxHpOf(run.members[pl] ?? {}) + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "<br>" + gearLine(run.members[pl]) + "</div>" +
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? (app.shopTab === 1 ? "武器・防具は、押すと、くわしく見て買えます。" : "") + "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
+        (!ro ? "" : ev.type === "shop" ? '<button class="btn go" data-act="unwatch" style="left:660px;top:88px;width:120px;height:48px;font-size:14px;line-height:1.25">観戦をやめて<br>地図にもどる</button>'      // 店は品物が下まで並ぶので、空いている「店を出る」の場所に置く
+            : '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>');
 }
 
 /** 休憩で、コインを払って回復するボタン（パッシブ「投資」を持つ人だけ）。何度でも押せて、休憩は続く */

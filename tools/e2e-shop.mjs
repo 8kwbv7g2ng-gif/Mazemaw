@@ -96,11 +96,36 @@ try
     await guest.page.click("[data-act=lookclose]", F);
     ok("装備の数が、2人とも1つ減る", (await tab(host.page, 1)).includes("3") && (await tab(guest.page, 1)).includes("3"));
 
-    // 店を出る
-    for (const u of [host, guest]) await u.page.click("[data-act=shopout]", F);
-    for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    // 店を出る。先に出たゲストは、ホストの店を観戦できる
+    const map = u => u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    await guest.page.click("[data-act=shopout]", F); await map(guest);
+    await guest.page.click("[data-act=watch]", F);
+    await guest.page.waitForSelector(".card.gear", { timeout: 8000 });
+    ok("観戦中の店で、「観戦をやめて」が品物に重ならない", await guest.page.evaluate(() =>
+    {
+        const b = document.querySelector("[data-act=unwatch]").getBoundingClientRect();
+        return [...document.querySelectorAll(".card,[data-act=tab]")].every(e => { const r = e.getBoundingClientRect(); return r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom; });
+    }));
+    if (process.env.SHOT) await guest.page.screenshot({ path: process.env.SHOT + "/watch-shop.png" });
+    await guest.page.click("[data-act=unwatch]", F);
+    await host.page.click("[data-act=shopout]", F);
+    for (const u of [host, guest]) await map(u);
     ok("2人とも、店を出て地図にもどれた", true);
-    ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+
+    // くわしく見ている間に、ホストとの通信が切れたとき
+    await host.page.click("[data-act=inv]", F); await host.page.click(".worn [data-act=look]", F);
+    await guest.page.click("[data-act=inv]", F); await guest.page.click(".worn [data-act=look]", F);
+    ok("持ち物の武器を押しても、くわしく見る画面が開く", (await guest.page.$$(".look .t")).length === 1);
+    const before = errors.length;                                           // 空のページへ移すと、ホストの側だけ「保存の場所が読めない」エラーが出る。ゲームの不具合ではないので、数えない
+    await host.page.goto("about:blank");      // 閉じるだけだと、相手に伝わるまで30秒かかる
+    await guest.page.waitForFunction(() => document.body.textContent.includes("止まった"), null, { timeout: 30000 });
+    ok("くわしく見ている間に通信が切れても、「止まった」がいちばん上に出る", await guest.page.evaluate(() =>
+    {
+        const s = document.getElementById("stage").getBoundingClientRect(), top = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)?.closest(".over");
+        return !!top && !top.classList.contains("look") && top.textContent.includes("止まった");
+    }));
+    const bad = errors.slice(0, before).concat(errors.slice(before).filter(e => !(e.startsWith("ホスト:") && e.includes("localStorage"))));
+    ok("最後までエラーが出ていない", bad.length === 0, bad.slice(0, 3).join(" | "));
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 400)); }
 finally
