@@ -298,6 +298,27 @@ void track(inout vec3 c, vec2 p, vec2 at, float s, float a)
 /** 光が消えた闇。at から遠いほど暗い */
 void gloom(inout vec3 c, vec2 p, vec2 at, float R, float amt) { float d = length((p - at) * vec2(0.9, 1.0)) + (f2(p * 0.12) - 0.5) * 9.0; c = mix(c, vec3(0.025, 0.030, 0.050), S(R * 0.5, R * 1.5, d) * amt); }
 
+/** 紙ふぶき：赤・緑・白・紫の四角い紙 */
+void confetti(inout vec3 c, vec2 p, float seed, float n)
+{
+    for (float i = 0.0; i < n; i++)
+    {
+        vec2 at = vec2(h2(vec2(i, seed)) * 98.0, 10.0 + h2(vec2(i, seed + 1.0)) * 60.0), q = rot(6.28 * h2(vec2(i, seed + 2.0))) * (p - at); float k = h2(vec2(i, seed + 3.0)), w = 0.45 + 0.75 * h2(vec2(i, seed + 4.0)); q.y += 0.25 * sin(q.x * 1.6);
+        vec2 e = abs(q) - vec2(1.35, w); float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0); vec3 k3 = k < 0.30 ? vec3(0.86, 0.26, 0.24) : k < 0.58 ? vec3(0.36, 0.72, 0.36) : k < 0.80 ? vec3(0.98, 0.95, 0.84) : vec3(0.60, 0.42, 0.78);
+        c = mix(c, INK, S(0.55, 0.2, d) * 0.85); c = mix(c, k3 * (0.80 + 0.35 * S(-1.0, 1.0, q.x)), S(0.12, -0.12, d));
+    }
+}
+/** 荒い波。y＝いちばん奥の波の高さ、h＝波の大きさ */
+void waves(inout vec3 c, vec2 p, float y, float h, float seed)
+{
+    for (float i = 0.0; i < 4.0; i++)
+    {
+        float x = p.x * (0.052 + 0.006 * i) + seed + i * 1.9, k = 1.0 - abs(sin(x + 0.35 * sin(x * 2.0))), top = y + i * h * 0.62 - h * pow(k, 1.5) - 0.8 * f2(vec2(p.x * 0.4, i + seed)), d = p.y - top; if (d < -1.5) continue;
+        float st = S(0.45, 0.75, n2(vec2((d - h * k) * 0.55 + i * 7.0, p.x * 0.05))); vec3 w = mix(mix(vec3(0.05, 0.13, 0.20), vec3(0.20, 0.50, 0.54), exp(-max(d, 0.0) / (h * 0.8))), vec3(0.48, 0.78, 0.76), st * 0.35 * exp(-max(d, 0.0) / h));
+        c = mix(c, INK, S(-0.9, -0.3, d)); c = mix(c, w, S(-0.1, 0.2, d)); float fo = 1.0 + 2.6 * k * n2(vec2(p.x * 0.7, i * 5.0 + d * 0.5)); c = mix(c, vec3(0.94, 1.0, 0.96), S(0.0, 0.3, d) * S(fo + 0.4, fo - 0.3, d));
+    }
+}
+
 // ---- 道具の1点を塗る ----
 vec3 body(vec2 p, vec4 g, vec4 m)
 {
@@ -342,6 +363,8 @@ vec3 body(vec2 p, vec4 g, vec4 m)
     else if (mt == 31.0) { a = vec3(0.05, 0.14, 0.11); b = vec3(0.24, 0.46, 0.26); c = vec3(0.72, 0.86, 0.48); v = min(v * 1.08 + 0.06, 1.0) * (1.0 - 0.40 * m.w); }
     else if (mt == 32.0) { a = vec3(0.11, 0.12, 0.20); b = vec3(0.40, 0.44, 0.54); c = vec3(0.84, 0.88, 0.92); v = clamp(v * 1.05 + 0.05 + 0.16 * (n2(p * vec2(1.6, 0.7)) - 0.5), 0.0, 1.0); }
     else if (mt == 33.0) { a = vec3(0.13, 0.07, 0.08); b = vec3(0.45, 0.29, 0.20); c = vec3(0.86, 0.66, 0.45); v = clamp(v * 1.05 + 0.05 + 0.16 * (n2(p * vec2(1.6, 0.7)) - 0.5), 0.0, 1.0); }
+    else if (mt == 34.0) { a = vec3(0.04, 0.12, 0.10); b = vec3(0.14, 0.42, 0.25); c = vec3(0.58, 0.84, 0.52); v = min(v * 1.08 + 0.05, 1.0); }
+    else if (mt == 35.0) { a = vec3(0.32, 0.12, 0.18); b = vec3(0.82, 0.50, 0.50); c = vec3(1.0, 0.86, 0.80); v = min(v * 1.08 + 0.05, 1.0); }
     else if (mt == 19.0) { a = vec3(0.10, 0.17, 0.30); b = vec3(0.42, 0.62, 0.80); c = vec3(0.96, 1.0, 1.0); float k = m.w * 1.6; v = clamp(0.46 + 0.22 * m.w + 0.30 * S(0.12, 0.08, abs(fract(k) - 0.35)) + br * 0.2, 0.0, 1.0); }
     else if (mt == 16.0) { a = vec3(0.16, 0.02, 0.05); b = vec3(0.55, 0.10, 0.11); c = vec3(0.90, 0.40, 0.31); }
     else { a = vec3(0.05, 0.03, 0.06); b = vec3(0.13, 0.05, 0.09); c = vec3(0.30, 0.12, 0.16); }
