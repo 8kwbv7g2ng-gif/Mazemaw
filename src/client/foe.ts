@@ -6,7 +6,7 @@ import { FOE_ART } from "./art/foe";
 import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
 import { motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
-import { FIELD, FOE_SHADE } from "./skin";
+import { FIELD, FOE_SHADE, HUD } from "./skin";
 
 /** 部品1つ。n＝名前、up＝付いている親の番号（−1＝無し）、at＝軸、end＝先（足首・手首。無い部品もある）、x・y＝置く場所、w・h・u・v＝部品の絵の中の大きさと場所（画素）。場所はどれも、体のまん中の足もとが (0, 0) の、舞台の値 */
 interface FoePart { n: string; up: number; at: number[]; end?: number[]; x: number; y: number; w: number; h: number; u: number; v: number }
@@ -386,7 +386,7 @@ let raf = 0, last = 0;
 
 /** いま出ている、技の光やほこり。t＝始めてからの秒数 */
 const flashes: { list: readonly Fx[]; t: number; at: FxPlace }[] = [];
-const HERO = [180, 142] as const, HERO_FOOT = 214, FX_FINE = 1.5;      // 狙われた人（画面の左のキャラ）のまん中と足もと。光の絵の細かさ（舞台の1あたりの画素数）
+const HERO = [HUD.heroMid - 5, 142] as const, HERO_FOOT = 214, FX_FINE = 1.5;      // 狙われた人（画面の左のキャラ）のまん中と足もと。光の絵の細かさ（舞台の1あたりの画素数）
 let sky: HTMLCanvasElement | null = null;          // 光を描く canvas。出ている間だけ、画面に置く
 /** 動き m の光を始める */
 function flash(f: OnStage, m: FoeMotion | null): void

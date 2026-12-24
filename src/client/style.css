@@ -12,6 +12,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 #stage[data-backdrop="3"] .lit{animation:pulse 3.6s ease-in-out infinite}
 @keyframes sway{0%,100%{opacity:.30}9%{opacity:.72}17%{opacity:.48}29%{opacity:.95}38%{opacity:.60}47%{opacity:.78}58%{opacity:.12}69%{opacity:.52}76%{opacity:.36}88%{opacity:.85}}
 @keyframes pulse{0%,100%{opacity:.10}12%{opacity:.90}24%{opacity:.42}36%{opacity:.75}62%{opacity:.16}}
+#stage.still .backdrop>.lit{animation:none}   /* 設定の「背景の動き」がオフ */
 @media (prefers-reduced-motion:reduce){.backdrop>.lit,#stage[data-backdrop="3"] .lit{animation:none}}
 /* 幕：文字がじかに載る上の帯と、名前・体力・手札のある下のほうは、黒い紙の色へ落として読めるようにする。足もとの床（y=215 まで）は見せる（立っている場所が分かるように） */
 .backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 192px,color-mix(in srgb,var(--paper) 70%,transparent) 217px,color-mix(in srgb,var(--paper) 88%,transparent) 236px,color-mix(in srgb,var(--paper) 90%,transparent) 300px,var(--paper) 430px)}
@@ -32,10 +33,56 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 #stage[data-backdrop]>.abs,#stage[data-backdrop]>div>.abs{text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .abs{position:absolute}
 .hd{font-family:var(--font-head);font-weight:400}
-.pl{position:absolute;top:8px;width:188px;height:52px;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4}
-.pl.me{border-color:var(--gold);background:var(--goldBg)}
-.pl b{font-family:var(--font-head);font-size:14px;font-weight:400}
-.pl small{color:var(--sub);font-size:12px}.pl .go{color:var(--gold)}.pl .dn{color:var(--atk)}
+/* プレイヤーの表記（hud.ts）。上の帯＝自分、左＝仲間の行。大きさは skin.ts の HUD */
+.topstrip{position:absolute;left:0;top:0;width:800px;height:52px;background:color-mix(in srgb,var(--dark) 78%,transparent);border-bottom:2px solid color-mix(in srgb,var(--ink) 45%,transparent)}
+.pl{position:absolute;z-index:2;font-size:12px;color:var(--text);text-align:left}   /* 振り上げた武器は、帯と行の後ろを通る（文字を隠さない） */
+.pl b{font-family:var(--font-head);font-weight:400;white-space:nowrap}
+.pl small{color:var(--sub);font-size:12px;white-space:nowrap}.pl small.go{color:var(--gold)}.pl small.dn{color:var(--atk)}
+.pl.me{left:8px;top:5px;height:42px;display:flex;align-items:center;gap:8px}
+.pl .who{width:112px;display:grid;line-height:1.25}.pl .who b{font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.pl .stat{display:flex;align-items:center;gap:3px;min-width:54px}.pl .stat b{font-size:19px}
+.pl .stat small{margin-left:-2px;font-size:13px}
+.bagbar{display:flex;align-items:center;gap:4px;height:40px;padding:0;margin-left:4px;background:none;border:0;cursor:pointer;color:var(--text)}
+.slot{width:36px;height:36px;border:1.5px dashed color-mix(in srgb,var(--sub) 70%,transparent);border-radius:7px;display:grid;place-items:center}
+.slot:has(.itemart){border:1.5px solid var(--ink);background:var(--cardBg)}
+.got{display:flex;align-items:center;gap:2px;margin-left:6px}.got b{font-size:14px;margin-left:2px}
+.btn.top{top:6px;height:40px;font-size:14px;z-index:5;white-space:nowrap}
+.btn.gear{display:grid;place-items:center}
+.uiicon{display:block;flex:none;pointer-events:none;overflow:visible}
+.face{position:relative;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--tile);box-shadow:0 0 0 2px var(--ring),0 0 0 3.5px var(--dark);overflow:hidden;pointer-events:none}
+.face>i{position:absolute;inset:0}
+/* left と width は、skin.ts の HUD.mateLeft・mateW と合わせる */
+.pl.mate{left:8px;width:138px;height:46px;padding:0;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-body);cursor:pointer}
+.mate>*{position:absolute;left:43px}.mate .face{left:4px;top:4px}
+.mate>b{top:-1px;width:88px;font-size:13px;line-height:15px;overflow:hidden;text-overflow:ellipsis}
+.mate .hp{top:14px;width:86px}
+.mate small{top:27px;line-height:14px}.mate .nums{display:flex;align-items:center;gap:3px}
+.mate.out .face{filter:grayscale(1) brightness(.7)}
+.pip{display:inline-block;min-width:15px;height:14px;padding:0 3px;border-radius:7px;background:var(--goldBg2);box-shadow:inset 0 0 0 1px var(--gold);font-style:normal;font-family:var(--font-head);line-height:14px;text-align:center;color:var(--text);margin-right:4px}
+/* 体力の棒（自分・仲間・敵で同じ形。敵は中が赤）。数字を中に書く。守りがあるときは、左に盾が付き、ふちが青くなる */
+.hp{position:absolute;height:13px;background:var(--dark);border:1px solid var(--ink);border-radius:4px;font-family:var(--font-head);font-size:12px;line-height:10px;text-align:center;color:var(--text)}
+.hp>i{position:absolute;left:0;top:0;height:100%;background:var(--enemy);border-radius:3px}
+.hp.foe>i{background:var(--atk)}
+.hp>span{position:relative;text-shadow:0 0 2px var(--dark),0 0 2px var(--dark),0 1px 2px var(--dark)}
+.hp.blk{border-color:var(--def);box-shadow:0 0 0 1px var(--def)}.hp.blk>i{background:color-mix(in srgb,var(--def) 55%,var(--enemy))}
+.hp em{position:absolute;left:-15px;top:62%;translate:0 -50%;font-style:normal;display:grid;place-items:center}
+.hp em>*{grid-area:1/1}.hp em b{position:relative;font-size:12px;line-height:1;font-weight:400;text-shadow:0 0 2px var(--dark),0 0 3px var(--dark)}
+.hp.big{height:19px;border-width:2px;border-radius:6px;font-size:15px;line-height:15px;z-index:2}
+.hp.big em{left:-22px;top:50%}.hp.big em b{font-size:17px}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;font-size:12px}.tags span{white-space:nowrap;border:1.5px solid;border-radius:5px;background:var(--dark);padding:0 4px;line-height:16px}
+/* エネルギーの玉。カードの費用の丸（.card .cost）と、同じ色と形 */
+.orb{position:absolute;z-index:2;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--gold) 55%,var(--goldBg2)),var(--goldBg2) 62%);border:3px solid var(--gold);box-shadow:0 0 12px color-mix(in srgb,var(--gold) 45%,transparent)}
+.orb b{font-family:var(--font-head);font-weight:400;font-size:21px;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
+.orb.none{border-color:var(--sub);background:var(--dark);box-shadow:none}.orb.none b{color:var(--sub)}
+.orbname{text-align:center;font-size:12px}
+/* 山札と捨て札の枚数。押すと中が見られる。枠は高さ30だが、押せる所は下へ広げて40にする（::after）。0枚のときは、絵と数字を暗くする */
+.pile{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-body);color:var(--text);cursor:pointer;white-space:nowrap}
+.pile::after{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:40px}
+.pile small{font-size:12px;color:var(--text)}.pile b{font-family:var(--font-head);font-weight:400;font-size:18px;line-height:1}
+.pile.none .uiicon{opacity:.5}.pile.none b{color:var(--sub)}
+.panel.key h4{line-height:1.25}
+.legend{display:grid;gap:0;line-height:15px}.legend.two{grid-template-columns:auto auto;column-gap:6px;row-gap:2px;justify-content:space-between}
+.legend>span{display:flex;align-items:center;gap:4px;height:15px;white-space:nowrap}
 .panel{position:absolute;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.6}
 .panel h4{margin:0 0 4px;font-family:var(--font-head);font-weight:400;font-size:14px;color:var(--gold)}
 .bar{position:absolute;left:12px;width:776px;bottom:8px;height:34px;background:var(--dark);border:2px solid var(--ink);border-radius:6px;padding:6px 12px;font-size:13px;overflow:hidden;white-space:nowrap}
@@ -64,6 +111,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
 .card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
+.card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold);transform:rotate(0deg) translateY(-22px);z-index:30!important}   /* 「2回押す」の、1回めに選んだカード */
 .card.t-atk{border-color:var(--atk)}.card.t-def{border-color:var(--def)}.card.t-mix{border-color:var(--mix)}
 .card .cost{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:14px;line-height:20px;color:var(--text)}
 .card .nm{font-family:var(--font-head);font-size:15px;display:block;margin:2px 0 0 10px}
@@ -77,19 +125,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .call{position:absolute;left:150px;width:500px;white-space:nowrap;top:58px;height:34px;line-height:34px;font-family:var(--font-head);font-size:20px;color:var(--text);text-align:center;pointer-events:none;opacity:0;z-index:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--atk) 82%,var(--dark)) 25%,color-mix(in srgb,var(--atk) 82%,var(--dark)) 75%,transparent)}
 .call.on{animation:call 1.4s}
 @keyframes call{0%{opacity:0;transform:translateX(40px)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-16px)}}
-/* 自分に付いた効果（仮）。主人公の左 */
-.mine{position:absolute;left:12px;top:66px;width:92px;z-index:1;display:grid;gap:3px;pointer-events:none}
-.mine>div{padding:2px 5px 3px;border-left:4px solid var(--atk);border-radius:4px;background:color-mix(in srgb,var(--dark) 88%,transparent);font-size:12px;line-height:1.3;white-space:nowrap}
-.mine b{font-family:var(--font-head);font-weight:400;font-size:14px;color:var(--gold)}
 .fx small{display:block;font-size:17px;line-height:1.2;color:var(--text);white-space:nowrap}
 .play .tx b.low{color:var(--hurt)}
 .sky{left:0;top:0;pointer-events:none;z-index:2}
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}
-.over .t{font-family:var(--font-head);font-size:38px;color:var(--gold)}
-.hpbar{position:absolute;height:7px;background:var(--dark);border:1px solid var(--ink);border-radius:4px;overflow:hidden}
-.hpbar i{display:block;height:100%;background:var(--atk)}
-.hpbar.me i{background:var(--enemy)}
+.over>.t{font-family:var(--font-head);font-size:38px;color:var(--gold)}
 /* 敵の次の行動（intent.ts）：頭の上に浮かぶ印と数字。攻撃の動きの間は消す（前の番の動きと、次の番の印が重なって見えないように） */
 .intent{position:absolute;transform:translateX(-50%);z-index:3;pointer-events:none;transition:opacity .2s}
 .intent>div{display:flex;align-items:center;white-space:nowrap;filter:drop-shadow(0 2px 3px var(--dark));animation:bob 2.6s ease-in-out infinite alternate}
@@ -138,15 +179,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .play .kd{position:absolute;left:0;right:0;bottom:2px;font-size:10px;line-height:12px;white-space:nowrap}
 .play .kd.s{font-size:9px;letter-spacing:-.4px}
 .play .kd.attack{color:var(--atk)}.play .kd.skill{color:var(--def)}.play .kd.power{color:var(--cyan)}
-/* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く */
-.hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
+/* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く。左に仲間の行が入るので、右へ寄せた（変更前 left 130・骨組み 88・ノア 66。まん中は skin.ts の HUD.heroMid） */
+.hero{left:166px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
-.hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
-.hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
-.hero.rig[data-char="jack"]{left:107px;top:17px;width:693px;height:203px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
-.pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
+.hero.rig{left:124px;top:38px;width:235px;height:187px;z-index:1}
+.hero.rig[data-char="noa"]{left:102px;top:-1px;width:333px;height:223px}
+.hero.rig[data-char="jack"]{left:143px;top:17px;width:693px;height:203px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 
+/* ボタンで使うパッシブ */
+.btn.skill{left:8px;width:112px;height:40px;min-height:0;padding:0;font-size:14px;line-height:1.15;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
 /* パッシブを選ぶ画面の札（仮） */
@@ -154,6 +196,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.pas .pn{font-size:22px;color:var(--gold)}
 /* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
 .btn.pas .pt{font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
+.btn.pas .pt i{font-style:normal;white-space:nowrap}
 .btn.pas .pk{font-family:var(--font-body);font-size:12px;color:var(--cyan)}
 /* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
 .itemart{display:block;flex:none;pointer-events:none}
@@ -163,6 +206,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
 .bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
 .bag>*{flex:none}
+/* 山札・捨て札の中身。カードは手札と同じ絵を、7枚ずつ並べる。3段目は、続きがあると分かるように、頭だけ見える高さにする */
+.over.piles{gap:8px;padding:10px 0;background:color-mix(in srgb,var(--dark) 95%,transparent);font-size:13px}
+.piles .tabs,.bagview .tabs{display:flex;gap:8px}.piles .bag{height:306px}
+/* 持ち物とデッキの画面。上の1列に、だれの物か（左）と、持ち物・デッキの切りかえ（右） */
+.over.bagview{gap:8px;padding:10px 0;background:var(--dark);font-size:14px}.bagview small{font-size:12px}
+.bagview .tabs i{width:10px}.bagview .tabs .btn{max-width:130px;height:40px;padding:0 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:776px;padding:8px 0}
+.cards .one{position:relative;width:104px;height:136px}
+.cards .card{pointer-events:none}     /* 見るだけ。浮かせない */
+.cards .one>b{position:absolute;z-index:2;right:-2px;top:-8px;min-width:30px;padding:0 5px;border:2px solid var(--ink);border-radius:12px;background:var(--panel);font-family:var(--font-head);font-weight:400;font-size:15px;line-height:20px}
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
 /* 持ち物の左右に出す、装備中の武器・防具 */
 .worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */
@@ -177,6 +230,45 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 持ち物のレリック：小さな絵と説明を、2列に並べる */
 .relics{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;width:560px;text-align:left;line-height:1.3}
 .relics>div{display:flex;gap:8px;align-items:center}
+/* 聞き返し（ターンを終える？・中断する？） */
+.ask{position:absolute;left:0;right:0;top:132px;z-index:10;display:grid;justify-items:center;pointer-events:none}
+.askbox{pointer-events:auto;background:var(--panel);border:2px solid var(--gold);border-radius:8px;padding:12px 20px 16px;text-align:center;font-size:14px;line-height:1.6;box-shadow:0 0 0 200vmax color-mix(in srgb,var(--dark) 55%,transparent)}
+.askbox h4{margin:0;font-family:var(--font-head);font-weight:400;font-size:20px;color:var(--gold)}
+.askbox p{margin:4px 0 12px;white-space:pre-line}
+.askbox .btn+.btn{margin-left:12px}
+/* 番の合図：画面のふちが、金色に1回光る */
+.turnflash{position:absolute;inset:0;z-index:30;pointer-events:none;box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 46px 10px var(--gold);animation:turnglow 1.3s ease-out forwards}
+@keyframes turnglow{0%{opacity:0}18%{opacity:1}45%{opacity:.75}100%{opacity:0}}
+/* 設定の画面（settingsview.ts）。「手札」の形 */
+.settings{position:absolute;inset:0;z-index:12;background:var(--paper);font-size:14px;line-height:1.35;animation:setin .16s ease-out}
+@keyframes setin{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.settings{animation:none}}
+.settitle{left:18px;top:6px;font-size:26px;color:var(--gold)}.setlead{left:92px;top:15px}
+.setreset{position:absolute;right:18px;top:3px;height:42px;padding:0 6px;background:none;border:0;color:var(--gold);font-family:var(--font-head);font-size:14px;cursor:pointer}
+.setbox,.setrule{position:absolute;pointer-events:none;overflow:visible}.setbox{left:14px;top:48px}.setrule{left:30px;top:242px}
+.setrows{position:absolute;left:34px;top:60px;width:732px;display:grid;grid-template-columns:1fr 1fr;column-gap:36px;row-gap:12px;align-content:start}
+.setrow{display:flex;align-items:center;justify-content:space-between;height:48px;gap:6px}
+.setrow>span:first-child{font-size:15px;white-space:nowrap}.setrow>:last-child{flex:none;width:216px}
+.setrow.off{opacity:.4}.setrow.off *{cursor:default}
+.setrow .btn{text-align:center;padding:0;height:40px}
+.setrow button:disabled{pointer-events:none}     /* 押した知らせを行で受けて、使えない理由を出す */
+.rng{position:relative;display:flex;align-items:center;height:40px;gap:8px}
+.rng input{position:absolute;left:0;top:0;width:calc(100% - 28px);height:40px;margin:0;opacity:0;cursor:pointer;z-index:2}
+.rng input:disabled{pointer-events:none}
+.rng output{width:20px;text-align:right;font-family:var(--font-head);font-size:18px;color:var(--gold)}
+.pips{flex:1;display:flex;gap:3px}.pips i{flex:1;aspect-ratio:1;max-width:17px;border-radius:50%;border:2px solid var(--gold)}.pips i.on{background:var(--gold)}
+.rng input:focus-visible~.pips{outline:2px solid var(--cyan);outline-offset:4px;border-radius:9px}
+.picks{display:flex;gap:6px}
+.picks button{flex:1 1 auto;height:40px;padding:0 4px;background:var(--cardBg);color:var(--text);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-head);font-size:14px;white-space:nowrap;cursor:pointer}
+.picks [aria-checked=true]{color:var(--gold);border-color:var(--gold);background:var(--goldBg2);transform:translateY(-3px)}
+.picks [aria-disabled=true]{opacity:.4}
+.fact{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}
+.settip{position:absolute;left:34px;top:249px;width:732px;height:26px;line-height:26px;white-space:nowrap;overflow:hidden}
+.setcard{position:absolute;top:296px;width:104px;height:136px;padding:8px 0 0;background:var(--cardBg);color:var(--text);border:3px solid var(--ink);border-radius:10px;transform-origin:50% 130%;transform:rotate(var(--r)) translateY(var(--y));transition:transform .15s;display:grid;justify-items:center;align-content:start;box-shadow:0 3px 6px var(--dark);cursor:pointer}
+.setcard b{font-family:var(--font-head);font-weight:400;font-size:17px}
+.setcard small{font:12px/1.3 var(--font-body);border-top:1px solid var(--ink);padding-top:5px;margin-top:6px;width:86px}
+.setcard[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 14px color-mix(in srgb,var(--gold) 60%,transparent);transform:translateY(-10px);z-index:3}
+.setask{position:absolute;inset:0;z-index:5;display:grid;place-items:center}.setask .askbox{max-width:520px}
 /* 敵の状態異常のマーク（ails.ts。仮の見た目）。ふちの色は種類ごと（skin.ts の ail） */
 .ails{position:absolute;display:flex;justify-content:center;gap:4px;pointer-events:none}
 .ail{display:flex;align-items:center;gap:3px;flex:none;height:24px;padding:0 6px 0 3px;border:1.5px solid;border-radius:6px;background:color-mix(in srgb,var(--dark) 86%,transparent);font-size:12px;line-height:1;white-space:nowrap}
