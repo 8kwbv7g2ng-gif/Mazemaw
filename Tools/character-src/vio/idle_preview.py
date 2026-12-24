@@ -1,0 +1,96 @@
+"""ヴィオの待機を動画にして確かめる。腕と地図の動きは idle_rig.py、その上に、ここの warp で呼吸と風を足す。
+
+使い方：python3 Tools/character-src/vio/idle_preview.py <出力先のフォルダ> [full | battle <キャラを消した戦闘画面の絵>]
+　full＝1周全体を大きく（何も書かないときはこれ）、battle＝それに加えて、戦闘画面に置いた動画も作る
+決めたこと（2026-12-23 ユーザー）：1周は約20秒。地図を出すとき以外は、少し呼吸している感じにする。呼吸の大きさは「ふつう」（下の数）。腰の地図を手に取り、自分の前に広げて、敵の方へほとんど水平に寝かせて読む。地図を見るまでも、しまうのも、約1.5秒できびきびと。動きは滑らかに。手は、いつも見える所を通す
+"""
+import subprocess, sys
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+import idle_rig as rig
+
+FPS, LOOP, BREATH, WIND = 25, rig.LOOP, 4.0, 5.0    # 1周・息・風の長さ（秒）。1周は、息と風のちょうど何回分かにして、つなぎ目を出さない
+RISE, CHEST, FEATHER, HAIR, HEM = 8, 2.5, 6, 3, 5   # 動く大きさ（画素。立った背が約680画素の絵で）。順に、肩と頭の上下、胸のふくらみ、羽根、髪、コートのすそ
+
+ss = rig.ss
+SIZE = rig.METRE / 320                              # 下の warp の数を決めたときの絵との、大きさの比
+
+
+def warp(im, ox, oy, t, power=1.0):
+    """息と風で、絵を少しだけゆがめる。x＝後ろ足からの横、h＝床からの高さ（画素）。床の近くは動かさないので、足はすべらない"""
+    H, W = im.shape[:2]
+    power, ox, oy, z = power * SIZE, ox / SIZE, oy / SIZE, SIZE          # 下の数は、立った背が約680画素のときのもの
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    x, h, p = xx / z - ox, oy - yy / z, t / BREATH % 1
+    b = ss(0, .4, p) if p < .4 else 1 - ss(.4, 1, p)                       # 吸うのは速め、吐くのはゆっくり
+    w, w2 = np.sin(t / WIND * 2 * np.pi), np.sin(t / WIND * 2 * np.pi - 1.1)
+    up = RISE * b * ss(360, 500, h) + FEATHER * w * ss(0, 110, 42 - x) * ss(570, 600, h)
+    side = CHEST * b * np.exp(-((h - 430) / 50) ** 2) * np.clip((x - 60) / 50, -1, 1)
+    side = side + HAIR * w2 * ss(0, 60, 10 - x) * ss(400, 440, h) * (1 - ss(500, 560, h)) + HEM * w2 * ss(0, 70, -x) * (1 - ss(90, 330, h))
+    return rig.sample(im, xx - side * power, yy + up * power)
+
+
+MODE = sys.argv[2] if len(sys.argv) > 2 else "full"
+STAGE = Path(sys.argv[3]) if MODE == "battle" else None      # 戦闘画面の絵（キャラを消した 1500×845）
+START = 6.0                                                  # full は、少し呼吸したあとに地図が出る所から始める
+SCENES = [(0, "呼吸"), (rig.DOWN[0], "手を下ろす"), (rig.REACH[0], "腰の地図へ手をのばす"), (rig.PULL[0], "前へ引き出す"), (rig.LIFT[0], "敵の方へ寝かせる"), (rig.BOTH[0], "両手で持って、読む"), (rig.APART[0], "地図を下ろす"), (rig.STOW[0], "腰へもどす"), (rig.LEAVE[0], "手を眼鏡へ"), (rig.PUSH[0], "眼鏡を上げる")]
+
+
+def still(t, power=1.0):
+    pad = np.pad(rig.draw(t), ((20, 0), (8, 8), (0, 0)))       # 上へ動いた羽根が切れないように、すき間を足す
+    ox, oy = rig.FOOT[0] + 8, rig.FOOT[1] + 20
+    return Image.fromarray(warp(pad, ox, oy, t, power).clip(0, 255).astype(np.uint8), "RGBa"), ox, oy
+
+
+def put(bg, body, x, y, z):
+    im, ox, oy = body
+    im = (im if z == 1 else im.resize((round(im.width * z), round(im.height * z)), Image.Resampling.LANCZOS)).convert("RGBA")
+    bg.paste(im.convert("RGB"), (round(x - ox * z), round(y - oy * z)), im.getchannel("A"))
+
+
+def stage_frame(body):
+    s = Image.open(STAGE).convert("RGB")
+    put(s, body, 342, 402, 258 / 678 / SIZE)
+    return s.crop((0, 0, 1500, 844))
+
+
+def full_frame(k):
+    t = (START + k / FPS) % LOOP
+    c = Image.new("RGB", (760, 1120), "#1e1a24")
+    body = still(t)
+    put(c, body, 290, 975, 1)
+    d = ImageDraw.Draw(c)
+    font = lambda s: ImageFont.truetype(next(str(p) for p in Path("/usr/share/fonts").rglob("*pag.ttf")), s)
+    d.rectangle((0, 1000, 760, 1120), fill="#2e2838")
+    d.text((380, 1032), [n for s, n in SCENES if s <= t + 1e-6][-1], font=font(32), fill="#f0b45c", anchor="mm")
+    at = lambda s: 40 + 680 * ((s - START) % LOOP) / LOOP      # 目盛り：明るい所＝地図を出す場面
+    d.rounded_rectangle((40, 1070, 720, 1080), 5, fill="#5a5068")
+    d.rounded_rectangle((at(rig.DOWN[0]), 1070, at(rig.PUSH[3]), 1080), 5, fill="#c79a4e")
+    d.ellipse((at(t) - 9, 1066, at(t) + 9, 1084), fill="#ffffff")
+    d.text((720, 1102), f"{k / FPS:4.1f} / 20秒", font=font(20), fill="#cfc8da", anchor="rm")
+    return [c] + ([stage_frame(body)] if STAGE else [])
+
+
+def film(job, count, paths):
+    """job(コマ番号) が返す絵を、順に動画へ書く（絵が2枚なら、動画も2本）"""
+    def start(path, im):
+        return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % im.size, "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
+
+    with Pool() as pool:
+        out = []
+        for ims in pool.imap(job, range(count), 8):
+            out = out or [start(p, im) for p, im in zip(paths, ims)]
+            for o, im in zip(out, ims):
+                o.stdin.write(im.tobytes())
+        for o in out:
+            o.stdin.close()
+            o.wait()
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    film(full_frame, round(LOOP * FPS), [folder / "vio_idle_full.mp4", folder / "vio_idle.mp4"])

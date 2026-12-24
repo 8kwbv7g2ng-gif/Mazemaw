@@ -32,10 +32,47 @@ try
     await page.waitForTimeout(500);
     const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
     const F = { force: true };
-    ok("最初はタイトルの画面", (await screen()) === "title");
+    const backdrop = () => page.evaluate(() => document.getElementById("stage").dataset.backdrop ?? "");
+    ok("最初はタイトルの画面", (await screen()) === "title" && (await backdrop()) === "title");
     if (shots) await page.screenshot({ path: shots + "/0-title.png" });
 
+    // タイトルから開く画面と、版の番号
+    for (const v of ["guide", "credits"])
+    {
+        await page.click("[data-act=" + v + "]", F); ok("タイトルから開ける：" + v, (await screen()) === v);
+        if (shots) await page.screenshot({ path: shots + "/0-" + v + ".png" });
+        await page.click("[data-act=back]", F);
+    }
+    ok("版の番号が出ている", /版 \d+\.\d+/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")));
+
+    // 続きがあるときの「はじめから」：聞いてから消す。みんなの続きは、ひとりで始めなおしても残る
+    await page.click("[data-act=new]", F); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);      // はじめに、パッシブを1つ選ぶ
+    const saved = k => page.evaluate(k => localStorage.getItem(k), k);
+    const solo = await saved("mazemaw-save");
+    await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
+    await page.click("[data-act=set]", F); await page.click("[data-do=quit]", F);
+    // 設定の画面のボタンにも石板が付き、後ろのゲームの画面からも無くなっていない
+    const sets = await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.textContent));
+    ok("設定を開いても、前と後ろの全部のボタンに石板が付いている", sets.length === 0, sets.join(","));
+    await page.click("[data-do=leave]", F); ok("地図から、設定の「中断する」でタイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=new]", F); ok("はじめから：消す前に確認が出る", (await page.$("[data-act=newyes]")) !== null && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=askno]", F); ok("やめると、続きが残る", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    // 画面を作り直したあとも、石板の絵（ふだん・押したとき）が、どのボタンにも1組ずつ付いている
+    const slabs = await page.evaluate(() => [...document.querySelectorAll(".stone")].map(b => b.querySelectorAll("canvas.up").length + "-" + b.querySelectorAll("canvas.down").length));
+    ok("タイトルのボタンに石板の絵が付いている", slabs.length >= 3 && slabs.every(x => x === "1-1"), slabs.join(","));
+    await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
+    await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
+    await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
+    ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "passive" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
+    ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
+    ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
+
+    // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
+    await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
     const seen = new Set(); const endings = []; let picked = 0, used = 0;
+    // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
+    const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
@@ -43,7 +80,7 @@ try
         let steps = 0, last = "";
         while (steps++ < 600)
         {
-            const s = await screen(); seen.add(s);
+            const s = await screen(); seen.add(s); await noStone(s);
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
             if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
@@ -70,9 +107,9 @@ try
                     if (!c4.length || (await screen()) !== "battle") break;
                     await c4[0].click(F);
                 }
-                if ((await screen()) === "battle") await page.click("[data-act=end]", F);
+                if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }
-            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab])", F); }
+            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab]):not(.top)", F); }
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;
@@ -80,9 +117,11 @@ try
         if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
     }
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
+    ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
     ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+    ok("ひとりで遊んでも、みんなで遊ぶ保存は消えない", (await page.evaluate(() => localStorage.getItem("mazemaw-save-mp"))) === "keep");
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);
