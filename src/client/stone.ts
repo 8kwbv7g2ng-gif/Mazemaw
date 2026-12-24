@@ -107,11 +107,13 @@ function drawSlab(slot: number, s: Slab): HTMLCanvasElement
 }
 
 const kept = new Map<string, HTMLCanvasElement[]>();
-/** とっておいた絵を出す（無ければ描く）。1枚の canvas は1か所にしか置けないので、同じ絵を使うボタンの数だけ持つ。used＝この画面で、もう使った数 */
-function slabFor(used: Map<string, number>, slot: number, s: Slab): HTMLCanvasElement
+/** とっておいた絵を出す（無ければ描く）。1枚の canvas は1か所にしか置けないので、同じ絵を使うボタンの数だけ持つ */
+function slabFor(slot: number, s: Slab): HTMLCanvasElement
 {
-    const key = [slot, s.w, s.h, s.lit, s.down].join(), n = used.get(key) ?? 0, list = kept.get(key) ?? [], cv = list[n] ?? drawSlab(slot, s);
-    list[n] = cv; kept.set(key, list); used.set(key, n + 1);
+    const key = [slot, s.w, s.h, s.lit, s.down].join(), list = kept.get(key) ?? [], free = list.find(c => !c.isConnected);      // いま画面に付いている絵は使わない（設定の画面と、その後ろのゲームの画面で、取り合いになる）
+    if (free) return free;
+    const cv = drawSlab(slot, s);
+    list.push(cv); kept.set(key, list);
     return cv;
 }
 
@@ -122,14 +124,13 @@ const shapeOf = (b: HTMLElement): number => FIRST + [...Object.values(b.dataset)
 /** 石板の絵を、画面の全部のボタンに付ける。画面を作り直すたびに呼ぶ */
 export function mountStones(stage: HTMLElement): void
 {
-    const used = new Map<string, number>();
     stage.querySelectorAll<HTMLElement>("[data-stone]").forEach(b =>
     {
         const slot = Number(b.dataset.stone), go = b.classList.contains("go"), box = { w: STONE.w, h: go ? STONE.hGo : STONE.h, lit: go ? "gold" : null } as const;
-        b.prepend(slabFor(used, slot, { ...box, deep: STONE.deep, down: false }), slabFor(used, slot, { ...box, deep: STONE.sink, down: true }));
+        b.prepend(slabFor(slot, { ...box, deep: STONE.deep, down: false }), slabFor(slot, { ...box, deep: STONE.sink, down: true }));
     });
     // 敵を選ぶ透明の枠（foe）は、石にしない。大きさは先に全部測る（測る・書くを交互にすると、そのたびに並べ直しが起きて遅い）
-    const btns = Array.from(stage.querySelectorAll<HTMLElement>(".btn:not([data-act=foe])"), b => ({ b, w: b.offsetWidth, h: b.offsetHeight })).filter(x => x.w > 0);
+    const btns = Array.from(stage.querySelectorAll<HTMLElement>(".btn:not([data-act=foe])"), b => ({ b, w: b.offsetWidth, h: b.offsetHeight })).filter(x => x.w > 0 && !x.b.querySelector(":scope>.cap"));      // .cap があれば、もう石板が付いている（設定の画面は、作り直さずに残る）
     for (const { b, w, h } of btns)
     {
         // 厚みは、ボタンの枠の中に収める（タイトルのように外へ出すと、すぐ下の帯や隣のボタンに重なる）。低いボタンほど薄い
@@ -137,7 +138,7 @@ export function mountStones(stage: HTMLElement): void
         const box = { w, h: h - deep, lit: b.classList.contains("on") ? "cyan" : b.classList.contains("go") ? "gold" : null } as const;
         cap.className = "cap"; cap.append(...Array.from(b.childNodes));
         b.style.setProperty("--deep", deep + "px"); b.style.setProperty("--sink", deep - low + "px");
-        b.append(slabFor(used, slot, { ...box, deep, down: false }), slabFor(used, slot, { ...box, deep: low, down: true }), cap);
+        b.append(slabFor(slot, { ...box, deep, down: false }), slabFor(slot, { ...box, deep: low, down: true }), cap);
     }
 }
 

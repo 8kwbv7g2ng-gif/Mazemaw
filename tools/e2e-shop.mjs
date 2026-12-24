@@ -34,7 +34,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/\s+/g, " ")).join("|"));
+const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 const tab = (p, i) => p.evaluate(i => document.querySelector(`[data-act=tab][data-i='${i}']`)?.textContent.trim() ?? "", i);
 async function open(name, seed)
 {
@@ -76,7 +76,11 @@ try
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
-    ok("ゲストの画面でも、ホストのコインの減りが見える", (await coinOf(guest.page, 0)) === h1);
+    // 仲間のコインは、左の仲間の行を押すと出る、持ち物の画面で見る
+    await guest.page.click(".pl.mate", F);
+    const bag = await guest.page.evaluate(() => document.querySelector(".over")?.textContent ?? "");
+    await guest.page.click("[data-act=invclose]", F);
+    ok("ゲストの画面でも、ホストのコインの減りが見える（仲間の行 → 持ち物）", (await coinOf(guest.page, 0)) === h1 && bag.includes("コイン " + h1), bag.slice(0, 60));
 
     // ゲストが、別のカードを買う
     await guest.page.click("[data-act=buy]:not([disabled])", F);

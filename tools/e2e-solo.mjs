@@ -50,7 +50,11 @@ try
     const saved = k => page.evaluate(k => localStorage.getItem(k), k);
     const solo = await saved("mazemaw-save");
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
-    await page.click("[data-act=leave]", F); ok("地図から、タイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=set]", F); await page.click("[data-do=quit]", F);
+    // 設定の画面のボタンにも石板が付き、後ろのゲームの画面からも無くなっていない
+    const sets = await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.textContent));
+    ok("設定を開いても、前と後ろの全部のボタンに石板が付いている", sets.length === 0, sets.join(","));
+    await page.click("[data-do=leave]", F); ok("地図から、設定の「中断する」でタイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=new]", F); ok("はじめから：消す前に確認が出る", (await page.$("[data-act=newyes]")) !== null && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=askno]", F); ok("やめると、続きが残る", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
     // 画面を作り直したあとも、石板の絵（ふだん・押したとき）が、どのボタンにも1組ずつ付いている
@@ -103,9 +107,9 @@ try
                     if (!c4.length || (await screen()) !== "battle") break;
                     await c4[0].click(F);
                 }
-                if ((await screen()) === "battle") await page.click("[data-act=end]", F);
+                if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }
-            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab])", F); }
+            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab]):not(.top)", F); }
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;

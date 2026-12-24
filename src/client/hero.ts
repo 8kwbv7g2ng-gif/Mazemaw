@@ -18,6 +18,7 @@ import { FrameHero, NOA, type Quake } from "./frames";
 import { Relight } from "./relight";
 import { Rig } from "./rig";
 import { KIRI } from "./rigs";
+import { prefs, SHAKE } from "./settings";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
 interface Sway
@@ -60,6 +61,18 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
         { c: [96, 46], r: [24, 20], a: [114, 52], b: [84, 42], m: [1, 5], s: 2.2 },           // 帽子の羽根
     ] },
 };
+
+/** 顔の場所（260×380 の絵の中の、中心と半径）。仲間の行や上の帯に、丸く切り抜いて出す */
+const FACES: Record<string, [number, number, number]> = { kiri: [154, 66, 34], noa: [151, 62, 34], vio: [140, 66, 38], yuno: [130, 80, 36], jack: [134, 60, 38] };
+
+/** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
+export function faceHtml(id: string, size: number): string
+{
+    const f = FACES[id], h = HEROES[id];
+    if (!f || !h) return "";
+    const k = size / (f[2] * 2);
+    return '<i style="background:url(' + h.url + ") " + (-(f[0] - f[2]) * k).toFixed(1) + "px " + (-(f[1] - f[2]) * k).toFixed(1) + "px/" + (W * k).toFixed(1) + 'px auto no-repeat"></i>';
+}
 
 const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
@@ -150,14 +163,19 @@ function mountRig(box: HTMLElement, id: string): boolean
     return true;
 }
 
-/** 画面を揺らす。translate は、画面の大きさ合わせ（transform）とは別に効く */
+/** 画面を揺らす。translate は、画面の大きさ合わせ（transform）とは別に効く。強さは、設定の「画面の揺れ」で変わる */
 let shaking: Animation[] = [];
 function shake(q: Quake): void
 {
-    const n = 9, frames = Array.from({ length: n + 1 }, (_, i) => { const p = i === 0 || i === n ? 0 : q.px * (1 - i / n) ** 1.4; return { translate: (i % 2 ? p : -p * 0.7).toFixed(1) + "px " + (i % 3 ? p * 0.35 : -p * 0.45).toFixed(1) + "px" }; });
+    const power = SHAKE[prefs.shake] ?? 1;
+    if (!power) return;
+    const n = 9, frames = Array.from({ length: n + 1 }, (_, i) => { const p = i === 0 || i === n ? 0 : q.px * power * (1 - i / n) ** 1.4; return { translate: (i % 2 ? p : -p * 0.7).toFixed(1) + "px " + (i % 3 ? p * 0.35 : -p * 0.45).toFixed(1) + "px" }; });
     const a = document.getElementById("stage")?.animate(frames, { delay: q.t * 1000, duration: q.sec * 1000, easing: "linear" });
     if (a) shaking.push(a);
 }
+
+/** 設定で強さを選んだとき、その強さで1回揺らして見せる */
+export function tryShake(): void { if (!calm()) shake({ t: 0, px: 7, sec: 0.4 }); }
 
 /** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
 export function playHero(name: string, at?: [number, number]): number
