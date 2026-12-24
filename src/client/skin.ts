@@ -39,7 +39,9 @@ export const SKIN = {
     tileMystery: "#45324f", // 地図：？イベントのマス（紫）
     tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
+    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
+    rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
@@ -52,10 +54,10 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
-/** 筆で描く絵（inkart.ts：商人・宝箱・敷き布・カードの剣）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
+/** 筆で描く絵（inkart.ts：商人・宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
     light: "#f4ead2",                                             // つや・紙
-    leather: "#8d5c3a", leatherDark: "#54382b",                   // 荷物の革・剣の柄／その影と、革ひも
+    leather: "#8d5c3a", leatherDark: "#54382b",                   // 荷物の革／その影と、革ひも
     wood: "#7d5533",                                              // 宝箱の板（SKIN.wood より、くすんだ色）
     rope: "#d2b98a", sack: "#8f7a5c", moss: "#5e7347",            // 袋の口の縄／袋と荷物の布／荷物の巻いた布
     iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱の錠／金貨の刻みと、金具の影
@@ -67,8 +69,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。ail は状態異常のマーク。店での大きさは shopview.ts */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void

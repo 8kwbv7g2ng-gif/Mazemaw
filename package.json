@@ -8,6 +8,7 @@
     "test": "vitest run",
     "build": "node tools/build.mjs",
     "fixtures": "esbuild tools/gen-fixtures.ts --bundle --platform=node --format=esm --outfile=.tmp/gen-fixtures.mjs && node .tmp/gen-fixtures.mjs > fixtures/core_expected.json",
+    "gallery": "esbuild tools/card-gallery.mjs --bundle --platform=node --format=esm --outfile=.tmp/card-gallery.mjs --log-level=warning && node .tmp/card-gallery.mjs",
     "balance": "esbuild tools/balance/sim.ts --bundle --platform=node --format=esm --outfile=.tmp/balance.mjs --log-level=error && node .tmp/balance.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "e2e:net": "npm run build && node tools/e2e-net.mjs",

@@ -105,7 +105,7 @@ export function shopHtml(s: ShopScene): string
     const word = s.stock.length ? "「いらっしゃい。<br>　先に買った人の分は、<br>　もう無いよ」" : "「すまないね、品物は<br>　全部売れてしまった」";
     // 商人の絵は、ゆっくり息をする。画面は操作のたびに作り直すので、動きの途中から始める（毎回はじめに戻ると、びくっと動いて見える）
     const breath = "position:absolute;left:236px;top:60px;clip-path:inset(0 0 14% 0);animation-delay:-" + Math.round(performance.now() % 4600) + "ms";
-    return '<div class="abs glow"></div>' + merchantImg(150, breath, "merchant") + rugHtml() + '<div class="say" style="left:396px;top:74px;width:182px">' + word + "</div>" +
+    return '<div class="abs lamp"></div>' + merchantImg(150, breath, "merchant") + rugHtml() + '<div class="say" style="left:396px;top:74px;width:182px">' + word + "</div>" +
         far.map((x, i) => goodHtml(s, x.sid, FAR, i, far.length)).join("") + near.map((x, i) => goodHtml(s, x.sid, NEAR, i, near.length)).join("") + bagHtml(s) + slipHtml(s) +
         '<div class="purse" style="left:608px;top:318px"><small>お金</small>' + coinHtml(s.me.coin, 20) + "</div>" +
         (s.who ? '<button class="btn go" data-act="unwatch" style="left:688px;top:324px;width:100px;height:46px;font-size:14px;line-height:1.2">観戦をやめて<br>地図にもどる</button>' : '<button class="btn" data-act="shopout" style="left:700px;top:324px;width:88px;height:46px;font-size:15px">店を出る</button>') +

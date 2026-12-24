@@ -55,7 +55,7 @@ export const lootImg = (from: LootScene["from"], width: number, style = ""): str
 export function lootHtml(s: LootScene, status: string): string
 {
     const n = s.cards.length, w = n > 3 ? 164 : 180, gap = n > 3 ? 12 : 20, left = Math.round((800 - n * w - (n - 1) * gap) / 2), word = WORDS[s.from];
-    return '<div class="abs glow loot"></div>' + lootImg(s.from, 240, "left:280px;top:240px") +
+    return '<div class="abs lamp loot"></div>' + lootImg(s.from, 240, "left:280px;top:240px") +
         '<div class="abs hd" style="left:0;width:800px;top:66px;text-align:center;font-size:26px;line-height:1.2;color:var(--gold)">' + word.title + "</div>" +
         '<div class="abs" style="left:0;width:800px;top:99px;text-align:center;font-size:13px;line-height:1.3">' + word.say(n) + "</div>" +
         s.cards.map((c, i) => bigCard(cardFace(c, s.me), s.who ? "noop" : "pick", i, "left:" + (left + i * (w + gap)) + "px;top:124px;width:" + w + "px")).join("") + status +
