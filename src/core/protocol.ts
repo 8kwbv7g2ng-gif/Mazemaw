@@ -72,7 +72,7 @@ function parseNote(x: unknown): Note | undefined
     if (!isObj(x) || typeof x.msg !== "string") return undefined;
     const n: Note = { msg: x.msg.slice(0, 200) };
     if (typeof x.log === "string") n.log = x.log.slice(0, 200);
-    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side };
+    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}) };
     return n;
 }
 
