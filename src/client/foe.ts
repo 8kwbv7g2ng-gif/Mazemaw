@@ -1,4 +1,4 @@
-// 戦闘画面の、ふつうの敵の絵（仮の見た目。絵は tools/make-enemies.mjs で作る）。ボスは app.ts の monsterSvg。
+// 戦闘画面の、ふつうの敵の絵（仮の見た目。絵は tools/make-enemies.mjs で作る）。ボスは app.ts の bossSvg。
 // 1体の絵は、頭・腕・持ち物などの部品に分かれている。部品を軸でつないで組み立て、foes.ts の動きの表のとおりに動かす。
 // 端末の「動きを減らす」設定のときは、1回だけ描いて止まる
 import data from "../../data/enemies.json";
@@ -6,6 +6,7 @@ import { FOE_ART } from "./art/foe";
 import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
 import { motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
+import { FIELD, FOE_SHADE } from "./skin";
 
 /** 部品1つ。n＝名前、up＝付いている親の番号（−1＝無し）、at＝軸、end＝先（足首・手首。無い部品もある）、x・y＝置く場所、w・h・u・v＝部品の絵の中の大きさと場所（画素）。場所はどれも、体のまん中の足もとが (0, 0) の、舞台の値 */
 interface FoePart { n: string; up: number; at: number[]; end?: number[]; x: number; y: number; w: number; h: number; u: number; v: number }
@@ -357,16 +358,23 @@ export function foeTop(name: string, s: FoeSpot): { x: number; y: number }
     return h ? { x: cx + (h.x + h.w / a.k / 2) / 2 * k, y: cy + Math.min(h.y, top + OVER) * k } : { x: cx, y: cy + top * k };
 }
 
+/** 飛ばした物が当たる所。こちらを向いた側（足の左端）の、体の高さのまん中 */
+export function foeHit(name: string, s: FoeSpot): [number, number]
+{
+    const { a, k, cx, cy } = stand(name, s);
+    return [cx + (a.ground[0] ?? 0) * k, cy + (a.box[1] ?? 0) * k / 2];
+}
+
 /**
  * 敵の絵の枠（大きさ0。足もとの場所に置く）と、足もとの影。絵は、画面に置いたあと mountFoes が入れる。
  * slot＝何番目の敵か、hp＝いまの体力（減ったら、ダメージの動きを始める）、acts＝次の番に攻撃してくるか（休みの敵は、攻撃の動きをしない）、skill＝次に出す大技の名前（ふだんの攻撃なら null）
  */
 export function foeHtml(foe: { slot: number; name: string; hp: number; acts: boolean; skill: string | null }, spot: FoeSpot): string
 {
-    const { id, a, k, cx, cy } = stand(foe.name, spot), [gl = 0, gr = 0] = a.ground, sw = (gr - gl) * 1.12 + 14;
+    const { id, a, k, cx, cy } = stand(foe.name, spot), [gl = 0, gr = 0] = a.ground, sw = (gr - gl) * FOE_SHADE.scale + FOE_SHADE.add;
     const px = (n: number): string => (n * k).toFixed(1) + "px";
     return '<div class="abs foe" data-foe="' + id + '" data-slot="' + foe.slot + '" data-hp="' + Math.max(0, foe.hp) + '" data-acts="' + (foe.acts ? 1 : 0) + '" data-skill="' + (foe.skill ?? "") + '" data-k="' + k.toFixed(4) + '" style="left:' + cx.toFixed(1) + "px;top:" + cy.toFixed(1) + 'px">' +
-        '<i style="left:' + px((gl + gr) / 2 - sw / 2) + ";top:" + px(-sw * 0.085) + ";width:" + px(sw) + ";height:" + px(sw * 0.17) + '"></i></div>';
+        '<i style="left:' + px((gl + gr) / 2 - sw / 2) + ";top:" + px(-sw * FOE_SHADE.up) + ";width:" + px(sw) + ";height:" + px(sw * FOE_SHADE.h) + '"></i></div>';
 }
 
 /** 画面に出ている敵。acts＝次の番に攻撃してくるか、skill＝次に出す大技の名前（無ければ空）、k＝画面での大きさ、shade＝影 */
@@ -393,7 +401,7 @@ function hangSky(): void
 {
     const above = document.getElementById("fx");
     if (!flashes.length || !above) return;
-    if (!sky) { sky = document.createElement("canvas"); sky.className = "abs sky"; sky.width = FX_AREA.w * FX_FINE; sky.height = FX_AREA.h * FX_FINE; }
+    if (!sky) { sky = document.createElement("canvas"); sky.className = "abs sky"; sky.style.width = FX_AREA.w + "px"; sky.style.height = FX_AREA.h + "px"; sky.width = FX_AREA.w * FX_FINE; sky.height = FX_AREA.h * FX_FINE; }
     if (!sky.isConnected) above.before(sky);
 }
 function paintSky(dt: number): void
@@ -454,7 +462,7 @@ export function mountFoes(hitDelay = 0): void
         if (same && hp < same.hp && !calm())
         {
             if (hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, hitDelay * 1000);
-            else fell(f, hitDelay, box.parentElement ?? box, 0.25);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
+            else fell(f, hitDelay, box.parentElement ?? box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
         }
         paint(f);
     }

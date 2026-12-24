@@ -69,7 +69,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card .nm{font-family:var(--font-head);font-size:15px;display:block;margin:2px 0 0 10px}
 .card .ds{display:block;font-size:12px;line-height:1.35;border-top:1px solid var(--ink);margin:2px 4px 0;padding-top:4px}
 .card .ds b{font-family:var(--font-head);font-weight:400;font-size:17px;color:var(--gold)}
-.fx{position:absolute;left:0;right:0;z-index:3;font-family:var(--font-head);font-size:30px;color:var(--gold);text-align:center;pointer-events:none;opacity:0;text-shadow:0 0 6px #000,0 2px 2px #000}
+.fx{position:absolute;left:0;right:0;font-family:var(--font-head);font-size:30px;color:var(--gold);text-align:center;pointer-events:none;opacity:0;z-index:7;text-shadow:0 0 6px var(--dark),0 2px 2px var(--dark)}
 /* 勝ったあと、敵が倒れるのを見せている間（app.ts の showFall） */
 .won .card,.won .btn,.won .foebtn,.won .aim,.won .tips,.won .intent{opacity:0!important;transition:opacity .2s;pointer-events:none}
 .fx.on{animation:fx 1.1s}
@@ -82,8 +82,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .mine>div{padding:2px 5px 3px;border-left:4px solid var(--atk);border-radius:4px;background:color-mix(in srgb,var(--dark) 88%,transparent);font-size:12px;line-height:1.3;white-space:nowrap}
 .mine b{font-family:var(--font-head);font-weight:400;font-size:14px;color:var(--gold)}
 .fx small{display:block;font-size:17px;line-height:1.2;color:var(--text);white-space:nowrap}
-.play .tx b.low{color:var(--atk)}
-.sky{left:0;top:0;width:800px;height:290px;pointer-events:none;z-index:2}
+.play .tx b.low{color:var(--hurt)}
+.sky{left:0;top:0;pointer-events:none;z-index:2}
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}
 .over .t{font-family:var(--font-head);font-size:38px;color:var(--gold)}
@@ -99,14 +99,15 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .foe.near~.intent{opacity:0}
 @keyframes bob{to{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.intent>div{animation:none}}
-/* 狙っている敵：四すみの金のかぎ */
+/* 敵の四すみの金のかぎ（仮）：狙っている敵は濃く、ほかの押せる敵（.off）はうすく */
+.aim.off{opacity:.35}
 .aim{position:absolute;top:62px;height:176px;pointer-events:none;--a:var(--gold) 0 0;background:linear-gradient(var(--a)) 0 0/14px 3px,linear-gradient(var(--a)) 0 0/3px 14px,linear-gradient(var(--a)) 100% 0/14px 3px,linear-gradient(var(--a)) 100% 0/3px 14px,linear-gradient(var(--a)) 0 100%/14px 3px,linear-gradient(var(--a)) 0 100%/3px 14px,linear-gradient(var(--a)) 100% 100%/14px 3px,linear-gradient(var(--a)) 100% 100%/3px 14px;background-repeat:no-repeat}
-/* 敵をさわる場所と、そのときに出す説明 */
+/* 敵をさわる場所と、そのときに出す説明（仮）。変更前の押す場所：1体は左 510・上 66・幅 210・高さ 212、複数は上 72・高さ 200 */
 .foebtn{position:absolute;top:62px;height:210px;padding:0;border:0;background:none;cursor:pointer;z-index:3}
 .tips{position:absolute;left:298px;top:66px;width:204px;display:none;gap:4px;pointer-events:none;z-index:5}
 .tips.open,.foebtn:focus-visible+.tips{display:grid}
 @media (hover:hover){.foebtn:hover+.tips{display:grid}}
-.tip{padding:5px 10px 7px;border:2px solid var(--ink);border-radius:8px;background:color-mix(in srgb,var(--panel) 96%,transparent);font-size:13px;line-height:1.45;word-break:auto-phrase}
+.tip{padding:5px 10px 7px;border:2px solid var(--ink);border-radius:6px;background:color-mix(in srgb,var(--panel) 96%,transparent);font-size:13px;line-height:1.45;word-break:auto-phrase}
 .tip b{display:flex;align-items:center;gap:5px;font:400 15px/1.35 var(--font-head);color:var(--gold)}
 .tip i{font-style:normal;color:var(--hurt)}
 #rot{display:none;position:fixed;top:0;left:0;right:0;background:var(--gold);color:var(--dark);font-size:13px;padding:6px;text-align:center;z-index:99}
@@ -142,6 +143,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
 .hero.rig{left:88px;top:38px;width:235px;height:187px;z-index:1}
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
+.hero.rig[data-char="jack"]{left:107px;top:17px;width:693px;height:203px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 

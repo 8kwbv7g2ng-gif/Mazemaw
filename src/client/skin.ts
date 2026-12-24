@@ -15,7 +15,7 @@ export const SKIN = {
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
     atk: "#c0605a",        // 攻撃・敵の行動・危険
     atkBg: "#3a2a2a",      // ボスのマスの中
-    hurt: "#ff9a90",       // くらうダメージの数字（atk の赤は、暗い枠の中の文字には暗すぎる）
+    hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体
@@ -45,8 +45,12 @@ export const SKIN = {
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
     },
-    mark: {                 // 敵の頭の上の印（intent.ts。仮）
-        blade: "#d9d4e2", bladeDark: "#8f889e", blood: "#d4564e", flask: "#2c4a34", poison: "#7fcf6a", weak: "#a987d6", moon: "#cfc6b4", flame: "#ffe08a",
+    mark: {                 // 敵の頭の上の印（intent.ts。仮）。出血・毒・弱体の色は、状態異常のマーク（ail）と同じにする（変更前は別の色で、印の「弱体」とマークの「毒」が同じ紫に見えた）
+        blade: "#d9d4e2",       // 武器の刃
+        bladeDark: "#8f889e",   // 刃の影・柄
+        flask: "#3a2b4c",       // 毒のびんのガラス
+        moon: "#cfc6b4",        // 休み・しびれの月
+        flame: "#ffe08a",       // やけどの炎の芯
     },
     rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
@@ -74,6 +78,22 @@ export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 7
  * top＝これより上へは出さない（上の仲間の枠にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
  */
 export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+
+/**
+ * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
+ * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
+ * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
+ * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）／
+ * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）、fxMeAil＝自分に効果が付いていて、左に説明が出ているとき
+ */
+export const FIELD = {
+    left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 170, maxH: 84, pull: 12 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    fxFoe: { x: 530, y: 112 }, fxMe: { x: 0, y: 80 }, fxMeAil: { x: 100, y: 80 },
+} as const;
+/** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
+export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける。型を HTMLElement にしないのは、色の表をテスト（画面なし）からも読むため */
 export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void

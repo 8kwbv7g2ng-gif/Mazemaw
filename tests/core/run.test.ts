@@ -167,12 +167,13 @@ describe("save（版つきのセーブ）", () =>
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
     });
-    it("版6のセーブ：戦っている最中の敵に、名前から id が付く（大技を引けるように）。群れの印は外して引き、ボスには付かない", () =>
+    it("版6〜8のセーブ：戦っている最中の敵に、名前から id が付く（大技を引けるように）。群れの印は外して引き、ボスには付かない", () =>
     {
         const r = newRun(3, 1), b = startSoloBattle(r, 0), old = JSON.parse(serialize(r)); old.v = 6;
         old.solo[0].enemy = { name: "石ネズミＡ", max: 20, hp: 20, pat: [[4, "self"]] }; old.solo[0].mobs = [{ name: "小鬼", max: 20, hp: 20, pat: [[4, "self"]] }];
-        const res = parseSave(JSON.stringify(old)); expect(b.enemy.id).toBeDefined(); expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect([res.run.solo[0]!.enemy.id, res.run.solo[0]!.mobs![0]!.id, res.run.solo[0]!.enemy.name]).toEqual(["s6", "s1", "石ネズミＡ"]); }
+        expect(b.enemy.id).toBeDefined();
+        const v8 = { ...old, v: 8, picks: {}, members: r.members }, reads = [old, { ...v8, v: 7 }, v8].map(x => parseSave(JSON.stringify(x)));
+        for (const res of reads) if (!res.ok) throw new Error(res.reason); else { expect(res.run.v).toBe(SAVE_VERSION); expect([res.run.solo[0]!.enemy.id, res.run.solo[0]!.mobs![0]!.id, res.run.solo[0]!.enemy.name]).toEqual(["s6", "s1", "石ネズミＡ"]); }
         const boss = newRun(3, 1); startBossBattle(boss, 0); expect(boss.boss!.enemy.id).toBeUndefined(); const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 6 })); expect(again.ok && again.run.boss).toEqual(boss.boss);
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>

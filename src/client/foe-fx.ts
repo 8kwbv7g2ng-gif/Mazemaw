@@ -2,7 +2,7 @@
 // 絵の素材は使わず、毎こま計算して canvas に描く。何を・いつ・どこに出すかは、foe-moves.ts の fx に書く。
 // 同じ秒なら、いつも同じ形になる（乱数の代わりに、番号から決まる数を使う）ので、止めた絵で点検できる。
 import type { Fx, FxKind } from "./foes";
-import { SKIN } from "./skin";
+import { SIZE, SKIN } from "./skin";
 
 type G = CanvasRenderingContext2D;
 type Color = readonly [string, string, string];
@@ -12,7 +12,7 @@ export interface FxPlace { self: readonly [number, number]; hero: readonly [numb
 interface Spot { x: number; y: number; low: number; s: number; n: number; r: number; sec: number; c: Color; p: FxPlace }
 
 /** 技の光を描く canvas の広さ（舞台の値。手札より上） */
-export const FX_AREA = { w: 800, h: 290 } as const;
+export const FX_AREA = { w: SIZE.stageW, h: 290 } as const;
 const TAU = Math.PI * 2;
 const lim = (v: number): number => Math.max(0, Math.min(1, v));
 const out = (v: number): number => 1 - (1 - lim(v)) ** 3;
