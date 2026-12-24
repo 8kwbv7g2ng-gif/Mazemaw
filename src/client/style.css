@@ -46,6 +46,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .uiicon{display:block;flex:none;pointer-events:none;overflow:visible}
 .face{position:relative;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--tile);box-shadow:0 0 0 2px var(--ring),0 0 0 3.5px var(--dark);overflow:hidden;pointer-events:none}
 .face>i{position:absolute;inset:0}
+/* left と width は、skin.ts の HUD.mateLeft・mateW と合わせる */
 .pl.mate{left:8px;width:138px;height:46px;padding:0;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-body);cursor:pointer}
 .mate>*{position:absolute;left:43px}.mate .face{left:4px;top:4px}
 .mate>b{top:-1px;width:88px;font-size:13px;line-height:15px;overflow:hidden;text-overflow:ellipsis}
@@ -173,7 +174,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .over.piles{gap:8px;padding:10px 0;background:color-mix(in srgb,var(--dark) 95%,transparent);font-size:13px}
 .piles .tabs,.bagview .tabs{display:flex;gap:8px}.piles .bag{height:306px}
 /* 持ち物とデッキの画面。上の1列に、だれの物か（左）と、持ち物・デッキの切りかえ（右） */
-.over.bagview{gap:8px;padding:10px 0;background:var(--dark);font-size:14px}
+.over.bagview{gap:8px;padding:10px 0;background:var(--dark);font-size:14px}.bagview small{font-size:12px}
 .bagview .tabs i{width:10px}.bagview .tabs .btn{max-width:130px;height:40px;padding:0 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:776px;padding:8px 0}
 .cards .one{position:relative;width:104px;height:136px}

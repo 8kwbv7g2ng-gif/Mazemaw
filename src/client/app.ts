@@ -456,6 +456,7 @@ function summonsHtml(b: Battle): string
     return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
+/** 戦闘の画面。右のボタンは、下に捨て札の枚数を入れたので、上へ詰めた（変更前：観戦をやめる top 330、合成 top 290・高さ 48、ターン終了 top 346・高さ 50） */
 function battleHtml(pl: number = ME): string
 {
     const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
@@ -505,7 +506,7 @@ function foeHtml(b: Battle): string
 }
 
 const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
-/** 足もとの並び：体力の棒・名前・かかっている効果。shift＝効果が多いときに、中央の枠に重ならないよう横へずらす量 */
+/** 足もとの並び：体力の棒・名前・かかっている効果。shift＝効果が多いときに、中央の枠に重ならないよう横へずらす量。名前の大きさは、棒の下に入れたので 14（変更前 16） */
 function feetHtml(mid: number, bar: string, name: string, tags: [string, string][], shift: number): string
 {
     return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
@@ -515,7 +516,7 @@ function feetHtml(mid: number, bar: string, name: string, tags: [string, string]
 /** 捨て札として見せるカード。この番に出したカードは、ルールの上では番の終わりまで脇（spent）にあるが、画面では捨て札に入れる（どこにも数えられないと、カードが消えたように見えるため） */
 const discOf = (s: Battle["st"][number] | undefined): Card[] => [...(s?.disc ?? []), ...(s?.spent ?? [])];
 
-/** 山札か捨て札の中身。並べ方は cardGrid（山札は、引く順番が分からないように、種類の順） */
+/** 山札か捨て札の中身。並べ方は cardGrid（山札は、引く順番が分からないように、種類の順）。見せ方はユーザーが選んだ。大きさと言葉は仮（モックは無い） */
 function pileHtml(b: Battle, pl: number, k: number): string
 {
     const s = b.st[pl], piles = [s?.draw ?? [], discOf(s)], cards = piles[k] ?? [], grid = cardGrid(cards, { a: atkBonus(b, pl), g: grdBonus(b, pl) });
@@ -526,14 +527,14 @@ function pileHtml(b: Battle, pl: number, k: number): string
         '<button class="btn flow go" data-act="pileclose">戦いにもどる</button></div>';
 }
 
-/** 「ターン終了」を押したときの聞き返し。押し間違えを防ぐための物なので、ターン終了のボタンとは違う場所に出す */
+/** 「ターン終了」を押したときの聞き返し。押し間違えを防ぐための物なので、ターン終了のボタンとは違う場所に出す。見た目は仮（モックは無い） */
 function askEndHtml(b: Battle): string
 {
     const en = b.st[ME]?.energy ?? 0;
     return '<div class="ask"><div class="askbox"><h4>ターンを終える？</h4><p>' + (en > 0 ? "エネルギーが " + en + " 残っている。" : "このまま、敵の番になる。") + '</p><button class="btn flow" data-act="endyes">終える</button><button class="btn flow go" data-act="endno">まだ続ける</button></div></div>';
 }
 
-/** ボタンで使うパッシブ（1戦に1回。1キャラに1つまで）。使い終わったら薄くする。置き場所は、仲間の行と、足もとの効果の間（左きき用の並びでも同じ） */
+/** ボタンで使うパッシブ（1戦に1回。1キャラに1つまで）。使い終わったら薄くする。置き場所は、仲間の行と、足もとの効果の間（左きき用の並びでも同じ）。仮：モックがまだ無い（変更前は、左下の top 340・104×52。そこにエネルギーの玉と山札が入ったので、移した） */
 function skillHtml(b: Battle, pl: number): string
 {
     const s = b.st[pl];
@@ -553,7 +554,7 @@ function passiveHtml(): string
     const run = app.run as Run, m = run.members[ME], floor = pendingFloor(run, ME) ?? 1;
     if (!m) return "";
     const opts = passiveOptions(m.char, floor), cur = opts.find(d => d.id === app.pas);
-    // 左に仲間の行があるときは、その右に並べる
+    // 左に仲間の行があるときは、その右に並べる（変更前は、いつも left 12・幅 252。札は top 150・高さ 158。幅がせまくなって説明の行が増えるので、上へ寄せて高くした）
     const x0 = Object.keys(run.members).length > 1 ? HUD.mateLeft + HUD.mateW + 8 : 12, all = SIZE.stageW - 12 - x0, w = Math.floor((all - 20) / 3), wide = "left:" + x0 + "px;width:" + all + "px;text-align:center;";
     const panel = (d: PassiveDef, i: number): string =>
         '<button class="btn pas' + (d.id === app.pas ? " on" : "") + '" data-act="pas" data-id="' + d.id + '" style="left:' + (x0 + i * (w + 10)) + "px;top:136px;width:" + w + 'px;height:176px"><span class="pn">' + esc(d.name) + '</span><span class="pt">' + esc(d.text).replace(/[＋－]\d+％?/g, "<i>$&</i>") + "</span>" +      // 「＋」と数字の間で、行が分かれないようにする
@@ -672,7 +673,7 @@ function payHtml(run: Run, pl: number): string
     return '<button class="btn" ' + (restPay(m) ? "" : "disabled ") + 'data-act="pay" style="left:300px;top:336px;width:250px;height:48px">' + d.fx.restPayCoin + currencyName + "を払って、体力を " + d.fx.restPayHeal + " 回復</button>";
 }
 
-/** 持ち物の画面（いつでも開ける。仲間の分も見られる。捨てられるのは、自分のアイテムだけ） */
+/** 持ち物の画面（いつでも開ける。仲間の分も見られる。捨てられるのは、自分のアイテムだけ）。大きさと並びは仮（モックは無い） */
 function inventoryHtml(): string
 {
     const run = app.run as Run, who = app.invFor, m = run.members[who];

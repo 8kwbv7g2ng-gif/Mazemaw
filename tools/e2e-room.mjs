@@ -35,7 +35,9 @@ async function open(name)
     return { page, ctx, name };
 }
 async function enterMenu(u) { await u.page.click("[data-act=menu]", F); await u.page.fill("#nm", u.name); }
-async function bot(u) { try { await bot0(u); } catch (e) { if (!/not attached|detached|Timeout|closed/i.test(String(e))) throw e; } }   // 画面が切り替わる瞬間に押そうとして外れるのは、ボットの都合。無視してやり直す
+// 押す直前に画面が作り直されて、ボタンが消えたか。消えるのが「見える位置に動かした（done scrolling）あと」だと、「not visible」と言われる
+const missed = e => /not attached|detached|Timeout|closed|done scrolling/i.test(String(e));
+async function bot(u) { try { await bot0(u); } catch (e) { if (!missed(e)) throw e; } }   // 画面が切り替わる瞬間に押そうとして外れるのは、ボットの都合。無視してやり直す
 async function bot0(u)
 {
     const p = u.page, s = await screen(p);
@@ -117,7 +119,7 @@ try
             for (const u of auto ? [host, guest] : [host])      // 自動で観戦に入る間のゲストは、手で開く確かめに数えない
             {
                 const w = await u.page.$("[data-act=watch]");
-                if (w) { await w.click(F); await sleep(200); const t = await u.page.evaluate(() => document.querySelector(".bar")?.textContent || ""); watched = t.includes("観戦中"); watchText = t; if (watched && process.env.SHOT) await u.page.screenshot({ path: process.env.SHOT });
+                if (w) { await w.click(F).catch(e => { if (!missed(e)) throw e; }); await sleep(200); const t = await u.page.evaluate(() => document.querySelector(".bar")?.textContent || ""); watched = t.includes("観戦中"); watchText = t; if (watched && process.env.SHOT) await u.page.screenshot({ path: process.env.SHOT });
                 if (watched) await u.page.click("[data-act=unwatch]", F).catch(() => {}); break; }
             }
         if (process.env.DBG) console.log(i, a, b, await bar(host.page));
