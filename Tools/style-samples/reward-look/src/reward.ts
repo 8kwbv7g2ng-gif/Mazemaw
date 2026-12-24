@@ -6,23 +6,23 @@ import { drawSheet, newCanvas } from "../../../../src/client/mapsheet";
 import { arrowMark, brush, loop, markSvg } from "../../../../src/client/marks";
 import { MAP, SKIN } from "../../../../src/client/skin";
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 const W = 800, H = 450;
-const mix = (a: string, b: string, t: number): string => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
-const fade = (c: string, a: number): string => c + Math.round(a * 255).toString(16).padStart(2, "0");
-const BONE = mix(SKIN.ink, SKIN.stone, 0.25), FLESH = mix(SKIN.atk, SKIN.boss, 0.45), ROCK = mix(SKIN.stone, SKIN.tile, 0.45);
+export const mix = (a: string, b: string, t: number): string => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+export const fade = (c: string, a: number): string => c + Math.round(a * 255).toString(16).padStart(2, "0");
+export const BONE = mix(SKIN.ink, SKIN.stone, 0.25), FLESH = mix(SKIN.atk, SKIN.boss, 0.45), ROCK = mix(SKIN.stone, SKIN.tile, 0.45);
 
-const poly = (p: readonly Pt[]): Path2D => new Path2D("M" + p.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join("L") + "Z");
-const smooth = (p: readonly Pt[], step = 3): Pt[] => Pen.smooth(p, step);
-const arc = (cx: number, cy: number, rx: number, ry: number, a: number, b: number, n = 16): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const g = (a + (b - a) * i / n) * Math.PI / 180; return [cx + Math.cos(g) * rx, cy + Math.sin(g) * ry] as const; });
+export const poly = (p: readonly Pt[]): Path2D => new Path2D("M" + p.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join("L") + "Z");
+export const smooth = (p: readonly Pt[], step = 3): Pt[] => Pen.smooth(p, step);
+export const arc = (cx: number, cy: number, rx: number, ry: number, a: number, b: number, n = 16): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const g = (a + (b - a) * i / n) * Math.PI / 180; return [cx + Math.cos(g) * rx, cy + Math.sin(g) * ry] as const; });
 
-function lin(c: Ctx, x0: number, y0: number, x1: number, y1: number, ...s: [number, string][]): CanvasGradient { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [o, k] of s) g.addColorStop(o, k); return g; }
-function rad(c: Ctx, x: number, y: number, r0: number, r1: number, ...s: [number, string][]): CanvasGradient { const g = c.createRadialGradient(x, y, r0, x, y, r1); for (const [o, k] of s) g.addColorStop(o, k); return g; }
-function glow(c: Ctx, x: number, y: number, r: number, color: string, a: number, mode: GlobalCompositeOperation = "screen"): void
+export function lin(c: Ctx, x0: number, y0: number, x1: number, y1: number, ...s: [number, string][]): CanvasGradient { const g = c.createLinearGradient(x0, y0, x1, y1); for (const [o, k] of s) g.addColorStop(o, k); return g; }
+export function rad(c: Ctx, x: number, y: number, r0: number, r1: number, ...s: [number, string][]): CanvasGradient { const g = c.createRadialGradient(x, y, r0, x, y, r1); for (const [o, k] of s) g.addColorStop(o, k); return g; }
+export function glow(c: Ctx, x: number, y: number, r: number, color: string, a: number, mode: GlobalCompositeOperation = "screen"): void
 { c.save(); c.globalCompositeOperation = mode; c.fillStyle = rad(c, x, y, 0, r, [0, fade(color, a)], [0.45, fade(color, a * 0.4)], [1, fade(color, 0)]); c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }
 
 /** 筆の跡：形の中に、短い線をたくさん重ねる（戦闘の背景と同じ、絵の具のむら） */
-function streaks(c: Ctx, rand: Rand, clip: Path2D | null, box: readonly [number, number, number, number], n: number, cols: readonly string[], ang: number, len: number, a: number, w = 1.6): void
+export function streaks(c: Ctx, rand: Rand, clip: Path2D | null, box: readonly [number, number, number, number], n: number, cols: readonly string[], ang: number, len: number, a: number, w = 1.6): void
 {
     const p = new Pen(c, "", rand); c.save(); if (clip) c.clip(clip);
     for (let i = 0; i < n; i++)
@@ -33,7 +33,7 @@ function streaks(c: Ctx, rand: Rand, clip: Path2D | null, box: readonly [number,
     c.restore();
 }
 /** 立体に見せた形：塗り・筆の跡・影の斜線・黒いペンの輪郭 */
-function solid(c: Ctx, rand: Rand, pts: readonly Pt[], fill: string | CanvasGradient, tone: string, o: { ang?: number; n?: number; edge?: number; side?: Pt; hatch?: number; smooth?: boolean } = {}): Path2D
+export function solid(c: Ctx, rand: Rand, pts: readonly Pt[], fill: string | CanvasGradient, tone: string, o: { ang?: number; n?: number; edge?: number; side?: Pt; hatch?: number; smooth?: boolean } = {}): Path2D
 {
     const p = o.smooth === false ? [...pts] : smooth([...pts, pts[0] as Pt], 2.5), path = poly(p), xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
     c.fillStyle = fill; c.fill(path);
@@ -44,14 +44,14 @@ function solid(c: Ctx, rand: Rand, pts: readonly Pt[], fill: string | CanvasGrad
     return path;
 }
 /** 牙。base の両はしから先へ、少し曲がって細くなる */
-function tooth(c: Ctx, rand: Rand, x: number, y: number, w: number, len: number, lean: number, color = BONE): void
+export function tooth(c: Ctx, rand: Rand, x: number, y: number, w: number, len: number, lean: number, color = BONE): void
 {
     const s = Math.sign(len), q: Pt[] = [[x - w / 2, y - s * 8], [x - w * 0.52, y + len * 0.18], [x - w * 0.30 + lean * 0.4, y + len * 0.62], [x + lean, y + len], [x + w * 0.27 + lean * 0.6, y + len * 0.6], [x + w * 0.5, y + len * 0.15], [x + w / 2, y - s * 8]];
     solid(c, rand, q, lin(c, 0, y, 0, y + len, [0, mix(color, SKIN.wood, 0.55)], [0.35, mix(color, SKIN.stoneDark, 0.15)], [1, color]), color, { ang: 1.5, side: [1, 0.1], hatch: 0.55, n: Math.round(w * Math.abs(len) / 34) });
     const pen = new Pen(c, SKIN.onColor, rand); pen.line([[x - w * 0.22, y + len * 0.12], [x - w * 0.16 + lean * 0.3, y + len * 0.45], [x + lean * 0.7 - w * 0.03, y + len * 0.78]], 1.8, 0.5, 0.3);
 }
 /** コイン1枚。k は見る角度（1で真上から）。迷宮の硬貨なので、うずまきの道が彫ってある */
-function coin(c: Ctx, rand: Rand, x: number, y: number, r: number, k = 0.45, turn = 0): void
+export function coin(c: Ctx, rand: Rand, x: number, y: number, r: number, k = 0.45, turn = 0): void
 {
     c.save(); c.translate(x, y); c.rotate(turn); const t = r * 0.26 * (1 - k * 0.6), pen = new Pen(c, SKIN.dark, rand);
     c.fillStyle = fade(SKIN.dark, 0.45); c.beginPath(); c.ellipse(2, t + 3, r * 1.08, r * k * 1.1, 0, 0, 7); c.fill();
@@ -63,7 +63,7 @@ function coin(c: Ctx, rand: Rand, x: number, y: number, r: number, k = 0.45, tur
     c.restore();
 }
 /** レリックの見本（古い護符）。s=1 で台座の半径 30 */
-function amulet(c: Ctx, rand: Rand, x: number, y: number, s: number, cord: readonly Pt[][]): void
+export function amulet(c: Ctx, rand: Rand, x: number, y: number, s: number, cord: readonly Pt[][]): void
 {
     const pen = new Pen(c, SKIN.dark, rand);
     for (const l of cord) { pen.ink = SKIN.dark; pen.line(l, 5, 0.9, 0, false); pen.ink = mix(SKIN.woodLight, SKIN.ink, 0.25); pen.line(l, 2.6, 1, 0.05, false); }
@@ -80,23 +80,23 @@ function amulet(c: Ctx, rand: Rand, x: number, y: number, s: number, cord: reado
     c.restore();
 }
 /** 光のすじ */
-function beams(c: Ctx, rand: Rand, x: number, y: number, r0: number, r1: number, n: number, color: string, a: number): void
+export function beams(c: Ctx, rand: Rand, x: number, y: number, r0: number, r1: number, n: number, color: string, a: number): void
 { const pen = new Pen(c, color, rand); for (let i = 0; i < n; i++) { const g = i / n * Math.PI * 2 + rand() * 0.12, s = r0 + rand() * 5, e = s + (r1 - r0) * (i % 2 ? 0.55 : 1) * (0.8 + rand() * 0.4); pen.flick([x + Math.cos(g) * s, y + Math.sin(g) * s], [x + Math.cos(g) * e, y + Math.sin(g) * e], 2.2, a); } }
 /** カードの下の影（床や布に置いた・浮いている） */
-function under(c: Ctx, x: number, y: number, rot: number, dx: number, dy: number, blur: number, a: number): void
+export function under(c: Ctx, x: number, y: number, rot: number, dx: number, dy: number, blur: number, a: number): void
 { c.save(); c.translate(x + 52 + dx, y + 68 + dy); c.rotate(rot * Math.PI / 180); c.shadowColor = SKIN.dark; c.shadowBlur = blur * 2; c.fillStyle = fade(SKIN.dark, a); c.fillRect(-52, -68, 104, 136); c.restore(); }
 
 // ---- 文字と、置き場所 ----
-interface Loot { coin: number; relic: string; text: string }
+export interface Loot { coin: number; relic: string; text: string }
 interface Look { cards: { x: number; y: number; r: number }[]; html: string }
-const shade = "text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark);";
-const text = (x: number, y: number, w: number, size: number, s: string, o = ""): string => '<div class="abs" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;font-size:" + size + "px;line-height:1.35;z-index:3;" + shade + o + '">' + s + "</div>";
-const head = (x: number, y: number, w: number, size: number, s: string, o = ""): string => text(x, y, w, size, s, "font-family:var(--font-head);" + o);
+export const shade = "text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark);";
+export const text = (x: number, y: number, w: number, size: number, s: string, o = ""): string => '<div class="abs" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;font-size:" + size + "px;line-height:1.35;z-index:3;" + shade + o + '">' + s + "</div>";
+export const head = (x: number, y: number, w: number, size: number, s: string, o = ""): string => text(x, y, w, size, s, "font-family:var(--font-head);" + o);
 const C = "text-align:center;", G = "color:var(--gold);";
-const coinText = (l: Loot): string => 'コイン <span style="' + G + 'font-size:1.45em">＋' + l.coin + "</span>";
+export const coinText = (l: Loot): string => 'コイン <span style="' + G + 'font-size:1.45em">＋' + l.coin + "</span>";
 
 /** 墨をさっと引いた帯。明るい背景の上でも、文字が読める */
-function swipe(c: Ctx, rand: Rand, x0: number, x1: number, y: number, h: number, a = 0.82): void
+export function swipe(c: Ctx, rand: Rand, x0: number, x1: number, y: number, h: number, a = 0.82): void
 { c.fillStyle = SKIN.dark; for (const [d, k] of [[-0.16, 0.8], [0.14, 0.85], [0, 1]] as const) { c.globalAlpha = a * 0.6; c.fill(new Path2D(brush([[x0 + rand() * 16, y + d * h + 2], [(x0 + x1) / 2, y + d * h - 2], [x1 - rand() * 16, y + d * h + 1]], h * 0.8 * k, rand, 1.6, 4, 0.4))); } c.globalAlpha = 1; }
 
 /** 1. 倒した場所で拾う：戦った場所のまま、敵のいた所に、落とした物が残る */
@@ -270,7 +270,7 @@ function onTheCloth(c: Ctx, l: Loot): Look
         head(610, 266, 180, 19, l.relic, C + G) + text(618, 292, 158, 12, l.text.replace("、", "、<br>"), C) };
 }
 
-const load = (src: string): Promise<HTMLImageElement> => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = src; });
+export const load = (src: string): Promise<HTMLImageElement> => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = src; });
 
 /** いま開いているご褒美の画面を、案 n の見た目に描きかえる */
 async function paint(n: number, loot: Loot, open = true): Promise<void>
