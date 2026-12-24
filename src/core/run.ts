@@ -28,8 +28,8 @@ import { Rng } from "./rng";
  *        （6 → 7 の変換：passives を空にし、いまの階までの分を、まとめて選べるように picks に入れる。戦いの途中なら、その戦いが終わってから選ぶ）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
- *  8 …… ボスの残り体力（floor の bossHp）を足す版。PR #49 が使う（2026-12-24 ユーザーが、本体に入れる順番と版を決めた）。#49 を取りこむまでは、番号だけ。
- *        （7 → 8 の変換：版の番号だけ）
+ *  8 …… ボスに負けても挑戦が続くようになり（2026-12-24 ユーザー決定）、地図の状態（floor）に bossHp（ボスの残り体力。まだ負けていなければ項目ごと無い）が増えた。
+ *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
  *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
@@ -142,10 +142,11 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     return b;
 }
 
-/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる） */
+/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる。前に負けた戦いがあれば、残った体力から。2026-12-24 ユーザー決定） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
     const b = newBossBattle(run.floorIndex, run.players, [finder]);
+    if (run.floor.bossHp !== undefined) b.enemy.hp = Math.min(b.enemy.max, run.floor.bossHp);
     openBattle(run, b, [finder]);
     run.boss = b;
     return b;
@@ -189,16 +190,15 @@ export function nextBattleRound(run: Run, b: Battle): void
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：ひとりでの挑戦か、ボス戦の全滅なら、挑戦が終わる（status = "lost"）。仲間がいるときのひとりの戦いの負けは、その人が倒れるだけ（全員が倒れたら終わり）。どちらも、その戦いを閉じる。
+ * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
+ * ボス戦も同じ（2026-12-24 ユーザー決定。変更前：ボス戦の全滅は、ほかに元気な仲間がいても終わり）。ボス戦の間、済んだ仲間は歩けず加勢できないので、見つけた人の負けだけで終わると理不尽なため。
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
-    // 負け：ひとりの戦いで、仲間がほかにもいるときは、その人だけが倒れる（挑戦は続く）。ボス戦の全滅や、ひとりで遊んでいるときは、挑戦が終わる
-    if (!won && !(b.kind === "solo" && run.players > 1)) run.status = "lost";
-    if (allDown(run)) run.status = "lost";
+    if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
 }
 
 /** 全員が倒れた（体力0）か */
@@ -355,6 +355,8 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const bh = x.floor.bossHp;
+    if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
