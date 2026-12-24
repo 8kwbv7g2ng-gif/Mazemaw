@@ -42,6 +42,8 @@ float blade(vec3 q, float w, float t) { w = max(w, 0.002); return (abs(q.x) * t 
 /** 刃こぼれ：x の符号の側の刃を、高さ y の所で、r だけ丸くえぐる */
 float notch(vec3 q, float x, float y, float r) { return sign(q.x) == sign(x) ? r * 0.95 * max(1.0 - abs(q.y - y + 0.25 * r) / r, 0.0) : 0.0; }
 
+/** 打たれたへこみ。c＝中心、w＝広さ、h＝深さ。丸いと穴に見えるので、斜めに細長くする */
+float dent(vec3 q, vec3 c, float w, float h) { vec3 v = q - c; v.xy = rot(0.6 + 3.0 * c.x) * v.xy; v.x *= 0.50; v.y *= 1.25; return h * exp(-dot(v, v) / (w * w)); }
 /** 斜めに持ち上げた剣の向きにする（切っ先が右上）。pitch だけ、切っ先を奥へ倒す */
 vec3 swordSpace(vec3 p, float lean, float turn, float pitch) { p.xy = rot(-lean) * p.xy; p.yz = rot(-pitch) * p.yz; p.xz = rot(turn) * p.xz; return p; }
 /** 本物に近い刃：平らな腹と、両側の刃の斜面。w=幅の半分、t=腹の厚みの半分 */
@@ -61,7 +63,7 @@ float wrapGrip(vec3 q, float a, float b, float r, float pitch, float swell)
 vec2 ironSword(vec3 p)
 {
     vec3 q = swordSpace(p - vec3(0.01, 0.01, 0), 0.785, 0.62, 0.42) / 1.02; q.y -= 0.01; gLoc = q; gGroove = 0.0;
-    float nick = notch(q, 0.1, 0.62, 0.034) + notch(q, -0.1, 0.18, 0.026) + notch(q, 0.1, 1.02, 0.022) + notch(q, -0.1, 0.90, 0.030) + 0.004 * noise(vec3(q.y * 16.0, sign(q.x) * 3.0, 2.0));      // 刃こぼれ
+    float nick = notch(q, 0.1, 0.62, 0.034) + notch(q, -0.1, 0.18, 0.026) + notch(q, 0.1, 1.02, 0.022) + notch(q, -0.1, 0.90, 0.030) + notch(q, 0.1, 0.28, 0.022) + notch(q, -0.1, -0.22, 0.020) + notch(q, -0.1, 1.18, 0.020) + 0.004 * noise(vec3(q.y * 16.0, sign(q.x) * 3.0, 2.0));      // 刃こぼれ
     float w = 0.146 - 0.034 * ss(-0.7, 1.35, q.y) - nick, tip = max(1.62 - q.y, 0.0) * 0.40, k = min(1.0, tip / 0.10 + 0.10);
     float ful = (1.0 - ss(0.018, 0.036, abs(q.x))) * (1.0 - ss(0.55, 0.95, q.y));                                  // 浅い溝
     float bl = max(realBlade(q, max(min(w, tip), 0.002), 0.021 * k) + 0.010 * ful, max(-0.74 - q.y, q.y - 1.61));
@@ -80,7 +82,7 @@ vec2 ironSword(vec3 p)
 vec2 steelSword(vec3 p)
 {
     vec3 q = swordSpace(p - vec3(0.01, 0.01, 0), 0.785, 0.62, 0.42) / 1.02; q.y -= 0.01; gLoc = q; gGroove = 0.0;
-    float w = 0.158 - 0.040 * ss(-0.7, 1.30, q.y), tip = max(1.62 - q.y, 0.0) * 0.36, k = min(1.0, tip / 0.10 + 0.08);
+    float w = 0.158 - 0.040 * ss(-0.7, 1.30, q.y) - notch(q, 0.1, 0.74, 0.022) - notch(q, -0.1, 0.34, 0.018) - notch(q, 0.1, -0.05, 0.016), tip = max(1.62 - q.y, 0.0) * 0.36, k = min(1.0, tip / 0.10 + 0.08);
     float ful = (1.0 - ss(0.014, 0.030, abs(abs(q.x) - 0.034 * (1.0 - ss(0.2, 0.75, q.y))))) * (1.0 - ss(0.50, 0.80, q.y)) * ss(-0.70, -0.62, q.y);      // 2本の細い溝が、先で1本になって消える
     float bl = max(blade(q, max(min(w, tip), 0.002), 0.042 * k) + 0.008 * ful, max(-0.72 - q.y, q.y - 1.61));
     vec2 r = vec2(bl * 0.7, STEEL); float g = ful * 0.28;
@@ -167,8 +169,9 @@ vec2 leatherArmor(vec3 p)
     float seam = q.z > 0.0 ? abs(q.x) : 1.0, slit = (1.0 - ss(0.010, 0.030, seam)) * ss(-0.24, -0.18, q.y);
     float side = abs(abs(q.x) - 0.30 - 0.05 * q.y);                                                         // 前の革を3枚に分ける、縦の継ぎ目
     float join = q.z > 0.0 ? 1.0 - ss(0.004, 0.016, side) : 0.0;
-    float sh = smax(abs(d) - 0.034 + 0.020 * slit + 0.012 * join + 0.010 * (fbm(q * 5.0) - 0.5), cut, 0.03);
-    vec2 r = vec2(sh * 0.6, d < -0.015 ? INSIDE : LEATHER); float g = max(slit, join * 0.9), m = d > 0.0 ? max(stitch(-cut, q.y + q.x), q.z > 0.0 ? stitch(side + 0.018, q.y) : 0.0) : 0.0;
+    vec2 sl = rot(0.75) * (q.xy - vec2(0.42, 0.02)); float slash = q.z > 0.0 ? (1.0 - ss(0.35, 1.0, length(sl / vec2(0.155, 0.017)))) : 0.0; sl = rot(0.62) * (q.xy - vec2(0.39, -0.10)); if (q.z > 0.0) slash = max(slash, 1.0 - ss(0.35, 1.0, length(sl / vec2(0.105, 0.013))));      // 切られた跡
+    float sh = smax(abs(d) - 0.034 + 0.020 * slit + 0.012 * join + 0.022 * slash + 0.010 * (fbm(q * 5.0) - 0.5), cut, 0.03);
+    vec2 r = vec2(sh * 0.6, d < -0.015 ? INSIDE : LEATHER); float g = max(max(slit, join * 0.9), slash), m = d > 0.0 ? max(stitch(-cut, q.y + q.x), q.z > 0.0 ? stitch(side + 0.018, q.y) : 0.0) : 0.0;
 
     // 腰の短冊。2段、互い違い
     float ang = atan(q.x / rr.x, q.z / rr.y);
@@ -176,6 +179,7 @@ vec2 leatherArmor(vec3 p)
     {
         float fi = float(i), n = 15.0, a = ang / (2.0 * PI) * n + 0.5 * fi, id = floor(a), f = (fract(a) - 0.5) * 2.0 * PI / n * 0.56;
         float lowY = -0.99 + 0.12 * fi + 0.025 * (h1(id + 9.0 * fi) - 0.5) + 0.9 * f * f * 6.0;
+        float torn = step(0.62, h1(id * 1.7 + 5.0 * fi)); lowY += torn * (0.055 + 0.05 * noise(vec3(f * 60.0, id, 2.0)) - 0.35 * abs(f - 0.03)) + 0.012 * noise(vec3(f * 45.0, id, 7.0));      // 裂けて、欠けた短冊
         float t = max(abs(d - 0.015 - 0.038 * fi - 0.02 * h1(id + 3.0)) - 0.020, max(abs(f) - 0.104, max(lowY - q.y, q.y + 0.50)));
         if (t * 0.6 < r.x) { r = vec2(t * 0.6, LEATHER); g = 0.0; m = stitch(min(0.104 - abs(f), q.y - lowY) + 0.020, q.y * 1.2 + f); }
     }
@@ -215,7 +219,9 @@ vec2 steelArmor(vec3 p)
     float sh = smax(abs(d) - 0.034, cut, 0.02);
     // 胸の下に、体に沿って曲がる段（板の重なり）
     float arc = q.y + 0.10 - 0.55 * q.x * q.x, step1 = q.z > 0.0 ? ss(-0.012, 0.012, arc) : 0.0;
-    sh = smax(abs(d - 0.022 * step1) - 0.034, cut, 0.02);
+    // 使い込んだへこみ（ユーザーが決めた：もっと使い込んだ感じ）
+    float dn = dent(q, vec3(-0.20, 0.22, rr.y), 0.080, 0.022) + dent(q, vec3(0.17, 0.36, rr.y), 0.065, 0.014) + dent(q, vec3(0.05, -0.27, rr.y), 0.080, 0.018) + dent(q, vec3(0.30, 0.02, rr.y * 0.8), 0.060, 0.014);
+    sh = smax(abs(d + dn - 0.022 * step1) - 0.034, cut, 0.02);
     float g = q.z > 0.0 ? (1.0 - ss(0.0, 0.016, abs(arc + 0.012))) * 0.8 : 0.0;
     vec2 r = vec2(sh * 0.6, d < -0.015 ? INSIDE : (-cut < 0.048 && q.y > -0.42 ? BRASS : STEEL));
     if (r.y == BRASS) { r.x -= 0.006; g = 0.0; }
@@ -225,7 +231,8 @@ vec2 steelArmor(vec3 p)
     {
         float fi = float(i), top = -0.42 - 0.140 * fi, dy = 0.05 * q.x * q.x;
         float bot = top - 0.190 - dy, u = (top - q.y) / 0.19;
-        float t = max(abs(d - 0.020 - 0.018 * fi - 0.050 * u) - 0.020, max(q.y - top, (bot - q.y) * 0.8));
+        float hit = dent(q, vec3(0.26, -0.74, 0.42), 0.075, 0.020) + dent(q, vec3(-0.22, -0.62, 0.42), 0.060, 0.016); bot += 0.030 * exp(-pow((q.x - 0.10) / 0.030, 2.0)) * float(i == 2);
+        float t = max(abs(d + hit - 0.020 - 0.018 * fi - 0.050 * u) - 0.020, max(q.y - top, (bot - q.y) * 0.8));
         if (t * 0.6 < r.x) { r = vec2(t * 0.6, i == 2 && q.y - bot < 0.046 ? BRASS : STEEL); g = 0.0; }
     }
     // 首当て
@@ -235,7 +242,7 @@ vec2 steelArmor(vec3 p)
     for (int i = 2; i >= 0; i--)
     {
         float fi = float(i); vec3 c = s - vec3(0.665 + 0.020 * fi, 0.545 - 0.125 * fi, 0.0); c.xy = rot(-0.36) * c.xy;
-        float e = ellipsoid(c, vec3(0.315 - 0.026 * fi, 0.300 - 0.01 * fi, 0.340 - 0.026 * fi)), lo = -0.045 - c.y + 0.30 * c.z * c.z;
+        float e = ellipsoid(c, vec3(0.315 - 0.026 * fi, 0.300 - 0.01 * fi, 0.340 - 0.026 * fi)) + (i == 0 ? dent(c, vec3(0.10, 0.12, 0.29), 0.080, 0.018) : 0.0), lo = -0.045 - c.y + 0.30 * c.z * c.z;
         float t = smax(abs(e) - 0.022, max(lo, -0.235 - c.x), 0.015);
         if (t * 0.7 < r.x) { r = vec2(t * 0.7, e < -0.012 ? INSIDE : (-lo < 0.040 ? BRASS : STEEL)); g = 0.0; }
     }

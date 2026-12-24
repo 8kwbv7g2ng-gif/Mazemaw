@@ -44,6 +44,9 @@ vec3 env(vec3 r, float b)
 /** 傷：長さ・向き・細さの違う引っかき傷 */
 float scratch(vec3 p, float seed) { float a = n3(p * 1.7 + seed) * 5.0; vec2 d = vec2(cos(a), sin(a)); float u = dot(p.xy, d), v = dot(p.xy, vec2(-d.y, d.x)) + p.z * 0.6; return smoothstep(0.80, 0.93, n3(vec3(u * 7.0, v * 95.0, seed))); }
 
+/** 深い傷：まばらで、太く短い */
+float gouge(vec3 p, float seed) { float a = n3(p * 1.1 + seed) * 6.0 + 0.6; vec2 d = vec2(cos(a), sin(a)); float u = dot(p.xy, d), v = dot(p.xy, vec2(-d.y, d.x)) + p.z * 0.5; return smoothstep(0.80, 0.88, n3(vec3(u * 3.2, v * 88.0, seed))) * smoothstep(0.40, 0.55, n3(p * 3.4 + seed * 2.0)); }
+
 void main()
 {
     vec2 px = gl_FragCoord.xy * (S / uRes.x);
@@ -70,11 +73,11 @@ void main()
     // 素材ごとの色（光の計算用の明るさ）、ざらつき、でこぼこ
     vec3 al = vec3(0.2); float ro = 0.6, me = 0.0, bump = 0.05, freq = 30.0; vec3 st = vec3(1.0);
     vec3 rustA = mix(vec3(0.060, 0.027, 0.017), vec3(0.235, 0.092, 0.036), smoothstep(0.30, 0.72, f3(P * 17.0 + 8.0))); rustA = mix(rustA, vec3(0.36, 0.17, 0.065), smoothstep(0.58, 0.74, grit) * 0.6);
-    float rust = smoothstep(0.66 - 0.36 * uWear, 0.80 - 0.26 * uWear, f3(P * vec3(5.0, 3.6, 5.0) + 11.0) * 0.85 + dirt * 0.30 + (grit - 0.5) * 0.22) * smoothstep(0.08, 0.35, uWear);
+    float rust = smoothstep(0.65 - 0.36 * uWear, 0.79 - 0.26 * uWear, f3(P * vec3(5.0, 3.6, 5.0) + 11.0) * 0.85 + dirt * 0.42 + (grit - 0.5) * 0.24) * smoothstep(0.08, 0.35, uWear);
     if (is(mt, 1.0)) { al = mix(vec3(0.215, 0.212, 0.215), vec3(0.335, 0.330, 0.330), tone); al = mix(al, vec3(0.085, 0.080, 0.082), smoothstep(0.50, 0.70, big + (grit - 0.5) * 0.25) * 0.62); ro = 0.42 + 0.20 * tone; me = 1.0; bump = 0.055; freq = 13.0; }
-    if (is(mt, 2.0)) { al = vec3(0.500, 0.512, 0.535) * (0.95 + 0.07 * tone); ro = 0.20 + 0.04 * big; me = 1.0; bump = 0.003; freq = 9.0; }
+    if (is(mt, 2.0)) { al = vec3(0.440, 0.448, 0.465) * (0.93 + 0.10 * tone); al = mix(al, vec3(0.150, 0.138, 0.130), smoothstep(0.50, 0.74, big * 0.75 + dirt * 0.30 + (grit - 0.5) * 0.22) * 0.70); ro = 0.25 + 0.14 * big; me = 1.0; bump = 0.010; freq = 9.0; }
     if (is(mt, 3.0)) { al = vec3(0.250, 0.232, 0.220) * (0.65 + 0.7 * tone); ro = 0.55; me = 1.0; bump = 0.13; freq = 26.0; }
-    if (is(mt, 4.0)) { al = mix(vec3(0.560, 0.345, 0.120), vec3(0.150, 0.095, 0.045), clamp(dirt * 1.1 + smoothstep(0.55, 0.78, big) * 0.5, 0.0, 0.92)); ro = 0.28 + 0.22 * tone; me = 1.0; bump = 0.025; freq = 16.0; }
+    if (is(mt, 4.0)) { al = mix(vec3(0.470, 0.290, 0.110), vec3(0.115, 0.080, 0.042), clamp(dirt * 1.3 + smoothstep(0.46, 0.72, big) * 0.65, 0.0, 0.94)); ro = 0.28 + 0.22 * tone; me = 1.0; bump = 0.025; freq = 16.0; }
     if (is(mt, 5.0) || is(mt, 12.0))
     {
         al = is(mt, 5.0) ? vec3(0.165, 0.068, 0.029) : vec3(0.080, 0.035, 0.019); al *= 0.62 + 0.75 * big; al = mix(al, al * vec3(0.50, 0.42, 0.42), smoothstep(0.48, 0.70, tone) * 0.55);
@@ -88,7 +91,7 @@ void main()
         al *= 1.0 - 0.60 * smoothstep(0.58, 0.80, gn); al *= 1.0 - 0.75 * smoothstep(0.050, 0.020, kn); al = mix(al, vec3(0.30, 0.20, 0.12), edge * 0.5);
         ro = 0.78; bump = 0.10; freq = 24.0; st = vec3(2.2, 0.12, 1.0);
     }
-    if (is(mt, 7.0)) { float wv = sin((P.x + P.y * 0.12) * 210.0) * sin((P.y - P.x * 0.12) * 210.0); al = uCloth * uCloth * (0.72 + 0.42 * big) * (1.0 + 0.10 * wv); al = mix(al, al * vec3(0.52, 0.42, 0.34), smoothstep(0.50, 0.76, tone * 0.6 + big * 0.4 + dirt * 0.20) * 0.75); ro = 0.92; bump = 0.045; freq = 50.0; }
+    if (is(mt, 7.0)) { float wv = sin((P.x + P.y * 0.12) * 210.0) * sin((P.y - P.x * 0.12) * 210.0); al = uCloth * uCloth * (0.72 + 0.42 * big) * (1.0 + 0.10 * wv); al = mix(al, al * vec3(0.52, 0.42, 0.34), smoothstep(0.42, 0.68, tone * 0.5 + big * 0.5 + dirt * 0.25) * 0.88); ro = 0.92; bump = 0.045; freq = 50.0; }
     if (is(mt, 8.0)) { al = uWrap * uWrap * (0.70 + 0.55 * big); al = mix(al, uWrap * 0.75, edge * 0.45); ro = 0.46; bump = 0.06; freq = 46.0; }
     if (is(mt, 9.0)) { al = vec3(0.300, 0.190, 0.092) * (0.62 + 0.70 * tone) * (0.80 + 0.35 * micro); ro = 0.90; bump = 0.10; freq = 60.0; }
     if (is(mt, 10.0)) { al = vec3(0.030, 0.022, 0.019) * (0.7 + 0.6 * tone); ro = 0.85; }
@@ -97,7 +100,7 @@ void main()
     // さび：すき間から広がる。さびた所は金属の光り方をしない
     if (metal && !is(mt, 4.0)) { al = mix(al, rustA, rust * 0.94); me = mix(me, 0.0, rust); ro = mix(ro, 0.90, rust); bump = mix(bump, 0.16, rust); }
     if (metal) { al = mix(al, al * 0.30, dirt * 0.45); al = mix(al, is(mt, 4.0) ? vec3(0.80, 0.56, 0.26) : vec3(0.60, 0.60, 0.62), edge * (1.0 - rust * 0.7) * 0.70); ro = mix(ro, 0.30, edge * 0.5); }
-    else al *= 1.0 - 0.55 * dirt;
+    else al *= 1.0 - 0.72 * dirt;
 
     vec3 q = P * freq * st, e = vec3(0.35, 0.0, 0.0); float k0 = f3(q);
     vec3 nb = normalize(n - vec3(f3(q + e.xyy) - k0, f3(q + e.yxy) - k0, f3(q + e.yyx) - k0) * bump * 3.6);
@@ -106,9 +109,11 @@ void main()
     float sc = 0.0;
     if (metal || is(mt, 5.0) || is(mt, 12.0) || is(mt, 6.0))
     {
-        float am = (is(mt, 2.0) ? 0.45 : is(mt, 4.0) ? 0.35 : metal ? 0.9 : 0.55) * (0.40 + 0.7 * uWear);
+        float am = (is(mt, 2.0) ? 0.95 : is(mt, 4.0) ? 0.70 : metal ? 1.1 : 0.85) * (0.45 + 0.7 * uWear);
         sc = max(scratch(P, 3.0), scratch(P * 1.3, 11.0) * 0.8) * am; float ds = scratch(P * 0.9, 23.0) * am;
-        al = mix(al, metal ? vec3(0.60) : al * 2.1 + 0.02, sc * (1.0 - rust) * 0.55); al *= 1.0 - ds * 0.55;
+        al = mix(al, metal ? vec3(0.60) : al * 2.1 + 0.02, sc * (1.0 - rust) * 0.55); al *= 1.0 - min(ds, 1.0) * 0.65;
+        float gx = gouge(P, 5.0) * am, gy = gouge(P + vec3(0.004, -0.006, 0.0), 5.0) * am;                                         // 深い傷。右下のふちが光る
+        al = mix(al, metal ? vec3(0.62) : al * 2.4 + 0.03, clamp(gy - gx, 0.0, 1.0) * (1.0 - rust) * 0.7); al *= 1.0 - clamp(gx, 0.0, 1.0) * 0.78; ro = mix(ro, 0.9, clamp(gx, 0.0, 1.0));
     }
 
     // 光
@@ -123,7 +128,8 @@ void main()
     col *= 1.0 - 0.45 * smoothstep(0.0, 1.0, clamp(mk, 0.0, 1.0) * (1.0 - mk) * 4.0);
 
     // 明るさを画面の色へ
-    col = 1.0 - exp(-col * (me > 0.5 ? 0.50 : 0.56)); col = pow(col, vec3(1.0 / 2.2)); col = mix(col, smoothstep(0.0, 1.0, col), 0.55);
+    col = 1.0 - exp(-col * (me > 0.5 ? 0.185 : 0.30)); col = pow(col, vec3(1.0 / 2.2)); col = mix(col, smoothstep(0.0, 1.0, col), 0.60);
+    col = mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))), col, 0.80) * vec3(1.0, 0.985, 0.955);                                         // 渋く：あざやかさを落とし、少しくすませる（ユーザーが決めた）
     float br = f2(px * vec2(0.10, 0.16) + n.xy * 4.0) - 0.5; col *= 1.0 + br * (is(mt, 2.0) ? 0.05 : 0.13);                                                 // 筆のむら（キャラの絵と同じ、手描きの感じ）
 
     // 物の切れ目に、細い暗い線
@@ -136,6 +142,6 @@ void main()
 
     // 後ろからの、弱い金色の光（右と上のふちだけ）
     float rw = 0.0; for (int i = 1; i <= 4; i++) { float fi = float(i) * 0.9; rw += step(geo(px + normalize(vec2(1.0, 0.35)) * fi).w, -5.0) + 0.6 * step(geo(px + normalize(vec2(0.3, 1.0)) * fi).w, -5.0); }
-    if (!is(mt, 10.0)) col += vec3(1.0, 0.70, 0.36) * clamp(rw / 4.0, 0.0, 1.0) * 0.38 * (0.5 + 0.5 * smoothstep(0.25, 0.55, n2(px * 0.05 + 21.0)));
+    if (!is(mt, 10.0)) col += vec3(1.0, 0.70, 0.36) * clamp(rw / 4.0, 0.0, 1.0) * 0.46 * (0.5 + 0.5 * smoothstep(0.25, 0.55, n2(px * 0.05 + 21.0)));
     o = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

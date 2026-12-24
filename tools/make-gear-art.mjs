@@ -11,14 +11,14 @@ const SIZE = 384, SS = Number(process.env.SS || 3), OUT = process.env.OUT || "sr
 // id は data/gear.json と同じ。shape は shape.glsl の番号。wear は傷みの強さ（強い装備ほど、きれいに）
 // 「仮」の2つは、まだ絵を作っていない武器・防具（キャラごとの専用など）に使う。中が何か分からないよう、布で包んである
 const ITEMS = [
-    { id: "w1", name: "鉄の剣", shape: 0, wear: 0.42, cloth: "#6f6457", wrap: "#5a3420" },
-    { id: "w2", name: "鋼の剣", shape: 1, wear: 0.05, cloth: "#6f6457", wrap: "#26406e" },
+    { id: "w1", name: "鉄の剣", shape: 0, wear: 0.62, cloth: "#6f6457", wrap: "#5a3420" },
+    { id: "w2", name: "鋼の剣", shape: 1, wear: 0.26, cloth: "#6f6457", wrap: "#26406e" },
     { id: "w3", name: "古びた短剣", shape: 2, wear: 1.00, cloth: "#9a8a70", wrap: "#5a3420" },
-    { id: "a1", name: "革の鎧", shape: 3, wear: 0.45, cloth: "#6f6457", wrap: "#5a3420" },
-    { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.05, cloth: "#6f6457", wrap: "#26406e" },
-    { id: "a3", name: "木の盾", shape: 5, wear: 0.60, cloth: "#6f6457", wrap: "#5a3420" },
-    { id: "weapon_tmp", name: "仮の武器", shape: 6, wear: 0.4, cloth: "#80778a", wrap: "#5a3420" },
-    { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4, cloth: "#80778a", wrap: "#5a3420" },
+    { id: "a1", name: "革の鎧", shape: 3, wear: 0.80, cloth: "#6f6457", wrap: "#5a3420" },
+    { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.28, cloth: "#6f6457", wrap: "#26406e" },
+    { id: "a3", name: "木の盾", shape: 5, wear: 0.80, cloth: "#6f6457", wrap: "#5a3420" },
+    { id: "weapon_tmp", name: "仮の武器", shape: 6, wear: 0.4, cloth: "#746c7c", wrap: "#5a3420" },
+    { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4, cloth: "#746c7c", wrap: "#5a3420" },
 ];
 
 const dir = new URL("./gear-art/", import.meta.url), shape = readFileSync(new URL("shape.glsl", dir), "utf-8"), paint = readFileSync(new URL("paint.glsl", dir), "utf-8");
