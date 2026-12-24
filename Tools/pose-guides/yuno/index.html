@@ -79,7 +79,7 @@ textarea{width:100%;height:190px;background:var(--fog);color:var(--ink);border:1
 <div class="view"><div class="stage tall"><canvas id="kira-big" role="img" aria-label="ユノの待機"></canvas><canvas id="kira-game" aria-hidden="true"></canvas></div></div></section>
 <section id="hit" class="made"><h2>できた打撃</h2><p class="lead">振りかぶると目に涙がたまり、口が泣きそうな形になります。目をつぶって叩き、そっと開けて構えに戻ります。</p></section>
 <section id="magic" class="made"><h2>できた魔法</h2><p class="lead">つえを高く持ち上げて地面を突くと、敵の足もとから光の柱が立ちます。そのまま目をふせて祈り、構えに戻ります。光は仮の絵です。</p></section>
-<section id="ward" class="made"><h2>できたガード</h2><p class="lead">つえを前へかざすと、しずくから光の壁が広がります。敵の攻撃を受けて押され、目をつぶってこらえ、構えに戻ります。光の壁は仮の絵です。</p></section>
+<section id="ward" class="made"><h2>できたガード</h2><p class="lead">つえを前へかざすと、しずくから大きな光の盾が開きます。敵の攻撃を受けると、体ごとうしろへ飛ばされ、のけぞり、前のめりで踏んばって、構えに戻ります。盾と光は仮の絵です。</p></section>
 <section id="muse"><h2>Muse に渡すもの</h2>
 <ol class="lead"><li><a href="https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/docs/muse-inbox.md">GitHub の依頼ページ</a>を開き、文を Muse に貼る（いま頼む物はありません。魔法とガードは、届いている絵だけで作れました）</li><li>できた絵を、Claude のチャットに送る。リポジトリには Claude が入れる。見本と合っていたら、次の回へ</li><li>Muse が絵を開けないときは、下の「ユノの絵」とその回の見本を、この順に添付して、依頼文を貼る</li></ol></section>
 <main id="list"></main>
@@ -251,26 +251,61 @@ function light(c, t, { stomp, hit, back }, [gx, gy], [fx, fy], pillars, z, only)
   c.restore();
 }
 
-/** ガードの光の壁（仮の絵）。gx, gy＝宝石、floor＝床の高さ、x＝壁の敵側の面、s＝こまの1画素が何画素になるか */
-const HEX = (() => { const p = new Path2D(), a = 34, h = a * Math.sqrt(3); for (let i = -3; i < 4; i++) for (let j = -2; j < 18; j++) { const X = i * a * 1.5, Y = (j + (i & 1) / 2) * h; for (let n = 0; n <= 6; n++) p[n ? "lineTo" : "moveTo"](X + a * Math.cos(n * Math.PI / 3), Y + a * Math.sin(n * Math.PI / 3)); } return p; })();
-function ward(c, t, { wall, hit, back }, [gx, gy], floor, x, s) {
-  if (t <= 0) return;
-  const u = t - hit, open = 1 - (1 - clamp((t - wall) / .26)) ** 3, out = 1 - ease(back - .1, back + .28, t), blow = u >= 0 ? Math.exp(-u * 6) : 0, a = out * Math.min(1, open * 1.6), line = Math.max(1.3, 4 * s);
-  const glow = (px, py, rad, color, k) => { if (k <= 0) return; const g = c.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, color); g.addColorStop(1, color + "00"); c.globalAlpha = Math.min(1, k); c.fillStyle = g; c.fillRect(px - rad, py - rad, rad * 2, rad * 2); };
-  c.save(); c.globalCompositeOperation = "lighter";
-  const up = ease(0, wall + .1, t) * out; glow(gx, gy, 170 * s, "#7a3cff", .7 * up); glow(gx, gy, 62 * s, "#f4e8ff", .75 * up);      // 宝石に、光がたまる
-  if (open > 0 && out > 0) {
-    const top = gy - (gy - (floor - 890 * s)) * open, low = gy + (floor - gy) * open, half = 62 * s, bend = 26 * s, px = x - half - 14 * s * blow, hitY = floor - 500 * s;
-    // 横から見た、敵の方へふくらんだ壁。宝石の高さから、上と下へ広がる
-    const shape = new Path2D(); shape.moveTo(px - half, top); shape.quadraticCurveTo(px, top - bend, px + half, top); shape.lineTo(px + half, low); shape.quadraticCurveTo(px, low + bend, px - half, low); shape.closePath();
-    glow(px, (top + low) / 2, 420 * s, "#6a2cff", (.28 + .4 * blow) * a);
-    const g = c.createLinearGradient(px - half, 0, px + half, 0); g.addColorStop(0, "#8a4dff22"); g.addColorStop(.7, "#9a5cff70"); g.addColorStop(1, "#e2ccffd0");
-    c.globalAlpha = a * (.75 + .25 * blow); c.fillStyle = g; c.fill(shape);
-    c.save(); c.clip(shape); c.translate(px, floor - 890 * s); c.scale(s, s); c.lineWidth = line * .8 / s; c.strokeStyle = "#cdaaff"; c.globalAlpha = a * (.5 + .5 * blow); c.stroke(HEX); c.restore();
-    c.save(); c.clip(shape); for (const d of [0, .1]) { const q = clamp((u - d) / .5); if (u >= d && q < 1) { c.globalAlpha = a * (1 - q); c.strokeStyle = "#fff"; c.lineWidth = line * 3 * (1 - q) + 1; c.beginPath(); c.ellipse(px + half, hitY, 300 * s * q, 620 * s * q, 0, 0, 7); c.stroke(); } } c.restore();      // 当たった所から広がる波
-    c.globalAlpha = a; c.strokeStyle = "#e9d8ff"; c.lineWidth = line; c.stroke(shape);
-    if (u >= 0 && u < .3) { const q = u / .3, cx = px + half, k = 1 - q; glow(cx, hitY, (150 + 120 * q) * s, "#ffffff", k); c.strokeStyle = "#f0e2ff"; c.lineCap = "round"; c.globalAlpha = k; c.lineWidth = line * 1.6 * k + 1; for (let i = 0; i < 7; i++) { const w = (i - 3) * .42, m = (90 + 190 * q + i % 3 * 40) * s; c.beginPath(); c.moveTo(cx + Math.cos(w) * m * .55, hitY + Math.sin(w) * m * .55); c.lineTo(cx + Math.cos(w) * m, hitY + Math.sin(w) * m); c.stroke(); } }      // 敵の方へはじける火花
-    if (out < 1) for (let i = 0; i < 16; i++) { const q = 1 - out; glow(px + Math.sin(i * 2.4) * half * (1 + q), low - (low - top) * ((i * .37) % 1) - 130 * s * q, (12 + i % 3 * 8) * s, "#e9d8ff", 1.2 * Math.sin(Math.PI * q)); }      // 消えるときは、光の粒になってのぼる
+// ガードの盾の、六角形の板 [中心の x, y]。盾の半分の高さを1とした場所
+const SIDE = .15, PLATES = (() => { const out = []; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = i * SIDE * 1.5, y = (j + (i & 1) / 2) * SIDE * Math.sqrt(3); if (Math.hypot(x, y) < 1.02) out.push([x, y]); } return out; })();
+const plate = (() => { const p = new Path2D(); for (let n = 0; n < 6; n++) p[n ? "lineTo" : "moveTo"](Math.cos(n * Math.PI / 3), Math.sin(n * Math.PI / 3)); p.closePath(); return p; })();
+/** ガードで受けたとき、体ごとうしろへ滑る長さ（こまの画素。マイナスが、うしろ）。踏んばったあと、戻りながら歩みよる */
+const slide = (t, { hit, stop, back, end }) => { const u = t - hit - stop; return u <= 0 || t >= end ? 0 : -330 * (1 - Math.exp(-u * 6)) * (1 - ease(back, end - .06, t)); };
+/** ガードの光の盾（仮の絵）。gx, gy＝宝石、floor＝床、x＝盾の真ん中（受ける前）、s＝こまの1画素が何画素になるか、feet＝うしろ足の先の x。only＝"back"は、ユノと敵のうしろにかく広い光だけ、"front"はほか全部（前にかくと、ユノが白くとんで見えない） */
+function ward(c, t, move, [gx, gy], floor, x, s, feet, only) {
+  const { wall, hit, stop, back } = move; if (t <= 0) return;
+  const u = t - hit, v = u - stop, o = clamp((t - wall) / .3), open = o < 1 ? 1 - (1 - o) ** 3 * Math.cos(o * 5) : 1, gone = ease(back - .16, back + .2, t), out = 1 - gone, blow = u >= 0 ? Math.exp(-Math.max(0, v) * 4.5) : 0, a = out * Math.min(1, o * 2);
+  const glow = (px, py, rad, color, k) => { if (k <= 0 || rad <= 0) return; const g = c.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, color); g.addColorStop(1, color + "00"); c.globalAlpha = Math.min(1, k); c.fillStyle = g; c.fillRect(px - rad, py - rad, rad * 2, rad * 2); };
+  const oval = (px, py, rx, ry, k, w, color = "#e6d4ff") => { if (k <= 0 || rx <= 0) return; c.globalAlpha = Math.min(1, k); c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, 7); c.stroke(); };
+  const fat = q => Math.max(q > 6 ? 1.6 : .8, q * s);      // 小さく見せるときも、線が消えない太さ
+  c.save(); c.globalCompositeOperation = "lighter"; c.lineCap = "round";
+  const up = only === "back" ? 0 : ease(0, wall + .1, t) * out; glow(gx, gy, 200 * s, "#7a3cff", .75 * up); glow(gx, gy, 72 * s, "#f4e8ff", .8 * up);      // 宝石に、光がたまる
+  if (o > 0 && out > 0) {
+    const spring = v > 0 ? Math.exp(-v * 6) * Math.cos(v * 24) : u >= 0 ? 1 : 0, R = 478 * s * open * (1 + .3 * gone), flat = .4 * (1 - .42 * spring), rx = R * flat, bulge = rx * .55, px = x + slide(t, move) * .8 * s - 46 * s * spring, py = floor - 470 * s, face = px + rx + bulge * .6, beat = 1 + .05 * Math.sin(t * 11);
+    if (only === "back") {
+      glow(px, py, 900 * s * open, "#5a1fff", (.42 + .5 * blow) * a); glow(px + rx * .4, py, 520 * s * open, "#9a5cff", (.3 + .5 * blow) * a);
+      if (u >= 0) { const q = clamp(u / .4); glow(face, py, (700 + 700 * q) * s, "#c9a4ff", (1 - q) ** 1.5); glow(face, py, (300 + 300 * q) * s, "#ffffff", .8 * (1 - q) ** 3); }
+      return c.restore();
+    }
+    // 敵の方へふくらんだ、盾の表の丸み
+    const dome = new Path2D(); dome.ellipse(px, py, rx + bulge, R, 0, -Math.PI / 2, Math.PI / 2); dome.ellipse(px, py, rx, R, 0, Math.PI / 2, -Math.PI / 2, true); dome.closePath();
+    const g = c.createLinearGradient(px, 0, px + rx + bulge, 0); g.addColorStop(0, "#7a3cff10"); g.addColorStop(.7, "#a066ff90"); g.addColorStop(1, "#f3e6ffff"); c.globalAlpha = a * (.8 + .2 * blow); c.fillStyle = g; c.fill(dome);
+    // 六角形の板。当たった所から、光の波が2回広がる
+    c.save(); c.beginPath(); c.ellipse(px, py, rx, R, 0, 0, 7); c.clip(); c.globalAlpha = a * .5; c.fillStyle = "#3a10a8"; c.fill();
+    for (const [i, [X, Y]] of PLATES.entries()) {
+      const d = Math.hypot(X - .25, Y + .05), born = clamp((o * 1.5 - Math.hypot(X, Y) * .5) / .5), wave = u < 0 ? 0 : Math.max(...[0, .17].map((late, n) => { const q = u - late; return q < 0 ? 0 : Math.exp(-(((d - q * 3) / .15) ** 2)) * (.8 - .3 * n) * Math.exp(-q * 2); })), idle = .16 + .13 * Math.sin(t * 5 + i * 2.1), fall = gone * (40 + i * 37 % 60) * s;
+      c.save(); c.translate(px + X * rx, py + Y * R - fall); c.scale(SIDE * rx * (.93 - .5 * gone), SIDE * R * (.93 - .5 * gone));
+      c.globalAlpha = clamp(a * born * (idle + wave + .22 * blow * Math.exp(-d * 2))); c.fillStyle = wave > .3 ? "#e9dcff" : "#a878ff"; c.fill(plate); c.restore();
+      c.save(); c.translate(px + X * rx, py + Y * R - fall); c.scale(SIDE * rx, SIDE * R); c.globalAlpha = a * born * (.55 + .45 * Math.max(wave, blow)); c.strokeStyle = "#d9c0ff"; c.lineWidth = fat(6) / (SIDE * R); c.stroke(plate); c.restore();
+    }
+    c.restore();
+    // ふちの光と、まわる魔法の輪
+    for (const [w, k, color] of [[46, .16, "#7a3cff"], [24, .4, "#a878ff"], [9, 1, "#fff6ff"]]) oval(px, py, rx, R, a * k * (.8 + .4 * blow) * beat, fat(w), color);
+    c.save(); c.setLineDash([R * .34, R * .1]); c.lineDashOffset = -t * R * .9; oval(px, py, rx * 1.13, R * 1.09, a * .85, fat(11), "#c9a4ff"); c.setLineDash([R * .05, R * .09]); c.lineDashOffset = t * R * 1.3; oval(px, py, rx * .86, R * .88, a * .7, fat(8), "#e6d4ff"); c.restore();
+    for (let i = 0; i < 6; i++) { const w = t * 1.9 + i * Math.PI / 3; glow(px + Math.cos(w) * rx * 1.13, py + Math.sin(w) * R * 1.09, 46 * s, "#f4e8ff", a * .8); }
+    c.globalAlpha = a; c.strokeStyle = "#ffffff"; c.lineWidth = fat(12 + 14 * blow); c.beginPath(); c.ellipse(px, py, rx + bulge, R, 0, -1.25, 1.25); c.stroke();      // 表のふちの、強い光
+    if (u >= 0) {      // 当たった瞬間
+      const q = clamp(u / .5), k = (1 - q) ** 1.6, hy = py - 10 * s;
+      const f = 1 - clamp(u / .16); glow(face, hy, 210 * s, "#ffffff", 1.2 * f);
+      if (f > 0) for (const [w, len] of [[.5, 620], [2.35, 520], [1.45, 760]]) { c.globalAlpha = f; c.fillStyle = "#ffffff"; c.save(); c.translate(face, hy); c.rotate(w); c.scale(len * s * (1.1 - .3 * f), 26 * s * f); c.beginPath(); c.moveTo(-1, 0); c.quadraticCurveTo(0, -.25, 0, -1); c.quadraticCurveTo(0, -.25, 1, 0); c.quadraticCurveTo(0, .25, 0, 1); c.quadraticCurveTo(0, .25, -1, 0); c.fill(); c.restore(); }      // 十字に走る、するどい光
+      
+      for (const [late, far] of [[0, 1500], [.09, 1150]]) { const w = clamp((u - late) / .6); if (u >= late && w < 1) oval(px + rx * .5, hy, far * .5 * s * (1 - (1 - w) ** 3), far * .62 * s * (1 - (1 - w) ** 3), .8 * (1 - w) ** 1.5, fat(34 * (1 - w)) + .5); }      // 広がる衝撃の輪
+      for (let i = 0; i < 11; i++) { const w = (i - 5) * .27 + .06 * Math.sin(i * 7), m = (200 + 620 * (1 - (1 - q) ** 2) + i * 53 % 160) * s, n = m * (.35 + .4 * q); c.globalAlpha = k; c.strokeStyle = i % 2 ? "#ffffff" : "#ffd9a0"; c.lineWidth = fat(20 * k + 3); c.beginPath(); c.moveTo(face + Math.cos(w) * n, hy + Math.sin(w) * n); c.lineTo(face + Math.cos(w) * m, hy + Math.sin(w) * m); c.stroke(); }      // 敵の方へ走る光
+      for (let i = 0; i < 22; i++) {      // 欠けて飛ぶ、盾のかけら
+        const life = clamp(u / (.55 + i % 5 * .09)); if (life >= 1) continue; const w = -2.2 + i * 2.399 % 4.4, speed = 900 + i * 97 % 700, X = face + Math.cos(w) * speed * u * s * (1 - .3 * life), Y = hy + (i * 61 % 300 - 150) * s + (Math.sin(w) * speed * u + 1300 * u * u) * s, z = (15 + i * 7 % 20) * s;
+        c.save(); c.translate(X, Math.min(floor, Y)); c.rotate(u * (6 + i % 7)); c.scale(z, z * (.5 + .5 * Math.abs(Math.cos(u * 13 + i)))); c.globalAlpha = 1 - life; c.fillStyle = i % 3 ? "#c9a4ff" : "#ffffff"; c.fill(plate); c.restore();
+      }
+    }
+    if (v > 0) {      // うしろへ吹きぬける風と、足もとの土けむり
+      const w = Math.exp(-v * 3.2) * ease(0, .06, v) * out;
+      for (let i = 0; i < 12; i++) { const q = (i * .37 + v * (2.6 + i % 3 * .5)) % 1, X = px - rx * .4 - q * 760 * s, Y = floor - (90 + i * 73 % 840) * s, n = (120 + i * 41 % 130) * s; c.globalAlpha = w * .75 * Math.sin(Math.PI * q); c.strokeStyle = "#e6d4ff"; c.lineWidth = fat(7); c.beginPath(); c.moveTo(X, Y); c.lineTo(X - n, Y); c.stroke(); }
+      c.globalCompositeOperation = "source-over"; for (let i = 0; i < 12; i++) { const born = i * .022, q = clamp((v - born) / .55); if (v < born || q >= 1) continue; glow(feet + (i * 47 % 300) * s + 200 * s * q * (1 - i % 3 * .35), floor - (12 + (50 + i % 4 * 26) * q) * s, (40 + 80 * q) * s, "#cbbfd6", .5 * (1 - q)); }
+    }
   }
   c.restore();
 }
@@ -294,47 +329,50 @@ async function made(id, label, move) {
     const size = cv => { const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); cv.width = W; cv.height = H; const c = cv.getContext("2d"); c.imageSmoothingQuality = "high"; return [c, W, H]; };
     const stamp = (c, n) => { const [i, x, y, a, b, ox, oy] = shots[n].cut; c.drawImage(sheets[i], x, y, a, b, ox, oy, a, b); };
     const foot = shots.find(s => s.at >= (move.stomp ?? 0)).foot;
-    const struck = shots.find(s => s.at >= hit - .001), face0 = struck.gem[0] + 170;      // face0＝光の壁の、敵側の面
+    const struck = shots.find(s => s.at >= hit - .001), mid0 = struck.gem[0] + 130, face0 = mid0 + 478 * .4 * 1.33 * .58;      // 光の盾の、真ん中と、敵が当たる面（当たるとへこむ）
     const put = (cv, n, face) => {      // 1人だけの絵。face＝顔だけを大きく
       const [c, W, H] = size(cv); if (!W) return;
-      const lit = !hits && cv === big, wide = !lit ? w : w + (magic ? 330 : 130), z = face ? Math.min(W, H) / 150 : Math.min(H * (lit ? guard ? .8 : .88 : .95) / h, W * .97 / wide), [hx, hy] = shots[n].head;      // 光がある時は、右と下をあける
-      c.setTransform(z, 0, 0, z, face ? W / 2 - (hx + 6) * z : (W - wide * z) / 2 - L * z, face ? H / 2 - (hy + 4) * z : H * (lit ? .92 : .97) - (h + T) * z);
-      stamp(c, n); if (lit && magic) light(c, shots[n].at, move, shots[n].gem, [foot[0], ROOT[1] + 2], [[foot[0] + 330, ROOT[1] + 2, 74, 900]], 1); if (lit && guard) ward(c, shots[n].at, move, shots[n].gem, ROOT[1] + 2, face0, 1);
+      const lit = !hits && cv === big, room = lit && guard ? 270 : 0, wide = !lit ? w : w + (magic ? 330 : 430) + room, z = face ? Math.min(W, H) / 150 : Math.min(H * (lit ? guard ? .76 : .88 : .95) / h, W * .97 / wide), [hx, hy] = shots[n].head;      // 光がある時は、右と下をあける
+      c.setTransform(z, 0, 0, z, face ? W / 2 - (hx + 6) * z : (W - wide * z) / 2 - (L - room) * z, face ? H / 2 - (hy + 4) * z : H * (lit ? .92 : .97) - (h + T) * z);
+      const moved = lit && guard ? slide(shots[n].at, move) : 0, shield = only => ward(c, shots[n].at, move, [shots[n].gem[0] + moved, shots[n].gem[1]], ROOT[1] + 2, mid0, 1, ROOT[0] + moved, only); if (lit && guard) shield("back"); c.save(); c.translate(moved, 0); stamp(c, n); c.restore(); if (lit && magic) light(c, shots[n].at, move, shots[n].gem, [foot[0], ROOT[1] + 2], [[foot[0] + 330, ROOT[1] + 2, 74, 900]], 1); if (lit && guard) shield("front");
     };
     const battle = (t, n) => {      // 戦闘の場面。800×450 の舞台の、手札より上の所
       const [c, W] = size(scene); if (!W) return; const z = W / 800, u = t - hit, on = t > 0 && t < end && u >= 0, f0 = foes[0], font = (s, head) => `${head ? 400 : 500} ${s}px ${head ? '"Yusei Magic"' : '"Zen Maru Gothic"'},sans-serif`;
       const text = (str, x, y, s, color, head) => { c.font = font(s, head); c.fillStyle = color; c.textAlign = "center"; c.fillText(str, x, y); }, bar = (x, y, wide, full, color) => { c.fillStyle = "#14111a"; c.strokeStyle = "#e8dcc0"; c.lineWidth = 1; c.beginPath(); c.roundRect(x, y, wide, 7, 3.5); c.fill(); c.save(); c.clip(); c.fillStyle = color; c.fillRect(x, y, wide * full, 7); c.restore(); c.stroke(); };
-      c.setTransform(z, 0, 0, z, 0, 0);
+      const quake = guard && on && !calm ? 9 * Math.exp(-u * 6.5) : 0;      // 当たると、画面がゆれる
+      c.setTransform(z, 0, 0, z, quake * Math.sin(u * 88) * z, quake * .7 * Math.sin(u * 71 + 1) * z);
       // まん中の「敵の次の行動」の枠
       c.fillStyle = "#3a2a2a"; c.strokeStyle = "#c0605a"; c.lineWidth = 2; c.beginPath(); c.roundRect(297, 97, 206, 68, 6); c.fill(); c.stroke(); text("敵の次の行動", 400, 117, 14, "#efe6d0"); text("7 ダメージ", 400, 138, 17, "#ffb85c", true); text("→ あなた", 400, 157, 13, "#efe6d0");
       text("あなた　体力 60／60", 185, 234, 16, "#efe6d0", true); bar(110, 242, 150, 1, "#5f8a70");
       if (guard) text(`守り ${Math.round(BLOCK - DMG * (on ? ease(0, .3, u) : 0))}`, 185, 268, 15, "#8db6e2", true);
       const side0 = Math.min(f0.w, f0.h), reach = f0.x + f0.w / 2 - Math.min(f0.w, f0.h) * .36 - (HOME[0] + (face0 - ROOT[0]) * GAME), beam = [[f0.x + f0.w / 2, f0.y + f0.h / 2 + side0 * .39, side0 * .42, 260]];
       if (magic && on) light(c, t, move, [0, 0], [0, 0], beam, .34, "back");
+      if (guard && t < end) ward(c, t, move, [0, 0], HOME[1], HOME[0] + (mid0 - ROOT[0]) * GAME, GAME, 0, "back");
       foes.forEach((f, i) => {
         const me = !i && on, left = me && !guard ? HP - DMG * ease(0, .35, u) : HP, one = foes.length === 1, mid = f.left + f.wide / 2, kick = me ? Math.exp(-u * 5) : 0;
         // 当たった敵：白く光り、うしろへ押されてゆれる。魔法では、光の中で少し浮く
-        // ガードでは、敵が飛びかかってきて、光の壁に当たってはね返る
-        const rush = !guard || i || t <= 0 || t >= end ? 0 : u < 0 ? 12 * side0 / 150 * ease(-.56, -.36, u) * (1 - ease(-.36, -.28, u)) - reach * clamp((u + .34) / .34) ** 2 : 0, fly = guard && me ? clamp(u / .5) : 0, bounce = guard && me ? -reach * (1 - (1 - (1 - fly) ** 2)) : 0;
-        const dx = guard ? rush + bounce : !me ? 0 : magic ? 5 * kick * Math.sin(u * 45) : 24 * side0 / 150 * ease(0, .07, u) * (1 - ease(back - hit, back - hit + .25, u)) + 4 * kick * Math.sin(u * 50), dy = magic && me ? -12 * ease(0, .2, u) * (1 - ease(back - hit - .1, back - hit + .25, u)) : guard && !i ? (u < 0 ? -16 * Math.sin(Math.PI * clamp((u + .34) / .34)) : -30 * Math.sin(Math.PI * fly)) : 0;
+        // ガードでは、敵が飛びかかってきて、光の盾に当たって、はじき飛ばされる
+        const v = u - (move.stop ?? 0), fly = guard && me ? clamp(v / .62) : 0, rush = !guard || i || t <= 0 || t >= end ? 0 : u < 0 ? 26 * side0 / 150 * ease(-.6, -.34, u) * (1 - ease(-.34, -.26, u)) - reach * clamp((u + .32) / .32) ** 2.2 : 0, bounce = guard && me ? -reach + (reach + 34 * side0 / 150) * (1 - (1 - clamp(v / .45)) ** 2) - 34 * side0 / 150 * ease(.5, .85, v) : 0;
+        const spin = guard && me ? .5 * Math.sin(Math.PI * fly) * (1 - fly) * 1.6 : guard && !i && t > 0 && u < 0 ? -.2 * clamp((u + .32) / .2) : 0, squash = guard && me ? .2 * Math.exp(-Math.max(0, v) * 14) : guard && !i && u < 0 && t > 0 ? -.1 * clamp((u + .32) / .2) : 0;      // 盾に当たって、つぶれる
+        const dx = guard ? rush + bounce : !me ? 0 : magic ? 5 * kick * Math.sin(u * 45) : 24 * side0 / 150 * ease(0, .07, u) * (1 - ease(back - hit, back - hit + .25, u)) + 4 * kick * Math.sin(u * 50), dy = magic && me ? -12 * ease(0, .2, u) * (1 - ease(back - hit - .1, back - hit + .25, u)) : guard && !i ? (u < 0 ? -18 * Math.sin(Math.PI * clamp((u + .32) / .32)) : -52 * Math.sin(Math.PI * fly)) : 0;
         if (!one) { c.strokeStyle = i ? "#b9b0a080" : "#ffb85c"; c.lineWidth = i ? 1 : 3; c.setLineDash(i ? [4, 4] : []); c.beginPath(); c.roundRect(f.left + 2, 73, f.wide - 4, 178, 6); c.stroke(); c.setLineDash([]); }
         const side = Math.min(f.w, f.h), px = f.x + (f.w - side) / 2 + dx, py = f.y + (f.h - side) / 2 + dy;
-        c.drawImage(green, px, py, side, side); if (me && u < .16) { c.globalAlpha = .8 * (1 - u / .16); c.drawImage(white, px, py, side, side); c.globalAlpha = 1; }
+        c.save(); c.translate(px + side / 2, py + side / 2); c.rotate(spin); c.scale(1 - squash, 1 + squash * .6); c.drawImage(green, -side / 2, -side / 2, side, side); if (me && u < .16) { c.globalAlpha = .8 * (1 - u / .16); c.drawImage(white, -side / 2, -side / 2, side, side); } c.restore();
         if (one) { text(`小鬼　体力 ${Math.round(left)}／${HP}`, 615, 234, 16, "#efe6d0", true); bar(540, 242, 150, left / HP, "#c0605a"); }
         else { text(["小鬼", "殴り鬼", "石鬼"][i], mid, 191, 13, "#efe6d0", true); text(`${Math.round(left)}／${HP}`, mid, 207, 12, "#efe6d0"); bar(f.left + 8, 212, f.wide - 16, left / HP, "#c0605a"); text("次：7", mid, 238, 12, "#ffb85c"); }
       });
       // ユノ。打撃は、つえの先が敵に届く所まで踏みこみ、戻る
-      const edge = f0.x + f0.w / 2 - side0 * .36, far = !hits ? 0 : edge - HOME[0] - (struck.gem[0] - ROOT[0]) * GAME, out = ease(.02, hit - .06, t), home = ease(back, end - .08, t), x = HOME[0] + far * (out - home), y = HOME[1] - (!hits ? 0 : 9 * Math.sin(out * Math.PI) + 5 * Math.abs(Math.sin(home * Math.PI * 2)));
+      const edge = f0.x + f0.w / 2 - side0 * .36, far = !hits ? 0 : edge - HOME[0] - (struck.gem[0] - ROOT[0]) * GAME, out = ease(.02, hit - .06, t), home = ease(back, end - .08, t), x = HOME[0] + far * (out - home) + (guard && t < end ? slide(t, move) * GAME : 0), y = HOME[1] - (!hits ? 0 : 9 * Math.sin(out * Math.PI) + 5 * Math.abs(Math.sin(home * Math.PI * 2)));
       c.save(); c.translate(x, y); c.scale(GAME, GAME); c.translate(-ROOT[0], -ROOT[1]); stamp(c, n); c.restore();
       const spot = ([a, b]) => [x + (a - ROOT[0]) * GAME, y + (b - ROOT[1]) * GAME];
       if (magic) light(c, t < end ? t : 0, move, spot(shots[n].gem), [spot(foot)[0], HOME[1]], beam, .34, "front");
-      else if (guard) ward(c, t < end ? t : 0, move, spot(shots[n].gem), HOME[1], HOME[0] + (face0 - ROOT[0]) * GAME, GAME);
+      else if (guard) ward(c, t < end ? t : 0, move, spot(shots[n].gem), HOME[1], HOME[0] + (mid0 - ROOT[0]) * GAME, GAME, x, "front");
       else if (on && u < .22) {      // 当たった所の火花（仮の絵）
         const [a, b] = [edge + 6, spot(struck.gem)[1] - 14], q = u / .22; c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "#ffe2b0"; c.lineCap = "round"; c.globalAlpha = 1 - q; c.lineWidth = 4 * (1 - q) + 1;
         for (let i = 0; i < 9; i++) { const r = i * .698 + .3, m = 14 + 34 * q + i % 3 * 7; c.beginPath(); c.moveTo(a + Math.cos(r) * m * .5, b + Math.sin(r) * m * .5); c.lineTo(a + Math.cos(r) * m, b + Math.sin(r) * m); c.stroke(); } c.restore();
       }
       if (on && u < 1.1) {      // 減った数字。敵の体力は金、自分の守りは青
-        const say = guard ? `守り -${DMG}` : `${DMG}`, px = guard ? 142 : f0.x + f0.w / 2, y = (guard ? 52 : f0.y + 4) - 34 * u / 1.1, big = guard ? 24 : 34;
+        const say = guard ? `守り -${DMG}` : `${DMG}`, px = guard ? 64 : f0.x + f0.w / 2, y = (guard ? 66 : f0.y + 4) - 34 * u / 1.1, big = guard ? 24 : 34;
         c.globalAlpha = 1 - u / 1.1; c.font = font(big, true); c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 7; c.strokeStyle = "#14111a"; c.strokeText(say, px, y); text(say, px, y, big, guard ? "#8db6e2" : "#ffb85c", true); c.globalAlpha = 1;
       }
     };
@@ -358,7 +396,7 @@ async function made(id, label, move) {
 }
 made("hit", "ユノが敵の前まで踏みこみ、つえで叩く", FRAMES.strike);
 made("magic", "ユノがつえで地面を突き、敵の足もとに光の柱が立つ", FRAMES.magic);
-made("ward", "敵が飛びかかり、ユノがつえの光の壁で受け止める", FRAMES.guard);
+made("ward", "敵が飛びかかり、ユノがつえの光の盾で受け止め、反動でうしろへ滑る", FRAMES.guard);
 </script>
 </body>
 </html>

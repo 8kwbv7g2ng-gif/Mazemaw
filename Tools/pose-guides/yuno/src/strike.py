@@ -328,6 +328,19 @@ def look(t):
     return soft(.2, .27, t) - soft(.76, .84, t), soft(0, .1, t) - soft(.92, 1.2, t)
 
 
+wind = lambda t: 0      # 髪が、うしろへあおられる強さ（立ち絵の画素。guard.py が入れる）
+
+
+def blown(head, t):
+    """頭の絵の、うしろ髪だけを、風で左上へなびかせる。顔と前髪は動かさない"""
+    k = wind(t)
+    if abs(k) < .3:
+        return head
+    y, x = np.mgrid[0:head.shape[0], 0:head.shape[1]].astype(np.float32)
+    g = soft(350, 215, x) * (1 + .35 * np.sin(y * .045 - t * 34))
+    return cv2.remap(head, np.float32(x + k * g), np.float32(y + k * .45 * g * soft(230, 400, y)), cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT).clip(0, 255)
+
+
 gy, gx = np.mgrid[0:h + 13:12, 0:w + 13:12].astype(np.float32)
 yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
 
@@ -401,7 +414,7 @@ def frame(t):
     spin = (pose(min(t + .02, END))[0][n + 2] - pose(max(t - .02, 0))[0][n + 2]) / .04
     short = grip[1] + 470 + 300 * (.5 + .5 * np.cos(np.pi * np.clip((np.degrees(lean) - 22) / 30, 0, 1)))      # つえを横にしたとき、下の端が背中の向こうへ出ないように短くする
     skull_at = to(tilt, (390, 300), skull)
-    head = mult(np.dstack([face(HEAD[..., :3], *look(t), t), HEAD[..., 3]]))
+    head = blown(mult(np.dstack([face(HEAD[..., :3], *look(t), t), HEAD[..., 3]])), t)
     swing, hook = -np.clip(spin * .035, -.6, .6), grab + turn(lean) @ (tip - grip)      # 宝石は、つえの動きと反対へなびく
     out = put(gem, to(swing, (62, 4), hook))
     for top in (put(staff * np.clip(short - np.arange(len(staff)), 0, 1)[:, None, None], to(lean, grip, grab)), put(NECK, skull_at), *far, dress, arm, scarf):
