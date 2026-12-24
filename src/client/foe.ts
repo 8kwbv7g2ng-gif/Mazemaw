@@ -341,16 +341,29 @@ const EVEN = 1.2;                                  // 群れの中で、いち�
 /** 群れのときの、大きさの上限。1体ずつ枠いっぱいにすると、小さい敵が、強い敵より大きく見えてしまうため */
 export const groupLimit = (names: string[], maxW: number, maxH: number): number => EVEN * Math.min(...names.map(n => fitOf(artOf(foeId(n)), maxW, maxH)));
 
+/** 敵を立たせる場所と大きさ。x＝体のまん中、foot＝足もとの高さ、left〜right＝立ち姿がはみ出してはいけない範囲、limit＝大きさの上限（舞台の座標） */
+export interface FoeSpot { x: number; foot: number; left: number; right: number; maxH: number; limit?: number }
+function stand(name: string, s: FoeSpot): { id: string; a: FoeArt; k: number; cx: number; cy: number }
+{
+    const id = foeId(name), a = artOf(id), [l = 0, , r = 0, b = 0] = a.box, k = Math.min(s.limit ?? 1, fitOf(a, s.right - s.left, s.maxH));
+    // 武器や翼が範囲からはみ出すときだけ、その分ずらす
+    return { id, a, k, cx: Math.min(s.right - r * k, Math.max(s.left - l * k, s.x)), cy: s.foot - Math.max(0, b * k - LOW) };
+}
+const OVER = 20;                                   // 頭より上へ出ている武器や手に、印が重なってよい高さ
+/** 頭の上（次の行動の印を出す所）。x は、頭と体のまん中の間（頭が前へ出た獣でも、体の上に見えるように） */
+export function foeTop(name: string, s: FoeSpot): { x: number; y: number }
+{
+    const { a, k, cx, cy } = stand(name, s), h = a.parts.find(p => p.n === "head"), top = a.box[1] ?? 0;
+    return h ? { x: cx + (h.x + h.w / a.k / 2) / 2 * k, y: cy + Math.min(h.y, top + OVER) * k } : { x: cx, y: cy + top * k };
+}
+
 /**
  * 敵の絵の枠（大きさ0。足もとの場所に置く）と、足もとの影。絵は、画面に置いたあと mountFoes が入れる。
  * slot＝何番目の敵か、hp＝いまの体力（減ったら、ダメージの動きを始める）、acts＝次の番に攻撃してくるか（休みの敵は、攻撃の動きをしない）、skill＝次に出す大技の名前（ふだんの攻撃なら null）
- * x＝体のまん中、foot＝足もとの高さ、left〜right＝立ち姿がはみ出してはいけない範囲（舞台の座標）
  */
-export function foeHtml(foe: { slot: number; name: string; hp: number; acts: boolean; skill: string | null }, x: number, foot: number, left: number, right: number, maxH: number, limit = 1): string
+export function foeHtml(foe: { slot: number; name: string; hp: number; acts: boolean; skill: string | null }, spot: FoeSpot): string
 {
-    const id = foeId(foe.name), a = artOf(id), [l = 0, , r = 0, b = 0] = a.box, [gl = 0, gr = 0] = a.ground, k = Math.min(limit, fitOf(a, right - left, maxH));
-    // 武器や翼が範囲からはみ出すときだけ、その分ずらす
-    const cx = Math.min(right - r * k, Math.max(left - l * k, x)), cy = foot - Math.max(0, b * k - LOW), sw = (gr - gl) * 1.12 + 14;
+    const { id, a, k, cx, cy } = stand(foe.name, spot), [gl = 0, gr = 0] = a.ground, sw = (gr - gl) * 1.12 + 14;
     const px = (n: number): string => (n * k).toFixed(1) + "px";
     return '<div class="abs foe" data-foe="' + id + '" data-slot="' + foe.slot + '" data-hp="' + Math.max(0, foe.hp) + '" data-acts="' + (foe.acts ? 1 : 0) + '" data-skill="' + (foe.skill ?? "") + '" data-k="' + k.toFixed(4) + '" style="left:' + cx.toFixed(1) + "px;top:" + cy.toFixed(1) + 'px">' +
         '<i style="left:' + px((gl + gr) / 2 - sw / 2) + ";top:" + px(-sw * 0.085) + ";width:" + px(sw) + ";height:" + px(sw * 0.17) + '"></i></div>';
@@ -407,7 +420,7 @@ export function preloadFoes(floorIndex: number): void { for (const e of data.flo
 
 function paint(f: OnStage): void
 {
-    f.box.classList.toggle("near", f.actor.attacking);      // 踏み込んだ敵が、中央の枠に隠れないように
+    f.box.classList.toggle("near", f.actor.attacking);      // 踏み込んだ敵が、ほかの絵に隠れないように。頭の上の印も、この間だけ消す（style.css）
     f.actor.draw();
     if (f.shade) f.shade.style.transform = "translateX(" + (f.actor.lean * f.k).toFixed(1) + "px)";
 }

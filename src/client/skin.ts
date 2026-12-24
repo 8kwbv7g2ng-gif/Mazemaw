@@ -14,7 +14,8 @@ export const SKIN = {
     goldBg: "#3a3020",     // 自分の枠の中
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
     atk: "#c0605a",        // 攻撃・敵の行動・危険
-    atkBg: "#3a2a2a",      // 敵の行動の枠の中
+    atkBg: "#3a2a2a",      // ボスのマスの中
+    hurt: "#ff9a90",       // くらうダメージの数字（atk の赤は、暗い枠の中の文字には暗すぎる）
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体
@@ -43,6 +44,9 @@ export const SKIN = {
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
     },
+    mark: {                 // 敵の頭の上の印（intent.ts。仮）
+        blade: "#d9d4e2", bladeDark: "#8f889e", blood: "#d4564e", flask: "#2c4a34", poison: "#7fcf6a", weak: "#a987d6", moon: "#cfc6b4", flame: "#ffe08a",
+    },
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
@@ -54,8 +58,14 @@ export const FONT = {
 /** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules） */
 export const SIZE = { stageW: 800, stageH: 450, tile: 44, minTap: 40 } as const;
 
-/** CSS から使えるように、変数にして <html> に付ける */
-export function applySkin(root: HTMLElement): void
+/**
+ * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
+ * top＝これより上へは出さない（上の仲間の枠にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
+ */
+export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+
+/** CSS から使えるように、変数にして <html> に付ける。型を HTMLElement にしないのは、色の表をテスト（画面なし）からも読むため */
+export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
     root.style.setProperty("--font-head", FONT.head);

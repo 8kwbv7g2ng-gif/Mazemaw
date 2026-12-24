@@ -104,7 +104,7 @@ void main()
     float fog = 1.0 - exp(-max(z - 7.5, 0.0) * (uFloor == 2 ? 0.022 : 0.052));
     col = mix(col, mix(uMid * 0.85, uGlow * mix(0.78, 1.04, uPow), near), fog * (uFloor == 2 ? (mt == 9.0 ? 0.0 : 0.50) : 0.90));
     col += uGlow * near * (uFloor == 2 ? mix(0.02, 0.12, uPow) : mix(0.03, 0.06, uPow)) * (0.8 + brush);
-    // 光の強弱は、まわりの柱や壁にも広く届かせる（中央は「敵の次の行動」の枠に隠れるので、わきでも分かるように）
+    // 光の強弱は、まわりの柱や壁にも広く届かせる（描いたときは、中央が「敵の次の行動」の枠に隠れていたので、わきでも分かるように）
     float wide = exp(-dot((px - gc) * vec2(0.0024, 0.0046), (px - gc) * vec2(0.0024, 0.0046)));
     col *= mix(uFloor == 2 ? 0.94 : 0.86, uFloor == 2 ? 1.10 : 1.12, uPow);
     col += uGlow * wide * uPow * (0.03 + (uFloor == 2 ? 0.09 : 0.15) * v) * (0.85 + brush);
