@@ -107,6 +107,21 @@ try
         const r = s => document.querySelector(s).getBoundingClientRect(), a = r(".chrabout");
         return a.bottom <= r("[data-act=charok]").top && a.top >= r("[data-act=charback]").bottom;
     })));
+    ok("20人とも、左に物語とカード2枚が、重ならずに収まる", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click();
+        const r = s => document.querySelector(s).getBoundingClientRect(), cards = [...document.querySelectorAll(".chrcards .card")].map(e => e.getBoundingClientRect());
+        return cards.length === 2 && r(".chrtitle").bottom <= r(".chrstory").top && r(".chrstory").bottom <= r(".chrcardname").top && cards.every(c => c.bottom <= r(".chrrole").top);
+    })));
+    ok("20人とも、「パッシブ」で9つの力が見られ、文が札からはみ出さない", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click(); document.querySelector("[data-act=chrpas]").click();
+        const p = [...document.querySelectorAll(".chrpas")], fine = p.length === 9 && p.every(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth);
+        document.querySelector("[data-act=chrpasclose]").click();
+        return fine && !document.querySelector(".chrpasview");
+    })));
+    await page.click("[data-act=chrpas]", F); await page.keyboard.press("Escape");
+    ok("パッシブの一覧は、Esc でも閉じる", (await page.$(".chrpasview")) === null && (await screen()) === "chars");
     // 何度も切り替えても、描画の部品が増えすぎて止まることがない（ブラウザが持てる数は16くらい）
     const lostGl = []; page.on("console", m => /WebGL/i.test(m.text()) && lostGl.push(m.text()));
     for (let k = 0; k < 40; k++) { await page.evaluate(k => document.querySelectorAll(".chr")[k % 5].click(), k); await page.waitForTimeout(15); }

@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Ail, type SkillKind,
 } from "../core";
 import { FIELD, HUD, INTENT, SKIN, SIZE } from "./skin";
@@ -14,7 +14,7 @@ import { ailsOf, ailsText } from "./ails";
 import { mountBattleFx } from "./battlefx";
 import { preloadCardArt } from "./cardart";
 import { cardGrid, cardHtml } from "./cardview";
-import { charSelectHtml } from "./charselect";
+import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
 import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
 import { gearArt, preloadGear } from "./gearart";
@@ -36,6 +36,7 @@ interface App
     room: Room | null;            // 仲間と遊ぶときの部屋
     lobbyNames: LobbyPlayer[];
     char: string;                 // キャラ選択の画面で、いま選びかけているキャラ（ひとり用は、次に選ぶときも覚えている）
+    chrPas: boolean;              // キャラ選択の画面で、パッシブの一覧を開いているか
     status: string;               // 部屋の画面のひとこと
     paused: string | null;        // 通信が切れて止まったときの理由
     flashBoss: boolean;           // ボスが見つかった瞬間の演出を、次の描画で出す
@@ -73,7 +74,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", tip: null, fx: "", fxSub: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", tip: null, fx: "", fxSub: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -104,7 +105,7 @@ function readMp(): { names: string[]; run: Run } | null
 
 // ---------- 流れ ----------
 /** ひとり用：キャラを選ぶ画面を開く。前の続きは、ここではまだ消さない（「もどる」で戻れるように。消すのは、始めたとき） */
-function chooseSolo(): void { app.run = null; if (!isPlayable(app.char)) app.char = defaultChar(0); app.view = "chars"; render(); }
+function chooseSolo(): void { app.run = null; app.chrPas = false; if (!isPlayable(app.char)) app.char = defaultChar(0); app.view = "chars"; render(); }
 let asked: string | null = null;      // ホストに「これにする」と送って、返事を待っているキャラ
 /** 同時に押して、先に取られたときは、理由を出す（黙って元のキャラのままにしない） */
 function answered(): void
@@ -916,7 +917,7 @@ function render(): void
     if (sc === "title") h = titleHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
-    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME);
+    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME) + (app.chrPas ? charPassivesHtml(app.char) : "");
     else if (sc === "map")
     {
         const run = app.run as Run;
@@ -945,7 +946,7 @@ function render(): void
     if (!inBattle) app.pile = null;
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : sc === "chars" ? 0 : null);      // キャラ選択の背景は、1階（最初に行く所）
-    if (sc === "chars") PLAYABLE.forEach(c => preloadHero(c.id));      // 切り替えたときに、待たせない
+    if (sc === "chars") PLAYABLE.forEach(c => { preloadHero(c.id); preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); }
@@ -1073,7 +1074,8 @@ function onClick(ev: Event): void
     }
     else if (a === "new" || a === "again") chooseSolo();
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else chooseSolo(); }
-    else if (a === "chars") { app.char = lobbyChar() ?? app.char; app.view = "chars"; render(); }
+    else if (a === "chars") { app.char = lobbyChar() ?? app.char; app.chrPas = false; app.view = "chars"; render(); }
+    else if (a === "chrpas" || a === "chrpasclose") { app.chrPas = a === "chrpas"; render(); }
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
     else if (a === "charok") { if (!isPlayable(app.char)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
@@ -1118,6 +1120,7 @@ function fit(): void
 /** Esc：いちばん手前に開いている物を閉じる。何も開いていなければ、設定を開く */
 function onEsc(): void
 {
+    if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
     if (settingsOpen()) escSettings();
     else if (app.askEnd) { app.askEnd = false; render(); }

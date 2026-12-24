@@ -7,7 +7,7 @@ import chestData from "../../data/cards.json";
  * キャラと、役割ごとの専用カード（data/characters.json）。
  * 宝箱・ご褒美・商人に出るカードは、そのキャラの役割の専用カードが多め（exclusivePercent）で、残りは共通。
  */
-export interface CharDef { id: string; name: string; role: string; start: boolean; trait: string }
+export interface CharDef { id: string; name: string; role: string; start: boolean; trait: string; story: string }
 export const CHARACTERS: readonly CharDef[] = data.characters as CharDef[];
 export const charDef = (id: string | undefined): CharDef | undefined => CHARACTERS.find(c => c.id === id);
 export const EXCLUSIVE_PERCENT = data.exclusivePercent;
@@ -20,6 +20,9 @@ export const roleName = (role: string): string => (data.roles as Record<string, 
 
 /** 人の番号から決める割り当て（はじめから使えるキャラの次に、ほかのキャラ）。まだ選んでいない人と、キャラが入る前の古いセーブに使う */
 export const defaultChar = (p: number): string => (CHARACTERS.filter(c => c.start).concat(CHARACTERS.filter(c => !c.start))[p % CHARACTERS.length] as CharDef).id;
+
+/** そのキャラのために作ったカード（data/cards.json の by）。2枚ずつある。出るのは、いまは役割単位（同じ役割の4人に出る） */
+export const ownCards = (id: string): Card[] => CARD_DEFS.filter(d => d.by === id).map(d => ({ a: d.a, g: d.g, n: 0, id: d.id }));
 
 /** その役割の専用カードの id */
 export const roleCardIds = (role: string): string[] => ((data.roles as Record<string, { cards: string[] }>)[role]?.cards ?? []);

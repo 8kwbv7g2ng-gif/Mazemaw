@@ -1,7 +1,8 @@
 // キャラ選択の画面。仮：モックがまだ無いので、いまの色と部品だけで作った。
 // 置き方は、オーバーウォッチのキャラ選択にならった（2026-12-24 ユーザーの指示）：中央に大きなキャラ、下に役割ごとの顔。左にチーム、右に名前と説明（左右は、ユーザーの指示で入れ替えた）。絵・印・枠・文字は自前の物を使う。
 // ひとり用（はじめる前）と、部屋（仲間がそろうのを待つ間）の、両方で使う。
-import { CHARACTERS, charDef, isPlayable, LobbyPlayer, PLAYABLE, roleName } from "../core";
+import { activesOf, CHARACTERS, charDef, isPlayable, LobbyPlayer, MAX_FLOOR, ownCards, passiveOptions, PLAYABLE, roleName } from "../core";
+import { cardHtml } from "./cardview";
 import { faceHtml, standHtml } from "./hero";
 import { face } from "./hud";
 import { SIZE } from "./skin";
@@ -12,6 +13,8 @@ import { uiIcon } from "./uiart";
 const TILE = { w: 64, h: 52, gap: 6, group: 18, label: 302, top: 324, bleed: 5 } as const;
 /** 左のチームの行（部屋のときだけ）。1人1行 */
 const TEAM = { top: 58, step: 45, face: 34 } as const;
+/** パッシブの一覧。3階×3つ。x＝札の左端（その左に階の名前）、w・h＝札の大きさ、gap＝札の間 */
+const PASSIVE = { x: 62, top: 72, w: 236, h: 96, gap: 8 } as const;
 /** 役割の印。ほかの画面で使っている絵から、意味の近い物を選んだ（仮） */
 const ROLE_ICON: Record<string, string> = { attack: "fight", defense: "shield", support: "horn", heal: "heart", luck: "coin" };
 
@@ -55,14 +58,35 @@ function team(players: readonly LobbyPlayer[], me: number): string
     }).join("");
 }
 
+/** 左（ひとり用）：物語と、そのキャラのカード。部屋では、ここにチームを出す */
+function profile(sel: string): string
+{
+    return '<div class="abs chrstory"><b class="hd">物語</b>' + esc(charDef(sel)?.story ?? "") + '</div><div class="abs hd chrcardname">冒険で手に入るカード</div>' +
+        '<div class="abs cards chrcards">' + ownCards(sel).map(c => '<div class="one">' + cardHtml(c, -1, false, { left: 0, top: 0, act: "noop" }) + "</div>").join("") + "</div>";
+}
+
+/** パッシブの一覧（見るだけ）。選ぶのは、階のはじめ（app.ts の passiveHtml） */
+export function charPassivesHtml(sel: string): string
+{
+    const rows = Array.from({ length: MAX_FLOOR }, (_, f) =>
+    {
+        const y = PASSIVE.top + f * (PASSIVE.h + PASSIVE.gap);
+        return '<div class="abs hd chrfloor" style="top:' + y + "px;height:" + PASSIVE.h + 'px">' + (f + 1) + "階</div>" + passiveOptions(sel, f + 1).map((d, i) =>
+            '<div class="abs chrpas" style="left:' + (PASSIVE.x + i * (PASSIVE.w + PASSIVE.gap)) + "px;top:" + y + "px;width:" + PASSIVE.w + "px;height:" + PASSIVE.h + 'px"><b class="hd">' + esc(d.name) + "</b>" + (activesOf([d.id]).length ? "<small>ボタンで使う</small>" : "") + "<div>" + esc(d.text).replace(/[＋－]\d+％?/g, '<span class="nb">$&</span>') + "</div></div>").join("");      // 「＋」と数字の間で、行が分かれないようにする
+    }).join("");
+    return '<div class="over chrpasview"><div class="abs hd chrpastitle">' + esc(charDef(sel)?.name ?? "") + 'のパッシブ<small>階のはじめに、3つから1つ選ぶ。選んだものは、最後まで残る</small></div>' + rows +
+        '<button class="btn go" data-act="chrpasclose" style="left:300px;top:394px;width:200px;height:44px">閉じる</button></div>';
+}
+
 /** sel＝いま選びかけているキャラ、players＝部屋にいる全員（ひとり用は空。ほかの人が選んだキャラは押せない。同じキャラは、早い者勝ち）、me＝自分の番号 */
 export function charSelectHtml(sel: string, players: readonly LobbyPlayer[], me: number): string
 {
     const others = players.filter(p => p.i !== me), room = players.length > 0, lost = others.some(p => p.char === sel), locked = !isPlayable(sel), no = lost || locked, name = esc(charDef(sel)?.name ?? "");
     // 中央のキャラは、戦闘と同じ部品（hero.ts）で動かす。#hero の中の絵は、動く絵が読めるまでの代わり
     return (locked ? '<div class="abs chrnone">' + uiIcon("lock", 120, 0.5) + "</div>" : '<div class="chrstage"><div class="abs hero" id="hero" data-char="' + sel + '">' + standHtml(sel) + "</div></div>") +
-        '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) : "") +
+        '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) : profile(sel)) +
         PLAYABLE.map((c, k) => group(c.role, k, sel, others)).join("") +
+        '<button class="btn" data-act="chrpas" style="left:566px;top:10px;width:116px;height:40px">パッシブ</button>' +
         '<button class="btn" data-act="charback" style="left:690px;top:10px;width:96px;height:40px">もどる</button>' +
         '<div class="abs chrplate"></div><button class="btn go chrok' + (no ? " dim" : "") + '"' + (no ? " disabled" : "") + ' data-act="charok" style="left:566px;top:244px;width:220px;height:48px">' + (lost ? "先に選ばれた" : locked ? "まだ使えない" : name + (room ? "にする" : "で始める")) + "</button>";
 }
