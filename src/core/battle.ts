@@ -5,8 +5,8 @@ import { Skill, SkillFx, skillById, weaken } from "./skills";
 
 /** 出血・毒・弱体・しびれは、敵ごとに持つ（1体目の分は、昔どおり Battle に持つ） */
 export interface Bleed { dmg: number; turns: number; by?: number; leech?: boolean }
-/** id は enemies.json の敵の id（大技を引くのに使う。ボスと、仮の敵には無い） */
-export interface Foe { id?: string; name: string; max: number; hp: number; pat: [number, Target][]; bleed?: Bleed[]; poison?: number; weak?: number; stun?: number }
+/** id は enemies.json の敵の id（大技を引くのに使う。ボスと、仮の敵には無い）。late は、ほかの敵と大技が重ならないように、行動を後ろへ延ばした回数（無ければ 0） */
+export interface Foe { id?: string; late?: number; name: string; max: number; hp: number; pat: [number, Target][]; bleed?: Bleed[]; poison?: number; weak?: number; stun?: number }
 export type Target = "self" | "one" | "all";
 /** pat は [ダメージ, 狙い方] の並び。JSON から読んだものをそのまま渡せるように、型はゆるくしてある */
 export interface EnemySpec { id?: string; name: string; max: number; pat: readonly (readonly (number | string)[])[] }
@@ -31,7 +31,7 @@ export interface Battle
     enemy: Foe;
     mobs?: Foe[];                       // ほかの敵（敵が複数のとき。enemy が1体目、mobs が2体目から）
     ps: number[];                       // 戦いに入っている人（途中参加で増える）
-    turn: number;                       // 1から。敵の次の行動は pat[(turn-1) % 長さ]
+    turn: number;                       // 1から。敵の次の行動は pat[(turn-1-late) % 長さ]（stepOf）
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
@@ -135,6 +135,7 @@ export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng
 export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>, hps: Record<number, number> = {}): void
 {
     b.turn++;
+    spreadSkills(b);
     delete b.taunt; delete b.counter; delete b.parry; delete b.mult; delete b.parryRet; delete b.atkd;
     for (const p of b.ps)
     {
@@ -161,11 +162,29 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
     for (const sm of b.summons ?? []) if (sm.g > 0) for (const q of alive(b)) (b.st[q] as PlayerBattle).block += sm.g;
 }
 
+/** 敵 i が、いま行動の並び pat の何番目にいるか（0から） */
+function stepOf(b: Battle, i: number): number
+{
+    const f = foeHp(b, i), n = f.pat.length;
+    return (((b.turn - 1 - (f.late ?? 0)) % n) + n) % n;     // 1番目の番から延ばすと負になるので、並びの最後へ回す
+}
+/**
+ * 大技が同じ番に重ならないようにする。重なったら1体だけが出し、ほかは直前の行動をもう1回して、次の番へ延ばす。
+ * 始まりをずらすだけでは、並びの長さが敵ごとに違うので、いつか重なる。だから番の始めに毎回見る。
+ * 出すのは、いちばん多く延ばされてきた敵（同じなら前の敵）。いつも前の敵からにすると、ずっと大技を出せない敵が出る
+ */
+function spreadSkills(b: Battle): void
+{
+    const late = (i: number): number => foeHp(b, i).late ?? 0, want = liveFoes(b).filter(i => skillNow(b, i) !== null);
+    if (want.length < 2) return;
+    const first = want.reduce((a, i) => (late(i) > late(a) ? i : a));
+    for (const i of want) if (i !== first) foeHp(b, i).late = late(i) + 1;
+}
 /** 敵の次の行動（i 番目の敵）。victims は狙われる人。「one」は、番ごとに生きている人を順に狙う（敵ごとに1人ずつずらす） */
 export function intentOf(b: Battle, i: number): { dmg: number; target: Target; victims: number[] }
 {
     const f = foeHp(b, i), st = foeSt(b, i);
-    const [base, target] = f.pat[(b.turn - 1) % f.pat.length] as [number, Target];
+    const [base, target] = f.pat[stepOf(b, i)] as [number, Target];
     const dmg = (st.stun ?? 0) > 0 ? 0 : (st.weak ?? 0) > 0 ? weaken(base) : base;     // 麻痺＝動けない／弱体＝弱まる
     const up = alive(b);
     if (up.length === 0) return { dmg, target, victims: [] };
@@ -180,7 +199,7 @@ export function intentOf(b: Battle, i: number): { dmg: number; target: Target; v
 export function skillNow(b: Battle, i: number): Skill | null
 {
     const f = foeHp(b, i), s = skillById(f.id);
-    return s && (b.turn - 1) % f.pat.length === s.at - 1 && intentOf(b, i).dmg > 0 ? s : null;
+    return s && stepOf(b, i) === s.at - 1 && intentOf(b, i).dmg > 0 ? s : null;
 }
 /** 敵 i の次の攻撃に対して、守り block のうち効く分（守りくずしの大技には、一部しか効かない） */
 export function guardAgainst(b: Battle, i: number, block: number): number
