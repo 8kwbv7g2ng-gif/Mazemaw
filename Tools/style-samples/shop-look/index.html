@@ -15,6 +15,7 @@ h2{font:400 30px 'Yusei Magic',sans-serif;color:var(--gold);margin:12px 0 2px}h2
 h2 small.ok{color:var(--dark);background:var(--gold);border-radius:5px;padding:1px 9px;font-size:17px}
 .fl{display:grid;grid-template-rows:repeat(3,1fr);gap:4px;background:var(--dark)}.fl>div{position:relative!important;display:flex;align-items:center;gap:14px;background:var(--panel);padding:0 14px}
 .fl em{font:400 22px/1.3 'Yusei Magic',sans-serif;width:118px;color:var(--text)}.fl em small{display:block;font:400 14px 'Zen Maru Gothic',sans-serif;color:var(--sub)}
+.off2{position:absolute;right:-7px;top:-9px;background:var(--atk);color:#fff;font:400 13px/20px 'Yusei Magic',sans-serif;border-radius:5px;padding:0 6px}.b s{color:var(--sub);font-size:12px;margin-right:5px}.b .off2{border:1px solid var(--ink)}
 .fc{width:110px;text-align:center;font:400 17px 'Yusei Magic',sans-serif;color:var(--gold)}.fc i{display:block;width:104px;height:104px;margin:0 auto 4px;border:2px solid var(--ink);border-radius:10px}.fc.rare{color:var(--text)}.fc.rare i{border:3px dashed var(--gold)}.fc.off i{filter:grayscale(1) brightness(.35)}.fc.off{color:var(--sub)}
 .st>.veil{position:absolute;inset:0;background:linear-gradient(to bottom,#1e1a24d0 0 58px,transparent 84px 400px,#1e1a24c0 420px)}
 .st>*{position:absolute}
@@ -54,7 +55,7 @@ const ui = s => '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}
   ["カード", "装備", "アイテム", "レリック"].map((t, i) => `<div class="b${i ? "" : " go"}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${[4, 4, 3, 2][i]}）</div>`).join("") +
   CARDS.map((c, i) => `<div class="card ${c[0]}" style="left:${302 + i * 124}px;top:172px"><span class="c">1</span><span class="n">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b> ${c[4]}</span></div><div class="b" style="left:${302 + i * 124}px;top:314px;width:104px">${c[5]}コイン</div>`).join("") +
   '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>';
-// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・floors（だれがどの階に出るかの5案）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
+// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・floors（だれがどの階に出るかの5案。Bに決定）・goods（得意な品の5案）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
 const view = new URLSearchParams(location.search).get("view") || "scene";
 const cell = (s, on) => `<section><div class="st"><img src="scene${s.no}.webp" alt="">${on ? ui(s) : ""}</div><h2>${s.no}　${s.name}${s.star ? " ★" : ""}<small class="${s.state === "決定" ? "ok" : ""}">${s.state}${s.star ? "・おすすめ" : ""}</small></h2><p class="cap">${s.who}<br><i>店：${s.store}${s.goods ? "　／　得意な品（案）：" + s.goods : ""}</i></p></section>`;
 // 5人の並び（商人の所だけを切り抜く。X＝切り抜く場所のまんなか、FACE＝顔のまんなか。どちらも舞台の座標）
@@ -63,13 +64,27 @@ const short = no => SHOPS.find(o => o.no === no).name.replace(/^.*の(?=[ァ-ヶ
 const lineup = `<section><div class="st five">${[1, 6, 8, 7, 5].map(no => `<div><i style="background:url(scene${no}.webp) ${-(X[no] * 0.72 - 78)}px 0/576px 324px"></i><b>${short(no)}</b><span>${SHOPS.find(o => o.no === no).goods.replace("（掘り出し物）", "")}</span></div>`).join("")}</div><h2>5人そろった所</h2><p class="cap">名前の下は、得意な品（案）。<br><i>カード・武器と防具・アイテム・レリック・なんでも、で重ならない</i></p></section>`;
 // だれがどの階に出るかの5案。rows＝段ごとの [見出し, 小さい字, 商人の番号…]。番号に r＝まれに出る、x＝まだ出ない
 const FLOORS = [
-  { t: "A　階に合った商人が住んでいる ★おすすめ", a: "店と階の景色がぴったり合う。ボッカだけは、旅をしているのでどの階にもいる。", b: "店が3つある階では、同じ商人に2回会うことがある", rows: [["1階", "石の回廊", 1, 6], ["2階", "あばらの通路", 1, 8], ["3階", "心臓の間", 1, 7, 5]] },
-  { t: "B　だれに会うかは、毎回おたのしみ", a: "どの階でも、5人のだれかに会う。同じ階で同じ商人には会わない。", b: "毎回変わって飽きにくい。階の景色との結びつきは弱い", rows: [["1階", "石の回廊", 1, 6, 8, 7, 5], ["2階", "あばらの通路", 1, 6, 8, 7, 5], ["3階", "心臓の間", 1, 6, 8, 7, 5]] },
+  { t: "A　階に合った商人が住んでいる", a: "店と階の景色がぴったり合う。ボッカだけは、旅をしているのでどの階にもいる。", b: "店が3つある階では、同じ商人に2回会うことがある", rows: [["1階", "石の回廊", 1, 6], ["2階", "あばらの通路", 1, 8], ["3階", "心臓の間", 1, 7, 5]] },
+  { t: "B　だれに会うかは、毎回おたのしみ（決定）", a: "どの階でも、5人のだれかに会う。同じ階で同じ商人には会わない。", b: "毎回変わって飽きにくい。階の景色との結びつきは弱い", rows: [["1階", "石の回廊", 1, 6, 8, 7, 5], ["2階", "あばらの通路", 1, 6, 8, 7, 5], ["3階", "心臓の間", 1, 6, 8, 7, 5]] },
   { t: "C　いつもの3人と、めずらしい2人", a: "ふだんは3人。イトとアギトには、たまにしか会えない（点線の枠）。", b: "会えた時がうれしい。1回も会わずに終わることもある", rows: [["1階", "石の回廊", 1, 6, 8, "7r", "5r"], ["2階", "あばらの通路", 1, 6, 8, "7r", "5r"], ["3階", "心臓の間", 1, 6, 8, "7r", "5r"]] },
   { t: "D　奥へ進むほど、種類が増える", a: "1階は人間だけ。奥へ行くほど、ふしぎな商人が加わる。", b: "進んだごほうびになる。1階はいつも同じ2人", rows: [["1階", "石の回廊", 1, 6], ["2階", "あばらの通路", 1, 6, 8], ["3階", "心臓の間", 1, 6, 8, 7, 5]] },
   { t: "E　遊ぶほど、商人が増える", a: "最初はボッカだけ。何回も遊ぶと、1人ずつ来るようになる（階は関係なし）。", b: "長く遊ぶ目標になる。はじめのうちは、店の種類が少ない", rows: [["はじめ", "1回目の冒険", 1, "6x", "8x", "7x", "5x"], ["とちゅう", "何回か遊ぶ", 1, 6, 8, "7x", "5x"], ["ぜんぶ", "たくさん遊ぶ", 1, 6, 8, 7, 5]] },
 ];
 const face = v => { const no = parseInt(v), m = String(v).slice(-1), [x, y] = FACE[no]; return `<div class="fc${m === "r" ? " rare" : m === "x" ? " off" : ""}"><i style="background:url(scene${no}.webp) ${50 - x * 1.05}px ${50 - y * 1.05}px/840px 472.5px"></i>${m === "x" ? "？" : short(no)}</div>`; };
 const floorCell = f => `<section><div class="st fl">${f.rows.map(([n, m, ...w]) => `<div><em>${n}<small>${m}</small></em>${w.map(face).join("")}</div>`).join("")}</div><h2>${f.t}</h2><p class="cap">${f.a}<br><i>${f.b}</i></p></section>`;
-document.getElementById("g").innerHTML = view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : view === "floors" ? FLOORS.map(floorCell).join("") + lineup : SHOPS.filter(s => s.state === "決定").sort((a, b) => a.no - b.no).map(s => cell(s, view === "screen")).join("") + lineup;
+// 得意な品の5案（ホムラの店の「装備」の段で見せる）。品と値段は data/gear.json の今の値。n＝段ごとの数、off＝得意な品の値引き（割）
+const GEAR = [["a", "鉄の剣", sword, "攻撃＋2", 20], ["a", "鋼の剣", sword, "攻撃＋4", 40], ["g", "革の鎧", shield, "守り＋2", 20], ["g", "木の盾", shield, "守り＋1", 10], ["a", "古びた短剣", sword, "攻撃＋1", 10]];
+const GOODS = [
+  { t: "A　得意な品が、1つ多く並ぶ ★おすすめ", a: "ホムラの店なら、装備が4つから5つに増える。ほかの品も、いつもどおり買える。", b: "選ぶ楽しみが増える。会った商人で、店の中身が少し変わる", n: [4, 5, 3, 2], off: 0 },
+  { t: "B　得意な品が、2割安い", a: "品物の数は同じ。得意な品だけ、値段が下がる。", b: "うれしさが分かりやすい。コインが余りやすくなるので、値段の調整がいる", n: [4, 4, 3, 2], off: 2 },
+  { t: "C　1つ多くて、1割安い", a: "AとBを、両方少しずつ入れる。", b: "商人の違いがはっきり出る。覚えることは増える", n: [4, 5, 3, 2], off: 1 },
+  { t: "D　得意な品だけを売る、専門店", a: "ホムラの店には、装備しか無い。カランの店だけは、なんでもある。", b: "商人の違いがいちばん大きい。ほしい物が買えないまま終わることもある", n: [0, 5, 0, 0], off: 0 },
+  { t: "E　違うのは、見た目とせりふだけ", a: "品物は、どの商人も同じ決まりで並ぶ（今のゲームのまま）。", b: "いちばん公平で簡単。だれに会ってもうれしさは同じ", n: [4, 4, 3, 2], off: 0 },
+];
+const goodsUi = f => { const s = SHOPS.find(o => o.no === 6), k = f.n[1], w = k > 4 ? 92 : 104, pitch = k > 4 ? 99 : 124, x0 = k > 4 ? 297 : 302;
+  return '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}</b>${s.line}</div><div class="b go" style="left:668px;top:68px;width:120px;height:42px">店を出る</div>` +
+    ["カード", "装備", "アイテム", "レリック"].map((t, i) => f.n[i] ? `<div class="b${i === 1 ? " go" : ""}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${f.n[i]}）</div>` : "").join("") +
+    GEAR.slice(0, k).map((c, i) => `<div class="card ${c[0]}" style="left:${x0 + i * pitch}px;top:172px;width:${w}px${i > 3 && f.n[0] ? ";outline:4px solid var(--gold);outline-offset:2px" : ""}"><span class="n" style="margin-left:0">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b></span>${i > 3 && f.n[0] ? '<span class="off2" style="background:var(--gold);color:var(--dark)">＋1つ</span>' : ""}</div><div class="b" style="left:${x0 + i * pitch}px;top:314px;width:${w}px;${f.off ? "border-color:var(--gold)" : ""}">${f.off ? `<s>${c[4]}</s>${c[4] * (10 - f.off) / 10}` : c[4]}コイン${f.off ? `<span class="off2">${f.off}割引</span>` : ""}</div>`).join("") + '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>'; };
+const goodsCell = f => `<section><div class="st"><img src="scene6.webp" alt="">${goodsUi(f)}</div><h2>${f.t}</h2><p class="cap">${f.a}<br><i>${f.b}</i></p></section>`;
+document.getElementById("g").innerHTML = view === "goods" ? GOODS.map(goodsCell).join("") + lineup : view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : view === "floors" ? FLOORS.map(floorCell).join("") + lineup : SHOPS.filter(s => s.state === "決定").sort((a, b) => a.no - b.no).map(s => cell(s, view === "screen")).join("") + lineup;
 </script></body></html>

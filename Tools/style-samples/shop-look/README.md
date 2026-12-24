@@ -1,9 +1,11 @@
 # 商人と店の見た目（見本。ゲームには未使用）
 
-Issue #28（商人の画面）の見た目の案。商人は全部で5種類にする（2026-12-24 ユーザー決定。`docs/shared-decisions.md`）。**5種（1・5・6・7・8）とも決定。** どの商人がどの階に出るかは、ユーザーが5案から選ぶ途中（`floors.webp`）。 名前・せりふ・設定・得意な品は、すべて仮。
+Issue #28（商人の画面）の見た目の案。商人は全部で5種類にする（2026-12-24 ユーザー決定。`docs/shared-decisions.md`）。**5種（1・5・6・7・8）とも決定。** 出方は「毎回おたのしみ」（どの階でも5人のだれか。同じ階で同じ商人は2回出ない）に決定。商人ごとの得意な品を入れるかは、ユーザーが5案から選ぶ途中（`goods.webp`）。 名前・せりふ・設定・得意な品は、すべて仮。
 
-- `scenes.webp`：店と商人の絵だけ／`screens.webp`：ゲームの画面に入れた形／`index.html`：そのもとのページ（`?view=screen`・`?view=floors`・`?view=all`）
-- `floors.webp`：どの商人がどの階に出るかの5案
+- `scenes.webp`：店と商人の絵だけ／`screens.webp`：ゲームの画面に入れた形／`index.html`：そのもとのページ（`?view=screen`・`?view=floors`・`?view=goods`・`?view=all`）
+- `floors.webp`：どの商人がどの階に出るかの5案（Bに決定）
+- `anyfloor.webp`：5人を1〜3階の広間に置いた15通り（下書き）。後ろの景色は、店のある階に合わせる
+- `goods.webp`：得意な品の5案（ホムラの店の「装備」の段で見せている）
 - `scene1.webp`〜`scene10.webp`：1枚ずつの絵（1600×900）
 
 | # | 状態 | 商人 | 店 | 得意な品（案） | 世界とのつながり |
@@ -30,3 +32,5 @@ Issue #28（商人の画面）の見た目の案。商人は全部で5種類に�
 ```bash
 SCALE=0.75 OUT=/tmp/shop node Tools/style-samples/shop-look/src/render.mjs 1
 ```
+
+`FLOOR=3` を足すと、後ろの広間が3階になる（書き出す名前は `scene1_f3.webp`）。

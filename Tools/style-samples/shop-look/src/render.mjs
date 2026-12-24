@@ -1,5 +1,6 @@
 // 商人と店の見本を描く。絵はコードで描く（素材は使わない）。戦闘の背景（tools/backdrop/shape.glsl）の広間を、そのまま後ろに使う。
-// 使い方：node Tools/style-samples/shop-look/src/render.mjs 1 5 6   （番号は1〜10。SCALE=0.5 で下書き、SS=線をなめらかにする倍率、OUT=書き出す場所）
+// 使い方：node Tools/style-samples/shop-look/src/render.mjs 1 5 6   （番号は1〜10。SCALE=0.5 で下書き、SS=線をなめらかにする倍率、OUT=書き出す場所。
+// FLOOR=1〜3 で、後ろの広間をその階にする。書き出す名前は scene番号_f階.webp）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ const SCALE = Number(process.env.SCALE || 2), SS = Number(process.env.SS || 1), 
 const nums = process.argv.slice(2).map(Number); if (!nums.length) nums.push(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 // 広間の階（0=石の回廊 1=あばらの通路 2=心臓の間）
-const HALL = [0, 0, 0, 1, 2, 0, 2, 1, 1, 0];
+const FL = Number(process.env.FLOOR || 0), HALL = [0, 0, 0, 1, 2, 0, 2, 1, 1, 0].map(h => FL ? FL - 1 : h);
 const LAMP = "#d98a4c";
 const FLOORS = [
     { shade: "#13111a", mid: "#443f4a", light: "#968e8c", glow: "#a9c2cc", accent: "#46553c", stain: "#6b442c" },
@@ -66,8 +67,8 @@ try
             gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
             const out = document.createElement("canvas"); out.width = w; out.height = h; const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(cv, 0, 0, w, h); return out.toDataURL("image/webp", 0.86);
         }, { shape: fix(base + shop), paint: paint.replace("//CONST", cam + `\nconst int FLOOR = ${HALL[k]};`).replace("//LAMP", `const int uShop = ${k};\n` + lampFn), cols, dark: table(0), light: table(1), w: Math.round(800 * SCALE), h: Math.round(450 * SCALE), ss: SS });
-        const data = Buffer.from(url.split(",")[1], "base64"); writeFileSync(OUT + "/scene" + no + ".webp", data);
-        console.log("scene" + no, Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒"); await page.close();
+        const data = Buffer.from(url.split(",")[1], "base64"); writeFileSync(OUT + "/scene" + no + (FL ? "_f" + FL : "") + ".webp", data);
+        console.log("scene" + no + (FL ? "_f" + FL : ""), Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒"); await page.close();
     }
 }
 finally { await browser.close(); }
