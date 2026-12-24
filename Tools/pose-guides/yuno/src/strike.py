@@ -463,4 +463,4 @@ def run(kind, times, name, hit, end, more={}):
 
 if __name__ == "__main__":
     # 動きの速い所は1秒60コマ、ふるえている所は30コマ。最後のこまは最初の構えと同じなので、入れない
-    run("strike", [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1], name, HIT, END)
+    run("strike", [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1], name, HIT, END, {"back": BACK})

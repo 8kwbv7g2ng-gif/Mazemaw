@@ -6,8 +6,8 @@ import numpy as np
 import strike as S
 from fix_sheet import soft
 
-STOMP, HIT, BACK, END = .28, .34, .7, 1.2      # つえが地面に当たる秒、敵に光が当たる秒、構えに戻り始める秒、終わり
-KEYS = [(0, 1, 0), (.085, "lift", 1), (.18, "top", 0), (.238, "fall", 1), (STOMP, "stomp", 2)]
+TOP, DROP, STOMP, HIT, BACK, END = .34, .42, .52, .6, 1.25, 2.      # いちばん上に着く秒、下ろし始める秒、つえが地面に当たる秒、敵に光が当たる秒、構えに戻り始める秒、終わり。前の速さ（全体1.2秒）は速すぎた（ユーザーの指摘）。突く瞬間だけは、すばやいまま
+KEYS = [(0, 1, 0), (.16, "lift", 1), (TOP, "top", 0), (DROP, "peak", 0), (.478, "fall", 1), (STOMP, "stomp", 2)]
 AT = lambda k: slice(S.NAMES.index(k) * 2, S.NAMES.index(k) * 2 + 2)
 n = len(S.NAMES) * 2
 
@@ -28,38 +28,48 @@ def extra(state):
     lift, fall = state[2] * .8 + state[1] * .2, state[2] * .62 + stomp * .38      # 上げる途中と、下ろす途中。腕は、打撃の「半分上げた腕」（2）
     for v, lean, tilt in ((lift, -1, -8), (fall, -1, -3)):
         v[n + 2:n + 5] = [np.radians(lean), state[2][n + 3], np.radians(tilt)]
-    state |= {"lift": lift, "top": top, "fall": fall, "stomp": stomp, "pray": crouch(state, .56, 21, (42, 22))}
+    peak = top.copy()      # ためる間も、ほんの少し上がり続ける
+    peak[n + 1] -= 8
+    for k in ("cw", "fc"):
+        peak[AT(k)] -= [0, 8]
+    state |= {"lift": lift, "top": top, "peak": peak, "fall": fall, "stomp": stomp, "pray": crouch(state, .56, 21, (42, 22))}
 
 
 def pose(t):
     if t <= STOMP:
         return S.glide(t, KEYS)
-    u, down = t - STOMP, soft(.05, .26, t - STOMP)
+    u, down = t - STOMP, soft(.08, .42, t - STOMP)
     v = S.STATE["stomp"] * (1 - down) + S.STATE["pray"] * down
-    jolt = np.exp(-u * 13) * np.sin(u * 34)      # 突いた勢いで、体が一度沈んで戻る。つえは地面から動かない
+    jolt = np.exp(-u * 9) * np.sin(u * 25)      # 突いた勢いで、体が一度沈んで戻る。つえは地面から動かない
     for k in ("nb", "nf", "ub"):
         v[AT(k)] += [5 * jolt, 15 * jolt]
     for k in ("wb", "wf", "bt", "bl", "br", "ci", "ct"):
         v[AT(k)] += [2 * jolt, 10 * jolt]
     v[n + 4:n + 7] += [np.radians(5 * jolt), 7 * jolt, 18 * jolt]
     v[n + 2] += np.radians(1.1 * jolt)
+    calm = 3.5 * np.sin((t - .8) * 4.2) * soft(.7, .95, t)      # 祈る間の、浅い息
+    for k in ("nb", "nf", "ub"):
+        v[AT(k)] += [0, calm]
+    v[n + 6] += calm
     s = float(soft(BACK, END, t))
     return v * (1 - s) + S.STATE[1] * s, 1, 1, s, 0
 
 
 def look(t):
     """突いたあと、そっと目をふせて祈り、立ち上がりながら開ける。泣き顔にはしない"""
-    return soft(.36, .47, t) - soft(.76, .9, t), 0
+    return soft(.68, .84, t) - soft(1.34, 1.54, t), 0
 
 
-name = lambda t: "構え" if t <= 0 else "つえを持ち上げる" if t < .16 else "いちばん上" if t < .2 else "下ろす" if t < STOMP - .001 else "地面を突く" if t < HIT - .001 else "光の柱" if t < .46 else "祈る" if t <= BACK + .001 else "構えに戻る"
+name = lambda t: "構え" if t <= 0 else "つえを持ち上げる" if t < TOP - .02 else "ためる" if t < DROP + .001 else "下ろす" if t < STOMP - .001 else "地面を突く" if t < HIT - .001 else "光の柱" if t < .8 else "祈る" if t <= BACK + .001 else "構えに戻る"
 
 S.pose, S.look, S.extra = pose, look, extra
-S.ART.update(lift=2, top=8, fall=2, stomp=1)
+S.ART.update(lift=2, top=8, peak=8, fall=2, stomp=1)
 S.SAME.update({(2, 8): (.2, .8), (8, 2): (.2, .8)})
 S.MORPH.update({(2, 1): (.1, .9)})
 S.POSES = {k: S.POSES[k] for k in (1, 2, 8, 11)}
 S.END = END
 
+TIMES = [0] + S.span(0, TOP, 20) + S.span(TOP, DROP, 3) + S.span(DROP, STOMP, 6) + S.span(STOMP, .84, 14) + S.span(.84, BACK, 11) + S.span(BACK, END, 28)[:-1]      # 動きの速い所ほど細かく
+
 if __name__ == "__main__":
-    S.run("magic", [0] + S.span(0, STOMP, 17) + S.span(STOMP, .46, 11) + S.span(.46, BACK, 8) + S.span(BACK, END, 30)[:-1], name, HIT, END, {"stomp": STOMP})
+    S.run("magic", TIMES, name, HIT, END, {"stomp": STOMP, "back": BACK})
