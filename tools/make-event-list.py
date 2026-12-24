@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """イベント案の一覧（docs/events.html）を、Tools/events-draft/ の2つの表から作る。数・割合・長さ・パッシブの対応も、ここで点検する。
-使い方：python3 tools/make-event-list.py"""
-import collections, html, json, pathlib, re
+使い方：python3 tools/make-event-list.py
+絵も入れて1つのファイルにする（人に見せる用。リポジトリには入れない）：python3 tools/make-event-list.py 出力先.html"""
+import base64, collections, html, io, json, pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 load = lambda p: json.load(open(root / p, encoding="utf-8"))
 events, ties = load("Tools/events-draft/events.json")["events"], load("Tools/events-draft/ties.json")
@@ -67,6 +68,8 @@ check(collections.Counter((e.get("floors") or [0])[0] for e in events) == {0: 14
 check(collections.Counter(e["kind"] for e in events) == {"good": 15, "mixed": 25, "bad": 10}, "割合")
 allev = events + ties["events"]
 for key in ("id", "name", "art"): check(len({e[key] for e in allev}) == len(allev), key, "が重なっている")
+ART = root / "src/client/art/events"
+check({p.stem for p in ART.glob("*.webp")} == {e["id"] for e in allev}, "背景の絵が足りない・多い：", {e["id"] for e in allev} ^ {p.stem for p in ART.glob("*.webp")})
 used, floors_of = collections.defaultdict(list), collections.defaultdict(set)
 for e in events:
     fl = (e.get("floors") or [0])[0]
@@ -93,6 +96,15 @@ for e in ties["events"]:
 if errs: raise SystemExit("点検で見つかったこと：\n" + "\n".join(errs))
 
 # ---- 一覧 ----
+EMBED = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+def picture(e):
+    src = f'../src/client/art/events/{e["id"]}.webp'
+    if EMBED:       # 小さくして、ファイルの中に入れる
+        from PIL import Image
+        buf = io.BytesIO(); Image.open(ART / (e["id"] + ".webp")).convert("RGB").resize((640, 360), Image.LANCZOS).save(buf, "WEBP", quality=74)
+        src = "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
+    return f'<img src="{src}" alt="{esc(e["art"])}" width="640" height="360" loading="lazy">'
+
 def choice(c):
     who = chars[c["who"]] if "who" in c else None
     boost = ""
@@ -110,8 +122,8 @@ def card(e, no):
     fl = "tie" if pair else str((e.get("floors") or [0])[0])
     tags = (f'<span class="tag">{"と".join(chars[c]["name"] for c in pair)}</span>' if pair else f'<span class="tag {e["kind"]}">{KIND[e["kind"]]}</span>') + ('<span class="tag">賭け</span>' if e.get("gamble") else "")
     say = "".join(f'<p class="say"><b>{chars[w]["name"]}</b>「{esc(t)}」</p>' for w, t in e.get("say", []))
-    return (f'<article data-f="{fl}" data-c="{" ".join(who)}"><h3><i>{no}</i>{esc(e["name"])}</h3><p class="tags">{tags}</p>'
-            f'<p class="text">{esc(e["text"])}</p>{say}<ul>{"".join(choice(c) for c in e["choices"])}</ul><p class="art">背景の絵：{esc(e["art"])}</p></article>')
+    return (f'<article data-f="{fl}" data-c="{" ".join(who)}">{picture(e)}<h3><i>{no}</i>{esc(e["name"])}</h3><p class="tags">{tags}</p>'
+            f'<p class="text">{esc(e["text"])}</p>{say}<ul>{"".join(choice(c) for c in e["choices"])}</ul></article>')
 
 GROUPS = [("0", "どの階でも出る", "14個"), ("1", "1階　石の回廊", "12個"), ("2", "2階　あばらの通路", "12個"), ("3", "3階　心臓の間", "12個"), ("tie", "関係のある2人のイベント", f'21個・{ties["percent"]}％')]
 body, no = "", 0
@@ -135,12 +147,12 @@ select{{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);bor
 article{{background:var(--panel);border-radius:8px;padding:14px 16px}}h3{{margin:0;font-size:18px;line-height:1.4}}h3 i{{font-style:normal;color:var(--gold);margin-right:8px;font-size:15px}}
 p{{margin:0}}.tags{{margin:4px 0 8px;display:flex;gap:6px}}.tag{{font-size:12px;line-height:1.6;border:1px solid var(--line);border-radius:4px;padding:0 8px;color:var(--sub)}}.good{{color:#9fd3a8}}.mixed{{color:#e6c98a}}.bad{{color:#f0a09a}}
 .say{{margin-top:4px;color:#d9d0ea}}.say b{{font-weight:600;margin-right:2px}}ul{{list-style:none;margin:10px 0;padding:0}}li{{padding:8px 0;border-top:1px solid var(--line)}}li.own{{background:#3a3146;margin:0 -16px;padding:8px 16px}}
-.eff{{font-size:15px;color:var(--gold);line-height:1.6}}.boost{{font-size:14px;line-height:1.6}}.msg{{font-size:14px;color:var(--sub);line-height:1.6}}.art{{font-size:14px;color:var(--sub);line-height:1.6;border-top:1px solid var(--line);padding-top:8px}}
+.eff{{font-size:15px;color:var(--gold);line-height:1.6}}.boost{{font-size:14px;line-height:1.6}}.msg{{font-size:14px;color:var(--sub);line-height:1.6}}article img{{display:block;width:calc(100% + 32px);height:auto;margin:-14px -16px 12px;border-radius:8px 8px 0 0}}
 .who{{display:inline-block;font-size:12px;line-height:1.7;border-radius:4px;padding:0 8px;margin-right:8px;color:#14111a;background:#d9d0ea}}.who.attack{{background:#eb9a8e}}.who.defense{{background:#9cc0ea}}.who.support{{background:#c9b0ea}}.who.heal{{background:#9ad6b8}}.who.luck{{background:#ecc873}}
 [hidden]{{display:none!important}}
 </style></head><body><main>
 <h1>イベント案の一覧</h1>
-<p class="lead">新しい50個と、関係のある2人の21個です。まだゲームには入っていません。名前・文章・数字は、すべて案です。</p>
+<p class="lead">新しい50個と、関係のある2人の21個です。背景の絵は、71枚すべて違います。まだゲームには入っていません。文章と数字は、遊んでから直します。</p>
 <p class="lead">「〇〇だけ」は、そのキャラにだけ出る選択肢です。どのキャラも、50個のうち5個に出番があります。灰色の文は、選んだあとに出る文です。</p>
 <nav><select id="f" aria-label="階でしぼる"><option value="">すべての階</option>{"".join(f'<option value="{f}">{n}</option>' for f, n, _ in GROUPS)}</select><select id="c" aria-label="キャラでしぼる"><option value="">すべてのキャラ</option>{opts}</select></nav>
 {body}
@@ -150,5 +162,6 @@ const go=()=>{{for(const s of document.querySelectorAll("section")){{let n=0;for
 f.onchange=c.onchange=go;
 </script></body></html>
 """
-(root / "docs/events.html").write_text(page, encoding="utf-8")
-print("docs/events.html を作った：", len(events), "個と", len(ties["events"]), "個。点検の問題は無し")
+out = EMBED or root / "docs/events.html"
+out.write_text(page, encoding="utf-8")
+print(out, "を作った：", len(events), "個と", len(ties["events"]), "個。点検の問題は無し")

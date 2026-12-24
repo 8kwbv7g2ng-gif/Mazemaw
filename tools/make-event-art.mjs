@@ -1,12 +1,12 @@
 // イベントの背景を作る。絵はコードで描く方針なので、素材は使わない（1つのイベントに1枚）。
 // 場面：tools/event-art/scenes/<id>.glsl（1行目の //! が、目の位置・光・霧などの設定。その下が形）
 // 共通：lib.glsl（計算と置き方）・props.glsl（部屋・家具・人・獣）・main.glsl（光の計算）・paint.glsl（塗りとペンの線）
-// 使い方：node tools/make-event-art.mjs   （一部だけなら ID=f105,f209、下書きは SCALE=1 SS=1 OUT=場所、同時に描く数は JOBS=3。
+// 使い方：node tools/make-event-art.mjs   （一部だけなら ID=f105,f209、下書きは SCALE=1 SS=1 OUT=場所、同時に描く数は JOBS=4。
 // LOOKS=1 で、絵の感じを5通りに変えた比べる絵も作る）
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
-const SCALE = Number(process.env.SCALE || 2), SS = Number(process.env.SS || 1.25), JOBS = Number(process.env.JOBS || 3), OUT = process.env.OUT || "src/client/art/events", QUALITY = 0.82;
+const SCALE = Number(process.env.SCALE || 2), SS = Number(process.env.SS || 1.25), JOBS = Number(process.env.JOBS || 4), OUT = process.env.OUT || "src/client/art/events", QUALITY = 0.82;
 
 // 階ごとの色は、戦闘の背景（tools/make-backdrops.mjs）と同じ。4つめは、どの階でも出るイベントの色（石の、少し青むらさき）
 const LAMP = "#cf7f45";
@@ -43,7 +43,8 @@ function uniforms(s)
     return u;
 }
 
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+// 1つのブラウザは、絵を CPU 1つ分でしか描かない。だから、同時に描く数だけブラウザを開く
+const open = () => chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 let failed = 0;
 async function draw(page, id)
 {
@@ -97,14 +98,15 @@ async function draw(page, id)
         console.log(path, s.name, Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒");
     });
 }
-try
+const queue = [...ids];
+await Promise.all(Array.from({ length: Math.min(JOBS, ids.length) }, async () =>
 {
-    const queue = [...ids];
-    await Promise.all(Array.from({ length: Math.min(JOBS, ids.length) }, async () =>
+    const browser = await open();
+    try
     {
         const page = await browser.newPage(); page.setDefaultTimeout(0);
         for (let id; (id = queue.shift()); ) { try { await draw(page, id); } catch (e) { failed++; console.log("描けなかった：" + id + "\n" + String(e.message).slice(0, 900)); } }
-    }));
-}
-finally { await browser.close(); }
+    }
+    finally { await browser.close(); }
+}));
 if (failed) process.exit(1);
