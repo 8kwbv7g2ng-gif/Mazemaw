@@ -117,6 +117,7 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
         {
             if (started || !lobby.canStart()) return false;
             started = true;
+            lobby.closeGaps(); push();      // 番号が変わった人がいるかもしれないので、始める知らせより先に、新しい番号を届ける
             const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
             const msg = lobby.start(seed);
             for (const c of conns.values()) if (c.open) c.send(msg);
@@ -139,12 +140,14 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
 export function joinRoom(code: string, name: string, ev: RoomEvents): Room
 {
     const peer = new Peer(peerOptions());
-    let conn: DataConnection | null = null, started = false, lastSeen = Date.now(), paused = false;
+    let conn: DataConnection | null = null, started = false, lastSeen = Date.now(), paused = false, seated = false, quiet = false;      // seated＝部屋の席にいる、quiet＝始まる前に、ホストの返事がとだえている
     const pause = (text: string): void => { if (paused) return; paused = true; ev.onPause?.(text); };
     const timer = setInterval(() =>
     {
         if (conn?.open) conn.send({ v: PROTOCOL_VERSION, t: "ping" });
         if (started && Date.now() - lastSeen > DEAD_MS) pause("ホストとの通信がとだえた。ホストが保存しているので、ホストの「みんなでつづきから」で、再開できる。");
+        // ページが急に閉じると、切れた知らせ（close）は来ない。ホストがほかのアプリを見ているだけなら戻ってくるので、部屋からは出さず、知らせるだけにする
+        if (seated && !started && !quiet && Date.now() - lastSeen > DEAD_MS) { quiet = true; ev.onStatus("ホストとの通信が切れたかもしれない。もどらなければ、「やめる」を押して入り直してください"); }
     }, PING_MS);
     peer.on("error", e => ev.onStatus(e.type === "peer-unavailable" ? "その部屋は見つからない（コードを確かめてください）" : "通信エラー：" + e.type));
     peer.on("open", () =>
@@ -158,9 +161,10 @@ export function joinRoom(code: string, name: string, ev: RoomEvents): Room
             lastSeen = Date.now();
             const m: Msg | null = parseMsg(d);
             if (!m) return;
+            if (quiet) { quiet = false; ev.onStatus("部屋に入った"); }      // 返事がもどった
             if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
             if (m.t === "pong") return;
-            if (m.t === "lobby") { ev.onStatus("部屋に入った"); ev.onLobby(m.players, m.you); }
+            if (m.t === "lobby") { seated = true; ev.onStatus("部屋に入った"); ev.onLobby(m.players, m.you); }
             else if (m.t === "start") { started = true; ev.onStart(m); }
             else if (m.t === "state") ev.onState?.(m.run, m.note);
             else if (m.t === "pause") pause(m.text);
@@ -169,6 +173,7 @@ export function joinRoom(code: string, name: string, ev: RoomEvents): Room
         });
         c.on("close", () =>
         {
+            seated = false;
             if (started) pause("ホストとの通信が切れた。ホストが保存しているので、ホストの「みんなでつづきから」で、再開できる。");
             else ev.onStatus("部屋から切れた");
         });

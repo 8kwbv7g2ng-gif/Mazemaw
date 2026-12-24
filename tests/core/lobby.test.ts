@@ -29,6 +29,15 @@ describe("lobby（部屋の顔ぶれ）", () =>
         const l = new Lobby("H"); l.join("a", "A");
         expect(l.start(123)).toEqual({ v: 1, t: "start", seed: 123, players: 2 });
     });
+    it("途中の番号の人が抜けたら、始める直前に番号をつめる（部屋を作った人は0のまま）", () =>
+    {
+        const l = new Lobby("H"); for (const p of ["a", "b", "c"]) l.join(p, p.toUpperCase());
+        l.leave("a"); expect(l.players().map(p => p.i)).toEqual([0, 2, 3]);
+        l.closeGaps();
+        expect(l.players().map(p => [p.i, p.name])).toEqual([[0, "H"], [1, "B"], [2, "C"]]);
+        expect(l.snapshot("c").you).toBe(2); expect(l.start(1).players).toBe(3);
+        const again = new Lobby("H", ["H", "A", "B"]); again.join("b", "B"); again.closeGaps(); expect(again.snapshot("b").you).toBe(2);      // 続きの席は、動かさない
+    });
     it("自分の番号を、それぞれに教える", () =>
     {
         const l = new Lobby("H"); l.join("a", "A"); l.join("b", "B");
