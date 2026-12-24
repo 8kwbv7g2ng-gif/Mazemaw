@@ -10,7 +10,7 @@ import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { MEMO_MARKS, MemoMark, finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -75,7 +75,7 @@ function syncCarried(run: Run): void
 export function applyAction(run: Run, p: number, a: Action): ActResult
 {
     const r = applyInner(run, p, a);
-    if (r.ok) syncCarried(run);
+    if (r.ok) { syncCarried(run); markTrod(run.floor); }
     return r;
 }
 
@@ -133,7 +133,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     if (!Number.isInteger(x) || !Number.isInteger(y)) return no("場所が正しくない");
     if ((run.members[p] as Member).hp <= 0) return no("倒れているので歩けない。仲間に運んでもらおう");
     if (run.ev[p] || battleOf(run, p)) return no("いまは動けない");
-    const back = [...(fs.pos[p] as [number, number])] as [number, number];
+    const back = farMoves(fs, p).find(m => m.at[0] === x && m.at[1] === y)?.prev ?? ([...(fs.pos[p] as [number, number])] as [number, number]);      // 引き返す先は、着いたマスの1つ手前（何マスか飛ばしても、1マスずつ歩いたときと同じ所）
     const e = move(fs, p, x, y);
     if (!e) return no("そこへは動けない");
     if (e.tile === "rest" && fs.carrying?.[p] !== undefined)           // 倒れた仲間を連れて、休憩所に着いた：運ばれた人だけが回復する。運んだ人は、何も起きない（休憩はそのまま残る）

@@ -189,6 +189,7 @@ export function roomRing(s: Spot, box: { x: number; y: number; size: number }, k
     if (!kind) return "";
     const rim = closedPoints(s.pts), rand = seeded(s.x, s.y, 51), color = kind === "boss" || kind === "bossnear" ? SKIN.atk : SKIN.gold;
     const line = (w: number, turns: number, grow: number, shake: number, a: number, color2 = color): string => '<path d="' + loop(rim, w, rand, turns, grow, shake) + '" fill="' + color2 + '" opacity="' + a + '"/>';
+    if (kind === "far") return '<svg class="ring" viewBox="' + [box.x, box.y, box.size, box.size].join(" ") + '">' + line(2.2, 1.12, 0.6, 0.6, 0.75) + "</svg>";      // 離れたマス：細い金の線だけ。光らせない
     const fill = kind === "near" ? "" : '<path d="' + closedPath(s.pts) + '" fill="' + (kind === "cur" ? SKIN.goldBg2 : SKIN.atkBg) + '" opacity=".8"/>';
     // 光って見えるように、外側に淡い太い線を重ねて、ゆっくり明るさを変える
     const halo = kind === "cur" ? "" : '<g class="halo">' + line(13, 1, 2.5, 0.8, 0.16) + line(7.5, 1, 2, 0.8, 0.28) + "</g>";
