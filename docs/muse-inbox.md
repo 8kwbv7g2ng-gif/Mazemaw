@@ -14,7 +14,7 @@ Muse（Meta の AI）への絵の依頼は、このファイルから始める�
    https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md
    ```
 
-2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる
+2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる。ゲームに入れる前に、絵柄をそろえる塗り直しをする（`Tools/draw-stand/README.md` の「いまの絵の塗り直し」。2026-12-24〜）
 
 - Muse がページや絵を開けないときは、下の「依頼書」を開き、並んでいる絵を上から順に添付して、依頼文を貼る
 - キリの依頼は `Tools/pose-guides/kiri-request/README.md` にまとめてある（次は防御）
