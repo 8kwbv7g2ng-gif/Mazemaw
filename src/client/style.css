@@ -196,6 +196,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig{left:124px;top:38px;width:235px;height:187px;z-index:1}
 .hero.rig[data-char="noa"]{left:102px;top:-1px;width:333px;height:223px}
 .hero.rig[data-char="jack"]{left:143px;top:17px;width:693px;height:203px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
+.hero.rig[data-char="vio"]{left:176px;top:70px;width:96px;height:146px}
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 
 /* ボタンで使うパッシブ */

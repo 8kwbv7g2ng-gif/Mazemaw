@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ヴィオは部品を曲げて（vio.ts。今は待機だけ）動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -13,12 +13,15 @@ import noaFrames from "./art/noa_frames.webp";
 import noaSheet from "./art/noa_frames.json";
 import jackFrames from "./art/jack_frames.webp";
 import jackSheet from "./art/jack_frames.json";
+import vioIdle from "./art/vio_idle.webp";
+import vioSheet from "./art/vio_idle.json";
 import { FlipHero, JACK } from "./flip";
 import { FrameHero, NOA, type Quake } from "./frames";
 import { Relight } from "./relight";
 import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 import { prefs, SHAKE } from "./settings";
+import { VioHero } from "./vio";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
 interface Sway
@@ -45,10 +48,9 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
     noa: { url: noa, feet: [[100, 371, 0], [200, 362, 0]], sway: [
         { c: [143, 248], r: [15, 48], a: [143, 208], b: [143, 280], m: [6, 0], s: 2.8 },      // 腰の布
     ] },
-    vio: { url: vio, feet: [[97, 351, 0], [172, 347, 0]], sway: [
-        { c: [96, 47], r: [32, 24], a: [122, 47], b: [74, 47], m: [2, 6], s: 2.4 },           // 帽子の羽根
-        { c: [92, 285], r: [30, 60], a: [92, 225], b: [92, 315], m: [8, 0], s: 3.0 },         // コートのすそ（左）
-        { c: [180, 285], r: [22, 60], a: [180, 225], b: [180, 315], m: [8, 0], s: 3.0 },      // コートのすそ（右）
+    vio: { url: vio, feet: [[138, 352, 0], [177, 346, 0]], sway: [
+        { c: [112, 47], r: [36, 22], a: [142, 50], b: [84, 47], m: [2, 6], s: 2.4 },          // 帽子の羽根
+        { c: [98, 270], r: [42, 62], a: [124, 215], b: [86, 312], m: [7, 0], s: 3.0 },        // コートのすそ
     ] },
     yuno: { url: yuno, feet: [[82, 350, 0], [150, 350, 0]], sway: [
         { c: [205, 80], r: [20, 34], a: [205, 60], b: [205, 98], m: [5, 0], s: 2.2 },         // つえのしずく
@@ -63,7 +65,7 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
 };
 
 /** 顔の場所（260×380 の絵の中の、中心と半径）。仲間の行や上の帯に、丸く切り抜いて出す */
-const FACES: Record<string, [number, number, number]> = { kiri: [154, 66, 34], noa: [151, 62, 34], vio: [140, 66, 38], yuno: [130, 80, 36], jack: [134, 60, 38] };
+const FACES: Record<string, [number, number, number]> = { kiri: [154, 66, 34], noa: [151, 62, 34], vio: [155, 76, 36], yuno: [130, 80, 36], jack: [134, 60, 38] };
 
 /** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
 export function faceHtml(id: string, size: number): string
@@ -108,6 +110,7 @@ const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
     jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
+    vio: { urls: [vioIdle], view: [-190, -942, 630, 958], px: 0.5, hit: {}, make: (cv, ims, view) => new VioHero(cv, vioSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
@@ -119,7 +122,7 @@ function rigLoop(now: number): void
     rigRaf = 0;
     if (!rig?.canvas.isConnected) return;
     const real = now - rigLast, dt = Math.min(0.1, real / 1000);
-    if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く。刃の軌跡がなめらかになるよう、攻撃中は計算も細かくする
+    if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中（busy）は画面の速さで描く。刃の軌跡がなめらかになるよう、攻撃中は計算も細かくする
     {
         rigLast = now;
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
