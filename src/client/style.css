@@ -184,3 +184,54 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .credits{border-collapse:collapse;font-size:13px;text-align:left}
 .credits td{padding:7px 14px;border-bottom:1px solid var(--tile)}
 .credits td:first-child,.credits td:last-child{color:var(--sub)}
+/* 敵の状態異常のマーク（ails.ts。仮の見た目）。ふちの色は種類ごと（skin.ts の ail） */
+.ails{position:absolute;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.ail{display:flex;align-items:center;gap:3px;flex:none;height:24px;padding:0 6px 0 3px;border:1.5px solid;border-radius:6px;background:color-mix(in srgb,var(--dark) 86%,transparent);font-size:12px;line-height:1;white-space:nowrap}
+.ail b{font-family:var(--font-head);font-weight:400;font-size:16px;color:var(--text)}
+.ail small{font-size:12px;color:var(--sub)}
+/* 敵が複数のとき：マークだけにして、数字を右下に重ねる */
+.ails>.s+.s{margin-left:-1px}       /* 敵が3体で4つとも付いても、1体分の幅（96）に入る */
+.ails>.s.near{margin-left:-7px}       /* 敵が複数で、5つとも付いたときは、少し重ねる */
+.ail.s{position:relative;width:21px;height:22px;padding:0;border:0;background:none;justify-content:center}
+.ail.s b{position:absolute;z-index:1;right:-2px;bottom:-3px;font-size:14px;text-shadow:0 0 2px var(--dark),0 0 2px var(--dark),0 0 3px var(--dark),0 0 4px var(--dark)}
+/* 敵が1体のとき：押すと、マークの意味を下の帯に出す（見えない押す場所） */
+.peek{padding:0;border:0;background:none;cursor:help}
+.en i{display:inline-block;font-style:normal}
+/* 戦闘の動き（battlefx.ts。仮の見た目）。マウスを乗せて持ち上がった手札（30）より手前。子は、出番が来るまで見えない */
+.bfx{position:absolute;inset:0;z-index:31;pointer-events:none}
+.bfx[hidden]{display:none}
+.bfx>*{position:absolute;opacity:0}
+.bfx>.ghost{width:104px;height:136px}
+.bfx .card{transition:none}
+.bfx>div:not(.ghost){width:0;height:0;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.bfx svg{flex:none}
+.bfx>.veil::before,.bfx>.glow::before,.bfx>.spark::before,.bfx>.ring2::before{content:"";flex:none}
+.bfx>.veil::before{width:500px;height:400px;background:radial-gradient(closest-side,color-mix(in srgb,var(--dark) 94%,transparent) 50%,transparent)}
+.bfx>.glow::before{width:380px;height:380px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 85%,transparent),color-mix(in srgb,var(--gold) 42%,transparent) 45%,color-mix(in srgb,var(--gold) 12%,transparent) 72%,transparent)}
+/* 合成の錬金（溶けた金・しずく・玉・泡・湯気。錬成陣の絵は alchemy.ts） */
+.bfx .hole{fill:var(--dark)}
+.bfx>.melt,.bfx>.drop,.bfx>.orb,.bfx>.bubble{z-index:2}
+.bfx>.melt i,.bfx>.orb i,.bfx>.drop::before,.bfx>.bubble::before,.bfx>.steam::before{content:"";flex:none}
+.bfx>.melt i{width:104px;height:136px;background:radial-gradient(60% 9% at 40% 20%,var(--onColor),transparent),radial-gradient(46% 7% at 64% 46%,color-mix(in srgb,var(--onColor) 50%,transparent),transparent),radial-gradient(54% 8% at 36% 72%,color-mix(in srgb,var(--onColor) 32%,transparent),transparent),linear-gradient(172deg,color-mix(in srgb,var(--gold) 60%,var(--onColor)),var(--gold) 45%,var(--fire) 80%,var(--woodLight));box-shadow:0 0 18px var(--gold),inset 0 0 0 2px color-mix(in srgb,var(--ink) 70%,transparent),inset -8px -10px 16px color-mix(in srgb,var(--woodLight) 60%,transparent)}
+.bfx>.orb i{width:78px;height:78px;background:radial-gradient(circle at 38% 32%,var(--onColor) 12%,color-mix(in srgb,var(--gold) 50%,var(--onColor)) 34%,var(--gold) 66%,var(--fire));box-shadow:0 0 26px var(--gold)}
+.bfx>.drop::before{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 36% 30%,var(--onColor) 12%,var(--gold) 60%,var(--fire))}
+.bfx>.bubble::before{width:14px;height:14px;border:2px solid var(--gold);border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--onColor) 14%,transparent 22%)}
+.bfx>.steam::before{width:84px;height:84px;background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 70%,transparent),color-mix(in srgb,var(--ink) 30%,transparent) 55%,transparent)}
+/* 特別な合成（レシピ）の、虹の光 */
+.bfx>.dim::before,.bfx>.flash::before,.bfx>.pillar::before,.bfx>.wave::before{content:"";flex:none}
+.bfx>.dim::before{width:800px;height:450px;background:color-mix(in srgb,var(--dark) 88%,transparent)}
+.bfx>.flash{z-index:3}
+.bfx>.flash::before{width:800px;height:450px;background:var(--onColor)}
+.bfx>.pillar::before{width:230px;height:450px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 45%,transparent) 25%,var(--onColor) 50%,color-mix(in srgb,var(--gold) 45%,transparent) 75%,transparent)}
+.bfx>.rays i{flex:none;width:640px;height:640px;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#000 18%,transparent);mask:radial-gradient(closest-side,#000 18%,transparent)}
+.bfx>.wave::before{width:360px;height:360px;border:4px solid;border-color:inherit;border-radius:50%}
+.bfx>.star{z-index:4}
+.bfx>.star i{flex:none;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.bfx .aura{position:absolute;inset:-7px;border-radius:16px;box-shadow:0 0 26px var(--gold)}
+.bfx .gloss{position:absolute;inset:3px;z-index:20;border-radius:8px;overflow:hidden}
+.bfx .gloss i{position:absolute;left:0;top:-30px;width:34px;height:200px;transform:translateX(-130px);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--onColor) 75%,transparent),transparent)}
+.bfx>.say.big{font-size:36px;color:var(--onColor);text-shadow:0 0 5px var(--gold),0 0 14px var(--gold),0 0 26px var(--fire),0 2px 3px var(--dark)}
+.bfx>.say{z-index:4;font-family:var(--font-head);font-size:30px;color:var(--gold);text-shadow:0 0 6px var(--dark),0 2px 2px var(--dark)}
+.bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
+.bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
+.bfx>.plus{font-family:var(--font-head);font-size:24px;color:var(--gold);text-shadow:0 0 4px var(--dark),0 0 4px var(--dark),0 2px 2px var(--dark)}

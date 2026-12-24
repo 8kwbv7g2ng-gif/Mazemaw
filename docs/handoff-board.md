@@ -31,6 +31,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
 - 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い
+- 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。Design への依頼はまだ無い
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>キリ 待機と小刀の3連撃（マネキン）</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1e1a24;color:#efe6d0;font:16px/1.6 "Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}
+main{max-width:860px;margin:auto;padding:14px 16px 28px}h1{font-size:20px;margin:0 0 8px}
+canvas{display:block;width:100%;max-width:620px;margin:auto;background:#14111a;border-radius:10px}
+#cap{min-height:84px;margin:10px 0}#cap b{color:#ffb85c;font-size:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}button{flex:1 1 90px;min-height:48px;border:1px solid #6a5f55;border-radius:10px;background:#2f2838;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true],#play{background:#4a3a20;border-color:#ffb85c}button:focus-visible{outline:3px solid #7fe3ff}
+input{width:100%;height:36px;accent-color:#ffb85c}.k{color:#b9b0a0;font-size:14px}
+</style><main><h1>キリ：待機と小刀の3連撃（マネキン）</h1><div class="row" id="md"><button data-m="link">つなげて見る</button><button data-m="idle">待機だけ</button><button data-m="atk">攻撃だけ</button></div><canvas id="c" width="1240" height="1160"></canvas>
+<div id="cap" aria-live="off"></div><input id="s" type="range" min="0" step="1" aria-label="コマの位置">
+<div class="row"><button id="prev">◀ 1コマ戻る</button><button id="play">再生</button><button id="next">1コマ進む ▶</button></div>
+<div class="row" id="sp"><button data-v="1">ふつう</button><button data-v=".5">半分の速さ</button><button data-v=".2">スロー</button><button id="on" aria-pressed="false">前のコマを重ねる</button></div>
+<div class="k">金色の腕＝手前の手　青い腕＝奥の手　右の丸太＝敵の代わり</div></main>
+<script>
+const R=Math.PI/180,FPS=24,ATK=1.17,IDLE=2.4;let MODE="atk";
+const len=()=>({atk:ATK,idle:IDLE,link:IDLE*2+ATK})[MODE],cnt=()=>Math.round(len()*FPS)+1;
+// つなげて見るとき：待機 → 攻撃 → 待機。攻撃の中の時刻を返す（待機中は null）
+const at=t=>MODE=="atk"?t:MODE=="idle"?null:t<IDLE||t>IDLE+ATK?null:t-IDLE;
+// 角度：0=敵の方、+90=真下、-90=真上、180=うしろ。n=手前、f=奥。a=腕の向き r=伸ばし w=手首
+const B={hx:0,hy:217,ln:13,tw:-.1,hd:0,na:89,nr:63,nw:60,fa:38,fr:62,fw:-40,nx:-32,ny:0,np:0,fx:34,fy:0,fp:0};
+const K=[
+[0,"both","構え","手前の手を小刀に添え、奥の手は前。待機と同じ姿勢",{}],
+[.13,"out","奥の手も小刀へ","腰を落とし、両手で小刀を握る",{hx:-10,hy:228,ln:20,na:104,nr:62,nw:60,fa:112,fr:60,fw:60,tw:-.3}],
+[.21,"line","ため","一瞬だけ止まる。ここで「来る」と分かる",{hx:-14,hy:234,ln:25,na:118,nr:60,nw:50,fa:114,fr:58,fw:60,tw:-.6,hd:-8}],
+[.29,"in","1撃目：斬り上げ","踏み込みながら抜いて、下から上へ",{hx:74,hy:229,ln:18,na:-8,nr:84,nw:-6,fa:125,fr:62,fw:40,tw:.9,fx:112,nx:6,np:20}],
+[.36,"out","斬り上げの振り抜き","手前の手は上へ。奥の手がもう上がり始める",{hx:74,hy:226,ln:4,na:-74,nr:82,nw:-24,fa:-128,fr:66,fw:-30,tw:.4,fx:112,nx:8,np:22}],
+[.44,"in","2撃目：斬り下ろし","奥の手で、上から下へ切り返す",{hx:75,hy:228,ln:20,na:-120,nr:60,nw:-30,fa:12,fr:84,fw:4,tw:-.7,fx:112,nx:12,np:20}],
+[.51,"out","斬り下ろしの振り抜き","体が沈み、次のばねになる",{hx:75,hy:236,ln:29,na:-150,nr:56,nw:-30,fa:82,fr:80,fw:26,tw:-.8,fx:112,nx:14,np:18}],
+[.65,"out","大きく振りかぶる","両手の小刀を頭の上へ。一番長くためる",{hx:72,hy:204,ln:-12,na:-112,nr:78,nw:-52,fa:-98,fr:78,fw:-50,tw:0,hd:6,fx:112,fy:-26,fp:-16,nx:16,np:8}],
+[.73,"in","3撃目：両手で斬り下ろす","大きく踏み込んで、重い一撃",{hx:102,hy:234,ln:25,na:22,nr:85,nw:2,fa:6,fr:85,fw:2,tw:.1,fx:156,nx:36,np:26}],
+[.77,"out","振り抜き","低い姿勢まで一気に落ちる",{hx:104,hy:240,ln:32,na:66,nr:82,nw:18,fa:52,fr:82,fw:18,tw:.1,fx:156,nx:38,np:28}],
+[.90,"line","止め","振り抜いたまま止まる。見せ場",{hx:105,hy:241,ln:33,na:69,nr:82,nw:20,fa:55,fr:82,fw:20,tw:.1,fx:156,nx:38,np:28}],
+[1.04,"both","下がって納める","後ろへ軽く跳び、小刀を腰へ戻す",{hx:40,hy:212,ln:14,na:106,nr:60,nw:60,fa:112,fr:60,fw:60,tw:-.2,fx:76,fy:-14,fp:10,nx:0,ny:-12,np:14}],
+[1.17,"both","構えに戻る","待機と同じ姿勢。そのまま待機へつながる",{}]];
+const E={in:x=>x*x,out:x=>1-(1-x)**3,both:x=>x*x*(3-2*x),line:x=>x},HIT=[.29,.44,.73];
+const full=K.map(k=>({...B,...k[4]}));
+function pose(t){const q=at(t);if(q===null){const u=MODE=="idle"?t:t<IDLE?t:t-IDLE-ATK,b=(1-Math.cos(u/IDLE*2*Math.PI))/2,o={...B};o.hy+=2.6*b;o.ln+=1.6*b;o.nr-=1.2*b;o.fa+=5*b;o.fr-=3*b;o.hd-=2*b;return o}t=q;t=Math.max(0,Math.min(ATK,t));let i=1;while(i<K.length-1&&t>K[i][0])i++;const a=full[i-1],b=full[i],x=E[K[i][1]]((t-K[i-1][0])/(K[i][0]-K[i-1][0])),o={};for(const k in B)o[k]=a[k]+(b[k]-a[k])*x;return o}
+const near=t0=>{const t=at(t0);return t===null?[0,0,"待機","ゆっくり呼吸する。手は小刀に添えたまま、敵を見る"]:K.reduce((m,k)=>Math.abs(k[0]-t)<Math.abs(m[0]-t)?k:m)};
+const go=(p,a,l)=>[p[0]+Math.cos(a*R)*l,p[1]+Math.sin(a*R)*l];
+function ik(p,q,l1,l2,s){let dx=q[0]-p[0],dy=q[1]-p[1],d=Math.min(Math.hypot(dx,dy),l1+l2-.5),a=Math.atan2(dy,dx),g=Math.acos(Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))));const m=[p[0]+Math.cos(a+s*g)*l1,p[1]+Math.sin(a+s*g)*l1];return[p,m,[p[0]+Math.cos(a)*d,p[1]+Math.sin(a)*d]]}
+function solve(p){const hip=[p.hx,p.hy],up=-90+p.ln,ch=go(hip,up,80),nk=go(ch,up,13),hd=go(nk,up+p.hd-p.ln*.6,27);
+ const arm=(o,a,r,w)=>{const s=[ch[0]+o,ch[1]+4],j=ik(s,go(s,a,r),41,45,1),f=Math.atan2(j[2][1]-j[1][1],j[2][0]-j[1][0])/R;return{j,k:f+w,tip:go(j[2],f+w,54)}};
+ const leg=(o,x,y,a)=>{const h=[hip[0]+o,hip[1]+3];return{j:ik(h,[x,332+y],66,66,-1),a}};
+ return{hip,ch,nk,hd,up,n:arm(-13+18*p.tw,p.na,p.nr,p.nw),f:arm(13-18*p.tw,p.fa,p.fr,p.fw),ln:leg(-9,p.nx,p.ny,p.np),lf:leg(9,p.fx,p.fy,p.fp)}}
+const NEAR=["#e2a452","#8a5a2a"],FAR=["#6f93b8","#38506a"],BODY=["#d2b48c","#7d6242"];
+function cap(g,a,b,w1,w2,c){const t=Math.atan2(b[1]-a[1],b[0]-a[0]);g.beginPath();g.arc(...a,w1,t+Math.PI/2,t-Math.PI/2);g.arc(...b,w2,t-Math.PI/2,t+Math.PI/2);g.closePath();g.fillStyle=c[0];g.fill();g.strokeStyle=c[1];g.lineWidth=2;g.stroke()}
+const ball=(g,p,r,c)=>{g.beginPath();g.arc(...p,r,0,7);g.fillStyle=c[1];g.fill()};
+function sheath(g,h,a,full){g.save();g.translate(...h);g.rotate(a*R);if(full){g.fillStyle="#6b4a3a";g.fillRect(-11,-3.5,20,7);g.fillStyle="#ffb85c";g.fillRect(8,-6,3,12)}g.beginPath();g.moveTo(11,-6);g.lineTo(52,-5);g.lineTo(58,0);g.lineTo(52,5);g.lineTo(11,6);g.closePath();g.fillStyle="#4a2f24";g.fill();g.strokeStyle="#c9924a";g.lineWidth=1.5;g.stroke();g.restore()}
+function knife(g,h,a){g.save();g.translate(...h);g.rotate(a*R);g.fillStyle="#6b4a3a";g.fillRect(-11,-3.5,20,7);g.fillStyle="#ffb85c";g.fillRect(8,-6,3,12);g.beginPath();g.moveTo(11,-4);g.lineTo(46,-4);g.lineTo(54,1);g.lineTo(11,4);g.closePath();g.fillStyle="#f2f5fc";g.fill();g.strokeStyle="#8892a6";g.lineWidth=1.2;g.stroke();g.restore()}
+function figure(g,t,ghost){const s=solve(pose(t)),q=at(t),held=q!==null&&q>=.17&&q<1.03,belt=(x,y)=>[s.hip[0]+x,s.hip[1]+y];
+ const arm=(A,c)=>{cap(g,A.j[0],A.j[1],10,8,c);cap(g,A.j[1],A.j[2],8,6,c);ball(g,A.j[1],5,c);if(held&&!ghost)knife(g,A.j[2],A.k);ball(g,A.j[2],7.5,[0,c[0]])};
+ const leg=(L,c)=>{const e=L.j[2];cap(g,L.j[0],L.j[1],14,10,c);cap(g,L.j[1],e,10,7,c);ball(g,L.j[1],6,c);const h=go(e,120+L.a,14);cap(g,go(h,L.a,0),go(h,L.a,30),8,6,c)};
+ if(!ghost)sheath(g,belt(16,-6),128,!held);arm(s.f,FAR);leg(s.lf,FAR);leg(s.ln,NEAR);
+ cap(g,s.hip,go(s.hip,s.up,18),18,16,BODY);cap(g,go(s.hip,s.up,42),go(s.ch,s.up,-6),17,23,BODY);cap(g,s.ch,s.nk,8,7,BODY);
+ g.save();g.translate(...s.hd);g.rotate((s.up+90)*R*.4);g.beginPath();g.ellipse(0,0,19,24,0,0,7);g.fillStyle=BODY[0];g.fill();g.strokeStyle=BODY[1];g.lineWidth=2;g.stroke();g.beginPath();g.moveTo(17,-3);g.lineTo(25,3);g.lineTo(17,7);g.fillStyle=BODY[0];g.fill();g.stroke();g.restore();
+ if(!ghost)sheath(g,belt(4,-10),152,!held);
+ arm(s.n,NEAR)}
+function trail(g,t0){const t=at(t0),off=t0-t;if(t===null)return;for(const[a,b,w]of[[.23,.36,"n"],[.38,.51,"f"],[.67,.77,"n"],[.67,.77,"f"]]){const e=Math.min(t,b),st=Math.max(a,e-.1);if(t<a||t>b+.07)continue;const al=t>b?1-(t-b)/.07:1,M=40;for(let i=0;i<M;i++){const u=st+(e-st)*i/M,v=st+(e-st)*(i+1)/M,A=solve(pose(u+off))[w],C=solve(pose(v+off))[w],m=x=>go(x.j[2],x.k,18);g.beginPath();g.moveTo(...m(A));g.lineTo(...A.tip);g.lineTo(...C.tip);g.lineTo(...m(C));g.closePath();g.fillStyle=`rgba(${w=="n"?"255,200,120":"150,205,255"},${al*.7*(i+1)/M})`;g.fill()}}}
+function draw(g,t,W,H,onion){g.clearRect(0,0,W,H);g.save();const z=W/470;g.scale(z,z);g.translate(125,H/z-374);
+ g.fillStyle="#2f2838";g.fillRect(-200,356,700,60);g.strokeStyle="#e8dcc0";g.lineWidth=1.5;g.beginPath();g.moveTo(-200,356);g.lineTo(500,356);g.stroke();
+ const q=at(t)??-9;let sh=0;HIT.forEach((h,i)=>{const d=q-h;if(d>=-.001&&d<.22)sh=Math.max(sh,[7,7,15][i]*(1-d/.22))});
+ g.save();g.translate(232,356);g.rotate(sh*R);cap(g,[0,-20],[0,-190],19,19,["#5f8a70","#33503f"]);cap(g,[-24,-130],[24,-130],5,5,["#5f8a70","#33503f"]);g.restore();
+ if(onion)[2,1].forEach(i=>{const u=t-i/FPS;if(u>=0){g.globalAlpha=i==1?.28:.14;figure(g,u,1);g.globalAlpha=1}});
+ trail(g,t);figure(g,t);
+ HIT.forEach((h,i)=>{const d=q-h;if(d>=-.022&&d<.05){const y=[172,176,196][i],r=i==2?36:23;g.strokeStyle="#fff";g.lineWidth=3;g.beginPath();for(let k=0;k<8;k++){const a=k*45+20;g.moveTo(...go([213,y],a,r*.35));g.lineTo(...go([213,y],a,k%2?r*.7:r))}g.stroke()}});
+ g.restore()}
+if(typeof document!=="undefined"){const $=i=>document.getElementById(i),g=$("c").getContext("2d");let f=0,run=false,v=.5,on=false,t0=0,tt=0;
+ const show=t=>{draw(g,t,1240,1160,on);const k=near(t);$("cap").innerHTML=`<b>${k[2]}</b>　<span class="k">${Math.round(t*FPS)+1} / ${cnt()} コマ（${t.toFixed(2)}秒）</span><br>${k[3]}`;$("s").value=Math.round(t*FPS)};
+ const stop=()=>{run=false;$("play").textContent="再生"},set=n=>{stop();f=Math.max(0,Math.min(cnt()-1,n));tt=f/FPS;show(Math.min(len(),tt))};
+ const tick=n=>{if(!run)return;tt+=(n-t0)/1000*v;t0=n;if(tt>len()+(MODE=="atk"?.5:0))tt=0;f=Math.min(cnt()-1,Math.round(tt*FPS));show(Math.min(len(),tt));requestAnimationFrame(tick)};
+ $("play").onclick=()=>{if(run)return set(f);run=true;if(f>=cnt()-1)tt=0;$("play").textContent="止める";t0=performance.now();requestAnimationFrame(tick)};
+ $("prev").onclick=()=>set(f-1);$("next").onclick=()=>set(f+1);$("s").oninput=e=>set(+e.target.value);
+ const sp=()=>document.querySelectorAll("#sp [data-v]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.v===v));document.querySelectorAll("#sp [data-v]").forEach(b=>b.onclick=()=>{v=+b.dataset.v;sp()});
+ $("on").onclick=()=>{on=!on;$("on").setAttribute("aria-pressed",on);show(Math.min(len(),tt))};sp();
+ const mode=m=>{MODE=m;$("s").max=cnt()-1;document.querySelectorAll("#md button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m==m));set(0)};document.querySelectorAll("#md button").forEach(b=>b.onclick=()=>{mode(b.dataset.m);$("play").click()});mode("link")}
+</script></html>

@@ -29,7 +29,7 @@ const DENSITY = 2;                     // 描く細かさ（舞台の何倍か�
 /** チリ1つ。z は近さ（0＝遠い・小さい・遅い、1＝近い・大きい・速い） */
 interface Mote { x: number; y: number; z: number; sway: number; phase: number; blink: number }
 
-const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;     // 「動きを減らす」設定の端末では動かさない
+export const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;     // 「動きを減らす」設定の端末では動かさない
 /** 階の見た目。階を増やして絵がまだ無いときは、いちばん奥の絵を使う */
 const lookOf = (floorIndex: number): number => Math.min(floorIndex, LOOKS.length - 1);
 

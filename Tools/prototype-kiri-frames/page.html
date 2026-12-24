@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>キリの3連撃（いただいた12枚の絵）</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#15121c;color:#efe6d0;font:16px/1.6 "Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}main{max-width:760px;margin:auto;padding:12px 16px 28px}h1{font-size:19px;margin:0 0 8px}
+canvas{display:block;width:100%;height:auto;border-radius:10px;background:#3a3448}#cap{min-height:34px;margin:8px 0;font-size:18px;color:#ffb85c;font-weight:bold}.k{color:#b9b0a0;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+input{width:100%;height:36px;accent-color:#ffb85c}button{flex:1 1 90px;min-height:48px;border:1px solid #6a5f55;border-radius:10px;background:#2a2435;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true],#play{background:#4a3a20;border-color:#ffb85c}:focus-visible{outline:3px solid #7fe3ff}</style>
+<main><h1>キリの3連撃（いただいた12枚の絵）</h1><canvas id="c"></canvas><div id="cap">読み込み中…</div><input id="s" type="range" min="0" value="0" aria-label="時間">
+<div class="row"><button id="prev">◀ 1コマ戻る</button><button id="play">止める</button><button id="next">1コマ進む ▶</button></div>
+<div class="row"><button data-v="1">ふつう</button><button data-v="0.5">半分の速さ</button><button data-v="0.2">スロー</button><button id="flip" aria-pressed="false">左右を逆にする</button></div>
+<div class="k">攻撃（約1.4秒）と、待機（ゆっくり呼吸）を、くり返して流しています。</div></main><script>
+(async()=>{const D=/*DATA*/null,$=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),load=s=>{const m=new Image();m.src=s;return m.decode().then(()=>m)},A=await Promise.all(D.img.a.map(load)),I=await Promise.all(D.img.i.map(load));
+c.width=D.w;c.height=D.h;$("s").max=A.length-1;const LEN=A.length/D.fps,REST=I.length/D.idleFps;let t=0,run=true,v=1,last=performance.now(),flip=false;
+const draw=()=>{const on=t<LEN,L=on?A:I,n=on?Math.min(A.length-1,Math.floor(t*D.fps+1e-6)):Math.floor((t-LEN)*D.idleFps)%I.length,[x,y,sx,sw,sa]=D[on?"a":"i"][n];
+g.setTransform(1,0,0,1,0,0);g.fillStyle="#3a3448";g.fillRect(0,0,D.w,D.h);g.fillStyle="#4a4259";g.fillRect(0,D.ground-34,D.w,D.h);if(flip)g.setTransform(-1,0,0,1,D.w,0);
+g.save();g.translate(sx,D.ground-8);g.scale(sw,14);const r=g.createRadialGradient(0,0,.3,0,0,1.2);r.addColorStop(0,`rgba(0,0,0,${.45*sa})`);r.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=r;g.fillRect(-1.3,-1.3,2.6,2.6);g.restore();g.drawImage(L[n],x,y);
+let k=0;D.keys.forEach((q,i)=>{if(t>=q[1]-.03)k=i});$("cap").textContent=on?`${D.keys[k][2]}（${D.keys[k][0]}枚目の絵）`:"待機（1枚目の絵）";if(on)$("s").value=n};
+const jump=n=>{run=false;$("play").textContent="再生";t=Math.max(0,Math.min(A.length-1,n))/D.fps;draw()};
+const tick=n=>{const d=Math.min(.05,(n-last)/1000);last=n;if(run){t+=t<LEN?d*v:d;if(t>=LEN+REST)t=0;draw()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+$("play").onclick=()=>{run=!run;$("play").textContent=run?"止める":"再生"};$("prev").onclick=()=>jump(+$("s").value-1);$("next").onclick=()=>jump(+$("s").value+1);$("s").oninput=e=>jump(+e.target.value);
+const B=[...document.querySelectorAll("[data-v]")],sp=()=>B.forEach(b=>b.setAttribute("aria-pressed",+b.dataset.v===v));B.forEach(b=>b.onclick=()=>{v=+b.dataset.v;sp()});sp();$("flip").onclick=()=>{flip=!flip;$("flip").setAttribute("aria-pressed",flip);draw()};window.ready=1})();</script></html>
