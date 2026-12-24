@@ -32,6 +32,7 @@
 | 9 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/mapsheet.ts`・`mapview.ts`・`marks.ts`） | 地図の紙・階ごとの下絵（石の門・あばら骨・心臓）・部屋と通路・マーク・人の駒（2026-12-23 ユーザーが「夜の古地図」に決めた） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 案の見本は `Tools/style-samples/map-look/` |
 | 10 | 絵（`src/client/art/items.webp`・`relics.webp` と、同じ名前の `.json`） | アイテム16種とレリック11種のイラスト（それぞれ1枚に並べた画像） | 自作。Claude Code がコードで描いた（`tools/make-item-art.mjs`・`tools/item-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23・24 Claude Code が作成 | 描き直すときは `node tools/make-item-art.mjs`（レリックだけなら `SHEET=relics`） |
 | 11 | 絵（2026-12-23 からゲームで使用中：`src/client/art/gear_*.webp`） | 武器・防具の絵。鉄の剣・鋼の剣・古びた短剣・革の鎧・鋼の鎧・木の盾と、布で包んだ「仮の武器」「仮の防具」（名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-gear-art.mjs`・`tools/gear-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成。2026-12-24 アイテムとレリックの絵に合わせて描き直した（塗り方は `tools/item-art/paint.glsl` と同じ。これも自作） | 描き直すときは `node tools/make-gear-art.mjs` |
+| 12 | 絵（**まだゲームには入れていない**。`Tools/character-src/stand15/`） | 残り15人の立ち絵：ザクロ・カンナ・ザンク・ダリオ・ベルタ・レイ・クロエ・ヨハン・トモエ・カルロ・マリン・ネロ・トビ・ロッタ・ノエル | 画像AI「FLUX.2 [klein] 4B」（Black Forest Labs、https://huggingface.co/black-forest-labs/FLUX.2-klein-4B ）を、Claude Code の作業環境の中で動かして描いた（`Tools/draw-stand/`）。形の見本は Claude Code がコードで描いたマネキン、画風の見本は7番の5人の絵 | AI のモデルは Apache License 2.0（配布ページに、商用に使えると書いてある）。モデル自体は、製品にもリポジトリにも入れていない | 可（配布ページの記述） | 可 | 不要（モデルを配らないため） | 2026-12-24 Claude が配布ページで確認（最終確認はユーザー） | AI で作った絵。Muse ではない。画風の見本に7番の絵を使ったので、7番の条件も合わせて見る。AI で作った絵そのものの権利（著作権があるか）は、国によって考え方がちがう |
 
 ## クレジット表記（公開版に載せる文）
 

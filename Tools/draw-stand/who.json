@@ -1,0 +1,268 @@
+{
+ "frame": "Redraw the doll of image 1 as a finished fantasy game character in exactly the same art style as image 2: hairline-thin dark brown ink lines (no thick outline around the figure), soft painterly anime coloring with smooth gradients and deep warm shadows, warm light, warm natural skin, many fine cloth folds, seams and single hair strands, softly painted leather and metal, rich but muted colors, natural body proportions, a finely drawn anime face in side profile, detailed hands with five fingers. Same pose, size and position as image 1. The character is {who} One person with one head, two arms and two legs, facing right. Plain flat {bg} background, no floor, no shadow.",
+ "rich": "Repaint this character with much richer and finer detail, like a dark fantasy trading card illustration: thin delicate dark brown ink lines instead of thick black outlines, soft painterly shading with deep shadows, {mat}, a thin warm rim light along the edges. Keep exactly the same colors: {col}. Keep the same person, the same clean face and expression, the same hair shape, clothes, items, pose, size and position. Plain flat {bg} background, no shadow on the ground.",
+ "who": {
+  "zakuro": {
+   "style": "kiri",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "size": 0.7,
+   "doll": 0.6,
+   "text": "a lean young man in his early twenties with short messy dark crimson hair, amber eyes, one gold earring and a mocking grin. He wears a long dark red-purple haori coat that is open in front, a black shirt, a gold sash belt, black trousers and brown leather boots. He leans forward in a wide lunge and holds one long scythe behind his hips with his near hand: the dark wooden pole is one straight unbroken line from the lower left to the upper right, passing behind his body, and the curved steel blade with a jagged inner edge is at the left end. His other arm hangs in front, red-purple sleeve, open hand.",
+   "rich": [
+    "fine wrinkles and hatching in the slightly worn cloth coat, grained wood pole, scratched steel blade, fine strands in the hair",
+    "crimson red coat and red hair, black shirt and trousers, brown leather boots with wraps, gold belt buckle and earring, silver blade"
+   ]
+  },
+  "kanna": {
+   "style": "yuno",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "size": 0.7,
+   "doll": 0.6,
+   "text": "a small quiet teenage girl with short white bobbed hair, dark red eyes and a blank face. She wears a plain loose black high-collared jacket with long sleeves, a dark red belt, a full black knee-length skirt with a dark red hem, white bandages wrapped around her neck, forearm and lower legs, and simple cloth shoes. She stands straight with her feet together. Only her near arm is visible; it hangs down beside her body and the hand holds the short grip of one huge heavy iron sword that trails behind her down to the left, its worn tip on the ground. The other arm is hidden behind her body. Nothing is in front of her.",
+   "rich": [
+    "fine wrinkles and hatching in the cloth, slightly worn bandages, scratched steel with old stains on the huge blade, fine strands in the hair",
+    "black dress with dark red hem and dark red sash, white bandages, silver white hair, gray steel blade, brown shoes"
+   ]
+  },
+  "zanku": {
+   "style": "noa",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "text": "a huge muscular veteran warrior in his forties with shaggy red-brown hair, a short red-brown beard and a grim stare. Bare arms with old scars. He wears a sleeveless black tunic, a leather chest strap, a wide leather belt with pouches, black trousers, heavy leather boots and a short torn red-brown cloak on his back. One very wide plain iron greatsword hangs on his back, blade down, grip above his shoulder. He leans forward in a wide stance, reaches up and back with his near arm and grips the sword handle behind his shoulder; his other hand is held out in front, half open.",
+   "rich": [
+    "smooth muscular skin with only a few long thin pale old scars instead of cracks, many fine wrinkles and hatching in the cloth, cracked aged leather, a scratched and notched steel sword, fine strands in the hair and beard",
+    "black tank top and black trousers, red cloth, brown leather belts and boots, gray steel sword, red brown hair and beard, tan skin"
+   ],
+   "richSeed": 2
+  },
+  "dario": {
+   "style": "kiri",
+   "seed": 2,
+   "bg": "green (#00FF00)",
+   "text": "a stocky angry fighter in his thirties in worn vermilion red plate armor with thin gold trim. He wears an open red helmet with two curved ivory bull horns and a gold brow band; his face is visible, black eyebrows in a deep frown, clenched teeth. Red breastplate with small iron studs, red shoulder plates and knee guards, dark blue padded sleeves and trousers, brown boots. His near hand is one big dented iron gauntlet, raised as a fist in front of his chest. He has only one shield: a round red shield with a gold rim, held behind his back on the left by his far arm. Nothing is in front of him. Boxer stance, legs wide, leaning forward.",
+   "rich": [
+    "small scratches and dents on the painted metal, fine wrinkles and hatching in the cloth, aged leather boots",
+    "bright red armor, red helmet and red shield with gold trim, red skirt with gold trim, dark blue sleeves, gray steel arm and leg guards, ivory horns, brown boots"
+   ],
+   "fix": [
+    [
+     [
+      [447.3, 818.6],
+      [413, 878.4],
+      [405.4, 880.6],
+      [402, 884.9],
+      [401.4, 895.3],
+      [390.1, 912.9],
+      [371.7, 927.1],
+      [369.7, 933],
+      [359, 957.6],
+      [342, 983.7],
+      [322.1, 1006.4],
+      [312.2, 1025.6],
+      [313.1, 1036.9],
+      [310.5, 1048.3],
+      [322.1, 1061.3],
+      [334.6, 1075.5],
+      [339.1, 1098.1],
+      [339.1, 1110],
+      [377.1, 1110],
+      [377.1, 1073.2],
+      [462, 1016.5],
+      [498.8, 959.9],
+      [498.8, 821.2],
+      [493.8, 817.2],
+      [492.1, 810.4]
+     ],
+     null,
+     null
+    ]
+   ]
+  },
+  "berta": {
+   "style": "noa",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "text": "a sturdy kind middle-aged woman, a former knight, with warm brown eyes, small wrinkles and light brown hair under a round open-faced blue steel helmet with a gold band. She wears worn blue plate armor on chest, shoulders and arms, a long cream-colored cloth skirt with a blue hem, a brown belt with a pouch, dark trousers and brown boots. Her far arm holds one small blue shield with a cream cross in front of her on the right. Her near arm is stretched out behind her to the left and holds one long upright spear with a wooden shaft, its end on the ground. Protective stance, legs apart.",
+   "rich": [
+    "scratched and dented painted metal with worn edges, many deep folds, fine wrinkles, hatching and small stains in the worn cream skirt, cracked aged leather, grained wood spear shaft",
+    "blue steel armor and helmet with gold trim, blue shield with cream cross, cream skirt with blue hem, brown leather belt, pouch and boots, blond hair"
+   ],
+   "richSeed": 2
+  },
+  "rei": {
+   "style": "jack",
+   "seed": 2,
+   "bg": "green (#00FF00)",
+   "text": "a slim tall relaxed swordsman in his late twenties with dark brown hair in a long high ponytail tied with an orange cord, sleepy narrow eyes and a faint smile. He wears a loose bright orange haori jacket with very wide sleeves and white borders, reaching to his thighs, its back hem swaying softly to the left, over a white kimono, long wide dark blue hakama trousers and leather sandals. One sheathed long sword in a dark red scabbard hangs at his hip and points behind him to the left. He stands at ease, leaning slightly back, arms crossed in front of his belly, each hand tucked into the opposite wide sleeve.",
+   "rich": [
+    "fine wrinkles and hatching in the slightly worn cloth, fine strands in the hair, scratched lacquer on the sword sheath",
+    "bright orange jacket with white cuffs, white inner shirt, dark indigo gray wide trousers, dark red sword sheath, dark brown hair, brown sandals"
+   ],
+   "edit": "Remove the round brown patch on the elbow of the orange sleeve, so the sleeve is plain orange cloth with soft folds. Hide the hand inside the wide sleeve, so that no hand is visible. Keep everything else in the picture exactly the same: same face, hair, clothes, sword, pose, colors, line art and position. Plain flat green background."
+  },
+  "kuroe": {
+   "style": "yuno",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "text": "a calm mysterious adult woman, a fortune-teller, with half-closed gentle eyes and long pale silver-lilac hair coming out of her hood. She wears a long violet hooded robe down to the ground with very wide sleeves, dark indigo borders, small gold star embroidery and a gold cord belt; the hood is up. Her near hand is held out in front of her with the palm up, and one violet crystal ball as big as her head floats just above the palm. Her other hand rests near her belly. She looks down into the ball.",
+   "rich": [
+    "fine wrinkles and hatching in the cloth, finely embroidered gold stars, fine strands in the long hair, a twisted rope belt",
+    "violet purple hooded robe with dark purple trim and gold stars, pale lavender hair, golden rope belt, glowing violet crystal ball"
+   ],
+   "violet": [0.85, 215, 13, 0],
+   "richSeed": 2
+  },
+  "yohan": {
+   "style": "vio",
+   "seed": 1,
+   "bg": "green (#00FF00)",
+   "text": "a tall thin medicine peddler in his thirties with short untidy ash-gray hair, narrow foxy eyes and a crooked smile. He wears a long dark purple coat with an indigo lining, a pale beige shirt, dark navy trousers, brown gloves, a leather belt full of small pockets, corked bottles and needles, and worn brown boots. He is hunched forward. His near hand is raised in front of his chest and shows three small corked glass bottles held between the fingers: yellow, pink and light blue. His other arm hangs behind the coat.",
+   "rich": [
+    "fine wrinkles and hatching in the slightly worn cloth coat, aged leather, glints on the glass bottles, fine strands in the hair",
+    "violet purple long coat, beige shirt, dark gray trousers, brown leather belt, glove, pouch and boots, ash gray hair, three bottles with yellow, pink and light blue liquid"
+   ],
+   "violet": [0.75, 165, 7, 0.208]
+  },
+  "tomoe": {
+   "style": "vio",
+   "seed": 2,
+   "bg": "green (#00FF00)",
+   "text": "a composed swordswoman in her late twenties with very long straight black hair tied high with a red cord and calm gray-blue eyes. She wears a white haori coat with wide sleeves and thin indigo borders, worn open and loose down to mid-thigh, full of soft creases, over an indigo kimono, long wide indigo hakama trousers with many sharp vertical pleats, and dark boots. She stands perfectly upright. Her near hand holds one slender drawn sword low, the long thin blade pointing down and forward to the right, white grip, small gold guard. An empty dark indigo scabbard at her hip points behind her to the left.",
+   "rich": [
+    "fine wrinkles and hatching in the cloth, fine strands in the long hair, a polished steel blade, a wrapped sword handle",
+    "cream white kimono top with dark blue trim, dark violet blue pleated trousers, black hair with a red tie, silver blade, dark blue sheath"
+   ],
+   "eat": 12
+  },
+  "carlo": {
+   "style": "kiri",
+   "seed": 2,
+   "bg": "green (#00FF00)",
+   "text": "a very tall silent grave keeper in his forties with hollow cheeks, gentle tired eyes and short gray stubble. He wears a long heavy black hooded coat with a blue lining and thin blue hem, hood up, a blue cloth belt, dark brown gloves and muddy boots. His near arm lifts one old iron lantern with a small dim flame, without any glow around it, in front of him at the height of his face. His far hand holds one long shovel with a wooden shaft behind him, the steel blade up behind his back on the left. He stands upright.",
+   "rich": [
+    "fine wrinkles and hatching in the worn cloth coat, cracked aged leather gloves and boots, a scratched steel shovel, grained wood",
+    "charcoal black hooded coat with dull blue belt, blue lining and blue hem, black gloves and boots, gray stubble, brown wooden handle, a small warm yellow flame inside the lantern"
+   ],
+   "edit": "Change the color of the long hooded coat from brown to dark charcoal black with cool gray highlights. Remove the glow around the lantern: the small flame stays inside the glass and the background next to the lantern is plain. Remove the shadow on the ground. Keep everything else in the picture exactly the same: same face, gray stubble, hood, blue belt, blue lining and blue hem, gloves, shovel, lantern, boots, pose, line art and position. Plain flat bright green (#00FF00) background.",
+   "sat": 1.05,
+   "eat": 0
+  },
+  "marin": {
+   "style": "yuno",
+   "seed": 2,
+   "bg": "blue (#0000FF)",
+   "text": "a gentle young girl with long slightly wild dark blue-green hair down to her waist and calm sea-colored eyes. She wears a simple modest sleeveless blue-green dress that covers her chest and reaches below her knees, with a blue hem and a blue cloth belt, and a very long thin pale blue-green shawl that flows from her shoulders behind her to the left. Bare feet, a cord with small shells at her wrist. She stands on tiptoe, feet together, eyes half closed, and plays one simple thin wooden flute: she holds it with both hands, its upper end is between her lips, and it points forward and down to the right.",
+   "rich": [
+    "fine wrinkles and hatching in the cloth, a translucent woven shawl, fine strands in the long hair, grained wood flute",
+    "sea green dress with dark blue belt and dark blue hem, pale aqua shawl, dark teal hair, brown wooden flute, fair skin"
+   ],
+   "edit": "The girl plays the wooden flute: move the upper end of the flute up and to the left so that it touches her lips, and she blows into it. Keep everything else in the picture exactly the same: same face, closed eyes, hair, dress, shawl, feet, pose, colors, line art and position. Plain flat blue background.",
+   "fix": [
+    [
+     [
+      [635, 270],
+      [685, 306],
+      [683.12, 309],
+      [633.12, 273.12]
+     ],
+     [157, 126, 92],
+     null
+    ],
+    [
+     [
+      [617.75, 255.88],
+      [620, 250],
+      [630, 249.38],
+      [655, 253.75],
+      [677.5, 273.75],
+      [680.62, 292.5],
+      [685, 298.75],
+      [685.25, 305]
+     ],
+     null,
+     null
+    ],
+    [
+     [
+      [615.75, 255.62],
+      [686.5, 307.12]
+     ],
+     [14, 10, 10],
+     1.9
+    ],
+    [
+     [
+      [774, 426],
+      [797, 426],
+      [797, 504],
+      [770, 504]
+     ],
+     null,
+     null
+    ]
+   ],
+   "thin": 1.6
+  },
+  "nero": {
+   "style": "yuno",
+   "seed": 1,
+   "bg": "blue (#0000FF)",
+   "text": "a small rude sulky boy, a temple apprentice, with messy pale lavender-gray hair, violet eyes and a pout. He wears a dark black-violet robe to below his knees with wide sleeves, blue borders and a blue sash, dark trousers and worn brown shoes. His far hand holds one old black book open in front of him, the pages toward his face. His near hand rests one short dark wand with a small violet stone on his own shoulder. He stands with his weight on one leg, chin up, bored.",
+   "rich": [
+    "smooth young skin and smooth young hands without lines, fine wrinkles and hatching in the cloth, fine strands in the hair, a cracked old leather book cover, grained wood",
+    "dark plum black robe with blue cuffs, blue sash and blue hem, pale lavender hair, black book, dark wand with a violet stone, brown shoes"
+   ],
+   "fix": [
+    [
+     [
+      [65, 780],
+      [65, 810],
+      [92, 809],
+      [171, 727],
+      [172, 705],
+      [167, 705]
+     ],
+     null,
+     null
+    ]
+   ],
+   "richSeed": 2
+  },
+  "tobi": {
+   "style": "jack",
+   "seed": 1,
+   "bg": "blue (#0000FF)",
+   "text": "a skinny playful traveling clown with a white-powdered face, a round red nose, a sly wide smile and reddish-brown hair. He wears a two-pointed jester cap, one point red and one point dark green, with a gold band, and an old patched jester suit split into red and white halves: near arm red, far arm white, near leg red, far leg white; a white ruffled collar, a short dark green waist skirt with a gold edge and dark green pointed shoes. He balances on the toes of one leg, the other knee bent with the foot lifted behind him, both arms spread wide with open hands.",
+   "rich": [
+    "fine wrinkles and hatching in the cloth, woven tights, fine strands in the hair",
+    "one red sleeve and one white sleeve, white shirt, white ruffled collar, dark green skirt with gold edge, bright red tights, dark green shoes, green and red jester cap, white face with red nose"
+   ],
+   "edit": "Mend the clown costume: remove every torn hole and every black scratch from the shirt, the sleeves and the legs, so that the red cloth is whole plain red cloth and the white cloth is whole plain white cloth with soft folds, no skin showing through. Keep everything else in the picture exactly the same: same white face, red nose, jester cap, ruffled collar, belt, dark green skirt with gold edge, red and white sleeves, red tights, green shoes, pose, colors, line art and position. Plain flat blue background."
+  },
+  "lotta": {
+   "style": "jack",
+   "seed": 2,
+   "bg": "blue (#0000FF)",
+   "text": "a small lively girl with orange-brown hair in twin tails, one long wavy tail hanging down behind each ear and tied with a gold ribbon, big green eyes and a sly proud look. She wears a dark green jacket with long sleeves and a few neatly sewn square cloth patches (no holes), a gold cloth belt, a full brown skirt below the knees with a gold hem, dark thick tights and brown lace-up shoes. She hugs one round heavy gold-colored cloth purse, nearly as big as her head, to her chest with both arms. She stands with her feet close together.",
+   "rich": [
+    "smooth young skin and smooth young hands without lines, fine wrinkles and hatching in the slightly worn cloth, aged leather boots, a rough woven sack, fine strands in the braided hair",
+    "dark green shirt, brown skirt with gold yellow hem, gold yellow sash, golden yellow sack, orange red braids, black tights, brown boots"
+   ],
+   "holes": 60
+  },
+  "noel": {
+   "style": "yuno",
+   "seed": 2,
+   "bg": "blue (#0000FF)",
+   "text": "a shy quiet boy with short soft brown hair, round black-rimmed glasses and downcast eyes. He wears a closed gray-blue wool coat that ends at mid-thigh with a dark belt around it, dark slate trousers, brown shoes and a very long thick dark green knitted scarf wrapped high around his neck so that it covers his mouth, one long end hanging down his back. His far hand holds the scarf at his chest. His near arm reaches down behind his back and the hand holds one small dagger, its blade pointing down to the left, behind him. He stands small and stiff with straight legs and his feet close together.",
+   "rich": [
+    "smooth young skin and smooth young hands without lines, fine wrinkles and hatching in the slightly worn wool coat, a thick knitted scarf, a scratched steel dagger, fine strands in the hair",
+    "blue gray coat, dark green scarf, dark gray trousers, brown leather belt and shoes, brown hair, silver dagger, round black glasses"
+   ],
+   "holes": 44,
+   "glass": [466, 196, 492, 240]
+  }
+ }
+}

@@ -18,22 +18,57 @@ PLACE = json.loads((HERE / "place.json").read_text())
 PER_METER, H, FLOOR = 380, 760, 714      # ゲームの絵の枠（260×380 の2倍）での、1メートルの大きさ・高さ・床
 
 
-def key(im):
-    """背景の色（四すみの緑か青）を消して、RGBA を返す"""
-    a = np.asarray(im.convert("RGB")).astype(float)
+def find(a, bg, c, hi, pure):
+    """背景の場所"""
+    far = np.linalg.norm(a - bg, axis=2)
+    # 背景の色を暗くしただけの所（地面のかげ・むら）も、背景とみなす
+    s = (a @ bg) / (bg @ bg)
+    shade = (np.linalg.norm(a - s[..., None] * bg, axis=2) < 16) & (s > .5) & (s < 1.2)
+    # こい緑・青の背景なら、髪のすき間などで暗くなった背景も、その色の強さで見つける
+    lab, m = nd.label((far < 34) | shade | (a[..., c] - hi > max(.42 * pure, 70)))
+    size = nd.sum(lab > 0, lab, range(1, m + 1))
+    # 外からつながった背景と、腕と体・髪のすき間。うすい色の背景では、囲まれた所は背景とほぼ同じ色のときだけ抜く（同じ系統の色の帯などを残すため）
+    outer = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    mid = nd.median(far, lab, range(1, m + 1))
+    return nd.binary_closing(np.pad(np.isin(lab, [i + 1 for i, v in enumerate(size) if i + 1 in outer or v > 40 and (pure > 150 or mid[i] < 24)]), 3, mode="edge"), iterations=2)[3:-3, 3:-3]
+
+
+def ground(a):
+    """背景の色（絵の上・左・右のふちの、真ん中の色）"""
     n = max(4, min(a.shape[:2]) // 100)
-    bg = np.median(np.concatenate([a[:n, :n], a[:n, -n:], a[-n:, :n], a[-n:, -n:]]).reshape(-1, 3), 0)
-    c = int(np.argmax(bg))                                   # 1＝緑、2＝青
-    if c == 0 or bg[c] - np.delete(bg, c).max() < 80:
-        sys.exit(f"背景が、まっすぐな緑か青ではありません（四すみの色 {bg.round()}）")
-    hi = np.delete(a, c, 2).max(2)
-    diff = (a[..., c] - hi) / (bg[c] - np.delete(bg, c).max())      # 1＝背景そのもの
-    # 15人の服の色は、背景の色からはなしてある（people.mjs の bg）。だから、背景に近い色は、髪のすき間でも全部消す
-    back = diff > .45
-    rim = nd.binary_dilation(back, iterations=3)
-    al = np.where(rim, 1 - np.clip((diff - .08) / .5, 0, 1), 1)      # ふちは、にじんだ分だけすける形にする
-    wide = nd.binary_dilation(back, iterations=6)
-    a[..., c] = np.where(wide, np.minimum(a[..., c], hi), a[..., c])
+    return np.median(np.concatenate([a[:n].reshape(-1, 3), a[:, :n].reshape(-1, 3), a[:, -n:].reshape(-1, 3)]), 0)
+
+
+def key(im, back=None):
+    """1色の背景を消して、RGBA を返す。背景は緑や青でなくてもよいが、服に無い色にしておく。back（背景の場所）を渡せば、ふちのすけ具合だけを求める"""
+    a = np.asarray(im.convert("RGB")).astype(np.float32)
+    bg = ground(a)
+    c = int(np.argmax(bg))
+    hi, pure = np.delete(a, c, 2).max(2), bg[c] - np.delete(bg, c).max()
+    if back is None:
+        if np.ptp(bg) < 40:
+            sys.exit(f"背景に色がありません（{bg.round()}）。緑か青の背景で描き直してもらう")
+        back = find(a, bg, c, hi, pure)
+    # ふちは「背景」と「まわり5画素のどれかの色（たいてい、ペンの線）」がまざった物として、いちばん合う組から、すけ具合を求める
+    rim = nd.binary_dilation(back, iterations=3) & ~nd.binary_erosion(back, iterations=2, border_value=1)
+    ys, xs = np.where(rim)
+    best, al1, fy, fx = np.full(len(ys), 1e9), np.ones(len(ys), np.float32), ys.copy(), xs.copy()
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            y, x = np.clip(ys + dy, 0, a.shape[0] - 1), np.clip(xs + dx, 0, a.shape[1] - 1)
+            v = a[y, x] - bg
+            n2 = (v * v).sum(1)
+            t = np.clip(((a[ys, xs] - bg) * v).sum(1) / np.maximum(n2, 1), 0, 1)
+            cost = np.linalg.norm(a[ys, xs] - bg - t[:, None] * v, axis=1) + np.where(n2 < 70 ** 2, 1e6, 0) + 12 * (1 - np.minimum(np.sqrt(n2) / 220, 1))
+            up = cost < best
+            best[up], al1[up], fy[up], fx[up] = cost[up], t[up], y[up], x[up]
+    al = np.where(back, 0, 1).astype(np.float32)
+    al[ys, xs] = np.where(best < 1e5, al1, al[ys, xs])
+    if pure > 100:                                           # にじんだ緑や青を下げる
+        a[ys, xs, c], a[fy, fx, c] = np.minimum(a[ys, xs, c], hi[ys, xs] + .12 * pure * (1 - al[ys, xs]) + 6), np.minimum(a[fy, fx, c], hi[fy, fx] + 6)
+        bg = np.minimum(bg, np.where(np.arange(3) == c, np.delete(bg, c).max() + .12 * pure, 255))
+    k = al[ys, xs][:, None]
+    a[ys, xs] = np.where(k > .75, (a[ys, xs] - (1 - k) * bg) / np.maximum(k, .75), a[fy, fx]).clip(0, 255)
     return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
 
 
@@ -67,11 +102,11 @@ def split(rgba, box, only=None):
     return res
 
 
-def small(im, k):
+def small(im, k, size=None):
     """すける所の色がにじまないように、色に濃さをかけてから縮める"""
     a = np.asarray(im).astype(np.float32)
     a[..., :3] *= a[..., 3:] / 255
-    size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+    size = size or (max(1, round(im.width * k)), max(1, round(im.height * k)))
     b = np.dstack([np.asarray(Image.fromarray(a[..., c]).resize(size, Image.LANCZOS)) for c in range(4)])
     b[..., :3] /= np.maximum(b[..., 3:], 1) / 255
     return Image.fromarray(b.clip(0, 255).astype(np.uint8))
@@ -107,7 +142,7 @@ def detail(im):
 
 def compare():
     now = [(n, Image.open(ROOT / f"src/client/art/{n}.webp").convert("RGBA")) for n in ("kiri", "noa", "vio", "yuno", "jack")]
-    new = [(p.stem, Image.open(p).convert("RGBA")) for p in sorted((OUT / "stand").glob("*.webp"))]
+    new = [(p.stem, Image.open(p).convert("RGBA")) for i in PLACE.values() for p in [OUT / f"stand/{n}.webp" for n in i["box"]] if p.exists()]
     base = np.array([detail(i) for _, i in now])
     print("いまの5人：細かさ %.0f〜%.0f／色のこさ %.0f〜%.0f／暗い所 %.0f〜%.0f" % tuple(v for c in range(3) for v in (base[:, c].min(), base[:, c].max())))
     for n, i in new:
