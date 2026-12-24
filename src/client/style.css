@@ -373,8 +373,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .talk{position:absolute;background:var(--dark);border:2px solid var(--ink);border-radius:12px 12px 12px 3px;padding:6px 10px 12px;font-size:13px;line-height:1.4;word-break:auto-phrase}
 .talk b{display:block;font-family:var(--font-head);font-weight:400;font-size:15px;color:var(--gold)}
 /* 割引の印は、赤い札にそろえる（吹き出しの札と、品物の値札） */
-.bargain{position:absolute;right:8px;bottom:-11px;background:var(--atk);color:var(--onColor);border:1.5px solid var(--ink);border-radius:5px;padding:0 7px;font-size:13px;line-height:18px;white-space:nowrap}
-.gd .price.off{background:var(--atk);border-color:var(--ink)}.gd .price.off b{color:var(--onColor)}
+.bargain{position:absolute;right:8px;bottom:-11px;background:var(--sale);color:var(--onColor);border:1.5px solid var(--ink);border-radius:5px;padding:0 7px;font-size:13px;line-height:18px;white-space:nowrap}
+.gd .price.off{background:var(--sale);border-color:var(--ink)}.gd .price.off b{color:var(--onColor)}
 .whole{white-space:nowrap}
 .coin{display:inline-flex;align-items:center;gap:2px;color:var(--gold);font-family:var(--font-head);vertical-align:middle}
 .coin b{font-weight:400;line-height:1.1}
@@ -392,10 +392,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .gd .price{position:relative;margin-top:-5px;padding:0 6px 0 4px;background:color-mix(in srgb,var(--dark) 82%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:9px}
 /* 選んでいる印は、戦闘の「選んでいるカード」と同じシアン。色だけでなく、少し上げて位置でも示す */
 .gd.on .lay>:is(img,.itemart),.gd.on .halo .itemart,.gd.own.on .itemart{filter:drop-shadow(0 0 5px var(--cyan)) drop-shadow(0 0 2px var(--cyan))}
-.gd.own.on .itemart{transform:translateY(-3px)}
+.gd.own.on .itemart{transform:translateY(-6px)}
 .gd.on .price{border-color:var(--cyan)}
 /* お金が足りない品。押すと説明は見られるので、消えて見えない暗さにとどめる（透かすと、カードの下の布が見えて読みにくい） */
 .gd.poor .lay{filter:brightness(.55) saturate(.7)}.gd.poor .price b{color:var(--sub)}
+/* 割引の赤い札は、足りないときも白い数字のまま、札の地を暗くする（灰色の数字は、赤の上で読めない） */
+.gd.poor .price.off{background:color-mix(in srgb,var(--sale) 55%,var(--dark))}.gd.poor .price.off b{color:var(--onColor)}
 .gd.sold{height:72px;justify-content:center;font-size:12px;color:var(--sub);cursor:default;margin-top:14px}
 .gd.own{height:44px;flex-direction:row;justify-content:center;gap:2px;border-radius:7px}
 .gd.own small{font-size:15px;color:var(--gold)}
@@ -435,7 +437,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 大きいカード。戦闘のカードと同じ並べ方（絵は上いっぱい、説明は下から）。説明が長いほど、下から伸びて絵をおおう */
 .bc{position:absolute;height:190px;background:var(--cardBg);color:var(--text);border:2px solid;border-radius:8px;padding:0;font-family:var(--font-body);text-align:center;cursor:pointer;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent);transition:transform .12s}
 .bc:hover{transform:translateY(-5px);box-shadow:0 8px 16px color-mix(in srgb,var(--dark) 75%,transparent),0 0 18px var(--gold)}
-.bc.still{cursor:default}.bc.still:hover{transform:none}
+.bc.still{cursor:default}.bc.still:hover{transform:none;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent)}
 .bc:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .bc .cost{position:absolute;left:-8px;top:-8px;width:28px;height:28px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:16px;line-height:23px;font-style:normal}
 .bc .art{position:absolute;inset:0;overflow:hidden;border-radius:6px;background:var(--dark)}

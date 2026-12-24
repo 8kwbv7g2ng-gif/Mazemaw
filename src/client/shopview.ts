@@ -24,11 +24,11 @@ const RUG = { top: 184, bottom: 404, br: 592, bl: 8, split: 0.75 } as const;
 interface Row { x: number; w: number; step: number; size: number; y: number; tilt: readonly number[] }
 const FAR: Row = { x: 92, w: 444, step: 74, size: 68, y: 162, tilt: [-6, 3, -2, 5] };
 const NEAR: Row = { x: 50, w: 504, step: 72, size: 66, y: 277, tilt: [-8, 5, 0, -4, 6, -5, 8] };
-/** 商人の品の2列と、敷き布の奥の辺（tl・tr）。4人で遊ぶと、左の仲間の行（hud.ts）が奥の列の高さまで下りてくるので、そのときだけ右へ寄せる */
+/** 商人の品の2列と、敷き布の奥の辺（tl・tr）。3人以上で遊ぶと、左の仲間の行（hud.ts）が奥の列の近くまで下りてくるので、そのときだけ右へ寄せる（変更前は4人だけ。3人のとき、選んで上がったカードの角が行の裏に入っていた） */
 interface Layout { far: Row; near: Row; tl: number; tr: number }
 const ROOMY: Layout = { far: FAR, near: NEAR, tl: 84, tr: 528 };
 const CROWDED: Layout = { far: { ...FAR, x: 162, w: 414, step: 69, size: 63 }, near: { ...NEAR, x: 85, w: 490, step: 70, size: 64 }, tl: 148, tr: 580 };
-const layoutFor = (mates: number): Layout => (mates > 2 ? CROWDED : ROOMY);
+const layoutFor = (mates: number): Layout => (mates > 1 ? CROWDED : ROOMY);
 const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 357, tilt: [] };      // 手前の品との間は 6 以上（買う品と売る品が隣り合うので、押し間違えないように。変更前は NEAR 279・BAG 356 で、4.9 しか空いていなかった）
 /** 絵の大きさ。商人の品と、自分の荷物（飛んでいく絵も、同じ大きさから始まる） */
 export const ART = { good: 54, bag: 38 } as const;
@@ -55,6 +55,9 @@ function spotsFor(fav: GoodGroup | undefined): Spot[]
 export const MERCHANT_AT: Pt = [320, 140];      // 5人とも、絵のこの辺りに胸が来る（変更前 [346, 142]。商人が1人だったとき）
 /** 財布の欄の左上。PURSE_AT は、その中の金貨 */
 const PURSE = { x: 608, y: 318 } as const;
+/** 商人の吹き出し・品書き・下の右のボタンの場所。吹き出しは、せりふが2行のとき、4人で並ぶ5枚目のカードにちょうどかからない */
+const TALK = "left:396px;top:62px;width:186px", SLIP = "left:604px;top:64px;width:184px;height:244px";
+const LEAVE = "left:700px;top:324px;width:88px;height:46px;font-size:15px", UNWATCH = "left:676px;top:324px;width:112px;height:62px;font-size:14px;line-height:1.2";
 export const PURSE_AT: Pt = [PURSE.x + 12, PURSE.y + 26];
 /** 荷物の列の、左から k 番目の絵 */
 export const bagAt = (k: number): Pt => [leftOf(BAG, k, 1) + 23, BAG.y + 22];
@@ -91,7 +94,7 @@ function goodHtml(s: ShopScene, { sid, far, i, n }: Spot, look: Layout): string
     if (!g) return '<span class="gd sold" data-spot="' + sid + '" style="' + at + '">売り切れ</span>';
     const f = faceOf(g, s.me), on = s.pick?.side === "buy" && s.pick.sid === sid;
     const cost = priceFor(s.me, g.price);
-    return '<button class="gd ' + (f.card ? "crd" : far ? g.kind : "") + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + (g.was !== undefined ? "　" + OFF_WORD : "") + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price' + (g.was !== undefined ? " off" : "") + '">' + coinHtml(cost, 15) + "</span></button>";
+    return '<button class="gd ' + (!f.card && far ? g.kind : "") + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + (g.was !== undefined ? "　" + OFF_WORD : "") + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price' + (g.was !== undefined ? " off" : "") + '">' + coinHtml(cost, 15) + "</span></button>";
 }
 
 function bagHtml(s: ShopScene): string
@@ -102,14 +105,14 @@ function bagHtml(s: ShopScene): string
     return label + list.map((o, k) =>
     {
         const on = s.pick?.side === "sell" && s.pick.slot === o.slot && s.pick.i === o.i;
-        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + "を売る　" + o.price + '" style="' + place(BAG, k, list.length) + '">' + o.face.art(ART.bag) + "<small>＋" + o.price + "</small></button>";
+        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + (s.who ? "　" : "を売る　") + o.price + '" style="' + place(BAG, k, list.length) + '">' + o.face.art(ART.bag) + "<small>＋" + o.price + "</small></button>";
     }).join("");
 }
 
 /** 品書き：選んだものの絵・名前・効果と、買う（売る）ボタン。買えないときは、理由を書く */
 function slipHtml(s: ShopScene): string
 {
-    const pick = s.pick, open = '<div class="slip" style="left:604px;top:64px;width:184px;height:244px">';
+    const pick = s.pick, open = '<div class="slip" style="' + SLIP + '">';
     const good = pick?.side === "buy" ? s.stock.find(g => g.sid === pick.sid) : undefined;
     const own = pick?.side === "sell" ? owned(s.me).find(o => o.slot === pick.slot && o.i === pick.i) : undefined;
     const f = good ? faceOf(good, s.me) : own?.face;
@@ -125,10 +128,10 @@ export function shopHtml(s: ShopScene): string
 {
     const look = layoutFor(s.mates), left = s.fav && s.stock.some(g => g.was !== undefined);
     const deal = s.fav && left ? '<span class="bargain">' + GROUP_NAME[s.fav] + "が " + OFF_WORD + "</span>" : "";
-    return merchantHtml(s.mer.id, s.floorIndex) + rugHtml(look) + '<div class="talk" style="left:396px;top:62px;width:186px"><b>' + esc(s.mer.name) + "</b>「" + esc(s.stock.length ? s.mer.hello : s.mer.sold) + "」" + deal + "</div>" +
+    return merchantHtml(s.mer.id, s.floorIndex) + rugHtml(look) + '<div class="talk" style="' + TALK + '"><b>' + esc(s.mer.name) + "</b>「" + esc(s.stock.length ? s.mer.hello : s.mer.sold) + "」" + deal + "</div>" +
         spotsFor(s.fav).map(x => goodHtml(s, x, look)).join("") + bagHtml(s) + slipHtml(s) +
         '<div class="purse" style="left:' + PURSE.x + "px;top:" + PURSE.y + 'px"><small>お金</small>' + coinHtml(s.me.coin, 20) + "</div>" +
-        (s.who ? '<button class="btn go" data-act="unwatch" style="left:676px;top:324px;width:112px;height:62px;font-size:14px;line-height:1.2">観戦をやめて<br>地図にもどる</button>' : '<button class="btn" data-act="shopout" style="left:700px;top:324px;width:88px;height:46px;font-size:15px">店を出る</button>') +
+        (s.who ? '<button class="btn go" data-act="unwatch" style="' + UNWATCH + '">観戦をやめて<br>地図にもどる</button>' : '<button class="btn" data-act="shopout" style="' + LEAVE + '">店を出る</button>') +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (s.who ? s.who + " の買い物を観戦中（見るだけ）" : s.msg || (deal ? "この店のお得：赤い値札（" + GROUP_NAME[s.fav as GoodGroup] + "。" + FAV_EXTRA + "つ多く、" + OFF_WORD + "）。" : "") + "布の奥が商人の品、手前が自分の荷物。押すと、右に説明が出ます。") + "</div>";
 }
 
