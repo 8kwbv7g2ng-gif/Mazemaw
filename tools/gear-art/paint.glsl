@@ -9,7 +9,10 @@ uniform sampler2D uGeo, uMat, uLoc;
 uniform float uWear;                   // 傷みの強さ（0=新しい、1=古い）
 out vec4 o;
 
-const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WOOD = 6.0, PAPER = 7.0, CORD = 12.0, INSIDE = 15.0, NAVY = 22.0, SILVER = 24.0;      // 番号も、アイテムと同じ
+const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WOOD = 6.0, PAPER = 7.0, CORD = 12.0, INSIDE = 15.0, NAVY = 22.0, SILVER = 24.0,      // 番号も、アイテムと同じ
+    POWDER = 14.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, FAWN = 28.0, GAUZE = 32.0;
+// ここから先は、武器・防具だけの色。持ち主の服の色に合わせてある
+const float BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, TRIM = 47.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INKWET = 55.0, TEARS = 56.0;
 const vec3 KEY = vec3(-0.50, 0.72, -0.58);
 const vec3 INK = vec3(0.055, 0.045, 0.075);        // ペンの色。画面の地（skin.ts の dark #14111a）に寄せる
 
@@ -43,8 +46,34 @@ void pal(float m, out vec3 a, out vec3 b, out vec3 c, out float gloss)
     if (m == PAPER)   { a = vec3(0.32, 0.25, 0.25); b = vec3(0.77, 0.68, 0.53); c = vec3(0.98, 0.93, 0.80); }
     if (m == CORD)    { a = vec3(0.23, 0.06, 0.08); b = vec3(0.68, 0.22, 0.19); c = vec3(0.94, 0.51, 0.39); }
     if (m == NAVY)    { a = vec3(0.07, 0.09, 0.20); b = vec3(0.20, 0.33, 0.56); c = vec3(0.52, 0.70, 0.88); gloss = 0.15; }
+    if (m == POWDER)  { a = vec3(0.50, 0.26, 0.12); b = vec3(0.93, 0.68, 0.26); c = vec3(1.00, 0.93, 0.62); }
+    if (m == LEAF)    { a = vec3(0.08, 0.16, 0.12); b = vec3(0.28, 0.52, 0.28); c = vec3(0.66, 0.83, 0.45); gloss = 0.10; }
+    if (m == TEAL)    { a = vec3(0.06, 0.12, 0.18); b = vec3(0.16, 0.41, 0.47); c = vec3(0.48, 0.77, 0.77); gloss = 0.35; }
+    if (m == BONE)    { a = vec3(0.32, 0.22, 0.18); b = vec3(0.80, 0.71, 0.55); c = vec3(0.99, 0.95, 0.83); gloss = 0.35; }
+    if (m == COIN)    { a = vec3(0.24, 0.13, 0.06); b = vec3(0.78, 0.54, 0.18); c = vec3(1.00, 0.88, 0.52); gloss = 0.85; }
+    if (m == FAWN)    { a = vec3(0.26, 0.13, 0.09); b = vec3(0.78, 0.50, 0.22); c = vec3(0.99, 0.82, 0.50); }
+    if (m == GAUZE)   { a = vec3(0.33, 0.30, 0.33); b = vec3(0.84, 0.80, 0.72); c = vec3(1.00, 0.98, 0.92); }
+    if (m == BIRCH)   { a = vec3(0.31, 0.29, 0.33); b = vec3(0.80, 0.78, 0.73); c = vec3(1.00, 0.99, 0.95); gloss = 0.15; }
+    if (m == BLACK)   { a = vec3(0.07, 0.07, 0.11); b = vec3(0.21, 0.21, 0.28); c = vec3(0.50, 0.51, 0.60); gloss = 0.15; }
+    if (m == ASH)     { a = vec3(0.13, 0.12, 0.17); b = vec3(0.42, 0.42, 0.48); c = vec3(0.75, 0.75, 0.78); }
+    if (m == VIOLET)  { a = vec3(0.13, 0.07, 0.22); b = vec3(0.41, 0.25, 0.58); c = vec3(0.76, 0.61, 0.90); }
+    if (m == PLUM)    { a = vec3(0.19, 0.05, 0.13); b = vec3(0.57, 0.16, 0.33); c = vec3(0.90, 0.48, 0.60); }
+    if (m == ORANGE)  { a = vec3(0.29, 0.11, 0.07); b = vec3(0.84, 0.43, 0.17); c = vec3(1.00, 0.76, 0.45); }
+    if (m == VERMILION) { a = vec3(0.21, 0.05, 0.06); b = vec3(0.71, 0.20, 0.14); c = vec3(0.98, 0.54, 0.38); gloss = 0.25; }
+    if (m == TRIM) { a = vec3(0.24, 0.13, 0.08); b = vec3(0.74, 0.53, 0.24); c = vec3(0.98, 0.84, 0.52); }
+    if (m == RED)     { a = vec3(0.24, 0.05, 0.07); b = vec3(0.77, 0.19, 0.15); c = vec3(1.00, 0.54, 0.38); }
+    if (m == PINK)    { a = vec3(0.27, 0.08, 0.14); b = vec3(0.78, 0.31, 0.39); c = vec3(1.00, 0.67, 0.66); }
+    if (m == FELT)    { a = vec3(0.05, 0.13, 0.10); b = vec3(0.17, 0.40, 0.21); c = vec3(0.50, 0.71, 0.38); }
+    if (m == FELT2)   { a = vec3(0.04, 0.10, 0.09); b = vec3(0.12, 0.29, 0.18); c = vec3(0.38, 0.58, 0.34); }
+    if (m == RUSSET)  { a = vec3(0.20, 0.08, 0.07); b = vec3(0.56, 0.25, 0.17); c = vec3(0.86, 0.54, 0.37); }
+    if (m == GEMV)    { a = vec3(0.14, 0.05, 0.26); b = vec3(0.49, 0.22, 0.78); c = vec3(0.88, 0.70, 1.00); gloss = 1.00; }
+    if (m == INKWET)  { a = vec3(0.04, 0.04, 0.09); b = vec3(0.11, 0.10, 0.22); c = vec3(0.45, 0.45, 0.65); gloss = 0.45; }
+    if (m == TEARS)   { a = vec3(0.24, 0.29, 0.42); b = vec3(0.60, 0.71, 0.84); c = vec3(0.88, 0.95, 1.00); }
     if (m == INSIDE)  { a = vec3(0.05, 0.04, 0.06); b = vec3(0.16, 0.12, 0.13); c = vec3(0.30, 0.23, 0.21); }
 }
+
+/** 布と同じ塗り方をする材質か */
+bool soft(float m) { return m == CLOTH || m == PAPER || m == GAUZE || m == BIRCH || m == FAWN || m == POWDER || (m > 40.5 && m < 52.5 && m != VERMILION) || m == TEARS; }
 
 void main()
 {
@@ -58,7 +87,7 @@ void main()
     if (on)
     {
         // 表面の細かいでこぼこ（材質ごとに粗さを変える）
-        float rough = mt == LEATHER || mt == SOLE ? 0.75 : mt == WOOD || mt == CLOTH ? 0.6 : 0.30;
+        float rough = mt == LEATHER || mt == SOLE ? 0.75 : mt == WOOD || (soft(mt) && mt != PAPER) ? 0.6 : 0.30;
         vec3 e = vec3(0.012, 0, 0), S = mt == WOOD ? P * vec3(22.0, 4.0, 22.0) : P * 15.0; float k0 = f3(S);
         vec3 nb = normalize(n - rough * 0.55 * (vec3(f3(S + e.xyy * 15.0), f3(S + e.yxy * 15.0), f3(S + e.yyx * 15.0)) - k0) * 2.0);
         vec3 a, b, c; float gloss; pal(mt, a, b, c, gloss);
@@ -77,10 +106,10 @@ void main()
             float ru = smoothstep(0.84 - 0.36 * uWear, 0.94 - 0.30 * uWear, f3(P * vec3(4.2, 3.2, 4.2) + 11.0) + 0.34 * (1.0 - m.y) + 0.24 * (n3(P * 26.0) - 0.5)) * smoothstep(0.06, 0.20, uWear);
             b = mix(b, vec3(0.36, 0.22, 0.15), worn * 0.55 * smoothstep(0.1, 0.5, uWear)); b = mix(b, vec3(0.41, 0.235, 0.145), ru * 0.90); c = mix(c, vec3(0.70, 0.46, 0.29), ru * 0.85); a = mix(a, vec3(0.16, 0.085, 0.08), ru); gloss *= 1.0 - 0.75 * ru;
         }
-        if (mt == LEATHER || mt == SOLE || mt == CLOTH || mt == PAPER) { b *= 1.0 - 0.22 * worn; c *= 1.0 - 0.10 * worn; }
+        if (mt == LEATHER || mt == SOLE || soft(mt)) { b *= 1.0 - 0.22 * worn; c *= 1.0 - 0.10 * worn; }
         if (mt == WOOD) { float gr = n3(S * vec3(0.8, 0.5, 0.8)), id = h2(vec2(floor(P.x / 0.262 + 0.5), 3.0)); b *= (0.80 + 0.40 * gr) * (0.86 + 0.28 * id); }      // 板ごとに、少し色を変える
 
-        v = mt == CLOTH || mt == PAPER ? v * 0.93 : mt == SILVER ? v * 0.80 - 0.02 : mt == LEATHER ? v * 0.76 : mt == BRASS ? v * 0.96 : v * 0.86;      // 広い平らな面が多く、同じ式のままだとアイテムより明るくなるので、下げてそろえる
+        v = soft(mt) ? v * 0.93 : mt == SILVER ? v * 0.80 - 0.02 : mt == LEATHER ? v * 0.76 : mt == BRASS ? v * 0.96 : v * 0.86;      // 広い平らな面が多く、同じ式のままだとアイテムより明るくなるので、下げてそろえる
         v = clamp(v, 0.0, 1.0); float st = 6.0, q = v * st + brush * 0.8, bandq = (floor(q) + smoothstep(0.25, 0.75, fract(q))) / st; v = clamp(mix(v, bandq, 0.45), 0.0, 1.0);
         col = v < 0.5 ? mix(a, b, v * 2.0) : mix(b, c, (v - 0.5) * 2.0);
         col += c * gloss * 0.75 * pow(max(dot(r, L), 0.0), gloss > 0.5 ? 26.0 : 9.0) * m.z;
@@ -91,7 +120,7 @@ void main()
             col *= 1.0 - 0.34 * smoothstep(0.72, 0.88, s1) - 0.24 * smoothstep(0.76, 0.90, s2); col += c * 0.30 * smoothstep(0.80, 0.92, n3(vec3(P.x * 10.0 - P.y * 6.0, P.y * 38.0 + P.x * 9.0, 3.0))) * smoothstep(0.25, 0.6, v);
         }
         // 溝（板の継ぎ目・切り傷）は暗く、縫い目は明るい糸で
-        col = mix(col, a * 0.45, smoothstep(0.25, 0.85, groove) * 0.85); col = mix(col, vec3(0.90, 0.78, 0.56) * (0.55 + 0.6 * v), smoothstep(0.35, 0.75, mark));
+        col = mix(col, a * 0.45, smoothstep(0.25, 0.85, groove) * 0.85); vec3 yarn = mt == BONE ? (mark < 0.0 ? vec3(0.40, 0.17, 0.58) : vec3(0.10, 0.11, 0.24)) : mark < 0.0 ? vec3(0.72, 0.17, 0.16) : mt == GAUZE ? vec3(0.13, 0.22, 0.46) : vec3(0.90, 0.78, 0.56) * (0.55 + 0.6 * v); col = mix(col, yarn, smoothstep(0.35, 0.75, abs(mark)));      // 白い布の縫い目は、青い糸と赤い糸（−）。骨の軸は、紺のインクと紫のインク（−）
         // 影の所の、ペンの斜線
         float wob = f2(px * 0.05) * 9.0, hs = abs(fract((px.x * 0.70 + px.y + wob) / 4.6) - 0.5) * 2.0;
         col = mix(col, a * 0.55, smoothstep(0.50, 0.85, hs) * smoothstep(0.44, 0.18, v) * smoothstep(0.30, 0.52, n2(px * 0.11)) * 0.62);

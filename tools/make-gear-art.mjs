@@ -1,5 +1,5 @@
 // 武器・防具の絵を作る。絵はコードで描く方針なので、外の素材は使わない（背景の make-backdrops.mjs と同じ作り方）。
-// 立体を計算で組み立て（tools/gear-art/shape.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
+// 立体を計算で組み立て（tools/gear-art/shape.glsl。レアは rare.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
 // 絵柄・線の太さ・マスの中での大きさは、アイテムとレリックの絵（tools/make-item-art.mjs）に合わせる（ユーザーが決めた）。
 // 使い方：node tools/make-gear-art.mjs   （playwright が入っている環境で。1つだけなら ONLY=w1、下書きは SS=1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -18,11 +18,22 @@ const ITEMS = [
     { id: "a1", name: "革の鎧", shape: 3, wear: 0.60 },
     { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.22 },
     { id: "a3", name: "木の盾", shape: 5, wear: 0.55 },
+    // レア（形は tools/gear-art/rare.glsl）
+    { id: "w24", name: "片割れの小太刀", shape: 8, wear: 0.03 },
+    { id: "w25", name: "二つのにぎり跡の大剣", shape: 9, wear: 0.30 },
+    { id: "w26", name: "二つの筆跡の羽根ペン", shape: 10, wear: 0.10 },
+    { id: "w27", name: "三本ひもの白い杖", shape: 11, wear: 0.10 },
+    { id: "w28", name: "二人芝居の仕掛け杖", shape: 12, wear: 0.03 },
+    { id: "a24", name: "背中合わせの陣羽織", shape: 13, wear: 0.10 },
+    { id: "a25", name: "師の教えの盾", shape: 14, wear: 0.16 },
+    { id: "a26", name: "二人縫いの白い胴着", shape: 15, wear: 0.10 },
+    { id: "a27", name: "左右ちがいの黒外套", shape: 16, wear: 0.10 },
+    { id: "a28", name: "羽根のない緑の帽子", shape: 17, wear: 0.10 },
     { id: "weapon_tmp", name: "仮の武器", shape: 6, wear: 0.4 },
     { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4 },
 ];
 
-const dir = new URL("./gear-art/", import.meta.url), shape = readFileSync(new URL("shape.glsl", dir), "utf-8"), paint = readFileSync(new URL("paint.glsl", dir), "utf-8");
+const dir = new URL("./gear-art/", import.meta.url), read = f => readFileSync(new URL(f, dir), "utf-8"), shape = read("shape.glsl").replace("//@rare.glsl", () => read("rare.glsl")), paint = read("paint.glsl");
 const items = ITEMS.filter(i => !process.env.ONLY || process.env.ONLY.split(",").includes(i.id));
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

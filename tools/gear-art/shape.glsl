@@ -13,6 +13,9 @@ layout(location = 2) out vec4 oLoc;    // 物の上での場所 xyz（もよう�
 const float EYE = 5.2, PI = 3.14159265;
 // 材質。番号は paint.glsl（アイテムの絵と同じ番号）に合わせる。RUST は、さびを強く出すだけの鉄
 const float IRON = 5.0, STEEL = 24.0, RUST = 5.0, BRASS = 4.0, LEATHER = 1.0, WOOD = 6.0, CLOTH = 3.0, WRAP = 22.0, CORD = 12.0, INSIDE = 15.0, PAPER = 7.0, STRAP = 2.0;
+// 41 から先は、武器・防具だけの色（アイテムの絵には無い）。持ち主の服の色に合わせてある
+const float SILVER = 24.0, POWDER = 14.0, TRIM = 47.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, NAVY = 22.0, FAWN = 28.0, GAUZE = 32.0,
+    BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INK = 55.0, TEARS = 56.0;
 
 float gGroove, gMark;    // いま調べている所の、溝の深さと、明るい印（色づけに使う）
 vec3 gLoc;
@@ -378,6 +381,8 @@ vec2 hiddenArmor(vec3 p)
     return r;
 }
 
+//@rare.glsl
+
 vec2 map(vec3 p)
 {
     gGroove = 0.0; gMark = 0.0;
@@ -395,8 +400,28 @@ vec2 map(vec3 p)
     return woodShield(p);
 #elif ITEM == 6
     return hiddenWeapon(p);
-#else
+#elif ITEM == 7
     return hiddenArmor(p);
+#elif ITEM == 8
+    return halfKodachi(p);
+#elif ITEM == 9
+    return twoGripSword(p);
+#elif ITEM == 10
+    return twoHandQuill(p);
+#elif ITEM == 11
+    return threeCordStaff(p);
+#elif ITEM == 12
+    return trickCane(p);
+#elif ITEM == 13
+    return backToBackCoat(p);
+#elif ITEM == 14
+    return masterShield(p);
+#elif ITEM == 15
+    return twoStitchDoublet(p);
+#elif ITEM == 16
+    return oddCloak(p);
+#elif ITEM == 17
+    return featherlessHat(p);
 #endif
 }
 
