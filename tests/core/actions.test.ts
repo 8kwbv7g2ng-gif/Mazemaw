@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillOf, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -908,7 +908,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     });
     it("敵30体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
     {
-        const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as (EnemySpec & { skill: { name: string; at: number } })[];
+        const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as (EnemySpec & { id: string; skill: { name: string; at: number } })[];
         expect(new Set(all.map(e => e.skill.name)).size).toBe(30);
         for (const e of all)
         {
@@ -917,14 +917,66 @@ describe("効果つきカードと、階ごとの敵10種", () =>
             expect(dmg.filter((_, i) => i !== e.skill.at - 1).every(x => x < big), e.name).toBe(true);
         }
     });
-    it("skillOf：大技を出す番だけ、名前を返す。群れの印が付いていても引ける。しびれて動けない番は出さない", () =>
+    /** 大技の番の直前の戦い。相手は id の敵で、狙いは0番の人 */
+    function foeTurn(id: string, block = 0, n = 1): { r: Run; b: NonNullable<ReturnType<typeof battleOf>>; dmg: number }
     {
-        const { b } = duel(1), foe = b.enemy; foe.name = "石ネズミ"; foe.pat = [[4, "self"], [4, "self"], [4, "self"], [10, "self"]];
-        const names = (): (string | null)[] => [1, 2, 3, 4, 5, 8].map(t => { b.turn = t; return skillOf(b, 0); });
+        const { r, b } = duel(n), e = floors.floors.flatMap((_, i) => enemiesFor(i)).find(x => x.id === id)!, sk = skillById(id)!;
+        b.enemy.id = id; b.enemy.name = e.name; b.enemy.pat = e.pat.map(x => [x[0] as number, "self"]); b.enemy.max = 100; b.enemy.hp = 50; b.turn = sk.at;
+        for (const p of b.ps) { b.st[p]!.done = false; b.st[p]!.block = block; b.hp[p] = 40; }
+        return { r, b, dmg: e.pat[sk.at - 1]![0] as number };
+    }
+    const endAll = (r: Run, b: NonNullable<ReturnType<typeof battleOf>>) => act(r, b.ps[0]!, { t: "end" });
+    it("skillNow：大技を出す番だけ返す。しびれて動けない番と、id の無い敵（ボスなど）は出さない", () =>
+    {
+        const { b } = foeTurn("s6"), names = (): (string | null)[] => [1, 2, 3, 4, 5, 8].map(t => { b.turn = t; return skillNow(b, 0)?.name ?? null; });
         expect(names()).toEqual([null, null, null, "石かみくだき", null, "石かみくだき"]);
-        foe.name = "石ネズミＢ"; expect(names()[3]).toBe("石かみくだき");
-        b.turn = 4; b.stun = 1; expect(skillOf(b, 0)).toBeNull(); b.stun = 0;
-        foe.name = "迷宮の主"; expect(skillOf(b, 0)).toBeNull();
+        b.turn = 4; b.stun = 1; expect(skillNow(b, 0)).toBeNull(); b.stun = 0;
+        delete b.enemy.id; expect(skillNow(b, 0)).toBeNull();
+    });
+    it("大技の効果は、くらうと付き、守りで全部防げば付かない（8種類とも）", () =>
+    {
+        const kinds: Record<string, string> = { s6: "bleed", s7: "poison", s1: "daze", t5: "weak", t4: "snare", u8: "burn" };
+        for (const [id, k] of Object.entries(kinds))
+        {
+            const a = foeTurn(id); endAll(a.r, a.b); expect(Object.keys(a.b.st[0]!.ail ?? {}), id).toEqual([k]); expect(a.b.hp[0], id).toBe(40 - a.dmg);
+            const g = foeTurn(id, 99); endAll(g.r, g.b); expect(g.b.st[0]!.ail, id).toBeUndefined(); expect(g.b.hp[0], id).toBe(40);
+        }
+    });
+    it("出血・毒：次の番の終わりから減る。体力は1で止まり、敵が先に倒れたら受けない", () =>
+    {
+        const bleed = foeTurn("s6"); endAll(bleed.r, bleed.b);                    // 出血2を2回。石ネズミの、大技のあとの攻撃は4
+        const loss = (x: typeof bleed): number => { for (const p of x.b.ps) x.b.st[p]!.block = 4; const h = x.b.hp[0]!; endAll(x.r, x.b); return h - x.b.hp[0]!; };
+        expect([loss(bleed), loss(bleed), loss(bleed)]).toEqual([2, 2, 0]); expect(bleed.b.st[0]!.ail).toBeUndefined();
+        const poison = foeTurn("s7"); endAll(poison.r, poison.b);
+        expect([loss(poison), loss(poison)]).toEqual([3, 2]);
+        const low = foeTurn("s6"); endAll(low.r, low.b); low.b.hp[0] = 2; expect(loss(low)).toBe(1); expect(low.b.hp[0]).toBe(1); expect(low.b.down).toEqual([]);
+        const win = foeTurn("s6"); endAll(win.r, win.b); win.b.enemy.hp = 1; win.b.poison = 5; const h = win.b.hp[0]!; endAll(win.r, win.b); expect(win.r.members[0]!.hp).toBeGreaterThanOrEqual(h);
+    });
+    it("よろけ・からめ取り：次の番だけ、エネルギー・手札が1つ減る。続けて付いても、重ならない", () =>
+    {
+        const d = foeTurn("s1"); endAll(d.r, d.b); expect(d.b.st[0]!.energy).toBe(2); d.b.st[0]!.block = 99; endAll(d.r, d.b); expect(d.b.st[0]!.energy).toBe(3);
+        const n = foeTurn("t4"); endAll(n.r, n.b); expect(n.b.st[0]!.hand.length).toBe(4); n.b.st[0]!.block = 99; endAll(n.r, n.b); expect(n.b.st[0]!.hand.length).toBe(5);
+        const two = foeTurn("s1"); two.b.mobs = [{ ...two.b.enemy }]; endAll(two.r, two.b); expect(two.b.st[0]!.energy).toBe(2); expect(two.b.hp[0]).toBe(40 - two.dmg * 2);
+    });
+    it("弱体：次の番、カードの攻撃が3割減る。やけど：カードを使うたびに減る（体力は1で止まる）", () =>
+    {
+        const w = foeTurn("t5"); endAll(w.r, w.b); put(w.b, 0, "k1", 10, 0); const e0 = w.b.enemy.hp; act(w.r, 0, { t: "card", i: 0 }); expect(e0 - w.b.enemy.hp).toBe(14);      // 連斬（2回）：10 → 7 が2回
+        const b = foeTurn("u8"); endAll(b.r, b.b); const h = b.b.hp[0]!; put(b.b, 0, "k1", 1, 0); act(b.r, 0, { t: "card", i: 0 }); expect(b.b.hp[0]).toBe(h - 2);
+        b.b.hp[0] = 2; put(b.b, 0, "k1", 1, 0); act(b.r, 0, { t: "card", i: 0 }); expect(b.b.hp[0]).toBe(1);
+    });
+    it("守りくずし：守りが半分しか効かない。大技でない番は、ふつうに効く。吸い取り：くらった分の半分、敵が回復（上限まで）", () =>
+    {
+        const p = foeTurn("s4", 10); expect(guardAgainst(p.b, 0, 10)).toBe(5); endAll(p.r, p.b); expect(p.b.hp[0]).toBe(40 - (p.dmg - 5)); expect(guardAgainst(p.b, 0, 10)).toBe(10);
+        const full = foeTurn("s4", 28); endAll(full.r, full.b); expect(full.b.hp[0]).toBe(40);
+        const u = foeTurn("u1", 1); endAll(u.r, u.b); expect(u.b.enemy.hp).toBe(50 + Math.floor((u.dmg - 1) / 2));
+        const top = foeTurn("u1"); top.b.enemy.hp = 99; endAll(top.r, top.b); expect(top.b.enemy.hp).toBe(100);
+        for (const id of ["s4", "u1"]) expect(skillById(id)!.fx.n).toBe(50);      // 画面の文は「半分」と書いてある
+    });
+    it("2人のとき、効果は攻撃された人にだけ付く。下の帯に、何が起きるかを書く", () =>
+    {
+        const { b } = foeTurn("s6", 0, 2), r = endRound(b); expect(b.st[0]!.ail).toBeDefined(); expect(b.st[1]!.ail).toBeUndefined(); expect(Object.keys(r.got ?? {})).toEqual(["0"]);
+        const one = foeTurn("s6"), res = applyAction(one.r, 0, { t: "end" }); expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.note.msg).toContain("出血：番の終わりに2ダメージ×2回"); expect(res.note.fx?.sub).toBe("出血"); }
     });
     it("連斬は2回当たる／運まかせは、当たりとはずれがある／捨て身は体力が減る（0にはならない）", () =>
     {

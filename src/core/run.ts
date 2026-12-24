@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
-import { enemiesFor, groupRule } from "./enemies";
+import { enemiesFor, enemyIds, groupRule } from "./enemies";
 import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
@@ -25,10 +25,12 @@ import { Rng } from "./rng";
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
+ *  7 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果。無ければ項目ごと無い）が増えた。
+ *        （6 → 7 の変換：戦っている最中の敵に、名前から id を付ける。ail は無いままで読める）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -96,7 +98,7 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
             b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
             b.mobs = more.map(mk);
@@ -258,6 +260,13 @@ export const MIGRATIONS: Record<number, Migration> = {
         const members: Record<string, unknown> = {};
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
+    },
+    6: old =>
+    {
+        const ids = new Map(enemyIds()), named = (f: unknown): unknown => { const x = f as { name?: string }, id = ids.get((x?.name ?? "").replace(/[ＡＢＣ]$/, "")); return id ? { id, ...x } : f; };      // 末尾のＡＢＣは、群れの印
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
+        return { ...old, v: 7, solo };
     },
     5: old =>
     {

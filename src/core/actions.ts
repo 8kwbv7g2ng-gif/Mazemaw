@@ -5,6 +5,7 @@ import floors from "../../data/floors.json";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
 import { relicSum } from "./relic";
+import { fxName, fxText } from "./skills";
 import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
@@ -32,7 +33,8 @@ export type Action =
     | { t: "next" };
 
 /** 操作した本人に見せる知らせ（状態には入らない。画面のひとことと、ふわっと出る文字） */
-export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy" } }
+/** fx＝浮かぶ数字。sub＝数字の下に小さく出す文字（大技で付いた効果） */
+export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy"; sub?: string } }
 export type ActResult = { ok: true; note: Note } | { ok: false; reason: string };
 
 const no = (reason: string): ActResult => ({ ok: false, reason });
@@ -190,7 +192,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
     if (s.energy < (s.free ? 0 : (effDef(c)?.cost ?? 1))) return no("エネルギーが足りない。ターン終了を押そう。");
-    const hp0 = totalFoeHp(b), g0 = s.block;
+    const hp0 = totalFoeHp(b), g0 = s.block, burn = s.ail?.burn ?? 0;
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
     const dealt = hp0 - totalFoeHp(b), def = effDef(c);
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
@@ -199,7 +201,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
         if (!defeated(b) && allDone(b)) return resolveRound(run, b, p);
     }
     const text = dealt > 0 ? "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
-    const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : def?.text ?? ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
+    const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : def?.text ?? "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
     if (defeated(b)) { const coin = win(run, b); if (coin) note.log = "戦いに勝った！ " + coin + " " + currencyName + "を手に入れた。"; }
     return yes(note);
 }
@@ -238,8 +240,10 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
         const t = "敵が倒れた！" + (coin ? " " + coin + " " + currencyName + "を手に入れた。" : "");
         return yes({ msg: t, log: t });
     }
-    const d = r.damage[p] ?? 0;
-    const note: Note = { msg: d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
+    const d = r.damage[p] ?? 0, hurt = r.hurt?.[p] ?? 0, got = r.got?.[p] ?? [], names = Array.from(new Set(got.map(f => fxName(f.k))));
+    const tell = [d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", ...(hurt ? ["出血・毒で " + hurt + " ダメージ"] : []), ...(r.drained ? ["敵の体力が " + r.drained + " 回復した"] : []),
+        ...got.filter((f, i) => f.k !== "drain" && got.findIndex(x => x.k === f.k) === i).map(f => fxName(f.k) + "：" + fxText(f))];      // くらった効果は、何が起きるかまで書く
+    const note: Note = { msg: tell.join("　"), fx: { text: d + hurt ? "－" + (d + hurt) : "防いだ！", side: "me", ...(names.length ? { sub: names.join("・") } : {}) } };
     if (r.lost)
     {
         settleBattle(run, b, false);
