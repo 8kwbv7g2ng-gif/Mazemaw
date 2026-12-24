@@ -30,7 +30,9 @@ const DENSITY = 2;                     // 描く細かさ（舞台の何倍か�
 /** チリ1つ。z は近さ（0＝遠い・小さい・遅い、1＝近い・大きい・速い） */
 interface Mote { x: number; y: number; z: number; sway: number; phase: number; blink: number }
 
-const calm = (): boolean => !prefs.dust || matchMedia("(prefers-reduced-motion: reduce)").matches;     // 設定の「背景の動き」がオフか、「動きを減らす」設定の端末では動かさない
+export const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;     // 「動きを減らす」設定の端末では動かさない
+/** 背景（灯りとチリ）を止めておくか。設定の「背景の動き」がオフのときも止める（戦闘の動きには、この設定は効かない） */
+const still = (): boolean => !prefs.dust || calm();
 /** 階の見た目。階を増やして絵がまだ無いときは、いちばん奥の絵を使う */
 const lookOf = (floorIndex: number): number => Math.min(floorIndex, LOOKS.length - 1);
 
@@ -55,7 +57,7 @@ export function preloadBackdrop(floorIndex: number): void
 /** 設定の「背景の動き」を変えたときに呼ぶ。オンに戻したら、チリをまた動かす（オフは、次のコマで自分から止まる） */
 export function wakeBackdrop(): void
 {
-    if (box?.isConnected && !raf && !calm()) { last = 0; raf = requestAnimationFrame(loop); }
+    if (box?.isConnected && !raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
 }
 
 /** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
@@ -132,7 +134,7 @@ function loop(now: number): void
         for (const l of layers) drawMotes(l, now / 1000, dt);
         last = now;
     }
-    if (!calm()) raf = requestAnimationFrame(loop);
+    if (!still()) raf = requestAnimationFrame(loop);
 }
 
 function drawMotes(l: Layer, t: number, dt: number): void

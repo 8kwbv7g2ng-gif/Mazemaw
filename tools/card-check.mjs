@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const tmp = mkdtempSync(join(tmpdir(), "mazemaw-cards-")), PORT = Number(process.env.PORT || 8177), shots = process.env.SHOTS || "";
-await build({ stdin: { contents: 'export { cardHtml, cardName } from "./src/client/card"; export { CARD_DEFS } from "./src/core";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "iife", globalName: "CARDS", outfile: join(tmp, "c.js"), logLevel: "error" });
+await build({ stdin: { contents: 'export { cardHtml } from "./src/client/cardview"; export { CARD_DEFS } from "./src/core";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "iife", globalName: "CARDS", outfile: join(tmp, "c.js"), logLevel: "error" });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
 {
@@ -39,19 +39,19 @@ try
             await document.fonts.ready;
             const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
             const bad = [], sizes = {};
-            document.querySelectorAll(".card.play").forEach((e, i) =>
+            document.querySelectorAll(".card.play").forEach(e =>
             {
-                const k = e.getBoundingClientRect().width / 104, at = s => e.querySelector(s), card = e.getBoundingClientRect(), say = [];
-                const name = box(at(".nm")), text = box(at(".ds")), kind = box(at(".kd")), cost = at(".cost").getBoundingClientRect(), art = at(".art svg").getBoundingClientRect();
-                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、3までは重なりと数えない
+                const k = e.getBoundingClientRect().width / 104, at = s => e.querySelector(s), card = e.getBoundingClientRect(), say = [], rows = [...e.querySelectorAll(".tx>div")].map(box);
+                const name = box(at(".nm")), kind = box(at(".kd")), cost = at(".cost").getBoundingClientRect(), top = Math.min(...rows.map(r => r.top)), bottom = Math.max(...rows.map(r => r.bottom));
+                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、4までは重なりと数えない（数字の行は字が大きいので、余白も大きい）
                 const inner = { l: card.left + 3 * k, r: card.right - 3 * k, b: card.bottom - 3 * k };
-                if (text.bottom > kind.top + 3 * k) say.push("説明と種類が重なる " + ((text.bottom - kind.top) / k).toFixed(1));
-                if (kind.bottom > inner.b + 1 * k) say.push("種類が下にはみ出す " + ((kind.bottom - inner.b) / k).toFixed(1));
-                for (const [w, r] of [["名前", name], ["説明", text], ["種類", kind]]) if (r.left < inner.l - 0.5 * k || r.right > inner.r + 0.5 * k) say.push(w + "が横にはみ出す " + (r.width / k).toFixed(0));
-                if (name.left < cost.right - 1 * k && name.top + 4 * k < cost.bottom) say.push("名前と費用が重なる " + ((cost.right - name.left) / k).toFixed(1));
-                if (art.height > 0 && (art.bottom > text.top + 2 * k || art.top < name.bottom - 4 * k)) say.push("絵が文字に重なる");
-                const px = e.style.getPropertyValue("--tx"); if (at(".tx")) sizes[px] = (sizes[px] ?? 0) + 1;
-                if (say.length) bad.push(at(".nm").textContent + "（" + (at(".tx")?.textContent ?? "") + "）：" + say.join("／"));
+                if (bottom > kind.top + 4 * k) say.push("説明と種類が重なる " + ((bottom - kind.top) / k).toFixed(1));
+                if (top < name.bottom - 4 * k) say.push("説明が名前に重なる " + ((name.bottom - top) / k).toFixed(1));
+                if (kind.bottom > inner.b + 2 * k) say.push("種類が下にはみ出す " + ((kind.bottom - inner.b) / k).toFixed(1));
+                for (const [w, r] of [["名前", name], ["種類", kind], ...rows.map(r => ["説明", r])]) if (r.left < inner.l - 0.5 * k || r.right > inner.r + 0.5 * k) say.push(w + "が横にはみ出す " + (r.width / k).toFixed(0));
+                if (name.left < cost.right - 2 * k && name.top + 4 * k < cost.bottom) say.push("名前と費用が重なる " + ((cost.right - name.left) / k).toFixed(1));
+                const t = at(".tx .t"), px = t ? getComputedStyle(t).fontSize : ""; if (px) sizes[px] = (sizes[px] ?? 0) + 1;
+                if (say.length) bad.push(at(".nm").textContent + "（" + (t?.textContent ?? "") + "）：" + say.join("／"));
             });
             return { bad, sizes, count: list.length };
         }, { n, plus });

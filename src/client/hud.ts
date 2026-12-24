@@ -41,10 +41,10 @@ export function hpBar(hp: number, max: number, style: string, o: { block?: numbe
         (block > 0 ? '<em title="守り">' + uiIcon("shield", big ? HUD.shield : HUD.shieldMini) + "<b>" + block + "</b></em>" : "") + "</span>";
 }
 
-/** エネルギーの玉。カードの費用の丸と同じ形・同じ色にして、つながりが分かるようにする */
+/** エネルギーの玉。カードの費用の丸と同じ形・同じ色にして、つながりが分かるようにする。中の .en i は、増えたときに光が飛んでくる目印（battlefx.ts） */
 export function energyOrb(now: number, left: number): string
 {
-    return '<div class="orb' + (now > 0 ? "" : " none") + '" style="left:' + left + "px;top:" + HUD.orbTop + "px;width:" + HUD.orb + "px;height:" + HUD.orb + 'px"><b>' + now + "／" + floors.player.energy + "</b></div>" +
+    return '<div class="orb' + (now > 0 ? "" : " none") + '" style="left:' + left + "px;top:" + HUD.orbTop + "px;width:" + HUD.orb + "px;height:" + HUD.orb + 'px"><b class="en"><i>' + now + "／" + floors.player.energy + "</i></b></div>" +
         '<div class="abs orbname" style="left:' + (left - 10) + "px;width:" + (HUD.orb + 20) + "px;top:" + (HUD.orbTop + HUD.orb + 4) + 'px">エネルギー</div>';
 }
 
