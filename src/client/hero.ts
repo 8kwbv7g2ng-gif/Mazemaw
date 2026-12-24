@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）で動く。ほかのキャラは、骨組みができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアはコマ送り（frames.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -9,7 +9,11 @@ import jack from "./art/jack.webp";
 import kiriRig from "./art/kiri_rig.webp";
 import kiriGlow from "./art/kiri_glow.webp";
 import kiriParts from "./art/kiri_rig.json";
-import { PartImage, Rig, RigSpec } from "./rig";
+import noaFrames from "./art/noa_frames.webp";
+import noaSheet from "./art/noa_frames.json";
+import { FrameHero, NOA, type Quake } from "./frames";
+import { Relight } from "./relight";
+import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
@@ -28,24 +32,25 @@ const MAX_SWAY = 4;
 const BREATH_SEC = 3.4, BREATH_Y = 4.5;   // 呼吸の1往復の秒数と、頭が上下する大きさ
 const FRAME_MS = 33;                      // 約30コマ／秒。電池を使いすぎないため
 
-const HEROES: Record<string, { url: string; sway: Sway[] }> = {
-    kiri: { url: kiri, sway: [
+/** feet は、足の裏の場所（足もとの影を置く） */
+const HEROES: Record<string, { url: string; feet: [number, number, number][]; sway: Sway[] }> = {
+    kiri: { url: kiri, feet: [[128, 352, 0], [192, 345, 0]], sway: [
         { c: [78, 200], r: [56, 110], a: [112, 200], b: [50, 200], m: [7, 13], s: 2.6 },      // なびく布
         { c: [147, 45], r: [34, 24], a: [147, 66], b: [140, 34], m: [3.5, 0], s: 3.4 },       // 髪
     ] },
-    noa: { url: noa, sway: [
+    noa: { url: noa, feet: [[100, 371, 0], [200, 362, 0]], sway: [
         { c: [143, 248], r: [15, 48], a: [143, 208], b: [143, 280], m: [6, 0], s: 2.8 },      // 腰の布
     ] },
-    vio: { url: vio, sway: [
+    vio: { url: vio, feet: [[97, 351, 0], [172, 347, 0]], sway: [
         { c: [96, 47], r: [32, 24], a: [122, 47], b: [74, 47], m: [2, 6], s: 2.4 },           // 帽子の羽根
         { c: [92, 285], r: [30, 60], a: [92, 225], b: [92, 315], m: [8, 0], s: 3.0 },         // コートのすそ（左）
         { c: [180, 285], r: [22, 60], a: [180, 225], b: [180, 315], m: [8, 0], s: 3.0 },      // コートのすそ（右）
     ] },
-    yuno: { url: yuno, sway: [
+    yuno: { url: yuno, feet: [[82, 350, 0], [150, 350, 0]], sway: [
         { c: [205, 80], r: [20, 34], a: [205, 60], b: [205, 98], m: [5, 0], s: 2.2 },         // つえのしずく
         { c: [105, 325], r: [85, 75], a: [105, 250], b: [105, 350], m: [7, 0], s: 3.4 },      // 服のすそ
     ] },
-    jack: { url: jack, sway: [
+    jack: { url: jack, feet: [[112, 346, 0], [182, 350, 0]], sway: [
         { c: [75, 262], r: [50, 55], a: [118, 235], b: [45, 275], m: [5, 11], s: 2.6 },       // コートのすそ（左）
         { c: [186, 270], r: [20, 50], a: [186, 225], b: [186, 298], m: [6, 0], s: 2.6 },      // コートのすそ（右）
         { c: [165, 138], r: [18, 32], a: [160, 112], b: [168, 160], m: [6, 0], s: 2.2 },      // えりまきの先
@@ -72,20 +77,23 @@ void main(){
 }`;
 
 let canvas: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;
+let relight: Relight | null = null, restore: () => void = () => {};
 let broken = false, shown = "", raf = 0, last = 0;
 const images: Record<string, HTMLImageElement> = {};
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;   // 「動きを減らす」設定の端末では動かさない
 
 export const hasHero = (id: string): boolean => id in HEROES;
 
-/** 骨組みで動くキャラ。描く範囲は、踏み込みとなびく布の分だけ、絵の枠より広い（style.css の .hero.rig と合わせる） */
-const RIGS: Record<string, { spec: RigSpec; parts: PartImage[]; urls: [string, string] }> = {
-    kiri: { spec: KIRI, parts: kiriParts.parts, urls: [kiriRig, kiriGlow] },
+/** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
+interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
+interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
+const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
+const RIGS: Record<string, ActorDef> = {
+    kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
+    noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
 };
-const RIG_VIEW: [number, number, number, number] = [-40, -10, 490, 390];
-const RIG_PX = 1.5;                                 // 絵の座標1あたりの画素数
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
-let rig: Rig | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
+let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
 const rigReady: Record<string, HTMLImageElement[]> = {};
 const rigFailed = new Set<string>();
 
@@ -100,12 +108,13 @@ function rigLoop(now: number): void
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
         rig.draw();
+        moveShade(rig.feet);
         // 描くのが追いつかず、こまの間隔がのび続けたら、一度だけ細かさを半分にする
         gaps.push(real);
         if (gaps.length >= 20)
         {
             const mid = gaps.sort((a, b) => a - b)[10] as number, cv = rig.canvas;
-            if (mid > FRAME_MS + SLOW_MS && cv.width > RIG_VIEW[2]) { cv.width = RIG_VIEW[2] * RIG_PX / 2; cv.height = RIG_VIEW[3] * RIG_PX / 2; }
+            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); }
             gaps = [];
         }
     }
@@ -118,12 +127,12 @@ function mountRig(box: HTMLElement, id: string): boolean
     const r = RIGS[id];
     if (!r || rigFailed.has(id)) return false;
     const ims = rigReady[id] ?? [];
-    if (ims.length < 2 || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
+    if (ims.length < r.urls.length || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
     if (!rig || rigId !== id)
     {
         const cv = document.createElement("canvas");
-        cv.width = RIG_VIEW[2] * RIG_PX; cv.height = RIG_VIEW[3] * RIG_PX;
-        try { rig = new Rig(cv, r.spec, r.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], RIG_VIEW); }
+        cv.width = r.view[2] * r.px; cv.height = r.view[3] * r.px;
+        try { rig = r.make(cv, ims, r.view); }
         catch { rig = null; rigFailed.add(id); return false; }
         rigId = id;
         cv.addEventListener("webglcontextlost", () => { rig = null; rigFailed.add(id); mountHero(); });
@@ -131,8 +140,19 @@ function mountRig(box: HTMLElement, id: string): boolean
     box.classList.add("rig");
     box.replaceChildren(rig.canvas);
     rig.draw();
+    addShade(box, r.view);
+    moveShade(rig.feet);
     if (!calm() && !rigRaf) { rigLast = performance.now(); rigRaf = requestAnimationFrame(rigLoop); }
     return true;
+}
+
+/** 画面を揺らす。translate は、画面の大きさ合わせ（transform）とは別に効く */
+let shaking: Animation[] = [];
+function shake(q: Quake): void
+{
+    const n = 9, frames = Array.from({ length: n + 1 }, (_, i) => { const p = i === 0 || i === n ? 0 : q.px * (1 - i / n) ** 1.4; return { translate: (i % 2 ? p : -p * 0.7).toFixed(1) + "px " + (i % 3 ? p * 0.35 : -p * 0.45).toFixed(1) + "px" }; });
+    const a = document.getElementById("stage")?.animate(frames, { delay: q.t * 1000, duration: q.sec * 1000, easing: "linear" });
+    if (a) shaking.push(a);
 }
 
 /** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
@@ -140,7 +160,9 @@ export function playHero(name: string): number
 {
     if (!rig?.canvas.isConnected || calm()) return 0;
     rig.play(name);
-    return RIGS[rigId]?.spec.motions[name]?.hit ?? 0;
+    shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
+    for (const q of RIGS[rigId]?.quake?.[name] ?? []) shake(q);
+    return RIGS[rigId]?.hit[name] ?? 0;
 }
 
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */
@@ -176,7 +198,10 @@ function setup(): boolean
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const loc = g.getAttribLocation(pr, "p");
     g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    const tex = g.createTexture(), points = g.getParameter(g.ARRAY_BUFFER_BINDING) as WebGLBuffer | null, cv = canvas;
+    g.bindTexture(g.TEXTURE_2D, tex);
+    relight = new Relight(g, () => cv.offsetWidth, [0.08, 0.93], 0.35);       // 1枚の絵には、うすい光のふちが焼きこまれているので落とす
+    restore = () => { g.useProgram(pr); g.bindTexture(g.TEXTURE_2D, tex); g.bindBuffer(g.ARRAY_BUFFER, points); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0); };
     for (const [k, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, k, val);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     prog = pr;
@@ -185,13 +210,48 @@ function setup(): boolean
     return true;
 }
 
-function still(box: Element, id: string): void { const h = HEROES[id]; if (h) box.innerHTML = '<img src="' + h.url + '" alt="">'; }
+function still(box: HTMLElement, id: string): void
+{
+    const h = HEROES[id];
+    if (!h) return;
+    box.innerHTML = '<img src="' + h.url + '" alt="">';
+    addShade(box, [0, 0, W, H]); moveShade(h.feet);
+}
+
+// ---- 足もとの影。影が無いと、背景の床に立って見えない。左右の足の下に濃い影、間に広く薄い影を置き、足の動きに付いていく ----
+const WIDE = 64;                                   // 広い影の、もとの幅の半分（style.css の .shade i:first-child）
+const shade = document.createElement("div");
+shade.className = "shade"; shade.innerHTML = "<i></i><i></i><i></i>";
+let shadeView: [number, number, number, number] = [0, 0, W, H], shadeK = 1;      // 絵の座標から、舞台の座標へ直すための値
+
+function addShade(box: HTMLElement, view: [number, number, number, number]): void
+{
+    box.prepend(shade);
+    shadeView = view; shadeK = box.offsetWidth / view[2];
+}
+
+function moveShade(feet: [number, number, number][]): void
+{
+    const at = feet.map(([x, y, up]) => ({ x: (x - shadeView[0]) * shadeK, y: (y - shadeView[1]) * shadeK, up: up * shadeK })), [a, b] = at, [wide, ...spots] = Array.from(shade.children) as HTMLElement[];
+    if (!a || !b || !wide) return;
+    wide.style.transform = "translate(" + ((a.x + b.x) / 2).toFixed(1) + "px," + ((a.y + b.y) / 2).toFixed(1) + "px) scaleX(" + (0.62 + Math.abs(a.x - b.x) / 2 / WIDE).toFixed(3) + ")";
+    spots.forEach((e, i) =>
+    {
+        const f = at[i];
+        if (!f) return;
+        const low = Math.max(0.25, 1 - f.up / 18);        // 足を上げたら、影は薄く小さくなる
+        e.style.transform = "translate(" + f.x.toFixed(1) + "px," + f.y.toFixed(1) + "px) scale(" + low.toFixed(2) + ")";
+        e.style.opacity = low.toFixed(2);
+    });
+}
 
 function draw(now: number): void
 {
     if (!gl || !prog) return;
+    const lit = relight?.begin() ?? false;
     gl.uniform1f(gl.getUniformLocation(prog, "t"), calm() ? 0 : now / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (lit) { relight?.end(); restore(); }
 }
 
 function loop(now: number): void
@@ -223,6 +283,7 @@ export function mountHero(): void
         shown = id;
     }
     box.appendChild(canvas);
+    addShade(box, [0, 0, W, H]); moveShade(h.feet);
     draw(performance.now());
     if (!raf) raf = requestAnimationFrame(loop);
 }

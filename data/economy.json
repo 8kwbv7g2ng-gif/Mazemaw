@@ -1,6 +1,7 @@
 {
   "_note": "仮の数値。通貨の名前・額・値段は、カードと一緒に決める（docs/shared-decisions.md「通貨と商人」）。",
+  "_cardPrice": "カードの値段＝（攻撃＋守り）×cardPriceRate。ただし cardPriceMin（通常・レア・超レア）より安くしない（変更前は最低なし。効果だけのカードが 0 コインだった）",
   "currency": "コイン",
   "income": { "fightWin": [10, 14, 18], "chest": [4, 6, 8], "rest": [3, 4, 5], "trap": [6, 8, 10] },
-  "shop": { "cardsPerShop": 4, "weaponsPerShop": 2, "armorsPerShop": 2, "itemsPerShop": 3, "relicsPerShop": 2, "cardPriceRate": 1.6, "cardPriceMin": [12, 16, 24], "_cardPriceMin": "カードの値段は、数値（攻撃＋守り）×cardPriceRate。効果だけのカードが0コインにならないよう、珍しさ（通常・レア・超レア）ごとに一番安い値段を決める。階が進むと、カードの強さと同じだけ上がる" }
+  "shop": { "cardsPerShop": 4, "weaponsPerShop": 2, "armorsPerShop": 2, "itemsPerShop": 3, "relicsPerShop": 2, "cardPriceRate": 1.6, "cardPriceMin": [12, 20, 32] }
 }

@@ -363,6 +363,31 @@ describe("shop（通貨と商人）", () =>
         act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
         expect(r.members[1]!.deck.length).toBe(10);
     });
+    // 値段が「攻撃＋守り」だけで決まり、回復などの効果だけのカードがタダで並んでいた（2026-12-24 直した）
+    it("商人のカードは、レアリティごとの最低の値段より安くならない（効果だけのカードも、タダにならない）", () =>
+    {
+        const least = [12, 20, 32];
+        let effectOnly = 0;
+        for (const [k, c] of CHARACTERS.entries()) for (const floor of [0, 1, 2]) for (const seed of [k + 1, k + 101])
+        {
+            const r = newRun(seed, 1); r.members[0]!.char = c.id; r.floorIndex = floor;
+            for (const g of makeStock(r)) if (g.kind === "card")
+            {
+                if (g.card.a + g.card.g === 0) effectOnly++;
+                expect(g.price).toBeGreaterThanOrEqual(least[rarityOf(g.card) - 1]!);
+            }
+        }
+        expect(effectOnly).toBeGreaterThan(0);                                             // 効果だけのカードが並ぶ場面を、たしかに試している
+    });
+    it("カードの値段：強いカードは「攻撃＋守り」で決まり、最低の値段では変わらない", () =>
+    {
+        expect(cardPrice({ a: 10, g: 0, n: 0 })).toBe(16);
+        expect(cardPrice({ a: 6, g: 0, n: 0 })).toBe(12);                                  // 計算では 10。通常の最低 12
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k10" })).toBe(12);                       // 集中（通常）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k5" })).toBe(20);                        // 手当て（コスト2＝レア）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k188" })).toBe(32);                      // 命の光（コスト3＝超レア）
+        for (const d of CARD_DEFS) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }), d.name).toBeGreaterThanOrEqual(12);   // どのカードも、タダにならない
+    });
     it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
     {
         const { r, x, y } = nearShop(2);
@@ -787,13 +812,6 @@ describe("relic（追加の7つ）", () =>
         r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
         const c0 = r.members[0]!.coin; act(r, 0, { t: "event", c: "pick", i: 0 });
         expect(r.members[0]!.coin - c0).toBe(4 + 6);                                        // 1階の宝箱の収入4 + 袋6
-    });
-    it("カードの値段：効果だけのカードも0コインにならない（珍しさごとに一番安い値段がある）", () =>
-    {
-        expect(cardPrice({ a: 10, g: 0, n: 0 }, 1)).toBe(16);                                    // 数値 10 × 1.6
-        for (const d of CARD_DEFS) for (const s of [1, 1.4, 1.8]) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }, s)).toBeGreaterThanOrEqual(12);
-        const free = CARD_DEFS.find(d => d.a + d.g === 0)!;
-        expect(cardPrice({ a: 0, g: 0, n: 0, id: free.id }, 1.8)).toBeGreaterThan(cardPrice({ a: 0, g: 0, n: 0, id: free.id }, 1));   // 階が進むと高くなる
     });
 });
 
