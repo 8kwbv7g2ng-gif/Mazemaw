@@ -31,7 +31,7 @@ try
     const energy = () => ev(() => Number(document.querySelector(".orb b").textContent.split("／")[0]));
 
     // 隣のマスを全部「戦闘」にしたセーブを作って、戦いから始められるようにする
-    await load(); await tap("[data-act=new]");
+    await load(); await tap("[data-act=new]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
     await ev(() =>
     {
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0];

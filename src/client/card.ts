@@ -5,7 +5,7 @@ import { Card, cardKind, effDef, RARITY_NAMES, rarityOf } from "../core";
 import { SKIN } from "./skin";
 import { esc } from "./text";
 
-export interface CardPos { ready?: boolean; ba?: number; bg?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
+export interface CardPos { ready?: boolean; ba?: number; bg?: number; cost?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
 
 /** 文字の並びの長さ（全角を1とする）。半角の数字などは、およそ 0.58 */
 const widthOf = (t: string): number => [...t].reduce((n, ch) => n + (ch < "\u0100" ? 0.58 : 1), 0);
@@ -34,7 +34,7 @@ export function cardName(c: Card): string
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
     const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0;
-    const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0, kind = cardKind(c), name = cardName(c);
+    const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0, kind = cardKind(c), name = cardName(c), base = def?.cost ?? 1, cost = pos.cost ?? base;      // cost＝パッシブなどで安くなった、いまの費用
     const sword = '<g><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="' + SKIN.steel + '" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="' + SKIN.gold + '" stroke-width="3" stroke-linecap="round"/></g>';
     const shield = '<path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="' + SKIN.def + '" stroke="' + SKIN.steel + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="' + SKIN.steel + '" stroke-width="2"/>';
     const art = mix ? '<svg viewBox="0 0 60 48"><g transform="translate(-6 2) scale(0.9)">' + shield + '</g><g transform="translate(14 -2) scale(0.9)">' + sword + "</g></svg>"
@@ -48,7 +48,7 @@ export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
     const kinds = [({ attack: "攻撃", skill: "スキル", power: "強化" })[kind], def?.once ? "1戦1回" : "", rarityOf(c) > 1 ? RARITY_NAMES[rarityOf(c) - 1] ?? "" : ""].filter(Boolean);
     const color = kind === "power" ? SKIN.cyan : kind === "attack" ? SKIN.atk : SKIN.def;
     return '<button class="card play ' + (mix ? "t-mix two" : atk ? "t-atk" : fxOnly ? "t-mix" : "t-def") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '">' +
-        '<span class="cost">' + (def?.cost ?? 1) + '</span><span class="nm' + (two ? " two" : "") + '" style="font-size:' + (two ? FIT.nameTwo : oneLine) + 'px">' + name + '</span><span class="art">' + art + "</span>" +
+        '<span class="cost' + (cost < base ? " less" : "") + '">' + cost + '</span><span class="nm' + (two ? " two" : "") + '" style="font-size:' + (two ? FIT.nameTwo : oneLine) + 'px">' + name + '</span><span class="art">' + art + "</span>" +
         '<span class="ds">' + rows + '</span><span class="kd" style="color:' + color + '">' + kinds.map(t => "<i>" + t + "</i>").join("") + "</span></button>";
 }
 

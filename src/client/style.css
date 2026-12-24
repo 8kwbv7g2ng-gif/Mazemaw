@@ -63,7 +63,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hp em>*{grid-area:1/1}.hp em b{position:relative;font-size:12px;line-height:1;font-weight:400;text-shadow:0 0 2px var(--dark),0 0 3px var(--dark)}
 .hp.big{height:19px;border-width:2px;border-radius:6px;font-size:15px;line-height:15px;z-index:2}
 .hp.big em{left:-22px;top:50%}.hp.big em b{font-size:17px}
-.tags{display:flex;justify-content:center;gap:4px;font-size:12px}.tags span{white-space:nowrap;border:1.5px solid;border-radius:5px;background:var(--dark);padding:0 6px;line-height:16px}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;font-size:12px}.tags span{white-space:nowrap;border:1.5px solid;border-radius:5px;background:var(--dark);padding:0 4px;line-height:16px}
 /* エネルギーの玉。カードの費用の丸（.card .cost）と、同じ色と形 */
 .orb{position:absolute;z-index:2;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--gold) 55%,var(--goldBg2)),var(--goldBg2) 62%);border:3px solid var(--gold);box-shadow:0 0 12px color-mix(in srgb,var(--gold) 45%,transparent)}
 .orb b{font-family:var(--font-head);font-weight:400;font-size:21px;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
@@ -149,6 +149,18 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig{left:124px;top:38px;width:235px;height:187px;z-index:1}
 .hero.rig[data-char="noa"]{left:102px;top:-1px;width:333px;height:223px}
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+
+/* ボタンで使うパッシブ */
+.btn.skill{left:8px;width:112px;height:40px;min-height:0;padding:0;font-size:14px;line-height:1.15;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
+/* パッシブで安くなったコスト */
+.card .cost.less{border-color:var(--cyan);color:var(--cyan)}
+/* パッシブを選ぶ画面の札（仮） */
+.btn.pas{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 16px}
+.btn.pas .pn{font-size:22px;color:var(--gold)}
+/* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
+.btn.pas .pt{font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
+.btn.pas .pt i{font-style:normal;white-space:nowrap}
+.btn.pas .pk{font-family:var(--font-body);font-size:12px;color:var(--cyan)}
 /* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
 .itemart{display:block;flex:none;pointer-events:none}
 .card.pic .nm{margin:0;font-size:14px;white-space:nowrap}

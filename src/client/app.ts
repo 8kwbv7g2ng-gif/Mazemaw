@@ -2,8 +2,8 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     cardDef, effDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    ActiveFx, PassiveDef, activesOf, atkBonus, cardCost, charDef, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHit, restAmount, restPay, summonAtk,
 } from "../core";
-import floors from "../../data/floors.json";
 import { HUD, SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -51,7 +51,8 @@ interface App
     memo: string | null;          // 地図のメモを書くモード（null＝書かない／safe・danger・fight・clear）
     pickTile: number | null;      // 風の靴の行き先を選んでいる（アイテムの番号）
     useSel: number | null;        // 仲間を指名するアイテムを選んでいる（アイテムの番号）
-    invTab: number;               // 持ち物の画面の段（0 持ち物／1 デッキ）
+    invTab: number;               // 持ち物の画面の段（0 持ち物／1 パッシブ／2 デッキ）
+    pas: string | null;           // パッシブを選ぶ画面で、いま選びかけているもの（「これにする」を押すと決まる）
     fx: string;
     fxSide: "me" | "enemy";
 }
@@ -60,7 +61,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -117,7 +118,7 @@ function dispatch(a: Action): void
     const before = sceneOf(run, ME);
     const r = applyAction(run, ME, a);
     if (!r.ok) { app.bmsg = r.reason; app.pickTile = null; app.pickWith = undefined; if (sceneOf(run, ME) === "map") app.msg = r.reason; render(); return; }
-    app.pickTile = null; app.pickWith = undefined; app.useSel = null;
+    app.pickTile = null; app.pickWith = undefined; app.useSel = null; app.pas = null;
     afterAction(before, r.note);
     if (app.room) { saveMp(); app.room.publish(run, ME, r.note); }
 }
@@ -137,7 +138,7 @@ function afterAction(before: Scene, n: Note): void
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
     if (!app.room)
     {
-        if (after === "map" || after === "floorclear") save();
+        if (after === "map" || after === "floorclear" || after === "passive") save();
         if (after === "end") clearSave();
     }
     render();
@@ -174,9 +175,9 @@ function onCard(i: number): void
 /** ターンを終える前に、聞き返すか（設定の「終了の確認」）。出せるカードが無いのに聞くと、うるさいだけなので聞かない */
 function asksBeforeEnd(): boolean
 {
-    const s = battleOf(app.run as Run, ME)?.st[ME];
-    if (!s || s.done || prefs.end === END.never) return false;
-    return prefs.end === END.always || s.hand.some(c => (s.free ? 0 : effDef(c)?.cost ?? 1) <= s.energy);
+    const b = battleOf(app.run as Run, ME), s = b?.st[ME];
+    if (!b || !s || s.done || prefs.end === END.never) return false;
+    return prefs.end === END.always || s.hand.some(c => cardCost(b, ME, c) <= s.energy);
 }
 function onMerge(): void
 {
@@ -377,14 +378,15 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
 const HAND_MID = 384, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
 
-/** 手札を、扇のように並べる */
-function handHtml(hand: Card[], ro = false, bo: { a: number; g: number } = { a: 0, g: 0 }): string
+/** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
+function handHtml(b: Battle, pl: number, ro = false): string
 {
+    const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
     const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
     return hand.map((c, i) =>
     {
         const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba: bo.a, bg: bo.g });
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c) });
     }).join("");
 }
 
@@ -406,7 +408,7 @@ function foesHtml(b: Battle): string
     {
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
         const size = Math.min(w - 8, 120);
-        const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
+        const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : "", (st.vuln ?? 0) > 0 ? "隙" + st.vuln : ""].filter(Boolean).join(" ");
         h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 184 - Math.floor(size * 0.88), size, Math.floor(size * 0.88)) +   // 足もとをそろえる（変更前は、頭の高さ 78）
             hpBar(f.hp, f.max, "left:" + (x + 6) + "px;top:184px;width:" + (w - 12) + "px", { big: true, foe: true }) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:205px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
@@ -419,10 +421,10 @@ function foesHtml(b: Battle): string
 }
 
 /** 敵が複数のとき：中央の「敵の次の行動」の枠。敵ごとの行動を並べる */
-function intentsHtml(b: Battle, blk: number): string
+function intentsHtml(b: Battle, blk: number, take: number): string
 {
-    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + "　<b>" + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : ""); });
-    return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk : "") + "</div></div>";
+    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + '　<b style="font-size:15px">' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : ""); });
+    return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;line-height:1.35;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk + "　" : "") + "受けるダメージ <b style=\"font-size:15px\">" + take + "</b></div></div>";
 }
 
 /** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す */
@@ -450,7 +452,7 @@ function summonsHtml(b: Battle): string
 {
     const ss = b.summons ?? [];
     if (!ss.length) return "";
-    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + m.a : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + (m.turns >= 99 ? "ずっと" : "あと" + m.turns + "番"));
+    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + (m.turns >= 99 ? "ずっと" : "あと" + m.turns + "番"));
     return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
@@ -458,16 +460,16 @@ function battleHtml(pl: number = ME): string
 {
     const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
     if (!b) return "";
-    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
+    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = previewHit(b, pl), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0;
     const fxX = app.fxSide === "enemy" ? 530 : HUD.heroMid - 85, actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
     const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT;
     return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
-        selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, s?.disc.length ?? 0, orbX + HUD.orb / 2, actX + ACT_W / 2) +
-        (multi ? foesHtml(b) : foeHtml(b)) +
-        (multi ? intentsHtml(b, blk) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
+        selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
+        (ro ? "" : skillHtml(b, pl)) + (multi ? foesHtml(b) : foeHtml(b)) +
+        (multi ? intentsHtml(b, blk, take) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (take < d.dmg ? (blk ? "守り " + blk + " で " : "") + "<b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
         summonsHtml(b) +
-        handHtml(s?.hand ?? [], ro, b.bonus?.[pl]) +
+        handHtml(b, pl, ro) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:326px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
@@ -479,11 +481,15 @@ function battleHtml(pl: number = ME): string
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
-    const tags: [string, string][] = [];
+    const tags: [string, string][] = [], t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
+    if (t?.turn === 1 && t.flip) tags.push([t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold]);      // コイン投げは、最初の番だけ知らせる
+    if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころ外れ：1枚追加", SKIN.gold]);
+    if (t?.free1) tags.push(["最初の1枚はコスト0", SKIN.gold]);
+    if (next > 0) tags.push(["次の攻撃＋" + next, SKIN.gold]);
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
-    return feetHtml(HUD.heroMid, hpBar(hp, floors.player.hp, barAt(HUD.heroMid), { block, big: true }), name, tags, tags.length > 2 ? -26 : 0);
+    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, tags, tags.length > 2 ? -31 : 0);
 }
 
 /** 敵（1体のとき）の足もと。形は、自分と同じ */
@@ -494,7 +500,8 @@ function foeHtml(b: Battle): string
     if ((b.poison ?? 0) > 0) tags.push(["毒 " + b.poison, SKIN.mix]);
     if ((b.weak ?? 0) > 0) tags.push(["弱体 " + b.weak + "回", SKIN.mix]);
     if ((b.stun ?? 0) > 0) tags.push(["しびれ", SKIN.mix]);
-    return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name, tags, tags.length > 2 ? 34 : 0);
+    if ((b.vuln ?? 0) > 0) tags.push(["隙＋" + b.vuln, SKIN.mix]);
+    return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name, tags, tags.length > 2 ? 35 : 0);
 }
 
 const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
@@ -502,15 +509,18 @@ const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:2
 function feetHtml(mid: number, bar: string, name: string, tags: [string, string][], shift: number): string
 {
     return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
-        (tags.length ? '<div class="abs tags" style="left:' + (mid - 140 + shift) + 'px;width:280px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+        (tags.length ? '<div class="abs tags" style="left:' + (mid - 145 + shift) + 'px;width:290px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
 }
+
+/** 捨て札として見せるカード。この番に出したカードは、ルールの上では番の終わりまで脇（spent）にあるが、画面では捨て札に入れる（どこにも数えられないと、カードが消えたように見えるため） */
+const discOf = (s: Battle["st"][number] | undefined): Card[] => [...(s?.disc ?? []), ...(s?.spent ?? [])];
 
 /** 山札か捨て札の中身。並べ方は cardGrid（山札は、引く順番が分からないように、種類の順） */
 function pileHtml(b: Battle, pl: number, k: number): string
 {
-    const s = b.st[pl], piles = [s?.draw ?? [], s?.disc ?? []], cards = piles[k] ?? [], grid = cardGrid(cards, b.bonus?.[pl]);
+    const s = b.st[pl], piles = [s?.draw ?? [], discOf(s)], cards = piles[k] ?? [], grid = cardGrid(cards, { a: atkBonus(b, pl), g: grdBonus(b, pl) });
     const tabs = ["山札", "捨て札"].map((t, i) => '<button class="btn flow' + (i === k ? " go" : "") + '" data-act="pile" data-i="' + i + '" style="min-width:130px;height:40px;padding:0 14px;font-size:15px">' + t + "　" + (piles[i]?.length ?? 0) + "枚</button>").join("");
-    const hint = k === 0 ? (cards.length ? "これから引くカード（引く順番ではなく、種類の順に並べている）" : "山札は空。次に引くときに、捨て札を混ぜて山札にもどす") : cards.length ? "使ったカードと、番の終わりに手札に残ったカード。山札が無くなると、山札にもどる" : "捨て札は、まだ無い";
+    const hint = k === 0 ? (cards.length ? "これから引くカード（引く順番ではなく、種類の順に並べている）" : "山札は空。次に引くときに、捨て札を混ぜて山札にもどす") : cards.length ? "使ったカードと、番の終わりに手札に残ったカード。山札が無くなると、山札にもどる（この番に使った分は、次の番から）" : "捨て札は、まだ無い";
     const more = grid.more ? "。下へ動かすと、続きがある" : "";
     return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '">' + grid.html + "</div>" +
         '<button class="btn flow go" data-act="pileclose">戦いにもどる</button></div>';
@@ -521,6 +531,40 @@ function askEndHtml(b: Battle): string
 {
     const en = b.st[ME]?.energy ?? 0;
     return '<div class="ask"><div class="askbox"><h4>ターンを終える？</h4><p>' + (en > 0 ? "エネルギーが " + en + " 残っている。" : "このまま、敵の番になる。") + '</p><button class="btn flow" data-act="endyes">終える</button><button class="btn flow go" data-act="endno">まだ続ける</button></div></div>';
+}
+
+/** ボタンで使うパッシブ（1戦に1回。1キャラに1つまで）。使い終わったら薄くする。置き場所は、仲間の行と、足もとの効果の間（左きき用の並びでも同じ） */
+function skillHtml(b: Battle, pl: number): string
+{
+    const s = b.st[pl];
+    return activesOf(s?.pas).map(({ def, k }) =>
+    {
+        const used = s?.pst?.used.includes(k) ?? false, arm = s?.pst?.arm.includes(k) ?? false;
+        return '<button class="btn skill' + (arm ? " on" : used ? " dim" : " go") + '" data-act="skill" data-k="' + k + '" title="' + esc(def.text) + '" style="top:' + HUD.skillTop + 'px">' + esc(def.name) + "<small>" + (used ? "使った" : arm ? "構え中" : "1戦に1回") + "</small></button>";
+    }).join("");
+}
+
+/**
+ * パッシブを選ぶ画面（階の最初）。仮：モックがまだ無いので、いまの色と部品だけで並べた。
+ * 選んだら変えられないので、押して選びかけにして、下のボタンで決める（押しまちがいを防ぐ）
+ */
+function passiveHtml(): string
+{
+    const run = app.run as Run, m = run.members[ME], floor = pendingFloor(run, ME) ?? 1;
+    if (!m) return "";
+    const opts = passiveOptions(m.char, floor), cur = opts.find(d => d.id === app.pas);
+    // 左に仲間の行があるときは、その右に並べる
+    const x0 = Object.keys(run.members).length > 1 ? HUD.mateLeft + HUD.mateW + 8 : 12, all = SIZE.stageW - 12 - x0, w = Math.floor((all - 20) / 3), wide = "left:" + x0 + "px;width:" + all + "px;text-align:center;";
+    const panel = (d: PassiveDef, i: number): string =>
+        '<button class="btn pas' + (d.id === app.pas ? " on" : "") + '" data-act="pas" data-id="' + d.id + '" style="left:' + (x0 + i * (w + 10)) + "px;top:136px;width:" + w + 'px;height:176px"><span class="pn">' + esc(d.name) + '</span><span class="pt">' + esc(d.text).replace(/[＋－]\d+％?/g, "<i>$&</i>") + "</span>" +      // 「＋」と数字の間で、行が分かれないようにする
+        (activesOf([d.id]).length ? '<span class="pk">戦闘中に、ボタンで使う</span>' : "") + "</button>";
+    return hud() +
+        '<div class="abs hd" style="' + wide + "top:62px;font-size:26px;color:" + SKIN.gold + '">' + floor + " 階のはじまり　パッシブを1つ選ぼう</div>" +
+        '<div class="abs" style="' + wide + 'top:104px;font-size:14px">' + esc(charDef(m.char)?.name ?? "") + "の力。選んだら変えられず、最後まで残る。</div>" +
+        opts.map(panel).join("") +
+        '<div class="abs" style="' + wide + "top:320px;font-size:13px;color:" + SKIN.sub + '">' + (m.passives.length ? "いまの力：" + m.passives.map(id => "<b>" + esc(passiveDef(id)?.name ?? "？") + "</b>").join("・") : "") + "</div>" +
+        '<button class="btn go' + (cur ? "" : " dim") + '" data-act="pasok" style="left:' + (x0 + Math.floor((all - 260) / 2)) + 'px;top:346px;width:260px;height:50px">' + (cur ? "「" + esc(cur.name) + "」にする" : "どれかを押して選ぶ") + "</button>" +
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (app.room ? "仲間も、自分の分をそれぞれ選びます。選び終わった人から進めます。" : "選び終わったら、地図に出ます。") + "</div>";
 }
 
 /** 商人の絵（フードをかぶり、大きな荷物を背負った旅の商人。台の上に品物と金貨） */
@@ -597,7 +641,7 @@ function eventHtml(pl: number = ME): string
     else if (ev.type === "rest")
     {
         body = hp <= 0 ? "たき火の暖かさで、倒れていた体が動く。" : "たき火の暖かさに、少し気持ちが落ち着く。どうする？";
-        btns = '<button class="btn" data-act="heal" style="left:300px;top:220px;width:250px;height:48px">体力を12回復する</button><button class="btn" data-act="up" style="left:300px;top:278px;width:250px;height:48px">カードを1枚、強くする（＋25％）</button>';
+        btns = '<button class="btn" data-act="heal" style="left:300px;top:220px;width:250px;height:48px">体力を ' + restAmount(run.members[pl] as Run["members"][number]) + ' 回復する</button><button class="btn" data-act="up" style="left:300px;top:278px;width:250px;height:48px">カードを1枚、強くする（＋25％）</button>' + payHtml(run, pl);
     }
     else
     {
@@ -607,7 +651,7 @@ function eventHtml(pl: number = ME): string
     if (ro && ev.type !== "chest" && ev.type !== "reward" && ev.type !== "shop") btns = "";
     // 仲間がいるときは、左上に仲間の行が入るので、絵を少し小さくして下へ、体力や装備の枠を行の右へ動かす
     const party = Object.keys(run.members).length > 1, art = party ? { x: 48, y: 218, s: 188 } : { x: 24, y: 80, s: 240 };
-    const who = run.members[pl], stats = ["体力 " + hp + "／" + floors.player.hp, "デッキ " + (who?.deck.length ?? 0) + " 枚", currencyName + " " + (who?.coin ?? 0)];
+    const who = run.members[pl], stats = ["体力 " + hp + "／" + maxHpOf(who ?? {}), "デッキ " + (who?.deck.length ?? 0) + " 枚", currencyName + " " + (who?.coin ?? 0)];
     // 仲間がいるときの枠は幅が狭いので、1つずつ改行する。自分の体力などは上の帯にあるので、観戦している人の分だけ出す
     const info = party ? { at: "left:152px;top:" + SIDE_TOP + "px;width:132px;height:150px", text: '<h4 style="line-height:1.4">' + (ro ? esc(nameOf(pl)) : "いまの装備") + "</h4>" + [...(ro ? stats : []), gearLine(who).replace("　", "<br>")].join("<br>") }
         : { at: "left:24px;top:326px;width:240px;height:82px", text: stats.join("　") + "<br>" + gearLine(who) };
@@ -618,6 +662,14 @@ function eventHtml(pl: number = ME): string
         '<div class="panel" style="' + info.at + ';padding:6px 10px;font-size:12px;line-height:1.4;overflow:hidden">' + info.text + "</div>" +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
+}
+
+/** 休憩で、コインを払って回復するボタン（パッシブ「投資」を持つ人だけ）。何度でも押せて、休憩は続く */
+function payHtml(run: Run, pl: number): string
+{
+    const m = run.members[pl], d = m?.passives.map(passiveDef).find(x => x?.fx.restPayCoin);
+    if (!m || !d) return "";
+    return '<button class="btn" ' + (restPay(m) ? "" : "disabled ") + 'data-act="pay" style="left:300px;top:336px;width:250px;height:48px">' + d.fx.restPayCoin + currencyName + "を払って、体力を " + d.fx.restPayHeal + " 回復</button>";
 }
 
 /** 持ち物の画面（いつでも開ける。仲間の分も見られる。捨てられるのは、自分のアイテムだけ） */
@@ -633,7 +685,7 @@ function inventoryHtml(): string
     }
     const mine = who === ME;
     const pick = [0, 1, 2, 3].filter(p => run.members[p]).map(p => '<button class="btn flow' + (p === who ? " go" : "") + '" data-act="invwho" data-i="' + p + '">' + (p === ME ? "★" : "") + esc(nameOf(p)) + "</button>").join("");
-    const tabs = ["持ち物", "デッキ　" + m.deck.length + "枚"].map((t, k) => '<button class="btn flow' + (k === app.invTab ? " go" : "") + '" data-act="invtab" data-i="' + k + '">' + t + "</button>").join("");
+    const tabs = ["持ち物", "パッシブ　" + m.passives.length + "つ", "デッキ　" + m.deck.length + "枚"].map((t, k) => '<button class="btn flow' + (k === app.invTab ? " go" : "") + '" data-act="invtab" data-i="' + k + '">' + t + "</button>").join("");
     let body: string, worn = "";
     if (app.invTab === 0)
     {
@@ -644,9 +696,14 @@ function inventoryHtml(): string
             (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
         worn = wornHtml("weapon", m.weapon, 8, 157) + wornHtml("armor", m.armor, 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
-        body = "<div>体力 " + m.hp + "／" + floors.player.hp + "　" + currencyName + " " + m.coin + "</div>" +
+        body = "<div>体力 " + m.hp + "／" + maxHpOf(m) + "　" + currencyName + " " + m.coin + "</div>" +
             "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）" + (m.relics.length ? "　レリック " + m.relics.length + "個は、この下に続く" : "") + "</div>" + rows +       // 使うボタンのあるアイテムを、レリックより先に置く（レリックが増えても隠れないように）
             (m.relics.length ? '<div class="relics">' + m.relics.map(id => "<div>" + itemArt(id, SIZE.relicBagArt) + "<span><b>" + esc(relicDef(id)?.name ?? "？") + "</b><br><small>" + esc(relicDef(id)?.text ?? "") + "</small></span></div>").join("") + "</div>" : "<div>レリック：まだ無い</div>");
+    }
+    else if (app.invTab === 1)
+    {
+        body = "<div>" + esc(charDef(m.char)?.name ?? "") + "の力。階の最初に1つずつ選んだもの。</div>" + (m.passives.length ? m.passives.map((id, i) => { const d = passiveDef(id);
+            return '<div style="width:520px;text-align:left;border:2px solid ' + SKIN.gold + ";border-radius:6px;background:" + SKIN.goldBg + ';padding:4px 14px;line-height:1.45"><b class="hd" style="font-size:16px;color:' + SKIN.gold + '">' + (d?.floor ?? i + 1) + " 階　" + esc(d?.name ?? "？") + "</b><br>" + esc(d?.text ?? "") + "</div>"; }).join("") : "<div>まだ選んでいない。</div>");
     }
     else
     {
@@ -705,7 +762,7 @@ const settingsHost = {
     party: (): { name: string; color: string }[] => Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
     myName: (): string => nameOf(ME),
     quitText: (): string => app.room ? "あなたが抜けると、全員の遊びが止まる。\nここまでは保存されるので、" + (app.room.isHost ? "" : "ホストの") + "「みんなでつづきから」で再開できる。"
-        : currentScene() === "map" || currentScene() === "floorclear" ? "ここまで保存してある。\n「ひとり：つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\n「ひとり：つづきから」で、このマスの手前から始まる。",
+        : ["map", "floorclear", "passive"].includes(currentScene()) ? "ここまで保存してある。\n「ひとり：つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\n「ひとり：つづきから」で、このマスの手前から始まる。",
     quit: (): void => leaveRoom(),
     changed: (key: string): void =>
     {
@@ -760,6 +817,7 @@ function render(): void
     }
     else if (sc === "battle") h = battleHtml();
     else if (sc === "event") h = eventHtml();
+    else if (sc === "passive") h = passiveHtml();
     else if (sc === "floorclear")
     {
         const run = app.run as Run, waiting = run.ready.includes(ME);
@@ -914,7 +972,11 @@ function onClick(ev: Event): void
     else if (a === "set") openSettings(stageEl, settingsHost);
     else if (a === "pile") { app.pile = i; render(); }
     else if (a === "pileclose") { app.pile = null; render(); }
-    else if (a === "deck") { app.inv = true; app.invFor = ME; app.invTab = 1; render(); }      // 持ち物の画面の「デッキ」を開く（変更前は window.alert）
+    else if (a === "deck") { app.inv = true; app.invFor = ME; app.invTab = 2; render(); }      // 持ち物の画面の「デッキ」を開く（変更前は window.alert）
+    else if (a === "pas") { app.pas = t.dataset.id ?? null; render(); }
+    else if (a === "pasok") { if (app.pas) dispatch({ t: "passive", id: app.pas }); }
+    else if (a === "skill") dispatch({ t: "skill", k: t.dataset.k as ActiveFx });
+    else if (a === "pay") dispatch({ t: "event", c: "pay" });
     else if (a === "pick") dispatch({ t: "event", c: "pick", i });
     else if (a === "sell") dispatch({ t: "sell", slot: t.dataset.slot as "weapon" | "armor" | "item", i });
     else if (a === "buy") dispatch({ t: "buy", sid: String(t.dataset.sid ?? "") });

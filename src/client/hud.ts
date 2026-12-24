@@ -2,7 +2,7 @@
 // 置き方は Slay the Spire 2 にならった（2026-12-24 ユーザーの指示）。絵・枠・印は自前で描く。
 // 戦闘の敵の体力も、同じ棒（hpBar）を使う（2026-12-24 ユーザーが選んだ）。
 // どの画面でも、同じ部品を使う（画面ごとに形が違うと、自分の体力を探すことになるため）。
-import { Battle, battleOf, currencyName, ITEM_MAX, Run, sceneOf } from "../core";
+import { Battle, battleOf, currencyName, ITEM_MAX, maxHpOf, picking, Run, sceneOf } from "../core";
 import floors from "../../data/floors.json";
 import { faceHtml } from "./hero";
 import { itemArt } from "./itemart";
@@ -18,6 +18,7 @@ export function doingOf(run: Run, p: number): Doing
     const m = run.members[p];
     if (m && m.hp <= 0) return Object.values(run.floor.carrying ?? {}).includes(p) ? "carried" : "down";
     if (sceneOf(run, p) === "battle") return battleOf(run, p)?.st[p]?.done ? "wait" : "battle";
+    if (picking(run, p)) return "event";                      // 階の最初の、パッシブ選び
     const st = run.floor.step[p];
     return st === "wait" ? "wait" : st === "event" ? "event" : "move";
 }
@@ -69,7 +70,7 @@ function selfStrip(run: Run, me: number, name: string): string
     const relics = m.relics.slice(0, extra ? HUD.relics - 1 : HUD.relics).map(id => itemArt(id, HUD.relic)).join("") + (extra ? "<b>＋" + extra + "</b>" : "");
     return '<div class="pl me"' + facts(run, me) + ">" + face(m.char, me, HUD.face) +
         '<span class="who"><b>★' + esc(name) + '</b><small class="' + toneOf(doing) + '">' + (doing === "move" ? "あなたの番" : WORDS[doing]) + "</small></span>" +
-        '<span class="stat" title="体力">' + uiIcon("heart", HUD.stat) + "<b>" + hpOf(run, me) + "</b><small>／" + floors.player.hp + "</small></span>" +
+        '<span class="stat" title="体力">' + uiIcon("heart", HUD.stat) + "<b>" + hpOf(run, me) + "</b><small>／" + maxHpOf(m) + "</small></span>" +
         '<span class="stat" title="' + currencyName + '">' + uiIcon("coin", HUD.stat) + "<b>" + m.coin + "</b></span>" +
         '<button class="bagbar" data-act="inv" data-i="' + me + '" title="持ち物を開く">' + slots + '<span class="got">' + relics + "</span></button></div>" +
         '<button class="btn top" data-act="inv" data-i="' + me + '" style="left:600px;width:62px">持ち物</button>' +
@@ -84,7 +85,7 @@ function mateRow(run: Run, p: number, k: number, name: string, fight: Battle | n
     if (!m) return "";
     const line = st && doing === "battle" ? '<small class="go nums"><i class="pip">' + st.energy + "</i>" + uiIcon("card", 15) + st.hand.length + "枚</small>" : '<small class="' + toneOf(doing) + '">' + WORDS[doing] + "</small>";
     return '<button class="pl mate' + (doing === "down" || doing === "carried" ? " out" : "") + '" data-act="inv" data-i="' + p + '"' + facts(run, p) + ' title="' + esc(name) + ' の持ち物を見る" style="top:' + (HUD.mateTop + k * HUD.mateStep) + 'px">' + face(m.char, p, HUD.faceMate) +
-        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), floors.player.hp, "", { block: st?.block ?? 0 }) + line + "</button>";
+        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), maxHpOf(m), "", { block: st?.block ?? 0 }) + line + "</button>";
 }
 
 /** 仲間の行が終わる高さ。この下に、地図の凡例などを置く */
