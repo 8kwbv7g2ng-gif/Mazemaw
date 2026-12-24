@@ -24,7 +24,8 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 - 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。ユーザーの了解でゲームに入れた。キャラには背景の光を当てている（`src/client/relight.ts`）。Design への依頼はまだ無い
-- 2026-12-24 #28 アイテム16種（ユーザーが決定）とレリック11種（ユーザーの確認待ち）のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`）
+- 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）
+- 2026-12-24 #28 #11 上の絵（ブランチ `claude/charming-goldberg-e5gkab`）と、武器・防具の絵（`claude/trusting-cannon-gizgsw`）は、店と持ち物の画面でぶつかる。まとめるのは、武器・防具のセッションが行う（ユーザーが決めた）。両方の表示を残すこと
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 
