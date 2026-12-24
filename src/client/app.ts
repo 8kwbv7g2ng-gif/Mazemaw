@@ -11,8 +11,9 @@ import { mapShape, ringKind } from "./mapshape";
 import { MapScene, mountMap, pawn, roomRing } from "./mapview";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
+import { lootHtml } from "./lootview";
 import { mountShopFx } from "./shopfx";
-import { ShopPick, ShopScene, prepareShop, shopHtml } from "./shopview";
+import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
 import { cardName } from "./wares";
 
@@ -437,12 +438,10 @@ function battleHtml(pl: number = ME): string
 
 const floorsPlayerHp = (): number => floors.player.hp;
 
-function pic(type: PendingEvent["type"]): string
+function pic(type: "mystery" | "rest" | "trap"): string
 {
     const ink = SKIN.ink;
     if (type === "mystery") return '<circle cx="120" cy="120" r="70" fill="' + SKIN.stoneDark + '" stroke="' + SKIN.gold + '" stroke-width="3"/><text x="120" y="152" text-anchor="middle" font-size="96" fill="' + SKIN.gold + '">？</text>';
-    if (type === "chest") return '<rect x="60" y="90" width="120" height="70" rx="6" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M60 90 Q120 40 180 90Z" fill="' + SKIN.woodLight + '" stroke="' + ink + '" stroke-width="3"/><rect x="108" y="100" width="24" height="26" fill="' + SKIN.gold + '" stroke="' + SKIN.dark + '" stroke-width="2"/>';
-    if (type === "reward") return '<rect x="70" y="50" width="100" height="130" rx="8" fill="' + SKIN.cardBg + '" stroke="' + SKIN.gold + '" stroke-width="3"/><circle cx="120" cy="110" r="26" fill="' + SKIN.atk + '" stroke="' + ink + '" stroke-width="2"/>';
     if (type === "rest") return '<path d="M120 50 C90 100 80 140 120 170 C160 140 150 100 120 50Z" fill="' + SKIN.fire + '" stroke="' + SKIN.gold + '" stroke-width="3"/><rect x="85" y="170" width="70" height="10" rx="3" fill="' + SKIN.wood + '"/>';
     return '<path d="M40 150 L70 100 L100 150 L130 100 L160 150 L190 100 L200 150Z" fill="' + SKIN.stone + '" stroke="' + ink + '" stroke-width="3"/><rect x="30" y="150" width="180" height="14" fill="' + SKIN.stoneDark + '"/>';
 }
@@ -466,18 +465,17 @@ function shopScene(run: Run, ev: PendingEvent, pl: number): ShopScene
     return { stock: stockOf(run, ev), me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg), who: pl === ME ? null : esc(nameOf(pl)) };
 }
 
+/** 出来事の画面の左下に出す、体力・デッキ・装備の欄 */
+const statusHtml = (m: Member | undefined): string => '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + (m?.hp ?? 0) + "／" + floors.player.hp + "　デッキ " + (m?.deck.length ?? 0) + " 枚　" + currencyName + " " + (m?.coin ?? 0) + "<br>" + gearLine(m) + "</div>";
+
 function eventHtml(pl: number = ME): string
 {
     const run = app.run as Run, ev = run.ev[pl] as PendingEvent, hp = run.members[pl]?.hp ?? 0, ro = pl !== ME;
     if (ev.type === "shop") return topbar() + shopHtml(shopScene(run, ev, pl));
-    const title = { chest: "宝箱を見つけた！", reward: "ご褒美のカード", rest: "休める場所だ", trap: "罠だ！", mystery: eventDef(ev.eid)?.name ?? "？イベント" }[ev.type];
+    if (ev.type === "chest" || ev.type === "reward") return topbar() + lootHtml({ from: ev.type, cards: ev.type === "chest" ? chestLoot(run, ev) : ev.choices, me: run.members[pl] as Member, who: ro ? esc(nameOf(pl)) : null }, statusHtml(run.members[pl]));
+    const title = { rest: "休める場所だ", trap: "罠だ！", mystery: eventDef(ev.eid)?.name ?? "？イベント" }[ev.type];
     let body = "", btns = "";
-    if (ev.type === "chest" || ev.type === "reward")
-    {
-        body = ev.type === "chest" ? "中にはカードが " + chestLoot(run, ev).length + " 枚。仲間と1枚ずつ分け合う。1枚だけ持っていける。取ったカードは、もう無くなる。" : "戦いのご褒美だ。カードを1枚えらぼう。";
-        btns = (ev.type === "chest" ? chestLoot(run, ev) : ev.choices).map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: ro ? "noop" : "pick" })).join("");
-    }
-    else if (ev.type === "mystery")
+    if (ev.type === "mystery")
     {
         const def = eventDef(ev.eid), me = run.members[pl];
         body = def?.text ?? "";
@@ -493,12 +491,12 @@ function eventHtml(pl: number = ME): string
         body = "床に、仕掛けが見える。さあどうする？";
         btns = '<button class="btn" data-act="hit" style="left:300px;top:220px;width:250px;height:48px">走り抜ける（体力－5）</button><button class="btn" data-act="skip" style="left:300px;top:278px;width:250px;height:48px">引き返す（このマスは、あとで）</button>';
     }
-    if (ro && ev.type !== "chest" && ev.type !== "reward") btns = "";
+    if (ro) btns = "";
     return topbar() +
         '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
-        '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "<br>" + gearLine(run.members[pl]) + "</div>" +
+        statusHtml(run.members[pl]) +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : "選んだら、地図にもどります。") + "</div>" +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
 }
@@ -619,10 +617,11 @@ function render(): void
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
-    const seen = app.watch !== null && sc === "map" ? app.watch : ME, inShop = (sc === "event" || (sc === "map" && app.watch !== null)) && app.run?.ev[seen]?.type === "shop";      // 店は、戦闘と同じ階の床に開く
-    setStage(stageEl, h, inBattle || inShop ? (app.run as Run).floorIndex : null, inShop ? "shop" : "battle");
+    const seen = app.watch !== null && sc === "map" ? app.watch : ME, found = sc === "event" || (sc === "map" && app.watch !== null) ? app.run?.ev[seen]?.type : undefined;
+    const inShop = found === "shop", inLoot = found === "chest" || found === "reward";      // 店・宝箱・ご褒美は、戦闘と同じ階の床に置く
+    setStage(stageEl, h, inBattle || inShop || inLoot ? (app.run as Run).floorIndex : null, inShop ? "shop" : inLoot ? "loot" : "battle");
     if (app.run) preloadBackdrop(app.run.floorIndex);
-    if (sc === "map") prepareShop();
+    if (sc === "map") prepareArt();
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();

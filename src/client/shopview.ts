@@ -7,6 +7,7 @@ import { Pt, seeded } from "./mapshape";
 import { newCanvas } from "./mapsheet";
 import { markSvg } from "./marks";
 import { GOODS_IDS, goodsImg } from "./goodsart";
+import { lootImg } from "./lootview";
 import { merchantImg } from "./merchant";
 import { SKIN, WARES as W } from "./skin";
 import { Face, coinHtml, faceImg, faceOf, gearFace, miniCard } from "./wares";
@@ -118,12 +119,12 @@ const RUG_BOX = { x: 0, y: RUG.top - 8, w: 604, h: RUG.bottom - RUG.top + 24 } a
 const onRug = (u: number, v: number): Pt => { const l = RUG.tl + (RUG.bl - RUG.tl) * v, r = RUG.tr + (RUG.br - RUG.tr) * v; return [l + (r - l) * u, RUG.top + (RUG.bottom - RUG.top) * v]; };
 
 let warming = false;
-/** 地図を見ている間に、店の絵を1つずつ描いておく。店に入った瞬間に全部描くと、遅いスマホで1秒近く止まる（4分の1の速さの計測で 0.7 秒だった） */
-export function prepareShop(): void
+/** 地図を見ている間に、店と宝箱の絵を1つずつ描いておく。店に入った瞬間に全部描くと、遅いスマホで1秒近く止まる（4分の1の速さの計測で 0.7 秒だった） */
+export function prepareArt(): void
 {
     if (warming) return;
     warming = true;
-    const jobs: (() => unknown)[] = [rugHtml, () => merchantImg(150), ...GOODS_IDS.map(id => () => goodsImg(id, 54))];
+    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), rugHtml, () => merchantImg(150), ...GOODS_IDS.map(id => () => goodsImg(id, 54))];
     const next = (): void => { jobs.shift()?.(); if (jobs.length) later(); };
     const later = (): void => { if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 1000 }); else setTimeout(next, 60); };      // Safari には requestIdleCallback が無い
     later();

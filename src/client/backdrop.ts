@@ -1,4 +1,4 @@
-// 戦闘と店の背景。階ごとの絵に、光のゆれと、舞うチリを付ける（仮の見た目。絵は tools/make-backdrops.mjs で作る）。
+// 戦闘・店・宝箱の背景。階ごとの絵に、光のゆれと、舞うチリを付ける（仮の見た目。絵は tools/make-backdrops.mjs で作る）。
 // 光のゆれ：奥の光が弱い絵の上に、強い絵を重ね、その濃さだけを変える（style.css の @keyframes）。
 //   濃さだけなら画面の合成で済むので、スマホでも軽い。絵ごとに光の場所が少し違うので、影も一緒にゆれて見える。
 // 画面の中身は操作のたびに作り直すが、背景まで作り直すと、動きが毎回はじめに戻るので、背景の要素だけは残す（setStage）。
@@ -52,7 +52,7 @@ export function preloadBackdrop(floorIndex: number): void
 }
 
 /** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す。place は、暗くする場所の違い（style.css の [data-place]） */
-export function setStage(stage: HTMLElement, html: string, floorIndex: number | null, place: "battle" | "shop" = "battle"): void
+export function setStage(stage: HTMLElement, html: string, floorIndex: number | null, place: "battle" | "shop" | "loot" = "battle"): void
 {
     stage.dataset.place = place;
     for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas) c.remove();
@@ -119,7 +119,7 @@ function drawDot(color: string): HTMLCanvasElement
 function loop(now: number): void
 {
     raf = 0;
-    if (!box?.isConnected) return;     // 戦闘と店の画面を離れたら止まる
+    if (!box?.isConnected) return;     // 背景のある画面を離れたら止まる
     if (now - last >= FRAME_MS - 2)
     {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;      // ほかのタブから戻ったときに、粒が飛ばないように上限を付ける
