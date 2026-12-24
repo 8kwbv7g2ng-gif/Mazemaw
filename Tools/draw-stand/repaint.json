@@ -553,7 +553,23 @@
    "sheet": "Tools/character-src/repaint/jack_stance.webp",
    "per": 2,
    "mat": "a smirking clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
-   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      286,
+      177,
+      8,
+      0.3
+     ],
+     [
+      758,
+      178,
+      8,
+      0.3
+     ]
+    ]
+   }
   },
   "jack_attack_1": {
    "who": "jack",
@@ -561,7 +577,65 @@
    "sheet": "Tools/character-src/repaint/jack_attack_1.webp",
    "per": 2,
    "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
-   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      228,
+      149,
+      8,
+      0.3
+     ],
+     [
+      750,
+      171,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      266,
+      175,
+      8,
+      0.3
+     ],
+     [
+      780,
+      177,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      254,
+      157,
+      8,
+      0.3
+     ],
+     [
+      732,
+      150,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      254,
+      146,
+      8,
+      0.3
+     ],
+     [
+      770,
+      154,
+      8,
+      0.3
+     ]
+    ]
+   }
   },
   "jack_attack_2": {
    "who": "jack",
@@ -569,7 +643,65 @@
    "sheet": "Tools/character-src/repaint/jack_attack_2.webp",
    "per": 2,
    "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
-   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      264,
+      160,
+      8,
+      0.3
+     ],
+     [
+      691,
+      169,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      252,
+      176,
+      8,
+      0.3
+     ],
+     [
+      774,
+      174,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      254,
+      159,
+      8,
+      0.3
+     ],
+     [
+      756,
+      152,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      270,
+      158,
+      8,
+      0.3
+     ],
+     [
+      807,
+      163,
+      8,
+      0.3
+     ]
+    ]
+   }
   },
   "jack_attack_3": {
    "who": "jack",
