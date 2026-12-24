@@ -11,7 +11,7 @@ h2{font:400 30px 'Yusei Magic',sans-serif;color:var(--gold);margin:12px 0 2px}h2
 .cap{font-size:18px;line-height:1.55;margin:0;color:var(--text)}.cap i{font-style:normal;color:var(--sub)}
 .st{position:relative;width:800px;height:450px;overflow:hidden;background:var(--paper);border-bottom:3px solid var(--ink)}
 .st>img{position:absolute;inset:0;width:800px;height:450px}
-.five{display:flex;gap:5px}.five>div{position:relative!important;width:156px;height:450px;text-align:center;background:var(--panel)}.five i{display:block;height:324px;margin-bottom:20px;border-bottom:2px solid var(--gold)}.five b{display:block;font:400 21px 'Yusei Magic',sans-serif;color:var(--gold);margin-bottom:8px}.five span{font-size:16px}
+.five{display:flex;gap:5px}.five>.new{outline:4px solid var(--gold);outline-offset:-4px}.five>.new i{border-color:var(--gold)}.five>div{position:relative!important;width:156px;height:450px;text-align:center;background:var(--panel)}.five i{display:block;height:324px;margin-bottom:20px;border-bottom:2px solid var(--gold)}.five b{display:block;font:400 21px 'Yusei Magic',sans-serif;color:var(--gold);margin-bottom:8px}.five span{font-size:16px}
 h2 small.ok{color:var(--dark);background:var(--gold);border-radius:5px;padding:1px 9px;font-size:17px}
 .st>.veil{position:absolute;inset:0;background:linear-gradient(to bottom,#1e1a24d0 0 58px,transparent 84px 400px,#1e1a24c0 420px)}
 .st>*{position:absolute}
@@ -34,13 +34,13 @@ h2 small.ok{color:var(--dark);background:var(--gold);border-radius:5px;padding:1
 const SHOPS = [
   { no: 1, state: "決定", name: "荷運びのボッカ", goods: "アイテム", store: "背負った荷物を広げた、つぎはぎの日よけの店", who: "迷宮で拾った、灯火隊の落とし物を売り歩く大男。", line: "「生きて会えたな。先に潜った連中の、忘れ物だ」" },
   { no: 5, state: "決定", name: "迷宮の口のアギト", goods: "レリック", store: "開いた口が店。舌が台、歯がかざり", who: "迷宮が、人をまねて作った商人。頭は、飲みこんだランタン。", line: "「いラっしゃイ。代金ハ、口ノ中へ」" },
-  { no: 6, state: "候補", star: true, name: "鍛冶屋のホムラ", goods: "武器と防具", store: "燃える炉と、金床のある店", who: "灯火隊の武器を打った、力持ちの鍛冶屋。", line: "「その刃、泣いてるよ。ちょいと貸しな！」" },
+  { no: 6, state: "決定", name: "鍛冶屋のホムラ", goods: "武器と防具", store: "燃える炉と、金床のある店", who: "灯火隊の武器を打った、力持ちの鍛冶屋。", line: "「その刃、泣いてるよ。ちょいと貸しな！」" },
   { no: 7, state: "候補", name: "糸つりのイト", goods: "カード", store: "赤い幕の、小さな人形劇の舞台", who: "天井からつられた木の人形。糸を引く手の主は、だれも知らない。", line: "「ようこそ！　お代は、はくしゅとコインで」" },
-  { no: 8, state: "候補", star: true, name: "骨董屋のカラン", goods: "なんでも（掘り出し物）", store: "棺おけを立てた棚と、ろうそくの台", who: "自分が骨になったことに、まだ気づいていない紳士。", line: "「顔色が悪いね、きみ。……わたしも？　まさか」" },
+  { no: 8, state: "決定", name: "骨董屋のカラン", goods: "なんでも（掘り出し物）", store: "棺おけを立てた棚と、ろうそくの台", who: "自分が骨になったことに、まだ気づいていない紳士。", line: "「顔色が悪いね、きみ。……わたしも？　まさか」" },
   { no: 9, state: "候補", name: "光り物好きのキラ", goods: "レリック", store: "枝の巣に、集めた宝の山", who: "光る物に目がない、からすの女主人。", line: "「いいコインね。わたしの巣に、置いていって」" },
   { no: 10, state: "候補", star: true, name: "双子の行商 リンとロン", goods: "カード", store: "しま模様のほろの、大きな荷車", who: "姉のリンが呼びこみ、弟のロンがそろばんをはじく。", line: "「安いよ！」「……そんなに、安くないです」" },
   { no: 2, state: "前の案", name: "小鬼のガラ", goods: "", store: "盾の屋根と、外れた扉の台。がらくたの店", who: "戦うより売るほうがもうかる、と気づいた小鬼。", line: "「いらっしゃイ！　ぜんぶ拾いモノ、ぜんぶ新品！」" },
-  { no: 3, state: "前の案", name: "灯り売りのアカリ婆", goods: "", store: "天秤棒に灯りをつるした、引き出しだらけの店", who: "かさとみのの、小さなおばあさん。迷宮の道にくわしい。", line: "「足もとが暗いねえ。灯りと一緒に、ひとつどうだい」" },
+  { no: 3, state: "前の案", name: "灯り売りのアカリ婆", goods: "アイテム", store: "天秤棒に灯りをつるした、引き出しだらけの店", who: "かさとみのの、小さなおばあさん。迷宮の道にくわしい。", line: "「足もとが暗いねえ。灯りと一緒に、ひとつどうだい」" },
   { no: 4, state: "前の案", name: "殻の店のノロ", goods: "", store: "背中の大きな殻が、そのまま店", who: "ゆっくり話す、かたつむりの老人。危なくなると殻にこもる。", line: "「……ゆっくり、見て、いくと、いい」" },
 ];
 const sword = '<svg width="58" height="42" viewBox="0 0 48 48"><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="#c8ccd8" stroke="#e8dcc0" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="#ffb85c" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -51,11 +51,18 @@ const ui = s => '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}
   ["カード", "装備", "アイテム", "レリック"].map((t, i) => `<div class="b${i ? "" : " go"}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${[4, 4, 3, 2][i]}）</div>`).join("") +
   CARDS.map((c, i) => `<div class="card ${c[0]}" style="left:${302 + i * 124}px;top:172px"><span class="c">1</span><span class="n">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b> ${c[4]}</span></div><div class="b" style="left:${302 + i * 124}px;top:314px;width:104px">${c[5]}コイン</div>`).join("") +
   '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>';
-// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
+// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・five（決まった4人に、5人目の候補を1人ずつ足して並べる）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
 const view = new URLSearchParams(location.search).get("view") || "scene";
 const cell = (s, on) => `<section><div class="st"><img src="scene${s.no}.webp" alt="">${on ? ui(s) : ""}</div><h2>${s.no}　${s.name}${s.star ? " ★" : ""}<small class="${s.state === "決定" ? "ok" : ""}">${s.state}${s.star ? "・おすすめ" : ""}</small></h2><p class="cap">${s.who}<br><i>店：${s.store}${s.goods ? "　／　得意な品（案）：" + s.goods : ""}</i></p></section>`;
-// 最後の枠：決まった2人に、おすすめの3人を足した5人（商人の所だけを切り抜く。x＝切り抜く場所のまんなか、舞台の座標）
-const FIVE = [[1, 172], [6, 160], [10, 160], [8, 150], [5, 172]];
-const five = '<section><div class="st five">' + FIVE.map(([no, x]) => { const s = SHOPS.find(o => o.no === no); return `<div><i style="background:url(scene${no}.webp) ${-(x * 0.72 - 78)}px 0/576px 324px"></i><b>${s.name.replace(/^双子の行商 /, "").replace(/^.*の(?=[ァ-ヶ]+$)/, "")}</b><span>${s.goods.replace("（掘り出し物）", "")}</span></div>`; }).join("") + '</div><h2>おすすめの5人（1・5・6・8・10）</h2><p class="cap">人・骨・迷宮と、見た目がはっきり分かれる組み合わせ。<br><i>得意な品も重ならないので、「どの商人に会えるか」が楽しみになる</i></p></section>';
-document.getElementById("g").innerHTML = view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : SHOPS.filter(s => s.state !== "前の案").map(s => cell(s, view === "screen")).join("") + five;
+// 5人の並び。決まった4人に、5人目を足す（商人の所だけを切り抜く。X＝切り抜く場所のまんなか、舞台の座標）
+const X = { 1: 172, 5: 172, 6: 160, 8: 150, 7: 158, 9: 165, 10: 160, 3: 172 };
+const who5 = (no, on) => { const s = SHOPS.find(o => o.no === no); return `<div class="${on ? "new" : ""}"><i style="background:url(scene${no}.webp) ${-(X[no] * 0.72 - 78)}px 0/576px 324px"></i><b>${s.name.replace(/^双子の行商 /, "").replace(/^.*の(?=[ァ-ヶ]+$)/, "").replace("灯り売りの", "")}</b><span>${s.goods.replace("（掘り出し物）", "")}</span></div>`; };
+const five = (no, title, a, b) => `<section><div class="st five">${[1, 6, 8, 5].map(n => who5(n)).join("")}${who5(no, true)}</div><h2>${title}</h2><p class="cap">${a}<br><i>${b}</i></p></section>`;
+const FIVE = [
+  [10, "10　双子の行商 リンとロン ★おすすめ", "いちばん明るくて、にぎやか。", "背の低い子ども2人なので、ほかの4人と形がはっきり違う。得意な品も重ならない"],
+  [7, "7　糸つりのイト", "少しこわくて、ふしぎ。", "人形なので、ほかの4人と似ていない。得意な品も重ならない"],
+  [9, "9　光り物好きのキラ", "動物の商人が入る。", "得意な品がアギトと同じ「レリック」なので、キラの品を変える"],
+  [3, "3　灯り売りのアカリ婆（前の案）", "やさしくて、ほっとする。", "得意な品がボッカと同じ「アイテム」なので、どちらかの品を変える"],
+];
+document.getElementById("g").innerHTML = view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : view === "five" ? FIVE.map(f => five(...f)).join("") : SHOPS.filter(s => s.state !== "前の案").map(s => cell(s, view === "screen")).join("") + five(...FIVE[0]);
 </script></body></html>
