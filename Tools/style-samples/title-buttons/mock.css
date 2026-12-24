@@ -1,0 +1,19 @@
+/* 見本だけの見た目。色は skin.ts の変数を使う */
+*{box-sizing:border-box}
+body{margin:0;background:var(--dark);color:var(--text);font-family:var(--font-body)}
+.abs{position:absolute}
+.stage{position:relative;width:800px;height:450px;overflow:hidden;background:var(--paper);margin-bottom:10px}
+.bg{left:-150px;top:-16px;width:1100px;height:619px;background-size:100% 100%}
+.veil{inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--dark) 82%,transparent) 0,transparent 34%,transparent 46%,color-mix(in srgb,var(--dark) 88%,transparent) 88%),radial-gradient(ellipse 330px 200px at 400px 190px,transparent 40%,color-mix(in srgb,var(--dark) 74%,transparent) 100%)}
+.logo{position:absolute;left:218px;top:6px;overflow:visible;z-index:2}
+.logo text{font-family:var(--font-head);font-size:98px}
+.bt{z-index:3;display:flex;align-items:center;justify-content:center;gap:8px}
+.bt canvas{position:absolute;pointer-events:none}
+.bt .tx{position:relative;font-family:var(--font-head);font-size:18px;line-height:1.2;text-align:center}
+.bt .tx b{font-weight:400}
+.bt .tx small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text)}
+.bt.k3 .tx small{color:var(--dark)}
+.bt .ic{position:relative;overflow:visible;flex:none}
+.links{left:0;right:0;top:398px;display:flex;justify-content:center;gap:56px;font-family:var(--font-head);font-size:14px;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px}
+.ver{left:14px;bottom:10px;font-size:12px;color:var(--sub)}
+.zoom{position:relative;width:930px;height:104px;margin-bottom:10px;background:var(--paper)}

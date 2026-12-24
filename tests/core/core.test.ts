@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import floors from "../../data/floors.json";
-import { Rng, genFloorMap, mapBox, mapSize, mergeCard, mergeText, starterDeck, runSoloFight, roundHalfUp } from "../../src/core";
+import { Rng, genFloorMap, mapBox, mapSize, mergeCard, mergeText, starterDeck, cardsStarter, runSoloFight, roundHalfUp } from "../../src/core";
 import type { Card } from "../../src/core";
 
 describe("rng", () =>
@@ -27,6 +27,12 @@ describe("rng", () =>
 
 describe("cards", () =>
 {
+    it("あそびかたに見せるカードは、最初のデッキに入っている攻撃と守り", () =>
+    {
+        const { atk, def } = cardsStarter();
+        expect(atk.a).toBeGreaterThan(0); expect(atk.g).toBe(0); expect(def.g).toBeGreaterThan(0);
+        expect(starterDeck()).toEqual(expect.arrayContaining([atk, def]));
+    });
     it("攻撃6+6 の合成は 15（+25%）", () => expect(mergeCard({ a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 })).toEqual({ a: 15, g: 0, n: 1 }));
     it("攻撃と守りを合成すると両方が育つ", () => expect(mergeCard({ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 })).toEqual({ a: 8, g: 6, n: 1 }));
     it("合成のひとことは、数字で言う。両方あるカードは「8／6」、別のカードになったときと数字の無いカードは名前で言う", () =>

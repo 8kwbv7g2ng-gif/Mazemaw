@@ -7,7 +7,7 @@ import { calm } from "./backdrop";
 import { Merge, Shot, ailsGained, energyGain, mergeOf, playedOf, snap } from "./battlediff";
 import { Pt, seeded } from "./mapshape";
 import { brush } from "./marks";
-import { SIZE, SKIN } from "./skin";
+import { HUD, SIZE, SKIN } from "./skin";
 
 /**
  * 時間（ミリ秒）。合成は、錬金しているように見せる（2026-12-24 ユーザー。変更前は、2枚が中央でぶつかるだけで、手札に入るまで 1010。5つの見本は Tools/style-samples/merge-look/）。
@@ -47,7 +47,7 @@ export function mountBattleFx(stage: HTMLElement, b: Battle | null | undefined, 
     cards = b ? Array.from(stage.querySelectorAll<HTMLElement>("#stage>.card[data-i]"), el => ({ el, x: el.offsetLeft, y: el.offsetTop })) : [];
     if (!last || calm()) { layer?.remove(); layer = null; holds = []; return false; }
     if (!layer) { layer = document.createElement("div"); layer.className = "bfx"; layer.inert = true; layer.setAttribute("aria-hidden", "true"); }
-    layer.hidden = stage.querySelector(".over") !== null;      // 持ち物などの画面を開いている間は、その上にかぶせない
+    layer.hidden = stage.querySelector(".over,.settings,.ask") !== null;      // 持ち物・設定などの画面を開いている間は、その上にかぶせない
     stage.append(layer);
     const now = last, start = performance.now(), merge = prev ? mergeOf(prev, now, who) : null;
     if (merge || (prev && JSON.stringify(prev.people[who]?.hand) !== JSON.stringify(now.people[who]?.hand))) drop("merge");      // できたカードをすぐ使ったときは、合成の動きをそこで終える
@@ -236,7 +236,7 @@ function showEnergy(stage: HTMLElement, prev: Shot | null, now: Shot, old: reado
     const who = now.who, turned = prev !== null && prev.turn !== now.turn, played = prev ? playedOf(prev, now, who) : -1, card = old[played];
     const giver = prev && played < 0 ? Object.keys(now.people).map(Number).find(p => p !== who && playedOf(prev, now, p) >= 0) : undefined;
     // 光の出る所：出したカード → カードをくれた仲間の欄 → 番の始まりは自分のキャラ → どれでもなければ、アイテムを使った「持ち物」のボタン
-    const from: Pt = card ? [card.x + CARD[0] / 2, card.y + CARD[1] / 2] : giver !== undefined ? frame(giver) : !prev || turned ? [185, 150] : frame(who, 57);
+    const from: Pt = card ? [card.x + CARD[0] / 2, card.y + CARD[1] / 2] : giver !== undefined ? frame(stage, giver) : !prev || turned ? [HUD.heroMid, 150] : spotOf(stage, ".bagbar");
     const wait = turned || !prev ? ENERGY.turn : hit, mine = energyGain(prev, now, who);
     if (mine > 0)
     {
@@ -248,7 +248,7 @@ function showEnergy(stage: HTMLElement, prev: Shot | null, now: Shot, old: reado
             const to = spot(stage, el);
             spark(from, to, start, at, k);
             hold("energy", () => dot(i), [{ opacity: 0.15 }, { opacity: 0.15 }], start, 0, at + ENERGY.fly);
-            hold("energy", () => dot(i), [{ scale: "1" }, { scale: energy > 5 ? "1.3" : "2.1" }, { scale: ".85" }, { scale: "1" }], start, at + ENERGY.fly, ENERGY.pop);
+            hold("energy", () => dot(i), [{ scale: "1" }, { scale: "1.3" }, { scale: ".85" }, { scale: "1" }], start, at + ENERGY.fly, ENERGY.pop);
         }
         const end = dot(energy - 1);
         if (end) plus(mine, [spot(stage, end)[0] + (end as HTMLElement).offsetWidth / 2 + 23, spot(stage, end)[1]], start, wait + ENERGY.fly);      // 「● × 7」のように長いときも、右どなりに出す（変更前は、丸1つ分の幅に決めていた）
@@ -256,15 +256,17 @@ function showEnergy(stage: HTMLElement, prev: Shot | null, now: Shot, old: reado
     // 仲間にあげた分（番の始まりの分は、自分の分だけを見せる）
     if (prev && !turned) for (const p of Object.keys(now.people).map(Number)) if (p !== who)
     {
-        const n = energyGain(prev, now, p), to = frame(p);
+        const n = energyGain(prev, now, p), to = frame(stage, p);
         if (n <= 0) continue;
         for (let k = 0; k < Math.min(SPARKS, n); k++) spark(from, to, start, wait + k * ENERGY.gap, k);
         plus(n, [to[0], to[1] + 6], start, wait + ENERGY.fly);
     }
 }
 
-/** 上の欄（人 p）の場所。dx＝まん中からのずれ */
-const frame = (p: number, dx = 0): Pt => [12 + p * 196 + 94 + dx, 40];
+/** 画面の部品のまん中。見つからなければ、舞台のまん中の上 */
+function spotOf(stage: HTMLElement, sel: string): Pt { const el = stage.querySelector(sel); return el ? spot(stage, el) : [400, 40]; }
+/** 人 p の表記（自分は上の帯、仲間は左の行。hud.ts）のまん中 */
+const frame = (stage: HTMLElement, p: number): Pt => spotOf(stage, '.pl[data-p="' + p + '"]');
 
 /** 光の粒が、山なりに飛んで、着いた所で輪が広がる */
 function spark(from: Pt, to: Pt, start: number, at: number, k: number): void

@@ -4,7 +4,7 @@
 import { Member } from "../core";
 import { calm } from "./backdrop";
 import { Pt } from "./mapshape";
-import { ART, MERCHANT_AT, PURSE_AT, bagAt, frameAt, ghostArt, goodAt } from "./shopview";
+import { ART, MERCHANT_AT, PURSE_AT, bagAt, ghostArt, goodAt } from "./shopview";
 import { coinImg } from "./inkart";
 import { Shelf, Trade, bagIndex, tradesSince } from "./trades";
 import { wareArt } from "./wares";
@@ -26,12 +26,23 @@ export function mountShopFx(stage: HTMLElement, shelf: Shelf | null, me: number,
     const trades = tradesSince(prev, shelf, me);
     if (trades.length) shows.push({ start: now, trades, from: prev, to: shelf, me });
     shows = shows.filter(s => now - s.start < T.end);
-    for (const s of shows) for (const t of s.trades) play(stage, s, t, members[t.who]);
+    for (const s of shows) for (const t of s.trades) play(stage, s, t, members[t.who], Object.keys(members).length - 1);
     if (shows.length && !raf) raf = requestAnimationFrame(() => tick(stage));
     countPurse(stage, now);
 }
 
-function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): void
+/** 荷物の列に並ばない物（カード・レリックと、仲間が買った物）の行き先。自分なら、カードは「デッキ」のボタン、レリックは上の帯。仲間なら、左の行の顔（hud.ts） */
+function homeOf(stage: HTMLElement, who: number, card: boolean): { el: HTMLElement | null; at: Pt }
+{
+    const row = stage.querySelector<HTMLElement>('.pl[data-p="' + who + '"]'), self = row?.classList.contains("me");
+    const el = !self ? row?.querySelector<HTMLElement>(".face") ?? null : stage.querySelector<HTMLElement>(card ? '.btn[data-act="deck"]' : ".bagbar .got");
+    let x = (el?.offsetWidth ?? 0) / 2, y = (el?.offsetHeight ?? 0) / 2;
+    for (let e: Element | null = el; e instanceof HTMLElement && e !== stage; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+    return { el, at: [x, y] };
+}
+
+/** mates＝左に並ぶ仲間の行の数（品物の置き場所が変わる） */
+function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined, mates: number): void
 {
     const start = s.start, mine = t.who === s.me, a = s.from.held[t.who], b = s.to.held[t.who];
     if (!m || !a || !b) return;
@@ -48,13 +59,13 @@ function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): voi
         for (let i = 0; i < n; i++) nod(purse, start, at + i * T.gap + T.coin * 0.75, 5, 170);
         return;
     }
-    const g = t.good, src = goodAt(g.sid), land = T.lift + T.fly;
+    const g = t.good, src = goodAt(g.sid, mates), land = T.lift + T.fly;
     fade(stage.querySelector('[data-spot="' + g.sid + '"]'), start, 260);
-    // カードとレリックは荷物の列に並ばないので、その人の「持ち物」のボタンへ。仲間が買ったものも、その人の欄へ飛ばす（だれに先を越されたかが分かる）
+    // カードとレリックは荷物の列に並ばないので、上の帯へ。仲間が買ったものは、その人の行へ飛ばす（だれに先を越されたかが分かる）
     const slot = mine && g.kind !== "card" && g.kind !== "relic" ? g.kind : null;
-    const k = slot ? bagIndex(b, slot, b.items.length - 1) : -1, to = slot ? bagAt(k) : frameAt(t.who);
+    const k = slot ? bagIndex(b, slot, b.items.length - 1) : -1, home = homeOf(stage, t.who, g.kind === "card"), to = slot ? bagAt(k) : home.at;
     fly(stage, start, { art: ghostArt(g, m), from: src.at, to, at: 0, ms: land, lift: slot ? 46 : 26, size: [1, slot ? ART.bag / ART.good : g.kind === "card" ? 0.3 : 0.45], turn: [src.tilt, 0], pick: T.lift / land });
-    const dest = slot ? bag(slot, slot === "item" ? b.items.length - 1 : 0) : stage.querySelector('[data-act="inv"][data-i="' + t.who + '"]');
+    const dest = slot ? bag(slot, slot === "item" ? b.items.length - 1 : 0) : home.el;
     if (slot) run(dest, [{ opacity: 0 }, { opacity: 0 }], start, 0, land);      // 飛んでいる間は、行き先の絵を隠す（2つに見えないように）
     run(dest, [{ scale: "1" }, { scale: "1.28" }, { scale: ".94" }, { scale: "1" }], start, land, T.pop);
     ping(stage, start, to, land);

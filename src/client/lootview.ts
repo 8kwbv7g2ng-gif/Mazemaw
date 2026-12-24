@@ -7,7 +7,7 @@ import { SKIN, WARES as W } from "./skin";
 import { bigCard, cardFace } from "./wares";
 
 /** who＝選んでいる人の名前（自分なら null。観戦のときは、見るだけにする） */
-export interface LootScene { from: "chest" | "reward"; cards: readonly Card[]; me: Member; who: string | null }
+export interface LootScene { from: "chest" | "reward"; cards: readonly Card[]; me: Member; who: string | null; party: boolean }
 
 // 絵の升目は 240×176。上の 60 ほどは、カードの後ろに隠れるので、口と金貨が見えるように、箱も袋も低く描く
 const D = SKIN.dark;
@@ -51,14 +51,19 @@ const WORDS = {
 export const lootImg = (from: LootScene["from"], width: number, style = ""): string =>
     '<img class="abs" alt="" draggable="false" src="' + artUrl("loot:" + from, ART[from], 240, 176, 2, 2) + '" style="width:' + width + "px;pointer-events:none;" + style + '">';
 
+/** カードを並べる範囲。仲間がいるときは、左の仲間の行（hud.ts）を避けて、右へ寄せる */
+const WIDE = { x: 0, w: 800 }, BESIDE = { x: 152, w: 640 } as const;
+const CHEST_W = 240;
+
 /** status＝体力・デッキ・装備の欄（ほかの出来事の画面と同じもの） */
 export function lootHtml(s: LootScene, status: string): string
 {
-    const n = s.cards.length, w = n > 3 ? 164 : 180, gap = n > 3 ? 12 : 20, left = Math.round((800 - n * w - (n - 1) * gap) / 2), word = WORDS[s.from];
-    return '<div class="abs lamp loot"></div>' + lootImg(s.from, 240, "left:280px;top:240px") +
-        '<div class="abs hd" style="left:0;width:800px;top:66px;text-align:center;font-size:26px;line-height:1.2;color:var(--gold)">' + word.title + "</div>" +
-        '<div class="abs" style="left:0;width:800px;top:99px;text-align:center;font-size:13px;line-height:1.3">' + word.say(n) + "</div>" +
+    const area = s.party ? BESIDE : WIDE, n = s.cards.length, gap = n > 3 ? 12 : 20, w = Math.min(n > 3 ? 164 : 180, Math.floor((area.w - (n - 1) * gap) / n)), left = area.x + Math.round((area.w - n * w - (n - 1) * gap) / 2), word = WORDS[s.from];
+    const line = '<div class="abs" style="left:' + area.x + "px;width:" + area.w + "px;text-align:center;";
+    return '<div class="abs lamp loot" style="--mid:' + (area.x + area.w / 2) + 'px"></div>' + lootImg(s.from, CHEST_W, "left:" + (area.x + (area.w - CHEST_W) / 2) + "px;top:240px") +
+        line + 'top:66px;font-family:var(--font-head);font-size:26px;line-height:1.2;color:var(--gold)">' + word.title + "</div>" +
+        line + 'top:99px;font-size:13px;line-height:1.3">' + word.say(n) + "</div>" +
         s.cards.map((c, i) => bigCard(cardFace(c, s.me), s.who ? "noop" : "pick", i, "left:" + (left + i * (w + gap)) + "px;top:124px;width:" + w + "px")).join("") + status +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (s.who ? s.who + " が選んでいる所を観戦中（見るだけ）" : "カードを押すと、デッキに入って、地図にもどります。選びなおしはできません。") + "</div>" +
-        (s.who ? '<button class="btn go" data-act="unwatch" style="left:566px;top:344px;width:210px;height:44px;font-size:14px">観戦をやめて地図にもどる</button>' : "");
+        (s.who ? '<button class="btn go" data-act="unwatch" style="left:598px;top:344px;width:190px;height:44px;font-size:14px">観戦をやめて地図にもどる</button>' : "");
 }

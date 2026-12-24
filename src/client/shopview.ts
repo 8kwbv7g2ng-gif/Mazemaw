@@ -13,16 +13,21 @@ import { Face, coinHtml, faceOf, gearFace, miniCard } from "./wares";
 
 /** 選んでいるもの。商人の品は sid、自分の荷物は場所で指す */
 export type ShopPick = { side: "buy"; sid: string } | { side: "sell"; slot: GearKind; i: number };
-/** who＝店にいる人の名前（自分なら null。観戦のときは、見るだけにする）、msg＝直前の売り買いの結果 */
-export interface ShopScene { stock: readonly Good[]; me: Member; pick: ShopPick | null; msg: string; who: string | null }
+/** who＝店にいる人の名前（自分なら null。観戦のときは、見るだけにする）、msg＝直前の売り買いの結果、mates＝左に並ぶ仲間の行の数 */
+export interface ShopScene { stock: readonly Good[]; me: Member; pick: ShopPick | null; msg: string; who: string | null; mates: number }
 
 // ---------- 並べ方（舞台 800×450 での値） ----------
-/** 敷き布の四すみ。奥ほど狭くして、床に置いたように見せる */
-const RUG = { top: 184, bottom: 404, tl: 84, tr: 528, br: 592, bl: 8, split: 0.75 } as const;
+/** 敷き布。奥ほど狭くして、床に置いたように見せる。奥の辺の左右は、並べ方（Layout）ごとに決める */
+const RUG = { top: 184, bottom: 404, br: 592, bl: 8, split: 0.75 } as const;
 /** 1列の置き方。x＝左端、w＝列の幅、step＝間かくの上限、size＝押す場所の幅、y＝上端、tilt＝傾き（度。手で置いたように、少しずつ変える） */
 interface Row { x: number; w: number; step: number; size: number; y: number; tilt: readonly number[] }
 const FAR: Row = { x: 92, w: 444, step: 74, size: 68, y: 162, tilt: [-6, 3, -2, 5] };
 const NEAR: Row = { x: 50, w: 504, step: 72, size: 66, y: 277, tilt: [-8, 5, 0, -4, 6, -5, 8] };
+/** 商人の品の2列と、敷き布の奥の辺（tl・tr）。4人で遊ぶと、左の仲間の行（hud.ts）が奥の列の高さまで下りてくるので、そのときだけ右へ寄せる */
+interface Layout { far: Row; near: Row; tl: number; tr: number }
+const ROOMY: Layout = { far: FAR, near: NEAR, tl: 84, tr: 528 };
+const CROWDED: Layout = { far: { ...FAR, x: 162, w: 414, step: 69, size: 63 }, near: { ...NEAR, x: 85, w: 490, step: 70, size: 64 }, tl: 148, tr: 580 };
+const layoutFor = (mates: number): Layout => (mates > 2 ? CROWDED : ROOMY);
 const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 357, tilt: [] };      // 手前の品との間は 6 以上（買う品と売る品が隣り合うので、押し間違えないように。変更前は NEAR 279・BAG 356 で、4.9 しか空いていなかった）
 /** 絵の大きさ。商人の品と、自分の荷物（飛んでいく絵も、同じ大きさから始まる） */
 export const ART = { good: 54, bag: 38 } as const;
@@ -38,12 +43,10 @@ export const MERCHANT_AT: Pt = [346, 142];
 export const PURSE_AT: Pt = [620, 344];
 /** 荷物の列の、左から k 番目の絵 */
 export const bagAt = (k: number): Pt => [leftOf(BAG, k, 1) + 23, BAG.y + 22];
-/** 上の欄の、その人の「持ち物（見る）」ボタン。並びは app.ts の topbar と同じ */
-export const frameAt = (p: number): Pt => [163 + p * 196, 46];
 /** 商人の品が置いてある所と、傾き */
-export function goodAt(sid: string): { at: Pt; tilt: number }
+export function goodAt(sid: string, mates: number): { at: Pt; tilt: number }
 {
-    const me = shopSlots().find(x => x.sid === sid), far = !me || isFar(me), r = far ? FAR : NEAR, row = shopSlots().filter(x => isFar(x) === far), i = Math.max(0, row.findIndex(x => x.sid === sid));
+    const look = layoutFor(mates), me = shopSlots().find(x => x.sid === sid), far = !me || isFar(me), r = far ? look.far : look.near, row = shopSlots().filter(x => isFar(x) === far), i = Math.max(0, row.findIndex(x => x.sid === sid));
     return { at: [leftOf(r, i, row.length) + r.size / 2, r.y + (me?.kind === "card" ? 45 : me?.kind === "relic" ? 57 : 27)], tilt: tiltOf(r, i) };
 }
 
@@ -101,45 +104,45 @@ function slipHtml(s: ShopScene): string
 
 export function shopHtml(s: ShopScene): string
 {
-    const slots = shopSlots(), far = slots.filter(isFar), near = slots.filter(x => !isFar(x));
+    const look = layoutFor(s.mates), slots = shopSlots(), far = slots.filter(isFar), near = slots.filter(x => !isFar(x));
     const word = s.stock.length ? "「いらっしゃい。<br>　先に買った人の分は、<br>　もう無いよ」" : "「すまないね、品物は<br>　全部売れてしまった」";
     // 商人の絵は、ゆっくり息をする。画面は操作のたびに作り直すので、動きの途中から始める（毎回はじめに戻ると、びくっと動いて見える）
     const breath = "position:absolute;left:236px;top:60px;clip-path:inset(0 0 14% 0);animation-delay:-" + Math.round(performance.now() % 4600) + "ms";
-    return '<div class="abs lamp"></div>' + merchantImg(150, breath, "merchant") + rugHtml() + '<div class="say" style="left:396px;top:74px;width:182px">' + word + "</div>" +
-        far.map((x, i) => goodHtml(s, x.sid, FAR, i, far.length)).join("") + near.map((x, i) => goodHtml(s, x.sid, NEAR, i, near.length)).join("") + bagHtml(s) + slipHtml(s) +
+    return '<div class="abs lamp"></div>' + merchantImg(150, breath, "merchant") + rugHtml(look) + '<div class="say" style="left:396px;top:74px;width:182px">' + word + "</div>" +
+        far.map((x, i) => goodHtml(s, x.sid, look.far, i, far.length)).join("") + near.map((x, i) => goodHtml(s, x.sid, look.near, i, near.length)).join("") + bagHtml(s) + slipHtml(s) +
         '<div class="purse" style="left:608px;top:318px"><small>お金</small>' + coinHtml(s.me.coin, 20) + "</div>" +
         (s.who ? '<button class="btn go" data-act="unwatch" style="left:688px;top:324px;width:100px;height:46px;font-size:14px;line-height:1.2">観戦をやめて<br>地図にもどる</button>' : '<button class="btn" data-act="shopout" style="left:700px;top:324px;width:88px;height:46px;font-size:15px">店を出る</button>') +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (s.who ? s.who + " の買い物を観戦中（見るだけ）" : s.msg || "布の奥が商人の品、手前が自分の荷物。押すと、右に説明が出ます。買い終わったら「店を出る」。") + "</div>";
 }
 
 // ---------- 敷き布の絵 ----------
-let rugUrl = "";
+const rugs = new Map<Layout, string>();
 const RUG_BOX = { x: 0, y: RUG.top - 8, w: 604, h: RUG.bottom - RUG.top + 24 } as const;
-
-/** 布の上の位置（u＝左右、v＝奥から手前。どちらも 0〜1）を、画面の位置にする */
-const onRug = (u: number, v: number): Pt => { const l = RUG.tl + (RUG.bl - RUG.tl) * v, r = RUG.tr + (RUG.br - RUG.tr) * v; return [l + (r - l) * u, RUG.top + (RUG.bottom - RUG.top) * v]; };
 
 let warming = false;
 /** 地図を見ている間に、筆で描く絵（宝箱・敷き布・商人・金貨）を1つずつ描いておく。店に入った瞬間に全部描くと、遅いスマホで1秒近く止まる（4分の1の速さの計測で 0.7 秒だった） */
-export function prepareArt(): void
+export function prepareArt(mates: number): void
 {
     if (warming) return;
     warming = true;
-    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), rugHtml, () => merchantImg(150), () => coinHtml(0, 13)];
+    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), () => rugHtml(layoutFor(mates)), () => merchantImg(150), () => coinHtml(0, 13)];
     const next = (): void => { jobs.shift()?.(); if (jobs.length) later(); };
     const later = (): void => { if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 1000 }); else setTimeout(next, 60); };      // Safari には requestIdleCallback が無い
     later();
 }
 
 /** 敷き布は1回だけ描いて、とっておく（毎回描くと、押すたびに待たされる） */
-function rugHtml(): string
+function rugHtml(look: Layout): string
 {
-    if (!rugUrl) rugUrl = drawRug();
-    return '<img class="abs" alt="" draggable="false" src="' + rugUrl + '" style="left:' + RUG_BOX.x + "px;top:" + RUG_BOX.y + "px;width:" + RUG_BOX.w + "px;height:" + RUG_BOX.h + 'px;pointer-events:none">';
+    const url = rugs.get(look) ?? drawRug(look);
+    rugs.set(look, url);
+    return '<img class="abs" alt="" draggable="false" src="' + url + '" style="left:' + RUG_BOX.x + "px;top:" + RUG_BOX.y + "px;width:" + RUG_BOX.w + "px;height:" + RUG_BOX.h + 'px;pointer-events:none">';
 }
 
-function drawRug(): string
+function drawRug({ tl, tr }: Layout): string
 {
+    // 布の上の位置（u＝左右、v＝奥から手前。どちらも 0〜1）を、画面の位置にする
+    const onRug = (u: number, v: number): Pt => { const l = tl + (RUG.bl - tl) * v, r = tr + (RUG.br - tr) * v; return [l + (r - l) * u, RUG.top + (RUG.bottom - RUG.top) * v]; };
     const [cv, c] = newCanvas(RUG_BOX.w, RUG_BOX.h), rand = seeded(24, 12, 2), p = new Pen(c, SKIN.ink, rand);
     c.translate(-RUG_BOX.x, -RUG_BOX.y);
     const quad = (a: number, b: number, e: number, f: number): Path2D => new Path2D("M" + [onRug(a, b), onRug(e, b), onRug(e, f), onRug(a, f)].map(z => z.join(" ")).join("L") + "Z");
