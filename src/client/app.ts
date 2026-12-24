@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    cardKind, cardDef, rarityOf, RARITY_NAMES, effDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    cardKind, cardDef, rarityOf, RARITY_NAMES, effDef, Battle, foeCount, foeHp, foeSt, intentOf, skillOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
@@ -382,14 +382,16 @@ function foesHtml(b: Battle): string
     let h = '<div class="abs foeveil"></div>';
     for (let i = 0; i < n; i++)
     {
-        const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
+        const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i), skill = dead ? null : skillOf(b, i);
+        const edge = i === n - 1 ? 12 : 0;      // 右端の敵は少し左へ。大技を構えたとき、武器が画面の外へ出ないように
         const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + foeHtml({ slot: i, name: f.name, hp: f.hp, acts: (it?.dmg ?? 0) > 0 }, x + w / 2, 170, x, x + w, 84, limit) +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + foeHtml({ slot: i, name: f.name, hp: f.hp, acts: (it?.dmg ?? 0) > 0, skill }, x + w / 2, 170, x - edge, x + w - edge, 84, limit) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px"><span class="foehp">' + Math.max(0, f.hp) + "</span>／" + f.max + "</div>" +
             '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
-            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:226px;text-align:center;font-size:11px;color:' + SKIN.mix + '">' + esc(stat) + "</div>" +
-            (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:242px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
+            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:221px;text-align:center;font-size:11px;color:' + SKIN.mix + '">' + esc(stat) + "</div>" +
+            (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:234px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
+            (skill ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:251px;line-height:17px;text-align:center"><span class="skill" style="padding:0 4px;font-size:12px">' + esc(skill) + "</span></div>" : "") +
             "</div>" +
             (dead ? "" : '<button class="btn" data-act="foe" data-i="' + i + '" style="left:' + x + 'px;top:72px;width:' + w + 'px;height:200px;background:transparent;border:' + (i === tg ? "3px solid " + SKIN.gold : "1px dashed " + SKIN.sub) + ';box-shadow:none;opacity:' + (i === tg ? 1 : 0.5) + '"></button>');
     }
@@ -399,7 +401,7 @@ function foesHtml(b: Battle): string
 /** 敵が複数のとき：中央の「敵の次の行動」の枠。敵ごとの行動を並べる */
 function intentsHtml(b: Battle, blk: number): string
 {
-    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + "　<b>" + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : ""); });
+    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + "　<b>" + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + (skillOf(b, i) ? '　<span class="skill">大技</span>' : ""); });
     return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk : "") + "</div></div>";
 }
 
@@ -436,9 +438,9 @@ function battleHtml(pl: number = ME): string
 {
     const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
     if (!b) return "";
-    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
+    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0, skill = multi || b.kind === "boss" ? null : skillOf(b, 0);
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
-    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : b.kind === "boss" ? bossSvg() : foeHtml({ slot: 0, name: b.enemy.name, hp: b.enemy.hp, acts: d.dmg > 0 }, 615, 211, 508, 792, 150)) +
+    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : b.kind === "boss" ? bossSvg() : foeHtml({ slot: 0, name: b.enemy.name, hp: b.enemy.hp, acts: d.dmg > 0, skill }, 615, 211, 508, 792, 150)) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b>" + (b.counter?.[pl] ? '<br><span style="color:' + SKIN.atk + '">反撃 ' + b.counter[pl] + "</span>" : "") + (b.parry?.includes(pl) ? '<br><span style="color:' + SKIN.def + '">受け流し</span>' : "") + (b.taunt === pl ? '<br><span style="color:' + SKIN.def + '">かばい中</span>' : "") + "</div>" +
@@ -446,14 +448,14 @@ function battleHtml(pl: number = ME): string
         '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
         ((b.poison ?? 0) > 0 || (b.weak ?? 0) > 0 || (b.stun ?? 0) > 0 ? '<div class="abs" style="left:510px;width:210px;top:270px;text-align:center;font-size:12px;color:' + SKIN.mix + '">' + [(b.poison ?? 0) > 0 ? "毒 " + b.poison : "", (b.weak ?? 0) > 0 ? "弱体 " + b.weak + "回" : "", (b.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join("　") + "</div>" : "") +
         (b.bleed?.length ? '<div class="abs" style="left:510px;width:210px;top:254px;text-align:center;font-size:12px;color:' + SKIN.atk + '">出血 ' + b.bleed.reduce((n, x) => n + x.dmg, 0) + " ダメージ／番（あと " + Math.max(...b.bleed.map(x => x.turns)) + " 回）</div>" : ""))) +
-        (multi ? intentsHtml(b, blk) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
+        (multi ? intentsHtml(b, blk) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動' + (skill ? '<br><span class="skill">大技：' + esc(skill) + "</span><br>" : "<br>") + '<b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
         summonsHtml(b) +
         handHtml(s?.hand ?? [], ro, b.bonus?.[pl]) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:652px;top:330px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
         '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' 
         )) +
-        '<div class="fx" id="fx" style="width:170px;top:80px"></div>' +
+        '<div class="fx" id="fx" style="width:170px;top:80px"></div><div class="call" id="call"></div>' +
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
@@ -660,8 +662,10 @@ function showFx(): number
     app.fx = "";
     if (!e || !text) return 0;
     const hit = mine ? playHero("attack") : 0, struck = !mine && (text.startsWith("－") || text === "防いだ！");      // struck＝敵の攻撃を受けた
-    e.textContent = text; e.style.left = (mine ? 530 : 100) + "px"; e.style.animationDelay = (struck ? foesAttack() : hit) + "s";
-    e.classList.remove("on"); void e.offsetWidth; e.classList.add("on");      // 同じ画面で続けて出すときも、始めから動かす
+    const foe = struck ? foesAttack() : null, call = document.getElementById("call");
+    e.textContent = text; e.style.left = (mine ? 530 : 100) + "px"; e.style.animationDelay = (foe?.hit ?? hit) + "s";
+    if (call) call.textContent = foe?.skills.join("・") ?? "";      // 出した大技の名前
+    for (const x of [e, ...(call?.textContent ? [call] : [])]) { x.classList.remove("on"); void x.offsetWidth; x.classList.add("on"); }      // 同じ画面で続けて出すときも、始めから動かす
     return hit;
 }
 

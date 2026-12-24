@@ -100,11 +100,12 @@ export function paint3d(page, job)
  * 全体を1回、部品だけを1回ずつ描く。部品 k の絵は「全体の絵で k が見えている所」＋「手前の部品に隠れている所（k だけの絵から）」。
  * だから、動かさずに重ねると全体の絵と同じになり、動かしても穴があかない。
  * ups[k]＝その部品が付いている親の番号（無ければ −1）、low＝足もとの幅を測る高さ（絵の高さの割合）。
+ * grips＝にぎられている部品の番号。手（奥に重ねる部品）に隠れた所は、上の絵に入らないので、手の奥に重ねる別の部品（番号は N＋k）として書き出す。手から落ちたときに、2つに切れて見えない
  * marks[k]＝その部品の軸と先の場所 [x, y, x, y]（書き出す絵の中の割合 0〜1。つなぎ目に線を描かないために使う）
  */
 export function paintParts(page, job)
 {
-    return page.evaluate(async ({ shape, paint, ints, vals, colors, marks, ups, low, w, h, ss, q }) =>
+    return page.evaluate(async ({ shape, paint, ints, vals, colors, marks, ups, grips = [], low, w, h, ss, q }) =>
     {
         const W = Math.round(w * ss), H = Math.round(h * ss), N = marks.length, P = globalThis.openGl(W, H, shape, paint, ints), size = W * H;
         await P.shape(vals, { uPart: -1 }); P.paint({ ...colors, uJoint: [-9, -9, -9, -9] });
@@ -140,6 +141,16 @@ export function paintParts(page, job)
             for (let n = 0; n < near; n++) { const add = []; for (let i = W; i < size - W; i++) if (!mine[i] && own[i] >= 0 && rank[own[i]] > rank[k] && (mine[i - 1] || mine[i + 1] || mine[i - W] || mine[i + W])) add.push(i); for (const i of add) mine[i] = 1; }
             put(i => own[i] === k ? all : own[i] >= 0 && rank[own[i]] > rank[k] && solo[k]?.[i * 4 + 3] ? solo[k] : mine[i] ? all : null);
             const c = cut(); if (c) cuts.push({ k, ...c });
+        }
+        for (const k of grips)
+        {
+            if (!solo[k] || !order.includes(k)) continue;
+            const hid = new Uint8Array(size); let n = 0, first = N;
+            for (let i = 0; i < size; i++) if (own[i] >= 0 && rank[own[i]] < rank[k] && solo[k][i * 4 + 3] > 200) { hid[i] = 1; n++; first = Math.min(first, rank[own[i]]); }
+            if (n < 60 * ss * ss) continue;
+            for (let r = 0; r < near * 2; r++) { const add = []; for (let i = W; i < size - W; i++) if (!hid[i] && solo[k][i * 4 + 3] && (hid[i - 1] || hid[i + 1] || hid[i - W] || hid[i + W])) add.push(i); for (const i of add) hid[i] = 1; }      // 継ぎ目が、少し重なるように
+            put(i => hid[i] ? solo[k] : null);
+            const c = cut(), at = cuts.findIndex(d => d.k < N && rank[d.k] >= first); if (c) cuts.splice(at < 0 ? 0 : at, 0, { k: N + k, ...c });
         }
         put(() => all); const whole = small.toDataURL("image/png"), foot = sc.getImageData(0, Math.round(low * h), w, h - Math.round(low * h)).data; let l = w, r = 0; for (let i = 0; i < foot.length / 4; i++) if (foot[i * 4 + 3] > 100) { l = Math.min(l, i % w); r = Math.max(r, i % w); }
         P.close();

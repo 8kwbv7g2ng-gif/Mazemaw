@@ -1,6 +1,6 @@
 ---
 name: character-motion
-description: 戦闘のキャラの動き（構え・待機・攻撃・防御・ダメージ・倒れる）を作る・直す・動画やマネキンから写すときの手順と点検。src/client/rig.ts・rigs.ts・foes.ts（敵の動き）、tools/make-rig-art.py を触る前に読む
+description: 戦闘のキャラの動き（構え・待機・攻撃・防御・ダメージ・倒れる）を作る・直す・動画やマネキンから写すときの手順と点検。src/client/rig.ts・rigs.ts・foes.ts・foe-moves.ts（敵の動き）、tools/make-rig-art.py を触る前に読む
 ---
 
 骨組みは自前（`src/client/rig.ts`＝仕組み、`rigs.ts`＝キャラごとの姿勢と動き、`tools/make-rig-art.py`＝絵の切り分け）。構えの形と動きの好みを決めるのはユーザー（`docs/shared-decisions.md`）。
@@ -11,23 +11,27 @@ description: 戦闘のキャラの動き（構え・待機・攻撃・防御・�
 
 確認用に、`?char=noa` を URL に付けると、1人プレイのキャラを変えられる。
 
-## 敵の動き（`src/client/foes.ts` の表）
-ふつうの敵30体は、部品に分けた絵を `src/client/foe.ts` が軸でつないで描く。待機・攻撃・ダメージ・倒れるの4つは**共通の動き**（ユーザーが選んだ。動きの形と数値は仮）。
+## 敵の動き（`src/client/foes.ts`・`foe-moves.ts` の表）
+ふつうの敵30体は、部品に分けた絵を `src/client/foe.ts` が軸でつないで描く。待機・ふだんの攻撃・ダメージは**共通の動き**、大技と倒れ方は**1体ずつ専用**（どちらもユーザーが決めた。動きの形と数値は仮）。
 - `STYLES`：敵ごとの、体の形・攻撃のしかた・動きの大きさ（`size`）・待機の遅さ（`slow`）。違う型に変えるなら、ここだけ直す
 - `BODIES`：体の形（man・beast・spider・robe・eye）ごとの、待機・ダメージ・倒れる。`feet` は床に着けておく足
 - `ATTACKS`：攻撃の型（swing 振り下ろす・spear 突く・bite かみつく など）
-- `FOE_MOTIONS`：1体だけの専用の動き。書くと、共通の動きより優先になる
+- `SKILLS`（`foe-moves.ts`）：大技。`skill(当たる秒, 構え, こま, 光)` で書く。構え（`ready`）は、次の行動が大技の間くり返す。立ち姿へ戻る分は自動で足す。名前と出す番は `data/enemies.json` の `skill`
+- `DOWNS`（`foe-moves.ts`）：倒れ方。`down(床に着く秒, こま, 外れる部品, ほこりの数)`。`loose` に書いた部品（武器・首など）は、体から外れて床へ落ちる
+- `src/client/foe-fx.ts`：技の光とほこり（22種）。同じ秒なら同じ形になるように、乱数は番号から作る
 
 書き方
 1. `node tools/foe-check.mjs s1` で、部品の名前・親・軸の図を見る（id は `data/enemies.json`）。部品の名前は `head`・`torso`・`armL`→`foreL`→`itemL`、`armR`→`foreR`→`itemR`、`thighL`→`shinL`、`thighR`→`shinR`、`back`。獣・翼・尻尾・2つめの頭などは、敵ごとに名前が違う。L が敵の前（画面の左＝プレイヤーの側）
 2. `r` は度で＋が時計回り、`x`・`y` は右・下が＋、`s` は大きさ。親を動かすと子も付いてくる。書かない部品は立ち姿のまま。`root` は体全体。攻撃は左（−）へ踏み込む
 3. 構えの違う敵で共通に使う攻撃は、腕と武器を `to`（向ける方向。0＝右、90＝下、180＝左、270＝上）で書く。`r` で書くと、敵ごとに当たる向きがずれる。肩は、裏側が見えない角度で止まる
 4. 足は書かない。体を動かすと、足が床に残るように、ひざが自動で曲がる。踏み込むときだけ、行き先を `footL: step(x, y)` で書く（y が−で持ち上げる）。届かないときは、腰が自動で落ちる。垂れた腕や触手の先も、床の下へは出ない
-5. `lag` は、遅れて付いてくる部品と秒数。`hit` は当たる瞬間（0.35秒以内。ダメージの数字は、この瞬間に出る）
-6. 点検：`node tools/foe-check.mjs check`（全部の動きを数字で。跳ねる・床の下・足のずれ）→ `node tools/foe-check.mjs s1,s2 attack`（1体1行の一覧。`all` なら全部）の画像を**必ず目で見る**
-7. 絵を直すときは `tools/enemy/list.mjs`（30体の表）と `tools/enemy/parts.glsl` → `WHO=s1 node tools/make-enemies.mjs`。軸や先の場所だけなら `META=1` を付ける（絵は描き直さない）
+5. `lag` は、遅れて付いてくる部品と秒数。`hit` は当たる瞬間（ふだんの攻撃は0.35秒以内、大技は0.4〜0.9秒。ダメージの数字は、この瞬間に出る）
+6. 点検：`node tools/foe-check.mjs check`（全部の動きを数字で。跳ねる・床の下・足のずれ）→ `node tools/foe-check.mjs s1,s2 attack`（1体1行の一覧。`all` なら全部。動きの名前は idle・attack・hurt・down・ready・skill）の画像を**必ず目で見る**
+7. 絵を直すときは `tools/enemy/list.mjs`（30体の表）と `tools/enemy/parts.glsl` → `WHO=s1 node tools/make-enemies.mjs`。軸や先の場所だけなら `META=1` を付ける（絵は描き直さない）。武器の持ち方は表の `itemL`・`itemR` の2点で決まる。手に隠れた柄は `gripL`・`gripR` として別に書き出す（武器を落としたとき、2つに切れて見えないように）
 
 重さ：まわりの光は、部品ごとに始めに1回だけぼかす。毎こまぼかすと、3体で半分以下のコマ数に落ちた。
+
+失敗の記録：回す向きは、部品の角度でなく**画面で見た向き**の近い方で決める（部品の角度で決めると、振りが逆回りになる）。獣のしっぽは、敵によって `tail` でなく `back`（名前がまちがっていると動かないだけなので、`tests/foe-art.test.ts` が見つける）。
 
 ## 資料（英語。要るものだけ読む）
 - `references/principles.md`：アニメの12原則のゲーム向け版。コマ数の目安、作風ごとの加減

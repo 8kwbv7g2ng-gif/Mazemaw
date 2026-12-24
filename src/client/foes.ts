@@ -1,23 +1,33 @@
-// 敵の動きの表（2026-12-23 ユーザー決定：30体に共通の動き4つ＝待機・攻撃・ダメージ・倒れる）。動きの形と数値は仮。
-// 待機・ダメージ・倒れるは体の形（BODIES）ごと、攻撃は武器の使い方（ATTACKS）ごとに共通。1体だけの専用の動きは、FOE_MOTIONS に書くと、そちらが優先になる。
+// 敵の動きの表。動きの形と数値は仮。
+// 待機・ダメージは体の形（BODIES）ごと、ふだんの攻撃は武器の使い方（ATTACKS）ごとに共通（2026-12-23 ユーザー決定）。
+// 大技と倒れ方は、1体ずつ専用（2026-12-24 ユーザー決定）。foe-moves.ts に書く。BODIES の down は、専用の倒れ方をまだ持たない敵が使う。
 // 手順と部品の名前は .claude/skills/character-motion/SKILL.md の「敵の動き」、点検は node tools/foe-check.mjs <id> <動きの名前>
 import type { Ease } from "./ease";
+import { DOWNS, SKILLS } from "./foe-moves";
 
-/** 部品1つの動き。r＝軸を中心に回す角度（度。＋は時計回り）、x・y＝ずらす量（右・下が＋。体の大きさ size を掛けて使う）、s＝大きさ（1＝そのまま）。
+/** 部品1つの動き。r＝軸を中心に回す角度（度。＋は時計回り）、x・y＝ずらす量（右・下が＋。体の大きさ size を掛けて使う）、s＝大きさ（1＝そのまま）、h＝縦の長さ（1＝そのまま。0.5 なら半分につぶれる）。
  * to＝r の代わりに、向ける方向で書く（度。0＝右、90＝下、180＝左、270＝上。体の傾きは別に足される）。構えの違う敵でも、同じ向きになる */
-export interface Move { r?: number; to?: number; x?: number; y?: number; s?: number }
+export interface Move { r?: number; to?: number; x?: number; y?: number; s?: number; h?: number }
 /** 1つの姿勢。部品の名前 → 動き。書かない部品は、立ち姿のまま。root は体全体（軸は足もと）、footL・footR・handL・handR は床に着けた足の行き先（BODIES の feet） */
 export type FoePose = Record<string, Move>;
 export interface FoeKey { t: number; ease: Ease; p: FoePose }
-/** 1つの動き。どれも立ち姿から始まる。loop＝くり返す、hit＝当たる瞬間（秒）、stay＝終わっても立ち姿へ戻らない（倒れたとき）、lag＝遅れてくる部品と、その秒数 */
-export interface FoeMotion { len: number; keys: FoeKey[]; hit?: number; loop?: boolean; stay?: boolean; lag?: Record<string, number> }
+/** 技の光やほこりの形（描き方は foe-fx.ts）と、色（skin.ts の foeFx） */
+export type FxKind = "slash" | "wave" | "impact" | "shock" | "spikes" | "cloud" | "arrow" | "orb" | "beam" | "jaws" | "fire" | "pillar" | "rings" | "claws" | "chips" | "slab" | "blade" | "veil" | "streak" | "cross" | "chain" | "dust";
+export type FxColor = "steel" | "bone" | "moss" | "ember" | "soul" | "blood" | "dark" | "dust" | "rock";
+/** 技の光やほこり1つ。t＝出る秒、d＝出ている秒数、c＝色、on＝出る場所（hero＝狙われた人、self＝敵自身。無ければ hero）、x・y＝場所のずれ、s＝大きさ（1＝ふつう）、r＝向き（度）、n＝数 */
+export interface Fx { k: FxKind; t: number; d: number; c: FxColor; on?: "hero" | "self"; x?: number; y?: number; s?: number; r?: number; n?: number }
+/** 体から外れて、床へ落ちる部品（子の部品も一緒に落ちる。子も loose に書けば、別々に落ちる）。t＝外れる秒、x＝落ちる場所のずれ、r＝床に着くまでに回る角度（度）、up＝はじめに跳ね上がる速さ（1秒あたり。無ければ 0）。x・up は size を掛けて使う */
+export interface Loose { t: number; x: number; r: number; up?: number }
+/** 1つの動き。どれも立ち姿から始まる（base があれば、その姿勢から）。loop＝くり返す、hit＝当たる瞬間（秒）、stay＝終わっても立ち姿へ戻らない（倒れたとき）、lag＝遅れてくる部品と、その秒数。
+ * lie＝体が床より下へ出そうなとき、出ない所まで持ち上げる（倒れて、体が横になる動き）、loose＝外れて落ちる部品、blend＝前の動きからつなぐ秒数、fx＝いっしょに出す、技の光やほこり */
+export interface FoeMotion { len: number; keys: FoeKey[]; hit?: number; loop?: boolean; stay?: boolean; lag?: Record<string, number>; base?: FoePose; lie?: boolean; loose?: Record<string, Loose>; blend?: number; fx?: Fx[] }
 
 /** 体の形。feet＝床に着けておく足（もも・すね・行き先の名前） */
 interface Body { feet: [string, string, string][]; idle: FoeMotion; hurt: FoeMotion; down: FoeMotion }
 /** 敵ごとの動き方。size＝動きの大きさ（腰の高さが 50 くらいの敵が 1）、slow＝待機の遅さ（重い敵ほど大きく） */
 interface Style { body: BodyName; attack: AttackName; size: number; slow?: number }
 type BodyName = "man" | "beast" | "spider" | "robe" | "eye";
-type AttackName = "swing" | "scoop" | "cleave" | "ram" | "stab" | "spear" | "punch" | "hook" | "charge" | "hop" | "claw" | "grab" | "bite" | "pounce" | "shoot" | "cast" | "glare";
+type AttackName = "swing" | "scoop" | "cleave" | "stab" | "spear" | "punch" | "hook" | "charge" | "hop" | "claw" | "grab" | "bite" | "pounce" | "shoot" | "cast" | "glare";
 
 const LEGS: Body["feet"] = [["thighL", "shinL", "footL"], ["thighR", "shinR", "footR"]];
 const PAWS: Body["feet"] = [["armL", "foreL", "handL"], ["armR", "foreR", "handR"]];
@@ -126,13 +136,6 @@ const ATTACKS: Record<AttackName, FoeMotion> = {
         { t: 0.42, ease: "out", p: { torso: { x: -22, y: 7, r: -14 }, head: { r: 7 }, armR: { r: 24 }, foreR: { r: -14 }, itemR: { r: 0 }, armL: { r: -16 }, foreL: { r: -12 }, back: { r: 14 }, footL: step(-20) } },
         { t: 0.7, ease: "both", p: { torso: { x: -8, y: 3, r: -5 }, head: { r: 2 }, armR: { r: 8 }, foreR: { r: -4 }, footL: step(-9, -5) } },
         { t: 0.95, ease: "both", p: {} } ] },
-    /** 両手で持った大おのごと、体で打ち込む */
-    ram: { len: 0.95, hit: 0.32, lag: { back: 0.09 }, keys: [
-        { t: 0.16, ease: "out", p: { torso: { x: 11, y: 3, r: 14 }, head: { r: -9 }, armR: { r: -5 }, itemR: { r: 5 }, footL: step(-12, -12) } },
-        { t: 0.31, ease: "in", p: { torso: { x: -36, y: 11, r: -21 }, head: { r: 12 }, armR: { r: 6 }, itemR: { r: -13 }, armL: { r: -6 }, footL: step(-32), footR: step(-10, -3) } },
-        { t: 0.42, ease: "out", p: { torso: { x: -37, y: 13, r: -24 }, head: { r: 14 }, armR: { r: 7 }, itemR: { r: -15 }, armL: { r: -7 }, footL: step(-32), footR: step(-10) } },
-        { t: 0.7, ease: "both", p: { torso: { x: -13, y: 4, r: -7 }, head: { r: 4 }, itemR: { r: -4 }, footL: step(-13, -7), footR: step(-4) } },
-        { t: 0.95, ease: "both", p: {} } ] },
     /** 低く構えた短剣で突く */
     stab: { len: 0.95, hit: 0.32, lag: FAST, keys: [
         { t: 0.16, ease: "out", p: { torso: { x: 7, y: 3, r: 8 }, head: { r: -6 }, armR: { r: -18 }, foreR: { r: 8 }, armL: { r: 10 }, footL: step(-10, -9) } },
@@ -235,23 +238,15 @@ const STYLES: Record<string, Style> = {
     t1: { body: "man", attack: "swing", size: 1.1 }, t2: { body: "beast", attack: "bite", size: 0.9 }, t3: { body: "man", attack: "shoot", size: 1.1 }, t4: { body: "spider", attack: "pounce", size: 0.9 }, t5: { body: "robe", attack: "cast", size: 1.1 },
     t6: { body: "man", attack: "scoop", size: 1.05, slow: 1.25 }, t7: { body: "man", attack: "swing", size: 1.15, slow: 1.1 }, t8: { body: "man", attack: "hook", size: 1, slow: 1.5 }, t9: { body: "man", attack: "swing", size: 1.1, slow: 1.3 }, t10: { body: "man", attack: "swing", size: 1.15, slow: 1.3 },
     // 3階
-    u2: { body: "eye", attack: "glare", size: 1 }, u1: { body: "man", attack: "claw", size: 1.05 }, u3: { body: "man", attack: "ram", size: 1.15, slow: 1.25 }, u4: { body: "man", attack: "claw", size: 1.15, slow: 0.85 }, u5: { body: "man", attack: "grab", size: 1, slow: 1.2 },
+    u2: { body: "eye", attack: "glare", size: 1 }, u1: { body: "man", attack: "claw", size: 1.05 }, u3: { body: "man", attack: "swing", size: 1.15, slow: 1.25 }, u4: { body: "man", attack: "claw", size: 1.15, slow: 0.85 }, u5: { body: "man", attack: "grab", size: 1, slow: 1.2 },
     u6: { body: "man", attack: "swing", size: 1.15, slow: 1.25 }, u7: { body: "man", attack: "swing", size: 1.15, slow: 1.3 }, u8: { body: "beast", attack: "bite", size: 1.1, slow: 1.1 }, u9: { body: "man", attack: "cleave", size: 1.2, slow: 1.1 }, u10: { body: "man", attack: "swing", size: 1.2, slow: 1.15 },
 };
 const DEFAULT: Style = { body: "man", attack: "swing", size: 1 };
 
-/** 共通の動きの、1つの部品だけを変えたもの */
-const change = (m: FoeMotion, part: string, moves: Move[]): FoeMotion => ({ ...m, keys: m.keys.map((k, i) => ({ ...k, p: { ...k.p, [part]: moves[i] ?? {} } })) });
-/** 1体だけの、専用の動き。敵の id → 動きの名前（idle・attack・hurt・down）→ 動き */
-export const FOE_MOTIONS: Record<string, Record<string, FoeMotion>> = {
-    u5: { down: change(BODIES.man.down, "torso", [{ x: 10, y: 0, r: 10 }, { x: 8, y: 1, r: 6 }, { x: 0, y: 5, r: -13 }, { x: 0, y: 6, r: -16 }]) },      // 腹が床に着いているので、沈まずに前へつぶれる
-    u3: { down: change(BODIES.man.down, "itemR", [{ r: 4 }, { r: 0 }, { r: -26 }, { r: -32 }]) },      // 両手で持つ柄が、顔にかぶらないように
-};
-
 export function styleOf(id: string): Style & { feet: Body["feet"] } { const s = STYLES[id] ?? DEFAULT; return { ...s, feet: BODIES[s.body].feet }; }
-/** その敵の、動きの名前 → 動き */
+/** その敵の、動きの名前 → 動き。待機・ダメージ・ふだんの攻撃は共通、大技（ready＝力をためる構え、skill＝技）と倒れ方は1体ずつ（foe-moves.ts） */
 export function motionsOf(id: string): Record<string, FoeMotion>
 {
     const s = STYLES[id] ?? DEFAULT, { idle, hurt, down } = BODIES[s.body];
-    return { idle, hurt, down, attack: ATTACKS[s.attack], ...FOE_MOTIONS[id] };
+    return { idle, hurt, down, attack: ATTACKS[s.attack], ...SKILLS[id], ...(DOWNS[id] ? { down: DOWNS[id] } : {}) };
 }

@@ -38,12 +38,13 @@ try
         // 部品の名前・親・軸。敵ごとに変えられる（list.mjs の parts と extra）
         const defs = PARTS.map(([n, parent, a, b]) => { const o = e.parts?.[n]; return o ? { n: o[0], parent: o[1], a: o[2], b: o[3] } : { n, parent, a: e.joint[a], b: b ? e.joint[b] : null }; });
         if (e.extra) defs.push({ n: e.extra[0], parent: "torso", a: e.extra[1], b: e.extra[2] });
-        const names = defs.map(d => d.n), tips = defs.map(d => { const a = onStage(e, d.a), b = onStage(e, d.b ?? d.a); return [...a, ...b]; });
+        const names = defs.map(d => d.n), grips = ["itemL", "itemR"].map(n => names.indexOf(n)).filter(k => k >= 0), nameOf = k => k < names.length ? names[k] : names[k - names.length].replace("item", "grip"), keyOf = n => names.indexOf(n.replace("grip", "item"));      // gripL・gripR＝手に隠れた柄
+        const tips = defs.map(d => { const a = onStage(e, d.a), b = onStage(e, d.b ?? d.a); return [...a, ...b]; });
         const foot = onStage(e, [0, 0, 0]);      // 体のまん中の足もと
         if (META)
         {
             const art = JSON.parse(readFileSync(OUT + "/" + e.id + ".json", "utf-8"));
-            art.parts = art.parts.map(({ n, up, at, end, ...rest }) => ({ n, up, ...joints(defs[names.indexOf(n)], tips[names.indexOf(n)], foot), ...rest }));
+            art.parts = art.parts.map(({ n, up, at, end, ...rest }) => ({ n, up, ...joints(defs[keyOf(n)], tips[keyOf(n)], foot), ...rest }));
             save(e.id, art); continue;
         }
         const job = {
@@ -58,11 +59,11 @@ try
             writeFileSync(DRAFT + "/" + e.id + ".webp", bytes(url)); console.log(e.id, e.name, ((Date.now() - t0) / 1000).toFixed(1) + "秒");
             continue;
         }
-        const r = await paintParts(page, { ...job, ups: defs.map(d => names.indexOf(d.parent)), low: (foot[1] - 14 - uY) / uH, marks: tips.map(([a, b, c, d]) => [(a - uX) / uW, (b - uY) / uH, (c - uX) / uW, (d - uY) / uH]) });
+        const r = await paintParts(page, { ...job, ups: defs.map(d => names.indexOf(d.parent)), grips, low: (foot[1] - 14 - uY) / uH, marks: tips.map(([a, b, c, d]) => [(a - uX) / uW, (b - uY) / uH, (c - uX) / uW, (d - uY) / uH]) });
         // 場所は、体のまん中の足もとを (0, 0) にする
         const left = p => p.x / SCALE + uX - foot[0], top = p => p.y / SCALE + uY - foot[1], used = r.parts.map(p => p.k);
         const parentOf = d => { let n = d.parent; while (n && !used.includes(names.indexOf(n))) n = defs[names.indexOf(n)]?.parent ?? null; return n ? used.indexOf(names.indexOf(n)) : -1; };
-        const parts = r.parts.map(p => ({ n: names[p.k], up: parentOf(defs[p.k]), ...joints(defs[p.k], tips[p.k], foot), x: round(left(p), 2), y: round(top(p), 2), w: p.w, h: p.h, u: p.u, v: p.v }));
+        const parts = r.parts.map(p => ({ n: nameOf(p.k), up: p.k < names.length ? parentOf(defs[p.k]) : used.indexOf(p.k - names.length), ...joints(defs[p.k % names.length], tips[p.k % names.length], foot), x: round(left(p), 2), y: round(top(p), 2), w: p.w, h: p.h, u: p.u, v: p.v }));
         const box = [Math.min(...r.parts.map(left)), Math.min(...r.parts.map(top)), Math.max(...r.parts.map(p => left(p) + p.w / SCALE)), Math.max(...r.parts.map(p => top(p) + p.h / SCALE))].map(v => round(v));
         const data = bytes(r.sheet), ground = r.ground.map(v => round(v / SCALE + uX - foot[0])); writeFileSync(OUT + "/" + e.id + ".webp", data);
         save(e.id, { name: e.name, k: SCALE, aura, box, ground, parts });

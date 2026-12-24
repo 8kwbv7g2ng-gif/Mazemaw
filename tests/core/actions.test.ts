@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillOf, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -905,6 +905,26 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length;
         const rate = (i: number): number => { const l = enemiesFor(i); return l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo); };
         for (const i of [1, 2]) expect(Math.abs(rate(i) - rate(0)), i + 1 + "階").toBeLessThan(0.05);
+    });
+    it("敵30体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
+    {
+        const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as (EnemySpec & { skill: { name: string; at: number } })[];
+        expect(new Set(all.map(e => e.skill.name)).size).toBe(30);
+        for (const e of all)
+        {
+            const dmg = e.pat.map(x => x[0] as number), big = dmg[e.skill.at - 1] ?? 0;
+            expect(e.skill.name.length, e.name).toBeLessThanOrEqual(7);      // 群れのとき、敵1体の幅に入る長さ
+            expect(dmg.filter((_, i) => i !== e.skill.at - 1).every(x => x < big), e.name).toBe(true);
+        }
+    });
+    it("skillOf：大技を出す番だけ、名前を返す。群れの印が付いていても引ける。しびれて動けない番は出さない", () =>
+    {
+        const { b } = duel(1), foe = b.enemy; foe.name = "石ネズミ"; foe.pat = [[4, "self"], [4, "self"], [4, "self"], [10, "self"]];
+        const names = (): (string | null)[] => [1, 2, 3, 4, 5, 8].map(t => { b.turn = t; return skillOf(b, 0); });
+        expect(names()).toEqual([null, null, null, "石かみくだき", null, "石かみくだき"]);
+        foe.name = "石ネズミＢ"; expect(names()[3]).toBe("石かみくだき");
+        b.turn = 4; b.stun = 1; expect(skillOf(b, 0)).toBeNull(); b.stun = 0;
+        foe.name = "迷宮の主"; expect(skillOf(b, 0)).toBeNull();
     });
     it("連斬は2回当たる／運まかせは、当たりとはずれがある／捨て身は体力が減る（0にはならない）", () =>
     {

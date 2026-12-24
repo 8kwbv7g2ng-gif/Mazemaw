@@ -1,6 +1,6 @@
 // 敵の絵と動きを、画像で点検する（src/client/foe.ts で組み立てる。CI には含めない）
 // 使い方：node tools/foe-check.mjs s1            → 部品の名前と軸の図、動かしてみた図（部品の継ぎ目に穴が空かないか）
-//         node tools/foe-check.mjs s1 attack     → foes.ts の動きを、12こまに並べる（上＝絵、下＝影だけ）
+//         node tools/foe-check.mjs s1 attack     → その動きを、12こまに並べる（上＝絵、下＝影だけ）。動きの名前は idle・attack・hurt・down・ready・skill
 //         node tools/foe-check.mjs s1,s2 attack  → 何体かの動きを、1体1行で並べる（all なら全部）
 //         node tools/foe-check.mjs all           → 全部の敵を描いて、動かしたときに体の中のすき間が増えた敵を挙げる（腕と体のあいだの自然なすき間も数えるので、挙がった敵は画像で見る）
 //         node tools/foe-check.mjs check         → 全部の敵の、全部の動きを、60分の1秒ずつ数字で見る（急に跳ねる・床の下へ出る・床に着けた足がずれる）
@@ -40,19 +40,19 @@ const r = await page.evaluate(async ({ id, motion, TEST }) =>
     const lengthOf = m => m.loop ? m.len : m.len + Math.max(0, ...Object.values(m.lag ?? {}));
     if (id === "check")
     {
-        // 1こま（60分の1秒）で動いてよい距離。攻撃は速くてよい。DEEP＝立ち姿のいちばん下より、出てよい量。SLIP＝足のずれ（どれも舞台の値）
-        const FAST = { idle: 4, hurt: 40, down: 40, attack: 75 }, DEEP = 8, SLIP = 7, bad = [];
+        // 1こま（60分の1秒）で動いてよい距離。攻撃は速くてよい（長い剣や鉄球の先）。DEEP＝立ち姿のいちばん下より、出てよい量。SLIP＝足のずれ（どれも舞台の値）
+        const FAST = { idle: 4, ready: 6, hurt: 40, down: 70, attack: 100, skill: 140 }, DEEP = 8, SLIP = 7, bad = [];
         for (const [k, a] of Object.entries(window.art)) for (const [name, m] of Object.entries(window.motionsOf(k)))
         {
             const f = await window.make(k, { [name]: m }), move = f.motions[name], { feet, size } = window.styleOf(k), corners = p => [[p.x, p.y], [p.x + p.w / a.k, p.y], [p.x, p.y + p.h / a.k], [p.x + p.w / a.k, p.y + p.h / a.k]];
             const at = (w, [x, y]) => [w[0] * x + w[2] * y + w[4], w[1] * x + w[3] * y + w[5]], base = Math.max(...a.parts.flatMap(p => corners(p).map(c => c[1]))), worst = { "跳ねる": [0], "床の下": [0], "足のずれ": [0] };
             const note = (what, v, part, t) => { if (v > worst[what][0]) worst[what] = [v, part, t]; };
-            let before = null; f.motion = move; f.from = null;
+            let before = null; f.motion = move; f.from = null; f.dropped.clear();
             for (let t = 0; t <= lengthOf(move); t += 1 / 60)
             {
                 f.mt = t; const pose = f.pose(), w = f.place([1, 0, 0, 1, 0, 0], pose), now = a.parts.map((p, i) => corners(p).map(c => at(w[i], c)));
                 now.forEach((c, i) => { if (before) c.forEach((q, j) => note("跳ねる", Math.hypot(q[0] - before[i][j][0], q[1] - before[i][j][1]), a.parts[i].n, t)); note("床の下", c.map(q => q[1]).sort((x, y) => y - x)[1] - base, a.parts[i].n, t); });      // 箱の角は絵より外にあるので、2番目に低い角で見る
-                if (!pose.root) for (const [, low, foot] of feet) { const i = a.parts.findIndex(p => p.n === low), e = a.parts[i]?.end; if (!e) continue; const [x, y] = at(w[i], e); note("足のずれ", Math.hypot(x - e[0] - (pose[foot]?.x ?? 0), y - e[1] - (pose[foot]?.y ?? 0)), low, t); }
+                if (!pose.root && !m.lie) for (const [, low, foot] of feet) { const i = a.parts.findIndex(p => p.n === low), e = a.parts[i]?.end; if (!e) continue; if (move.loose?.[low]) continue; const [x, y] = at(w[i], e); note("足のずれ", Math.hypot(x - e[0] - (pose[foot]?.x ?? 0), y - e[1] - (pose[foot]?.y ?? 0)), low, t); }
                 before = now;
             }
             const lim = { "跳ねる": FAST[name] ?? 75, "床の下": DEEP, "足のずれ": SLIP };
@@ -70,7 +70,7 @@ const r = await page.evaluate(async ({ id, motion, TEST }) =>
             for (let i = 0; i < N; i++)
             {
                 // 攻撃は、当たる前後を細かく見る
-                const len = lengthOf(m), at = m.hit ? [0, 0.1, 0.17, 0.26, m.hit, 0.45, 0.7, len - 0.001][i] : m.stay ? Math.min(len, len * i / (N - 1)) : Math.min(len - 0.001, len * i / (N - 1));
+                const len = lengthOf(m), at = m.hit ? (m.hit > 0.36 || motion === "skill" ? [0, 0.3, 0.6, 0.8, 1].map(v => v * m.hit).concat([m.hit + 0.08, (m.hit + len) / 2, len - 0.12]) : [0, 0.1, 0.17, 0.26, m.hit, 0.45, 0.7, len - 0.001])[i] : m.stay ? Math.min(len, len * i / (N - 1)) : Math.min(len - 0.001, len * i / (N - 1));
                 f.play(motion); f.from = null; f.mt = at; f.draw(); g.drawImage(f.canvas, i * w, 0, w, h);
                 g.strokeStyle = "#ffffff30"; g.beginPath(); g.moveTo(i * w, (0 - t) * S); g.lineTo(i * w + w, (0 - t) * S); g.stroke(); g.fillStyle = "#ffb85c"; g.font = "14px sans-serif"; g.fillText((i ? "" : k + " ") + at.toFixed(2), i * w + 6, 16);
             }
