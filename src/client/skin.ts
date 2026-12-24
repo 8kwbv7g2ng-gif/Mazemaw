@@ -41,13 +41,22 @@ export const SKIN = {
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
+/**
+ * 地図の紙と線の色「夜の古地図」（2026-12-23 ユーザーが5つの案から選んだ。ほかの案の見本は Tools/style-samples/map-look/）。
+ * paper＝紙（暗いむら・明るいむら）、line＝下絵の線、frame＝縁取りと方位の印、night＝まだ行っていない所の闇の濃さ（1 で真っ暗）、art＝下絵の濃さ。
+ * 部屋のふちは ink、床は tile、闇は dark を使う。手描きの闇（木炭の線）にしたら下絵が沈んだので、紙と下絵を明るくした（変更前 paper #33272c・#82684e、line #e2d0aa、night 0.82、art 0.70）
+ */
+export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cbb994", night: 0.80, art: 0.85 } as const;
+/** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
+export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
+
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 44, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void
