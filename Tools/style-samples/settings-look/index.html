@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>設定画面の5案</title>
+<meta name="claude:search" content="ゲーム中に開く設定画面の見本を、5つの見た目で切り替えて、さわって比べるページ。暗い迷宮のゲーム画面の上で、音・画面・操作・遊び方・仲間の設定を動かせる。開くボタンの場所と、最初に作る範囲も5つずつから選び、答えを写せる。設定メニューのモック、UI案の比較。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<header class="band">
+<h1>設定画面の5案</h1>
+<p>そのまま押して、比べられます。変えた値は、別の案に切り替えても残ります。仲間の名前や数値は見本です。</p>
+</header>
+
+<section class="band looks" aria-label="見た目">
+<div id="opts" class="opts" role="group" aria-label="見た目の案"></div>
+<div id="frame"><div id="stage"></div><button id="unfull" type="button" aria-label="もとの大きさにもどす">×</button></div>
+<div class="tools"><button id="full" type="button">画面いっぱいで見る</button><button id="back" type="button">うしろを地図にする</button></div>
+<div id="about"></div>
+</section>
+
+<section class="band">
+<h2>設定を開くボタンの場所</h2>
+<p>番号は、ボタンを置く場所です。パソコンでは、どれを選んでも Esc キーで開けるようにします。</p>
+<div class="spots" id="spots"></div>
+<div class="picks" id="place" role="radiogroup" aria-label="ボタンの場所"></div>
+</section>
+
+<section class="band">
+<h2>設定できること</h2>
+<p>丸が金色の物は、いまのゲームですぐ効きます。白い丸は、もとになる物（音や練習戦など）を先に作る必要があります。</p>
+<div id="items"></div>
+<h3>最初に作る範囲</h3>
+<div class="picks" id="scope" role="radiogroup" aria-label="最初に作る範囲"></div>
+</section>
+
+<section class="band answer">
+<h2>あなたの答え</h2>
+<p id="said"></p>
+<button id="copy" type="button">答えを写す</button><span id="copied" role="status"></span>
+</section>
+<script src="art.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>
