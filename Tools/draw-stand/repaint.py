@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
 import finish
@@ -154,13 +154,17 @@ def outline(rgb, a, wide=3):
 
 
 def wipe(r, polys, far, lines=()):
-    """塗り直した絵に描き足された余分な物を、背景の色で消す（polys＝囲む点を並べる）。消した所で輪郭線がとぎれたら、黒い線を足す（lines＝通る点を並べる）。
+    """塗り直した絵に描き足された余分な物を、背景の色で消す（polys＝囲む点を並べる）。消した所で輪郭線がとぎれたら、黒い線を足す（lines＝通る点を並べる。
+    始めと終わりが同じ点なら、中も黒く塗る）。
     点は、どちらも塗り直した絵の画素"""
     for some, color in ((polys, np.median(r[far], 0)), (lines, 0)):
         m = Image.new("L", (r.shape[1] * 4, r.shape[0] * 4))
         for p in some:
             p = [(x * 4, y * 4) for x, y in p]
-            ImageDraw.Draw(m).polygon(p, fill=255) if some is polys else ImageDraw.Draw(m).line(p, fill=255, width=10, joint="curve")
+            if some is polys or p[0] == p[-1]:
+                ImageDraw.Draw(m).polygon(p, fill=255)
+            if some is lines:
+                ImageDraw.Draw(m).line(p, fill=255, width=10, joint="curve")
         k = np.asarray(m.resize((r.shape[1], r.shape[0]), Image.BOX)).astype(np.float32)[..., None] / 255
         r = r * (1 - k) + color * k
     return r
@@ -175,10 +179,11 @@ def tint(r, was, m, size, q):
     return r * np.clip((want + 6) / (new + 6), .25, 2.5)
 
 
-def tone(clear, im, w, extra=(), lines=(), fine=()):
-    """塗り直した絵を切り抜き、元の絵の色へもどす。fine＝目のような小さな所で、まわりと混ぜずに細かくもどす円（x, y, 半径, 明るさをもどす割合）"""
+def tone(clear, im, w, extra=(), lines=(), fine=(), spot=()):
+    """塗り直した絵を切り抜き、元の絵の色へもどす。fine＝目のような小さな所で、まわりと混ぜずに細かくもどす円（x, y, 半径, 明るさをもどす割合）。
+    spot＝描き足す小さな光（x, y, 横の半径, 縦の半径, 右下がりのかたむき（度）, 色）"""
     r = np.asarray(im.convert("RGB")).astype(np.float32)
-    if extra:
+    if extra or lines:
         r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24, lines)
     a, c = edge(clear[..., 3], r, w.get("grow", 12))
     r, a = outline(r, a)
@@ -194,6 +199,12 @@ def tone(clear, im, w, extra=(), lines=(), fine=()):
     for x, y, rad, q in fine:
         k = np.clip((1 - np.hypot(ix - x, iy - y) / rad) * 2.5, 0, 1)[..., None]      # ふちの4割で、だんだん混ぜる
         rgb = rgb * (1 - k) + tint(r, was, m, 1.6, q) * k
+    for x, y, rx, ry, turn, color in spot:
+        c, s, light = np.cos(np.radians(turn)), np.sin(np.radians(turn)), np.array(ImageColor.getrgb(color), np.float32)
+        d = np.hypot(((ix - x) * c + (iy - y) * s) / rx, ((iy - y) * c - (ix - x) * s) / ry)
+        for wide, much, dye in ((2.6, .5, light * (.3, .75, .95)), (1.15, 1, light)):      # まわりの淡い光（青み）と、しん
+            k = (np.clip((wide - d) / wide * 1.6, 0, 1) ** 1.5 * much)[..., None]
+            rgb = rgb * (1 - k) + dye * k
     return np.dstack([rgb.clip(0, 255), a * 255]).round().astype(np.uint8)
 
 
@@ -278,7 +289,7 @@ def main():
             print(n, "まだ塗り直していない絵があるので、仕上げない")
             continue
         for d in mine:
-            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "line", "fine")))
+            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "line", "fine", "spot")))
         if "game" in job:
             stand(mine[0]["art"], job, n)
         if "sheet" in job:

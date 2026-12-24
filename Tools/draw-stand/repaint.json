@@ -728,7 +728,91 @@
     2,
     3
    ],
-   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
+   "line": {
+    "1": [
+     [
+      [
+       770,
+       232
+      ],
+      [
+       781,
+       231.6
+      ],
+      [
+       780.4,
+       249
+      ],
+      [
+       770,
+       232
+      ]
+     ]
+    ],
+    "2": [
+     [
+      [
+       736.3,
+       250.5
+      ],
+      [
+       767,
+       267.6
+      ],
+      [
+       767.9,
+       272
+      ],
+      [
+       759.7,
+       274.6
+      ],
+      [
+       742.6,
+       266
+      ],
+      [
+       738.7,
+       262
+      ],
+      [
+       736.3,
+       250.5
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "2": [
+     [
+      754.5,
+      266.3,
+      5.2,
+      3.6,
+      28,
+      "#d2f6ff"
+     ]
+    ]
+   },
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "fine": {
+    "0": [
+     [
+      694,
+      206,
+      13,
+      1
+     ]
+    ],
+    "1": [
+     [
+      755,
+      230,
+      13,
+      1
+     ]
+    ]
+   }
   },
   "noa_2": {
    "who": "noa",
