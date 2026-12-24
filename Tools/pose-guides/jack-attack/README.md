@@ -18,4 +18,4 @@
 
 ## Muse への依頼
 
-依頼は `docs/muse-inbox.md` から出す（共通の文は `muse-prompt.txt`、8体それぞれの説明は `../jack-moves/cells.json`、依頼書は `tools/make-muse-requests.py` が作る）。待機の1枚目ができたら、ほかの依頼に付けて、顔・線・色をそろえる。
+依頼は `docs/muse/jack.md` から出す（共通の文は `muse-prompt.txt`、8体それぞれの説明は `../jack-moves/cells.json`、依頼書は `tools/make-muse-requests.py` が作る）。待機の1枚目ができたら、ほかの依頼に付けて、顔・線・色をそろえる。

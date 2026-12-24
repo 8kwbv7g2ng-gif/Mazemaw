@@ -7,10 +7,10 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_idle_2.md?v=b92fed
-Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_B.png?v=f3e0e6
-Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d
-Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/docs/muse/jack_idle_2.md?v=b92fed
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/guide_idle_B.png?v=f3e0e6
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d
+Image 3: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
@@ -20,15 +20,15 @@ If you cannot open any of these links, do not make anything. Tell me which link 
 
 **Image 1**（姿勢の見本）
 
-![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/guide_idle_B.png?v=f3e0e6)
+![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/guide_idle_B.png?v=f3e0e6)
 
 **Image 2**（キャラの見本）
 
-![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d)
+![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-attack/0_jack.png?v=980f0d)
 
 **Image 3**（先にできた絵）
 
-![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d)
+![Image 3](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/finished_idle.jpg?v=7f399d)
 
 ## Request
 

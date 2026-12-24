@@ -7,9 +7,9 @@ For the image AI: follow only the "Request" section below. The rest is a note fo
 右上のコピーの印を押して、そのままMuseに貼る。画像を付けなくてよい。
 
 ```
-Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/docs/muse/jack_attack_1.md?v=5fe3d5
-Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753
-Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
+Read this request and make the image exactly as written: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/docs/muse/jack_attack_1.md?v=5fe3d5
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9
 If you cannot open any of these links, do not make anything. Tell me which link failed.
 ```
 
@@ -19,11 +19,11 @@ If you cannot open any of these links, do not make anything. Tell me which link 
 
 **Image 1**（姿勢の見本）
 
-![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753)
+![Image 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-attack/guide_A.png?v=1ac753)
 
 **Image 2**（キャラの見本）
 
-![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/jolly-hopper-s8rfez/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9)
+![Image 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/HEAD/Tools/pose-guides/jack-moves/jack_look.png?v=f2daf9)
 
 ## Request
 

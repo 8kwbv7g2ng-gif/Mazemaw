@@ -1,0 +1,5 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright'),fs=require('fs'),mode=process.argv[2];(async()=>{const b=await chromium.launch();
+const open=async()=>{const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.setContent('<body></body>');await p.addScriptTag({path:__dirname+'/out.js'});await p.waitForFunction('window.ok');return p};
+const p0=await open(),I=await p0.evaluate(()=>info);fs.writeFileSync(__dirname+'/info.json',JSON.stringify(I));const jobs=[];
+for(const [s,L] of Object.entries(I))L.forEach((m,i)=>{if(mode==='keys')m.keys.forEach((k,j)=>jobs.push([`k_${s}${i}_${j}`,s,i,k[0],560,420]));else for(let n=0;n<=Math.round(m.len*30);n++)jobs.push([`v_${s}${i}_${String(n).padStart(3,'0')}`,s,i,n/30,540,386]);});
+const run=async p=>{for(let j;j=jobs.shift();)fs.writeFileSync(`${__dirname}/f/${j[0]}.jpg`,Buffer.from((await p.evaluate(a=>shot(...a),j.slice(1))).split(',')[1],'base64'))};await Promise.all([run(p0),open().then(run),open().then(run)]);await b.close()})();

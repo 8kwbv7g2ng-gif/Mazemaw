@@ -4,6 +4,7 @@ export const PROTOCOL_VERSION = 1;
 
 import type { Action } from "./actions";
 import type { Note } from "./actions";
+import { ACTIVES } from "./passives";
 
 export interface LobbyPlayer { i: number; name: string }
 
@@ -43,8 +44,10 @@ export function parseAction(x: unknown): Action | null
         case "card": return int(x.i) ? { t: "card", i: x.i, ...(int(x.e) && x.e >= 0 ? { e: x.e } : {}) } : null;
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
+        case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
+        case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
         case "event":
-            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt" || x.c === "pay") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
         case "sell": return (x.slot === "weapon" || x.slot === "armor" || x.slot === "item") && (x.i === undefined || (Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10)) ? { t: "sell", slot: x.slot, ...(x.i === undefined ? {} : { i: x.i as number }) } : null;
         case "use":
@@ -92,11 +95,6 @@ export function parseMsg(x: unknown): Msg | null
             return typeof x.seed === "number" && typeof x.players === "number" ? { v: 1, t: "start", seed: x.seed >>> 0, players: x.players } : null;
         case "full": return { v: 1, t: "full" };
         case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
-        case "ping": return { v: 1, t: "ping" };
-        case "pong": return { v: 1, t: "pong" };
-        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
-        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
-        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
         case "ping": return { v: 1, t: "ping" };
         case "pong": return { v: 1, t: "pong" };
         case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }

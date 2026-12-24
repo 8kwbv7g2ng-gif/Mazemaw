@@ -1,4 +1,4 @@
-"""Muse（絵を描く AI）への依頼書を作る。docs/muse-inbox.md（入口）と、docs/muse/<名前>.md（1枚につき1つ）を書き出す。
+"""ジャックの絵を Muse（絵を描く AI）に頼む依頼書を作る。docs/muse/jack.md（一覧と、今頼むもの）と、docs/muse/<名前>.md（1枚につき1つ）を書き出す。どのキャラの依頼も、入口は docs/muse-inbox.md（手で書く）。
 使い方：python3 tools/make-muse-requests.py [ブランチ名]   （省くと、今のブランチ。既定のブランチに入ったあとは HEAD を渡す）
 どの依頼も画像で頼む（動画では頼まない）。見本を Image 1 にするのは、キャラの絵を先に置くと、Muse がその姿を8回写してしまったため。
 8体の説明（cells.json）がまだ無い絵は、依頼書を出さない。説明なしで頼むと、同じ姿が並びやすいため（待機の1回目の失敗）
@@ -110,9 +110,9 @@ for key, ja, path, count in MOVES:
         cut = ("決めの姿8つ（始めから終わりまで）" if q == 0 else "間の8コマ") if key in ("idle", "attack", "damage") else f"{q * 8 + 1}〜{q * 8 + 8}"
         rows.append(f"| {ja} {q + 1}枚目 | {cut} | {state} | " + (f"[依頼書]({PAGE}docs/muse/{name}.md) |" if ready else "|"))
 
-head = f"""# Muse への依頼ボックス
+head = f"""# ジャックの絵の依頼
 
-絵を描く AI（Muse）への依頼は、ここから出す。このファイルと `docs/muse/` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
+絵を描く AI（Muse）に、ジャックの絵を頼むページ。ほかのキャラは [依頼ボックス](../muse-inbox.md) から。このファイルと、同じフォルダの `jack_*.md` は、`tools/make-muse-requests.py` が書き出す（手で直さない）。
 
 """
 for now in nows:
@@ -131,7 +131,7 @@ Museに「開けない」と言われたら、[依頼書]({PAGE}docs/muse/{now[0
 """
 if HOLD and not nows:
     head += f"## 今は頼まない（{HOLD}）\n\n決まったら、ここに貼る文が出る。\n\n"
-(ROOT / "docs/muse-inbox.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
+(ROOT / "docs/muse/jack.md").write_text(head + "## 一覧\n\n| 絵 | コマ | 進み具合 | 依頼書 |\n|---|---|---|---|\n" + "\n".join(rows) + """
 
 ## できた絵が届いたら（Claude Code の仕事）
 

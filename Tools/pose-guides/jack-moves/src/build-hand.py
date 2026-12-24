@@ -3,7 +3,6 @@
 もと：Tools/character-src/jack_stance.webp の左（コインを持つ手。体もこれ）と右（開いた手）。向きと頭身は stance.py で決める
 出力：src/client/art/jack_frames.webp と .json。体1枚＋腕だけの小さな絵＋攻撃のコマ（../../jack-attack/src/attack_art.py）＋被ダメージのコマと飛ぶ帽子（damage_art.py）。腕の動きの時刻とコインの飛び方も、json の idle に入る
 """
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -15,10 +14,10 @@ sys.path.insert(0,str(Path(__file__).parent))
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"jack-attack/src"))
 import attack_art                                             # noqa: E402
 import damage_art                                             # noqa: E402
+import flip_art as art                                         # noqa: E402
 import stance                                                 # noqa: E402
 
 ROOT,W,H,png=stance.ROOT,stance.W,stance.H,stance.png
-sp=importlib.util.spec_from_file_location("art",ROOT/"tools/make-frame-art.py");art=importlib.util.module_from_spec(sp);sp.loader.exec_module(art)
 P=stance.point;EDGE,LOW=round(P(608,0)[0]),round(P(608,520)[1])   # これより右・上は、腕だけ（スカーフのふさの右はし、上着のすそより上）
 HAT=lambda c:np.where((np.mgrid[0:H,0:W][1]<EDGE-1)[...,None]&(np.mgrid[0:H,0:W][0]<P(0,330)[1])[...,None],0,c)   # 腕を回すときに、帽子と髪が付いて来ないようにする
 BODY=stance.frame(0);HOLD=HAT(BODY).astype("float32");OPEN=HAT(stance.frame(1)).astype("float32")
@@ -83,5 +82,5 @@ if __name__=="__main__":
     h=damage_art.hat(damage_art.Z*K);c=Image.new("RGBA",(h.width+2*PAD,h.height+2*PAD));c.paste(h,(PAD,PAD));out.append({"n":"hat","im":art.halo(c,(134,158,84)),"ox":c.width/2,"oy":c.height/2})
     g=lambda p:[round((p[0]-AT[0])*K,1),round((p[1]-AT[1])*K,1)];A=fwd(COIN,0,*[q for q in KEYS if q[0]==OUT][0][2:]);B=fwd(PALM,1,0,0,0)
     idle={"len":LEN,"shots":[[0,"arm0"]]+[[round(REST+t,3),f"arm{uniq.index(p)}"] for t,p in seq[1:]],"toss":{"t":[round(REST+next(t for t,p in seq if p[0]==k),3) for k in(1,2)],"a":g(A),"b":g(B),"up":UP,"turns":3}}
-    big=art.pack("jack",out,14,{"idle":idle},2).size;assert max(big)<=4096,big      # これより大きい画像を読めない端末がある。横に並べる数は、縦横が近くなるように決めた
+    big=art.pack("jack",out,14,{"feet":{str(o["n"]):art.feet(o["im"],o["ox"],o["oy"]) for o in out if isinstance(o["n"],int)},"idle":idle},2).size;assert max(big)<=4096,big      # これより大きい画像を読めない端末がある。横に並べる数は、縦横が近くなるように決めた
     print("腕の絵",len(uniq),"体の枠",box,"体のまん中の x",round(P(470,400)[0]*K-box[0]))

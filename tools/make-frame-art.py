@@ -1,21 +1,22 @@
-"""コマ送りの絵を作る。Muse が描いた2枚（1枚に2×2の4コマ、緑の背景）から、使うコマを切り抜いて1枚にまとめる。
-使い方：python3 tools/make-frame-art.py noa   （numpy と Pillow が要る）
-ジャックは、体と腕を分けた絵なので、Tools/pose-guides/jack-moves/src/build-hand.py で作る（光を付ける・まとめる所は、ここのものを使う）
-出力：src/client/art/<名前>_frames.webp と .json。どのコマも、左の足（後ろ足）の接地した所を原点にそろえる。だから、コマが変わっても足がすべらない
+"""姿勢ごとに描いた絵から、なめらかに動かすための部品を作る。Muse が描いた絵（緑の背景）を切り抜き、1つの姿勢を
+「剣の腕・盾・体」の3枚に分けて、1枚にまとめる。姿勢と姿勢の間は、関節の位置を使って src/client/frames.ts が計算する。
+使い方：python3 tools/make-frame-art.py noa   （numpy と Pillow が要る。測った位置は tools/frame-art/<名前>.json）
+出力：src/client/art/<名前>_frames.webp と .json。どの姿勢も、後ろ足のつま先を同じ所にそろえる。だから、足がすべらない
 """
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-SETS = {
-    # use：使うコマ（1〜8）。1・2番は足の形が見本とちがうので使わない
-    "noa": {"src": ["noa_attack_a", "noa_attack_b"], "use": [3, 4, 5, 6, 7, 8], "glow": (111, 156, 255)},
-}
-PAD = 16
+# src：もとの絵。grid＝縦横に何こまあるか、scale＝大きさをそろえる倍率、first＝最初のこまの番号、skip＝使わない番号
+# joints：hip 腰／neck 首／top 頭の上／sh ひじの手前の肩／el ひじ／wr 手首／po 剣の柄の先／ti 剣先／s0・s1 盾の上と下／sw 盾の幅／
+#         h1・k1・a1・t1 後ろ足のつけ根・ひざ・足首・つま先／h2・k2・a2・t2 前足／cl 腰の布の真ん中
+# toe：後ろ足のつま先（原点になる）。shift：原点をつま先からどれだけ左に置くか。foot2：前足のつま先を置く所（つま先から見た位置。床をすべらないようにそろえる）
+# arm・shield：切り分ける形。under：その部品の下にも体があるので、塗り足す範囲。whole：盾が体の後ろにある姿勢で、隠れた所まで描く盾の形。erase：よけいに描かれた所を消す
+SHADE = 0.9                      # 塗り足す所の明るさ（影になる分だけ、少し暗く）
 
 
 def key(im):
@@ -53,62 +54,118 @@ def biggest(m):
     return lab == best
 
 
-def halo(body, color):
-    """体のふちに、キャラの色のうすい光を付ける（暗い背景で形が見えるように）"""
-    glow = Image.new("RGBA", body.size, color + (0,))
-    glow.putalpha(body.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.55)))
-    glow.alpha_composite(body)
-    return glow
+def shape(size, polys, grow=0):
+    """多角形の中を1、外を0にした面。ふちは1画素ぼかす。grow で広げる（＋）・縮める（−）"""
+    im = Image.new("L", size)
+    for p in polys:
+        ImageDraw.Draw(im).polygon([tuple(q) for q in p], fill=255)
+    if grow:
+        im = im.filter((ImageFilter.MaxFilter if grow > 0 else ImageFilter.MinFilter)(abs(grow) * 2 + 1))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(0.8))).astype(float) / 255
+
+
+def fill(rgb, known):
+    """分からない所を、近くの色で埋める（小さくした絵から順に、ぼけた色を敷いていく）"""
+    c, w = rgb * known[..., None], known.copy()
+    stack = []
+    while min(w.shape) > 2:
+        stack.append((c, w))
+        h, v = (w.shape[0] + 1) // 2 * 2, (w.shape[1] + 1) // 2 * 2
+        cp = np.pad(c, ((0, h - c.shape[0]), (0, v - c.shape[1]), (0, 0)))
+        wp = np.pad(w, ((0, h - w.shape[0]), (0, v - w.shape[1])))
+        c = cp.reshape(h // 2, 2, v // 2, 2, 3).sum((1, 3))
+        w = wp.reshape(h // 2, 2, v // 2, 2).sum((1, 3))
+        k = np.maximum(w, 1)
+        c, w = c / k[..., None], w / k
+    low = c / np.maximum(w, 1e-6)[..., None]
+    for c, w in reversed(stack):
+        up = np.repeat(np.repeat(low, 2, 0), 2, 1)[: w.shape[0], : w.shape[1]]
+        low = c + up * (1 - np.clip(w, 0, 1))[..., None]
+    soft = Image.fromarray(low.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(7))      # 四角い模様を消す
+    return np.asarray(soft).astype(float)
+
+
+def grain(rgb, hip):
+    """よろいの細かい模様（さび・きず）だけを、腰当てから取り出して敷きつめる。塗り足した所が、のっぺりしないように"""
+    soft = np.asarray(Image.fromarray(rgb.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(float)
+    x, y = int(hip[0]) - 38, int(hip[1]) + 4
+    p = (rgb - soft)[y:y + 34, x:x + 40]
+    p = np.vstack([np.hstack([p, p[:, ::-1]]), np.hstack([p[::-1], p[::-1, ::-1]])])
+    h, w = rgb.shape[:2]
+    return np.tile(p, (h // p.shape[0] + 1, w // p.shape[1] + 1, 1))[:h, :w] * 0.55
+
+
+def split(big, d):
+    """1つの姿勢の絵を、剣の腕・盾・体に分ける"""
+    rgb, al = big[..., :3], big[..., 3] / 255
+    size = (big.shape[1], big.shape[0])
+    im = lambda c, a: Image.fromarray(np.dstack([c, a * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+    shields = [d["shield"]] + ([d["shield2"]] if "shield2" in d else [])
+    arm, sh = shape(size, [d["arm"]]), shape(size, shields)
+    out = {"arm": im(rgb, al * arm)}
+    if "whole" in d:
+        seen = (al > 0.9) * (shape(size, shields, -2) > 0.5) * (rgb[..., 2] - rgb[..., 0] > 30)
+        whole = shape(size, [d["whole"]])
+        out["shield"] = im(np.where((shape(size, shields) > 0.5)[..., None], rgb, (fill(rgb, seen.astype(float)) + grain(rgb, d["joints"]["hip"])) * SHADE), np.maximum(whole, al * sh))
+    else:
+        out["shield"] = im(rgb, al * sh)
+    # 体：切り取った所は消す（つなぎ目が見えないよう、2画素だけ重ねる）。下に体があるはずの所は、まわりの色を少し暗くして塗り足す
+    cut = np.maximum(shape(size, [d["arm"]], -2), shape(size, shields, -2))
+    known = (al > 0.9) * (np.maximum(shape(size, [d["arm"]], 2), shape(size, shields, 2)) < 0.05) * (rgb[..., 2] - rgb[..., 0] > 30)      # よろいの青だけを手本にする
+    under = shape(size, d["under"]) * np.maximum(arm, sh)
+    wide = np.maximum(shape(size, [d["arm"]], 2), shape(size, shields, 2)) * shape(size, d["under"])      # 剣のふちの色が線になって残らないよう、少し広めに塗る
+    col = np.where((np.maximum(cut, wide) > 0.3)[..., None], (fill(rgb, known.astype(float)) + grain(rgb, d["joints"]["hip"])) * SHADE, rgb)
+    a = np.maximum(al * (1 - cut), under * (al > 0.5))
+    # 切り口のまわりに残った、細い切りくずを消す
+    solid = Image.fromarray(((a > 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(13))
+    near = np.maximum(shape(size, [d["arm"]], 5), shape(size, shields, 5)) > 0.02
+    a = np.where(near & (np.asarray(solid) == 0), 0, a)
+    out["body"] = im(col, a * biggest(a > 0.4))
+    return out
 
 
 def main(name):
-    s = SETS[name]
-    cells = []
+    s = json.loads((ROOT / "tools/frame-art" / f"{name}.json").read_text())
+    cells = {}
     for f in s["src"]:
-        im = Image.open(ROOT / "Tools/character-src" / f"{f}.webp")
-        w, h = im.width // 2, im.height // 2
-        cells += [im.crop((q % 2 * w, q // 2 * h, q % 2 * w + w, q // 2 * h + h)) for q in range(4)]
-    out = []
-    for n in s["use"]:
-        rgb, al = key(cells[n - 1])
+        im = Image.open(ROOT / "Tools/character-src" / f"{f['file']}.webp").convert("RGB")
+        g, w, h = f["grid"], im.width // f["grid"], im.height // f["grid"]
+        for q in range(g * g):
+            if f["first"] + q not in f["skip"]:
+                cells[f["first"] + q] = im.crop((q % g * w, q // g * h, q % g * w + w, q // g * h + h)).resize((round(w * f["scale"]), round(h * f["scale"])), Image.LANCZOS)
+    out, poses = [], {}
+    for n, d in sorted((int(k), v) for k, v in s["poses"].items()):
+        rgb, al = key(cells[n])
+        if "erase" in d:
+            al = al * (1 - shape((al.shape[1], al.shape[0]), [d["erase"]]))
         al = al * biggest(al > 0.5)
-        ys, xs = np.where(al > 0.5)
-        # 後ろ足：下の 22 画素にある、一番左のかたまり
-        low = np.where((al[ys.max() - 60:ys.max() + 1] > 0.5).any(0))[0]
-        gap = np.where(np.diff(low) > 6)[0]
-        foot = low[: gap[0] + 1] if len(gap) else low
-        fx = float(foot.mean())
-        fy = float(np.where((al[:, foot[0]:foot[-1] + 1] > 0.5).any(1))[0].max())
-        x0, x1, y0, y1 = xs.min() - PAD, xs.max() + PAD + 1, ys.min() - PAD, ys.max() + PAD + 1
-        big = np.zeros((y1 - y0, x1 - x0, 4))
-        sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(al.shape[1], x1), min(al.shape[0], y1)
-        big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, :3] = rgb[sy0:sy1, sx0:sx1]
-        big[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0, 3] = al[sy0:sy1, sx0:sx1] * 255
-        body = Image.fromarray(big.clip(0, 255).astype(np.uint8), "RGBA")
-        out.append({"n": n, "im": halo(body, s["glow"]), "ox": fx - x0, "oy": fy - y0})
-        print(n, body.size, "足", round(fx), round(fy))
-    return pack(name, out, 3)
-
-
-def pack(name, out, cols, extra=None, gap=0):
-    """横に cols ずつ並べて、1枚の画像と、それぞれの場所（JSON）にする"""
-    rows = [out[i:i + cols] for i in range(0, len(out), cols)]
-    W = max(sum(o["im"].width + gap for o in r) for r in rows)
-    H = sum(max(o["im"].height for o in r) + gap for r in rows)
-    atlas = Image.new("RGBA", (W, H))
-    y, js = 0, {}
-    for r in rows:
-        x = 0
-        for o in r:
-            atlas.paste(o["im"], (x, y))
-            js[str(o["n"])] = [x, y, o["im"].width, o["im"].height, round(o["ox"], 1), round(o["oy"], 1)]
-            x += o["im"].width + gap   # gap＝となりの絵の色が、ふちににじまないためのすき間
-        y += max(o["im"].height for o in r) + gap
+        fx, fy, big = d["toe"][0] - s["shift"], d["toe"][1], np.dstack([rgb, al * 255])
+        parts = split(big, d)
+        for name_, im in parts.items():
+            bb = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+            bb = (max(0, bb[0] - 2), max(0, bb[1] - 2), min(im.width, bb[2] + 2), min(im.height, bb[3] + 2))
+            out.append({"n": n, "part": name_, "im": im.crop(bb), "at": [round(bb[0] - fx, 1), round(bb[1] - fy, 1)]})
+        J = {k: v if k == "sw" else [round(v[0] - fx, 1), round(v[1] - fy, 1)] for k, v in d["joints"].items()}
+        poses[str(n)] = {"joints": J, "behind": "whole" in d, "parts": {}}
+        if "foot2" in d:
+            dx, dy = d["foot2"][0] + s["shift"] - J["t2"][0], d["foot2"][1] - J["t2"][1]
+            poses[str(n)]["goal"] = {k: [round(J[k][0] + dx * q, 1), round(J[k][1] + dy * q, 1)] for k, q in (("t2", 1), ("a2", 1), ("k2", 0.5))}
+    # 背の高い順に、棚に並べるように詰める
+    W, x, y, row = 1400, 0, 0, 0
+    out.sort(key=lambda o: -o["im"].height)
+    for o in out:
+        if x + o["im"].width > W:
+            x, y, row = 0, y + row + 2, 0
+        o["xy"] = (x, y)
+        x, row = x + o["im"].width + 2, max(row, o["im"].height)
+    atlas = Image.new("RGBA", (W, y + row))
+    for o in out:
+        atlas.paste(o["im"], o["xy"])
+        poses[str(o["n"])]["parts"][o["part"]] = [*o["xy"], *o["im"].size, *o["at"]]
     art = ROOT / "src/client/art"
     atlas.save(art / f"{name}_frames.webp", quality=84, method=6)
-    (art / f"{name}_frames.json").write_text(json.dumps({"size": [W, H], "frames": js, **(extra or {})}, separators=(",", ":")) + "\n")
-    print(W, H, (art / f"{name}_frames.webp").stat().st_size)
-    return atlas
+    (art / f"{name}_frames.json").write_text(json.dumps({"size": list(atlas.size), "poses": poses}, separators=(",", ":")) + "\n")
+    print(atlas.size, (art / f"{name}_frames.webp").stat().st_size)
 
 
 if __name__ == "__main__":
