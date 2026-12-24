@@ -139,7 +139,7 @@ export function wallDistance(s: MapShape, x: number, y: number): number
 }
 
 /** マスの囲み線の種類。near＝押せる（金）、boss＝見つかったボス（赤）、bossnear＝隣にいて押せるボス（赤と金）、cur＝自分のいる所 */
-export type RingKind = "near" | "cur" | "boss" | "bossnear" | "";
+export type RingKind = "near" | "far" | "cur" | "boss" | "bossnear" | "";
 
-/** どの囲み線を付けるか。ボスは、押せるときも赤を残す（金だけにすると、下の帯の「赤い印は、ここから」がどこにも無くなる） */
-export const ringKind = (near: boolean, boss: boolean, here: boolean): RingKind => boss ? (near ? "bossnear" : "boss") : near ? "near" : here ? "cur" : "";
+/** どの囲み線を付けるか。far＝離れた、踏んだことのあるマス（押せるが、隣より控えめにする。全部が同じに光ると、次に調べる所が埋もれる）。ボスは、押せるときも赤を残す（金だけにすると、下の帯の「赤い印は、ここから」がどこにも無くなる） */
+export const ringKind = (near: boolean, boss: boolean, here: boolean, far = false): RingKind => boss ? (near ? "bossnear" : "boss") : near ? (far ? "far" : "near") : here ? "cur" : "";

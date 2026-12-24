@@ -12,8 +12,9 @@ export type Good =
  * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない
  * stock：商人の在庫（全員で共通。最初に入った人が、中身を決める。1人が買えば、その分は無くなる）
  * loot：宝箱の中身（最初に開けたときに、人数分のカードが入る。1人が1枚ずつ取り、全員が取ると空になって、宝箱は無くなる）
+ * trod：このマスに来たことのある人の番号（地図で、離れた所から一度に行けるのは、自分が踏んだマスだけ。2026-12-24 ユーザー決定）。無ければ、まだ誰も来ていない
  */
-export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; eid?: string }
+export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; trod?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; eid?: string }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 

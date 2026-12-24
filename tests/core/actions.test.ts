@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, passiveSum, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -672,6 +672,24 @@ describe("use（みんな用を増やす）", () =>
     });
 });
 
+describe("move（踏んだマスを飛ばす）", () =>
+{
+    it("飛ばして罠のマスに着き、引き返すと、罠の1つ手前に戻る（1マスずつ歩いたときと同じ）", () =>
+    {
+        const r = newRun(5, 1), types = ["start", "empty", "empty", "trap"] as const;
+        r.floor.map = { w: 4, h: 1, start: [0, 0], boss: [-1, -1], tiles: [types.map(type => ({ type, seen: true, cleared: type !== "trap", trod: [0] }))] };
+        r.floor.pos[0] = [0, 0];
+        act(r, 0, { t: "move", x: 3, y: 0 });
+        expect(r.ev[0]?.type).toBe("trap"); expect(r.ev[0]?.back).toEqual([2, 0]);
+    });
+    it("踏んだ記録は、動いた人にだけ付く。始めのマスは全員", () =>
+    {
+        const r = newRun(5, 2), [sx, sy] = r.floor.map.start, [x, y] = moves(r.floor, 0)[0]!;
+        act(r, 0, { t: "move", x, y });
+        expect(r.floor.map.tiles[sy]![sx]!.trod).toEqual([0, 1]); expect(r.floor.map.tiles[y]![x]!.trod).toEqual([0]);
+    });
+});
+
 describe("carry（倒れた仲間を運ぶ）", () =>
 {
     /** 3人。2番が倒れている。0番と2番は同じマス。休憩所の隣まで、0番を連れて行く */
@@ -808,6 +826,96 @@ describe("relic（レリック）", () =>
         const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });                                                      // 勝つ
         expect(r.members[0]!.coin - c0).toBe(10 + 5);                                        // 1階の勝ちの収入 + 金の指輪
+    });
+});
+
+describe("戦いのご褒美（カード3枚から1枚・コイン・レアドロップのレリック）", () =>
+{
+    /** その種で始めて、ひとりの戦いにすぐ勝つ */
+    function winNow(seed: number, relics: string[] = [], players = 1): Run
+    {
+        const r = newRun(seed, players); r.members[0]!.relics = [...relics];
+        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        return r;
+    }
+    const dropSeed = (): number => { for (let s = 1; s < 500; s++) if (winNow(s).ev[0]!.relic) return s; throw new Error("レリックが落ちる種が無い"); };
+
+    it("カードの候補は3枚。コインはもう受け取っていて、画面に出す額と、増えた額が同じ", () =>
+    {
+        for (const relics of [[], ["r3"]])                                                   // r3＝金の指輪（勝つとコイン＋5）
+        {
+            const r = winNow(3, relics), ev = r.ev[0]!;
+            expect(ev.type).toBe("reward"); expect(ev.choices.length).toBe(3);
+            expect(ev.coin).toBe(10 + (relics.length ? 5 : 0)); expect(r.members[0]!.coin).toBe(ev.coin);
+        }
+    });
+    it("パッシブで増えたコインも、画面に出す額に入る", () =>
+    {
+        const r = newRun(3, 1); r.members[0]!.passives = ["lotta-1A"];                       // 貯め込み：勝つたびコインが増える
+        const more = passiveSum(["lotta-1A"], "winCoin"); expect(more).toBeGreaterThan(0);
+        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(r.ev[0]!.coin).toBe(10 + more); expect(r.members[0]!.coin).toBe(10 + more);
+    });
+    it("カードで増えたコインも、画面に出す額に入る", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(r.ev[0]!.coin).toBe(10 + 11); expect(r.members[0]!.coin).toBe(10 + 11);
+    });
+    it("カードを1枚選ぶと、デッキが1枚増えて、地図にもどる。コインとレリックは、二重にもらえない", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], want = r.ev[0]!.choices[1]!;
+        act(r, 0, { t: "event", c: "pick", i: 1 });
+        expect(m.deck.length).toBe(n + 1); expect(m.deck[n]).toEqual(want);
+        expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(r.ev[0]).toBeUndefined();
+    });
+    it("カードは、もらわずに進める。デッキは増えず、その場にいて、コインとレリックはそのまま", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], pos = [...r.floor.pos[0]!];
+        act(r, 0, { t: "event", c: "skip" });
+        expect(m.deck.length).toBe(n); expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(relics.length).toBe(1);
+        expect(r.ev[0]).toBeUndefined(); expect(r.floor.pos[0]).toEqual(pos);
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false);                 // 二度は断れない
+    });
+    it("カードを断れるのは、戦いのご褒美だけ。宝箱では断れない", () =>
+    {
+        const r = newRun(5, 1); r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false); expect(r.ev[0]).toBeDefined();
+    });
+    it("レリックは、決めた確率くらいでしか落ちない。落ちたら、もう持っている", () =>
+    {
+        const N = 1000; let n = 0;                                                           // 1回ごとに迷宮を作るので重い。1000回で、ずれの目安は約1％（変更前 2000）
+        for (let s = 1; s <= N; s++)
+        {
+            const r = winNow(s), id = r.ev[0]!.relic;
+            expect(r.members[0]!.relics).toEqual(id ? [id] : []);
+            if (id) n++;
+        }
+        expect(Math.abs(n / N * 100 - RELIC_DROP_PERCENT)).toBeLessThan(3);
+    });
+    it("もう持っているレリックは落ちない。全部持っていたら、何も落ちない", () =>
+    {
+        const all = RELICS.map(x => x.id), last = all[all.length - 1]!, but1 = all.slice(0, -1); let got = 0;
+        for (let s = 1; s <= 300; s++)
+        {
+            const id = winNow(s, but1).ev[0]!.relic;
+            if (id) { got++; expect(id).toBe(last); }
+            expect(winNow(s, all).ev[0]!.relic).toBeUndefined();
+        }
+        expect(got).toBeGreaterThan(0);
+    });
+    it("落ちた金の指輪は、次の勝ちから効く（その勝ちのコインは増えない）", () =>
+    {
+        const but = RELICS.map(x => x.id).filter(id => id !== "r3"); let seen = 0;
+        for (let s = 1; s <= 300; s++) { const r = winNow(s, but); if (r.ev[0]!.relic === "r3") { seen++; expect(r.ev[0]!.coin).toBe(10); } }
+        expect(seen).toBeGreaterThan(0);
+    });
+    it("レリックをもらうのは勝った人だけ。同じ種なら同じ結果になる", () =>
+    {
+        const s = dropSeed(); expect(serialize(winNow(s))).toBe(serialize(winNow(s)));
+        for (let k = 1; k <= 100; k++) { const r = winNow(k, [], 2); expect(r.members[1]!.relics).toEqual([]); expect(r.members[1]!.coin).toBe(0); }
     });
 });
 
