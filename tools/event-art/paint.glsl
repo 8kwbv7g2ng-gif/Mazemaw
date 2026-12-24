@@ -183,7 +183,7 @@ void main()
         float ts = (uWater - uCam.x) / rd.y;
         if (ts < z - 0.004)
         {
-            vec3 S = vec3(0.0, uCam.x, 0.0) + rd * ts; float dp = 1.0 - exp(-(z - ts) * 0.55), wv = f3(vec3(S.x * 2.6, 0.0, S.z * 8.0)), fr = pow(1.0 - max(-rd.y, 0.0), 4.0);
+            vec3 S = vec3(0.0, uCam.x, 0.0) + rd * ts; float dp = 1.0 - exp(-(z - ts) * 0.20), wv = f3(vec3(S.x * 2.6, 0.0, S.z * 8.0)), fr = pow(1.0 - max(-rd.y, 0.0), 4.0);
             col = mix(col * 0.72, uWaterCol * 0.34, dp * 0.75) + uWaterCol * (smoothstep(0.62, 0.70, wv) * 0.16 + fr * 0.22) + uGlow * smoothstep(0.70, 0.76, wv) * 0.10;
         }
     }

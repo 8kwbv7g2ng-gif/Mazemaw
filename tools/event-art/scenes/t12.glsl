@@ -1,0 +1,16 @@
+//! {"name":"いつもの汁","floor":3,"cam":[1.60,600,165,235],"key":[-2.2,4.0,1.6,0.034],"lamps":[[0.02,0.50,4.10,0.85,"#e08a48",0.4]],"fog":[240,120,0.03],"beams":[[232,110,226,-30,26,64,0.16,"#c8c0b4"],[246,112,262,10,14,40,0.12,"#c8c0b4"]],"motes":["#f0a060",0.10,0.7,0.6]}
+// 石のかまどと、湯気の立つ鍋。木のおわんが二つ
+vec2 scene(vec3 p)
+{
+    begin(p); gStone = vec2(0.95, 0.44); floorStone(p); wallStone(p, 5.9); sideStone(p, -2.7);
+    // かまど：石を組んだ胴。前に火の口
+    vec3 k = p - vec3(0.02, 0, 4.75); if (near(k, vec3(0, 0.45, 0), 1.35)) { float g, an = atan(k.x, -k.z), r = length(k.xz), body = max(r - 0.74 + 0.08 * k.y - stoneFace(vec2(an * 0.8, k.y * 1.1), 12.0, g) * 0.8, k.y - 0.82); float mo = max(length(vec2(k.x, max(k.y - 0.24, 0.0))) - 0.24, k.z + 0.10); addG(max(body, -mo), 3.0, g); add(rbox(k - vec3(0, 0.82, 0), vec3(0.62, 0.05, 0.62), 0.05) - gRough, 3.0); for (int i = 0; i < 5; i++) { float j = float(i); vec3 f = k - vec3(-0.13 + 0.065 * j, 0.10, -0.42 + 0.04 * sin(j * 3.0)); add((length(vec3(f.x, f.y > 0.0 ? f.y * (0.42 + 0.12 * h1(j)) : f.y, f.z)) - 0.058) * 0.8, FIRE); } for (int i = 0; i < 3; i++) add(capsule(k, vec3(-0.18 + 0.15 * float(i), 0.04, -0.75), vec3(0.12 - 0.10 * float(i), 0.09, -0.35), 0.035, 0.035), WOOD); }
+    // 鉄の鍋と汁
+    vec3 q = k - vec3(0, 0.88, 0); if (near(q, vec3(0, 0.25, 0), 0.75)) { float r = length(q.xz); add(max(length(vec3(q.x, (q.y - 0.26) * 1.15, q.z)) - 0.42, max(q.y - 0.42, -(length(vec3(q.x, (q.y - 0.28) * 1.15, q.z)) - 0.375))) * 0.85, IRON); add(torus(q - vec3(0, 0.42, 0), 0.385, 0.032), IRON); add(max(r - 0.36, abs(q.y - 0.36 - 0.008 * sin(q.x * 22.0) * sin(q.z * 19.0)) - 0.01), M(4.0, 0.72, 0.46, 0.20)); for (int i = 0; i < 9; i++) { float j = float(i), a = j * 2.4, l = 0.08 + 0.028 * j; add((rbox(rotY(q - vec3(cos(a) * l, 0.375, sin(a) * l), j), vec3(0.034, 0.018, 0.028), 0.012)), i % 3 == 0 ? M(0.0, 0.84, 0.42, 0.18) : i % 3 == 1 ? M(0.0, 0.88, 0.80, 0.62) : M(0.0, 0.40, 0.56, 0.28)); } add(capsule(q, vec3(0.16, 0.36, -0.05), vec3(0.50, 0.86, 0.05), 0.022, 0.026), WOOD); add(torus(rotZ(vec3(abs(q.x) - 0.42, q.y - 0.36, q.z), 1.57), 0.07, 0.018), IRON); }
+    // おわん二つ：低い石の台に
+    vec3 t = p - vec3(-0.12, 0, 3.55); add(rbox(t - vec3(0, 0.20, 0), vec3(0.62, 0.10, 0.24), 0.03) - gRough * 0.6, 3.0); add(rbox(vec3(abs(t.x) - 0.42, t.y - 0.06, t.z), vec3(0.12, 0.08, 0.18), 0.03) - gRough, 3.0); for (int i = 0; i < 2; i++) { vec3 b = t - vec3(i == 0 ? -0.28 : 0.20, 0.31, i == 0 ? 0.0 : -0.04); pBowl(b, 0.145, M(5.0, 0.58, 0.34, 0.18)); add(disc(b - vec3(0, 0.12, 0), 0.118, 0.006), M(4.0, 0.72, 0.46, 0.20)); add(capsule(b, vec3(0.02, 0.13, 0.0), vec3(0.17, 0.25, 0.10), 0.010, 0.012), WOOD); }
+    // つるした玉ねぎと、たまねぎの袋・まき
+    for (int i = 0; i < 5; i++) { vec3 o = p - vec3(-1.18 + 0.04 * sin(float(i) * 2.0), 2.15 - 0.17 * float(i), 5.6); add(ball(o, vec3(0.095, 0.085, 0.095)), M(0.0, 0.76, 0.50, 0.26)); } add(capsule(p, vec3(-1.18, 1.4, 5.65), vec3(-1.18, 2.65, 5.65), 0.012, 0.012), LINEN); vec3 s = p - vec3(1.12, 0, 4.75); if (near(s, vec3(0, 0.35, 0), 0.75)) pSack(s, 0.85, M(0.0, 0.56, 0.46, 0.32));
+    for (int i = 0; i < 6; i++) { float j = float(i); vec3 l = p - vec3(-1.25 + 0.17 * mod(j, 3.0) + 0.085 * floor(j / 3.0), 0.09 + 0.15 * floor(j / 3.0), 4.75); add(max(length(l.xy) - 0.082, abs(l.z) - 0.30) - 0.005, WOOD); }
+    return R;
+}

@@ -1,0 +1,15 @@
+//! {"name":"向かい合う椅子","floor":3,"cam":[1.70,580,130,238],"key":[-0.2,4.6,2.6,0.028],"lamps":[[0.03,2.10,4.45,0.42,"#d89a58",0.7]],"fog":[240,90,0.06],"beams":[[240,112,240,400,16,150,0.13,"#d8a868"]],"mark":["#d0b070",0]}
+// 古い賭け机をはさむ、二つの椅子。片方に、すり切れた上着
+vec2 scene(vec3 p)
+{
+    begin(p); gStone = vec2(1.0, 0.46); floorStone(p); wallStone(p, 7.0); vec3 t = p - vec3(0.03, 0, 4.4);
+    // 丸い賭け机：一本足。上は、すりきれた緑の布
+    if (near(t, vec3(0, 0.45, 0), 1.25)) { float r = length(t.xz * vec2(1.0, 1.25)); add(max(r - 0.82, abs(t.y - 0.86) - 0.035) * 0.8 - 0.008, WOOD); float fe = max(r - 0.72, abs(t.y - 0.900) - 0.010) * 0.8; if (fe < R.x) { add(fe, M(0.0, 0.18, 0.36, 0.28)); gMark = smoothstep(0.012, 0.005, abs(r - 0.62)) * 0.7; } add(length(t.xz) - 0.075 - 0.05 * exp(-pow((t.y - 0.45) * 6.0, 2.0)) - 0.10 * smoothstep(0.20, 0.0, t.y) + max(t.y - 0.86, 0.0) * 9.0, DARKWOOD); for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708 + 0.785; add(capsule(t, vec3(0, 0.12, 0), vec3(cos(a) * 0.42, 0.045, sin(a) * 0.42), 0.05, 0.04), DARKWOOD); } }
+    // カード・さいころのつぼ・コイン2山
+    vec3 c = t - vec3(0, 0.912, 0); for (int i = 0; i < 8; i++) { float k = float(i); vec3 q = c - vec3(i < 5 ? -0.36 + 0.075 * k : 0.16 + 0.10 * (k - 5.0), 0.004 + 0.003 * k, i < 5 ? -0.26 + 0.012 * k * k : -0.06 + 0.05 * k * 0.3); q.xz = rot(q.xz, i < 5 ? (k - 2.0) * 0.20 : 0.5 * k); float d = rbox(q, vec3(0.058, 0.003, 0.085), 0.002) * 0.8; if (d < R.x) { add(d, i < 5 ? M(0.0, 0.90, 0.85, 0.74) : M(0.0, 0.52, 0.16, 0.16)); if (i < 5) gMark = smoothstep(0.024, 0.014, abs(q.x) + abs(q.z) * 0.8) * 0.0; } } vec3 cu = c - vec3(0.02, 0, 0.12); add(max(length(cu.xz) - 0.085 + 0.12 * cu.y, abs(cu.y - 0.08) - 0.08) * 0.9 - 0.004, LEATHER); for (int i = 0; i < 2; i++) { vec3 s = c - vec3(i == 0 ? -0.55 : 0.55, 0, 0.05); add(max(length(s.xz) - 0.055 - 0.004 * step(0.0, sin(s.y * 200.0)), max(s.y - (i == 0 ? 0.13 : 0.05), -s.y)) - 0.003, GOLD); }
+    // 椅子2つ。左は空、右の背に上着
+    vec3 a = p - vec3(-1.10, 0, 4.45); if (near(a, vec3(0, 0.62, 0), 1.0)) pChair(rotY(a, -1.75), 1.12, WOOD); vec3 b = p - vec3(1.16, 0, 4.45); b = rotY(b, 1.85); if (near(b, vec3(0, 0.62, 0), 1.25)) { pChair(b, 1.12, WOOD); vec3 k = b - vec3(0, 1.02, 0.245); float th = 0.055 + 0.012 * sin(k.x * 26.0 + k.y * 3.0), hem = -0.62 - 0.05 * sin(k.x * 19.0) - 0.04 * noise(k * 20.0); float d = max(box(k - vec3(0, -0.26, 0.02), vec3(0.285 + 0.03 * k.y, 0.44, th)) - 0.02, hem - k.y) * 0.65; float cl = M(0.0, 0.30, 0.34, 0.46); add(d, k.y > 0.10 ? M(0.0, 0.46, 0.40, 0.34) : cl); vec3 s = vec3(abs(k.x) - 0.30, k.y, k.z - 0.02); add((capsule(s, vec3(0, 0.08, 0), vec3(0.06, -0.55, 0.02), 0.075, 0.055) - 0.008 * sin(k.y * 30.0)) * 0.8, cl); add(rbox(vec3(k.x - 0.12, k.y + 0.32, k.z - 0.10), vec3(0.06, 0.07, 0.006), 0.004), M(0.0, 0.50, 0.38, 0.30)); }
+    // つるしたランプ
+    vec3 l = p - vec3(0.03, 2.25, 4.55); add(capsule(l, vec3(0, 0.12, 0), vec3(0, 2.0, 0), 0.010, 0.010), IRON); add(max(abs(length(l.xz) - mix(0.30, 0.05, clamp((l.y + 0.08) / 0.24, 0.0, 1.0))) - 0.012, abs(l.y - 0.04) - 0.12) * 0.55, IRON); add(length(l - vec3(0, -0.07, 0)) - 0.075, FIRE);
+    return R;
+}

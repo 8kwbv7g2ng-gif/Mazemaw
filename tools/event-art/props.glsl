@@ -64,7 +64,8 @@ void hallBone(vec3 p, float X, float W, float H, float per)
 // 肉：壁・床・血管
 void roomFlesh(vec3 p, vec3 c, vec3 r)
 {
-    vec3 q = p - c; float n = fbm(p * 1.1 + 3.0), an = atan(q.x, q.z), fold = abs(sin(an * 7.0 + n * 2.6 + p.y * 0.25)), v = max(1.0 - abs(noise(vec3(an * 4.5, p.y * 0.9, 2.0)) - 0.5) * 10.0, 0.0);
+    vec3 q = p - c; if (q.z < 0.0) q.z *= 0.3;      // 手前は開けておく（目が、壁の中に入らないように）
+    float n = fbm(p * 1.1 + 3.0), an = atan(q.x, q.z), fold = abs(sin(an * 7.0 + n * 2.6 + p.y * 0.25)), v = max(1.0 - abs(noise(vec3(an * 4.5, p.y * 0.9, 2.0)) - 0.5) * 10.0, 0.0);
     float d = (-(length(q / r) - 1.0) * min(r.x, min(r.y, r.z)) - pow(fold, 0.6) * 0.30 - (n - 0.5) * 0.6 - v * 0.09) * 0.62; addG(d, v > 0.4 ? 7.5 : 7.0, v);
 }
 void floorFlesh(vec3 p)
