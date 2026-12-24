@@ -23,8 +23,8 @@ export function snap(b: Battle, who: number): Shot
 
 const same = (x: Card | undefined, y: Card | undefined): boolean => x !== undefined && y !== undefined && x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
 
-/** 合成：main・sub は前の手札での番号（メインが先）。rest は、残ったカードの前の番号（今の並び順）。できたカードは、今の手札の最後 */
-export interface Merge { main: number; sub: number; rest: number[]; made: Card }
+/** 合成：main・sub は前の手札での番号（メインが先）。rest は、残ったカードの前の番号（今の並び順）。できたカードは、今の手札の最後。recipe＝決まった2枚から、新しいカードができた（data/recipes.json） */
+export interface Merge { main: number; sub: number; rest: number[]; made: Card; recipe: boolean }
 
 /** その人が、前と今の間に合成したか。カードを出さずに手札が1枚減り、最後のカードが「なくなった2枚の合成」になっていれば、合成 */
 export function mergeOf(prev: Shot, now: Shot, p: number): Merge | null
@@ -38,7 +38,7 @@ export function mergeOf(prev: Shot, now: Shot, p: number): Merge | null
     for (const [main, sub] of [[i, j], [j, i]] as const)
     {
         const x = a.hand[main] as Card, y = a.hand[sub] as Card;
-        if (canMerge(x, y) && same(mergeCard(x, y), made)) return { main, sub, rest, made };
+        if (canMerge(x, y) && same(mergeCard(x, y), made)) return { main, sub, rest, made, recipe: x.id !== y.id };
     }
     return null;
 }

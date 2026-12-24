@@ -26,7 +26,7 @@ describe("合成を見つける", () =>
     {
         const { b } = fight([A(6), G(5), C("k58"), G(4), C("k61")]), before = snap(b, 0);
         expect(mergeInHand(b, 0, 4, 2)).toBe(true);
-        expect(mergeOf(before, snap(b, 0), 0)).toMatchObject({ rest: [0, 1, 3], made: { id: "k85" } });
+        expect(mergeOf(before, snap(b, 0), 0)).toMatchObject({ rest: [0, 1, 3], made: { id: "k85" }, recipe: true });
     });
     it("効果のあるカードは、先に選んだほうがメインになる", () =>
     {
@@ -34,7 +34,7 @@ describe("合成を見つける", () =>
         (me.hand[2] as Card).n = 2;                       // 2枚目だけ、もう2回合成してある
         const before = snap(b, 0);
         mergeInHand(b, 0, 2, 0);
-        expect(mergeOf(before, snap(b, 0), 0)).toMatchObject({ main: 2, sub: 0, rest: [1], made: { n: 3 } });
+        expect(mergeOf(before, snap(b, 0), 0)).toMatchObject({ main: 2, sub: 0, rest: [1], made: { n: 3 }, recipe: false });
     });
     it("同じカードが3枚あっても、残りの並びがずれない", () =>
     {

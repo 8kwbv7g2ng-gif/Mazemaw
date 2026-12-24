@@ -31,3 +31,15 @@ export function circleSvg(rand: Rand): string
     tri.forEach((p, i) => out.push('<g transform="translate(' + p[0].toFixed(1) + " " + p[1].toFixed(1) + ')"><circle r="' + NODE + '" class="hole"/>' + path(line(arc(-100, 272, NODE), 2.6) + (SIGNS[i] ?? []).map(s => line(s, 2.2, 0.2)).join("")) + "</g>"));
     return '<svg width="340" height="340" viewBox="-170 -170 340 340" fill="currentColor">' + out.join("") + "</svg>";
 }
+
+/** 特別な合成（レシピ）だけに出る、外側の大きな輪。colors を順にぬり、つなぎ目に菱形の飾りを置く。逆向きに回す */
+export function outerSvg(rand: Rand, colors: readonly string[]): string
+{
+    const r = 178, n = colors.length * 2, step = 360 / n, out: string[] = [];
+    for (let i = 0; i < n; i++)
+    {
+        const a = i * step - 90, c = polar(a, r), d = i % 2 ? 6 : 10, gem = [polar(a, r + d * 1.5), polar(a + d * 0.32, r), polar(a, r - d * 1.5), polar(a - d * 0.32, r)];
+        out.push('<g fill="' + colors[i % colors.length] + '"><path d="' + brush(arc(a + 5, a + step - 5, r), 3.4, rand, 0.4) + brush(arc(a + 9, a + step - 9, r - 9), 1.8, rand, 0.3) + '"/><path d="M' + gem.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + 'Z"/><circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="' + d * 0.28 + '" class="hole"/></g>');
+    }
+    return '<svg width="420" height="420" viewBox="-210 -210 420 420">' + out.join("") + "</svg>";
+}

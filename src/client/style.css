@@ -155,6 +155,20 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bfx>.drop::before{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 36% 30%,var(--onColor) 12%,var(--gold) 60%,var(--fire))}
 .bfx>.bubble::before{width:14px;height:14px;border:2px solid var(--gold);border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--onColor) 14%,transparent 22%)}
 .bfx>.steam::before{width:84px;height:84px;background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 70%,transparent),color-mix(in srgb,var(--ink) 30%,transparent) 55%,transparent)}
+/* 特別な合成（レシピ）の、虹の光 */
+.bfx>.dim::before,.bfx>.flash::before,.bfx>.pillar::before,.bfx>.wave::before{content:"";flex:none}
+.bfx>.dim::before{width:800px;height:450px;background:color-mix(in srgb,var(--dark) 88%,transparent)}
+.bfx>.flash{z-index:3}
+.bfx>.flash::before{width:800px;height:450px;background:var(--onColor)}
+.bfx>.pillar::before{width:230px;height:450px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 45%,transparent) 25%,var(--onColor) 50%,color-mix(in srgb,var(--gold) 45%,transparent) 75%,transparent)}
+.bfx>.rays i{flex:none;width:640px;height:640px;border-radius:50%;-webkit-mask:radial-gradient(closest-side,#000 18%,transparent);mask:radial-gradient(closest-side,#000 18%,transparent)}
+.bfx>.wave::before{width:360px;height:360px;border:4px solid;border-color:inherit;border-radius:50%}
+.bfx>.star{z-index:4}
+.bfx>.star i{flex:none;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.bfx .aura{position:absolute;inset:-7px;border-radius:16px;box-shadow:0 0 26px var(--gold)}
+.bfx .gloss{position:absolute;inset:3px;z-index:20;border-radius:8px;overflow:hidden}
+.bfx .gloss i{position:absolute;left:0;top:-30px;width:34px;height:200px;transform:translateX(-130px);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--onColor) 75%,transparent),transparent)}
+.bfx>.say.big{font-size:36px;color:var(--onColor);text-shadow:0 0 5px var(--gold),0 0 14px var(--gold),0 0 26px var(--fire),0 2px 3px var(--dark)}
 .bfx>.say{z-index:4;font-family:var(--font-head);font-size:30px;color:var(--gold);text-shadow:0 0 6px var(--dark),0 2px 2px var(--dark)}
 .bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
 .bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
