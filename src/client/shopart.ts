@@ -1,6 +1,5 @@
 // 商人の店の絵。商人5人×3階で15枚あり、後ろの景色は、店のある階に合わせてある（絵は Tools/style-samples/shop-look/src/render.mjs で描く）。
 // 仮の絵：キャラと同じ描き方で清書したら、同じ名前のファイルを差し替えるだけで済む。
-// 舞台の背景（#stage の background）に置くのは、操作のたびに画面の中身を作り直しても、絵が一瞬消えないようにするため。
 import agito1 from "./art/shop_agito_1.webp";
 import agito2 from "./art/shop_agito_2.webp";
 import agito3 from "./art/shop_agito_3.webp";
@@ -38,10 +37,6 @@ export function preloadShops(floorIndex: number): void
     }
 }
 
-/** 舞台の後ろに、商人の店を置く。party＝左に仲間の行が出ているので、商人の顔にかからないように絵を右へ寄せる（寄せ幅は style.css）。null なら片づける（ふつうの黒い紙に戻す） */
-export function setShop(stage: HTMLElement, shop: { id: string; floorIndex: number; party: boolean } | null): void
-{
-    const url = shop ? pick(ART[shop.id] ?? [], shop.floorIndex) : "";
-    if (url) stage.dataset.shop = shop?.party ? "party" : ""; else delete stage.dataset.shop;
-    stage.style.backgroundImage = url ? 'url("' + url + '")' : "";
-}
+/** 商人と、その人の店のかざり。まわりは style.css でぼかして、後ろの床（backdrop.ts。同じ階の同じ広間）になじませる。画面を作り直しても一瞬消えないように、decoding="sync" にする */
+export const merchantHtml = (id: string, floorIndex: number): string =>
+    '<img class="abs stall" alt="" draggable="false" decoding="sync" src="' + pick(ART[id] ?? ART.bokka ?? [], floorIndex) + '">';

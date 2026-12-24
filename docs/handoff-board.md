@@ -29,11 +29,9 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-23 #11 カードの絵を、Code がコードで描いて入れた（案A「道具」とユーザーが決めた。全役割の各66枚。カードの形は `src/client/cardview.ts` と `style.css` の `.play`）。Design への依頼は無し
 - 2026-12-23 地図の画面を、手描きの迷宮の地図にした（部屋の形は `src/client/mapshape.ts`、紙と下絵は `mapsheet.ts`、手描きのマークは `marks.ts`）。色は「夜の古地図」にユーザーが決めた（見本は `Tools/style-samples/map-look/` の1番）
 - 2026-12-23 #11 武器・防具の絵6つと、布で包んだ「仮の武器」「仮の防具」を、Code がコードで描いて入れた（仮：`src/client/art/gear_*.webp`。作る道具は `tools/make-gear-art.mjs`）。2026-12-24 アイテムとレリックの絵に合わせて描き直した。キャラごとの武器・防具はまだ作らない。Design への依頼はまだ無い
-- 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）
-- 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
 - 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い。ゲーム中の設定画面を、5つの見本からユーザーが選んだ「手札」の形で、Code が入れた（`src/client/settingsview.ts`。見本は `Tools/style-samples/settings-look/`）。プレイヤーの表記も、上の帯＝自分・左＝仲間に変えた（`src/client/hud.ts`）。敵の体力も同じ形の棒にし、山札と捨て札の枚数を足した。古いモックの「上に4つの枠」は、使わない
 - 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。Design への依頼はまだ無い
-- 2026-12-24 #28 商人5人をゲームに入れ、店の画面を、ユーザーが選んだ見本（`Tools/style-samples/shop-look/screens.webp`）の形にした。絵は仮（コードで描いた物）。清書したら `src/client/art/shop_<商人>_<階>.webp` を同じ名前で差し替える
+- 2026-12-24 #28 商人の店を「迷宮の露店」にし（`src/client/shopview.ts`）、布の奥に、商人5人のだれかが立つようにした（どちらもユーザーが見本から決定）。宝箱とご褒美の画面も、同じ作りにそろえた（`lootview.ts`）。品物の絵は上の決まりのもの。敷き布・宝箱は Code がコードで描いた（`inkart.ts`）。商人の絵は仮：清書したら `src/client/art/shop_<商人>_<階>.webp`（1600×900。商人は左から3分の1の所）を同じ名前で差し替える
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

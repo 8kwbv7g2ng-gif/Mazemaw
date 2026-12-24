@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile } from "../../src/core";
+import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -576,6 +576,30 @@ describe("gear（持ち物と装備）", () =>
         const s = b.st[0]!; s.hand = [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; s.energy = 3; b.enemy.hp = 100; s.block = 0;
         playCard(b, 0, 0); expect(b.enemy.hp).toBe(90);                 // 6 + 4
         playCard(b, 0, 0); expect(s.block).toBe(7);                      // 5 + 2
+    });
+    it("店の置き場所は、並ぶ品物の sid と同じ（売れた所を、画面で空けて見せるため）", () =>
+    {
+        // 得意な品が無いときと、4つの段それぞれが得意なとき。増えた1つは、画面の並びが決めた場所に入る
+        const r = newRun(5, 2);
+        for (const fav of [undefined, ...GOOD_GROUPS])
+        {
+            const stock = makeStock(r, fav);
+            expect(shopSlots(fav).map(x => x.sid).sort()).toEqual(stock.map(g => g.sid).sort());
+            expect(new Set(stock.map(g => g.sid)).size).toBe(stock.length);
+            for (const g of stock) expect(shopSlots(fav).find(x => x.sid === g.sid)!.group).toBe(groupOf(g.kind));
+        }
+    });
+    it("買えない理由は、買う前に分かる。買えるなら null で、理由があるときは本当に買えない", () =>
+    {
+        const { r, stock } = shopAt(); const m = r.members[0]!;
+        const item = stock.find(g => g.kind === "item")!, relic = stock.find(g => g.kind === "relic")!, card = stock.find(g => g.kind === "card")!;
+        for (const g of stock) expect(buyBlock(m, g)).toBeNull();
+        m.items = ["i1", "i1", "i1"]; expect(buyBlock(m, item)).toContain("3 個まで");
+        if (relic.kind === "relic") m.relics = [relic.id];
+        expect(buyBlock(m, relic)).toContain("もう持っている");
+        m.coin = 0; expect(buyBlock(m, card)).toContain("足りない");
+        for (const g of [item, relic, card]) { const res = applyAction(r, 0, { t: "buy", sid: g.sid }); expect(res).toMatchObject({ ok: false, reason: buyBlock(m, g) }); }
+        expect(stock.length).toBe(14);                                  // 断られた品は、減らない（ふだんの13＋得意な品1）
     });
     it("アイテムは3個まで。買い替えると、前の装備は半値で売れる。店の中で売れる", () =>
     {

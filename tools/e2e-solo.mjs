@@ -96,7 +96,7 @@ try
                 const sk = await page.$("[data-act=skill].go"); if (sk && Math.random() < 0.5) { await sk.click(F); used++; }      // ボタンで使うパッシブ
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
                 const cards = await page.$$(".card");
-                if (cards.length >= 2 && Math.random() < 0.3)
+                if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
                     const c2 = await page.$$(".card"); await c2[0].click(F); const c3 = await page.$$(".card"); await c3[1].click(F);
@@ -109,7 +109,7 @@ try
                 }
                 if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }
-            else if (s === "event") { const b = await page.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not([data-act=tab]):not(.top)", F); }
+            else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await page.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;
@@ -137,7 +137,7 @@ try
         if (await page.$("[data-act=resume]")) { await page.click("[data-act=resume]", F); ok("つづきから、地図の画面に戻る", (await screen()) === "map"); }
     }
 }
-catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 300)); }
+catch (e) { ok("途中で止まらずに終わる", false, String(e.stack).slice(0, 400)); }
 finally
 {
     await browser.close(); web.close();

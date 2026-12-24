@@ -19,7 +19,7 @@ const made = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { e
 
 const PEER_PORT = 9182, WEB_PORT = 8182;
 PeerServer({ port: PEER_PORT, host: "127.0.0.1", path: "/", allow_discovery: false });
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
 const web = http.createServer((req, res) =>
 {
     const u = req.url.split("?")[0]; const p = "dist" + (u === "/" ? "/index.html" : u);
@@ -35,10 +35,16 @@ const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
-const tab = (p, i) => p.evaluate(i => document.querySelector(`[data-act=tab][data-i='${i}']`)?.textContent.trim() ?? "", i);
+/** 店に並んでいる品（sid と値段） */
+const goods = p => p.evaluate(() => [...document.querySelectorAll("[data-act=shoppick]")].map(e => e.dataset.sid + ":" + e.querySelector(".price").textContent.trim()).join(" "));
+const waitGoods = (p, n) => p.waitForFunction(n => document.querySelectorAll("[data-act=shoppick]").length === n, n, { timeout: 8000 });
+/** 商人の名前・絵・得意な品 */
+const who = p => p.evaluate(() => [document.querySelector(".talk b")?.textContent, document.querySelector(".stall")?.src.replace(/.*shop_([a-z]+_\d).*/, "$1"), document.querySelector(".bargain")?.textContent.replace(/\s/g, "")].join(" "));
+/** 品を押して、品書きの「買う」を押す */
+async function buy(p, sid) { await p.click(`[data-act=shoppick][data-sid='${sid}']`, F); await p.click("[data-act=buy]", F); }
 async function open(name, seed)
 {
-    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: process.env.SHOTS ? 3 : 1 });
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(name + ":" + e.message));
     if (seed) await page.addInitScript(s => { localStorage.setItem("mazemaw-save-mp", s); localStorage.setItem("mazemaw-name", "ホスト"); }, seed);
@@ -64,56 +70,46 @@ try
     for (const u of [host, guest]) await u.page.click(`.tile[data-x='${sx}'][data-y='${sy}']`, F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "event", null, { timeout: 8000 });
     ok("2人とも、商人の店に入れた", true);
-    const [t0h, t0g] = [await tab(host.page, 0), await tab(guest.page, 0)];
-    // 段のボタンの文字に、右上に付く「2割引」の札を足す（札はボタンの外にあるので、いちばん近いボタンの物とみなす）
-    const deals = p => p.evaluate(() => [...document.querySelectorAll(".deal")].map(d =>
-    {
-        const x = d.getBoundingClientRect().right, tabs = [...document.querySelectorAll("[data-act=tab]")].map(t => [t.dataset.i, Math.abs(t.getBoundingClientRect().right - x)]);
-        return [Number(tabs.sort((a, b) => a[1] - b[1])[0][0]), d.textContent];
-    }));
-    const all = async p => { const on = await deals(p); return (await Promise.all([0, 1, 2, 3].map(async i => await tab(p, i) + on.filter(d => d[0] === i).map(d => d[1]).join("")))).join(" "); };
-    const count = t => Number((t.match(/（(\d+)）/) ?? [])[1]);
-    const [ah, ag] = [await all(host.page), await all(guest.page)], n0 = count(t0h);
-    ok("店の品物（カード4・装備4・アイテム3・レリック2と、得意な品の1つ）が、2人とも同じ", ah === ag && ah.split(" ").map(count).reduce((a, b) => a + b, 0) === 14 && ah.split("2割引").length === 2, ah);
-    const who = p => p.evaluate(() => [document.querySelector(".talk b")?.textContent, document.getElementById("stage").style.backgroundImage.replace(/.*assets.shop_(\w+?_\d).*/, "$1")].join(" "));
+    const [t0h, t0g] = [await goods(host.page), await goods(guest.page)], count = k => (t0h.match(new RegExp("(^| )" + k + "\\d:", "g")) ?? []).length;
+    ok("店の品物（カード4・武器2・防具2・アイテム3・レリック2と、得意な品の1つ）が、2人とも同じ", t0h === t0g && ["c4", "w2", "a2", "i3", "r2", "x1"].every(x => count(x[0]) === Number(x[1])), t0h);
+    // 商人：名前と絵。得意な品：吹き出しの札と、赤い値札（増えた1つも赤い）
     const [wh, wg] = [await who(host.page), await who(guest.page)];
-    ok("2人とも、同じ商人に会う（絵も、その商人）", wh === wg && /_1$/.test(wh) && !/^undefined| $|^ /.test(wh), wh + " / " + wg);
-
-    // どの段でも、ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、カードと重ならず、文字も収まっている
-    const tight = []; let sells = 0;
-    for (let i = 0; i < 4; i++)
+    ok("2人とも、同じ商人に会う（名前・絵・得意な品）", wh === wg && /^(荷運びのボッカ bokka|鍛冶屋のホムラ homura|骨董屋のカラン karan|糸つりのイト ito|迷宮の口のアギト agito)_1 (カード|装備|アイテム|レリック)が2割引$/.test(wh), wh + " / " + wg);
+    const off = await host.page.evaluate(() => [...document.querySelectorAll(".gd:has(.price.off)")].map(e => e.dataset.sid));
+    ok("得意な品だけ、赤い値札が付く", off.includes("x0") && off.length >= 3 && off.length < 14, off.join(" "));
+    // ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、品書きの長い文も枠に収まる。商人の品14個と、荷物5個を1つずつ選んで見る
+    const tight = await host.page.evaluate(async () =>
     {
-        await host.page.click(`[data-act=tab][data-i='${i}']`, F); await sleep(200);
-        if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/shop" + i + ".png" });
-        const r = await host.page.evaluate(() =>
+        const st = document.getElementById("stage"), bad = new Set(), rest = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const picks = [...st.querySelectorAll("[data-act=shoppick],[data-act=shopbag]")].map(e => e.dataset.sid ? `[data-sid="${e.dataset.sid}"]` : `[data-slot="${e.dataset.slot}"][data-i="${e.dataset.i}"][data-act=shopbag]`);
+        if (picks.length !== 19) bad.add("品と荷物が" + picks.length + "個");
+        for (const q of picks)
         {
-            // 石板の絵はボタンの外まであるので、文字そのものの場所で、はみ出しを見る
-            const spill = e => { const q = e.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(e.querySelector(".cap") ?? e); const c = t.getBoundingClientRect(); return c.left < q.left || c.right > q.right || c.top < q.top || c.bottom > q.bottom; };
-            const box = e => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight, w: e.offsetWidth, h: e.offsetHeight, n: e.textContent.trim(), over: spill(e) });
-            const gap = (a, b) => Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);      // 縦か横に、どれだけ離れているか（負なら重なり）
-            const btns = [...document.querySelectorAll("[data-act=tab],[data-act=buy],[data-act=sell],[data-act=shopout]")].map(box), cards = [...document.querySelectorAll("#stage .card")].map(box), bad = [];
-            btns.forEach((a, i) =>
+            st.querySelector(q).click(); await rest();
+            const k = st.getBoundingClientRect().width / 800, box = e => { const r = e.getBoundingClientRect(); return { l: r.left / k, t: r.top / k, r: r.right / k, b: r.bottom / k, n: e.getAttribute("aria-label") ?? e.textContent.trim() }; };
+            const bs = [...st.querySelectorAll("[data-act=shoppick],[data-act=shopbag],[data-act=shopout],.slip .btn")].map(box);
+            bs.forEach((a, i) =>
             {
-                if (a.w < 40 || a.h < 40) bad.push(a.n + " 大きさ" + a.w + "×" + a.h);
-                if (a.over) bad.push(a.n + " 文字がはみ出す");
-                for (const b of [...btns.slice(i + 1), ...cards]) if (gap(a, b) < 6) bad.push(a.n + "と" + b.n.slice(0, 8) + " すき間" + gap(a, b));
+                if (a.r - a.l < 39.9 || a.b - a.t < 39.9) bad.add(a.n + " 大きさ" + Math.round(a.r - a.l) + "×" + Math.round(a.b - a.t));
+                for (const b of bs.slice(i + 1)) if (Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b) < 5.9) bad.add(a.n + "と" + b.n + "が近い");
             });
-            // 品物は見るだけ。さわれると、浮き上がって段のボタンをおおう
-            for (const c of document.querySelectorAll("#stage .card")) if (getComputedStyle(c).pointerEvents !== "none") bad.push(c.textContent.trim().slice(0, 8) + " さわると浮く");
-            return { bad, sells: document.querySelectorAll("[data-act=sell]").length };
-        });
-        tight.push(...r.bad.map(b => "段" + i + "：" + b)); sells += r.sells;
-    }
-    await host.page.click("[data-act=tab][data-i='0']", F); await sleep(200);
-    ok("店のボタンは、どの段でも指で押せる大きさで、重ならない（売る5個も）", tight.length === 0 && sells === 5, tight.slice(0, 6).join("／") + (sells === 5 ? "" : " 売る" + sells + "個"));
+            // 石板の絵はボタンの外まであるので、文字そのものの場所で見る
+            const text = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+            if (text(st.querySelector(".slip p")).bottom > st.querySelector(".slip .btn").getBoundingClientRect().top + 1) bad.add(q + " 説明がボタンにかかる");
+        }
+        return [...bad];
+    });
+    ok("どの品と荷物を選んでも、ボタンは指で押せる大きさで重ならず、説明が収まる", tight.length === 0, tight.slice(0, 6).join("／"));
 
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
-    await host.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 1, { timeout: 8000 });
-    await guest.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 1, { timeout: 8000 });
+    await host.page.click("[data-act=shoppick][data-sid='c0']", F); await guest.page.click("[data-act=shoppick][data-sid='c0']", F);
+    ok("品を押しただけでは、買わない", (await goods(host.page)) === t0h && (await coinOf(host.page, 0)) === h0);
+    await host.page.click("[data-act=buy]", F);
+    await waitGoods(host.page, 13); await waitGoods(guest.page, 13);
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
+    ok("売れた所は「売り切れ」になり、ゲストが選んでいても、もう買えない", await guest.page.evaluate(() => document.querySelectorAll(".gd.sold").length === 1 && !document.querySelector("[data-act=buy]")));
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
     // 仲間のコインは、左の仲間の行を押すと出る、持ち物の画面で見る
@@ -123,23 +119,37 @@ try
     ok("ゲストの画面でも、ホストのコインの減りが見える（仲間の行 → 持ち物）", (await coinOf(guest.page, 0)) === h1 && bag.includes("コイン " + h1), bag.slice(0, 60));
 
     // ゲストが、別のカードを買う
-    await guest.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 2, { timeout: 8000 });
+    await buy(guest.page, "c1");
+    const flew = p => p.waitForSelector(".fly", { state: "attached", timeout: 4000 }).then(() => true, () => false);
+    ok("ゲストが買うと、品物の飛ぶ動きが、2人の画面に出る", (await Promise.all([flew(guest.page), flew(host.page)])).every(Boolean));
+    await waitGoods(host.page, 12);
     await sleep(500);
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
-    // 先に出たホストが、ゲストの買い物を観戦する
-    await host.page.click("[data-act=shopout]", F);
-    await host.page.click("[data-act=watch]", { ...F, timeout: 8000 });
-    await host.page.waitForFunction(() => document.querySelector(".bar")?.textContent.includes("観戦中"), null, { timeout: 8000 });
-    if (process.env.SHOT) await host.page.screenshot({ path: process.env.SHOT });
-    ok("観戦でも、同じ商人の店と値段が見え、買うボタンは出ない", (await who(host.page)) === wh && await host.page.evaluate(() => document.querySelectorAll(".cost-tag").length > 0 && !document.querySelector("[data-act=buy],[data-act=sell],[data-act=shopout]")), await who(host.page));
-    await host.page.click("[data-act=unwatch]", F);
-    ok("地図にもどると、店の絵は片づく", await host.page.evaluate(() => { const s = document.getElementById("stage"); return !s.hasAttribute("data-shop") && !s.style.backgroundImage; }));
+    await sleep(1300);
+    ok("動きが終わると、飛んだ絵は残らず、財布の数字は本当の額になる", await guest.page.evaluate(c => !document.querySelector(".fly,.ping") && document.querySelector(".purse b").textContent === String(c), await coinOf(guest.page, 1)));
+    ok("ゲストの画面に、買った知らせが出る", await guest.page.evaluate(() => document.querySelector(".bar").textContent.includes("買った")));
+
+    // ホストが、自分の武器を売る
+    await host.page.click("[data-act=shopbag][data-slot=weapon]", F); await host.page.click("[data-act=sell]", F); await sleep(500);
+    ok("荷物を売ると、コインが増え、ゲストの画面にも出る", (await coinOf(host.page, 0)) === h1 + 5 && (await coinOf(guest.page, 0)) === h1 + 5, `${h1}→${await coinOf(host.page, 0)}`);
+    if (process.env.SHOTS) for (const u of [host, guest]) await u.page.screenshot({ path: process.env.SHOTS + "/shop-" + (u === host ? "host" : "guest") + ".png" });
+
+    // 先に店を出たゲストが、ホストの買い物を観戦する（見るだけ）
+    await guest.page.click("[data-act=shopout]", F); await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    const w = await guest.page.waitForSelector("[data-act=watch]", { timeout: 4000 }).catch(() => null);
+    ok("先に出た人は、仲間の買い物を観戦できる", w);
+    if (w)
+    {
+        await w.click(F); await guest.page.click("[data-act=shoppick]", F);
+        ok("観戦中は、同じ商人が見え、説明も見られるが、買う・売るボタンは出ない", (await who(guest.page)) === wh && await guest.page.evaluate(() => !!document.querySelector(".slip .nm") && !document.querySelector("[data-act=buy],[data-act=sell],[data-act=shopout]")));
+        if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/shop-watch.png" });
+        await guest.page.click("[data-act=unwatch]", F);
+    }
 
     // 店を出る
-    await guest.page.click("[data-act=shopout]", F);
+    await host.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
     ok("2人とも、店を出て地図にもどれた", true);
     ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));

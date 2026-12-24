@@ -16,6 +16,8 @@ export const SKIN = {
     atk: "#c0605a",        // 攻撃・敵の行動・危険／ロゴの歯ぐきのつや
     atkBg: "#3a2a2a",      // ボスのマスの中／あそびかたの「受けるのは」の枠の中
     hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
+    atkText: "#f0958c",    // 小さい攻撃の数字（atk のままだと、暗いカードの上で読みにくい）
+    defText: "#8fb8e6",    // 小さい守りの数字
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体／石板のこけ
@@ -65,13 +67,23 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
+/** 筆で描く絵（inkart.ts：商人・宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
+export const WARES = {
+    light: "#f4ead2",                                             // つや・紙
+    leather: "#8d5c3a", leatherDark: "#54382b",                   // 荷物の革／その影と、革ひも
+    wood: "#7d5533",                                              // 宝箱の板（SKIN.wood より、くすんだ色）
+    rope: "#d2b98a", sack: "#8f7a5c", moss: "#5e7347",            // 袋の口の縄／袋と荷物の布／荷物の巻いた布
+    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱の錠／金貨の刻みと、金具の影
+    cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマントと敷き布の地／フードと敷き布のふち／えり巻き
+} as const;
+
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。 */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364 } as const;
 
 /** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;
