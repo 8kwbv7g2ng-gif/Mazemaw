@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-    Battle, CHARACTERS, Carry, GearDef, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
+    Battle, CHARACTERS, Carry, GearDef, atkBonus, maxHpOf, restAmount, summonAtk, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
     newRun, nextBattleRound, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
 } from "../../src/core";
 import gear from "../../data/gear.json";
@@ -183,5 +183,77 @@ describe("装備の特殊効果（地図・店）", () =>
         const l = parseSave(serialize(r)); expect(l.ok).toBe(true); if (!l.ok) return;
         const b = battleOf(l.run, 0)!, hp = b.enemy.hp; b.enemy.pat = [[5, "self"]]; endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(hp - 2);
         beginRound(b, new Rng(1), {}); expect(b.counter![0]).toBe(2);
+    });
+});
+
+describe("装備とパッシブを、いっしょに使う", () =>
+{
+    /** その効果を持つ装備を着け、パッシブを付けて、戦いを始める */
+    function both(effect: GearEffectKind, passives: string[], hp = 40): { r: Run; b: Battle; n: number }
+    {
+        const g = STORY.find(x => x.effects?.some(e => e.effect === effect))!, r = newRun(3, 1), m = r.members[0]!;
+        if (gearDef("weapon", g.id)) m.weapon = g.id; else m.armor = g.id;
+        m.passives = passives; m.hp = hp;
+        const b = startSoloBattle(r, 0);
+        return { r, b, n: g.effects!.find(e => e.effect === effect)!.amount };
+    }
+    it("装備の「最初の番のエネルギー」は、「前の番から持ち越したエネルギー」には数えない", () =>
+    {
+        const { b, n } = both("firstEnergy", ["kuroe-2B"]);                      // 番の始まりの持ち越しが1以上なら、攻撃＋12
+        expect(n).toBeGreaterThan(0);
+        expect(b.st[0]!.energy).toBe(3 + n);
+        expect(atkBonus(b, 0)).toBe(b.bonus![0]!.a);                             // 持ち越しに数えると、ここが12多くなる
+    });
+    it("最初の番の守りと、引く枚数は、足し合わさる", () =>
+    {
+        const { b, n } = both("firstDraw", ["kiri-1B"]);
+        const r2 = newRun(3, 1); r2.members[0]!.passives = ["kiri-1B"];
+        expect(b.st[0]!.hand.length).toBe(startSoloBattle(r2, 0).st[0]!.hand.length + n);
+        const g = both("startBlock", ["carlo-2A"]);
+        expect(g.b.st[0]!.block).toBe(14 + g.n);
+    });
+    it("「付ける毒＋」は、装備の最初の毒にも効く", () =>
+    {
+        const { b, n } = both("startPoison", ["yohan-1A"]);
+        expect(b.poison).toBe(n + 3);
+    });
+    it("「召喚獣が戦う番＋」は、装備の獣にも効く", () =>
+    {
+        const { b, n } = both("startSummon", ["marin-2B"]);
+        expect(b.summons).toHaveLength(1);
+        expect(b.summons![0]!.turns).toBe(gear.battle.summon.turns + 3);
+        expect(summonAtk(b, b.summons![0]!)).toBe(n);
+    });
+    it("装備ではじめに失う体力は、「失った体力の分、攻撃が増える」に数える", () =>
+    {
+        const { r, b, n } = both("wager", ["kanna-3C"]);
+        expect(b.hp[0]).toBe(40 - n);
+        expect(atkBonus(b, 0)).toBe(b.bonus![0]!.a + n);
+        expect(r.members[0]!.passives).toEqual(["kanna-3C"]);
+    });
+    it("体力が半分以下の攻撃＋は足し合わさり、カードの絵に出す数（atkBonus）にも入る。半分は、パッシブで増えた上限で数える", () =>
+    {
+        const lo = both("lowHpAtk", ["zanku-1A"], 20);
+        expect(atkBonus(lo.b, 0)).toBe(lo.b.bonus![0]!.a + lo.n + 10);
+        const up = both("lowHpAtk", ["carlo-1B"], 27);                                            // 上限54の半分
+        expect(atkBonus(up.b, 0)).toBe(up.b.bonus![0]!.a + up.n);
+        up.b.hp[0] = 28;
+        expect(atkBonus(up.b, 0)).toBe(up.b.bonus![0]!.a);
+    });
+    it("戦いの外の効果も足し合わさる：休憩・商人の値引き。勝ったあとの回復は、パッシブで増えた上限まで", () =>
+    {
+        const m = newRun(3, 1).members[0]!, base = restAmount(m);
+        const rest = STORY.find(x => x.effects?.some(e => e.effect === "restPlus"))!, off = STORY.find(x => x.effects?.some(e => e.effect === "shopDiscount"))!;
+        if (gearDef("weapon", rest.id)) m.weapon = rest.id; else m.armor = rest.id;
+        m.passives = ["kanna-1B"];
+        expect(restAmount(m)).toBe(base + 18 + rest.effects!.find(e => e.effect === "restPlus")!.amount);
+        const o = newRun(3, 1).members[0]!; if (gearDef("weapon", off.id)) o.weapon = off.id; else o.armor = off.id; o.passives = ["lotta-2C"];
+        expect(priceFor(o, 100)).toBe(100 - 20 - off.effects!.find(e => e.effect === "shopDiscount")!.amount);
+        const w = both("winHeal", ["carlo-1B"], 52), me = w.r.members[0]!;
+        w.b.enemy.hp = 1; w.b.mobs = [];
+        hand(w.b, { a: 5, g: 0 });
+        expect(applyAction(w.r, 0, { t: "card", i: 0 }).ok).toBe(true);
+        expect(maxHpOf(me)).toBe(54);
+        expect(me.hp).toBe(54);
     });
 });

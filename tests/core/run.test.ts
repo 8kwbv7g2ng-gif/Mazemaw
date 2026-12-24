@@ -101,6 +101,9 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
+        expect(restUpgrade(r, 0)).toBeNull();
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {
@@ -158,7 +161,7 @@ describe("save（版つきのセーブ）", () =>
         const v1 = { ...rest, v: 1, battle: b };
         const res = parseSave(JSON.stringify(v1));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(6); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
         const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
