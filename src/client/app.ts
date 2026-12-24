@@ -13,11 +13,14 @@ import { mapShape, ringKind } from "./mapshape";
 import { MapScene, mountMap, pawn, roomRing } from "./mapview";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
+import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
 
+type View = "title" | "guide" | "credits" | "menu" | "lobby" | "play";
 interface App
 {
     run: Run | null;
-    view: "title" | "menu" | "lobby" | "play";
+    view: View;
+    ask: Ask | null;              // 前の続きが消えるときの確認（出ていなければ null）
     me: number;                   // 自分の番号（ひとり用・ホストは0）
     names: string[];              // 全員の名前（ひとり用は空）
     room: Room | null;            // 仲間と遊ぶときの部屋
@@ -51,7 +54,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -64,7 +67,8 @@ function readSave(): Run | null
 }
 /** 地図の画面に戻ったときだけ保存する（イベントや戦いの途中は保存しない。続きは、そのマスの手前から） */
 function save(): void { if (app.run) try { localStorage.setItem(SAVE_KEY, serialize(app.run)); } catch { /* 保存できなくても遊べる */ } }
-function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_MP); } catch { /* 何もしない */ } }
+/** ひとりの続きだけを消す（変更前は、みんなの続きも一緒に消えていた）。みんなの続きは、次の部屋を始めたときに上書きされる */
+function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* 何もしない */ } }
 
 /** みんなで遊ぶときの保存（ホストだけが持つ。全員の名前つき）。通信が切れて止まったあと、ここから再開する */
 interface MpSave { names: string[]; run: string }
@@ -315,7 +319,9 @@ function mapHtml(): string
         pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * PAWN.right - k * PAWN.step, s.cy + s.r * PAWN.down);
     }
     const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
-    return '<div id="mapart" class="abs"></div>' + topbar() +
+    // ひとりのときは、地図にいる間いつも保存ずみなので、いつでもタイトルへ戻れる。場所は、使っていない4人目の枠（仮）
+    const toTitle = app.room ? "" : '<button class="btn" data-act="leave" style="left:612px;top:14px;width:164px;height:40px;font-size:14px;z-index:5">タイトルへ</button>';
+    return '<div id="mapart" class="abs"></div>' + topbar() + toTitle +
         '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>' + [["fog", "未知のマス"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px"><span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k as string] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k as string, 13, 0, k === "fog") + "</span>" + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnMark(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
@@ -621,20 +627,10 @@ function inventoryHtml(): string
         '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
 }
 
-function overlay(title: string, text: string, act: string, label: string): string
+/** first＝主なボタンの前に置く、もう1つのボタン（あれば、そちらを金色にする） */
+function overlay(title: string, text: string, act: string, label: string, first = ""): string
 {
-    return '<div class="over"><div class="t">' + title + "</div><div>" + text + '</div><button class="btn flow go" data-act="' + act + '">' + label + "</button></div>";
-}
-
-function titleHtml(): string
-{
-    const has = readSave() !== null, mp = readMp();
-    return '<div class="over" style="background:' + SKIN.paper + '"><div class="t" style="font-size:56px">Mazemaw</div><div>道で別れた仲間と合流して、集めて合成したカードで、みんなで大ボスを倒す。</div>' +
-        '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:620px">' +
-        (has ? '<button class="btn flow go" data-act="resume">ひとり：つづきから</button>' : "") + '<button class="btn flow ' + (has ? "" : "go") + '" data-act="new">' + (has ? "ひとり：はじめから" : "ひとりで遊ぶ") + "</button>" +
-        '<button class="btn flow go" data-act="menu">みんなで遊ぶ</button>' +
-        (mp ? '<button class="btn flow" data-act="mpresume">みんなでつづきから（' + mp.names.length + "人）</button>" : "") +
-        "</div></div>";
+    return '<div class="over"><div class="t">' + title + "</div><div>" + text + '</div><div class="menu">' + first + '<button class="btn flow' + (first ? "" : " go") + '" data-act="' + act + '">' + label + "</button></div></div>";
 }
 
 function menuHtml(): string
@@ -657,9 +653,9 @@ function lobbyHtml(): string
         '<button class="btn flow" data-act="leave">やめる</button></div>';
 }
 
-function currentScene(): Scene | "title" | "menu" | "lobby"
+function currentScene(): Scene | Exclude<View, "play">
 {
-    if (app.view === "title" || app.view === "menu" || app.view === "lobby") return app.view;
+    if (app.view !== "play") return app.view;
     return app.run ? sceneOf(app.run, ME) : "title";
 }
 
@@ -668,7 +664,9 @@ function render(): void
     const sc = currentScene();
     stageEl.dataset.screen = sc;
     let h = "";
-    if (sc === "title") h = titleHtml();
+    if (sc === "title") h = titleHtml(readSave(), readMp());
+    else if (sc === "guide") h = guideHtml((c, left, top) => cardHtml(c, -1, false, { left, top, act: "noop" }));
+    else if (sc === "credits") h = creditsHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
     else if (sc === "map")
@@ -687,12 +685,13 @@ function render(): void
     else
     {
         const won = (app.run as Run).status === "won";
-        h = (won ? overlay("クリア！", "3つの階をぬけて、大ボスを倒した。", "again", "もう一度") : overlay("全滅…", "体力が0になった。", "again", "もう一度"));
-        if (app.room) h = h.replace('data-act="again"', 'data-act="leave"').replace("もう一度", "タイトルへ");
+        const again = app.room ? "" : '<button class="btn flow go" data-act="again">もう一度</button>';      // 仲間と遊んだあとは、部屋から始めなおす
+        h = overlay(won ? "クリア！" : "全滅…", won ? "3つの階をぬけて、大ボスを倒した。" : "体力が0になった。", "leave", "タイトルへ", again);
     }
     if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
     if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
+    if (app.ask) h += askHtml(app.ask, readSave(), readMp());
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
@@ -756,6 +755,7 @@ function copyCode(): void
 function leaveRoom(): void
 {
     app.room?.close(); app.room = null; app.run = null; app.view = "title"; app.paused = null; app.status = ""; app.lobbyNames = []; app.names = []; app.me = ME = 0; pendingBefore = "map";
+    app.inv = false; app.memo = null; app.pickTile = null; app.pickWith = undefined; app.useSel = null; app.watch = null;      // 次に遊ぶときに、前の画面の途中を持ちこさない
     render();
 }
 
@@ -766,7 +766,10 @@ function onClick(ev: Event): void
     const a = t.dataset.act as string, i = Number(t.dataset.i ?? -1);
     if (a === "menu") { loadName(); app.status = ""; app.view = "menu"; render(); }
     else if (a === "back") { app.view = "title"; render(); }
-    else if (a === "create") { app.status = "部屋を作っている…"; app.room = createRoom(myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render(); }
+    else if (a === "guide" || a === "credits") { app.view = a; render(); }
+    else if (a === "askno") { app.ask = null; render(); }
+    else if (a === "create" && readMp()) { app.ask = "create"; render(); }
+    else if (a === "create" || a === "createyes") { app.ask = null; app.status = "部屋を作っている…"; app.room = createRoom(myNameOrDefault(), roomEvents(null)); app.view = "lobby"; app.lobbyNames = []; render(); }
     else if (a === "join")
     {
         const code = app.code.trim();
@@ -813,7 +816,8 @@ function onClick(ev: Event): void
         app.room = createRoom(app.myName, roomEvents(m.run), m.names);
         app.view = "lobby"; render();
     }
-    else if (a === "new") { clearSave(); newGame(); }
+    else if (a === "new" && readSave()) { app.ask = "new"; render(); }
+    else if (a === "new" || a === "newyes") { app.ask = null; clearSave(); newGame(); }
     else if (a === "resume") { const r = readSave(); if (r) resume(r); else newGame(); }
     else if (a === "again") { clearSave(); newGame(); }
     else if (a === "next") dispatch({ t: "next" });

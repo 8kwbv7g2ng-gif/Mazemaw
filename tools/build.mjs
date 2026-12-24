@@ -1,5 +1,6 @@
 // ブラウザ版のビルド。fontsource の文字は、古い形式（.woff）の予備を外して、.woff2 だけを同梱する（大きさが半分で済む）。
 import { build } from "esbuild";
+import { execSync } from "node:child_process";
 import { readFileSync, copyFileSync, mkdirSync } from "node:fs";
 
 const stripWoff = {
@@ -14,10 +15,18 @@ const stripWoff = {
     },
 };
 
+/** タイトルに出す版の番号。数字は手で上げるまで同じなので、公開のたびに変わる印（コミットの番号）も付ける。友だちと同じ版かを、これで見分ける */
+function version()
+{
+    const v = JSON.parse(readFileSync("package.json", "utf-8")).version;
+    try { return v + "（" + execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim() + "）"; } catch { return v; }      // git が無い所でも、ビルドは通す
+}
+
 await build({
     entryPoints: ["src/client/main.ts", "src/client/lobby.ts"],
     bundle: true, format: "esm", outdir: "dist",
     loader: { ".woff2": "file", ".webp": "file" }, assetNames: "assets/[name]-[hash]",
+    define: { APP_VERSION: JSON.stringify(version()) },
     plugins: [stripWoff], logLevel: "info",
 });
 mkdirSync("dist", { recursive: true });

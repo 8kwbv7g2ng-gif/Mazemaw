@@ -42,6 +42,13 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     return m;
 }
 
+/** 最初のデッキの、攻撃と守りのカード1枚ずつ（あそびかたの説明で、本物と同じ数字を見せるため） */
+export function cardsStarter(): { atk: Card; def: Card }
+{
+    const d = starterDeck(), none: Card = { a: 0, g: 0, n: 0 };
+    return { atk: d.find(c => c.a > 0) ?? none, def: d.find(c => c.g > 0) ?? none };
+}
+
 export function starterDeck(): Card[]
 {
     const d: Card[] = [];

@@ -35,6 +35,31 @@ try
     ok("最初はタイトルの画面", (await screen()) === "title");
     if (shots) await page.screenshot({ path: shots + "/0-title.png" });
 
+    // タイトルから開く画面と、版の番号
+    for (const v of ["guide", "credits"])
+    {
+        await page.click("[data-act=" + v + "]", F); ok("タイトルから開ける：" + v, (await screen()) === v);
+        if (shots) await page.screenshot({ path: shots + "/0-" + v + ".png" });
+        await page.click("[data-act=back]", F);
+    }
+    ok("版の番号が出ている", /版 \d+\.\d+/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")));
+
+    // 続きがあるときの「はじめから」：聞いてから消す。みんなの続きは、ひとりで始めなおしても残る
+    await page.click("[data-act=new]", F);
+    const saved = k => page.evaluate(k => localStorage.getItem(k), k);
+    const solo = await saved("mazemaw-save");
+    await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
+    await page.click("[data-act=leave]", F); ok("地図から、タイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=new]", F); ok("はじめから：消す前に確認が出る", (await page.$("[data-act=newyes]")) !== null && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=askno]", F); ok("やめると、続きが残る", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
+    await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
+    await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
+    ok("消して始めると、新しい迷宮になる", (await screen()) === "map" && (await saved("mazemaw-save")) !== solo);
+    ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
+    ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+    await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
+
     const seen = new Set(); const endings = [];
     let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
