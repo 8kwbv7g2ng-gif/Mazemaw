@@ -8,6 +8,8 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 紛らわしい文字�
 const PREFIX = "mazemaw-";
 /** 生きているかの合図の間隔と、これだけとだえたら切れたとみなす時間（ミリ秒）。タブが裏に回って止まったときも、これで検出する */
 const PING_MS = 3000, DEAD_MS = 30000;
+/** 始める前の部屋で、仲間の名前に「返事がない」と付けるまでの時間（ミリ秒）。合図4回分。DEAD_MS まで続いたら、部屋から外す（2026-12-25 ユーザーの決定。12秒は仮） */
+const QUIET_MS = 12000;
 
 export interface RoomEvents
 {
@@ -57,20 +59,28 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
     const conns = new Map<string, DataConnection>();
     const lastSeen = new Map<string, number>();
     const watch = new Map<string, () => void>();
+    const sendOff = new Map<string, () => void>();      // 始める前に、返事がない人を部屋から外す（人ごと）
+    let marked = "", lastTick = Date.now();             // 「返事がない」と付けている人（変わったときだけ、画面を作り直す）と、前に合図を送った時刻
+    const quiet = (id: string): boolean => !started && Date.now() - (lastSeen.get(id) ?? 0) > QUIET_MS;
     const peer = new Peer(PREFIX + code, peerOptions());
     const push = () =>
     {
-        ev.onLobby(lobby.players(), 0);
+        // 「返事がない」は、始めるかを決めるホストの画面にだけ付ける（通信の形を変えずに済む）
+        const off = new Set([...conns.keys()].filter(quiet).map(id => lobby.indexOf(id)));
+        ev.onLobby(lobby.players().map(p => (off.has(p.i) ? { ...p, name: p.name + "（返事がない）" } : p)), 0);
         for (const [id, c] of conns) if (c.open) c.send(lobby.snapshot(id));
     };
     peer.on("open", () => { ev.onStatus("部屋ができた。コード：" + code); push(); });
     peer.on("error", e => ev.onStatus("通信エラー：" + e.type));
     peer.on("connection", c =>
     {
-        let dropped = false;
+        let dropped = false, hello: unknown = null, away = false;      // hello＝最後に届いたあいさつ（名前など）、away＝返事がなくて、部屋から外した
+        // 外した人から、また何か届いた：前のあいさつをもう一度受け取ったことにして、部屋に入れ直す
+        const comeBack = (d: unknown): void => { if (parseMsg(d)?.t === "hello") hello = d; if (away) { away = false; c.emit("data", hello); if (conns.has(c.peer)) ev.onStatus(nameOf() + "が、部屋にもどった"); } };
+        const nameOf = (): string => { const i = lobby.indexOf(c.peer); return lobby.players().find(p => p.i === i)?.name ?? "仲間"; };
         c.on("data", d =>
         {
-            lastSeen.set(c.peer, Date.now());
+            lastSeen.set(c.peer, Date.now()); comeBack(d);
             const m = parseMsg(d);
             if (!m) { c.send({ v: PROTOCOL_VERSION, t: "version", host: PROTOCOL_VERSION }); return; }
             if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
@@ -90,8 +100,9 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
         const drop = (): void =>
         {
             if (dropped) return; dropped = true;
-            const i = lobby.indexOf(c.peer), who = lobby.players().find(p => p.i === i)?.name ?? "仲間";
-            conns.delete(c.peer);
+            watch.delete(c.peer); sendOff.delete(c.peer);
+            const who = nameOf();
+            if (!conns.delete(c.peer)) return;      // 席にいない人（満員・始まったあとで断った人、外した人）。切れても、遊んでいる人は止めない
             if (started)
             {
                 const text = who + " の通信が切れた。ここまでを保存したので、あとで「みんなでつづきから」で再開できる。";
@@ -104,12 +115,26 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
         c.on("close", drop);
         lastSeen.set(c.peer, Date.now());
         watch.set(c.peer, drop);
+        sendOff.set(c.peer, () =>
+        {
+            const who = nameOf();
+            if (away || !conns.delete(c.peer)) return;
+            away = true; lobby.leave(c.peer); push();
+            ev.onStatus(who + "は、返事がないので部屋から外した。戻ってくれば、自動で入り直す");
+        });
     });
     const timer = setInterval(() =>
     {
         const now = Date.now();
+        // この画面のほうが止まっていた（ほかのアプリを見ていた）ときは、仲間のせいではないので、数え直す
+        if (!started && now - lastTick > QUIET_MS) for (const id of lastSeen.keys()) lastSeen.set(id, now);
+        lastTick = now;
         for (const [id, c] of conns) if (c.open) c.send({ v: PROTOCOL_VERSION, t: "ping" });
         for (const [id, drop] of watch) if (now - (lastSeen.get(id) ?? now) > DEAD_MS && started) drop();
+        if (started) return;
+        for (const [id, off] of sendOff) if (now - (lastSeen.get(id) ?? now) > DEAD_MS) off();
+        const silent = [...conns.keys()].filter(quiet).join();
+        if (silent !== marked) { marked = silent; push(); }
     }, PING_MS);
     return {
         code, isHost: true,
