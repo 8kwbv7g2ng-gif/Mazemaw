@@ -4,7 +4,7 @@ Muse（Meta の AI）への絵の依頼は、このファイルから始める�
 
 ## 使い方（人が読む所）
 
-1. Muse の**新しい会話**に、次の文を貼る（これは6回目の例。ほかの回は、2行目を下の表のアドレスに変える）。**いま頼む物は無い。** 魔法とガードは、もう届いている絵だけで作れたので、ほかの動きも、Claude が先に今ある絵で試し、作れない物だけを頼む
+1. Muse の**新しい会話**に、次の文を貼る（これは6回目の例。ほかの回は、2行目を下の表のアドレスに変える）。**いま頼む物は無い。** 魔法・ガード・被ダメージは、もう届いている絵だけで作れたので、ほかの動きも、Claude が先に今ある絵で試し、作れない物だけを頼む
 
    ```text
    Open this page, load the two images listed there, and make the image with the prompt written there.
@@ -34,7 +34,7 @@ Do only the request whose address the user gave you. If there is no address, ask
 | 3 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md)） | 打撃：そっと見て、構えに戻る（8人） | いまは頼まない（今ある絵だけで、構えに戻る所まで作れた） |
 | 4 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md)） | 魔法：つえを持ち上げて、地面を突く（8人） | いまは頼まない（打撃の腕の絵だけで作れた。`src/magic.py`） |
 | 5 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md)） | 魔法の終わりと、ガード（8人） | いまは頼まない（魔法もガードも、打撃の腕の絵だけで作れた。`src/magic.py`・`src/guard.py`） |
-| 6 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md)） | 被ダメージ（8人） | 待ち |
+| 6 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md)） | 被ダメージ（8人） | いまは頼まない（被ダメージは、立ち絵の1枚だけで作れた） |
 | 7 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_7_down.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_7_down.md)） | 死亡（8人） | 待ち |
 
 ## 届いた絵
