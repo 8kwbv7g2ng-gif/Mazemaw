@@ -1,5 +1,5 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem } from "./battle";
-import { cardDef, effDef } from "./cards";
+import { cardDef, cardName, effDef } from "./cards";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
@@ -243,10 +243,15 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
     if (r.lost)
     {
         settleBattle(run, b, false);
-        if (run.status === "playing")                                // 仲間がいる：この人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
+        if (run.status === "playing")                                // 仲間がいる：戦っていた人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
         {
             const fs = run.floor;
-            if (fs.step[p] === "event") fs.step[p] = "wait";
+            for (const q of b.ps) if (fs.step[q] === "event") fs.step[q] = "wait";      // ボス戦は、途中から入った人も全員
+            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、新しく戦いを始める（体力は満タンから。仮）
+            {
+                fs.bossJoined = [];
+                note.log = "ボスに負けて、倒れた。ボスは、まだ残っている。";
+            }
             advance(run);
         }
         return yes(note);
@@ -319,7 +324,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     }
     if (c === "leave") return done("店を出た。");
     if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
-    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
+    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「" + (u.id === undefined ? "強斬＋" : cardName(u)) + "」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
     if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。", "trap"); }
     retreat(fs, p, ev.back); delete run.ev[p]; advance(run);       // skip（引き返す）
     return yes({ msg: "引き返した。このマスは、あとで。", log: "引き返した。" });

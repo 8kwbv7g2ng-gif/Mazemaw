@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import floors from "../../data/floors.json";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
 import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
@@ -160,6 +161,28 @@ describe("actions（仲間といっしょ）", () =>
         act(r, 0, { t: "end" });
         expect(r.boss!.turn).toBe(turn + 1);
         expect(r.boss!.st[0]!.done).toBe(false); expect(r.boss!.st[1]!.done).toBe(false);
+    });
+    it("ボス戦に負けても、元気な仲間がいれば挑戦は続く。待っていた仲間が歩けるようになり、ボスに挑み直せる", () =>
+    {
+        const r = newRun(8, 3);
+        const [bx, by] = r.floor.map.boss;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
+        r.floor.pos[0] = [nb[0], nb[1]]; r.floor.pos[1] = [nb[0], nb[1]];
+        act(r, 0, { t: "move", x: bx, y: by }); act(r, 1, { t: "move", x: bx, y: by });
+        r.floor.step[2] = "wait"; r.floor.pos[2] = [nb[0], nb[1]];
+        expect(moves(r.floor, 2)).toEqual([]);                                             // ボス戦の間、済んだ人は歩けない（今のまま）
+        r.boss!.hp[0] = 1; r.boss!.hp[1] = 1; r.boss!.enemy.hp = 1;                         // 敵の体力も減らしておき、挑み直すと満タンなことを確かめる
+        r.boss!.enemy.pat = [[99, "all"]];
+        while (r.boss) for (const p of [0, 1]) if (r.boss && !r.boss.st[p]!.done) act(r, p, { t: "end" });
+        expect(r.status).toBe("playing"); expect([r.members[0]!.hp, r.members[1]!.hp]).toEqual([0, 0]);
+        expect([r.floor.step[0], r.floor.step[1], r.floor.step[2]]).toEqual(["wait", "wait", "move"]);
+        expect(r.floor.bossFinder).toBe(0); expect(r.floor.bossJoined).toEqual([]);         // ボスの場所は、みんなの地図に出たまま
+        expect(viewFor(r, 2).floor.map.boss).toEqual([bx, by]);
+        act(r, 2, { t: "move", x: bx, y: by });
+        expect(r.boss!.ps).toEqual([2]); expect(r.boss!.enemy.hp).toBe(r.boss!.enemy.max);
+        r.boss!.enemy.hp = 1; act(r, 2, { t: "card", i: r.boss!.st[2]!.hand.findIndex(c => c.a > 0) });
+        for (const p of [0, 1, 2]) { expect(sceneOf(r, p)).toBe("floorclear"); act(r, p, { t: "next" }); }
+        expect(r.floorIndex).toBe(1); expect(r.members[0]!.hp).toBe(floors.player.floorHeal);   // 倒れていた人も、次の階で起きる
     });
     it("ボスを倒すと階が終わり、全員が「次へ」と返事をしたら次の階へ進む", () =>
     {

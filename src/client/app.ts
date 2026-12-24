@@ -64,7 +64,8 @@ function readSave(): Run | null
 }
 /** 地図の画面に戻ったときだけ保存する（イベントや戦いの途中は保存しない。続きは、そのマスの手前から） */
 function save(): void { if (app.run) try { localStorage.setItem(SAVE_KEY, serialize(app.run)); } catch { /* 保存できなくても遊べる */ } }
-function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_MP); } catch { /* 何もしない */ } }
+/** ひとり用の保存だけを消す。みんなの保存（SAVE_MP）は消さない（変更前は消していて、ひとりで遊ぶと「みんなでつづきから」が無くなっていた）。みんなの保存は、次に部屋で始めたときに上書きされる */
+function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* 何もしない */ } }
 
 /** みんなで遊ぶときの保存（ホストだけが持つ。全員の名前つき）。通信が切れて止まったあと、ここから再開する */
 interface MpSave { names: string[]; run: string }
@@ -298,7 +299,8 @@ function mapHtml(): string
         const [bx, by] = fs.map.boss, [mx, my] = fs.pos[ME] as [number, number];
         const dx = bx - mx, dy = by - my;
         const words = [dx > 0 ? "右に" + dx : dx < 0 ? "左に" + -dx : "", dy > 0 ? "下に" + dy : dy < 0 ? "上に" + -dy : ""].filter(Boolean).join("・");
-        bossMsg = "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印は、ここから（" + (words || "ここ") + "）";
+        const fighters = run.boss ? alive(run.boss).map(nameOf).join("・") : "";      // 見つけた人が負けて、別の人が挑んでいることもあるので、いま戦っている人を出す
+        bossMsg = (fighters ? "ボスが見つかった！ " + fighters + " が戦っている。" : "ボスは、まだ倒れていない。") + "赤い印は、ここから（" + (words || "ここ") + "）";
         if (dx || dy)
         {
             const ang = Math.atan2(dy, dx) * 180 / Math.PI, { cx: ax, cy: ay, r } = spotAt(mx, my), n = Math.round(r) + 1;      // 部屋の壁のすぐ外に出す（変更前は中心から 10〜20）

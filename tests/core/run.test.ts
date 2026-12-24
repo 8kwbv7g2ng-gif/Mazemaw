@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
+import { CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, startBossBattle, startSoloBattle, trapHit } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -57,6 +57,20 @@ describe("run（戦いとのつなぎ）", () =>
         settleBattle(r, b2, false);
         expect(r.status).toBe("lost");
     });
+    it("ボス戦に負けても、戦っていた人が倒れるだけ。全員が倒れたら、終わり", () =>
+    {
+        const r = newRun(2, 3); const b = startBossBattle(r, 0); joinRunBattle(r, 1);
+        b.hp[0] = 0; b.hp[1] = 0;
+        settleBattle(r, b, false);
+        expect(r.status).toBe("playing"); expect(r.boss).toBeNull();
+        expect([0, 1, 2].map(p => r.members[p]!.hp)).toEqual([0, 0, floors.player.hp]);
+        const b2 = startBossBattle(r, 2); b2.hp[2] = 0;
+        settleBattle(r, b2, false);
+        expect(r.status).toBe("lost");
+        const solo = newRun(2, 1); const b3 = startBossBattle(solo, 0); b3.hp[0] = 0;      // ひとりで遊んでいるときは、負けたら終わり
+        settleBattle(solo, b3, false);
+        expect(solo.status).toBe("lost");
+    });
     it("通しで1回、戦いを最後まで動かせる（番の終わり→次の番→勝ち）", () =>
     {
         const r = newRun(3, 2); const b = startSoloBattle(r, 0);
@@ -101,6 +115,16 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+    });
+    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。数字が増えないカードは選ばない", () =>
+    {
+        const r = newRun(6, 1), m = r.members[0]!;
+        m.deck.push({ a: 4, g: 0, n: 0, id: "k1" });      // 連斬（2回攻撃）。最初の攻撃（6）より弱いので、これが選ばれる
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
+        expect(m.deck[m.deck.length - 1]).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
+        const one = CARD_DEFS.find(d => d.a === 1 && d.g === 0)!;
+        m.deck = [{ a: 1, g: 0, n: 0, id: one.id }];
+        expect(restUpgrade(r, 0)).toBeNull(); expect(m.deck[0]!.n).toBe(0);
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {

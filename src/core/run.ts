@@ -166,16 +166,15 @@ export function nextBattleRound(run: Run, b: Battle): void
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：ひとりでの挑戦か、ボス戦の全滅なら、挑戦が終わる（status = "lost"）。仲間がいるときのひとりの戦いの負けは、その人が倒れるだけ（全員が倒れたら終わり）。どちらも、その戦いを閉じる。
+ * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
+ * ボス戦も同じ（2026-12-24 ユーザー決定。変更前：ボス戦の全滅は、ほかに元気な仲間がいても終わり）。ボス戦の間、済んだ仲間は歩けず加勢できないので、見つけた人の負けだけで終わると理不尽なため。
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
-    // 負け：ひとりの戦いで、仲間がほかにもいるときは、その人だけが倒れる（挑戦は続く）。ボス戦の全滅や、ひとりで遊んでいるときは、挑戦が終わる
-    if (!won && !(b.kind === "solo" && run.players > 1)) run.status = "lost";
-    if (allDown(run)) run.status = "lost";
+    if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
 }
 
 /** 全員が倒れた（体力0）か */
@@ -205,15 +204,15 @@ export function restHeal(run: Run, p: number): number
     return m.hp - before;
 }
 
-/** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null */
+/** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから。攻撃1のように、丸めると数字が増えないカードは選ばない）。強くできたら強くしたカード、無ければ null */
 export function restUpgrade(run: Run, p: number): Card | null
 {
     const d = (run.members[p] as Member).deck;
     let k = -1;
-    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
+    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && roundHalfUp(c.a * floors.player.mergeRate) > c.a && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
     if (k < 0) return null;
     const c = d[k] as Card;
-    const up = { a: roundHalfUp(c.a * floors.player.mergeRate), g: 0, n: 1 };
+    const up: Card = { ...c, a: roundHalfUp(c.a * floors.player.mergeRate), n: 1 };      // id を残す（変更前は落としていて、「連斬」などの効果が消え、ただの攻撃になっていた）
     d[k] = up;
     return up;
 }
