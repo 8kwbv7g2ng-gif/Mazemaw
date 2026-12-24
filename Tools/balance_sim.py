@@ -18,12 +18,12 @@ P = dict(
     TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, mystery=3, empty=8),
     # 人数が増えるほどボスのHPを増やす：0.4 + 0.3 * 人数（1人で 0.7 倍、2人で 1.0 倍、3人で 1.3 倍、4人で 1.6 倍）
     FLOORS=[
-        dict(name="1階", solo=dict(name="小鬼", max=34, pat=[(9, "self"), (9, "self"), (16, "self")]),
-             boss=dict(name="迷宮の顎", max=114, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.0),
-        dict(name="2階", solo=dict(name="小鬼", max=62, pat=[(16, "self"), (16, "self"), (23, "self")]),
-             boss=dict(name="迷宮の顎", max=212, pat=[(21, "one"), (21, "one"), (14, "all")]), card_scale=1.4),
-        dict(name="3階", solo=dict(name="小鬼", max=99, pat=[(23, "self"), (23, "self"), (30, "self")]),
-             boss=dict(name="迷宮の顎", max=400, pat=[(27, "one"), (27, "one"), (20, "all")]), card_scale=1.8),
+        dict(name="1階", solo=dict(name="小鬼", max=37, pat=[(9, "self"), (9, "self"), (16, "self")]),
+             boss=dict(name="迷宮の顎", max=123, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.0),
+        dict(name="2階", solo=dict(name="小鬼", max=69, pat=[(17, "self"), (17, "self"), (25, "self")]),
+             boss=dict(name="迷宮の顎", max=238, pat=[(22, "one"), (22, "one"), (16, "all")]), card_scale=1.4),
+        dict(name="3階", solo=dict(name="小鬼", max=113, pat=[(23, "self"), (23, "self"), (30, "self")]),
+             boss=dict(name="迷宮の顎", max=465, pat=[(29, "one"), (29, "one"), (21, "all")]), card_scale=1.8),
     ],
 )
 P["BOSS_SCALE"] = (0.4, 0.3)   # ボスのHP倍率 = 0.4 + 0.3 * 人数
