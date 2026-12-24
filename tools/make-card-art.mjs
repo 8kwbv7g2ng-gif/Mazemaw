@@ -15,11 +15,11 @@ const read = f => readFileSync(new URL(f, dir), "utf-8"), parts = read("parts.gl
 
 // 部品を包む、おおよその形。ここから遠い所では、細かい形を調べない（刀を11本並べても重くならないように）。書いていない部品は、いつも細かく調べる
 const SWORD = "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.62, 0.12, 0.0), 0.32, 0.32)", BALL = "length(q) - ";
-const BOUND = { katana: SWORD, katanaBlood: SWORD, katanaRust: SWORD, bladeOnly: SWORD, greatsword: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.72, 0.0, 0.0), 0.66, 0.30)", sheathed: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(3.70, 0.45, 0.0), 0.50, 0.50)", kunai: "cap(q, vec3(-0.70, 0.0, 0.0), vec3(1.25, 0.0, 0.0), 0.22, 0.22)", skull: BALL + "0.85", mask: BALL + "1.35", helm: BALL + "1.55", maw: BALL + "1.45", fangs: BALL + "1.15", heart: BALL + "0.90", drop: BALL + "0.80", goblet: BALL + "1.0", blossom: BALL + "1.0", bird: BALL + "1.45", shield: BALL + "1.55", anvil: BALL + "1.35", scroll: BALL + "1.45", fist: "cap(q, vec3(0.1, 0.0, 0.0), vec3(-1.15, 0.0, 0.0), 0.50, 0.32)" };
+const BOUND = { buckler: BALL + "0.95", spiked: BALL + "1.25", tower: "cap(q, vec3(0.0, -0.9, 0.0), vec3(0.0, 0.75, 0.0), 0.62, 0.70)", cannon: BALL + "1.30", maul: "cap(q, vec3(-2.25, 0.0, 0.0), vec3(0.0), 0.16, 0.85)", haft: "cap(q, vec3(-2.3, 0.0, 0.0), vec3(0.0), 0.16, 0.12)", stake: "cap(q, vec3(-1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0), 0.17, 0.05)", spear: "cap(q, vec3(-2.2, 0.0, 0.0), vec3(1.65, 0.0, 0.0), 0.16, 0.24)", ironfist: "cap(q, vec3(0.1, 0.0, 0.0), vec3(-1.15, 0.0, 0.0), 0.50, 0.32)", haori: BALL + "1.55", visor: BALL + "0.95", urchin: BALL + "1.15", crown: BALL + "1.25", pot: BALL + "1.30", boot: BALL + "1.0", cuirass: BALL + "1.20", thornmail: BALL + "1.60", warhorn: BALL + "1.60", mirror: BALL + "0.95", scales: BALL + "1.60", arrow: "cap(q, vec3(-1.4, 0.0, 0.0), vec3(0.0), 0.18, 0.12)", banner: BALL + "1.75", abacus: BALL + "1.30", thorns: BALL + "1.10", knot: BALL + "1.15", ram: "cap(q, vec3(-2.2, 0.0, 0.0), vec3(0.9, 0.0, 0.0), 0.42, 0.42)", katana: SWORD, katanaBlood: SWORD, katanaRust: SWORD, bladeOnly: SWORD, greatsword: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.72, 0.0, 0.0), 0.66, 0.30)", sheathed: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(3.70, 0.45, 0.0), 0.50, 0.50)", kunai: "cap(q, vec3(-0.70, 0.0, 0.0), vec3(1.25, 0.0, 0.0), 0.22, 0.22)", skull: BALL + "0.85", mask: BALL + "1.35", helm: BALL + "1.55", maw: BALL + "1.45", fangs: BALL + "1.15", heart: BALL + "0.90", drop: BALL + "0.80", goblet: BALL + "1.0", blossom: BALL + "1.0", bird: BALL + "1.45", shield: BALL + "1.55", anvil: BALL + "1.35", scroll: BALL + "1.45", axe: "cap(q, vec3(-0.70, 0.0, 0.0), vec3(1.65, 0.0, 0.0), 0.12, 1.0)", snapped: "cap(q, vec3(-0.60, 0.0, 0.0), vec3(2.72, 0.0, 0.0), 0.66, 0.30)", claws: "cap(q, vec3(-1.15, 0.0, 0.0), vec3(1.85, 0.0, 0.0), 0.36, 0.62)", fist: "cap(q, vec3(0.1, 0.0, 0.0), vec3(-1.15, 0.0, 0.0), 0.50, 0.32)" };
 
 /** 道具の置き方を、GLSL の文にする */
 const place = ([call, x, y, z, rz = 0, ry = 0, rx = 0, s = 1]) =>
-    `    q = p - vec3(${f(x)}, ${f(y)}, ${f(z)});` + (rz ? ` q.xy = rot(${f(rz)}) * q.xy;` : "") + (ry ? ` q.xz = rot(${f(ry)}) * q.xz;` : "") + (rx ? ` q.yz = rot(${f(rx)}) * q.yz;` : "") + ` q /= ${f(s)}; ` + (b => b ? `h.x = ${b}; if (h.x > 0.2) h.yz = vec2(0.0); else h = ${call};` : `h = ${call};`)(BOUND[call.match(/^\w+/)[0]]) + ` h.x *= ${f(s)}; r = U(r, h);\n`;
+    `    q = p - vec3(${f(x)}, ${f(y)}, ${f(z)});` + (rz ? ` q.xy = rot(${f(rz)}) * q.xy;` : "") + (ry ? ` q.xz = rot(${f(ry)}) * q.xz;` : "") + (rx ? ` q.yz = rot(${f(rx)}) * q.yz;` : "") + ` q /= ${f(s)}; ` + (b => b ? `h.x = ${b}; if (h.x > 0.2) h.yz = vec2(0.0); else h = ${call};` : `h = ${call};`)(BOUND[call.match(/(\w+)\(q/)[1]]) + ` h.x *= ${f(s)}; r = U(r, h);\n`;
 
 const jobs = [], want = process.env.IDS?.split(",");
 for (const file of readdirSync(dir).filter(n => /^cards-.*\.mjs$/.test(n)).sort())
@@ -29,7 +29,7 @@ for (const file of readdirSync(dir).filter(n => /^cards-.*\.mjs$/.test(n)).sort(
 }
 
 // まだカードごとの絵が無い役割は、見本の絵（Tools/style-samples/card-art/）を縮めて、その役割の全カードに仮に使う。cards-<役割>.mjs を足したら、ここから消す
-const STANDIN = { defense: "a_guardian", support: "a_tactician", heal: "a_cleric", luck: "a_wildcard" };
+const STANDIN = { support: "a_tactician", heal: "a_cleric", luck: "a_wildcard" };
 const shrink = async ({ src, w, h, q }) => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, w, h); return c.toDataURL("image/webp", q); };
 
 /** ブラウザの中で1枚描く */

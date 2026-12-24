@@ -42,13 +42,43 @@ float star4(vec2 d, float s) { d = abs(d) / s; return exp(-(d.x * d.y * 26.0 + (
 void twinkle(inout vec3 c, vec2 p, vec2 at, float s) { c += uPale * star4(p - at, s) * 0.95; }
 void aura(inout vec3 c, vec2 p, vec2 at, float r, vec3 col) { float d = length(p - at); c += col * (exp(-d * d / (r * r)) * 0.55 + exp(-d / r) * 0.25); }
 /** 斬りの跡：両端のとがった線。a→b、bend＝ふくらみ、w＝太さ */
-void slash(inout vec3 c, vec2 p, vec2 a, vec2 b, float bend, float w)
+void slashC(inout vec3 c, vec2 p, vec2 a, vec2 b, float bend, float w, vec3 edge, vec3 core)
 {
     vec2 d = b - a; float L = length(d); d /= L; vec2 q = vec2(dot(p - a, d), dot(p - a, vec2(-d.y, d.x))); float u = q.x / L;
     if (u < 0.0 || u > 1.0) return;
     float v = abs(q.y - bend * 4.0 * u * (1.0 - u)), t = w * pow(sin(3.14159 * pow(u, 0.75)), 0.8) * (0.85 + 0.3 * n2(vec2(u * 14.0, w)));
-    c = mix(c, INK, S(0.75, 0.35, v - t) * step(0.02, t / w)); c = mix(c, uRole * 1.30, S(0.15, -0.15, v - t)); c = mix(c, uPale, S(0.15, -0.25, v - t * 0.55));
+    c = mix(c, INK, S(0.75, 0.35, v - t) * step(0.02, t / w)); c = mix(c, edge, S(0.15, -0.15, v - t)); c = mix(c, core, S(0.15, -0.25, v - t * 0.55));
 }
+void slash(inout vec3 c, vec2 p, vec2 a, vec2 b, float bend, float w) { slashC(c, p, a, b, bend, w, uRole * 1.30, uPale); }
+/** 敵の攻撃の跡。どの役割の絵でも赤い（受け流しや反撃で、どちらの攻撃かが分かるように） */
+void hit(inout vec3 c, vec2 p, vec2 a, vec2 b, float bend, float w) { slashC(c, p, a, b, bend, w, vec3(0.78, 0.13, 0.13), vec3(1.0, 0.66, 0.52)); }
+/** 守りの光の幕（半円のドーム）。at＝下のまん中、R＝半径 */
+void dome(inout vec3 c, vec2 p, vec2 at, float R)
+{
+    vec2 q = p - at; q.y *= 1.05; float r = length(q), a = atan(-q.y, q.x), d = r - R - 0.5 * (f2(p * 0.4) - 0.5); if (q.y > 1.5) return;
+    float in_ = S(0.5, -0.5, d); c = mix(c, mix(uRole, uPale, 0.35), in_ * (0.10 + 0.42 * pow(clamp(r / R, 0.0, 1.0), 5.0)));
+    float seam = abs(fract(a * 2.55) - 0.5) * r / 2.55; c = mix(c, uPale, in_ * S(0.55, 0.15, seam) * 0.35 * S(0.25 * R, 0.6 * R, r));
+    c = mix(c, INK, S(1.7, 1.0, abs(d)) * 0.7); c = mix(c, uPale, S(0.95, 0.45, abs(d)));
+}
+/** 水の輪。横に広い、だ円の波 */
+void ripple(inout vec3 c, vec2 p, vec2 at, float R, float n)
+{
+    vec2 q = (p - at) * vec2(1.0, 3.2); float r = length(q);
+    for (float i = 0.0; i < n; i++) { float k = R * (i + 1.0) / n, w = 1.5 * (1.0 - 0.5 * i / n), e = abs(r - k - 1.5 * n2(vec2(atan(q.y, q.x) * 3.0, i))) - w; c = mix(c, INK, S(1.6, 0.6, e) * 0.6); c = mix(c, uPale, S(0.5, -0.5, e) * (0.95 - 0.6 * i / n)); }
+}
+/** しだれる柳の枝 */
+void willow(inout vec3 c, vec2 p, float seed, float n)
+{
+    for (float i = 0.0; i < n; i++)
+    {
+        float x0 = 98.0 * (i + 0.5 * h2(vec2(i, seed))) / n, L = 40.0 + 30.0 * h2(vec2(i, seed + 1.0)), u = p.y / L; if (u > 1.0) continue;
+        float x = x0 + 11.0 * u * u + 2.5 * sin(u * 5.0 + i), d = abs(p.x - x) - 0.28; c = mix(c, INK, S(0.7, 0.3, d)); c = mix(c, vec3(0.42, 0.52, 0.34), S(0.2, 0.0, d));
+        float k = p.y / 4.6, id = floor(k), s = mod(id + i, 2.0) < 0.5 ? 1.0 : -1.0; vec2 q = vec2((p.x - x) * s, (fract(k) - 0.35) * 4.6); q = rot(-0.95) * q; q.x -= 2.7; float e = length(q * vec2(0.42, 1.45)) - 1.2;
+        c = mix(c, INK, S(0.45, 0.15, e)); c = mix(c, mix(vec3(0.24, 0.42, 0.30), vec3(0.74, 0.86, 0.56), h2(vec2(id, i))), S(0.08, -0.12, e));
+    }
+}
+/** 湯気・吐く息。at から上へ */
+void steam(inout vec3 c, vec2 p, vec2 at, float h, float seed) { float u = (at.y - p.y) / h; if (u < 0.0 || u > 1.0) return; float x = p.x - at.x - 3.2 * sin(u * 6.5 + seed) * (0.3 + u), w = 2.3 * sin(3.14159 * pow(u, 0.7)) * (0.7 + 0.6 * n2(vec2(u * 6.0, seed))), d = abs(x) - w; c = mix(c, INK, S(0.8, 0.3, d) * 0.45); c = mix(c, uPale, S(0.3, -0.5, d) * 0.85 * (1.0 - 0.6 * u)); }
 /** 弧：c を中心に、a0（しっぽ）から a1（先）へ振った跡。角度は、右が0・上が＋ */
 void arcS(inout vec3 c, vec2 p, vec2 at, float R, float a0, float a1, float w)
 {
@@ -160,11 +190,12 @@ void shock(inout vec3 c, vec2 p, vec2 at, float r0, float gap, float n, float a0
     for (float i = 0.0; i < n; i++) { float w = (1.5 - 0.9 * i / n) * pow(sin(3.14159 * u), 0.5), e = abs(r - r0 - gap * i - 1.2 * n2(vec2(a * 6.0, i))) - w * (0.6 + 0.6 * n2(vec2(a * 11.0, i + 4.0))); c = mix(c, INK, S(0.6, 0.25, e) * 0.6); c = mix(c, uPale, S(0.15, -0.15, e) * (1.0 - 0.6 * i / n)); }
 }
 /** はじける血 */
-void burst(inout vec3 c, vec2 p, vec2 at, float R, float seed)
+void burstC(inout vec3 c, vec2 p, vec2 at, float R, float seed, vec3 col)
 {
     vec2 d = p - at; float r = length(d), a = atan(d.y, d.x), k = a * 17.0 / 6.28318, id = mod(floor(k + 0.5), 17.0), f = abs(fract(k + 0.5) - 0.5) * 2.0, L = R * (0.62 + 0.75 * h2(vec2(id, seed))), e = r - mix(L, R * 0.45, pow(f, 0.55)) - (f2(p * 0.7) - 0.5) * 1.5;
-    c = mix(c, INK, S(1.0, 0.4, e)); c = mix(c, mix(BLOOD * 1.25, uPale, S(R * 0.75, 0.0, r) * 0.75), S(0.2, -0.3, e));
+    c = mix(c, INK, S(1.0, 0.4, e)); c = mix(c, mix(col, uPale, S(R * 0.75, 0.0, r) * 0.75), S(0.2, -0.3, e));
 }
+void burst(inout vec3 c, vec2 p, vec2 at, float R, float seed) { burstC(c, p, at, R, seed, BLOOD * 1.25); }
 /** 小さな灯火 */
 void ember(inout vec3 c, vec2 p, vec2 at, float s)
 {
@@ -211,6 +242,7 @@ vec3 body(vec2 p, vec4 g, vec4 m)
     else if (mt == 3.0) { a = vec3(0.05, 0.08, 0.20); b = vec3(0.14, 0.31, 0.58); c = vec3(0.52, 0.72, 0.90); }
     else if (mt == 4.0) { a = vec3(0.09, 0.05, 0.08); b = vec3(0.38, 0.13, 0.14); c = vec3(0.82, 0.42, 0.34); }
     else if (mt == 5.0) { a = vec3(0.07, 0.06, 0.10); b = vec3(0.24, 0.22, 0.28); c = vec3(0.54, 0.51, 0.54); v *= 0.92 - 0.35 * m.w; }
+    else if (abs(mt - 5.2) < 0.05) { a = vec3(0.09, 0.09, 0.15); b = vec3(0.37, 0.38, 0.46); c = vec3(0.78, 0.78, 0.80); v = min(v * 1.12 + 0.05, 1.0) * (1.0 - 0.45 * m.w) + 0.10 * (n2(floor(p * 0.35)) - 0.5); }
     else if (abs(mt - 8.2) < 0.05) { a = vec3(0.30, 0.21, 0.20); b = vec3(0.76, 0.65, 0.48); c = vec3(0.98, 0.93, 0.80); v = min(v * 1.1 + 0.08, 1.0); }
     else if (mt == 8.0) { a = vec3(0.22, 0.16, 0.19); b = vec3(0.70, 0.60, 0.49); c = vec3(0.99, 0.95, 0.84); v = min(v * 1.12 + 0.05, 1.0); }
     else if (mt == 11.0) { a = vec3(0.17, 0.015, 0.045); b = vec3(0.60, 0.065, 0.09); c = vec3(0.95, 0.34, 0.28); }
@@ -218,6 +250,8 @@ vec3 body(vec2 p, vec4 g, vec4 m)
     else if (mt == 13.0) { a = vec3(0.04, 0.035, 0.07); b = vec3(0.15, 0.13, 0.20); c = vec3(0.42, 0.39, 0.52); }
     else if (mt == 14.0) { a = vec3(0.07, 0.06, 0.09); b = vec3(0.33, 0.30, 0.33); c = vec3(0.68, 0.65, 0.65); v = min(v * 1.15 + 0.10, 1.0); }
     else if (mt == 15.0) { a = vec3(0.12, 0.06, 0.06); b = vec3(0.42, 0.25, 0.15); c = vec3(0.78, 0.55, 0.34); }
+    else if (mt == 18.0) { bool wh = m.w < 0.24 + 0.04 * sin(p.x * 0.5 + p.y * 0.3); a = wh ? vec3(0.32, 0.26, 0.33) : vec3(0.30, 0.10, 0.08); b = wh ? vec3(0.76, 0.72, 0.72) : vec3(0.80, 0.38, 0.15); c = wh ? vec3(1.0, 0.97, 0.92) : vec3(1.0, 0.70, 0.36); v = min(v * 1.1 + 0.06, 1.0); }
+    else if (mt == 19.0) { a = vec3(0.10, 0.17, 0.30); b = vec3(0.42, 0.62, 0.80); c = vec3(0.96, 1.0, 1.0); float k = m.w * 1.6; v = clamp(0.46 + 0.22 * m.w + 0.30 * S(0.12, 0.08, abs(fract(k) - 0.35)) + br * 0.2, 0.0, 1.0); }
     else if (mt == 16.0) { a = vec3(0.16, 0.02, 0.05); b = vec3(0.55, 0.10, 0.11); c = vec3(0.90, 0.40, 0.31); }
     else { a = vec3(0.05, 0.03, 0.06); b = vec3(0.13, 0.05, 0.09); c = vec3(0.30, 0.12, 0.16); }
     vec3 col = v < 0.5 ? mix(a, b, v * 2.0) : mix(b, c, v * 2.0 - 1.0);
