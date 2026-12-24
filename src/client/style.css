@@ -55,6 +55,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.go{background:var(--goldBg2);border-color:var(--gold)}
 .btn.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan)}
 .btn.dim{opacity:.4;pointer-events:none}
+/* 押せないボタン（コインが足りない品物・選べない選択肢・観戦中の店）。前は、押せるときと同じ明るさだった */
+.btn:disabled{opacity:.4;cursor:default}
 .btn.flow{position:static;padding:10px 24px}
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
