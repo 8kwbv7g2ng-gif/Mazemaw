@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-# grow：塗り直した絵は輪郭線が太いので、切り分ける形を何画素広げるか（広げないと、剣やひじの線が切れる）
+# repaint：塗り直した絵で使う値。[切り分ける形を何画素広げるか, 塗り足す所の模様の強さ]。輪郭線が太いので、広げないと剣やひじの線が切れる。塗りがなめらかなので、模様は付けない
 # src：もとの絵。grid＝縦横に何こまあるか、scale＝大きさをそろえる倍率、first＝最初のこまの番号、skip＝使わない番号
 # joints：hip 腰／neck 首／top 頭の上／sh ひじの手前の肩／el ひじ／wr 手首／po 剣の柄の先／ti 剣先／s0・s1 盾の上と下／sw 盾の幅／
 #         h1・k1・a1・t1 後ろ足のつけ根・ひざ・足首・つま先／h2・k2・a2・t2 前足／cl 腰の布の真ん中
@@ -86,18 +86,18 @@ def fill(rgb, known):
     return np.asarray(soft).astype(float)
 
 
-def grain(rgb, hip):
-    """よろいの細かい模様（さび・きず）だけを、腰当てから取り出して敷きつめる。塗り足した所が、のっぺりしないように"""
+def grain(rgb, hip, rough):
+    """よろいの細かい模様（さび・きず）だけを、腰当てから取り出して、rough の強さで敷きつめる。塗り足した所が、のっぺりしないように"""
     soft = np.asarray(Image.fromarray(rgb.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(float)
     x, y = int(hip[0]) - 38, int(hip[1]) + 4
     p = (rgb - soft)[y:y + 34, x:x + 40]
     p = np.vstack([np.hstack([p, p[:, ::-1]]), np.hstack([p[::-1], p[::-1, ::-1]])])
     h, w = rgb.shape[:2]
-    return np.tile(p, (h // p.shape[0] + 1, w // p.shape[1] + 1, 1))[:h, :w] * 0.55
+    return np.tile(p, (h // p.shape[0] + 1, w // p.shape[1] + 1, 1))[:h, :w] * rough
 
 
-def split(big, d, g=0):
-    """1つの姿勢の絵を、剣の腕・盾・体に分ける。g＝切り分ける形を、何画素広げるか"""
+def split(big, d, g, rough):
+    """1つの姿勢の絵を、剣の腕・盾・体に分ける。g＝切り分ける形を、何画素広げるか。rough＝塗り足す所の、模様の強さ"""
     rgb, al = big[..., :3], big[..., 3] / 255
     size = (big.shape[1], big.shape[0])
     im = lambda c, a: Image.fromarray(np.dstack([c, a * 255]).clip(0, 255).astype(np.uint8), "RGBA")
@@ -107,7 +107,7 @@ def split(big, d, g=0):
     if "whole" in d:
         seen = (al > 0.9) * (shape(size, shields, g - 2) > 0.5) * (rgb[..., 2] - rgb[..., 0] > 30)
         whole = shape(size, [d["whole"]])
-        out["shield"] = im(np.where((sh > 0.5)[..., None], rgb, (fill(rgb, seen.astype(float)) + grain(rgb, d["joints"]["hip"])) * SHADE), np.maximum(whole, al * sh))
+        out["shield"] = im(np.where((sh > 0.5)[..., None], rgb, (fill(rgb, seen.astype(float)) + grain(rgb, d["joints"]["hip"], rough)) * SHADE), np.maximum(whole, al * sh))
     else:
         out["shield"] = im(rgb, al * sh)
     # 体：切り取った所は消す（つなぎ目が見えないよう、2画素だけ重ねる）。下に体があるはずの所は、まわりの色を少し暗くして塗り足す
@@ -115,7 +115,7 @@ def split(big, d, g=0):
     known = (al > 0.9) * (np.maximum(shape(size, [d["arm"]], g + 2), shape(size, shields, g + 2)) < 0.05) * (rgb[..., 2] - rgb[..., 0] > 30)      # よろいの青だけを手本にする
     under = shape(size, d["under"]) * np.maximum(arm, sh)
     wide = np.maximum(shape(size, [d["arm"]], g + 2), shape(size, shields, g + 2)) * shape(size, d["under"])      # 剣のふちの色が線になって残らないよう、少し広めに塗る
-    col = np.where((np.maximum(cut, wide) > 0.3)[..., None], (fill(rgb, known.astype(float)) + grain(rgb, d["joints"]["hip"])) * SHADE, rgb)
+    col = np.where((np.maximum(cut, wide) > 0.3)[..., None], (fill(rgb, known.astype(float)) + grain(rgb, d["joints"]["hip"], rough)) * SHADE, rgb)
     a = np.maximum(al * (1 - cut), under * (al > 0.5))
     # 切り口のまわりに残った、細い切りくずを消す
     solid = Image.fromarray(((a > 0.5) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(13))
@@ -127,7 +127,7 @@ def split(big, d, g=0):
 
 def main(name):
     s = json.loads((ROOT / "tools/frame-art" / f"{name}.json").read_text())
-    cells, grow = {}, {}
+    cells, how = {}, {}
     for f in s["src"]:
         src = ROOT / "Tools/character-src"
         new = src / "repaint" / (f["file"].replace("/", "_") + ".webp")      # 塗り直した絵（Tools/draw-stand/README.md）があれば、そちらを使う
@@ -135,7 +135,7 @@ def main(name):
         g, w, h = f["grid"], im.width // f["grid"], im.height // f["grid"]
         for q in range(g * g):
             if f["first"] + q not in f["skip"]:
-                grow[f["first"] + q] = s.get("grow", 0) if new.exists() else 0
+                how[f["first"] + q] = s["repaint"] if new.exists() else (0, 0.55)
                 cells[f["first"] + q] = im.crop((q % g * w, q // g * h, q % g * w + w, q // g * h + h)).resize((round(w * f["scale"]), round(h * f["scale"])), Image.LANCZOS)
     out, poses = [], {}
     for n, d in sorted((int(k), v) for k, v in s["poses"].items()):
@@ -144,7 +144,7 @@ def main(name):
             al = al * (1 - shape((al.shape[1], al.shape[0]), [d["erase"]]))
         al = al * biggest(al > 0.5)
         fx, fy, big = d["toe"][0] - s["shift"], d["toe"][1], np.dstack([rgb, al * 255])
-        parts = split(big, d, grow[n])
+        parts = split(big, d, *how[n])
         for name_, im in parts.items():
             bb = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
             bb = (max(0, bb[0] - 2), max(0, bb[1] - 2), min(im.width, bb[2] + 2), min(im.height, bb[3] + 2))

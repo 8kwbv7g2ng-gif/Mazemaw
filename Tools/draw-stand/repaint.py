@@ -95,7 +95,7 @@ def back(art, src, box, m=8):
     return Image.fromarray(np.dstack([rgb, al]).clip(0, 255).round().astype(np.uint8)), (src[0] - m, src[1] - m)
 
 
-def edge(al, r, grow=5, into=3, glow=7, ink=.42):
+def edge(al, r, grow=12, into=3, glow=7, ink=.42):
     """すけ具合を求める。al＝元の絵の形、r＝塗り直した絵。塗り直すと、ふちに太い黒い線が、その外に薄い光が付く。
     背景 → 光 → 黒い線 と進んで、黒い線に当たる所を外の端とする。線の無い所は、元の形のふちまで。
     元の形から grow 画素より外は、描き足された余分な物とみなして捨てる"""
@@ -153,13 +153,17 @@ def outline(rgb, a, wide=3):
     return rgb * (1 - k * .93), a * (1 - need) + np.where(d > wide, a, np.clip(s * 2.2 - .6, 0, 1)) * need
 
 
-def wipe(r, polys, far):
-    """塗り直した絵に描き足された余分な物を、背景の色で消す（polys＝塗り直した絵の画素で、囲む点を並べる）"""
-    m = Image.new("L", (r.shape[1] * 4, r.shape[0] * 4))
-    for p in polys:
-        ImageDraw.Draw(m).polygon([(x * 4, y * 4) for x, y in p], fill=255)
-    k = np.asarray(m.resize((r.shape[1], r.shape[0]), Image.BOX)).astype(np.float32)[..., None] / 255
-    return r * (1 - k) + np.median(r[far], 0) * k
+def wipe(r, polys, far, lines=()):
+    """塗り直した絵に描き足された余分な物を、背景の色で消す（polys＝囲む点を並べる）。消した所で輪郭線がとぎれたら、黒い線を足す（lines＝通る点を並べる）。
+    点は、どちらも塗り直した絵の画素"""
+    for some, color in ((polys, np.median(r[far], 0)), (lines, 0)):
+        m = Image.new("L", (r.shape[1] * 4, r.shape[0] * 4))
+        for p in some:
+            p = [(x * 4, y * 4) for x, y in p]
+            ImageDraw.Draw(m).polygon(p, fill=255) if some is polys else ImageDraw.Draw(m).line(p, fill=255, width=10, joint="curve")
+        k = np.asarray(m.resize((r.shape[1], r.shape[0]), Image.BOX)).astype(np.float32)[..., None] / 255
+        r = r * (1 - k) + color * k
+    return r
 
 
 def tint(r, was, m, size, q):
@@ -171,12 +175,12 @@ def tint(r, was, m, size, q):
     return r * np.clip((want + 6) / (new + 6), .25, 2.5)
 
 
-def tone(clear, im, w, extra=(), fine=()):
+def tone(clear, im, w, extra=(), lines=(), fine=()):
     """塗り直した絵を切り抜き、元の絵の色へもどす。fine＝目のような小さな所で、まわりと混ぜずに細かくもどす円（x, y, 半径, 明るさをもどす割合）"""
     r = np.asarray(im.convert("RGB")).astype(np.float32)
     if extra:
-        r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24)
-    a, c = edge(clear[..., 3], r, w.get("grow", 5))
+        r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24, lines)
+    a, c = edge(clear[..., 3], r, w.get("grow", 12))
     r, a = outline(r, a)
     # ふちの画素は、いちばん近い黒い線の色にする（背景の色を残さない）
     solid = a > .999
@@ -185,7 +189,7 @@ def tone(clear, im, w, extra=(), fine=()):
     r = fringe(spill(r, c), a, c)
     m = ((a > .8) & (clear[..., 3] > 200)).astype(np.float32)
     was = fringe(clear[..., :3].astype(np.float32), clear[..., 3] / 255, c, 14)            # 元の絵のふちに残っている背景の色を、写さないように
-    rgb = tint(r, was, m, 5, w.get("tone", .6))
+    rgb = tint(r, was, m, 5, w.get("tone", .85))
     iy, ix = np.ogrid[:a.shape[0], :a.shape[1]]
     for x, y, rad, q in fine:
         k = np.clip((1 - np.hypot(ix - x, iy - y) / rad) * 2.5, 0, 1)[..., None]      # ふちの4割で、だんだん混ぜる
@@ -274,7 +278,7 @@ def main():
             print(n, "まだ塗り直していない絵があるので、仕上げない")
             continue
         for d in mine:
-            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "fine")))
+            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "line", "fine")))
         if "game" in job:
             stand(mine[0]["art"], job, n)
         if "sheet" in job:
