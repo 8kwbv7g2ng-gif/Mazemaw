@@ -1,22 +1,27 @@
-// 戦闘の動き（仮の見た目）：合成（2枚が中央でぶつかって1枚になる）、エネルギーが増えた（光が飛んで、丸がともる）、状態異常が付いた（マークがはねる）。
+// 戦闘の動き（仮の見た目）：合成（錬金：錬成陣の上で2枚が溶けて混ざり、1枚になる）、エネルギーが増えた（光が飛んで、丸がともる）、状態異常が付いた（マークがはねる）。
 // 何が起きたかは battlediff.ts が状態の差から見つけ、ここは見せるだけ。動いている間も操作は止めない。
 // 画面の中身は操作のたびに作り直されるので、飛ぶ絵は消えない1枚の重ね（layer）に置く。作り直された物（手札・丸・マーク）の動きは、始まった時刻を覚えておき、同じ所から続ける（holds）。
 import { Battle, mergeText } from "../core";
+import { circleSvg } from "./alchemy";
 import { calm } from "./backdrop";
 import { Merge, Shot, ailsGained, energyGain, mergeOf, playedOf, snap } from "./battlediff";
 import { Pt, seeded } from "./mapshape";
 import { brush } from "./marks";
 import { SIZE, SKIN } from "./skin";
 
-/** 時間（ミリ秒）。合成は meet で2枚が離れて並び、hit でぶつかり、hold まで見せて、land で手札に入る。end は暗い幕が明けるまで。待たされていると感じないよう、カードが使える形になるまでを1秒ほどにおさめる */
-const MERGE = { meet: 230, hit: 430, hold: 800, land: 1010, end: 1250 } as const;
+/**
+ * 時間（ミリ秒）。合成は、錬金しているように見せる（2026-12-24 ユーザー。変更前は、2枚が中央でぶつかるだけで、手札に入るまで 1010。5つの見本は Tools/style-samples/merge-look/）。
+ * meet で2枚が錬成陣の左右に並び、melt で金に溶けだし、pour で中央に混ざり、hit で新しいカードが生まれ、hold まで見せて、land で手札に入る。end は暗い幕が明けるまで
+ */
+const MERGE = { meet: 260, melt: 340, pour: 640, hit: 860, hold: 1120, land: 1320, end: 1540 } as const;
 /** エネルギー：fly＝光が飛ぶ時間、gap＝次の光までの間、pop＝丸がはねる時間、turn＝番の始まりに待つ時間（敵の攻撃の数字と重ならないように） */
 const ENERGY = { fly: 400, gap: 90, pop: 300, turn: 450 } as const;
 const MARK_POP = 340;
 const SPARKS = 6;                       // 1回に飛ばす光の上限（それより多く増えても、数字で分かる）
 const CARD: Pt = [104, 136];            // カードの大きさ（style.css の .card）
-const MEET: Pt = [400, 212];            // 2枚がぶつかる所（手札の上、画面の中央）
-const APART = 74;                       // ぶつかる前に、左右に離れる幅
+const MEET: Pt = [400, 216];            // 錬成陣のまん中（手札の上、画面の中央）
+const APART = 112;                      // 溶ける前に、2枚が左右に並ぶ幅
+const DROPS = 6, BUBBLES = 9;           // 1枚から落ちるしずくの数、煮えている間の泡の数
 
 /** 作り直される要素の動き。画面を作り直すたびに find で探し直して、続きから動かす */
 interface Hold { tag: "merge" | "energy" | "mark"; find: () => Element | null | undefined; frames: Keyframe[]; start: number; at: number; ms: number; easing: string }
@@ -62,32 +67,61 @@ function showMerge(prev: Shot, now: Shot, m: Merge, old: readonly Slot[], start:
     if (!a || !b || !made || !hand) return;
     const veil = put("veil merge", [MEET[0], MEET[1] - 24]), left = a.x <= b.x;
     play(veil, [{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], start, 0, MERGE.end);
-    // 2枚：手札から持ち上がって左右に分かれ、ひと呼吸おいてから、中央でぶつかる。メインは手前に重ねる
-    for (const [c, side, z] of [[b, left ? 1 : -1, 1], [a, left ? -1 : 1, 2]] as const)
+    // 錬成陣：線が順に描かれ（合成モードのシアン）、カードが溶けると金に変わり、新しいカードが生まれると、外へ広がって消える
+    const rand = seeded(start), circle = put("circle merge", MEET, circleSvg(rand)), svg = circle.firstElementChild, lines = Array.from(svg?.children ?? []);
+    const turn = (deg: number, size: number): string => "rotate(" + deg + "deg) scale(" + size + ")";
+    play(circle, [{ transform: turn(-40, 0.94), easing: "ease-out" }, { transform: turn(-8, 1), offset: 0.3, easing: "ease-in" }, { transform: turn(58, 1), offset: MERGE.hit / (MERGE.hit + 300), easing: "ease-out" }, { opacity: 0, transform: turn(84, 1.3) }], start, 0, MERGE.hit + 300);
+    run(svg, [{ color: SKIN.cyan }, { color: SKIN.gold }], start, MERGE.melt, 220, "ease-in", "both");
+    lines.forEach((l, i) => run(l, [{ opacity: 0 }, { opacity: 1 }], start, 30 + i * 11, 70, "linear", "both"));
+    // 2枚：手札から持ち上がって陣の左右に並び、金に光って、とろりと溶けて、中央へ流れこむ
+    for (const [c, side] of [[a, left ? -1 : 1], [b, left ? 1 : -1]] as const)
     {
-        const g = ghost(c, "merge"), dx = MEET[0] - c.x - CARD[0] / 2, dy = MEET[1] - c.y - CARD[1] / 2, k = MERGE.meet / MERGE.hit;
-        g.style.zIndex = String(z);
+        const g = ghost(c, "merge"), at: Pt = [MEET[0] + side * APART, MEET[1] - 4], dx = at[0] - c.x - CARD[0] / 2, dy = at[1] - c.y - CARD[1] / 2, gone = MERGE.melt + 170;
         run(g.firstElementChild, [{ transform: FLAT }], start, 0, MERGE.meet, "ease-out", "both");      // 扇の傾きと、選んで上がっていた分を戻す
         play(g, [
-            { transform: "none", easing: "cubic-bezier(.2,.8,.3,1)" },
-            { transform: move(dx + side * APART, dy, side * 7), offset: k, easing: "ease-out" },
-            { transform: move(dx + side * (APART + 12), dy, side * 10), offset: k + 0.2, easing: "cubic-bezier(.7,0,1,.6)" },
-            { transform: move(dx, dy, side * 2, 0.96) },
-        ], start, 0, MERGE.hit);
+            { transform: "none", filter: golden(0), easing: "cubic-bezier(.2,.8,.3,1)" },
+            { transform: move(dx, dy, side * 3), filter: golden(0), offset: MERGE.meet / gone },
+            { transform: move(dx, dy, side * 3), filter: golden(.4), offset: MERGE.melt / gone },
+            { opacity: 0, transform: move(dx, dy + 3, side * 2), filter: golden(.9) },
+        ], start, 0, gone);
+        const melt = put("melt merge", at, "<i></i>"), len = MERGE.pour + 40 - MERGE.melt;
+        play(melt, [{ opacity: 0, transform: "none" }, { opacity: 0.9, transform: "translate(0px,3px)", offset: 0.32 }, { opacity: 1, transform: "translate(" + side * -6 + "px,14px)", offset: 0.55, easing: "cubic-bezier(.6,0,.9,.6)" }, { transform: "translate(" + -side * APART + "px,4px)" }], start, MERGE.melt, len);
+        run(melt.firstElementChild, [
+            { borderRadius: "8px 8px 8px 8px/8px 8px 8px 8px", transform: "rotate(" + side * 3 + "deg) scale(1)" },
+            { borderRadius: "34px 26px 52px 44px/22px 34px 60px 74px", transform: "rotate(" + side * 2 + "deg) scale(.96,.97)", offset: 0.3 },
+            { borderRadius: "56px 46px 50px 54px/84px 78px 54px 50px", transform: "scale(.76,.6)", offset: 0.55 },
+            { borderRadius: "52px 52px 52px 52px/68px 68px 68px 68px", transform: "scale(.46,.3)" },
+        ], start, MERGE.melt, len, "ease-in", "both");
+        for (let i = 0; i < DROPS; i++)      // しずく：カードの下のほうから落ちて、弧をえがいて中央へ
+        {
+            const from: Pt = [at[0] + (rand() - 0.5) * 80, at[1] + 10 + rand() * 50], x = MEET[0] - from[0], y = MEET[1] - from[1], sag = 34 + rand() * 40, drop = put("drop merge", from), size = 0.6 + rand() * 0.7;
+            play(drop, Array.from({ length: 9 }, (_, j) => { const t = j / 8, e = t * t; return { opacity: Math.min(1, t * 5), transform: "translate(" + (x * e).toFixed(1) + "px," + (y * e + Math.sin(Math.PI * Math.sqrt(t)) * sag).toFixed(1) + "px) scale(" + (size * (1 - 0.35 * t)).toFixed(2) + ")" }; }), start, MERGE.melt + 60 + i * 22, 270);
+        }
     }
-    // ぶつかった所：筆の線がはじけ、金の光が広がる
-    play(put("glow merge", MEET), [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.22 }, { opacity: 0, transform: "scale(1.25)" }], start, MERGE.hit - 20, 520);
+    // 中央：流れこんだ金が、1つの玉になって煮え、縮んでから、はじける
+    const boil = MERGE.pour - 70, orb = put("orb merge", MEET, "<i></i>"), life = MERGE.hit + 90 - boil, when = (t: number): number => (t - boil) / life;
+    play(orb, [{ transform: "scale(.15)", easing: "ease-out" }, { transform: "scale(1.15,.9)", offset: when(MERGE.pour + 40) }, { transform: "scale(.94,1.12)", offset: when(MERGE.pour + 95) }, { transform: "scale(1.16,.98)", offset: when(MERGE.pour + 150) }, { transform: "scale(.6)", offset: when(MERGE.hit - 15), easing: "ease-out" }, { opacity: 0, transform: "scale(2.6)" }], start, boil, life);
+    run(orb.firstElementChild, [{ borderRadius: "50%" }, { borderRadius: "58% 42% 46% 54%/48% 56% 44% 52%" }, { borderRadius: "44% 56% 58% 42%/56% 46% 54% 44%" }, { borderRadius: "50%" }], start, boil, life, "linear", "both");
+    for (let i = 0; i < BUBBLES; i++)
+    {
+        const size = 0.5 + rand() * 0.9, x = (rand() - 0.5) * 60;
+        play(put("bubble merge", [MEET[0] + x, MEET[1] - 14 - rand() * 14]), [{ opacity: 0, transform: "scale(" + size * 0.3 + ")" }, { opacity: 1, transform: "translate(" + (x * 0.3).toFixed(1) + "px,-22px) scale(" + size + ")", offset: 0.5 }, { opacity: 0, transform: "translate(" + (x * 0.5).toFixed(1) + "px,-52px) scale(" + size * 1.35 + ")" }], start, boil + 20 + i * 24, 280);
+    }
+    // 生まれるとき：金の光が広がり、筆の線がはじけ、湯気が立つ
+    play(put("glow merge", MEET), [{ opacity: 0, transform: "scale(.3)" }, { opacity: 0.55, transform: "scale(.7)", offset: 0.35 }, { opacity: 1, transform: "scale(1.05)", offset: 0.55 }, { opacity: 0, transform: "scale(1.25)" }], start, MERGE.melt + 60, 1000);
     play(put("burst merge", MEET, burst()), [{ opacity: 1, transform: "scale(.45)" }, { opacity: 1, transform: "scale(1)", offset: 0.45 }, { opacity: 0, transform: "scale(1.16)" }], start, MERGE.hit, 400);
+    for (const [x, size, late] of [[-58, 1, 0], [52, 1.2, 50], [-16, 0.8, 90], [22, 0.9, 20]] as const)
+        play(put("steam merge", [MEET[0] + x, MEET[1] - 20]), [{ opacity: 0, transform: "scale(" + size * 0.5 + ")" }, { opacity: 0.85, transform: "translate(" + x * 0.35 + "px,-34px) scale(" + size + ")", offset: 0.3 }, { opacity: 0, transform: "translate(" + x * 0.8 + "px,-104px) scale(" + size * 1.7 + ")" }], start, MERGE.hit + late, 620, "ease-out");
     // できたカード：大きく出て、少し見せてから、手札の自分の場所へ
     const g = ghost(made, "merge"), dx = MEET[0] - made.x - CARD[0] / 2, dy = MEET[1] - made.y - CARD[1] / 2, len = MERGE.land - MERGE.hit, at = (t: number): number => (t - MERGE.hit) / len;
     g.style.zIndex = "3";
     run(g.firstElementChild, [{ transform: FLAT, offset: 0 }, { transform: FLAT, offset: at(MERGE.hold) }], start, MERGE.hit, len, "linear", "both");      // 着くときに、扇の傾きになる
     play(g, [
-        { transform: move(dx, dy, 0, 0.9), filter: "brightness(2.6)", easing: "ease-out" },
-        { transform: move(dx, dy, 0, 1.26), filter: "brightness(1.5)", offset: at(MERGE.hit + 90), easing: "ease-in-out" },
-        { transform: move(dx, dy, 0, 1.12), filter: "brightness(1)", offset: at(MERGE.hit + 210) },
-        { transform: move(dx, dy, 0, 1.12), filter: "brightness(1)", offset: at(MERGE.hold), easing: "cubic-bezier(.5,0,.4,1)" },
-        { transform: "none", filter: "brightness(1)" },
+        { transform: move(dx, dy, 0, 0.35), filter: golden(1), easing: "ease-out" },
+        { transform: move(dx, dy, 0, 1.26), filter: golden(.4), offset: at(MERGE.hit + 90), easing: "ease-in-out" },
+        { transform: move(dx, dy, 0, 1.12), filter: golden(0), offset: at(MERGE.hit + 210) },
+        { transform: move(dx, dy, 0, 1.12), filter: golden(0), offset: at(MERGE.hold), easing: "cubic-bezier(.5,0,.4,1)" },
+        { transform: "none", filter: golden(0) },
     ], start, MERGE.hit, len);
     const say = put("say merge", [MEET[0], MEET[1] - 104]);
     say.textContent = mergeText(hand[m.main] ?? m.made, hand[m.sub] ?? m.made, m.made);
@@ -104,6 +138,8 @@ function showMerge(prev: Shot, now: Shot, m: Merge, old: readonly Slot[], start:
 
 /** 手札のカードの、傾きも上げ下げも無い形（style.css の .card の transform と同じ並び） */
 const FLAT = "rotate(0deg) translateY(0px)";
+/** カードが金に光る度合い（0＝いつもの色、1＝まぶしい金） */
+const golden = (k: number): string => "sepia(" + k + ") saturate(" + (1 + 2.2 * k) + ") brightness(" + (1 + 1.3 * k) + ")";
 const move = (x: number, y: number, deg: number, size = 1): string => "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + deg.toFixed(1) + "deg) scale(" + size + ")";
 
 /** はじける筆の線。毎回ちがう向きに散らばる（並びに意味は無いので、時刻を種にする） */

@@ -1,5 +1,6 @@
 // 合成の動きの見本5つ（ユーザーに選んでもらう用。ゲームには未使用）。動く見本は five.webp、コマ送りは steps.webp。
-// 選ばれた案は、src/client/battlefx.ts の showMerge の中身と入れ替える。Kit は battlefx.ts の動きの部品（同じ名前）。
+// 結果（2026-12-24）：この5つではなく、「錬金しているみたいに」に決まり、src/client/battlefx.ts の showMerge を作り直した。
+// 使うときは、showMerge の中身と入れ替える。Kit は battlefx.ts の動きの部品（同じ名前）。
 // どの案でも守ること：「6 ＋ 6 → 15」の数字を出す（ui-rules）、動いている間も操作を止めない、時間は動きの始まりからのミリ秒で書く。
 type Pt = readonly [number, number];
 interface Slot { el: HTMLElement; x: number; y: number }
