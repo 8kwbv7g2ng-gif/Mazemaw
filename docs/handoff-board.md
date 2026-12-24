@@ -33,6 +33,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
 - 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い。ゲーム中の設定画面を、5つの見本からユーザーが選んだ「手札」の形で、Code が入れた（`src/client/settingsview.ts`。見本は `Tools/style-samples/settings-look/`）。プレイヤーの表記も、上の帯＝自分・左＝仲間に変えた（`src/client/hud.ts`）。敵の体力も同じ形の棒にし、山札と捨て札の枚数を足した。古いモックの「上に4つの枠」は、使わない
 - 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。Design への依頼はまだ無い
+- 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、#28 のイラストを使う
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 
