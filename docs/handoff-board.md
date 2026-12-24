@@ -22,12 +22,15 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Code → Design（デザインへの質問・依頼）
 
+- 2026-12-23 #37：「階の最初にパッシブを3つから1つ選ぶ画面」を、モックなしの仮の見た目で入れた（`src/client/app.ts` の `passiveHtml`）。戦闘の左下の「1戦に1回」ボタン（`skillHtml`）も仮。モックをもらえたら差し替える
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 - 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。ユーザーの了解でゲームに入れた。キャラには背景の光を当てている（`src/client/relight.ts`）。Design への依頼はまだ無い
+- 2026-12-23 #11 カードの絵を、Code がコードで描いて入れた（案A「道具」とユーザーが決めた。全役割の各66枚。カードの形は `src/client/cardview.ts` と `style.css` の `.play`）。Design への依頼は無し
 - 2026-12-23 地図の画面を、手描きの迷宮の地図にした（部屋の形は `src/client/mapshape.ts`、紙と下絵は `mapsheet.ts`、手描きのマークは `marks.ts`）。色は「夜の古地図」にユーザーが決めた（見本は `Tools/style-samples/map-look/` の1番）
 - 2026-12-23 #11 武器・防具の絵6つと、布で包んだ「仮の武器」「仮の防具」を、Code がコードで描いて入れた（仮：`src/client/art/gear_*.webp`。作る道具は `tools/make-gear-art.mjs`）。2026-12-24 アイテムとレリックの絵に合わせて描き直した。キャラごとの武器・防具はまだ作らない。Design への依頼はまだ無い
 - 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
+- 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。Design への依頼はまだ無い
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

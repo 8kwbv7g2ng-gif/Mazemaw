@@ -37,8 +37,8 @@ try
 
     // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
-    const seen = new Set(); const endings = [];
-    let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
+    const seen = new Set(); const endings = []; let picked = 0, used = 0;
+    let shot = { passive: 0, map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
@@ -49,8 +49,16 @@ try
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
             if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
+            else if (s === "passive")
+            {
+                // 階の最初：3つのどれかを押して、「これにする」で決める
+                const p3 = await page.$$("[data-act=pas]");
+                if (p3.length !== 3) throw new Error("パッシブの選択肢が3つでない：" + p3.length);
+                await p3[Math.floor(Math.random() * 3)].click(F); await page.click("[data-act=pasok]", F); picked++;
+            }
             else if (s === "battle")
             {
+                const sk = await page.$("[data-act=skill].go"); if (sk && Math.random() < 0.5) { await sk.click(F); used++; }      // ボタンで使うパッシブ
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
                 const cards = await page.$$(".card");
                 if (cards.length >= 2 && Math.random() < 0.3)
@@ -75,11 +83,16 @@ try
     }
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
+    ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     ok("ひとりで遊んでも、みんなで遊ぶ保存は消えない", (await page.evaluate(() => localStorage.getItem("mazemaw-save-mp"))) === "keep");
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);
+    ok("新しく始めると、まずパッシブを選ぶ画面になる", (await screen()) === "passive");
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=resume]", F);
+    ok("選ぶ前にページを開き直しても、選ぶ画面から続けられる", (await screen()) === "passive");
+    await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);
     for (let i = 0; i < 3; i++) { const n = await page.$$(".tile.near"); if (!n.length) break; await n[0].click(F); if ((await screen()) !== "map") break; }
     if ((await screen()) === "map")
     {

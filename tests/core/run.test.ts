@@ -115,6 +115,9 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
+        expect(restUpgrade(r, 0)).toBeNull();
     });
     it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。数字が増えないカードは選ばない", () =>
     {
@@ -188,10 +191,10 @@ describe("save（版つきのセーブ）", () =>
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
     });
-    it("版6（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
+    it("版7（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
     {
         const r = newRun(3, 2);
-        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 6 }));
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 7 }));
         expect(res.ok).toBe(true);
         if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); const b = startBossBattle(res.run, 0); expect(b.enemy.hp).toBe(b.enemy.max); }
         r.floor.bossHp = 40;
