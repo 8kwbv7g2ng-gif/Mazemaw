@@ -10,7 +10,7 @@ import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -75,7 +75,7 @@ function syncCarried(run: Run): void
 export function applyAction(run: Run, p: number, a: Action): ActResult
 {
     const r = applyInner(run, p, a);
-    if (r.ok) syncCarried(run);
+    if (r.ok) { syncCarried(run); markTrod(run.floor); }
     return r;
 }
 

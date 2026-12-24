@@ -298,7 +298,7 @@ let mapScene: MapScene | null = null;
 function mapHtml(): string
 {
     const run = app.run as Run, fs = run.floor;
-    const near = moves(fs, ME), far = farMoves(fs, ME).map(m => m.at);      // far＝踏んだマスをたどって、一度に行けるマス
+    const near = moves(fs, ME), far = farMoves(fs, ME).map(m => m.at);      // far＝自分が踏んだマスをたどって、一度に行けるマス
     // 風の靴の行き先を選んでいるとき：届く範囲の、見えているマスを光らせる
     const pickReach = new Set<string>();
     if (app.pickTile !== null)

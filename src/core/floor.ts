@@ -3,7 +3,7 @@ import { Rng } from "./rng";
 
 /**
  * 1つの階の進み具合。ただのデータ（JSON にできる）。
- * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む（来たことのあるマスへは、離れていても一度に行ける） → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
+ * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む（自分が来たことのあるマスへは、離れていても一度に行ける） → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
  * 先に片づけた人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
  */
 export type Step = "move" | "event" | "wait";
@@ -43,7 +43,9 @@ export function newFloorState(rng: Rng, players: number): FloorState
     const ps = Array.from({ length: players }, (_, i) => i);
     const pos: Record<number, [number, number]> = {}, step: Record<number, Step> = {};
     for (const p of ps) { pos[p] = [map.start[0], map.start[1]]; step[p] = "move"; }
-    return { map, players: ps, pos, step, round: 1, bossFinder: null, bossJoined: [], cleared: false };
+    const fs: FloorState = { map, players: ps, pos, step, round: 1, bossFinder: null, bossJoined: [], cleared: false };
+    markTrod(fs);
+    return fs;
 }
 
 const tileAt = (fs: FloorState, x: number, y: number): Tile | undefined => fs.map.tiles[y]?.[x];
@@ -69,18 +71,23 @@ export function moves(fs: FloorState, p: number): [number, number][]
         .filter(([a, b]) => { const t = tileAt(fs, a, b); return t !== undefined && t.type !== "wall"; });
 }
 
-/** 飛ばして通れるマスか：誰かが踏んでいて、その人には何も起きない所。商人は、入るたびに店が開くだけなので、飛ばしてよい */
-function passable(fs: FloorState, p: number, x: number, y: number): boolean
+/** 全員の、いまいるマスを「踏んだ」ことにする。歩いたときも、アイテムで動いたときや運ばれたときも同じ（操作が1つ通るたびに呼ぶ） */
+export function markTrod(fs: FloorState): void
 {
-    const t = tileAt(fs, x, y);
-    if (!t || t.type === "wall" || !t.seen) return false;
-    if (t.type === "rest" && fs.carrying?.[p] !== undefined) return false;      // 倒れた仲間を運んでいるときは、休憩所で止まる（飛ばすと、仲間が回復する機会を逃す）
-    return t.type === "shop" || isDoneFor(fs, x, y, p);
+    for (const p of fs.players)
+    {
+        const [x, y] = fs.pos[p] as [number, number], t = tileAt(fs, x, y);
+        if (t && !t.trod?.includes(p)) t.trod = [...(t.trod ?? []), p];
+    }
 }
 
+/** 飛ばして通れるマスか。商人は入るたびに店が開くだけ、宝箱と休憩所は得をするだけなので、中身が残っていても素通りしてよい。罠・戦闘・イベントは、済むまで通れない */
+const passable = (fs: FloorState, p: number, x: number, y: number): boolean =>
+    ["shop", "chest", "rest"].includes(tileAt(fs, x, y)?.type ?? "wall") || isDoneFor(fs, x, y, p);
+
 /**
- * 踏んだことのあるマスだけをたどって着ける、2マス以上離れたマス。途中を飛ばして、一度に行ける（1マスずつ押すのが面倒なため。2026-12-24 ユーザー決定。曲がった先でもよい）。
- * 途中のマスは、何も起きない所だけ。まだ片づいていないマス（取っていない宝箱など）は、行き先にはできるが、その先へは飛べない。
+ * 自分が踏んだことのあるマスだけをたどって着ける、2マス以上離れたマス。途中を飛ばして、一度に行ける（1マスずつ押すのが面倒なため。2026-12-24 ユーザー決定。曲がった先でもよい）。
+ * 戦闘とボスが残っているマスは、行き先にもできない（押し間違いで戦いが始まらないように、隣まで行ってから入る）。
  * prev は、いちばん短い道での1つ手前のマス（罠から引き返すときに戻る所）。
  */
 export function farMoves(fs: FloorState, p: number): { at: [number, number]; prev: [number, number] }[]
@@ -89,14 +96,15 @@ export function farMoves(fs: FloorState, p: number): { at: [number, number]; pre
     if (fs.step[p] !== "move" || fs.cleared) return out;
     const here = fs.pos[p] as [number, number], near = moves(fs, p);
     const found = new Set<string>([here, ...near].map(c => c.join()));
-    const queue = near.filter(([x, y]) => passable(fs, p, x, y));
+    const trod = (x: number, y: number): boolean => { const t = tileAt(fs, x, y); return t !== undefined && t.type !== "wall" && (t.trod ?? []).includes(p); };
+    const queue = near.filter(([x, y]) => trod(x, y) && passable(fs, p, x, y));
     for (let i = 0; i < queue.length; i++)
     {
         const [x, y] = queue[i] as [number, number];
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
         {
             const at: [number, number] = [x + a, y + b], t = tileAt(fs, at[0], at[1]);
-            if (!t || t.type === "wall" || !t.seen || found.has(at.join())) continue;
+            if (!t || !trod(at[0], at[1]) || found.has(at.join()) || ((t.type === "fight" || t.type === "boss") && !t.cleared)) continue;
             found.add(at.join()); out.push({ at, prev: [x, y] });
             if (passable(fs, p, at[0], at[1])) queue.push(at);
         }
