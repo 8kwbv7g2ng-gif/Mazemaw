@@ -93,6 +93,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.lg .ds div{font-size:10px!important;line-height:1.2!important}
 .card.lg .ds b{font-size:15px}
 .card.lg .nm.s{font-size:12px;margin-top:4px}
+.kd i{font-style:normal}
 .card.lg .kd{font-size:9px!important;white-space:nowrap}
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く */
 .hero{left:130px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
@@ -133,22 +134,28 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .say::before{content:"";position:absolute;left:-9px;top:15px;width:14px;height:14px;background:var(--dark);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .say.none{top:220px;width:auto;height:auto;padding:8px 14px;font-size:14px}.say.none::before{display:none}
 .goods .card:not(.relic){width:var(--w);height:var(--h)}
-/* 店のカードは、買う前に説明を全部読めるように、上から詰めて並べ、絵を小さくする（5枚並ぶと、幅も92に縮む。全カードで、文字が重ならないことを確かめた） */
+/* 店のカードは、買う前に説明を全部読めるように、上から詰めて並べ、説明も種類も文字を12にする（5枚並ぶと、幅が93に縮む。全カードで、文字が重ならないことを確かめた） */
 .goods button.card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:8px 2px 0}
-.goods button.card .nm{margin:0 0 0 8px;font-size:14px;line-height:20px;white-space:nowrap}
-.goods button.card.n2 .nm{font-size:13px;line-height:15px;white-space:normal;text-wrap:balance}      /* 6文字以上の名前は、2行にする（いちばん長い名前は8文字） */
-.goods button.card svg{flex:none;width:auto;height:42px;margin:3px 0}
-.goods button.card.n2 svg{height:34px}
-.goods button.card .ds{align-self:stretch;margin:0 2px;padding:2px 0 0}
+.goods button.card .cost{left:-9px;top:-10px}      /* 5文字の名前の頭に、丸がかからないように、少し外へ出す（変更前 -6・-6） */
+.goods button.card .nm{margin:0 0 0 10px;font-size:14px;line-height:20px;white-space:nowrap}
+.goods button.card.n2 .nm{width:72px;margin:0;line-height:16px;white-space:normal;text-wrap:balance}      /* 6文字以上の名前は、2行にする（いちばん長い名前は8文字） */
+.goods button.card.lg .nm.s{margin-top:0;font-size:14px}
+.goods button.card svg{flex:none;width:auto;height:48px;margin:3px 0}
+.goods button.card.n2 svg{height:40px}
+.goods button.card .ds{align-self:stretch;margin:0 1px;padding:2px 0 0}
 .goods button.card.lg .ds{margin-top:3px}
-.goods button.card.n2 .ds{margin-top:0}
-.goods button.card .ds div:first-child{line-height:1.2}
-.goods button.card.once .kd{font-size:9px!important;letter-spacing:-.8px;white-space:nowrap}      /* いちばん長い「スキル・1戦1回・超レア」が、幅92に収まる */
+.goods button.card.n2 .ds{margin-top:1px}
+.goods button.card .ds div{font-size:12px!important;line-height:14px!important}
+.goods button.card .ds div b{font-size:17px;line-height:20px}
+.goods button.card .kd{display:flex;flex-wrap:wrap;justify-content:center;font-size:12px!important;line-height:14px;white-space:nowrap}
+.goods button.card .kd .on{order:-1;flex-basis:100%}      /* 「1戦1回」は、種類の上の行に分ける（1行だと、文字12では入らない） */
+.goods button.card .kd .on i{display:none}
 /* 得意な品の印と、安くなる前の値段 */
 .off{position:absolute;right:-6px;top:-9px;background:var(--atk);color:var(--onColor);border:1px solid var(--ink);border-radius:5px;padding:0 6px;font-size:12px;line-height:18px}
 .btn s{color:var(--sub);font-size:12px;margin-right:5px}
-/* 買えない品：後ろの絵が明るいので、うすくせず、色を落とす（値段は読めるように） */
-.btn.poor{opacity:1;color:var(--sub);border-color:var(--sub);background:var(--dark);cursor:default}
+/* 買えない品：ほかの「押せない物」と同じ、濃さ4割。後ろの絵が透けて値段が読めなくならないように、ボタンの地だけは黒で塗る */
+.btn.poor{opacity:1;--dim:color-mix(in srgb,var(--text) 40%,var(--dark));background:var(--dark);color:var(--dim);border-color:var(--dim);cursor:default}
+.btn.poor s{color:var(--dim)}
 /* 店のレリック：横長のカード。絵が左、名前と説明が右 */
 .card.relic{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 4px;border-color:var(--gold)}
 .card.relic>div{flex:1;min-width:0}

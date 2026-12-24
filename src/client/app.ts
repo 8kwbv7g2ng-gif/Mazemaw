@@ -361,7 +361,7 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
     const out: string[] = [];
     const add = (slot: string, i: number, d: GearDef | undefined): void =>
     {
-        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (SHOP.left + out.length * 124) + 'px;top:' + SHOP.sellTop + 'px;width:116px;height:40px;font-size:12px;line-height:1.2">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
+        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (SHOP.left + out.length * (SHOP.sellW + SHOP.gap)) + 'px;top:' + SHOP.sellTop + 'px;width:' + SHOP.sellW + 'px;font-size:14px;line-height:16px">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
     };
     if (group === "gear") { add("weapon", 0, gearDef("weapon", m.weapon)); add("armor", 0, gearDef("armor", m.armor)); }
     if (group === "item") m.items.forEach((id, i) => add("item", i, gearDef("item", id)));
@@ -378,8 +378,12 @@ function shopTile(run: Run, p: number): Tile | undefined
 const merchantAt = (t: Tile | undefined): MerchantDef => merchantDef(t?.mer) ?? MERCHANTS[0] as MerchantDef;
 
 const SHOP_TABS: readonly { name: string; group: GoodGroup }[] = [{ name: "カード", group: "card" }, { name: "装備", group: "gear" }, { name: "アイテム", group: "item" }, { name: "レリック", group: "relic" }];
-/** 店の画面の並び（舞台での値）。左の280は商人の絵のために空け、品物は right までに収める。tallH はカードの段の高さ（売るボタンが無い分だけ伸ばし、長い説明を入れる） */
-const SHOP = { left: 296, right: 786, cardTop: 172, cardH: 136, tallH: 158, sellTop: 362 } as const;
+/**
+ * 店の画面の並び（舞台での値）。左の280は商人の絵のために空け、品物は right までに収める。gap は、押す場所どうしの間（ui-rules の下限）。
+ * tab～：段のボタン。cardW・relicW は、いちばん広いときの幅（数が多いと縮む）。tallH はカードの段の高さ（売るボタンが無い分だけ伸ばし、長い説明も文字12で全部入れる）。sellW は、持てるアイテム3つ分が横に並ぶ幅。
+ * （変更前：left 288、段のボタン 98×32・上端176・間4、品物の上端214・高さ136・幅104、値段のボタン 高さ28・上端346、売るボタン 96×32・上端376）
+ */
+const SHOP = { left: 296, right: 786, gap: 6, tabTop: 120, tabW: 116, tabGap: 8, cardTop: 172, cardH: 136, tallH: 190, cardW: 104, relicW: 204, sellTop: 362, sellW: 158 } as const;
 
 /** 商人の店。後ろの絵（shopart.ts）の商人が左に立ち、右に、段ごとの品物を並べる。並びは、ユーザーが選んだ見本（Tools/style-samples/shop-look/screens.webp） */
 function shopHtml(pl: number, ev: PendingEvent): string
@@ -389,17 +393,18 @@ function shopHtml(pl: number, ev: PendingEvent): string
     const tab = Math.min(app.shopTab, SHOP_TABS.length - 1), group = (SHOP_TABS[tab] as { group: GoodGroup }).group;
     // 品物が多くて1画面に収まらないので、段を切り替える。得意な品の段には、印を付ける（どの段がお得か、開く前に分かるように）
     const left = (g: GoodGroup): number => stock.filter(k => groupOf(k.kind) === g).length;
-    const tabs = SHOP_TABS.map((k, i) => '<button class="btn' + (i === tab ? " go" : "") + '" data-act="tab" data-i="' + i + '" style="left:' + (SHOP.left + i * 124) + 'px;top:120px;width:116px;font-size:15px">' + k.name + "（" + left(k.group) + "）" + (t?.fav === k.group && left(k.group) ? '<span class="off">' + FAV_DISCOUNT / 10 + "割引</span>" : "") + "</button>").join("");
+    const pitch = SHOP.tabW + SHOP.tabGap;
+    const tabs = SHOP_TABS.map((k, i) => '<button class="btn' + (i === tab ? " go" : "") + '" data-act="tab" data-i="' + i + '" style="left:' + (SHOP.left + i * pitch) + 'px;top:' + SHOP.tabTop + 'px;width:' + SHOP.tabW + 'px;font-size:15px">' + k.name + "（" + left(k.group) + "）" + (t?.fav === k.group && left(k.group) ? '<span class="off">' + FAV_DISCOUNT / 10 + "割引</span>" : "") + "</button>").join("");
     const shown = stock.filter(g => groupOf(g.kind) === group), n = Math.max(shown.length, 1);
-    // カードは、4枚までは元の幅。5枚（得意な品）のときは、間を6あけて収まる幅に縮める。レリックは横長で、3個まで収まる
-    const room = SHOP.right - SHOP.left, fit = Math.floor((room - (n - 1) * 6) / n);
-    const w = group === "relic" ? Math.min(204, fit) : Math.min(104, fit), step = group === "relic" ? w + 8 : n > 4 ? w + 6 : 124;
+    // 4つまでは、段のボタンの真下に1つずつ並べる。5つ（得意な品）のときと、横長のレリックは、間を gap にして収まる幅に縮める
+    const fit = Math.floor((SHOP.right - SHOP.left - (n - 1) * SHOP.gap) / n), wide = group === "relic", under = !wide && n <= SHOP_TABS.length;
+    const w = Math.min(wide ? SHOP.relicW : SHOP.cardW, fit), step = under ? pitch : w + SHOP.gap, x0 = SHOP.left + (under ? (SHOP.tabW - w) / 2 : 0);
     const h = group === "card" ? SHOP.tallH : SHOP.cardH;
     const goods = shown.map((g, i) =>
     {
-        const x = SHOP.left + i * step, price = priceFor(me ?? { relics: [] }, g.price), can = !ro && coin >= price;
+        const x = x0 + i * step, price = priceFor(me ?? { relics: [] }, g.price), can = !ro && coin >= price;
         return (g.kind === "card" ? cardHtml(g.card, i, false, { left: x, top: SHOP.cardTop, act: "noop" }) : g.kind === "relic" ? relicCardHtml(g.id, x, SHOP.cardTop, w) : gearCardHtml(g.kind, g.id, x, SHOP.cardTop)) +
-            '<button class="btn' + (can ? "" : " poor") + '" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + x + "px;top:" + (SHOP.cardTop + h + 6) + "px;width:" + w + 'px;font-size:15px">' + (g.was !== undefined ? "<s>" + g.was + "</s>" : "") + price + currencyName + "</button>";
+            '<button class="btn' + (can ? "" : " poor") + '" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + x + "px;top:" + (SHOP.cardTop + h + SHOP.gap) + "px;width:" + w + 'px;font-size:15px">' + (g.was !== undefined ? "<s>" + g.was + "</s>" : "") + price + currencyName + "</button>";
     }).join("");
     return topbar() + '<div class="shopveil"></div>' +
         '<div class="say"><b>' + esc(who.name) + "</b>「" + esc(stock.length ? who.hello : who.sold) + "」</div>" +
@@ -422,7 +427,7 @@ function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
         : atk ? '<svg width="64" height="48" viewBox="0 0 48 48"><g transform="translate(2 2)">' + sword + "</g></svg>" : '<svg width="64" height="48" viewBox="0 0 60 52">' + shield + "</svg>";
     const rows = (c.a ? "<div><b>" + (c.a + (pos.ba ?? 0)) + "</b> ダメージ</div>" : "") + (c.g ? "<div><b>" + (c.g + (pos.bg ?? 0)) + "</b> 守り</div>" : "") + (def?.text ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.sub + '">' + esc(def.text) + "</div>" : "") + (def?.pair ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.cyan + '">◇' + esc(def.pair) + "</div>" : "");   // 武器・防具の＋も入れた数を出す
     const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;z-index:" + (pos.z ?? 1);
-    return '<button class="card ' + (long ? "lg " : "") + (name.length > 5 ? "n2 " : "") + (def?.once ? "once " : "") + (mix ? "t-mix" : atk ? "t-atk" : fxOnly ? "t-mix" : "t-def") + (sel ? " sel" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="kd" style="position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:' + (cardKind(c) === "power" ? SKIN.cyan : cardKind(c) === "attack" ? SKIN.atk : SKIN.def) + '">' + ({ attack: "攻撃", skill: "スキル", power: "強化" })[cardKind(c)] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "") + '</span><span class="cost' + ((pos.cost ?? def?.cost ?? 1) < (def?.cost ?? 1) ? " less" : "") + '">' + (pos.cost ?? def?.cost ?? 1) + '</span><span class="nm' + (long && name.length > 5 ? " s" : "") + '">' + name + "</span>" + art + '<span class="ds">' + rows + "</span></button>";
+    return '<button class="card ' + (long ? "lg " : "") + (name.length > 5 ? "n2 " : "") + (mix ? "t-mix" : atk ? "t-atk" : fxOnly ? "t-mix" : "t-def") + (sel ? " sel" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="kd" style="position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:' + (cardKind(c) === "power" ? SKIN.cyan : cardKind(c) === "attack" ? SKIN.atk : SKIN.def) + '">' + ({ attack: "攻撃", skill: "スキル", power: "強化" })[cardKind(c)] + (def?.once ? '<span class="on"><i>・</i>1戦1回</span>' : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "") + '</span><span class="cost' + ((pos.cost ?? def?.cost ?? 1) < (def?.cost ?? 1) ? " less" : "") + '">' + (pos.cost ?? def?.cost ?? 1) + '</span><span class="nm' + (long && name.length > 5 ? " s" : "") + '">' + name + "</span>" + art + '<span class="ds">' + rows + "</span></button>";
 }
 
 /** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
