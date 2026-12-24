@@ -243,14 +243,17 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 #stage[data-shop="party"]{background-position:52px center}
 #stage[data-shop="party"] .shopveil::before{content:"";position:absolute;inset:0;background:linear-gradient(to right,var(--paper) 52px,transparent 120px)}
 .shopveil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 82%,transparent) 0 58px,transparent 84px 400px,color-mix(in srgb,var(--paper) 75%,transparent) 420px)}
-/* 商人の吹き出し。左の商人へ、しっぽを向ける */
+/* 商人の吹き出し。左の商人へ、しっぽを向ける。left は app.ts の SHOP.left と合わせる */
 .talk{position:absolute;left:296px;top:66px;width:360px;height:46px;background:color-mix(in srgb,var(--dark) 92%,transparent);border:2px solid var(--ink);border-radius:6px;padding:3px 10px;font-size:13px;line-height:1.35;white-space:nowrap}
 .talk b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;color:var(--gold)}
 .talk::before{content:"";position:absolute;left:-9px;top:15px;width:14px;height:14px;background:var(--dark);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .talk.none{top:220px;width:auto;height:auto;padding:8px 14px;font-size:14px}.talk.none::before{display:none}
 /* 得意な品の印と、安くなる前の値段 */
 .deal{position:absolute;z-index:2;pointer-events:none;background:var(--atk);color:var(--onColor);border:1px solid var(--ink);border-radius:5px;padding:0 6px;font-size:12px;line-height:18px}
-.btn s{color:var(--sub);font-size:12px;margin-right:5px}
+.btn s,.cost-tag s{font-size:15px;margin-right:5px;text-decoration-color:var(--gold);text-decoration-thickness:2px}      /* 線が数字と同じ色だと、数字が読めないので、金にする（1px は、小さい画面で消える） */
+.cost-tag s{color:var(--sub)}
+/* 観戦で見る値段。押せないので、石板ではなく札にする */
+.cost-tag{position:absolute;height:32px;line-height:28px;text-align:center;white-space:nowrap;font-family:var(--font-head);background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--ink);border-radius:6px}
 /* 買えない品：ほかの「押せない物」と同じ暗さ（黒の上に濃さ4割）にする。店は後ろに絵があり、透かすと値段が読めないので、透かさずに暗くする */
 #stage[data-shop] .btn:disabled{opacity:1;filter:brightness(.45)}
 /* 店のレリック：横長のカード。絵が左、名前と説明が右 */

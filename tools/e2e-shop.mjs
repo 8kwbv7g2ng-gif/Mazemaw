@@ -106,7 +106,7 @@ try
     await host.page.click("[data-act=watch]", { ...F, timeout: 8000 });
     await host.page.waitForFunction(() => document.querySelector(".bar")?.textContent.includes("観戦中"), null, { timeout: 8000 });
     if (process.env.SHOT) await host.page.screenshot({ path: process.env.SHOT });
-    ok("観戦でも、同じ商人の店が見え、買うボタンは押せない", (await who(host.page)) === wh && await host.page.evaluate(() => !document.querySelector("[data-act=buy]:not([disabled]),[data-act=sell],[data-act=shopout]")), await who(host.page));
+    ok("観戦でも、同じ商人の店と値段が見え、買うボタンは出ない", (await who(host.page)) === wh && await host.page.evaluate(() => document.querySelectorAll(".cost-tag").length > 0 && !document.querySelector("[data-act=buy],[data-act=sell],[data-act=shopout]")), await who(host.page));
     await host.page.click("[data-act=unwatch]", F);
     ok("地図にもどると、店の絵は片づく", await host.page.evaluate(() => { const s = document.getElementById("stage"); return !s.hasAttribute("data-shop") && !s.style.backgroundImage; }));
 

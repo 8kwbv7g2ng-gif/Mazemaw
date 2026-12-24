@@ -391,7 +391,7 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
     const out: string[] = [];
     const add = (slot: string, i: number, d: GearDef | undefined): void =>
     {
-        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (SHOP.left + out.length * (SHOP.sellW + SHOP.gap)) + 'px;top:' + SHOP.sellTop + 'px;width:' + SHOP.sellW + 'px;font-size:14px;line-height:16px">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
+        if (d) out.push('<button class="btn" data-act="sell" data-slot="' + slot + '" data-i="' + i + '" style="left:' + (SHOP.left + out.length * (SHOP.sellW + SHOP.gap)) + 'px;top:' + SHOP.sellTop + 'px;width:' + SHOP.sellW + "px;height:" + SHOP.sellH + 'px;font-size:14px;line-height:.95">売る：' + esc(d.name) + "<br>＋" + sellPrice(d) + currencyName + "</button>");
     };
     if (group === "gear") { add("weapon", 0, gearDef("weapon", m.weapon)); add("armor", 0, gearDef("armor", m.armor)); }
     if (group === "item") m.items.forEach((id, i) => add("item", i, gearDef("item", id)));
@@ -410,10 +410,12 @@ const merchantAt = (t: Tile | undefined): MerchantDef => merchantDef(t?.mer) ?? 
 const SHOP_TABS: readonly { name: string; group: GoodGroup }[] = [{ name: "カード", group: "card" }, { name: "装備", group: "gear" }, { name: "アイテム", group: "item" }, { name: "レリック", group: "relic" }];
 /**
  * 店の画面の並び（舞台での値）。左は商人の絵のために空け、品物は right までに収める。gap は、押す場所どうしの間（ui-rules の下限）。
- * tab～：段のボタン。cardW・relicW は1つの幅（レリックは3つ以上で縮む。カードと装備は、絵と文字が崩れるので縮めない）。sellW は、持てるアイテム3つ分が横に並ぶ幅。
- * （変更前：left 288、段のボタン 98×32・上端176・間4、品物の上端214、値段のボタン 高さ28・上端346、売るボタン 96×32・上端376）
+ * tab～：段のボタン。tabUp は、選んでいる段を上げる高さ（色だけでなく、位置でも分かるように）。deal～：割引の札を、段のボタンの右上の角からどれだけ内・上へ置くか。
+ * cardW・relicW は1つの幅（レリックは3つ以上で縮む。カードと装備は、絵と文字が崩れるので縮めない）。sellW は、持てるアイテム3つ分が横に並ぶ幅。sellH は、2行の文字が石板の溝の内側に入る高さ。out～：「店を出る」。
+ * left を変えたら、style.css の .talk（吹き出し）の left も合わせる。
+ * （変更前：left 288、段のボタン 98×32・上端176・間4・文字14、品物の上端214、レリックの間8、値段のボタン 高さ28・上端346・文字13、売るボタン 96×32・上端376・文字11、店を出る 120×40・左660・上端96、売り切れの文の上端260）
  */
-const SHOP = { left: 296, right: 786, gap: 6, tabTop: 120, tabW: 116, tabGap: 8, cardTop: 174, cardH: 136, cardW: 104, relicW: 204, sellTop: 364, sellW: 158 } as const;
+const SHOP = { left: 296, right: 786, gap: 6, tabTop: 120, tabW: 116, tabGap: 8, tabUp: 3, dealIn: 48, dealUp: 10, cardTop: 174, cardH: 136, cardW: 104, relicW: 204, sellTop: 364, sellW: 158, sellH: 44, outLeft: 668, outTop: 68, outW: 120, outH: 42 } as const;
 
 /** 商人の店。後ろの絵（shopart.ts）の商人が左に立ち、右に、段ごとの品物を並べる。並びは、ユーザーが選んだ見本（Tools/style-samples/shop-look/screens.webp） */
 function shopHtml(pl: number, ev: PendingEvent): string
@@ -423,8 +425,8 @@ function shopHtml(pl: number, ev: PendingEvent): string
     const tab = Math.min(app.shopTab, SHOP_TABS.length - 1), group = (SHOP_TABS[tab] as { group: GoodGroup }).group;
     // 品物が多くて1画面に収まらないので、段を切り替える。得意な品の段には、印を付ける（どの段がお得か、開く前に分かるように）
     const left = (g: GoodGroup): number => stock.filter(k => groupOf(k.kind) === g).length;
-    const pitch = SHOP.tabW + SHOP.tabGap;
-    const tabs = SHOP_TABS.map((k, i) => '<button class="btn' + (i === tab ? " go" : "") + '" data-act="tab" data-i="' + i + '" style="left:' + (SHOP.left + i * pitch) + 'px;top:' + SHOP.tabTop + 'px;width:' + SHOP.tabW + 'px;font-size:15px">' + k.name + "（" + left(k.group) + "）</button>" + (t?.fav === k.group && left(k.group) ? '<span class="deal" style="left:' + (SHOP.left + i * pitch + SHOP.tabW - 48) + "px;top:" + (SHOP.tabTop - 10) + 'px">' + FAV_DISCOUNT / 10 + "割引</span>" : "")).join("");
+    const pitch = SHOP.tabW + SHOP.tabGap, upOf = (i: number): number => SHOP.tabTop - (i === tab ? SHOP.tabUp : 0);
+    const tabs = SHOP_TABS.map((k, i) => '<button class="btn' + (i === tab ? " go" : "") + '" data-act="tab" data-i="' + i + '" style="left:' + (SHOP.left + i * pitch) + 'px;top:' + upOf(i) + 'px;width:' + SHOP.tabW + 'px;font-size:15px">' + k.name + "（" + left(k.group) + "）</button>" + (t?.fav === k.group && left(k.group) ? '<span class="deal" style="left:' + (SHOP.left + i * pitch + SHOP.tabW - SHOP.dealIn) + "px;top:" + (upOf(i) - SHOP.dealUp) + 'px">' + FAV_DISCOUNT / 10 + "割引</span>" : "")).join("");
     const shown = stock.filter(g => groupOf(g.kind) === group), n = Math.max(shown.length, 1);
     // 4つまでは、段のボタンの真下に1つずつ並べる。5つ（得意な品）のときは、右の端にそろえ、はみ出す分だけ商人の側へ寄せる
     const wide = group === "relic", under = !wide && n <= SHOP_TABS.length;
@@ -432,13 +434,15 @@ function shopHtml(pl: number, ev: PendingEvent): string
     const step = under ? pitch : w + SHOP.gap, x0 = under ? SHOP.left + (SHOP.tabW - w) / 2 : wide ? SHOP.left : SHOP.right - n * w - (n - 1) * SHOP.gap;
     const goods = shown.map((g, i) =>
     {
-        const x = x0 + i * step, price = priceFor(me ?? { relics: [] }, g.price), can = !ro && coin >= price;
+        const x = x0 + i * step, price = priceFor(me ?? { relics: [] }, g.price);
+        const at = 'style="left:' + x + "px;top:" + (SHOP.cardTop + SHOP.cardH + SHOP.gap) + "px;width:" + w + 'px;font-size:15px">', cost = (g.was !== undefined ? "<s>" + g.was + "</s>" : "") + price + currencyName;
+        // 観戦では、押すボタンを出さず、値段の札だけにする（暗いボタンだと、コインが足りないように見える）
         return (g.kind === "card" ? cardHtml(g.card, i, false, { left: x, top: SHOP.cardTop, act: "noop" }) : g.kind === "relic" ? relicCardHtml(g.id, x, SHOP.cardTop, w) : gearCardHtml(g.kind, g.id, x, SHOP.cardTop)) +
-            '<button class="btn" ' + (can ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" style="left:' + x + "px;top:" + (SHOP.cardTop + SHOP.cardH + SHOP.gap) + "px;width:" + w + 'px;font-size:15px">' + (g.was !== undefined ? "<s>" + g.was + "</s>" : "") + price + currencyName + "</button>";
+            (ro ? '<div class="cost-tag" ' + at + cost + "</div>" : '<button class="btn" ' + (coin >= price ? "" : "disabled ") + 'data-act="buy" data-sid="' + g.sid + '" ' + at + cost + "</button>");
     }).join("");
     return '<div class="shopveil"></div>' + hud() +
         '<div class="talk"><b>' + esc(who.name) + "</b>「" + esc(stock.length ? who.hello : who.sold) + "」</div>" +
-        '<button class="btn go" data-act="' + (ro ? "unwatch" : "shopout") + '" style="left:668px;top:68px;width:120px;height:42px;font-size:15px">' + (ro ? "観戦をやめる" : "店を出る") + "</button>" + tabs +
+        '<button class="btn go" data-act="' + (ro ? "unwatch" : "shopout") + '" style="left:' + SHOP.outLeft + "px;top:" + SHOP.outTop + "px;width:" + SHOP.outW + "px;height:" + SHOP.outH + 'px;font-size:15px">' + (ro ? "観戦をやめる" : "店を出る") + "</button>" + tabs +
         goods + (shown.length ? "" : '<div class="talk none">この段の品物は、売り切れ。</div>') + (ro || !me ? "" : sellButtons(me, group)) +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (t?.fav && left(t.fav) ? "この店のお得：" + (SHOP_TABS.find(k => k.group === t.fav)?.name ?? "") + "（品が" + FAV_EXTRA + "つ多く、" + FAV_DISCOUNT / 10 + "割引）。" : "") + (run.players > 1 ? "品物は、みんなで早い者勝ち。" : "") + "買い終わったら「店を出る」。") + "</div>";
 }
