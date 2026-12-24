@@ -343,7 +343,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         const all = Array.from({ length: typeof old.players === "number" ? Math.min(4, old.players) : 0 }, (_, p) => p);      // 人数がおかしいセーブは、あとの validate が断る
         const floor = old.floor as { map?: { tiles?: { type?: string; seen?: boolean }[][] } } | undefined, tiles = floor?.map?.tiles;
         if (!Array.isArray(tiles)) return { ...old, v: 11 };
-        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => row.map(t => t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
+        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
     },
 };
 
@@ -381,6 +381,9 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const map = x.floor.map;      // 地図のマスが欠けていると、読めたあとに、地図の画面で止まる
+    if (!isObj(map) || !Array.isArray(map.tiles) || map.tiles.length !== map.h) return null;
+    for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
     const bh = x.floor.bossHp;
     if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
