@@ -25,10 +25,12 @@ import { Rng } from "./rng";
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
+ *  7 …… ボスに負けても挑戦が続くようになり（2026-12-24 ユーザー決定）、地図の状態（floor）に bossHp（ボスの残り体力。まだ負けていなければ項目ごと無い）が増えた。
+ *        （6 → 7 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -119,10 +121,11 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     return b;
 }
 
-/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる） */
+/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる。前に負けた戦いがあれば、残った体力から。2026-12-24 ユーザー決定） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
     const b = newBossBattle(run.floorIndex, run.players, [finder]);
+    if (run.floor.bossHp !== undefined) b.enemy.hp = Math.min(b.enemy.max, run.floor.bossHp);
     openBattle(run, b, [finder]);
     run.boss = b;
     return b;
@@ -258,6 +261,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
     },
+    6: old => ({ ...old, v: 7 }),
     5: old =>
     {
         const members: Record<string, unknown> = {};
@@ -312,6 +316,8 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const bh = x.floor.bossHp;
+    if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];

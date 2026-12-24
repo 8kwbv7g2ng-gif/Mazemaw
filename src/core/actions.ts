@@ -247,10 +247,10 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
         {
             const fs = run.floor;
             for (const q of b.ps) if (fs.step[q] === "event") fs.step[q] = "wait";      // ボス戦は、途中から入った人も全員
-            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、新しく戦いを始める（体力は満タンから。仮）
+            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、減らした体力の続きから戦う（引き継ぐのは体力だけ。毒や出血は消える）
             {
-                fs.bossJoined = [];
-                note.log = "ボスに負けて、倒れた。ボスは、まだ残っている。";
+                fs.bossJoined = []; fs.bossHp = b.enemy.hp;
+                note.log = "ボスに負けて、倒れた。ボスの残り体力は " + b.enemy.hp + "。";
             }
             advance(run);
         }

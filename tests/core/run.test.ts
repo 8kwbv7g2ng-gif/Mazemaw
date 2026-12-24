@@ -182,11 +182,22 @@ describe("save（版つきのセーブ）", () =>
         const v1 = { ...rest, v: 1, battle: b };
         const res = parseSave(JSON.stringify(v1));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(6); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
         const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
+    });
+    it("版6（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
+    {
+        const r = newRun(3, 2);
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 6 }));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); const b = startBossBattle(res.run, 0); expect(b.enemy.hp).toBe(b.enemy.max); }
+        r.floor.bossHp = 40;
+        const kept = parseSave(serialize(r));
+        expect(kept.ok).toBe(true); if (kept.ok) expect(startBossBattle(kept.run, 0).enemy.hp).toBe(40);
+        for (const bad of [0, -5, "40", null]) expect(parseSave(JSON.stringify({ ...r, floor: { ...r.floor, bossHp: bad } })).ok).toBe(false);
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {
