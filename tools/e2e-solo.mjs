@@ -64,6 +64,8 @@ try
     ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
 
+    // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
+    await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
     const seen = new Set(); const endings = []; let picked = 0, used = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか。敵を選ぶ透明の枠（foe）は別
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
@@ -115,6 +117,7 @@ try
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
     ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+    ok("ひとりで遊んでも、みんなで遊ぶ保存は消えない", (await page.evaluate(() => localStorage.getItem("mazemaw-save-mp"))) === "keep");
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);

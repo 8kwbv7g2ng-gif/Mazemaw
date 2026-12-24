@@ -271,10 +271,15 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
     if (r.lost)
     {
         settleBattle(run, b, false);
-        if (run.status === "playing")                                // 仲間がいる：この人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
+        if (run.status === "playing")                                // 仲間がいる：戦っていた人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
         {
             const fs = run.floor;
-            if (fs.step[p] === "event") fs.step[p] = "wait";
+            for (const q of b.ps) if (fs.step[q] === "event") fs.step[q] = "wait";      // ボス戦は、途中から入った人も全員
+            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、減らした体力の続きから戦う（引き継ぐのは体力だけ。毒や出血は消える）
+            {
+                fs.bossJoined = []; fs.bossHp = b.enemy.hp;
+                note.log = "ボスに負けて、倒れた。ボスの残り体力は " + b.enemy.hp + "。";
+            }
             advance(run);
         }
         return yes(note);

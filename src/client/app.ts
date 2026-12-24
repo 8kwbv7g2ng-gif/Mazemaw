@@ -76,7 +76,7 @@ function readSave(): Run | null
 }
 /** 地図の画面に戻ったときだけ保存する（イベントや戦いの途中は保存しない。続きは、そのマスの手前から） */
 function save(): void { if (app.run) try { localStorage.setItem(SAVE_KEY, serialize(app.run)); } catch { /* 保存できなくても遊べる */ } }
-/** ひとりの続きだけを消す（変更前は、みんなの続きも一緒に消えていた）。みんなの続きは、次の部屋を始めたときに上書きされる */
+/** ひとり用の保存だけを消す。みんなの保存（SAVE_MP）は消さない（変更前は消していて、ひとりで遊ぶと「みんなでつづきから」が無くなっていた）。みんなの保存は、次に部屋で始めたときに上書きされる */
 function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* 何もしない */ } }
 
 /** みんなで遊ぶときの保存（ホストだけが持つ。全員の名前つき）。通信が切れて止まったあと、ここから再開する */
@@ -306,13 +306,16 @@ function mapHtml(): string
     const mine = fs.pos[ME] as [number, number], home = spotAt(mine[0], mine[1]);
     mapScene = { floorIndex: run.floorIndex, shape, colors, me: [home.cx, home.cy] };
     // ボスが見つかったら、全員の地図にボスのマスが出て、知らせる。方向と、直線のマス数も教える（道のりではない）
-    let bossMsg = "", arrow = "";
+    // bossMsg＝誰かが戦っている間の知らせ（帯をまるごと使う）。bossLead＝負けたあと、誰も戦っていない間の短い前置き（操作の案内や、断られた理由を隠さないよう、その前に付けるだけにする）
+    let bossMsg = "", bossLead = "", arrow = "";
     if (fs.bossFinder !== null && !fs.cleared)
     {
         const [bx, by] = fs.map.boss, [mx, my] = fs.pos[ME] as [number, number];
         const dx = bx - mx, dy = by - my;
         const words = [dx > 0 ? "右に" + dx : dx < 0 ? "左に" + -dx : "", dy > 0 ? "下に" + dy : dy < 0 ? "上に" + -dy : ""].filter(Boolean).join("・");
-        bossMsg = "ボスが見つかった！ " + nameOf(fs.bossFinder) + " が戦っている。赤い印は、ここから（" + (words || "ここ") + "）";
+        const up = run.boss ? alive(run.boss) : [];      // 見つけた人が負けて、別の人が挑んでいることもあるので、いま戦っている人を出す。名前は1人だけ（全員分だと帯からはみ出し、方向が切れる）
+        if (up.length) bossMsg = "ボスが見つかった！ " + nameOf(up[0] as number) + (up.length > 1 ? "と、ほか" + (up.length - 1) + "人" : " ") + "が戦っている。赤い印は、ここから（" + (words || "ここ") + "）";
+        else bossLead = "ボス（" + (fs.bossHp !== undefined ? "残り" + fs.bossHp + "・" : "") + (words || "ここ") + "）　";
         if (dx || dy)
         {
             const ang = Math.atan2(dy, dx) * 180 / Math.PI, { cx: ax, cy: ay, r } = spotAt(mx, my), n = Math.round(r) + 1;      // 部屋の壁のすぐ外に出す（変更前は中心から 10〜20）
@@ -336,7 +339,7 @@ function mapHtml(): string
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : "<h4>出来事</h4>" + logs) + "</div>" + actionButtons(run) +
-        '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
+        '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || bossLead + (pressureNote(run.floor.round) || app.msg)) + "</div>";
 }
 
 /** 武器・防具・アイテムの見た目（カードと同じ大きさ）。どれも「名前・絵・効果」の順に並べる */
