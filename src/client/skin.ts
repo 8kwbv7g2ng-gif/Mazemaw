@@ -70,8 +70,17 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵 */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116 } as const;
+
+/**
+ * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
+ * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）
+ * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
+ */
+export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44 } as const;
+/** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
+export const UNWATCH_TOP = 368;
 
 /**
  * プレイヤーの表記（hud.ts）の大きさ。face〜＝顔、stat＝体力とコインの印、item・relic＝上の帯の小さな絵、relics＝帯に並べるレリックの数（多いときは「＋2」のように省く）、

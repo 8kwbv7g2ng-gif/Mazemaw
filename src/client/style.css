@@ -366,3 +366,45 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
 .bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
 .bfx>.plus{font-family:var(--font-head);font-size:24px;color:var(--gold);text-shadow:0 0 4px var(--dark),0 0 4px var(--dark),0 2px 2px var(--dark)}
+/* 戦いのご褒美：戦った場所の床に、手に入れた物が落ちている（絵は loot.ts）。床に物があるので、戦闘より下のほうまで床を見せる */
+#stage[data-loot] .veil{background:radial-gradient(ellipse 66% 78% at 50% 55%,transparent 45%,color-mix(in srgb,var(--dark) 70%,transparent)),linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 240px,color-mix(in srgb,var(--paper) 72%,transparent) 400px,var(--paper) 440px)}
+/* キャラは、戦闘と同じ絵を大きくして、手前に立たせる（足もとを軸に広げる） */
+.lootme{position:absolute;left:0;top:0;width:0;height:0;transform-origin:221px 222px;transform:translate(-114px,172px) scale(var(--big));pointer-events:none}
+.lootart{position:absolute;pointer-events:none;z-index:1}
+.lootart canvas{display:block}
+.lootart.dim{opacity:.7}   /* 「もらわない」を選んだあと。えらび直せるので、押せない印（.4）より濃くし、金の光も残す */
+.lootart.gone,.lootrelic.gone{animation:lootgone .45s ease-in forwards}
+.lootrelic{position:absolute;z-index:1;pointer-events:none}
+:is(.lootart,.lootrelic):has(+.lootdrop:hover){filter:brightness(1.18)}
+.lootdrop{position:absolute;z-index:3;text-wrap:balance;background:none;border:0;margin:0;padding:0;font-family:var(--font-body);font-size:12px;line-height:1.35;color:var(--text);cursor:pointer;text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark)}
+.lootdrop .hd,.loottx .hd{font-size:16px;white-space:nowrap}
+.lootdrop .hd b{font-weight:400;font-size:23px;color:var(--gold)}
+.lootdrop .rare{display:block;font-size:17px;color:var(--gold)}
+.lootdrop .rare small{font-size:12px;border:1px solid var(--gold);border-radius:4px;padding:0 5px;margin-left:6px}
+.loottx{width:190px;text-align:center;font-size:12px;line-height:1.35;z-index:3}
+.loottt{left:200px;width:400px;text-align:center;color:var(--gold);z-index:3}
+/* 押せる物は、後ろが金に光る。レリックは大きく光る */
+.lootglow{position:absolute;top:212px;width:176px;height:176px;margin-left:-88px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 34%,transparent),color-mix(in srgb,var(--gold) 13%,transparent) 45%,transparent);animation:lootglow 2.4s ease-in-out infinite alternate}
+.lootglow.rare{top:170px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 62%,transparent),color-mix(in srgb,var(--gold) 24%,transparent) 45%,transparent);animation-duration:1.4s}
+.lootdim{position:absolute;left:0;top:62px;width:100%;height:388px;background:color-mix(in srgb,var(--dark) 62%,transparent)}
+/* 大きく開いたカード。拡大ではなく、文字と絵をそれぞれ大きくする（小さい字も読めるように） */
+.bigs .card{width:148px;height:206px;border-radius:12px;transform:none;transform-origin:50% 50%;z-index:3;box-shadow:0 0 22px color-mix(in srgb,var(--gold) 30%,transparent),0 8px 14px var(--dark)}
+.bigs .card:hover{transform:translateY(-6px)}
+/* いま選んでいるカードは、色だけでなく、上がった位置でも分かるようにする */
+.bigs .card.sel{transform:translateY(-14px);box-shadow:0 0 22px var(--cyan),0 8px 14px var(--dark)}
+/* 観戦中は、見るだけ。押せる印（金の光・浮き・指の形）を出さない */
+.bigs .card[data-act=noop]{box-shadow:0 8px 14px var(--dark);cursor:default;transform:none}
+.bigs .play .art{border-radius:9px}
+.bigs .play .art img{top:9px;width:142px;height:122px}
+.bigs .play .art::after{height:42px}
+.bigs .play .cost{left:-10px;top:-10px;width:32px;height:32px;font-size:19px;line-height:28px}
+.bigs .play .up{left:-10px;top:24px;min-width:32px;font-size:17px;line-height:20px}
+.bigs .play .nm{left:18px;top:6px;font-size:19px;line-height:24px}
+.bigs .play .nm.s{font-size:18px}.bigs .play .nm.xs{font-size:16px}.bigs .play .nm.tight{font-size:15px;letter-spacing:0}
+.bigs .play .tx{min-height:78px;padding:12px 6px 23px;border-radius:0 0 9px 9px;font-size:15px}
+.bigs .play .tx b{font-size:22px}
+.bigs .play .t,.bigs .play .p{font-size:13px;line-height:1.25}
+.bigs .play .kd,.bigs .play .kd.s{bottom:4px;font-size:12px;line-height:16px;letter-spacing:0}
+@keyframes lootgone{to{transform:translateY(-46px) scale(.8);opacity:0}}
+@keyframes lootglow{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lootglow{animation:none}.lootart.gone,.lootrelic.gone{display:none}}

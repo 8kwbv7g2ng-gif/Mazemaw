@@ -9,6 +9,8 @@ export type RelicEffect = "startBlock" | "atkPlus" | "winCoin" | "restPlus" | "c
 export interface RelicDef { id: string; name: string; price: number; owner: string | null; effect: RelicEffect; amount: number; text: string }
 
 export const RELICS: readonly RelicDef[] = relics.relics as RelicDef[];
+/** 戦いに勝ったとき、レリックが落ちる確率（％）。めったに落ちない「レアドロップ」にする */
+export const RELIC_DROP_PERCENT: number = relics.dropPercent;
 export const relicDef = (id: string): RelicDef | undefined => RELICS.find(r => r.id === id);
 
 /** 持っているレリックの、その効果の合計 */
