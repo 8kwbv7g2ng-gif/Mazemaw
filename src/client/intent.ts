@@ -68,7 +68,7 @@ export function tipsOf(v: IntentView): [Mark, string, string][]
 {
     if (v.dmg <= 0) return [["rest", v.stun ? "しびれ" : "休み", v.stun ? "しびれて、動けない" : "攻撃してこない"]];
     const num = (n: number): string => "<i>" + n + "</i>";
-    const guard = !v.hits || v.block <= 0 ? "" : v.take > 0 ? "守り " + v.block + " で " + num(v.take) + " に減る" : "守り " + v.block + " で、全部防げる";
+    const guard = !v.hits || v.take >= v.dmg ? "" : (v.block > 0 ? "守り " + v.block + " で" : "") + (v.take > 0 ? (v.block > 0 ? " " : "") + num(v.take) + " に減る" : (v.block > 0 ? "、" : "") + "全部防げる");      // 守りが無くても、パッシブや受け流しで減ることがある
     const out: [Mark, string, string][] = [[attackMark(v.dmg), v.skill ? "大技：" + v.skill.name : "攻撃", (v.who ? v.who + "に " : "") + num(v.dmg) + " ダメージ" + (guard ? "。<br>" + guard : "")]];
     if (v.skill) out.push([v.skill.fx.k, fxName(v.skill.fx.k), fxText(v.skill.fx) + untilGuarded(v, v.skill.fx.k)]);
     return out;

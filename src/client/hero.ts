@@ -11,7 +11,8 @@ import kiriGlow from "./art/kiri_glow.webp";
 import kiriParts from "./art/kiri_rig.json";
 import noaFrames from "./art/noa_frames.webp";
 import noaSheet from "./art/noa_frames.json";
-import { FrameHero, NOA } from "./frames";
+import { FrameHero, NOA, type Quake } from "./frames";
+import { Relight } from "./relight";
 import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 
@@ -37,7 +38,7 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
         { c: [78, 200], r: [56, 110], a: [112, 200], b: [50, 200], m: [7, 13], s: 2.6 },      // なびく布
         { c: [147, 45], r: [34, 24], a: [147, 66], b: [140, 34], m: [3.5, 0], s: 3.4 },       // 髪
     ] },
-    noa: { url: noa, feet: [[64, 351, 0], [180, 343, 0]], sway: [
+    noa: { url: noa, feet: [[100, 371, 0], [200, 362, 0]], sway: [
         { c: [143, 248], r: [15, 48], a: [143, 208], b: [143, 280], m: [6, 0], s: 2.8 },      // 腰の布
     ] },
     vio: { url: vio, feet: [[97, 351, 0], [172, 347, 0]], sway: [
@@ -76,6 +77,7 @@ void main(){
 }`;
 
 let canvas: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;
+let relight: Relight | null = null, restore: () => void = () => {};
 let broken = false, shown = "", raf = 0, last = 0;
 const images: Record<string, HTMLImageElement> = {};
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;   // 「動きを減らす」設定の端末では動かさない
@@ -84,11 +86,11 @@ export const hasHero = (id: string): boolean => id in HEROES;
 
 /** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
 interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string): void; step(dt: number): void; draw(): void }
-interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
+interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
-    noa: { urls: [noaFrames], view: [-215, -580, 745, 600], px: 1, hit: hits(NOA.motions), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
+    noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
@@ -144,11 +146,22 @@ function mountRig(box: HTMLElement, id: string): boolean
     return true;
 }
 
+/** 画面を揺らす。translate は、画面の大きさ合わせ（transform）とは別に効く */
+let shaking: Animation[] = [];
+function shake(q: Quake): void
+{
+    const n = 9, frames = Array.from({ length: n + 1 }, (_, i) => { const p = i === 0 || i === n ? 0 : q.px * (1 - i / n) ** 1.4; return { translate: (i % 2 ? p : -p * 0.7).toFixed(1) + "px " + (i % 3 ? p * 0.35 : -p * 0.45).toFixed(1) + "px" }; });
+    const a = document.getElementById("stage")?.animate(frames, { delay: q.t * 1000, duration: q.sec * 1000, easing: "linear" });
+    if (a) shaking.push(a);
+}
+
 /** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
 export function playHero(name: string): number
 {
     if (!rig?.canvas.isConnected || calm()) return 0;
     rig.play(name);
+    shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
+    for (const q of RIGS[rigId]?.quake?.[name] ?? []) shake(q);
     return RIGS[rigId]?.hit[name] ?? 0;
 }
 
@@ -185,7 +198,10 @@ function setup(): boolean
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
     const loc = g.getAttribLocation(pr, "p");
     g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    const tex = g.createTexture(), points = g.getParameter(g.ARRAY_BUFFER_BINDING) as WebGLBuffer | null, cv = canvas;
+    g.bindTexture(g.TEXTURE_2D, tex);
+    relight = new Relight(g, () => cv.offsetWidth, [0.08, 0.93], 0.35);       // 1枚の絵には、うすい光のふちが焼きこまれているので落とす
+    restore = () => { g.useProgram(pr); g.bindTexture(g.TEXTURE_2D, tex); g.bindBuffer(g.ARRAY_BUFFER, points); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0); };
     for (const [k, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, k, val);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     prog = pr;
@@ -232,8 +248,10 @@ function moveShade(feet: [number, number, number][]): void
 function draw(now: number): void
 {
     if (!gl || !prog) return;
+    const lit = relight?.begin() ?? false;
     gl.uniform1f(gl.getUniformLocation(prog, "t"), calm() ? 0 : now / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (lit) { relight?.end(); restore(); }
 }
 
 function loop(now: number): void

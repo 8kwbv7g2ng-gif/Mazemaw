@@ -38,6 +38,7 @@ export const SKIN = {
     tileMystery: "#45324f", // 地図：？イベントのマス（紫）
     tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
+    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
     foeFx: {                // 敵の大技の光やほこり（仮）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
         steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
@@ -47,16 +48,26 @@ export const SKIN = {
     mark: {                 // 敵の頭の上の印（intent.ts。仮）
         blade: "#d9d4e2", bladeDark: "#8f889e", blood: "#d4564e", flask: "#2c4a34", poison: "#7fcf6a", weak: "#a987d6", moon: "#cfc6b4", flame: "#ffe08a",
     },
+    rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
+
+/**
+ * 地図の紙と線の色「夜の古地図」（2026-12-23 ユーザーが5つの案から選んだ。ほかの案の見本は Tools/style-samples/map-look/）。
+ * paper＝紙（暗いむら・明るいむら）、line＝下絵の線、frame＝縁取りと方位の印、night＝まだ行っていない所の闇の濃さ（1 で真っ暗）、art＝下絵の濃さ。
+ * 部屋のふちは ink、床は tile、闇は dark を使う。手描きの闇（木炭の線）にしたら下絵が沈んだので、紙と下絵を明るくした（変更前 paper #33272c・#82684e、line #e2d0aa、night 0.82、art 0.70）
+ */
+export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cbb994", night: 0.80, art: 0.85 } as const;
+/** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
+export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 44, minTap: 40 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20 } as const;
 
 /**
  * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）

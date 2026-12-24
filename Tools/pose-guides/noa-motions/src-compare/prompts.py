@@ -1,0 +1,41 @@
+# 10枚分の依頼文。並びは左上→右上→左下→右下
+COMMON_A = """Use the two attached images.
+Image 1: the character, a huge armored knight (closed blue helmet with glowing pale-blue eyes, worn and rusty blue plate armor, torn pale cloth hanging at the waist, a long sword, and a giant blue tower shield with two gold bands and a broken notch in its top edge). Image 2: a pose guide with 4 wooden mannequins holding a sword and a shield.
+
+Redraw image 2, replacing each mannequin with the knight from image 1. Make ONE 16:9 image with the same 2x2 layout: 4 full-body figures, same positions, same size, same camera.
+
+POSE: copy each mannequin's pose exactly: body lean, twist, head direction, every elbow, knee, hand, foot, sword angle and shield angle. Orange limbs = the knight's right arm and leg (near side). Blue limbs = the knight's left arm and leg (far side). These colors are only labels: do not copy them. All 4 figures face right.
+FEET: draw both feet exactly where the guide has them. The right foot (orange, at the back, left side of the picture) always stays on the ground, on its toes with the heel slightly raised. Never lift it, never swing it forward.
+"""
+COMMON_B = """
+EQUIPMENT: {eq} The shield is always on his LEFT arm, as tall as in the guide and tilted exactly like the guide. Show the sword or shield behind the body wherever the guide does.
+CHARACTER: identical in all 4 figures and identical to image 1: same helmet, same armor plates, rust and scratches, same sword, same shield with two gold bands and the broken notch, same heavy, broad build, same colors, same line art and shading. The waist cloth may swing with the movement.
+BACKGROUND: flat pure green #00FF00 everywhere. No floor, no shadow, no glow around the body, no slash effects, no motion blur.
+Do NOT draw: the mannequin, orange limbs, text, numbers, borders, grid lines, extra arms or legs, a second sword or shield. Nothing cropped: the whole body, sword and shield inside the picture, figures must not touch each other."""
+HOLD = "the sword is always in his RIGHT hand."
+STAND = "relaxed stance, sword resting on his right shoulder with the blade pointing up and back (to the upper left), shield upright in front of him, both feet on the ground"
+W = ["Top left", "Top right", "Bottom left", "Bottom right"]
+SHEETS = [
+ ("idle", "待機", "剣を肩にかつぐ", ["構え", "息を吸う", "剣をはねる", "のせ直す"], HOLD,
+  [STAND, "the same stance while breathing in: chest and shoulders slightly higher", "the same stance, the right hand bounces the sword a little off the shoulder, so the blade stands steeper", "the same stance, the sword has dropped back onto the shoulder, so the blade lies flatter"]),
+ ("attack", "攻撃 1／3", "盾で殴る", ["構え", "ため", "踏み出し", "盾打ち"], HOLD,
+  [STAND, "winding up: body lowered, sword arm drawn back, the front foot just leaving the ground", "stepping forward: the front (left) foot is lifted in the air, shield starting to push forward, sword held back", "shield bash: long low lunge, front foot planted, left arm pushing the shield far forward with a gap between body and shield, sword arm stretched back"]),
+ ("attack", "攻撃 2／3", "斬り下ろす", ["振り上げ", "振り下ろし", "斬り", "引きはじめ"], HOLD,
+  ["long lunge, sword raised high above the head, blade pointing up and back (to the upper left)", "the sword swinging over the head, right arm straight up, blade pointing up and slightly forward (to the right); the shield is behind the body", "deep lunge after the cut: body leaning forward, right arm stretched forward, blade pointing forward and down (to the lower right); the shield is behind his back", "still in the lunge, right elbow bent, hand pulled back to the waist, blade level and pointing forward (to the right); the shield is behind the body"]),
+ ("attack", "攻撃 3／3", "構えに戻る", ["剣を引く", "剣を立てる", "盾を前へ", "戻りぎわ"], HOLD,
+  ["rising from the lunge, right hand in front of the chest, blade pointing up and forward (to the upper right); the shield is behind the body", "standing up, right hand at the right shoulder, blade almost straight up; the shield is coming around to the front", "almost standing, right hand beside the shoulder, blade pointing up and slightly back; the shield is in front of the body again, the front foot just above the ground", "standing, right elbow bent, blade pointing up and slightly back; shield upright in front of him, the front foot about to land"]),
+ ("guard", "防御 1／2", "盾を突き出して受ける", ["構え", "突き出しはじめ", "突き出す", "当たる"], HOLD,
+  [STAND, "starting to push the shield forward, front foot stepping forward, sword swung back and level, blade pointing back (to the left)", "shield pushed far forward with the left arm, a gap between body and shield, body leaning forward, sword held low behind him, blade pointing back and down", "the moment the blow lands: shield driven back toward his body and standing upright, knees bent, sword behind him, blade pointing back and down"]),
+ ("guard", "防御 2／2", "押し返して戻る", ["押し返す", "戻りはじめ", "剣を上げる", "戻りぎわ"], HOLD,
+  ["pushing the shield forward again, body leaning forward, sword held low, blade pointing down and slightly back", "returning to the stance: shield upright close to the body, front foot just above the ground, sword level and pointing back (to the left)", "almost standing, right hand near the shoulder, blade pointing back and slightly up", "almost standing, right hand at the shoulder, blade pointing back and up"]),
+ ("hurt", "ダメージ 1／2", "のけぞる", ["構え", "当たる", "のけぞる", "戻りはじめ"], HOLD,
+  [STAND, "hit: upper body thrown back, head tilted up, shield tilted away with its top toward him, front toes raised, blade pointing back and down", "the strongest recoil: upper body and head bent far back, looking up, shield tilted, front toes raised, blade almost level and pointing back (to the left)", "still bent back but recovering, blade pointing back and down"]),
+ ("hurt", "ダメージ 2／2", "立て直す", ["起き上がる", "前かがみ", "立て直す", "戻りぎわ"], HOLD,
+  ["upper body coming back upright, shield a little tilted, blade pointing down and back", "bent forward from the effort, head lowered, shield upright, blade hanging straight down", "straightening up, right elbow bent, blade level and pointing back (to the left)", "almost standing, right hand at the shoulder, blade pointing back and up"]),
+ ("death", "死亡 1／2", "当たって、こらえる", ["構え", "当たる", "のけぞる", "こらえる"], HOLD,
+  [STAND, "hit: upper body jerked back, sword knocked off the shoulder, blade pointing back and down", "upper body bent back, head tilted up, shield tilted, blade pointing back and down", "coming upright again on bent knees, sword low, blade pointing down and slightly back"]),
+ ("death", "死亡 2／2", "剣を落とし、立ったまま力つきる", ["踏みとどまる", "盾を構える", "剣が落ちる", "力つきる"], "in the top two figures the sword is in his RIGHT hand. In the bottom two figures he has let go of it: his right hand is EMPTY and open, and the only sword is the one below the hand.",
+  ["holding his ground: body leaning forward, sword hanging, blade pointing straight down", "standing tall one last time, shield upright, blade pointing straight down", "the sword is falling: right hand empty and hanging, the sword is in the air next to his right shin, blade pointing back and down, not touching the hand", "dead on his feet: still standing behind the shield, head hanging down, right arm hanging limp with an empty hand, the sword lying flat on the ground beside his back foot; the eyes no longer glow"]),
+]
+def text(s):
+    return COMMON_A + "FIGURES:\n" + "\n".join(f"- {w}: {p}." for w, p in zip(W, s[5])) + COMMON_B.format(eq=s[4])

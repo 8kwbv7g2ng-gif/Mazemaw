@@ -1,16 +1,18 @@
 // 群れ（敵が2体・3体の戦闘）の決まり：大技が同じ番に重ならない（battle.ts の spreadSkills）、1体ずつの攻撃が弱い（run.ts の startSoloBattle）
 import { describe, expect, it } from "vitest";
 import data from "../../data/enemies.json";
-import { type Battle, type EnemySpec, type Foe, Rng, beginRound, foeCount, foeHp, groupRule, intentOf, joinBattle, newRun, newSoloBattle, skillNow, starterDeck, startSoloBattle } from "../../src/core";
+import { PASSIVES, type Battle, type EnemySpec, type Foe, type PlayerBattle, Rng, beginRound, endRound, foeCount, foeHp, groupRule, intentOf, joinBattle, newRun, newSoloBattle, previewHits, skillNow, starterDeck, startSoloBattle } from "../../src/core";
 
 type Spec = EnemySpec & { id: string; skill: { at: number } };
 const floors = data.floors as unknown as Spec[][], byId = (id: string): Spec => floors.flat().find(e => e.id === id) as Spec;
+/** 敵の攻撃の並び（強さの調整で数字が変わっても、テストが壊れないように、データから読む） */
+const hits = (id: string): number[] => byId(id).pat.map(x => x[0] as number);
 /** 番を始める前の、群れとの戦い */
-function pack(specs: Spec[]): Battle
+function pack(specs: Spec[], pas: string[] = []): Battle
 {
     const b = newSoloBattle(0, 0, specs[0] as Spec);
     b.mobs = specs.slice(1).map((e): Foe => ({ id: e.id, name: e.name, max: e.max, hp: e.max, pat: e.pat.map(x => [x[0] as number, "self"]) }));
-    joinBattle(b, 0, starterDeck(), new Rng(1), 40);
+    joinBattle(b, 0, starterDeck(), new Rng(1), 40, pas);
     return b;
 }
 /** n 番すすめて、番ごとに「敵ごとの [ダメージ, 大技か]」を返す */
@@ -37,24 +39,57 @@ describe("群れの大技をずらす", () =>
     it("延ばした敵は、直前の行動をもう1回してから、次の番に大技を出す", () =>
     {
         const log = watch(pack([byId("s3"), byId("s1")]), 6);      // どちらも3番目が大技
-        expect(log.map(t => t[0]?.[0])).toEqual([3, 3, 9, 3, 3, 9]); expect(log.map(t => t[1]?.[0])).toEqual([7, 7, 7, 11, 7, 7]);
+        const [a, b, big] = hits("s1"); expect(log.map(t => t[0]?.[0])).toEqual([...hits("s3"), ...hits("s3")]); expect(log.map(t => t[1]?.[0])).toEqual([a, b, b, big, a, b]);
     });
     it("1番目が大技の敵（休みと交互）が3体でも、順番に出す。最初の番に延ばした敵は、休む", () =>
     {
         const log = watch(pack([byId("s4"), byId("s4"), byId("s4")]), 6);
-        expect(log.map(t => t.map(f => f[0]))).toEqual([[14, 0, 0], [0, 14, 0], [0, 0, 14], [14, 0, 0], [0, 14, 0], [0, 0, 14]]);
+        const big = hits("s4")[0]; expect(log.map(t => t.map(f => f[0]))).toEqual([[big, 0, 0], [0, big, 0], [0, 0, big], [big, 0, 0], [0, big, 0], [0, 0, big]]);
     });
     it("1体のときと、大技を持たない敵（ボスなど）は、並びのまま。延ばした回数も付かない", () =>
     {
-        const one = pack([byId("s4")]); expect(watch(one, 4).map(t => t[0]?.[0])).toEqual([14, 0, 14, 0]); expect(one.enemy.late).toBeUndefined();
+        const big = hits("s4")[0], one = pack([byId("s4")]); expect(watch(one, 4).map(t => t[0]?.[0])).toEqual([big, 0, big, 0]); expect(one.enemy.late).toBeUndefined();
         const none = pack([byId("s4"), byId("s4")]); delete none.enemy.id; for (const m of none.mobs ?? []) delete m.id;
-        expect(watch(none, 3).map(t => t.map(f => f[0]))).toEqual([[14, 14], [0, 0], [14, 14]]);
+        expect(watch(none, 3).map(t => t.map(f => f[0]))).toEqual([[big, big], [0, 0], [big, big]]);
     });
     it("しびれて大技を出せない敵は、数えない（ほかの敵が代わりに出せる）。倒れた敵も数えない", () =>
     {
         const b = pack([byId("s3"), byId("s1")]); watch(b, 2); b.stun = 1;
-        expect(watch(b, 1)[0]).toEqual([[0, false], [11, true]]); expect(b.mobs?.[0]?.late).toBeUndefined();
+        expect(watch(b, 1)[0]).toEqual([[0, false], [hits("s1")[2], true]]); expect(b.mobs?.[0]?.late).toBeUndefined();
         const c = pack([byId("s3"), byId("s1")]); watch(c, 2); c.enemy.hp = 0; watch(c, 1); expect(c.mobs?.[0]?.late).toBeUndefined();
+    });
+});
+
+describe("大技と、パッシブの組み合わせ", () =>
+{
+    const withFx = (k: string): string => { const d = PASSIVES.find(x => k in x.fx); if (!d) throw new Error("パッシブがない " + k); return d.id; };
+    /** n 番目の番まで進める（敵は攻撃せず、番だけ進む） */
+    const upTo = (b: Battle, n: number): Battle => { const rng = new Rng(1); while (b.turn < n) beginRound(b, rng, {}); return b; };
+    it("いちばん強い攻撃の番に守りが付くパッシブは、大技を延ばした番ではなく、実際に出す番に働く", () =>
+    {
+        const team = [byId("s3"), byId("s1")], id = withFx("bigHitBlock");       // 3番目に s3、延ばされた s1 は4番目
+        const got = [2, 3, 4, 5].map(n => upTo(pack(team, [id]), n).st[0]?.block ?? 0);
+        expect(got[0]).toBe(0); expect(got[1]).toBeGreaterThan(0); expect(got[2]).toBe(got[1]); expect(got[3]).toBe(0);
+    });
+    it("前の番と同じ攻撃を受け流すパッシブは、大技を延ばして同じ攻撃をくり返す番にも働く", () =>
+    {
+        // s4（大技・休み）が2体：2体目は、1番目の番を休んで、2番目の番に大技。同じ攻撃は続かないので、働かない
+        const id = withFx("readParry"), none = upTo(pack([byId("s4"), byId("s4")], [id]), 6); expect(none.st[0]?.pst?.used).not.toContain("readParry");
+        // u8 は、3つの番が全部違う強さ。2体目の u8 は、大技を延ばす3番目の番に、2番目と同じ攻撃をする
+        const twin = pack([byId("u8"), byId("u8")], [id]); expect(new Set(hits("u8")).size).toBe(3);
+        expect(upTo(twin, 2).parry ?? []).toEqual([]); expect(upTo(twin, 3).parry).toEqual([0]);
+    });
+    it("パッシブで攻撃を無かったことにした番は、大技の効果も付かない", () =>
+    {
+        const plain = upTo(pack([byId("s6")]), 4), saved = upTo(pack([byId("s6")], [withFx("nullHit")]), 4);
+        for (const b of [plain, saved]) { expect(skillNow(b, 0)?.fx.k).toBe("bleed"); endRound(b); }
+        expect(plain.st[0]?.ail?.bleed).toHaveLength(1); expect(saved.hp[0]).toBe(40); expect(saved.st[0]?.ail).toBeUndefined();
+    });
+    it("受けるダメージの予告は、守りくずしの大技も入れて、敵ごとに実際と同じになる", () =>
+    {
+        const b = upTo(pack([byId("s4"), byId("s1")]), 1); (b.st[0] as PlayerBattle).block = 10;
+        const [big = 0] = hits("s4"), [first = 0] = hits("s1"), want = [big - 5, Math.max(0, first - 10)];      // 守りくずし：10 のうち、効くのは半分
+        expect(previewHits(b, 0)).toEqual(want); expect(endRound(b).damage[0]).toBe(want[0]! + want[1]!);
     });
 });
 

@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
+import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+
+useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
+
+/** パッシブ以外のルールを確かめるので、1階のパッシブは選ばずに始める（選ぶ・効くの確かめは passives.test.ts） */
+const newRun = (seed: number, players: number): Run => { const r = newRunWithPick(seed, players); r.picks = {}; return r; };
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -35,6 +41,7 @@ function play(run: Run, p: number): boolean
 {
     const sc = sceneOf(run, p);
     if (sc === "map") { if (moves(run.floor, p).length === 0) return false; step(run, p); return true; }
+    if (sc === "passive") { const l = passiveOptions(run.members[p]!.char, run.picks[p]![0]!); act(run, p, { t: "passive", id: l[(run.seed + p) % l.length]!.id }); return true; }
     if (sc === "battle")
     {
         const b = battleOf(run, p)!, s = b.st[p]!;
@@ -173,7 +180,7 @@ describe("actions（仲間といっしょ）", () =>
         expect(defeated(r.boss ?? { enemy: { hp: 0 } } as never)).toBe(true);
         expect(r.boss).toBeNull(); expect(sceneOf(r, 0)).toBe("floorclear"); expect(sceneOf(r, 1)).toBe("floorclear");
         act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(0);
-        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("map");
+        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("passive"); expect(r.picks).toEqual({ 0: [2], 1: [2] });   // 新しい階は、パッシブを選ぶところから
     });
 });
 
@@ -358,6 +365,31 @@ describe("shop（通貨と商人）", () =>
         act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
         expect(r.members[1]!.deck.length).toBe(10);
     });
+    // 値段が「攻撃＋守り」だけで決まり、回復などの効果だけのカードがタダで並んでいた（2026-12-24 直した）
+    it("商人のカードは、レアリティごとの最低の値段より安くならない（効果だけのカードも、タダにならない）", () =>
+    {
+        const least = [12, 20, 32];
+        let effectOnly = 0;
+        for (const [k, c] of CHARACTERS.entries()) for (const floor of [0, 1, 2]) for (const seed of [k + 1, k + 101])
+        {
+            const r = newRun(seed, 1); r.members[0]!.char = c.id; r.floorIndex = floor;
+            for (const g of makeStock(r)) if (g.kind === "card")
+            {
+                if (g.card.a + g.card.g === 0) effectOnly++;
+                expect(g.price).toBeGreaterThanOrEqual(least[rarityOf(g.card) - 1]!);
+            }
+        }
+        expect(effectOnly).toBeGreaterThan(0);                                             // 効果だけのカードが並ぶ場面を、たしかに試している
+    });
+    it("カードの値段：強いカードは「攻撃＋守り」で決まり、最低の値段では変わらない", () =>
+    {
+        expect(cardPrice({ a: 10, g: 0, n: 0 })).toBe(16);
+        expect(cardPrice({ a: 6, g: 0, n: 0 })).toBe(12);                                  // 計算では 10。通常の最低 12
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k10" })).toBe(12);                       // 集中（通常）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k5" })).toBe(20);                        // 手当て（コスト2＝レア）
+        expect(cardPrice({ a: 0, g: 0, n: 0, id: "k188" })).toBe(32);                      // 命の光（コスト3＝超レア）
+        for (const d of CARD_DEFS) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }), d.name).toBeGreaterThanOrEqual(12);   // どのカードも、タダにならない
+    });
     it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
     {
         const { r, x, y } = nearShop(2);
@@ -394,12 +426,12 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
 {
     it("10回までは変わらず、超えると小鬼が強くなる。15回を超えると継続ダメージ。ボスは変わらない", () =>
     {
-        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(110); expect(enemyPercent(15)).toBe(150);
+        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(106); expect(enemyPercent(14)).toBe(124); expect(enemyPercent(15)).toBe(130); expect(enemyPercent(99)).toBe(130);   // 130％で止まる
         expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
         const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
         const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
-        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
-        expect(lb.enemy.pat.map(x => x[0])).toEqual(bb.enemy.pat.map(x => x[0] * 2));       // 休み（0）は、0 のまま
+        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 130 + 50) / 100));
+        expect(lb.enemy.pat.map(x => x[0])).toEqual(bb.enemy.pat.map(x => x[0] > 0 ? Math.floor((x[0] * 130 + 50) / 100) : 0));       // 休み（0）は、0 のまま
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
         expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
         expect(pressureNote(1)).toBe(""); expect(pressureNote(12)).not.toBe(""); expect(pressureNote(20)).toContain("ダメージ");
@@ -944,8 +976,8 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     });
     it("出血・毒：次の番の終わりから減る。体力は1で止まり、敵が先に倒れたら受けない", () =>
     {
-        const bleed = foeTurn("s6"); endAll(bleed.r, bleed.b);                    // 出血2を2回。石ネズミの、大技のあとの攻撃は4
-        const loss = (x: typeof bleed): number => { for (const p of x.b.ps) x.b.st[p]!.block = 4; const h = x.b.hp[0]!; endAll(x.r, x.b); return h - x.b.hp[0]!; };
+        const bleed = foeTurn("s6"); endAll(bleed.r, bleed.b);                    // 出血2を2回。大技のあとの、ふつうの攻撃は、守りで全部防ぐ
+        const loss = (x: typeof bleed): number => { for (const p of x.b.ps) x.b.st[p]!.block = 99; const h = x.b.hp[0]!; endAll(x.r, x.b); return h - x.b.hp[0]!; };
         expect([loss(bleed), loss(bleed), loss(bleed)]).toEqual([2, 2, 0]); expect(bleed.b.st[0]!.ail).toBeUndefined();
         const poison = foeTurn("s7"); endAll(poison.r, poison.b);
         expect([loss(poison), loss(poison)]).toEqual([3, 2]);
@@ -967,7 +999,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     it("守りくずし：守りが半分しか効かない。大技でない番は、ふつうに効く。吸い取り：くらった分の半分、敵が回復（上限まで）", () =>
     {
         const p = foeTurn("s4", 10); expect(guardAgainst(p.b, 0, 10)).toBe(5); endAll(p.r, p.b); expect(p.b.hp[0]).toBe(40 - (p.dmg - 5)); expect(guardAgainst(p.b, 0, 10)).toBe(10);
-        const full = foeTurn("s4", 28); endAll(full.r, full.b); expect(full.b.hp[0]).toBe(40);
+        const full = foeTurn("s4", p.dmg * 2); endAll(full.r, full.b); expect(full.b.hp[0]).toBe(40);
         const u = foeTurn("u1", 1); endAll(u.r, u.b); expect(u.b.enemy.hp).toBe(50 + Math.floor((u.dmg - 1) / 2));
         const top = foeTurn("u1"); top.b.enemy.hp = 99; endAll(top.r, top.b); expect(top.b.enemy.hp).toBe(100);
         for (const id of ["s4", "u1"]) expect(skillById(id)!.fx.n).toBe(50);      // 画面の文は「半分」と書いてある
