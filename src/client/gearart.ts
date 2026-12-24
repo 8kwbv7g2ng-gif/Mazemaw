@@ -1,4 +1,4 @@
-// 武器・防具の絵。絵は tools/make-gear-art.mjs で作る（コードで描いた物。名前も見た目も仮）。
+// 武器・防具の絵。絵は tools/make-gear-art.mjs で作る。描き方と大きさは、アイテム・レリックの絵（itemart.ts）にそろえてある。
 // キャラごとの武器・防具はまだ作らない（ユーザーが決めた）。絵が無い物には、布で包んだ「仮の絵」を出すので、data/gear.json に足すだけで画面は崩れない。
 import w1 from "./art/gear_w1.webp";
 import w2 from "./art/gear_w2.webp";
@@ -13,5 +13,17 @@ import armorTmp from "./art/gear_armor_tmp.webp";
 const ART: Record<"weapon" | "armor", Record<string, string>> = { weapon: { w1, w2, w3 }, armor: { a1, a2, a3 } };
 const TMP: Record<"weapon" | "armor", string> = { weapon: weaponTmp, armor: armorTmp };
 
-/** 武器・防具の絵の置き場所。まだ絵が無い物は、仮の絵 */
-export const gearArt = (kind: "weapon" | "armor", id: string): string => ART[kind][id] ?? TMP[kind];
+let loaded: HTMLImageElement[] = [];
+
+/** 先に読んでおく（店や持ち物を開いた瞬間に、絵が遅れて出ないように） */
+export function preloadGear(): void
+{
+    if (loaded.length) return;
+    loaded = [...Object.values(ART).flatMap(k => Object.values(k)), ...Object.values(TMP)].map(url => { const im = new Image(); im.src = url; return im; });
+}
+
+/** 武器・防具の絵。size は舞台での大きさ（正方形）。まだ絵が無い物は、仮の絵 */
+export function gearArt(kind: "weapon" | "armor", id: string, size: number): string
+{
+    return '<i class="itemart" style="width:' + size + "px;height:" + size + "px;background:url(" + (ART[kind][id] ?? TMP[kind]) + ') 0 0/100% 100%"></i>';
+}
