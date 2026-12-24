@@ -91,16 +91,17 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
-    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力は少なめ）
+    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力も攻撃も、1体のときより少なめ）
     {
         const g = groupRule();
         const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const cut = (v: number, percent: number): number => Math.floor((v * percent + 50) / 100), attack = more.length > 1 ? g.threeAttackPercent : g.twoAttackPercent;
+            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
-            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat;
             b.mobs = more.map(mk);
             const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });

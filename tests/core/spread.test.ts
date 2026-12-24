@@ -1,7 +1,7 @@
-// 群れの大技が、同じ番に重ならないこと（battle.ts の spreadSkills）
+// 群れ（敵が2体・3体の戦闘）の決まり：大技が同じ番に重ならない（battle.ts の spreadSkills）、1体ずつの攻撃が弱い（run.ts の startSoloBattle）
 import { describe, expect, it } from "vitest";
 import data from "../../data/enemies.json";
-import { type Battle, type EnemySpec, type Foe, Rng, beginRound, intentOf, joinBattle, newSoloBattle, skillNow, starterDeck } from "../../src/core";
+import { type Battle, type EnemySpec, type Foe, Rng, beginRound, foeCount, foeHp, groupRule, intentOf, joinBattle, newRun, newSoloBattle, skillNow, starterDeck, startSoloBattle } from "../../src/core";
 
 type Spec = EnemySpec & { id: string; skill: { at: number } };
 const floors = data.floors as unknown as Spec[][], byId = (id: string): Spec => floors.flat().find(e => e.id === id) as Spec;
@@ -55,5 +55,31 @@ describe("群れの大技をずらす", () =>
         const b = pack([byId("s3"), byId("s1")]); watch(b, 2); b.stun = 1;
         expect(watch(b, 1)[0]).toEqual([[0, false], [11, true]]); expect(b.mobs?.[0]?.late).toBeUndefined();
         const c = pack([byId("s3"), byId("s1")]); watch(c, 2); c.enemy.hp = 0; watch(c, 1); expect(c.mobs?.[0]?.late).toBeUndefined();
+    });
+});
+
+describe("群れの攻撃の割合", () =>
+{
+    it("2体・3体のときは、決めた割合に下がる。1体のときは、そのまま。休み（0）は休みのまま", () =>
+    {
+        const g = groupRule(), seen: Record<number, number> = {};
+        expect([g.twoAttackPercent, g.threeAttackPercent]).toEqual([75, 60]);      // ユーザーが選んだ割合（2026-12-24）
+        for (let floor = 0; floor < 3; floor++) for (let seed = 1; seed <= 80; seed++)
+        {
+            const run = newRun(seed, 1); run.floorIndex = floor;
+            const b = startSoloBattle(run, 0, true), n = foeCount(b), percent = n === 1 ? 100 : n === 2 ? g.twoAttackPercent : g.threeAttackPercent;
+            seen[n] = (seen[n] ?? 0) + 1;
+            for (let i = 0; i < n; i++) { const f = foeHp(b, i); expect(f.pat.map(x => x[0]), f.name).toEqual(byId(f.id as string).pat.map(x => Math.floor(((x[0] as number) * percent + 50) / 100))); }
+        }
+        expect(Object.keys(seen)).toEqual(["1", "2", "3"]);
+    });
+    it("弱くしても、大技はその敵のいちばん強い攻撃のまま", () =>
+    {
+        const g = groupRule();
+        for (const e of floors.flat()) for (const percent of [g.twoAttackPercent, g.threeAttackPercent])
+        {
+            const cut = e.pat.map(x => Math.floor(((x[0] as number) * percent + 50) / 100)), top = cut[e.skill.at - 1] as number;
+            expect(cut.filter((_, i) => i !== e.skill.at - 1).every(x => x < top), e.name).toBe(true);
+        }
     });
 });
