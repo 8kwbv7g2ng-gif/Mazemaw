@@ -52,7 +52,7 @@ try
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
     await page.click("[data-act=set]", F); await page.click("[data-do=quit]", F);
     // 設定の画面のボタンにも石板が付き、後ろのゲームの画面からも無くなっていない
-    const sets = await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.textContent));
+    const sets = await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.textContent));
     ok("設定を開いても、前と後ろの全部のボタンに石板が付いている", sets.length === 0, sets.join(","));
     await page.click("[data-do=leave]", F); ok("地図から、設定の「中断する」でタイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=new]", F); ok("はじめから：消す前に確認が出る", (await page.$("[data-act=newyes]")) !== null && (await saved("mazemaw-save")) === solo);
@@ -71,8 +71,8 @@ try
     // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
     const seen = new Set(); const endings = []; let picked = 0, used = 0;
-    // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか。敵を選ぶ透明の枠（foe）は別
-    const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
+    // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
+    const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {

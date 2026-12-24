@@ -1,5 +1,6 @@
 // キャラごとの骨組みと、動きの中身。数値は手で合わせた値（座標は 260×380 の枠の中。tools/make-rig-art.py の出力と同じ）
-import { Ease, Key, Pose, REST, RigSpec } from "./rig";
+import type { Ease } from "./ease";
+import { Key, Pose, REST, RigSpec } from "./rig";
 
 /** 動きの1こまを、構えからの差ではなく、その瞬間の姿勢そのもので書くための道具。書かなかった所は、構えのまま */
 const at = (base: Pose) => (t: number, ease: Ease, p: Partial<Pose>): Key =>

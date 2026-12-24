@@ -12,21 +12,7 @@ layout(location = 2) out vec4 oLit;    // 奥の光からの明るさ（影つ�
 //      目の高さはキャラの胸のあたり（変更前 EYE 0.75・HORIZON 150。低すぎて、キャラだけ別の目線に見えた） ----
 const float EYE = 1.10, FOCAL = 520.0, HORIZON = 118.0;
 
-float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float noise(vec3 x)
-{
-    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p) { return noise(p) * 0.55 + noise(p * 2.03 + 7.1) * 0.29 + noise(p * 4.1 + 3.7) * 0.16; }
-float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
-float smax(float a, float b, float k) { return -smin(-a, -b, k); }
-float capsule(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - mix(ra, rb, h); }
-float box(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
-float ellipse(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+//#common
 
 float gGroove;     // いま調べている所の、目地や筋の強さ（色づけに使う）
 
@@ -42,8 +28,6 @@ float blocks(vec2 uv, vec2 size, float seed)
     gGroove = max(gGroove, 1.0 - smoothstep(0.02, 0.07, g));
     return 0.10 * smoothstep(0.0, 0.11, g) + 0.09 * h2(id + seed) - 0.05;
 }
-
-vec2 opU(vec2 a, vec2 b) { return a.x < b.x ? a : b; }
 
 // ---- 1階：石の回廊。奥の門は、開いた口の形（石の歯がぶら下がる） ----
 vec2 stoneHall(vec3 p)
@@ -243,18 +227,6 @@ vec3 lampPos(int i)
     if (uFloor == 0) return vec3(i == 0 ? -4.02 : 4.02, 1.60, 6.95);
     if (uFloor == 1) return vec3(-3.95, 1.34, 6.9);
     return vec3(-3.75, 0.22, 6.5);
-}
-
-/** 剣：刃・つば・にぎり。base に刺さり、dir へのびる */
-vec2 sword(vec3 p, vec3 base, vec3 dir)
-{
-    vec3 u = normalize(dir), s = normalize(cross(u, vec3(0.0, 0.0, 1.0))), q = p - base;
-    float h = dot(q, u), x = dot(q, s), z = dot(q, cross(u, s));
-    float blade = box(vec3(x, h - 0.32, z), vec3(0.036 - 0.004 * step(0.86, noise(vec3(h * 40.0, x * 9.0, 1.0))), 0.36, 0.006)) - 0.004;
-    float guard = box(vec3(x, h - 0.70, z), vec3(0.13, 0.016, 0.022)) - 0.008;
-    float grip = capsule(vec3(x, h, z), vec3(0, 0.70, 0), vec3(0, 0.88, 0), 0.021, 0.021), pom = length(vec3(x, h - 0.91, z)) - 0.034;
-    vec2 r = vec2(min(blade, min(guard, pom)), 11.0);
-    return opU(r, vec2(grip, 12.0));
 }
 
 /** ランタン：鉄の枠と、中の火 */

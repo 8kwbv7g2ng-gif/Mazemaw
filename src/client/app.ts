@@ -1,11 +1,12 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
-    ActiveFx, PassiveDef, activesOf, atkBonus, cardCost, charDef, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHit, restAmount, restPay, summonAtk,
+    skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    ActiveFx, PassiveDef, activesOf, atkBonus, cardCost, charDef, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { HUD, SKIN, SIZE } from "./skin";
+import { FIELD, HUD, INTENT, SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero, tryShake } from "./hero";
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
@@ -14,6 +15,8 @@ import { ailsOf, ailsText } from "./ails";
 import { mountBattleFx } from "./battlefx";
 import { preloadCardArt } from "./cardart";
 import { cardGrid, cardHtml } from "./cardview";
+import { type FoeSpot, foeHit, foeHtml, foesAttack, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
+import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
 import { mapShape, ringKind } from "./mapshape";
@@ -64,6 +67,8 @@ interface App
     invTab: number;               // 持ち物の画面の段（0 持ち物／1 パッシブ／2 デッキ）
     pas: string | null;           // パッシブを選ぶ画面で、いま選びかけているもの（「これにする」を押すと決まる）
     fx: string;
+    tip: number | null;           // 説明を開いている敵（指でさわったとき）
+    fxSub: string;                // 数字の下に小さく出す文字（大技で付いた効果）
     fxSide: "me" | "enemy";
 }
 
@@ -71,7 +76,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", tip: null, fx: "", fxSub: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -144,7 +149,7 @@ function afterAction(before: Scene, n: Note): void
     const after = sceneOf(run, ME);
     if (after === "battle") app.bmsg = n.msg || app.bmsg;
     else if (n.msg) app.msg = n.msg;
-    if (n.fx) { app.fx = n.fx.text; app.fxSide = n.fx.side; }
+    if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; }
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
     if (!app.room)
@@ -402,58 +407,65 @@ function handHtml(b: Battle, pl: number, ro = false): string
     return hand.map((c, i) =>
     {
         const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c) });
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak });
     }).join("");
 }
 
-function monsterSvg(boss: boolean, left: number, top: number, w: number, h: number): string
+/** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
+function bossSvg(): string
 {
-    const f = boss ? SKIN.boss : SKIN.enemy;
+    const f = SKIN.boss, [left, top, w, h] = FIELD.boss;
     return '<svg class="abs" style="left:' + left + 'px;top:' + top + 'px" width="' + w + '" height="' + h + '" viewBox="-4 -8 56 56"><g fill="' + SKIN.dark + '"><ellipse cx="23" cy="42" rx="25" ry="4.6" opacity=".35"/><ellipse cx="23" cy="42" rx="20" ry="3" opacity=".6"/></g><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z" fill="' + f + '" stroke="' + SKIN.ink + '" stroke-width="1.5"/><circle cx="15" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="31" cy="20" r="5.2" fill="' + SKIN.eyeWhite + '"/><circle cx="16" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><circle cx="30" cy="21" r="2.2" fill="' + SKIN.eyeDark + '"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linecap="round"/></svg>';
 }
 
 /** 狙う敵（押して選んだ敵。倒れていたら、生きている最初の敵） */
 const targetFoe = (b: Battle): number => pickFoe(b, app.target);
 
-/** 敵の絵の場所 [左, 上, 幅, 高さ]。1体のときは大きく、複数のときは横に並べる */
-function foeBox(b: Battle, i: number): [number, number, number, number]
+/** 敵 i の絵を置く場所と、大きさの上限。1体のときは大きく、複数のときは横に並べる */
+function foeSpot(b: Battle, i: number): FoeSpot
 {
-    const n = foeCount(b), w = Math.floor(290 / n), size = Math.min(w - 8, 120);
-    return n < 2 ? [530, 66, 170, 150] : [510 + i * w + Math.floor((w - size) / 2), 184 - Math.floor(size * 0.88), size, Math.floor(size * 0.88)];      // 足もとをそろえる（変更前は、頭の高さ 78）
+    const n = foeCount(b), w = Math.floor(FIELD.w / n), x = FIELD.left + i * w, pull = i === n - 1 ? FIELD.many.pull : 0;      // 右端の敵は少し左へ。大技を構えたとき、武器が画面の外へ出ないように
+    if (n < 2) return { ...FIELD.one, maxH: FIELD.one.maxH * INTENT.foe, foot: INTENT.foot, limit: INTENT.foe };
+    return { x: x + w / 2, foot: FIELD.many.foot, left: x - pull, right: x + w - pull, maxH: FIELD.many.maxH, limit: groupLimit(Array.from({ length: n }, (_, k) => foeHp(b, k).name), w, FIELD.many.maxH) };
 }
 
-/** 飛ばした物を当てる場所。敵の絵の幅と高さに対する割合。顔のまん中ではなく、こちらを向いた側の端 */
-const FOE_HIT = [0.23, 0.42] as const;
-function foeSpot(b: Battle, i: number): [number, number]
+/** 主人公が飛ばした物（ジャックのコインなど）を当てる場所。こちらを向いた側の端 */
+function aimAt(b: Battle, i: number): [number, number]
 {
-    const [x, y, w, h] = foeBox(b, i);
-    return [x + w * FOE_HIT[0], y + h * FOE_HIT[1]];
+    const [x, y, w, h] = FIELD.boss;
+    return b.kind === "boss" ? [x + w * FIELD.bossHit[0], y + h * FIELD.bossHit[1]] : foeHit(foeHp(b, i).name, foeSpot(b, i));
 }
 
-/** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態・次の行動を、敵ごとに出す */
-function foesHtml(b: Battle): string
+/** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態と、頭の上に次の行動の印を、敵ごとに出す */
+function foesHtml(b: Battle, pl: number): string
 {
-    const n = foeCount(b), w = Math.floor(290 / n), tg = targetFoe(b);
+    const n = foeCount(b), w = Math.floor(FIELD.w / n), tg = targetFoe(b), takes = previewHits(b, pl);
     let h = '<div class="abs foeveil"></div>';
     for (let i = 0; i < n; i++)
     {
-        const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", ...foeBox(b, i)) +
+        const f = foeHp(b, i), st = foeSt(b, i), x = FIELD.left + i * w, dead = f.hp <= 0, v = viewOf(b, i, pl, takes), spot = foeSpot(b, i);
+        h += '<div style="opacity:' + (dead ? FIELD.dead : 1) + '">' + foeHtml({ slot: i, name: f.name, hp: f.hp, acts: !dead && v.dmg > 0, skill: dead ? null : v.skill?.name ?? null }, spot) + (dead ? "" : intentHtml(v, x + w / 2, foeTop(f.name, spot).y, true)) +
             hpBar(f.hp, f.max, "left:" + (x + 6) + "px;top:184px;width:" + (w - 12) + "px", { big: true, foe: true }) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:205px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="ails" style="left:' + x + 'px;width:' + w + 'px;top:223px">' + ailsHtml(st, i, true) + "</div>" +
-            (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:245px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
             "</div>" +
-            (dead ? "" : '<button class="btn" data-act="foe" data-i="' + i + '" style="left:' + x + 'px;top:72px;width:' + w + 'px;height:200px;background:transparent;border:' + (i === tg ? "3px solid " + SKIN.gold : "1px dashed " + SKIN.sub) + ';box-shadow:none;opacity:' + (i === tg ? 1 : 0.5) + '"></button>');
+            (dead ? "" : '<div class="aim' + (i === tg ? "" : " off") + '" style="left:' + (x + FIELD.touch.gap) + "px;width:" + (w - FIELD.touch.gap * 2) + 'px"></div>' + touchHtml(v, i, f.name, x + FIELD.touch.gap, w - FIELD.touch.gap * 2));
     }
     return h;
 }
 
-/** 敵が複数のとき：中央の「敵の次の行動」の枠。敵ごとの行動を並べる */
-function intentsHtml(b: Battle, blk: number, take: number): string
+/** 敵 i の次の行動を、pl の人から見た形にまとめる（計算は core） */
+function viewOf(b: Battle, i: number, pl: number, takes: readonly number[] = previewHits(b, pl)): IntentView
 {
-    const rows = liveFoes(b).map(i => { const it = intentOf(b, i); return esc(foeHp(b, i).name) + '　<b style="font-size:15px">' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : ""); });
-    return '<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<div style="font-size:13px;line-height:1.35;text-align:left;padding:0 8px">' + rows.join("<br>") + '</div><div style="font-size:12px">' + (blk ? "守り " + blk + "　" : "") + "受けるダメージ <b style=\"font-size:15px\">" + take + "</b></div></div>";
+    const it = intentOf(b, i), block = b.st[pl]?.block ?? 0, hits = it.victims.includes(pl);
+    // だれをねらうかは、2人以上で戦っているときだけ出す（1人なら、いつも自分）
+    const who = alive(b).length < 2 || it.dmg <= 0 ? "" : it.target === "all" ? "全員" : hits && pl === ME ? "あなた" : esc(nameOf(it.victims[0] ?? pl));
+    return { dmg: it.dmg, stun: (foeSt(b, i).stun ?? 0) > 0, hits, who, skill: skillNow(b, i), block, take: takes[i] ?? 0 };
+}
+/** 敵をさわる場所と、さわったときに出す説明。説明は、マウスなら乗せている間（style.css）、指なら押すたびに出し入れする（app.tip） */
+function touchHtml(v: IntentView, i: number, name: string, x: number, w: number): string
+{
+    return '<button class="foebtn" data-act="foe" data-i="' + i + '" aria-label="' + esc(name) + "　" + intentLabel(v) + '" style="left:' + x + "px;width:" + w + 'px"></button>' + tipsHtml(v, app.tip === i);
 }
 
 /** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す */
@@ -485,34 +497,47 @@ function summonsHtml(b: Battle): string
     return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
+/** 自分に付いている効果（敵の大技）を、足もとの札の言葉にする。short＝札が多いとき（2段になると手札に隠れるので、名前と数字だけにする）。何が起きるかは、付いたときに下の帯にも出す */
+function ailTags(a: Ail | undefined, short: boolean): [string, string][]
+{
+    if (!a) return [];
+    const tags: [string, string][] = [], add = (k: SkillKind, more: string, color: string, less = ""): void => { tags.push([fxName(k) + (short ? less : more), color]); };
+    const bleed = " －" + (a.bleed ?? []).reduce((n, x) => n + x.dmg, 0);
+    if (a.bleed?.length) add("bleed", bleed + "（あと" + Math.max(...a.bleed.map(x => x.turns)) + "）", SKIN.ail.bleed, bleed);
+    if (a.poison) add("poison", " －" + a.poison, SKIN.ail.poison, " －" + a.poison);
+    if (a.burn) add("burn", "：カードごと －" + a.burn, SKIN.fire, " －" + a.burn);
+    if (a.weak) add("weak", "：攻撃が弱い", SKIN.ail.weak);
+    if (a.daze) add("daze", "：エネルギー －" + a.daze, SKIN.atk);
+    if (a.snare) add("snare", "：手札 －" + a.snare, SKIN.atk);
+    return tags;
+}
+
 /** 戦闘の画面。右のボタンは、下に捨て札の枚数を入れたので、上へ詰めた（変更前：観戦をやめる top 330、合成 top 290・高さ 48、ターン終了 top 346・高さ 50） */
 function battleHtml(pl: number = ME): string
 {
     const run = app.run as Run, b = battleOf(run, pl), ro = pl !== ME;
     if (!b) return "";
-    const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = previewHit(b, pl), en = s?.energy ?? 0;
-    const myHp = b.hp[pl] ?? 0;
-    const alone = Object.keys(run.members).length < 2, fxX = app.fxSide === "enemy" ? 530 : alone ? 36 : HUD.heroMid - 85;      // 自分の側の数字は、キャラに重ならないよう左に出す。仲間の行があるときは、左に場所が無いので、キャラの上
+    const multi = foeCount(b) > 1, boss = b.kind === "boss", s = b.st[pl], blk = s?.block ?? 0, en = s?.energy ?? 0, myHp = b.hp[pl] ?? 0;
+    const v = viewOf(b, 0, pl), spot = foeSpot(b, 0), head = boss ? FIELD.horn : foeTop(b.enemy.name, spot);
     const actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
     const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT;
-    return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss", ...foeBox(b, 0))) +
+    return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : "<div>" + (boss ? bossSvg() : foeHtml({ slot: 0, name: b.enemy.name, hp: b.enemy.hp, acts: v.dmg > 0, skill: v.skill?.name ?? null }, spot)) + intentHtml(v, head.x, head.y, false) + "</div>" + touchHtml(v, 0, b.enemy.name, FIELD.touch.x, FIELD.touch.w)) +
         selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
-        (ro ? "" : skillHtml(b, pl)) + (multi ? foesHtml(b) : foeHtml(b, ro)) +
-        (multi ? intentsHtml(b, blk, take) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (take < d.dmg ? (blk ? "守り " + blk + " で " : "") + "<b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
+        (ro ? "" : skillHtml(b, pl)) + (multi ? foesHtml(b, pl) : foeFeet(b)) +
         summonsHtml(b) +
         handHtml(b, pl, ro) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:326px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
-        '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
+        '<div class="fx" id="fx" style="width:170px"></div><div class="call" id="call"></div>' +
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
 
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
-    const tags: [string, string][] = [], t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
+    const tags: [string, string][] = [], ail = b.st[pl]?.ail, t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
     if (t?.turn === 1 && t.flip) tags.push([t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold]);      // コイン投げは、最初の番だけ知らせる
     if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころ外れ：1枚追加", SKIN.gold]);
     if (t?.free1) tags.push(["最初の1枚はコスト0", SKIN.gold]);
@@ -520,16 +545,15 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
-    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, tags, tags.length > 2 ? -31 : 0);
+    const all = [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags];
+    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, all, all.length > 2 ? -31 : 0);
 }
 
-/** 敵（1体のとき）の足もと。形は、自分と同じ。かかっている効果は、絵のマークで出す（ailmarks.ts）。ro＝観戦（押しても何も起きない） */
-function foeHtml(b: Battle, ro: boolean): string
+/** 敵（1体のとき）の足もと。形は、自分と同じ。かかっている効果は、絵のマークで出す（ailmarks.ts）。押したときの説明は touchHtml */
+function foeFeet(b: Battle): string
 {
-    const note = ailsText(b), shift = ailsOf(b).length > 2 ? 35 : 0;      // マークが多いときは、中央の枠に重ならないよう右へずらす
     return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name, [], 0) +
-        '<div class="ails" style="left:' + (HUD.foeMid - 145 + shift) + 'px;width:290px;top:258px">' + ailsHtml(b, 0, false) + "</div>" +
-        (ro || !note ? "" : '<button class="abs peek" data-act="foe" data-i="0" title="' + note + '" style="left:510px;top:66px;width:210px;height:212px"></button>');
+        '<div class="ails" style="left:' + (HUD.foeMid - 145 + (ailsOf(b).length > 2 ? 35 : 0)) + 'px;width:290px;top:258px">' + ailsHtml(b, 0, false) + "</div>";      // マークが多いときは、手札にかからないよう右へずらす
 }
 
 const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
@@ -775,6 +799,49 @@ function currentScene(): Scene | Exclude<View, "play">
     return app.run ? sceneOf(app.run, ME) : "title";
 }
 
+/** 勝ったあと、敵が倒れるのを見せている間のタイマー。この間は、戦闘の画面のままにする（0＝見せていない） */
+let falling = 0;
+
+/** 見せるのをやめて、いまの状態の画面へ進む */
+function endFall(): void { clearTimeout(falling); falling = 0; stageEl.classList.remove("won"); render(); }
+
+/** 最後の敵が倒れるのを見せる。見せる物が無ければ（ボス・「動きを減らす」設定）false。画面を押せば、すぐ進む（onClick） */
+function showFall(): boolean
+{
+    const run = app.run;
+    if (stageEl.dataset.screen !== "battle" || !run || sceneOf(run, ME) !== "event" || run.ev[ME]?.type !== "reward") return false;
+    const sec = foesFall(showFx());
+    if (!sec) return false;
+    stageEl.querySelectorAll<HTMLElement>(".hp.foe").forEach(e =>
+    {
+        const bar = e.querySelector("i"), n = e.querySelector("span");
+        if (bar) bar.style.width = "0"; if (n) n.textContent = (n.textContent ?? "").replace(/^[0-9]+/, "0");
+    });
+    stageEl.classList.add("won");                         // 手札・ボタン・敵の次の行動の印を消す（style.css）
+    falling = window.setTimeout(endFall, sec * 1000);
+    return true;
+}
+
+let hurtTimer = 0;                                     // 敵の攻撃が当たるまでに、次のカードを出したら、痛がる動きはやめる
+/** 数字（ダメージ・守りなど）を浮かべ、それを起こした攻撃の動きを始める。返すのは、自分の攻撃が当たるまでの秒数 */
+function showFx(): number
+{
+    const e = document.getElementById("fx"), text = app.fx, mine = app.fxSide === "enemy";
+    app.fx = "";
+    if (!e || !text) return 0;
+    const fight = app.run ? battleOf(app.run, ME) : null;
+    const hit = mine ? playHero("attack", fight ? aimAt(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined) : 0, struck = !mine && (text.startsWith("－") || text === "防いだ！");      // struck＝敵の攻撃を受けた
+    const foe = struck ? foesAttack() : null, call = document.getElementById("call");
+    e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
+    window.clearTimeout(hurtTimer);
+    if (foe && text.startsWith("－")) hurtTimer = window.setTimeout(() => playHero("damage"), foe.hit * 1000);      // 防ぎきったときは「防いだ！」なので、痛がらない。敵の攻撃が当たる瞬間に合わせる
+    const at = mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
+    e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (foe?.hit ?? hit) + "s";
+    if (call) call.textContent = foe?.skills.join("・") ?? "";      // 出した大技の名前
+    for (const x of [e, ...(call?.textContent ? [call] : [])]) { x.classList.remove("on"); void x.offsetWidth; x.classList.add("on"); }      // 同じ画面で続けて出すときも、始めから動かす
+    return hit;
+}
+
 /** 設定の画面が、ゲームに聞くこと・知らせること */
 const settingsHost = {
     party: (): { name: string; color: string }[] => Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
@@ -818,6 +885,8 @@ function followTurn(sc: string): void
 
 function render(): void
 {
+    if (falling) { if (app.paused || app.view !== "play") endFall(); return; }
+    if (showFall()) return;
     const sc = currentScene();
     if (sc !== "battle") { app.ready = null; app.askEnd = false; if (app.watch === null) app.pile = null; }
     if (settingsOpen() && (app.view !== "play" || sc === "end" || app.paused)) closeSettings();
@@ -860,19 +929,15 @@ function render(): void
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : app.view === "play" ? null : "title");
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
-    if (app.run) { preloadBackdrop(app.run.floorIndex); preloadItems(); preloadGear(); }
+    if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); }
     const mine = app.run?.members[ME];
     if (mine) { preloadHero(mine.char); preloadCardArt(mine.deck); }
     mountHero();
     mountStones(stageEl);
     mountMap(mapScene);
-    const fight = app.run ? battleOf(app.run, ME) : null, foe = fight ? foeSpot(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined;
-    let hit = 0;
-    const fx = document.getElementById("fx");
-    // 自分の側に「－」の数字が出るのは、敵の攻撃を受けたときだけ（防ぎきると「防いだ！」になる）
-    if (app.fx) { if (fx) { fx.textContent = app.fx; if (app.fxSide === "enemy") fx.style.animationDelay = (hit = playHero("attack", foe)) + "s"; else if (app.fx.startsWith("－")) playHero("damage"); fx.classList.add("on"); } app.fx = ""; }
-    const seen = sc === "battle" ? ME : app.watch ?? ME;      // 観戦しているときは、その人の戦い
-    if (mountBattleFx(stageEl, inBattle ? battleOf(app.run as Run, seen) : null, seen, hit)) fx?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
+    const hit = showFx(), seen = sc === "battle" ? ME : app.watch ?? ME;      // hit＝自分の攻撃が当たるまで（数字とダメージの動きは、当たる瞬間に出す）。seen＝だれの戦いを見ているか（観戦しているときは、その人）
+    mountFoes(hit);
+    if (mountBattleFx(stageEl, inBattle ? battleOf(app.run as Run, seen) : null, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------
@@ -933,8 +998,10 @@ function leaveRoom(): void
 
 function onClick(ev: Event): void
 {
-    const t = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null;
-    if (!t) return;
+    if (falling) { endFall(); return; }                   // 敵が倒れるのを、とばす
+    const t = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null, tip = app.tip;
+    app.tip = null;                                       // 敵の説明は、どこを押しても閉じる
+    if (!t) { if (tip !== null) render(); return; }
     const a = t.dataset.act as string, i = Number(t.dataset.i ?? -1);
     if (a === "menu") { loadName(); app.status = ""; app.view = "menu"; render(); }
     else if (a === "back") { app.view = "title"; render(); }
@@ -1000,6 +1067,7 @@ function onClick(ev: Event): void
     {
         const b = battleOf(app.run as Run, ME), note = b ? ailsText(foeSt(b, i)) : "";      // 狙うついでに、付いているマークの意味を、下の帯で説明する
         app.target = i; if (b && note) app.bmsg = foeHp(b, i).name + "　" + note;
+        if ((ev as PointerEvent).pointerType !== "mouse" && tip !== i) app.tip = i;      // 指なら、押すたびに「次の行動」の説明を出し入れする
         render();
     }
     else if (a === "card") onCard(i);

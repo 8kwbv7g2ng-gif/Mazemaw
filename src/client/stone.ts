@@ -129,8 +129,8 @@ export function mountStones(stage: HTMLElement): void
         const slot = Number(b.dataset.stone), go = b.classList.contains("go"), box = { w: STONE.w, h: go ? STONE.hGo : STONE.h, lit: go ? "gold" : null } as const;
         b.prepend(slabFor(slot, { ...box, deep: STONE.deep, down: false }), slabFor(slot, { ...box, deep: STONE.sink, down: true }));
     });
-    // 敵を選ぶ透明の枠（foe）は、石にしない。大きさは先に全部測る（測る・書くを交互にすると、そのたびに並べ直しが起きて遅い）
-    const btns = Array.from(stage.querySelectorAll<HTMLElement>(".btn:not([data-act=foe])"), b => ({ b, w: b.offsetWidth, h: b.offsetHeight })).filter(x => x.w > 0 && !x.b.querySelector(":scope>.cap"));      // .cap があれば、もう石板が付いている（設定の画面は、作り直さずに残る）
+    // 大きさは先に全部測る（測る・書くを交互にすると、そのたびに並べ直しが起きて遅い）
+    const btns = Array.from(stage.querySelectorAll<HTMLElement>(".btn"), b => ({ b, w: b.offsetWidth, h: b.offsetHeight })).filter(x => x.w > 0 && !x.b.querySelector(":scope>.cap"));      // .cap があれば、もう石板が付いている（設定の画面は、作り直さずに残る）
     for (const { b, w, h } of btns)
     {
         // 厚みは、ボタンの枠の中に収める（タイトルのように外へ出すと、すぐ下の帯や隣のボタンに重なる）。低いボタンほど薄い
