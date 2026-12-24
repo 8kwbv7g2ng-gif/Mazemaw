@@ -100,9 +100,9 @@ void main()
     if (kind >= 0.0)      // 色つきの材質
     {
         mid = tint * 0.42; light = tint;
-        if (kind == 0.0) { float we = n3(P * vec3(44.0, 21.0, 44.0)) - 0.5; mid *= 0.92 + 0.30 * we + 0.16 * tone; light *= 0.95 + 0.12 * we; mid = mix(mid, uStain * 0.55, stain * 0.35); }
+        if (kind == 0.0) { float we = n3(P * vec3(36.0, 8.0, 7.0)) - 0.5; mid *= 0.92 + 0.30 * we + 0.16 * tone; light *= 0.95 + 0.12 * we; mid = mix(mid, uStain * 0.55, stain * 0.35); }
         if (kind == 1.0) { float hl = pow(max(dot(reflect(rd, nb), normalize(vec3(-0.35, 0.75, -0.55))), 0.0), 9.0); v = clamp(v * 0.85 + hl * 0.55 * m.y + lamp * 0.10, 0.0, 1.0); light = tint * 1.18; mid = tint * mix(0.36, 0.24, stain); }
-        if (kind == 3.0) { float ha = n3(vec3(P.x * 52.0 + P.y * 14.0, P.y * 17.0, P.z * 52.0)); v = clamp(v * (0.62 + 0.80 * ha), 0.0, 1.0); }
+        if (kind == 3.0) { float ha = n3(vec3(P.x * 52.0 + P.y * 14.0, P.y * 17.0, P.z * 14.0)); v = clamp(v * (0.62 + 0.80 * ha), 0.0, 1.0); }
         if (kind == 5.0) { float gr = n3(vec3(P.x * 40.0, P.y * 6.0, P.z * 40.0)) * 0.55 + n3(P * 22.0) * 0.45; mid *= 0.72 + 0.56 * gr; light *= 0.84 + 0.28 * gr; mid = mix(mid, uStain * 0.5, stain * 0.3); }
         if (kind == 7.0) { mid = mix(mid, uStain * 0.7, stain * 0.35) * (0.86 + 0.28 * tone); }
     }
