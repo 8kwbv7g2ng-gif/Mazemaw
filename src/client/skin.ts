@@ -85,6 +85,9 @@ export const FONT = {
 /** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。 */
 export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364 } as const;
 
+/** 「観戦をやめて地図にもどる」の高さの位置（焚き火・仕掛けなどの出来事の画面で共通。店と宝箱は、それぞれの並びに合わせて置く）（変更前 340・高さ44。重なっていた） */
+export const UNWATCH_TOP = 368;
+
 /**
  * プレイヤーの表記（hud.ts）の大きさ。face〜＝顔、stat＝体力とコインの印、item・relic＝上の帯の小さな絵、relics＝帯に並べるレリックの数（多いときは「＋2」のように省く）、
  * shield〜＝守りの盾、orb〜＝エネルギーの玉（変更前 296。下に山札の枚数を入れた）、mate〜＝左の仲間の行（高さ46＋間6。間は ui-rules の「6以上」）、

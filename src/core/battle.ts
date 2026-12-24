@@ -88,13 +88,14 @@ export interface Battle
 
 const P = floors.player;
 
-export function bossHpScale(players: number): number { return floors.bossHpScale.base + floors.bossHpScale.perPlayer * players; }
-
 /**
- * ボスの体力の倍率を、整数のパーセントで返す（人数2 → 100、4 → 130）。
- * 小数のまま掛けると 0.7+0.15*4 が 1.2999… になり、丸めが他の言語とずれるので、整数で計算する。
+ * 敵の体力の倍率を、パーティの人数ごとに、整数のパーセントで返す（data/floors.json の表）。
+ * 小数のまま掛けると、丸めが他の言語とずれるので、整数で持つ。
+ * 式（0.4＋0.3×人数）をやめて表にしたのは、3人・4人のときだけを難しくできるようにするため。
  */
-export function bossHpPercent(players: number): number { return Math.round(bossHpScale(players) * 100); }
+const byPlayers = (kind: "solo" | "boss", players: number): number => (floors.hpPercentByPlayers[kind] as Record<string, number>)[String(players)] ?? 100;
+export const bossHpPercent = (players: number): number => byPlayers("boss", players);
+export const soloHpPercent = (players: number): number => byPlayers("solo", players);
 
 /** 階ごとの敵の定義（data/floors.json）。floorIndex は 0 から */
 export function floorEnemy(floorIndex: number, kind: "solo" | "boss"): EnemySpec

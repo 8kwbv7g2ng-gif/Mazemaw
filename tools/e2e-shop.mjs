@@ -71,6 +71,28 @@ try
     const [t0h, t0g] = [await goods(host.page), await goods(guest.page)], count = k => (t0h.match(new RegExp("\\b" + k + "\\d:", "g")) ?? []).length;
     ok("店の品物（カード4・武器2・防具2・アイテム3・レリック2）が、2人とも同じ", t0h === t0g && ["c4", "w2", "a2", "i3", "r2"].every(x => count(x[0]) === Number(x[1])), t0h);
 
+    // 品物・荷物・ボタンが、指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、どれを選んでも、説明とボタンが品書きの枠に収まっている。左の仲間の行とも重ならない
+    const tight = await host.page.evaluate(() =>
+    {
+        const scale = document.getElementById("stage").getBoundingClientRect().width / 800, bad = [];
+        const box = e => { const q = e.getBoundingClientRect(); return { l: q.left / scale, t: q.top / scale, r: q.right / scale, b: q.bottom / scale, n: e.getAttribute("aria-label") ?? e.textContent.trim() }; };
+        const gap = (a, b) => Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);      // 縦か横に、どれだけ離れているか（負なら重なり）
+        const all = () => [...document.querySelectorAll(".gd:not(.sold),.deal,[data-act=shopout],.pl.mate")].map(box);
+        const wrong = (a, b) => { if (gap(a, b) < 5.9) bad.push(a.n + "と" + b.n + " すき間" + gap(a, b).toFixed(1)); };
+        for (const pick of [...document.querySelectorAll(".gd")].map(e => ".gd" + ["act", "sid", "slot", "i"].filter(k => e.dataset[k]).map(k => `[data-${k}="${e.dataset[k]}"]`).join("")))
+        {
+            document.querySelector(pick).click();
+            const slip = box(document.querySelector(".slip")), deal = document.querySelector(".slip .deal"), text = document.querySelector(".slip p");
+            if (!deal || box(deal).b > slip.b || text.scrollHeight > text.clientHeight + 1) bad.push(pick + " 品書きからはみ出す");
+        }
+        const list = all();
+        list.forEach((a, i) => { if (a.r - a.l < 39.9 || a.b - a.t < 39.9) bad.push(a.n + " 大きさ" + (a.r - a.l).toFixed(0) + "×" + (a.b - a.t).toFixed(0)); list.slice(i + 1).forEach(b => wrong(a, b)); });
+        // 傾けた絵は、枠の外にはみ出すので、押しても反応しない（隣の品を選んでしまわないように）
+        for (const e of document.querySelectorAll(".gd .lay")) if (getComputedStyle(e).pointerEvents !== "none") bad.push("傾けた絵が、押すと反応する");
+        return { bad, goods: document.querySelectorAll("[data-act=shoppick]").length, own: document.querySelectorAll("[data-act=shopbag]").length };
+    });
+    ok("品物13・荷物5とボタンは、指で押せる大きさで、重ならない。どれを選んでも、説明が枠に収まる", tight.bad.length === 0 && tight.goods === 13 && tight.own === 5, tight.bad.slice(0, 6).join("／") + ` 品物${tight.goods} 荷物${tight.own}`);
+
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
