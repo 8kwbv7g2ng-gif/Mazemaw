@@ -15,6 +15,8 @@ export const SKIN = {
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
     atk: "#c0605a",        // 攻撃・敵の行動・危険
     atkBg: "#3a2a2a",      // 敵の行動の枠の中
+    atkText: "#f0958c",    // 小さい攻撃の数字（atk のままだと、暗いカードの上で読みにくい）
+    defText: "#8fb8e6",    // 小さい守りの数字
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体
@@ -49,6 +51,16 @@ export const SKIN = {
 export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cbb994", night: 0.80, art: 0.85 } as const;
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
+
+/**
+ * 品物の絵（goodsart.ts）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所と中身だけ、上の SKIN の色を使う。
+ * light＝つや・紙・包帯、glass＝びんのガラス、wind＝風の線
+ */
+export const WARES = {
+    light: "#f4ead2", leather: "#8d5c3a", leatherDark: "#54382b", wood: "#7d5533", cork: "#b08a5c", rope: "#d2b98a", cloth: "#8c4247", sack: "#8f7a5c", paper: "#d9c69c",
+    iron: "#6f717d", steelBlue: "#93a5bd", rust: "#96705a", bronze: "#a5793f", goldDark: "#8a5a1e", glass: "#5c7280", bottle: "#47614f", moss: "#5e7347", wind: "#a9cfd6",
+    cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマント・フード・えり巻き
+} as const;
 
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
