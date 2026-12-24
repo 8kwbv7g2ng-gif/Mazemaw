@@ -6,7 +6,8 @@
    "glow": "#6f9cff",
    "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a frayed old cloth at the hip, a notched long steel sword, a tall broken shield with riveted gold bands",
    "col": "strong pure blue armor and blue shield, brown rust, old gold sword guard and gold bands, gray steel blade, dirty cream torn cloth",
-   "grow": 16
+   "grow": 16,
+   "foot": 90
   },
   "kiri": {
    "bg": "green",
@@ -818,7 +819,103 @@
    "who": "noa",
    "src": "Tools/character-src/noa/2_attack.webp",
    "sheet": "Tools/character-src/repaint/noa_2_attack.webp",
-   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "line": {
+    "0": [
+     [
+      [
+       510.3,
+       416
+      ],
+      [
+       515,
+       415.5
+      ],
+      [
+       531,
+       421.5
+      ],
+      [
+       549,
+       430
+      ],
+      [
+       549,
+       440
+      ],
+      [
+       541,
+       438
+      ],
+      [
+       510,
+       428
+      ],
+      [
+       510.3,
+       416
+      ]
+     ]
+    ],
+    "1": [
+     [
+      [
+       414,
+       474.6
+      ],
+      [
+       421.3,
+       476.2
+      ],
+      [
+       432,
+       479
+      ],
+      [
+       442,
+       481.6
+      ]
+     ]
+    ]
+   },
+   "keep": {
+    "1": [
+     [
+      [
+       416,
+       470
+      ],
+      [
+       441,
+       473
+      ],
+      [
+       442,
+       488
+      ],
+      [
+       424,
+       487
+      ],
+      [
+       415,
+       480
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "0": [
+     [
+      529.5,
+      427.9,
+      5.2,
+      3.6,
+      22,
+      "#d2f6ff"
+     ]
+    ]
+   }
   },
   "noa_3": {
    "who": "noa",
