@@ -13,6 +13,7 @@ export type LootArt = "coin" | "relic" | "cards" | "title" | "pick";
 interface Art { w: number; top: number; h: number; draw: (c: Ctx, r: Rand) => void }
 
 const FLOOR = 336;                     // 物が落ちている床の高さ
+export const RELIC_Y = 262;            // レリックの絵の中心の高さ。光のすじ（ここ）と、絵（app.ts の rewardHtml）が、同じ所を見る
 const hex = (c: string): number[] => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 /** 2つの色を混ぜる（t＝b の割合） */
 const mix = (a: string, b: string, t: number): string => { const q = hex(b); return "#" + hex(a).map((v, i) => Math.round(v * (1 - t) + (q[i] as number) * t).toString(16).padStart(2, "0")).join(""); };
@@ -69,7 +70,7 @@ function coins(c: Ctx, r: Rand): void
 /** レリックの後ろの光のすじと、文字の後ろの墨。レリックの絵は itemart.ts のものを、この上に重ねる（app.ts の rewardHtml） */
 function relic(c: Ctx, r: Rand): void
 {
-    const y = 262, pen = new Pen(c, SKIN.gold, r);
+    const y = RELIC_Y, pen = new Pen(c, SKIN.gold, r);
     shadow(c, 0, 78);
     for (let i = 0; i < 18; i++)
     {

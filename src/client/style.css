@@ -129,7 +129,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .lootme{position:absolute;left:0;top:0;width:0;height:0;transform-origin:185px 222px;transform:translate(-78px,172px) scale(1.5);pointer-events:none}
 .lootart{position:absolute;pointer-events:none;z-index:1}
 .lootart canvas{display:block}
-.lootart.dim{opacity:.4}
+.lootart.dim{opacity:.7}   /* 「もらわない」を選んだあと。えらび直せるので、押せない印（.4）より濃くし、金の光も残す */
 .lootart.gone,.lootrelic.gone{animation:gone .45s ease-in forwards}
 .lootrelic{position:absolute;z-index:1;pointer-events:none}
 :is(.lootart,.lootrelic):has(+.drop:hover){filter:brightness(1.18)}
@@ -141,12 +141,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .loottx{width:190px;text-align:center;font-size:12px;line-height:1.35;z-index:3}
 .loottt{left:200px;width:400px;text-align:center;color:var(--gold);z-index:3}
 /* 押せる物は、後ろが金に光る。レリックは大きく光る */
-.halo{position:absolute;top:212px;width:176px;height:176px;margin-left:-88px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 34%,transparent),color-mix(in srgb,var(--gold) 13%,transparent) 45%,transparent);animation:halo 2.4s ease-in-out infinite alternate}
-.halo.rare{top:170px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 62%,transparent),color-mix(in srgb,var(--gold) 24%,transparent) 45%,transparent);animation-duration:1.4s}
+.lootglow{position:absolute;top:212px;width:176px;height:176px;margin-left:-88px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 34%,transparent),color-mix(in srgb,var(--gold) 13%,transparent) 45%,transparent);animation:lootglow 2.4s ease-in-out infinite alternate}
+.lootglow.rare{top:170px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 62%,transparent),color-mix(in srgb,var(--gold) 24%,transparent) 45%,transparent);animation-duration:1.4s}
 .lootdim{position:absolute;left:0;top:62px;width:100%;height:388px;background:color-mix(in srgb,var(--dark) 62%,transparent)}
 /* 大きく開いたカード。拡大ではなく、文字と絵をそれぞれ大きくする（小さい字も読めるように） */
 .bigs .card{width:148px;height:206px;border-radius:12px;padding-top:8px;transform:none;transform-origin:50% 50%;z-index:3;box-shadow:0 0 22px color-mix(in srgb,var(--gold) 30%,transparent),0 8px 14px var(--dark)}
 .bigs .card:hover{transform:translateY(-6px)}
+/* いま選んでいるカードは、色だけでなく、上がった位置でも分かるようにする */
+.bigs .card.sel{transform:translateY(-14px);box-shadow:0 0 22px var(--cyan),0 8px 14px var(--dark)}
+/* 観戦中は、見るだけ。押せる印（金の光・浮き・指の形）を出さない */
+.bigs .card[data-act=noop]{box-shadow:0 8px 14px var(--dark);cursor:default;transform:none}
 .bigs .card .cost{left:-9px;top:-9px;width:32px;height:32px;font-size:19px;line-height:28px}
 .bigs .card .nm{font-size:19px;margin:2px 0 6px 8px}
 .bigs .card .nm.s{font-size:15px;margin:6px 0 6px 8px;white-space:nowrap}
@@ -155,6 +159,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bigs .card .ds b{font-size:21px}
 .bigs .card .ds div[style],.bigs .card.lg .ds div{font-size:13px!important;line-height:1.25!important}
 .bigs .card .kd{font-size:12px!important;bottom:3px!important}
+/* 選んだカードを床に置くとき（説明の文なし）。長い名前も1行に入れる */
+.card.brief .nm.s{font-size:12px;margin:6px -4px 0;white-space:nowrap}
+.card.brief svg{height:40px}
 @keyframes gone{to{transform:translateY(-46px) scale(.8);opacity:0}}
-@keyframes halo{from{opacity:.55}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.halo{animation:none}.lootart.gone,.lootrelic.gone{display:none}}
+@keyframes lootglow{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lootglow{animation:none}.lootart.gone,.lootrelic.gone{display:none}}

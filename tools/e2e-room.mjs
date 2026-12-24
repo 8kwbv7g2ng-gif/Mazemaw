@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
-const PEER_PORT = 9181, WEB_PORT = 8181;
+const SHIFT = Number(process.env.SHIFT || 0), PEER_PORT = 9181 + SHIFT, WEB_PORT = 8181 + SHIFT;      // SHIFT：同時に何本も回すときに、番号をずらす
 PeerServer({ port: PEER_PORT, host: "127.0.0.1", path: "/", allow_discovery: false });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
@@ -78,7 +78,7 @@ try
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
 
     // 両方がしばらく遊ぶ
-    let rounds = 0, watched = false, watchText = "";
+    let rounds = 0, watched = false, watchText = "", loots = 0, lootBad = "";
     for (let i = 0; i < 30; i++)
     {
         await bot(host); await bot(guest); await sleep(120);
@@ -91,10 +91,19 @@ try
                 if (watched) await u.page.click("[data-act=unwatch]", F).catch(() => {}); break; }
             }
         if (process.env.DBG) console.log(i, a, b, await bar(host.page));
+        // ご褒美の画面が出ている間も、2人の画面の数が同じか（押すまで足さずに見せると、ここで食い違う）
+        if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
+        {
+            await sleep(400); loots++;
+            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            if (x !== y) lootBad ||= x + " ≠ " + y;
+        }
         if (a === "end" || b === "end") break;
         rounds++;
     }
     ok("待っている間に、ほかの人の画面を観戦できた（見るだけの表示）", watched, watchText);
+    if (loots) ok("ご褒美の画面が出ている間も、2人の画面の「体力と状態」が一致する（" + loots + "回）", !lootBad, lootBad);
+    else console.log("--  ご褒美の画面は、今回は出なかった（未確認）");
     await sleep(600);
     const [hb, gb] = [await bar(host.page), await bar(guest.page)];
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
