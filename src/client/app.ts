@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Ail, type SkillKind,
 } from "../core";
 import { FIELD, HUD, INTENT, SKIN, SIZE } from "./skin";
@@ -916,7 +916,7 @@ function render(): void
     if (sc === "title") h = titleHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
-    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames.filter(p => p.i !== ME) : [], app.room !== null);
+    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME);
     else if (sc === "map")
     {
         const run = app.run as Run;
@@ -944,7 +944,8 @@ function render(): void
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
     if (!inBattle) app.pile = null;
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
-    setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
+    setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : sc === "chars" ? 0 : null);      // キャラ選択の背景は、1階（最初に行く所）
+    if (sc === "chars") PLAYABLE.forEach(c => preloadHero(c.id));      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); }
