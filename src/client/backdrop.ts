@@ -8,6 +8,7 @@ import floor2 from "./art/bg_floor2.webp";
 import floor2Lit from "./art/bg_floor2_lit.webp";
 import floor3 from "./art/bg_floor3.webp";
 import floor3Lit from "./art/bg_floor3_lit.webp";
+import { prefs } from "./settings";
 import { SIZE, SKIN } from "./skin";
 
 /** チリの流れ方。x・y は1秒に進む量（舞台の px。y はマイナスが上） */
@@ -30,6 +31,8 @@ const DENSITY = 2;                     // 描く細かさ（舞台の何倍か�
 interface Mote { x: number; y: number; z: number; sway: number; phase: number; blink: number }
 
 export const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;     // 「動きを減らす」設定の端末では動かさない
+/** 背景（灯りとチリ）を止めておくか。設定の「背景の動き」がオフのときも止める（戦闘の動きには、この設定は効かない） */
+const still = (): boolean => !prefs.dust || calm();
 /** 階の見た目。階を増やして絵がまだ無いときは、いちばん奥の絵を使う */
 const lookOf = (floorIndex: number): number => Math.min(floorIndex, LOOKS.length - 1);
 
@@ -51,10 +54,16 @@ export function preloadBackdrop(floorIndex: number): void
     }
 }
 
+/** 設定の「背景の動き」を変えたときに呼ぶ。オンに戻したら、チリをまた動かす（オフは、次のコマで自分から止まる） */
+export function wakeBackdrop(): void
+{
+    if (box?.isConnected && !raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
+}
+
 /** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
 export function setStage(stage: HTMLElement, html: string, floorIndex: number | null): void
 {
-    for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas) c.remove();
+    for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas && !(c instanceof HTMLElement && c.dataset.keep)) c.remove();      // data-keep＝設定の画面など、つまんでいる途中で消えると困る物
     if (floorIndex === null) hide(stage);
     else show(stage, lookOf(floorIndex));
     stage.insertAdjacentHTML("beforeend", html);
@@ -125,7 +134,7 @@ function loop(now: number): void
         for (const l of layers) drawMotes(l, now / 1000, dt);
         last = now;
     }
-    if (!calm()) raf = requestAnimationFrame(loop);
+    if (!still()) raf = requestAnimationFrame(loop);
 }
 
 function drawMotes(l: Layer, t: number, dt: number): void
