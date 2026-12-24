@@ -228,7 +228,6 @@ const clamp = v => Math.min(1, Math.max(0, v)), ease = (a, b, v) => (q => q * q 
 // 敵の絵と並びは、ゲームの src/client/app.ts（monsterSvg・foesHtml）と同じ数字
 const foePic = body => pic("data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="-4 -8 56 56"><g stroke="${body ? "#e8dcc0" : "#fff"}" stroke-width="1.5" fill="${body ?? "#fff"}"><path d="M6 8 L10 -4 L18 5 M34 5 L42 -4 L44 10"/><path d="M4 22 C2 4 14 2 22 3 C36 2 46 6 44 24 C46 38 32 42 22 41 C10 42 2 36 4 22Z"/></g>${body ? '<circle cx="15" cy="20" r="5.2" fill="#fff"/><circle cx="31" cy="20" r="5.2" fill="#fff"/><circle cx="16" cy="21" r="2.2" fill="#222"/><circle cx="30" cy="21" r="2.2" fill="#222"/><path d="M13 32 Q23 38 33 31" fill="none" stroke="#e8dcc0" stroke-width="1.6" stroke-linecap="round"/>' : ""}</svg>`));
 const foesAt = n => Array.from({ length: n }, (_, i) => { if (n === 1) return { x: 530, y: 66, w: 170, h: 150, left: 510, wide: 210 }; const wide = Math.floor(290 / n), w = Math.min(wide - 8, 120); return { x: 510 + i * wide + Math.floor((wide - w) / 2), y: 78, w, h: Math.floor(w * .88), left: 510 + i * wide, wide }; });
-const SPEEDS = [["前とほぼ同じ", 1.2], ["少し遅い", 1.6], ["遅い", 2], ["もっと遅い", 2.5], ["いちばん遅い", 3.2]];      // [名前, 全体の秒]
 
 /** 魔法の光（仮の絵）。gem・foot＝宝石と、つえの下の端。pillars＝柱を立てる所 [x, y, 半分の幅, 高さ]。z＝光の大きさ。only＝"back"は敵のうしろの柱だけ、"front"は宝石・足もとと、敵の手前のうすい柱（敵が光に隠れないように、2回に分けてかく） */
 function light(c, t, { stomp, hit, back }, [gx, gy], [fx, fy], pillars, z, only) {
@@ -254,20 +253,19 @@ function light(c, t, { stomp, hit, back }, [gx, gy], [fx, fy], pillars, z, only)
 async function made(id, label, move) {
   const { files, shots, end, hit, back } = move, magic = id === "magic", DMG = magic ? 9 : 7, HP = 26;
   const box = document.getElementById(id), node = (tag, cls, ...kids) => { const e = el(tag, cls); e.append(...kids); return e; }, canvas = text => { const c = el("canvas"); if (text) { c.setAttribute("role", "img"); c.setAttribute("aria-label", text); } else c.setAttribute("aria-hidden", "true"); return c; };
-  const scene = canvas(`戦闘の場面。${label}`), big = canvas(), near = canvas(), film = el("div", "film"), name = el("p"), prev = el("button", "", "前のコマ"), play = el("button", "", "とめる"), next = el("button", "", "次のコマ"), about = el("p");
-  let foes = foesAt(1), pace = 2, dirty = true;
+  const scene = canvas(`戦闘の場面。${label}`), big = canvas(), near = canvas(), film = el("div", "film"), name = el("p"), prev = el("button", "", "前のコマ"), play = el("button", "", "とめる"), next = el("button", "", "次のコマ");
+  let foes = foesAt(1), dirty = true;
   const pick = (names, on, set) => { const bs = names.map((n, i) => { const b = el("button", "", n); b.onclick = () => { set(i); bs.forEach((x, j) => x.setAttribute("aria-pressed", String(i === j))); dirty = true; }; b.setAttribute("aria-pressed", String(i === on)); return b; }); return node("div", "", ...bs); };
-  const rate = () => end / SPEEDS[pace][1], tell = () => { about.textContent = `速さ（いまは、当たるまで${(hit / rate()).toFixed(2)}秒、全体${SPEEDS[pace][1].toFixed(1)}秒）`; }; tell();
   const pair = node("div", "pair", node("div", "", el("p", "lead", "1人だけで、大きく"), node("div", "stage tall", big)), node("div", "", el("p", "lead", "顔"), node("div", "stage tall", near)));
-  box.append(node("div", "opts", el("p", "", "敵の数"), pick(["1体", "2体", "3体"], 0, i => { foes = foesAt(i + 1); }), about, pick(SPEEDS.map((s, i) => `${i + 1} ${s[0]}`), pace, i => { const t = at(); pace = i; time = START + t / rate(); tell(); })),
+  box.append(node("div", "opts", el("p", "", "敵の数"), pick(["1体", "2体", "3体"], 0, i => { foes = foesAt(i + 1); })),
     node("div", "stage scene", scene), node("div", "step", prev, play, next, name), film, pair);
   const L = Math.min(...shots.map(s => s.cut[5])), T = Math.min(...shots.map(s => s.cut[6])), w = Math.max(...shots.map(s => s.cut[5] + s.cut[3])) - L, h = Math.max(...shots.map(s => s.cut[6] + s.cut[4])) - T;      // どのこまも入る、いちばん小さい枠
   let time = 0, last = performance.now(), seen = true, shown = "", run = !calm, mark = -1;
-  const at = () => Math.min(end, Math.max(0, time - START) * rate());      // 動きの中の秒
+  const at = () => Math.min(end, Math.max(0, time - START));      // 動きの中の秒
   try {
     const [green, white, ...sheets] = await Promise.all([foePic("#5f8a70"), foePic(), ...files.map(pic)]);
     const now = () => { const t = at(); return t >= end ? 0 : shots.findLastIndex(s => s.at <= t + 1e-6); };
-    const go = n => { n = (n + shots.length) % shots.length; time = START + shots[n].at / rate(); run = false; dirty = true; };
+    const go = n => { n = (n + shots.length) % shots.length; time = START + shots[n].at; run = false; dirty = true; };
     const size = cv => { const d = Math.min(3, devicePixelRatio), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); cv.width = W; cv.height = H; const c = cv.getContext("2d"); c.imageSmoothingQuality = "high"; return [c, W, H]; };
     const stamp = (c, n) => { const [i, x, y, a, b, ox, oy] = shots[n].cut; c.drawImage(sheets[i], x, y, a, b, ox, oy, a, b); };
     const foot = shots.find(s => s.at >= (move.stomp ?? 0)).foot;
@@ -315,7 +313,7 @@ async function made(id, label, move) {
     new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(box);
     document.fonts?.ready.then(() => { dirty = true; });
     const loop = t => {
-      requestAnimationFrame(loop); if (run && seen) time = (time + Math.min(.1, (t - last) / 1000) * speed) % (START + SPEEDS[pace][1] + REST); last = t;
+      requestAnimationFrame(loop); if (run && seen) time = (time + Math.min(.1, (t - last) / 1000) * speed) % (START + end + REST); last = t;
       const n = now(), key = [n, run].join(); if (!seen) return;
       if (run || dirty) battle(at(), n);
       if (key === shown && !dirty) return; shown = key; dirty = false; put(big, n); put(near, n, true);

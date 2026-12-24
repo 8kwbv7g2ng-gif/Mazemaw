@@ -46,8 +46,9 @@ SEAM = {1: [(655, 1235), (535, 1375), (585, 1450), (625, 1450)], 2: [(667, 1258)
 FRONT = {1: [(751, 1345), (752, 1450), (766, 1550)], 2: [(733, 1345), (765, 1450), (796, 1550)], 6: [(700, 1345), (758, 1450), (792, 1550)], 8: [(744, 1345), (784, 1450), (812, 1550)], 9: [(742, 1345), (765, 1450), (793, 1550)], 10: [(690, 1345), (722, 1450), (778, 1550)], 11: [(696, 1345), (720, 1450), (748, 1550)]}      # 体の前の線（お腹・もも・ひざ）。体の目印
 body_marks = lambda m: np.delete(m, [NAMES.index(k) for k in ("ci", "ct", "cw", "fc")], 0)      # 腕の目印を外す。入れると、そでに引っぱられてお腹とスカートがふくらむ
 DIRT = {10: [(954, 1065), (952, 1050), (970, 1020), (1000, 1020), (986, 1052), (970, 1063)], 11: [(1042, 1224), (1100, 1218), (1100, 1246), (1046, 1243)]}      # Muse の手のまわりの、消し残しのよごれ
-# 通る姿 [秒, 絵, 通りすぎる（1）・ゆっくり止まる（0）・ぶつかって止まる（2）]。押してから当たるまで 0.35 秒（docs の決まり）。BACK〜END で構えに戻る
+# 通る姿 [秒, 絵, 通りすぎる（1）・ゆっくり止まる（0）・ぶつかって止まる（2）]。秒は、伸ばす前の数字（SLOW 倍して使う）。BACK〜END で構えに戻る
 KEYS, HIT, BACK, END = [(0, 1, 0), (.075, 2, 1), (.17, 6, 0), (.25, 8, 1), (.285, 9, 1), (.317, 10, 1), (.35, 11, 2)], .35, .8, 1.25
+SLOW = 1.6      # 全体を2秒に伸ばす（ユーザーが、5つの速さから3番の「遅い」に決めた）
 SAME = {(2, 6): (.2, .8), (6, 8): (.2, .8)}      # 腕がほとんど同じ絵で、重ねてもぼやけない組と、入れかえる間
 ART = {}      # 計算で作った姿が使う、腕の絵の番号（magic.py が入れる）
 MORPH = {(1, 2): (.1, .9), (11, 1): (.2, .8)}      # 腕の絵がちがうので、重ねずに、そでの形を少しずつ変える組と、その間。ほかの組は速いので、近い方の1枚だけを使う
@@ -436,8 +437,9 @@ def pack(frames, wide=2400, high=1700):
 span = lambda a, b, n: [round(a + (b - a) * i / n, 4) for i in range(1, n + 1)]
 
 
-def run(kind, times, name, hit, end, more={}):
-    """kind の動きの、全部のこまを作ってしまう"""
+def run(kind, times, name, hit, end, more={}, slow=1):
+    """kind の動きの、全部のこまを作ってしまう。slow＝見せる秒を何倍に伸ばすか（姿の計算は、伸ばす前の秒でする）"""
+    real = lambda t: round(float(t) * slow, 4)
     cv2.setNumThreads(1)      # 計算役を分ける前に OpenCV が自分で分かれると、待ち合ったまま止まる
     folder, models = Path(sys.argv[1]), sys.argv[2]
     jobs = [(folder / SHEETS[p[0]]["file"], SHEETS[p[0]], SHEETS[p[0]]["people"][p[1]], models) for p in POSES.values() if p]
@@ -456,11 +458,11 @@ def run(kind, times, name, hit, end, more={}):
         list(pool.map(lambda a: Image.fromarray(a[0]).save(HERE / a[1], quality=88, method=4), zip(sheets, files)))
     out, start = HERE / "frames.js", "const FRAMES = "
     data = json.loads(out.read_text(encoding="utf-8").split(start)[1].rstrip(";\n")) if out.exists() else {}
-    data |= {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], kind: {"files": files, "hit": hit, "end": end, **more, "shots": [{"at": t, "name": name(t), "cut": c, **p} for t, c, p in zip(times, places, points)]}}
+    data |= {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], kind: {"files": files, "hit": real(hit), "end": real(end), **{k: real(v) for k, v in more.items()}, "shots": [{"at": real(t), "name": name(t), "cut": c, **p} for t, c, p in zip(times, places, points)]}}
     out.write_text("// src/strike.py（打撃）と src/magic.py（魔法）が作る。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head・gem・foot＝こまの中の、頭・宝石の真ん中と、つえの下の端、scale＝立ち絵の画素との比\n" + start + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(kind, len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
 
 
 if __name__ == "__main__":
-    # 動きの速い所は1秒60コマ、ふるえている所は30コマ。最後のこまは最初の構えと同じなので、入れない
-    run("strike", [0] + span(0, HIT, 21) + span(HIT, .5, 9) + span(.5, BACK, 9) + span(BACK, END, 27)[:-1], name, HIT, END, {"back": BACK})
+    # 伸ばしたあとで、動きの速い所は1秒60コマ、ふるえている所は30コマほど。最後のこまは最初の構えと同じなので、入れない
+    run("strike", [0] + span(0, HIT, 34) + span(HIT, .5, 14) + span(.5, BACK, 14) + span(BACK, END, 28)[:-1], name, HIT, END, {"back": BACK}, SLOW)
