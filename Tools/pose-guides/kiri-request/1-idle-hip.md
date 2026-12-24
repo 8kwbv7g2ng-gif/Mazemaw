@@ -1,12 +1,12 @@
 # Image request: 待機（両手のクナイ回し） (1-idle-hip)
 
-IMAGE 1 (character): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side.png
+IMAGE 1 (character): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side.png
 
-![IMAGE 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side.png)
+![IMAGE 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side.png)
 
-IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-hip.png
+IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/1-idle-hip.png
 
-![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-hip.png)
+![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/1-idle-hip.png)
 
 Open and look at both images before drawing. If you cannot open one of them, do not guess: say which link failed.
 

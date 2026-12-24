@@ -1,6 +1,8 @@
 // 骨組みでキャラを動かす。部品の絵を細かい網に分け、関節に沿ってなめらかに曲げる（WebGL）。
 // 体の動きは「決まった姿勢のつなぎ」（motions）、足は地面に置いた位置からひざの曲げを逆算、布・毛束・かばんは物理で遅れてついてくる。服のシワは描くときに足す
 
+import { Relight } from "./relight";
+
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 
 /** 部品の曲がり方。a＝根元、b＝先（絵の座標）。joints＝曲がる所（根元からの距離）、soft＝曲がりのなめらかさ */
@@ -188,9 +190,13 @@ const curve = (p0: V, p1: V, p2: V, p3: V, f: number): V =>
 const ARC_VERT = "attribute vec2 p;attribute vec2 e;uniform vec4 view;varying vec2 v;void main(){v=e;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
 const ARC_FRAG = "precision mediump float;varying vec2 v;void main(){float a=v.y*smoothstep(0.,.75,v.x);vec3 c=mix(vec3(1.,.66,.27),vec3(1.,.97,.88),smoothstep(.35,.95,v.x));gl_FragColor=vec4(c*a,a)*.95;}";
 
+/** 足首から、足の裏のまん中までのずれ */
+const SOLE = [6, 31] as const;
+
 export class Rig
 {
     private gl: WebGLRenderingContext;
+    private relight: Relight;                        // 背景の光を当てる
     private prog: WebGLProgram;
     private plain: WebGLProgram;
     private tex: WebGLTexture[];
@@ -212,11 +218,14 @@ export class Rig
     private arcProg: WebGLProgram | null = null;
     private buf: Record<"q" | "p" | "m" | "arc", WebGLBuffer | null> = { q: null, p: null, m: null, arc: null };
     onHit: (() => void) | null = null;
+    /** 足の裏の場所（右・下が＋）と、床からの高さ。足もとの影を付けるために使う */
+    feet: [number, number, number][] = [];
 
     constructor(readonly canvas: HTMLCanvasElement, private spec: RigSpec, private parts: PartImage[], images: [TexImageSource, TexImageSource], private view: [number, number, number, number])
     {
         const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: true });
         if (!g) throw new Error("WebGL が使えない");
+        this.relight = new Relight(g, () => canvas.offsetWidth, [(18 - view[1]) / view[3], (356 - view[1]) / view[3]]);
         this.gl = g; this.prog = this.link(VERT, FRAG); this.plain = this.link(VERT, PLAIN);
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -368,6 +377,8 @@ export class Rig
             "leg-back": leg(ch("leg-back"), sp.knee.bf, onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
         };
         for (const n of Object.keys(cl)) curves[n] = (cl[n] as Cloth).curve();
+        const sole = (n: string, dx: number, dy: number): [number, number, number] => [ch(n).b[0] + dx + SOLE[0], ch(n).b[1] + SOLE[1], Math.max(0, -dy)];
+        this.feet = [sole("leg-front", p.ffx, p.ffy), sole("leg-back", p.bfx, p.bfy)];
         curves.pelvis = bend(ch("pelvis"), onHip(ch("pelvis").a), pel * 0.6, []);
         curves.belt = bend(ch("belt"), onHip(ch("belt").a), pel + lean * 0.12, []);
         // 手は腕の先（手首）につく
@@ -465,11 +476,13 @@ export class Rig
         const glow = (verts: Float32Array, alpha: number): void => { g.uniform1f(g.getUniformLocation(this.plain, "alpha"), alpha); pass(verts, 1); };
         use(this.plain);
         if (m?.ghost && this.mt >= m.ghost[0] && this.mt <= m.ghost[1]) this.trail.forEach((v, i) => glow(v, 0.13 * (i + 1) / this.trail.length));
-        glow(this.verts, 0.8);
+        const lit = this.relight.begin();
+        if (!lit) glow(this.verts, 0.8);                 // ふちの光は、黒い画面で見えやすくするため。背景の光が当たるときは要らない
         use(this.prog);
         g.uniform1f(g.getUniformLocation(this.prog, "t"), this.time);
         g.uniform2f(g.getUniformLocation(this.prog, "px"), (part.uv[2] as number) / part.w, (part.uv[3] as number) / part.h);      // 絵の座標1あたりの、画像の中での長さ
         pass(this.verts, 0);
+        if (lit) this.relight.end();
         this.drawArcs();
         this.trail.push(this.verts.slice());
         if (this.trail.length > 4) this.trail.shift();

@@ -8,8 +8,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
 const here = dirname(fileURLToPath(import.meta.url)), share = join(here, "../../kiri-request"), out = resolve(".tmp/kiri-request"); mkdirSync(out, { recursive: true });
-/** 外から画像を開くときの場所。このブランチを取り込んだら、名前を書き換えて作り直す */
-const RAW = "https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/", ROW = ["FAR LEFT", "CENTER-LEFT", "CENTER-RIGHT", "FAR RIGHT"];
+/** 外から画像を開くときの場所。取り込み先のブランチなので、新しいお手本は、取り込むまで開けない（急ぐときは、作業中のブランチの名前に変えて作り直す） */
+const RAW = "https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/", ROW = ["FAR LEFT", "CENTER-LEFT", "CENTER-RIGHT", "FAR RIGHT"];
 /** move＝side.ts の動き。aim＝お手本の刃の向き（度。書かなければ動きのまま）。fig＝左から順の姿勢（英語）。same＝4人で同じ所。char＝見せるキリの見本（書かなければ、目線を直した character-side-look.png。../../../prototype-kiri-idle/parts.py の look で作る）。rest＝動画で、1回ごとに止めて見せる秒。fov＝お手本に写す広さ（足を開く動きは広くする） */
 const CHAR = "character-side-look.png";
 const SHEETS = [

@@ -1,12 +1,12 @@
 # Image request: 防御（刃を十字に組む） (2-guard)
 
-IMAGE 1 (character): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side-look.png
+IMAGE 1 (character): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side-look.png
 
-![IMAGE 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side-look.png)
+![IMAGE 1](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side-look.png)
 
-IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/2-guard.png
+IMAGE 2 (pose guide): https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/2-guard.png
 
-![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/2-guard.png)
+![IMAGE 2](https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/2-guard.png)
 
 Open and look at both images before drawing. If you cannot open one of them, do not guess: say which link failed.
 

@@ -1,0 +1,3 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright'),fs=require('fs'),D=__dirname;(async()=>{const b=await chromium.launch(),jobs=['attack','death','guard','hurt','idle'],T={};
+const w=async()=>{const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.setContent('<body></body>');await p.addScriptTag({path:D+'/out.js'});for(let n;n=jobs.shift();){const o=await p.evaluate(n=>guide(n),n);T[n]=o.map(x=>x[0]);o.forEach((x,i)=>fs.writeFileSync(`${D}/f/g_${n}_${i}.jpg`,Buffer.from(x[1].split(',')[1],'base64')));}};
+await Promise.all([w(),w(),w()]);fs.writeFileSync(D+'/times.json',JSON.stringify(T));console.log(JSON.stringify(T));await b.close()})();

@@ -17,11 +17,11 @@
 Please make one image by following the request in my public GitHub repository.
 
 Instructions (read all of it first):
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/2-guard.md
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/2-guard.md
 IMAGE 1, the character:
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side-look.png
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side-look.png
 IMAGE 2, the pose guide:
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/2-guard.png
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/2-guard.png
 
 Open both images and look at them before drawing. If you cannot open any of these links, do not draw from guesswork: tell me which link failed.
 
@@ -36,11 +36,11 @@ Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the ch
 Please make one image by following the request in my public GitHub repository.
 
 Instructions (read all of it first):
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-hip.md
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/1-idle-hip.md
 IMAGE 1, the character:
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/character-side.png
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/character-side.png
 IMAGE 2, the pose guide:
-https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/fervent-dijkstra-ryzuya/Tools/pose-guides/kiri-request/1-idle-hip.png
+https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/init-mazemaw/Tools/pose-guides/kiri-request/1-idle-hip.png
 
 Open both images and look at them before drawing. If you cannot open any of these links, do not draw from guesswork: tell me which link failed.
 
@@ -54,5 +54,5 @@ Result: ONE 16:9 image, as large as possible, with 4 full-body figures of the ch
 - `0-stand.png`：`../kiri-moves/src/stand.mjs`。`angles.png`：`../kiri-moves/src/angles.mjs`。`character-side.png`・`1-idle-hip.*`・`2-guard.*`：`../kiri-moves/src/side-request.mjs`（後ろに `2-guard` のように書くと、それだけ作る。動きは `side.ts`。5案の見比べ動画は `spins.mjs`）。どれも `THREE_DIR=<three 0.170 を入れた node_modules> node …`
 - `../kiri-moves/` の `guide_*.png` と `REQUEST.md` は、前の向き（体20度）のまま。被ダメージ・死亡・3連撃は、横向きのお手本ができるまで頼まない
 - `character-side-look.png` は `../../prototype-kiri-idle/parts.py` の `look` で作った
-- URL はブランチ名を含むので、取り込んだら書き換える
+- URL は取り込み先のブランチ（`claude/init-mazemaw`）を指す。新しいお手本は、取り込むまで開けない
 - お手本を直したら、ファイル名も変える（GitHub の配信に、同じ名前の古い画像が数分残るため）
