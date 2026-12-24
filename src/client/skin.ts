@@ -37,7 +37,9 @@ export const SKIN = {
     tileMystery: "#45324f", // 地図：？イベントのマス（紫）
     tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
+    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
+    rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
@@ -55,8 +57,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void

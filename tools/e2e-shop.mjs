@@ -106,7 +106,7 @@ try
         const b = document.querySelector("[data-act=unwatch]").getBoundingClientRect();
         return [...document.querySelectorAll(".card,[data-act=tab]")].every(e => { const r = e.getBoundingClientRect(); return r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom; });
     }));
-    if (process.env.SHOT) await guest.page.screenshot({ path: process.env.SHOT + "/watch-shop.png" });
+    if (process.env.SHOT) await guest.page.screenshot({ path: process.env.SHOT });         // e2e-room.mjs と同じで、SHOT は画像ファイルの名前
     await guest.page.click("[data-act=unwatch]", F);
     await host.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await map(u);
