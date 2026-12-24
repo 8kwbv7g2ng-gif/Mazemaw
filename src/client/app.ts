@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    cardKind, cardDef, rarityOf, RARITY_NAMES, effDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
     ActiveFx, PassiveDef, activesOf, atkBonus, cardCost, charDef, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHit, restAmount, restPay, summonAtk,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -10,6 +10,8 @@ import { ailsHtml } from "./ailmarks";
 import { ailsText } from "./ails";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { mountBattleFx } from "./battlefx";
+import { preloadCardArt } from "./cardart";
+import { cardHtml, esc } from "./cardview";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
@@ -171,7 +173,6 @@ function onMerge(): void
 }
 
 // ---------- 表示 ----------
-const esc = (s: string): string => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
 const nameOf = (p: number): string => app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1));
 
@@ -329,8 +330,6 @@ function mapHtml(): string
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
 }
 
-interface CardPos { ba?: number; bg?: number; cost?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
-
 /** 武器・防具・アイテムの見た目（カードと同じ大きさ）。どれも「名前・絵・効果」の順に並べる */
 function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: number, top: number): string
 {
@@ -369,22 +368,6 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
     if (tab === 1) { add("武器", "weapon", 0, gearDef("weapon", m.weapon)); add("防具", "armor", 0, gearDef("armor", m.armor)); }
     if (tab === 2) m.items.forEach((id, i) => add("道具", "item", i, gearDef("item", id)));
     return out.join("");
-}
-
-/** カードの見た目：枠・費用・名前・絵・効果の説明。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方＝金） */
-function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
-{
-    const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0;
-    const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0;
-    const name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御")) + "＋".repeat(c.n);
-    const sword = '<g><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="' + SKIN.steel + '" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="' + SKIN.gold + '" stroke-width="3" stroke-linecap="round"/></g>';
-    const shield = '<path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="' + SKIN.def + '" stroke="' + SKIN.steel + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="' + SKIN.steel + '" stroke-width="2"/>';
-    const long = (def?.text ?? "").length > 12 || !!def?.pair;                         // 説明が長いカードは、絵を省いて文字の場所を広げる
-    const art = long ? "" : mix ? '<svg width="64" height="48" viewBox="0 0 60 48"><g transform="translate(-6 2) scale(0.9)">' + shield + '</g><g transform="translate(14 -2) scale(0.9)">' + sword + "</g></svg>"
-        : atk ? '<svg width="64" height="48" viewBox="0 0 48 48"><g transform="translate(2 2)">' + sword + "</g></svg>" : '<svg width="64" height="48" viewBox="0 0 60 52">' + shield + "</svg>";
-    const rows = (c.a ? "<div><b>" + (c.a + (pos.ba ?? 0)) + "</b> ダメージ</div>" : "") + (c.g ? "<div><b>" + (c.g + (pos.bg ?? 0)) + "</b> 守り</div>" : "") + (def?.text ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.sub + '">' + esc(def.text) + "</div>" : "") + (def?.pair ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.cyan + '">◇' + esc(def.pair) + "</div>" : "");   // 武器・防具の＋も入れた数を出す
-    const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;z-index:" + (pos.z ?? 1);
-    return '<button class="card ' + (long ? "lg " : "") + (mix ? "t-mix" : atk ? "t-atk" : fxOnly ? "t-mix" : "t-def") + (sel ? " sel" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="kd" style="position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:' + (cardKind(c) === "power" ? SKIN.cyan : cardKind(c) === "attack" ? SKIN.atk : SKIN.def) + '">' + ({ attack: "攻撃", skill: "スキル", power: "強化" })[cardKind(c)] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "") + '</span><span class="cost' + ((pos.cost ?? def?.cost ?? 1) < (def?.cost ?? 1) ? " less" : "") + '">' + (pos.cost ?? def?.cost ?? 1) + '</span><span class="nm' + (long && name.length > 5 ? " s" : "") + '">' + name + "</span>" + art + '<span class="ds">' + rows + "</span></button>";
 }
 
 /** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
@@ -760,8 +743,8 @@ function render(): void
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadItems(); preloadGear(); }
-    const mine = app.run?.members[ME]?.char;
-    if (mine) preloadHero(mine);
+    const mine = app.run?.members[ME];
+    if (mine) { preloadHero(mine.char); preloadCardArt(mine.deck); }
     mountHero();
     mountMap(mapScene);
     let hit = 0;
