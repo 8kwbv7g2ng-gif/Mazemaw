@@ -1,6 +1,6 @@
 // 商人と店の5案（見本）。迷宮の広間（tools/backdrop/shape.glsl の stoneHall など）の前に、店と商人を置く。
 // render.mjs が、shape.glsl の広間の部分の後ろに、このファイルをつなげて使う。座標は shape.glsl と同じ（x=右、y=上、z=奥）。
-uniform int uShop;       // 0=ボッカ 1=ガラ 2=アカリ婆 3=ノロ 4=アギト
+uniform int uShop;       // 0=ボッカ 1=ガラ 2=アカリ婆 3=ノロ 4=アギト（5=ホムラ 6=イト 7=カラン 8=キラ 9=リンとロンは more.glsl）
 
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float ell3(vec3 p, vec3 r) { float a = length(p / r), b = length(p / (r * r)); return a * (a - 1.0) / max(b, 1e-4); }
@@ -18,7 +18,7 @@ vec2 U(vec2 a, float d, float m) { return d < a.x ? vec2(d, m) : a; }
 
 // 材質の番号（色は render.mjs の表）
 const float OCHRE = 20.0, DARK = 21.0, LEATHER = 22.0, SKINC = 23.0, GOBLIN = 24.0, PLANK = 25.0, BRASS = 26.0, BEARD = 27.0, RED = 28.0, SHELL = 29.0, GUM = 30.0, TOOTH = 31.0;
-const float PAPER = 33.0, GREENGL = 34.0, REDGL = 35.0, HAIR = 36.0, NAVY = 37.0, VOID = 38.0, EYE_M = 39.0, STRAW = 40.0, GLOWP = 41.0, SLUG = 42.0, TONGUE = 43.0, IRON = 11.0, WOOD = 12.0, FIRE = 10.0;
+const float PAPER = 33.0, GREENGL = 34.0, REDGL = 35.0, HAIR = 36.0, NAVY = 37.0, VOID = 38.0, EYE_M = 39.0, STRAW = 40.0, GLOWP = 41.0, SLUG = 42.0, TONGUE = 43.0, SOOT = 32.0, STONE = 44.0, CROW = 45.0, REDHAIR = 46.0, STEELM = 47.0, FACEW = 48.0, HOT = 49.0, IRON = 11.0, WOOD = 12.0, FIRE = 10.0;
 
 vec2 lamp3(vec3 p, vec3 c, float s) { vec3 q = p - c; float b = length(q) - 0.36 * s; if (b > 0.25) return vec2(b, IRON); vec2 r = lantern(q / s, vec3(0)); r.x *= s; return r; }
 
@@ -507,9 +507,14 @@ int nLamp() { return 3; }
 vec4 shopLamp(int i)
 {
     if (uShop == 0) return i == 0 ? vec4(-1.70, 1.56, 2.72, 0.85) : i == 1 ? vec4(2.05, 1.52, 3.10, 0.60) : vec4(-0.42, 1.50, 3.12, 0.60);
-    if (uShop == 1) return i == 0 ? vec4(-0.45, 1.36, 2.85, 0.80) : i == 1 ? vec4(2.15, 1.40, 2.95, 0.70) : vec4(-2.25, 0.62, 2.75, 0.45);
+    if (uShop == 1) return i == 0 ? vec4(-0.45, 1.36, 2.85, 0.80) : i == 1 ? vec4(2.15, 1.40, 2.95, 0.70) : vec4(-2.25, 0.62, 2.75, 0.50);
     if (uShop == 2) return i == 0 ? vec4(-0.85, 0.72, 2.60, 0.85) : i == 1 ? vec4(0.30, 1.50, 2.90, 0.65) : vec4(1.70, 1.50, 2.90, 0.65);
     if (uShop == 3) return i == 0 ? vec4(-0.52, 1.30, 2.90, 0.85) : i == 1 ? vec4(2.30, 1.35, 2.95, 0.65) : vec4(0.62, 1.95, 3.20, 0.35);
+    if (uShop == 5) return i == 0 ? vec4(1.00, 0.95, 3.45, 0.95) : i == 1 ? vec4(-0.52, 1.46, 2.92, 0.80) : vec4(2.42, 1.44, 2.95, 0.55);
+    if (uShop == 6) return i == 0 ? vec4(-2.00, 0.95, 2.45, 0.49) : i == 1 ? vec4(0.10, 0.78, 2.80, 0.62) : vec4(1.80, 0.78, 2.80, 0.62);
+    if (uShop == 7) return i == 0 ? vec4(-1.40, 1.14, 2.98, 0.55) : i == 1 ? vec4(0.05, 0.84, 2.92, 0.80) : vec4(1.90, 0.84, 2.92, 0.80);
+    if (uShop == 8) return i == 0 ? vec4(-0.45, 1.38, 2.90, 0.85) : i == 1 ? vec4(2.32, 1.38, 2.92, 0.70) : vec4(-2.10, 1.10, 2.40, 0.40);
+    if (uShop == 9) return i == 0 ? vec4(-0.62, 1.36, 2.72, 0.80) : i == 1 ? vec4(2.32, 1.38, 2.78, 0.70) : vec4(-1.75, 1.15, 2.35, 0.49);
     return i == 0 ? vec4(-1.42, 1.53, 3.20, 0.75) : i == 1 ? vec4(0.95, 1.05, 3.55, 0.70) : vec4(-1.30, 1.45, 2.70, 0.55);
 }
 /** 画面に見えるランタン（shopLamp と同じ場所） */
@@ -517,7 +522,7 @@ vec2 shopLanterns(vec3 p, vec2 r)
 {
     for (int i = 0; i < 3; i++)
     {
-        bool on = uShop == 0 || uShop == 1 || (uShop == 2 && i == 0) || (uShop == 3 && i < 2);
+        bool on = uShop == 0 || uShop == 1 || (uShop == 2 && i == 0) || (uShop == 3 && i < 2) || (uShop == 5 && i > 0) || ((uShop == 8 || uShop == 9) && i < 2);
         if (!on) continue;
         vec4 c = shopLamp(i); float s = (uShop == 2 ? 1.15 : 1.0); vec2 z = lamp3(p, c.xyz, s); r = U(r, z.x, z.y);
         if (!(uShop == 2) && !(uShop == 1 && i == 2) && !(uShop == 0 && i == 0)) r = U(r, capsule(p, c.xyz + vec3(0, 0.33, 0), vec3(c.x, 1.92, c.z + 0.12), 0.007, 0.007), IRON);
@@ -525,12 +530,11 @@ vec2 shopLanterns(vec3 p, vec2 r)
     return r;
 }
 
-float gHall;
 vec2 scene(vec3 p)
 {
     vec2 a = uFloor == 0 ? stoneHall(p) : uFloor == 1 ? ribHall(p) : heartHall(p); float g = gGroove;
-    vec2 b = uShop == 0 ? bokka(p) : uShop == 1 ? gara(p) : uShop == 2 ? akari(p) : uShop == 3 ? noro(p) : agito(p);
-    b = opU(b, uShop == 0 ? stall1(p) : uShop == 1 ? stall2(p) : uShop == 2 ? stall3(p) : uShop == 3 ? stall4(p) : stall5(p));
+    vec2 b = uShop == 0 ? bokka(p) : uShop == 1 ? gara(p) : uShop == 2 ? akari(p) : uShop == 3 ? noro(p) : uShop == 4 ? agito(p) : uShop == 5 ? homura(p) : uShop == 6 ? ito(p) : uShop == 7 ? karan(p) : uShop == 8 ? kira(p) : twins(p);
+    b = opU(b, uShop == 0 ? stall1(p) : uShop == 1 ? stall2(p) : uShop == 2 ? stall3(p) : uShop == 3 ? stall4(p) : uShop == 4 ? stall5(p) : uShop == 5 ? stall6(p) : uShop == 6 ? stall7(p) : uShop == 7 ? stall8(p) : uShop == 8 ? stall9(p) : stall10(p));
     b = shopLanterns(p, b);
     gGroove = b.x < a.x ? 0.0 : g;
     return opU(a, b);

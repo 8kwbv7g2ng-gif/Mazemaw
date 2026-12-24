@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- 商人と店の見た目の5案（見本）。ゲームには未使用。絵は src/render.mjs で描いた scene1〜5.webp。色は src/client/skin.ts（夜の迷宮）と同じ値 -->
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商人と店の5案</title>
+<!-- 商人と店の見た目の見本。ゲームには未使用。絵は src/render.mjs で描いた scene1〜10.webp。色は src/client/skin.ts（夜の迷宮）と同じ値 -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商人と店の見本</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=block">
 <style>
 :root{--paper:#1e1a24;--panel:#2f2838;--dark:#14111a;--tile:#3a3244;--cardBg:#2a2431;--ink:#e8dcc0;--text:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--goldBg:#3a3020;--goldBg2:#4a3a20;--atk:#c0605a;--def:#5a88b8;--mix:#a88a3a;--steel:#c8ccd8;--enemy:#5f8a70}
@@ -11,7 +11,8 @@ h2{font:400 30px 'Yusei Magic',sans-serif;color:var(--gold);margin:12px 0 2px}h2
 .cap{font-size:18px;line-height:1.55;margin:0;color:var(--text)}.cap i{font-style:normal;color:var(--sub)}
 .st{position:relative;width:800px;height:450px;overflow:hidden;background:var(--paper);border-bottom:3px solid var(--ink)}
 .st>img{position:absolute;inset:0;width:800px;height:450px}
-.st>img.who{inset:auto;bottom:22px;width:auto;height:300px;filter:brightness(.82) saturate(.9) drop-shadow(0 6px 5px #000a)}
+.five{display:flex;gap:5px}.five>div{position:relative!important;width:156px;height:450px;text-align:center;background:var(--panel)}.five i{display:block;height:324px;margin-bottom:20px;border-bottom:2px solid var(--gold)}.five b{display:block;font:400 21px 'Yusei Magic',sans-serif;color:var(--gold);margin-bottom:8px}.five span{font-size:16px}
+h2 small.ok{color:var(--dark);background:var(--gold);border-radius:5px;padding:1px 9px;font-size:17px}
 .st>.veil{position:absolute;inset:0;background:linear-gradient(to bottom,#1e1a24d0 0 58px,transparent 84px 400px,#1e1a24c0 420px)}
 .st>*{position:absolute}
 .pl{top:8px;width:188px;height:50px;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4}
@@ -29,12 +30,18 @@ h2{font:400 30px 'Yusei Magic',sans-serif;color:var(--gold);margin:12px 0 2px}h2
 .bar{left:12px;width:776px;bottom:6px;height:30px;background:var(--dark);border:2px solid var(--ink);border-radius:6px;padding:4px 12px;font-size:12px}
 </style></head><body><main><div class="grid" id="g"></div></main>
 <script>
+// state：決定＝ユーザーが選んだ／候補＝選んでもらう途中／前の案＝選ばれなかった（?view=all で見られる）。goods＝得意な品（案）
 const SHOPS = [
-  { name: "荷運びのボッカ", tag: "おすすめ", store: "背負った荷物を広げた、つぎはぎの日よけの店", who: "迷宮で拾った、灯火隊の落とし物を売り歩く大男。", line: "「生きて会えたな。先に潜った連中の、忘れ物だ」" },
-  { name: "小鬼のガラ", tag: "", store: "盾の屋根と、外れた扉の台。がらくたの店", who: "戦うより売るほうがもうかる、と気づいた小鬼。", line: "「いらっしゃイ！　ぜんぶ拾いモノ、ぜんぶ新品！」" },
-  { name: "灯り売りのアカリ婆", tag: "", store: "天秤棒に灯りをつるした、引き出しだらけの店", who: "かさとみのの、小さなおばあさん。迷宮の道にくわしい。", line: "「足もとが暗いねえ。灯りと一緒に、ひとつどうだい」" },
-  { name: "殻の店のノロ", tag: "", store: "背中の大きな殻が、そのまま店", who: "ゆっくり話す、かたつむりの老人。危なくなると殻にこもる。", line: "「……ゆっくり、見て、いくと、いい」" },
-  { name: "迷宮の口のアギト", tag: "", store: "開いた口が店。舌が台、歯がかざり", who: "迷宮が、人をまねて作った商人。頭は、飲みこんだランタン。", line: "「いラっしゃイ。代金ハ、口ノ中へ」" },
+  { no: 1, state: "決定", name: "荷運びのボッカ", goods: "アイテム", store: "背負った荷物を広げた、つぎはぎの日よけの店", who: "迷宮で拾った、灯火隊の落とし物を売り歩く大男。", line: "「生きて会えたな。先に潜った連中の、忘れ物だ」" },
+  { no: 5, state: "決定", name: "迷宮の口のアギト", goods: "レリック", store: "開いた口が店。舌が台、歯がかざり", who: "迷宮が、人をまねて作った商人。頭は、飲みこんだランタン。", line: "「いラっしゃイ。代金ハ、口ノ中へ」" },
+  { no: 6, state: "候補", star: true, name: "鍛冶屋のホムラ", goods: "武器と防具", store: "燃える炉と、金床のある店", who: "灯火隊の武器を打った、力持ちの鍛冶屋。", line: "「その刃、泣いてるよ。ちょいと貸しな！」" },
+  { no: 7, state: "候補", name: "糸つりのイト", goods: "カード", store: "赤い幕の、小さな人形劇の舞台", who: "天井からつられた木の人形。糸を引く手の主は、だれも知らない。", line: "「ようこそ！　お代は、はくしゅとコインで」" },
+  { no: 8, state: "候補", star: true, name: "骨董屋のカラン", goods: "なんでも（掘り出し物）", store: "棺おけを立てた棚と、ろうそくの台", who: "自分が骨になったことに、まだ気づいていない紳士。", line: "「顔色が悪いね、きみ。……わたしも？　まさか」" },
+  { no: 9, state: "候補", name: "光り物好きのキラ", goods: "レリック", store: "枝の巣に、集めた宝の山", who: "光る物に目がない、からすの女主人。", line: "「いいコインね。わたしの巣に、置いていって」" },
+  { no: 10, state: "候補", star: true, name: "双子の行商 リンとロン", goods: "カード", store: "しま模様のほろの、大きな荷車", who: "姉のリンが呼びこみ、弟のロンがそろばんをはじく。", line: "「安いよ！」「……そんなに、安くないです」" },
+  { no: 2, state: "前の案", name: "小鬼のガラ", goods: "", store: "盾の屋根と、外れた扉の台。がらくたの店", who: "戦うより売るほうがもうかる、と気づいた小鬼。", line: "「いらっしゃイ！　ぜんぶ拾いモノ、ぜんぶ新品！」" },
+  { no: 3, state: "前の案", name: "灯り売りのアカリ婆", goods: "", store: "天秤棒に灯りをつるした、引き出しだらけの店", who: "かさとみのの、小さなおばあさん。迷宮の道にくわしい。", line: "「足もとが暗いねえ。灯りと一緒に、ひとつどうだい」" },
+  { no: 4, state: "前の案", name: "殻の店のノロ", goods: "", store: "背中の大きな殻が、そのまま店", who: "ゆっくり話す、かたつむりの老人。危なくなると殻にこもる。", line: "「……ゆっくり、見て、いくと、いい」" },
 ];
 const sword = '<svg width="58" height="42" viewBox="0 0 48 48"><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="#c8ccd8" stroke="#e8dcc0" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="#ffb85c" stroke-width="3" stroke-linecap="round"/></svg>';
 const shield = '<svg width="58" height="42" viewBox="0 0 60 52"><path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="#5a88b8" stroke="#c8ccd8" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="#c8ccd8" stroke-width="2"/></svg>';
@@ -44,10 +51,11 @@ const ui = s => '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}
   ["カード", "装備", "アイテム", "レリック"].map((t, i) => `<div class="b${i ? "" : " go"}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${[4, 4, 3, 2][i]}）</div>`).join("") +
   CARDS.map((c, i) => `<div class="card ${c[0]}" style="left:${302 + i * 124}px;top:172px"><span class="c">1</span><span class="n">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b> ${c[4]}</span></div><div class="b" style="left:${302 + i * 124}px;top:314px;width:104px">${c[5]}コイン</div>`).join("") +
   '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>';
-// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）。書かなければ、左に絵・右に画面を並べる
-const view = new URLSearchParams(location.search).get("view");
-const cell = (s, i, on, cap) => `<section><div class="st"><img src="scene${i + 1}.webp" alt="">${on ? ui(s) : ""}</div>${cap ? `<h2>${i + 1}　${s.name}${s.tag ? " ★" : ""}<small>${s.tag}</small></h2><p class="cap">${s.who}<br><i>店：${s.store}</i></p>` : ""}</section>`;
-// 6つめの枠：今のキャラと並べて、なじむかを見る（ノアは、商人の方を向くように左右を返している）
-const mix = '<section><div class="st"><img src="scene1.webp" alt=""><img class="who" style="left:330px;transform:scaleX(-1)" src="../../../src/client/art/noa.webp" alt=""><img class="who" style="left:520px" src="../../../src/client/art/vio.webp" alt=""></div><h2>今のキャラと並べた所</h2><p class="cap">1のボッカと、ノア・ヴィオ。<br><i>商人の絵は下書き。決まったら、キャラと同じ描き方で清書する</i></p></section>';
-document.getElementById("g").innerHTML = SHOPS.map((s, i) => view ? cell(s, i, view === "screen", true) : cell(s, i, false, true) + cell(s, i, true, false)).join("") + mix;
+// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
+const view = new URLSearchParams(location.search).get("view") || "scene";
+const cell = (s, on) => `<section><div class="st"><img src="scene${s.no}.webp" alt="">${on ? ui(s) : ""}</div><h2>${s.no}　${s.name}${s.star ? " ★" : ""}<small class="${s.state === "決定" ? "ok" : ""}">${s.state}${s.star ? "・おすすめ" : ""}</small></h2><p class="cap">${s.who}<br><i>店：${s.store}${s.goods ? "　／　得意な品（案）：" + s.goods : ""}</i></p></section>`;
+// 最後の枠：決まった2人に、おすすめの3人を足した5人（商人の所だけを切り抜く。x＝切り抜く場所のまんなか、舞台の座標）
+const FIVE = [[1, 172], [6, 160], [10, 160], [8, 150], [5, 172]];
+const five = '<section><div class="st five">' + FIVE.map(([no, x]) => { const s = SHOPS.find(o => o.no === no); return `<div><i style="background:url(scene${no}.webp) ${-(x * 0.72 - 78)}px 0/576px 324px"></i><b>${s.name.replace(/^双子の行商 /, "").replace(/^.*の(?=[ァ-ヶ]+$)/, "")}</b><span>${s.goods.replace("（掘り出し物）", "")}</span></div>`; }).join("") + '</div><h2>おすすめの5人（1・5・6・8・10）</h2><p class="cap">人・骨・迷宮と、見た目がはっきり分かれる組み合わせ。<br><i>得意な品も重ならないので、「どの商人に会えるか」が楽しみになる</i></p></section>';
+document.getElementById("g").innerHTML = view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : SHOPS.filter(s => s.state !== "前の案").map(s => cell(s, view === "screen")).join("") + five;
 </script></body></html>

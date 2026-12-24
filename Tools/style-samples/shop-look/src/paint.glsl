@@ -5,7 +5,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform sampler2D uGeo, uMat, uLit;
 uniform vec3 uShade, uMid, uLight, uGlow, uAccent, uStain, uLamp;
-uniform vec3 uDarkC[24], uLightC[24];     // 材質 20〜43 の、暗い色と明るい色
+uniform vec3 uDarkC[30], uLightC[30];     // 材質 20〜49 の、暗い色と明るい色
 out vec4 o;
 //CONST
 //LAMP
@@ -30,10 +30,10 @@ void main()
     vec4 g = geo(px), m = texture(uMat, uv(px)); vec3 lit = texture(uLit, uv(px)).xyz;
     vec3 n = g.xyz; float z = g.w, mt = m.x;
     vec3 rd = normalize(vec3((px.x - 400.0) / FOCAL, (HORIZON - px.y) / FOCAL, 1.0)), P = vec3(0.0, EYE, 0.0) + rd * z;
-    bool shop = mt >= 10.0, glow = mt == 10.0 || mt == 41.0, metal = mt == 11.0 || mt == 26.0;
+    bool shop = mt >= 10.0, glow = mt == 10.0 || mt == 41.0 || mt == 49.0, metal = mt == 11.0 || mt == 26.0 || mt == 47.0, skin = mt == 23.0 || mt == 24.0 || mt == 32.0 || mt == 48.0;
     float close = shop ? 1.0 : clamp(1.15 - (z - 5.0) / 13.0, 0.0, 1.0);
     float fine = f2(px * 1.3) - 0.5, brush = f2(px * vec2(0.16, 0.24) + n.xy * 3.0) - 0.5;
-    float fr = shop ? 24.0 : 13.0; vec3 e = vec3(0.02, 0.0, 0.0) * (13.0 / fr); float k0 = f3(P * fr), sc = shop ? (metal ? 0.18 : mt == 23.0 || mt == 36.0 || mt == 24.0 ? 0.16 : 0.32) : 0.55 * close;
+    float fr = shop ? 24.0 : 13.0; vec3 e = vec3(0.02, 0.0, 0.0) * (13.0 / fr); float k0 = f3(P * fr), sc = shop ? (metal ? 0.18 : mt == 23.0 || mt == 48.0 || mt == 32.0 ? 0.08 : skin || mt == 36.0 || mt == 46.0 ? 0.16 : 0.32) : 0.55 * close;
     vec3 bump = vec3(f3((P + e.xyy) * fr) - k0, f3((P + e.yxy) * fr) - k0, f3((P + e.yyx) * fr) - k0);
     vec3 nb = normalize(n - bump * sc * 2.2); float keep = clamp(dot(nb, n), 0.0, 1.0);
 
@@ -76,7 +76,7 @@ void main()
         int i = int(mt + 0.5) - 20; mid = uDarkC[i]; light = uLightC[i];
         // よごれ・すり切れ：キャラの鎧や布と同じ、茶色いよごれを入れる
         float wear = smoothstep(0.56, 0.74, f3(P * vec3(9.0, 6.0, 9.0) + 2.0));
-        if (mt != 23.0 && mt != 39.0 && mt != 41.0 && mt != 38.0) { mid = mix(mid, uStain * 0.75, wear * 0.45); light = mix(light, uStain * 1.8, wear * 0.30); }
+        if (mt != 23.0 && mt != 48.0 && mt != 47.0 && mt != 39.0 && mt != 41.0 && mt != 38.0) { mid = mix(mid, uStain * 0.75, wear * 0.45); light = mix(light, uStain * 1.8, wear * 0.30); }
         if (mt == 25.0) { float gr = n3(vec3(P.x * 3.0, P.y * 40.0, P.z * 40.0)); mid *= 0.72 + 0.5 * gr; light *= 0.80 + 0.32 * gr; }
         mid *= 0.90 + 0.20 * tone;
     }
@@ -90,7 +90,7 @@ void main()
 
     if (!glow && mt != 9.0 && mt != 39.0)
     {
-        float f = shop ? 1.9 : 1.0, amt = mt == 23.0 || mt == 24.0 ? 0.25 : mt == 36.0 ? 0.5 : metal ? 0.45 : 1.0;
+        float f = shop ? 1.9 : 1.0, amt = mt == 24.0 ? 0.25 : skin ? 0.14 : mt == 36.0 || mt == 46.0 ? 0.5 : metal ? 0.45 : 1.0;
         vec3 t1 = (abs(n.y) > 0.6 ? P.xzy : vec3(abs(n.x) > 0.6 ? P.z : P.x, P.y, P.z)) * f;
         float s1 = n3(vec3(t1.x * 9.0 + t1.y * 4.0, t1.y * 46.0 - t1.x * 9.0, 1.0)), s2 = n3(vec3(t1.x * 52.0 + t1.y * 14.0, t1.y * 8.0, 7.0));
         float dark = smoothstep(0.70, 0.86, s1) * 0.55 + smoothstep(0.74, 0.90, s2) * 0.40;
@@ -123,13 +123,15 @@ void main()
     if (!glow) col = mix(col, light * 1.05 + warm * lamp * 0.35, clamp(edge, 0.0, 1.0) * 0.50);
     if (mt == 10.0) col = mix(uLamp * 1.08, vec3(1.0, 0.88, 0.62), smoothstep(0.35, 0.95, dot(n, -rd)));
     if (mt == 41.0) col = mix(vec3(0.70, 0.33, 0.14), vec3(1.0, 0.80, 0.47), smoothstep(0.10, 0.95, dot(n, -rd))) * (0.92 + 0.25 * brush);
+    if (mt == 49.0) col = mix(vec3(0.85, 0.30, 0.10), vec3(1.0, 0.72, 0.36), smoothstep(0.2, 0.9, dot(n, -rd)));
     if (mt == 39.0) col = mix(vec3(0.62, 0.45, 0.16), vec3(0.98, 0.90, 0.62), smoothstep(0.30, 0.95, dot(n, normalize(vec3(-0.3, 0.45, -0.85)))));
     col = mix(col, mix(uShade * 0.30, col * 0.55, fog * 0.85), line * 0.95);
 
     // 灯りのにじみ
     for (int i = 0; i < 3; i++)
     {
-        vec4 l = shopLamp(i); vec2 s = vec2(400.0 + l.x / l.z * FOCAL, HORIZON - (l.y - EYE) / l.z * FOCAL); float r = length((px - s) * vec2(1.0, 0.95));
+        vec4 l = shopLamp(i); if (l.w < 0.5) continue;      // 0.5 より弱い灯りは、画面の外から当てる光（にじみを描かない）
+        vec2 s = vec2(400.0 + l.x / l.z * FOCAL, HORIZON - (l.y - EYE) / l.z * FOCAL); float r = length((px - s) * vec2(1.0, 0.95));
         col += uLamp * l.w * (0.42 * exp(-r * r / 520.0) + 0.15 * exp(-r / 75.0));
     }
     col *= 1.0 + fine * 0.14 + brush * 0.06;
