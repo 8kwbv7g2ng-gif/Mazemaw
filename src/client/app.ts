@@ -186,14 +186,20 @@ function topbar(): string
         const m = run.members[p];
         if (!m) { h += '<div class="pl" style="left:' + (12 + p * 196) + 'px;opacity:.35"><b>空き</b></div>'; continue; }
         const s = stateOf(p);
-        h += '<div class="pl ' + (p === ME ? "me" : "") + '" style="left:' + (12 + p * 196) + 'px"><b>' + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName + "<br><small class=\"" + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small></div>";
-        if (app.view === "play") h += '<button class="btn" data-act="inv" data-i="' + p + '" style="left:' + (12 + p * 196 + 116) + 'px;top:34px;width:70px;height:24px;min-height:0;font-size:12px;padding:0;z-index:5">' + (p === ME ? "持ち物" : "見る") + "</button>";
+        const text = "<b>" + (p === ME ? "★" : "") + esc(app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1))) + "</b>　体力 " + m.hp + "　" + m.coin + currencyName + '<br><small class="' + (m.hp <= 0 ? "dn" : s.includes("…") ? "go" : "") + '">' + s + "</small>";
+        // 枠のどこを押しても、持ち物が開く（変更前は枠の中の 70×24 のボタン。40 に広げると体力やコインの字に重なるので、枠ごと押せるようにした）。
+        // 「持ち物」「見る」の札は CSS で出す。人によって違う字なので、本文に入れると、2人の画面が同じかを比べる確認（tools/e2e-room.mjs）が合わなくなる
+        const at = '" style="left:' + (12 + p * 196) + 'px"', cls = "pl" + (p === ME ? " me" : "");
+        h += app.view === "play" ? '<button class="' + cls + '" data-act="inv" data-i="' + p + '" data-tag="' + (p === ME ? "持ち物" : "見る") + at + ">" + text + "</button>" : '<div class="' + cls + at + ">" + text + "</div>";
     }
     return h;
 }
 
 /** 右の枠の中の、ボタンを並べる場所。枠の下の線から内側へ6あける（変更前 bottom 46 は、枠の下の線に重なって8はみ出していた） */
 const SIDE_BTNS = "position:absolute;left:658px;bottom:60px;width:124px;gap:6px;z-index:5";
+
+/** メモの間の、下の帯の文。マスを押しても進まないので、「進みたいマスを押して」のままにしない */
+const MEMO_HINT = { put: "印を付けたいマスを押してください（同じ印をもう一度押すと消える）", clear: "印を消したいマスを押してください" };
 
 const memoOpen = (run: Run): boolean => app.memo !== null && run.status === "playing";
 
@@ -320,7 +326,7 @@ function mapHtml(): string
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
         '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : "<h4>出来事</h4>" + logs) + "</div>" + actionButtons(run) +
-        '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
+        '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || (memoOpen(run) ? MEMO_HINT[app.memo === "clear" ? "clear" : "put"] : app.msg)) + "</div>";
 }
 
 interface CardPos { ba?: number; bg?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }

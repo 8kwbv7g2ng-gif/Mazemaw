@@ -28,6 +28,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .abs{position:absolute}
 .hd{font-family:var(--font-head);font-weight:400}
 .pl{position:absolute;top:8px;width:188px;height:52px;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4}
+button.pl{text-align:left;color:inherit;font-family:inherit;cursor:pointer}
+/* 枠を押すと持ち物が開く、という札（押す場所は枠の全体）。状態の字と並ぶように、右下に小さく置く */
+.pl[data-tag]::after{content:attr(data-tag);position:absolute;right:3px;bottom:4px;padding:0 3px;border:1px solid var(--ink);border-radius:4px;background:var(--tile);color:var(--text);font-family:var(--font-head);font-size:12px;line-height:16px}
+.pl[data-tag] small{display:inline-block;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;letter-spacing:-.4px}   /* 長い状態（倒れている…）は、札の手前で「…」にする */
 .pl.me{border-color:var(--gold);background:var(--goldBg)}
 .pl b{font-family:var(--font-head);font-size:14px;font-weight:400}
 .pl small{color:var(--sub);font-size:12px}.pl .go{color:var(--gold)}.pl .dn{color:var(--atk)}
