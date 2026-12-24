@@ -1,9 +1,8 @@
 import data from "../../data/events.json";
 import { gearList } from "./gear";
-import { RELICS } from "./relic";
 import { ITEM_MAX } from "./gear";
 import type { Run, Member } from "./run";
-import { addCard, rewardChoices, restUpgrade, withRng } from "./run";
+import { addCard, gainRelic, rewardChoices, restUpgrade, withRng } from "./run";
 import { gainCoin, currencyName } from "./shop";
 import floors from "../../data/floors.json";
 
@@ -45,7 +44,7 @@ export function runChoice(run: Run, p: number, c: EventChoice): string
             else if ("coin" in s) { if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin); out.push(currencyName + " " + (s.coin > 0 ? "＋" : "－") + Math.abs(s.coin)); }
             else if ("card" in s) { for (let k = 0; k < s.card; k++) { const cs = rewardChoices(run, 1, p); if (cs[0]) { addCard(run, p, cs[0]); out.push("カードを1枚手に入れた"); } } }
             else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) out.push(restUpgrade(run, p) ? "カードが強くなった" : "強くできるカードがなかった"); }
-            else if ("relic" in s) { const l = RELICS.filter(r => !m.relics.includes(r.id)); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r) { m.relics.push(r.id); out.push("レリック「" + r.name + "」を手に入れた"); } else out.push("もらえるレリックが無かった"); }
+            else if ("relic" in s) { const r = gainRelic(run, p); out.push(r ? "レリック「" + r.name + "」を手に入れた" : "もらえるレリックが無かった"); }
             else if ("item" in s) { const l = gearList("item"); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r && m.items.length < ITEM_MAX) { m.items.push(r.id); out.push("「" + r.name + "」を手に入れた"); } else out.push("持ちきれなかった"); }
             else if ("chance" in s) { const won = withRng(run, rng => rng.int(100)) < Math.min(95, s.chance + (m.gl ?? 0)); const dbl = won && m.gx; m.gx = false; go(won ? s.then : (s.else ?? [])); if (dbl) go(s.then); }   // ギャンブルマス強化：確率の上乗せ・勝てば報酬2倍
             else if ("msg" in s) out.push(s.msg);

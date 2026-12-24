@@ -1,7 +1,7 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, groupRule } from "./enemies";
-import { relicSum } from "./relic";
+import { RELICS, RelicDef, relicSum } from "./relic";
 import { bonusOf } from "./gear";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
@@ -23,19 +23,22 @@ import { Rng } from "./rng";
  *        （4 → 5 の変換：全員の relics を空にする）
  *  6 …… キャラを足した。各人に char（キャラの id）。宝箱・ご褒美・商人のカードは、そのキャラの役割で変わる。
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
+ *  7 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ *        （6 → 7 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string }
+/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように） */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string }
 
 export interface Run
 {
@@ -193,6 +196,16 @@ export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }
 
+/** まだ持っていないレリックを、ランダムに1つ手に入れる（同じレリックは、1人1つまで）。全部持っていたら undefined */
+export function gainRelic(run: Run, p: number): RelicDef | undefined
+{
+    const m = run.members[p] as Member, left = RELICS.filter(r => !m.relics.includes(r.id));
+    if (!left.length) return undefined;
+    const r = withRng(run, rng => rng.shuffle(left))[0] as RelicDef;
+    m.relics.push(r.id);
+    return r;
+}
+
 /** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
@@ -277,6 +290,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
         return { ...old, v: 4, members };
     },
+    6: old => ({ ...old, v: 7 }),
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);

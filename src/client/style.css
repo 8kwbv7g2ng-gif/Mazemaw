@@ -101,3 +101,13 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+/* 戦いのご褒美（仮）：手に入れた物の並び。レリックが無いときも、コインの行が真ん中に来る */
+.loots{position:absolute;left:296px;top:114px;width:492px;height:92px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.loot{display:flex;align-items:center;gap:10px;padding:0 10px;font-size:14px}
+.loot svg{flex:none}
+.loot b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
+.loot.rare{padding:4px 10px;line-height:1.3;background:var(--goldBg);border:2px solid var(--gold);border-radius:6px;animation:rare 1.2s ease-in-out infinite alternate}
+.loot.rare small{font-family:var(--font-head);font-size:13px;color:var(--gold)}
+.rays{transform-origin:120px 120px;animation:glow 1.2s ease-in-out infinite alternate}
+@keyframes rare{from{box-shadow:0 0 2px var(--gold)}to{box-shadow:0 0 12px var(--gold)}}
+@media (prefers-reduced-motion:reduce){.loot.rare,.rays{animation:none}}

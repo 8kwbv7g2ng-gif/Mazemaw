@@ -158,11 +158,19 @@ describe("save（版つきのセーブ）", () =>
         const v1 = { ...rest, v: 1, battle: b };
         const res = parseSave(JSON.stringify(v1));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(6); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
         const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
+    });
+    it("版6（ご褒美に、もらった物の記録が無い形）のセーブも、選びかけのまま読める", () =>
+    {
+        const r = newRun(3, 1); const old = JSON.parse(serialize(r));
+        const v6 = { ...old, v: 6, ev: { 0: { type: "reward", choices: [{ a: 8, g: 0, n: 0 }], back: [0, 0] } } };
+        const res = parseSave(JSON.stringify(v6));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); }
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

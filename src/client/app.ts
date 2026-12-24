@@ -477,13 +477,12 @@ function merchantSvg(): string
         '<path d="M184 168 L190 144 H208 L214 168Z" fill="' + SKIN.fire + '" stroke="' + ink + '" stroke-width="2.5"/>';                                                                  // 小びん
 }
 
-function pic(type: PendingEvent["type"]): string
+function pic(type: Exclude<PendingEvent["type"], "reward">): string
 {
     const ink = SKIN.ink;
     if (type === "shop") return merchantSvg();
     if (type === "mystery") return '<circle cx="120" cy="120" r="70" fill="' + SKIN.stoneDark + '" stroke="' + SKIN.gold + '" stroke-width="3"/><text x="120" y="152" text-anchor="middle" font-size="96" fill="' + SKIN.gold + '">？</text>';
     if (type === "chest") return '<rect x="60" y="90" width="120" height="70" rx="6" fill="' + SKIN.wood + '" stroke="' + ink + '" stroke-width="3"/><path d="M60 90 Q120 40 180 90Z" fill="' + SKIN.woodLight + '" stroke="' + ink + '" stroke-width="3"/><rect x="108" y="100" width="24" height="26" fill="' + SKIN.gold + '" stroke="' + SKIN.dark + '" stroke-width="2"/>';
-    if (type === "reward") return '<rect x="70" y="50" width="100" height="130" rx="8" fill="' + SKIN.cardBg + '" stroke="' + SKIN.gold + '" stroke-width="3"/><circle cx="120" cy="110" r="26" fill="' + SKIN.atk + '" stroke="' + ink + '" stroke-width="2"/>';
     if (type === "rest") return '<path d="M120 50 C90 100 80 140 120 170 C160 140 150 100 120 50Z" fill="' + SKIN.fire + '" stroke="' + SKIN.gold + '" stroke-width="3"/><rect x="85" y="170" width="70" height="10" rx="3" fill="' + SKIN.wood + '"/>';
     return '<path d="M40 150 L70 100 L100 150 L130 100 L160 150 L190 100 L200 150Z" fill="' + SKIN.stone + '" stroke="' + ink + '" stroke-width="3"/><rect x="30" y="150" width="180" height="14" fill="' + SKIN.stoneDark + '"/>';
 }
@@ -496,15 +495,59 @@ function gearLine(m: { weapon: string | null; armor: string | null; items: strin
     return "武器 " + n("weapon", m.weapon) + "　防具 " + n("armor", m.armor) + "<br>道具 " + (m.items.length ? m.items.map(id => n("item", id)).join("・") : "なし");
 }
 
+/** 出来事の画面の左側：絵の枠と、その人の体力・持ち物。どの出来事でも同じ場所に出す */
+function eventSide(pl: number, art: string): string
+{
+    const m = (app.run as Run).members[pl];
+    return '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + art + "</svg>" +
+        '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + (m?.hp ?? 0) + "／" + floors.player.hp + "　デッキ " + (m?.deck.length ?? 0) + " 枚　" + currencyName + " " + (m?.coin ?? 0) + "<br>" + gearLine(m) + "</div>";
+}
+
+/** ご褒美の絵：コインのこぼれた袋。レリックが落ちたときは、光を背にした首飾り（地図のマークは、大きくすると線が粗いので、別に描く） */
+function rewardArt(relic: boolean): string
+{
+    const line = ' stroke="' + SKIN.ink + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+    const coin = (x: number, y: number, r: number): string => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + SKIN.gold + '"' + line + '/><circle cx="' + x + '" cy="' + y + '" r="' + r * 0.55 + '" fill="none" stroke="' + SKIN.wood + '" stroke-width="2.5"/>';
+    if (!relic) return '<path d="M86 92 C52 116 40 158 54 186 C62 200 158 200 166 186 C180 158 168 116 134 92Z" fill="' + SKIN.woodLight + '"' + line + '/>' +                    // 袋
+        '<path d="M86 92 L70 58 Q90 68 110 54 Q130 68 150 58 L134 92Z" fill="' + SKIN.wood + '"' + line + '/><path d="M80 92 Q110 104 140 92" fill="none" stroke="' + SKIN.gold + '" stroke-width="7" stroke-linecap="round"/>' +     // しばった口
+        '<path d="M72 130 Q62 152 68 172" fill="none" stroke="' + SKIN.wood + '" stroke-width="4" stroke-linecap="round"/>' + coin(192, 188, 14) + coin(150, 190, 15) + coin(172, 174, 18);
+    const rays = Array.from({ length: 12 }, (_, i) => '<path d="M120 34 L126 12 H114Z" transform="rotate(' + i * 30 + ' 120 120)"/>').join("");
+    return '<g class="rays" fill="' + SKIN.gold + '">' + rays + "</g>" +
+        '<path d="M66 50 Q74 82 108 88 M174 50 Q166 82 132 88" fill="none"' + line + '/><circle cx="120" cy="90" r="9" fill="' + SKIN.dark + '"' + line + "/>" +                        // ひもと輪
+        '<circle cx="120" cy="140" r="42" fill="' + SKIN.mix + '"' + line + '/><circle cx="120" cy="140" r="33" fill="none" stroke="' + SKIN.gold + '" stroke-width="2.5" stroke-dasharray="3 6" stroke-linecap="round"/>' +   // 台座
+        '<path d="M120 114 L140 140 L120 168 L100 140Z" fill="' + SKIN.cyan + '"' + line + '/><path d="M100 140 L114 136 L120 114 M114 136 L120 168 M114 136 L140 140" fill="none" stroke="' + SKIN.def + '" stroke-width="2"/>';   // 石
+}
+
+/**
+ * 戦いに勝ったあとの、ご褒美の画面（見た目は仮。モックがまだ無い）。
+ * コインとレリックは、勝ったときにもう受け取っている（ルールは core の win）。ここでは何をもらったかを見せて、カードを1枚選んでもらう。
+ * レリックはめったに落ちないので、落ちたときだけ左の絵も変え、金の枠を光らせて、見落とさないようにする。
+ */
+function rewardHtml(pl: number): string
+{
+    const ev = (app.run as Run).ev[pl] as PendingEvent, ro = pl !== ME, relic = relicDef(ev.relic ?? "");
+    const coin = ev.coin === undefined ? "" : '<div class="loot">' + markSvg("shop", 26) + "<span>" + currencyName + " <b>＋" + ev.coin + "</b> を受け取った</span></div>";      // 古いセーブの選びかけには、記録が無い
+    const drop = relic ? '<div class="loot rare">' + markSvg("relic", 38) + '<span><small>レアドロップ！</small>　<b>' + esc(relic.name) + "</b><br>" + esc(relic.text) + "</span></div>" : "";
+    return topbar() + eventSide(pl, rewardArt(!!relic)) +
+        '<div class="abs hd" style="left:296px;top:72px;font-size:30px;color:' + SKIN.gold + '">戦いに勝った！</div>' +
+        '<div class="loots">' + coin + drop + "</div>" +
+        '<div class="abs hd" style="left:296px;top:212px;font-size:16px">カードを1枚えらぼう</div>' +
+        ev.choices.map((c, i) => cardHtml(c, i, false, { left: 300 + i * 124, top: 242, act: ro ? "noop" : "pick" })).join("") +
+        (ro ? '<button class="btn go" data-act="unwatch" style="left:676px;top:290px;width:112px;height:56px;font-size:14px">観戦をやめて<br>地図にもどる</button>' : "") +
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : "選んだカードはデッキに入る。選んだら、地図にもどります。") + "</div>";
+}
+
 function eventHtml(pl: number = ME): string
 {
     const run = app.run as Run, ev = run.ev[pl] as PendingEvent, hp = run.members[pl]?.hp ?? 0, ro = pl !== ME;
-    const title = { chest: "宝箱を見つけた！", reward: "ご褒美のカード", rest: "休める場所だ", trap: "罠だ！", shop: "旅の商人", mystery: eventDef(ev.eid)?.name ?? "？イベント" }[ev.type];
+    if (ev.type === "reward") return rewardHtml(pl);
+    const title = { chest: "宝箱を見つけた！", rest: "休める場所だ", trap: "罠だ！", shop: "旅の商人", mystery: eventDef(ev.eid)?.name ?? "？イベント" }[ev.type];
     let body = "", btns = "";
-    if (ev.type === "chest" || ev.type === "reward")
+    if (ev.type === "chest")
     {
-        body = ev.type === "chest" ? "中にはカードが " + chestLoot(run, ev).length + " 枚。仲間と1枚ずつ分け合う。1枚だけ持っていける。取ったカードは、もう無くなる。" : "戦いのご褒美だ。カードを1枚えらぼう。";
-        btns = (ev.type === "chest" ? chestLoot(run, ev) : ev.choices).map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: ro ? "noop" : "pick" })).join("");
+        const loot = chestLoot(run, ev);
+        body = "中にはカードが " + loot.length + " 枚。仲間と1枚ずつ分け合う。1枚だけ持っていける。取ったカードは、もう無くなる。";
+        btns = loot.map((c, i) => cardHtml(c, i, false, { left: 292 + i * 108, top: 222, act: ro ? "noop" : "pick" })).join("");
     }
     else if (ev.type === "shop")
     {
@@ -542,12 +585,10 @@ function eventHtml(pl: number = ME): string
         body = "床に、仕掛けが見える。さあどうする？";
         btns = '<button class="btn" data-act="hit" style="left:300px;top:220px;width:250px;height:48px">走り抜ける（体力－5）</button><button class="btn" data-act="skip" style="left:300px;top:278px;width:250px;height:48px">引き返す（このマスは、あとで）</button>';
     }
-    if (ro && ev.type !== "chest" && ev.type !== "reward" && ev.type !== "shop") btns = "";
-    return topbar() +
-        '<svg class="abs" style="left:24px;top:80px" width="240" height="240" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
+    if (ro && ev.type !== "chest" && ev.type !== "shop") btns = "";
+    return topbar() + eventSide(pl, pic(ev.type)) +
         '<div class="abs hd" style="left:296px;top:96px;font-size:30px;color:' + SKIN.gold + '">' + title + "</div>" +
         '<div class="abs" style="left:296px;top:150px;width:470px;font-size:15px;line-height:1.7">' + body + "</div>" + btns +
-        '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + hp + "／" + floors.player.hp + "　デッキ " + (run.members[pl]?.deck.length ?? 0) + " 枚　" + currencyName + " " + (run.members[pl]?.coin ?? 0) + "<br>" + gearLine(run.members[pl]) + "</div>" +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? esc(nameOf(pl)) + " が選んでいる所を観戦中（見るだけ）" : (ev.type === "shop" ? "買い終わったら「店を出る」。地図にもどります。" : "選んだら、地図にもどります。")) + "</div>" +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:300px;top:340px;width:250px;height:44px">観戦をやめて地図にもどる</button>' : "");
 }

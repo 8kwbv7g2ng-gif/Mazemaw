@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -773,6 +773,75 @@ describe("relic（レリック）", () =>
         const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });                                                      // 勝つ
         expect(r.members[0]!.coin - c0).toBe(10 + 5);                                        // 1階の勝ちの収入 + 金の指輪
+    });
+});
+
+describe("戦いのご褒美（カード3枚から1枚・コイン・レアドロップのレリック）", () =>
+{
+    /** その種で始めて、ひとりの戦いにすぐ勝つ */
+    function winNow(seed: number, relics: string[] = [], players = 1): Run
+    {
+        const r = newRun(seed, players); r.members[0]!.relics = [...relics];
+        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        return r;
+    }
+    const dropSeed = (): number => { for (let s = 1; s < 500; s++) if (winNow(s).ev[0]!.relic) return s; throw new Error("レリックが落ちる種が無い"); };
+
+    it("カードの候補は3枚。コインはもう受け取っていて、画面に出す額と、増えた額が同じ", () =>
+    {
+        for (const relics of [[], ["r3"]])                                                   // r3＝金の指輪（勝つとコイン＋5）
+        {
+            const r = winNow(3, relics), ev = r.ev[0]!;
+            expect(ev.type).toBe("reward"); expect(ev.choices.length).toBe(3);
+            expect(ev.coin).toBe(10 + (relics.length ? 5 : 0)); expect(r.members[0]!.coin).toBe(ev.coin);
+        }
+    });
+    it("カードで増えたコインも、画面に出す額に入る", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(r.ev[0]!.coin).toBe(10 + 11); expect(r.members[0]!.coin).toBe(10 + 11);
+    });
+    it("カードを1枚選ぶと、デッキが1枚増えて、地図にもどる。コインとレリックは、二重にもらえない", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], want = r.ev[0]!.choices[1]!;
+        act(r, 0, { t: "event", c: "pick", i: 1 });
+        expect(m.deck.length).toBe(n + 1); expect(m.deck[n]).toEqual(want);
+        expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(r.ev[0]).toBeUndefined();
+    });
+    it("レリックは、決めた確率くらいでしか落ちない。落ちたら、もう持っている", () =>
+    {
+        const N = 2000; let n = 0;
+        for (let s = 1; s <= N; s++)
+        {
+            const r = winNow(s), id = r.ev[0]!.relic;
+            expect(r.members[0]!.relics).toEqual(id ? [id] : []);
+            if (id) n++;
+        }
+        expect(Math.abs(n / N * 100 - RELIC_DROP_PERCENT)).toBeLessThan(3);
+    });
+    it("もう持っているレリックは落ちない。全部持っていたら、何も落ちない", () =>
+    {
+        const all = RELICS.map(x => x.id), last = all[all.length - 1]!, but1 = all.slice(0, -1); let got = 0;
+        for (let s = 1; s <= 300; s++)
+        {
+            const id = winNow(s, but1).ev[0]!.relic;
+            if (id) { got++; expect(id).toBe(last); }
+            expect(winNow(s, all).ev[0]!.relic).toBeUndefined();
+        }
+        expect(got).toBeGreaterThan(0);
+    });
+    it("落ちた金の指輪は、次の勝ちから効く（その勝ちのコインは増えない）", () =>
+    {
+        const but = RELICS.map(x => x.id).filter(id => id !== "r3"); let seen = 0;
+        for (let s = 1; s <= 300; s++) { const r = winNow(s, but); if (r.ev[0]!.relic === "r3") { seen++; expect(r.ev[0]!.coin).toBe(10); } }
+        expect(seen).toBeGreaterThan(0);
+    });
+    it("レリックをもらうのは勝った人だけ。同じ種なら同じ結果になる", () =>
+    {
+        const s = dropSeed(); expect(serialize(winNow(s))).toBe(serialize(winNow(s)));
+        for (let k = 1; k <= 100; k++) { const r = winNow(k, [], 2); expect(r.members[1]!.relics).toEqual([]); expect(r.members[1]!.coin).toBe(0); }
     });
 });
 
