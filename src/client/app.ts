@@ -4,6 +4,7 @@ import {
     Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
     ActiveFx, PassiveDef, activesOf, atkBonus, cardCost, charDef, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHit, restAmount, restPay, summonAtk,
 } from "../core";
+import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
 import { preloadCardArt } from "./cardart";
@@ -471,7 +472,7 @@ function battleHtml(pl: number = ME): string
         summonsHtml(b) +
         handHtml(b, pl, ro) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:652px;top:330px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
-        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:14px;line-height:.86">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
+        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:14px;line-height:.86">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' 
         )) +
         '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +

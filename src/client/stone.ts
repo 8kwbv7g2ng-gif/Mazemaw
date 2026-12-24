@@ -9,6 +9,10 @@ import { SKIN } from "./skin";
 
 /** タイトルの板の大きさ（舞台の px）。hGo＝いちばん押してほしいボタンの高さ、deep＝板の厚み、sink＝押したときの厚み。w・h・hGo は style.css の .stone と同じにする */
 const STONE = { w: 270, h: 44, hGo: 54, deep: 6, sink: 2, pad: 26 } as const;
+/** 石の色と灯りの調整値。dark・darkDown＝石をどれだけ暗くするか（ふだん・押したとき）、side＝板の側面の暗さ、halo・haloBlur＝板のまわりの灯りの濃さとぼかし、lineBlur＝溝の灯りのぼかし */
+const TONE = { dark: 0.48, darkDown: 0.62, side: 0.62, halo: 0.55, haloBlur: 11, lineBlur: 5 } as const;
+/** .btn の厚みの決め方。per＝高さの何分の1か、min＝いちばん薄いとき、press＝押すと何分の1になるか */
+const THICK = { per: 9, min: 2, press: 3 } as const;
 /** 光らせ方。gold＝押してほしい、cyan＝合成モード・選びかけ・構え中（色の意味は skin.ts） */
 type Lit = "gold" | "cyan" | null;
 /** 1枚の石板。w・h＝表の面の大きさ、deep＝板の厚み（面の下に付く） */
@@ -80,11 +84,11 @@ const scaleOf = (h: number): number => Math.min(1, h / STONE.h);
 function drawSlab(slot: number, s: Slab): HTMLCanvasElement
 {
     const { w, h, deep, lit } = s, { pad } = STONE, k = scaleOf(h), [cv, c] = newCanvas(w + pad * 2, h + pad * 2), dense = cv.width / (w + pad * 2);      // 影のぼかしは、canvas の細かさに合わせて大きくする
-    const rand = seeded(slot, 41), pts = slab(w, h, rand, 0.9 * k, 5 * k, 0.09), base = mix(SKIN.stone, SKIN.dark, s.down ? 0.62 : 0.48);      // 押すと、薄く・暗くなる
+    const rand = seeded(slot, 41), pts = slab(w, h, rand, 0.9 * k, 5 * k, 0.09), base = mix(SKIN.stone, SKIN.dark, s.down ? TONE.darkDown : TONE.dark);      // 押すと、薄く・暗くなる
     const line = lit === "cyan" ? SKIN.cyan : SKIN.gold, glow = lit === "cyan" ? SKIN.cyan : SKIN.fire;
     c.translate(pad, pad); c.lineJoin = "round";
-    if (lit) { c.save(); c.globalAlpha = 0.55; c.shadowColor = c.fillStyle = glow; c.shadowBlur = 11 * k * dense; c.fill(shape(pts, 0, deep)); c.restore(); }
-    c.fillStyle = mix(base, SKIN.dark, 0.62);
+    if (lit) { c.save(); c.globalAlpha = TONE.halo; c.shadowColor = c.fillStyle = glow; c.shadowBlur = TONE.haloBlur * k * dense; c.fill(shape(pts, 0, deep)); c.restore(); }
+    c.fillStyle = mix(base, SKIN.dark, TONE.side);
     for (let d = deep; d > 0; d--) c.fill(shape(pts, 0, d));
     c.strokeStyle = SKIN.dark; c.lineWidth = 2.6; c.stroke(shape(pts, 0, deep));
     const light = c.createLinearGradient(0, 0, 0, h); light.addColorStop(0, mix(base, SKIN.ink, 0.16)); light.addColorStop(0.5, base); light.addColorStop(1, mix(base, SKIN.dark, 0.28));
@@ -93,7 +97,7 @@ function drawSlab(slot: number, s: Slab): HTMLCanvasElement
     // 彫った溝を1周。押してほしいボタンは、溝に灯りが入る
     const groove = slab(w - 18 * k, h - 14 * k, rand, 0.5 * k, 5 * k, 0).map(([x, y]) => [x + 9 * k, y + 7 * k] as const);
     c.save();
-    if (lit) { c.shadowColor = glow; c.shadowBlur = 5 * dense; }
+    if (lit) { c.shadowColor = glow; c.shadowBlur = TONE.lineBlur * dense; }
     c.strokeStyle = lit ? line : SKIN.dark; c.globalAlpha = lit ? 0.95 : 0.75; c.lineWidth = lit ? 1.5 : 1.7 * k; c.stroke(shape(groove));
     c.restore();
     if (!lit) { c.strokeStyle = SKIN.ink; c.globalAlpha = 0.2; c.lineWidth = 0.9; c.stroke(shape(groove, 0.4, 1.3 * k)); c.globalAlpha = 1; }
@@ -129,7 +133,7 @@ export function mountStones(stage: HTMLElement): void
     for (const { b, w, h } of btns)
     {
         // 厚みは、ボタンの枠の中に収める（タイトルのように外へ出すと、すぐ下の帯や隣のボタンに重なる）。低いボタンほど薄い
-        const deep = Math.max(2, Math.min(STONE.deep, Math.round(h / 9))), low = Math.max(1, Math.round(deep / 3)), slot = shapeOf(b), cap = document.createElement("span");
+        const deep = Math.max(THICK.min, Math.min(STONE.deep, Math.round(h / THICK.per))), low = Math.max(1, Math.round(deep / THICK.press)), slot = shapeOf(b), cap = document.createElement("span");
         const box = { w, h: h - deep, lit: b.classList.contains("on") ? "cyan" : b.classList.contains("go") ? "gold" : null } as const;
         cap.className = "cap"; cap.append(...Array.from(b.childNodes));
         b.style.setProperty("--deep", deep + "px"); b.style.setProperty("--sink", deep - low + "px");

@@ -5,7 +5,7 @@ import { Card, cardsStarter, mergeCard, Run } from "../core";
 import floors from "../../data/floors.json";
 import { logoSvg } from "./logo";
 import { markSvg } from "./marks";
-import { SKIN } from "./skin";
+import { SIZE, SKIN } from "./skin";
 import { stoneBtn } from "./stone";
 
 /** 消える前に聞く内容。new＝ひとりの続きが消える、create＝みんなの続きが消える */
@@ -27,7 +27,7 @@ const mpNote = (m: MpSaved): string => m.names.length + "人・" + (m.run.floorI
 export function titleHtml(solo: Run | null, mp: MpSaved | null): string
 {
     const saved = (solo ? stoneBtn(0, "resume", "つづきから", true, "ひとり・" + soloNote(solo)) : "") + (mp ? stoneBtn(1, "mpresume", "みんなでつづきから", true, mpNote(mp)) : ""), first = !saved;      // 続きが無ければ、遊ぶボタンのほうを金色にする
-    return '<div class="title">' + logoSvg(364) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + stoneBtn(2, "new", "ひとりで遊ぶ", first) + stoneBtn(3, "menu", "みんなで遊ぶ", first) + "</div>" +
+    return '<div class="title">' + logoSvg(SIZE.logoW) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + stoneBtn(2, "new", "ひとりで遊ぶ", first) + stoneBtn(3, "menu", "みんなで遊ぶ", first) + "</div>" +
         '<div class="links"><button data-act="guide">あそびかた</button><button data-act="credits">クレジット</button></div>' +
         '<div class="ver">版 ' + APP_VERSION + "</div></div>";
 }
@@ -36,17 +36,19 @@ export function titleHtml(solo: Run | null, mp: MpSaved | null): string
 export function askHtml(ask: Ask, solo: Run | null, mp: MpSaved | null): string
 {
     const what = ask === "new" ? "ひとりの続き（" + (solo ? soloNote(solo) : "") + "）" : "みんなの続き（" + (mp ? mpNote(mp) : "") + "）";
-    return page('<div class="t" style="font-size:30px">前の続きが消えます</div><div>' + what + "は、新しく始めると、もう遊べなくなります。</div>" +
+    return page('<div class="t">前の続きが消えます</div><div>' + what + "は、新しく始めると、もう遊べなくなります。</div>" +
         '<div class="menu">' + btn("askno", "やめる", true) + btn(ask === "new" ? "newyes" : "createyes", ask === "new" ? "消して、はじめから" : "消して、部屋を作る") + "</div>");
 }
 
+/** あそびかたの敵の攻撃は、守りよりこれだけ大きくする（全部は防げず、残りを受けることを見せるため） */
+const GUIDE_LEFT = 4;
 /** あそびかた（1枚）。守りと合成を知らないと勝てないので、その2つにしぼる（docs/tutorial.md）。数字は、ゲームの最初のカードと同じ計算で出す */
 export function guideHtml(card: (c: Card, left: number, top: number) => string): string
 {
-    const { atk, def } = cardsStarter(), mixed = mergeCard(atk, atk), hit = def.g + 4;      // 敵の攻撃の例。守りで全部は防げない大きさにして、残りを受けることを見せる
+    const { atk, def } = cardsStarter(), mixed = mergeCard(atk, atk), hit = def.g + GUIDE_LEFT;
     const step = (n: number, title: string, art: string, text: string): string => '<div class="step"><h3>' + n + "　" + title + '</h3><div class="fig">' + art + "</div><p>" + text + "</p></div>";
     const sign = (t: string, left: number, top: number): string => '<div class="abs hd" style="left:' + left + "px;top:" + top + 'px;width:30px;text-align:center;font-size:20px;color:' + SKIN.gold + '">' + t + "</div>";
-    return page('<div class="t" style="font-size:30px">あそびかた</div><div class="steps">' +
+    return page('<div class="t">あそびかた</div><div class="steps">' +
         step(1, "敵の行動を見る", '<div class="abs" style="left:78px;top:4px">' + markSvg("fight", 46) + '</div><div class="intent" style="left:12px;width:178px;top:62px">敵の次の行動<br><b>' + hit + "</b> ダメージ</div>", "敵が次に何をするかは、いつも出ている。まず、ここを見よう。") +
         step(2, "守って減らす", card(def, 12, 4) + sign("→", 118, 56) + '<div class="intent" style="left:150px;width:96px;top:42px">受けるのは<br><b>' + (hit - def.g) + "</b></div>", "守りの分だけ、ダメージが減る<span style='white-space:nowrap'>（" + hit + "－" + def.g + "）</span>。守りは、次の自分の番で消える。") +
         step(3, "合成して強くする", card(atk, 8, 4) + card(atk, 36, 4) + sign("→", 141, 56) + card(mixed, 172, 4), "同じカード2枚を1枚にできる（" + atk.a + "＋" + atk.a + "→" + mixed.a + "）。エネルギーを" + floors.player.mergeCost + "使う。") +
@@ -64,5 +66,5 @@ const CREDITS: readonly [string, string, string][] = [
 ];
 export function creditsHtml(): string
 {
-    return page('<div class="t" style="font-size:30px">クレジット</div><div>Mazemaw は、次の文字と部品を使っています。</div><table class="credits">' + CREDITS.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</table>" + btn("back", "もどる", true));
+    return page('<div class="t">クレジット</div><div>Mazemaw は、次の文字と部品を使っています。</div><table class="credits">' + CREDITS.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</table>" + btn("back", "もどる", true));
 }

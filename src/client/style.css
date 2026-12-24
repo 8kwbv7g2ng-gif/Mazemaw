@@ -59,7 +59,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.dim{pointer-events:none}
 .stone,.btn{text-shadow:0 -1.5px 0 var(--dark),0 1px 0 color-mix(in srgb,var(--stone) 70%,transparent)}
 .stone.go,.btn.go{color:var(--gold);text-shadow:0 0 9px color-mix(in srgb,var(--fire) 85%,transparent),0 -1px 0 var(--dark)}
-.btn.on{color:var(--cyan)}
+.btn.on{color:var(--cyan)}      /* 光る溝は stone.ts が描く（変更前は、シアンの枠と 0 0 10px の影） */
 .stone canvas,.btn canvas{position:absolute;pointer-events:none}
 .btn canvas{margin:-2px 0 0 -2px}
 .cap{position:relative;display:block;top:calc(var(--deep) / -2)}      /* 厚みの分だけ、文字を表の面の真ん中へ上げる */
@@ -128,7 +128,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.pas .cap{display:flex;flex-direction:column;align-items:center;gap:10px}      /* 中身は .cap が包むので、たて並びは .cap に付ける */
 .btn.pas .pn{font-size:22px;color:var(--gold)}
 /* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
-.btn.pas .pt{color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
+.btn.pas .pt{color:var(--text);/* 選んだとき（.on）のシアンを、説明文には移さない */font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
 .btn.pas .pk{font-family:var(--font-body);font-size:12px;color:var(--cyan)}
 /* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
 .itemart{display:block;flex:none;pointer-events:none}
@@ -136,6 +136,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.pic .itemart{margin:2px auto 3px}
 .card.pic .ds{margin-top:0;padding-top:3px}
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
+/* 横は隠す：石板の絵はボタンの外まで（灯りのぶん）あるので、そのままだと横にも動く一覧になる */
 .bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto;overflow-x:hidden}
 .bag>*{flex:none}
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
@@ -159,14 +160,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 #stage[data-backdrop="title"] .backdrop>i:not(.veil){left:-150px;top:-16px;width:1100px;height:619px}
 #stage[data-backdrop="title"] .backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--dark) 82%,transparent) 0,transparent 34%,transparent 46%,color-mix(in srgb,var(--dark) 88%,transparent) 88%),radial-gradient(ellipse 330px 200px at 400px 190px,transparent 40%,color-mix(in srgb,var(--dark) 74%,transparent) 100%)}
 #stage[data-backdrop="title"]>.dust{display:none}      /* 手前のチリは、戦闘のキャラの前に置く物 */
+/* タイトルのまわりの画面。後ろの門をうっすら見せて、同じ場所にいる感じを残す（変更前は、部屋づくりと待合が --paper のベタ塗り） */
 .over.page{background:color-mix(in srgb,var(--paper) 88%,transparent)}
+.over.page .t{font-size:30px}
 .title{position:absolute;inset:0}
-.logo{position:absolute;left:218px;top:6px;overflow:visible;pointer-events:none}
+.logo{position:absolute;left:0;right:0;margin:auto;top:6px;overflow:visible;pointer-events:none}
 .logo text{font-family:var(--font-head);font-size:98px}
 .title .col{position:absolute;left:0;right:0;bottom:66px;display:flex;flex-direction:column;align-items:center;gap:11px}
 .title .row{display:flex;gap:12px}
-/* タイトルの大きい石板。大きさと沈む深さは stone.ts の STONE（deep－sink）と同じ */
-.stone{--sink:4px;position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:18px;line-height:1.2;color:var(--text)}
+/* タイトルの大きい石板。文字は 17（見本は 18。ボタンの文字は 14〜17 の決まりに合わせた）。大きさと沈む深さは stone.ts の STONE（deep－sink）と同じ */
+.stone{--sink:4px;position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:17px;line-height:1.2;color:var(--text)}
 .stone.go{height:54px}
 .stone span{position:relative;display:block}
 .stone small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text)}
