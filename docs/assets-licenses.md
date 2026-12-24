@@ -33,6 +33,7 @@
 | 10 | 絵（`src/client/art/items.webp`・`relics.webp` と、同じ名前の `.json`） | アイテム16種とレリック11種のイラスト（それぞれ1枚に並べた画像） | 自作。Claude Code がコードで描いた（`tools/make-item-art.mjs`・`tools/item-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23・24 Claude Code が作成 | 描き直すときは `node tools/make-item-art.mjs`（レリックだけなら `SHEET=relics`） |
 | 11 | 絵（2026-12-23 からゲームで使用中：`src/client/art/gear_*.webp`） | 武器・防具の絵。鉄の剣・鋼の剣・古びた短剣・革の鎧・鋼の鎧・木の盾と、布で包んだ「仮の武器」「仮の防具」（名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-gear-art.mjs`・`tools/gear-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成。2026-12-24 アイテムとレリックの絵に合わせて描き直した（塗り方は `tools/item-art/paint.glsl` と同じ。これも自作） | 描き直すときは `node tools/make-gear-art.mjs` |
 | 12 | 開発の道具（製品には入らない。絵の拡大に使う） | Real-ESRGAN の realesr-animevideov3-x4（PyPI の realesrgan-ncnn-py 2.0.0 に入っているモデル）、ncnn、opencv-python-headless | https://pypi.org/project/realesrgan-ncnn-py/ | 包みは BSD-3-Clause（Claude がパッケージの表示で確認）。モデル自体の条文は未確認 | 未確認 | 未確認 | 製品に入らないので不要の見込み | 2026-12-23 Claude が確認 | ユノの待機の絵の拡大（`Tools/pose-guides/yuno/src/idle-art.py`）。もとの絵は 7 番 |
+| 13 | 絵（2026-12-23 からゲームで使用中：`src/client/art/cards/*.webp`） | カードの絵。5つの役割の各66枚（専用58・合成だけ8）と、ふつうのカード3枚（`atk.webp`・`def.webp`・`mix.webp`） | 自作。Claude Code がコードで描いた（`tools/make-card-art.mjs`・`tools/card-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-card-art.mjs`。一覧で見るときは `npm run gallery -- attack` |
 
 ## クレジット表記（公開版に載せる文）
 
