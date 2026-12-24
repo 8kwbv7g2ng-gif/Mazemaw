@@ -98,6 +98,9 @@ try
     ok("捨て札に切りかえられる。空なら、そう書いてある", (await shown()) === 0 && await ev(() => document.querySelector(".piles").textContent.includes("まだ無い")));
     await page.keyboard.press("Escape");
     ok("Esc で、戦いにもどる（設定は開かない）", (await page.$(".piles")) === null && (await page.$(".settings")) === null);
+    await tap("[data-act=deck]");
+    ok("「デッキ」も同じ見せ方で、全部のカードが名前つきで出る", await ev(() => [...document.querySelectorAll(".bagview .one")].reduce((n, e) => n + Number(e.querySelector(":scope>b")?.textContent.slice(1) ?? 1), 0)) === deck && await ev(() => [...document.querySelectorAll(".bagview .nm")].every(e => e.textContent.length > 1)));
+    await tap("[data-act=invclose]");
     ok("敵の体力も、自分と同じ形の棒で出る", await ev(() => { const [a, b] = [document.querySelector(".hp.big:not(.foe)"), document.querySelector(".hp.foe")].map(e => e.getBoundingClientRect()); return document.querySelectorAll(".hp.foe").length === 1 ? Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1 : document.querySelectorAll(".hp.foe").length > 1; }));
     const dots = () => ev(() => document.querySelector(".dust").toDataURL().length + ":" + document.querySelector(".dust").toDataURL().slice(-400));
     const d0 = await dots(); await page.waitForTimeout(400);

@@ -13,7 +13,8 @@
     "e2e:solo": "node tools/e2e-solo.mjs",
     "e2e:room": "node tools/e2e-room.mjs",
     "e2e:shop": "node tools/e2e-shop.mjs",
-    "e2e:settings": "node tools/e2e-settings.mjs"
+    "e2e:settings": "node tools/e2e-settings.mjs",
+    "check:cards": "node tools/card-check.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

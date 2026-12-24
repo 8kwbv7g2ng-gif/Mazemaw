@@ -1,13 +1,14 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    cardKind, cardDef, rarityOf, RARITY_NAMES, effDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    cardDef, effDef, Battle, foeCount, foeHp, foeSt, intentOf, liveFoes, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, intent, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
 } from "../core";
 import floors from "../../data/floors.json";
 import { HUD, SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero, tryShake } from "./hero";
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
+import { cardGrid, cardHtml } from "./card";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
 import { mapShape, ringKind } from "./mapshape";
@@ -333,8 +334,6 @@ function mapHtml(): string
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
 }
 
-interface CardPos { ready?: boolean; ba?: number; bg?: number; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
-
 /** 武器・防具・アイテムの見た目（カードと同じ大きさ）。どれも「名前・絵・効果」の順に並べる */
 function gearCardHtml(kind: "weapon" | "armor" | "item", id: string, left: number, top: number): string
 {
@@ -373,22 +372,6 @@ function sellButtons(m: { weapon: string | null; armor: string | null; items: st
     if (tab === 1) { add("武器", "weapon", 0, gearDef("weapon", m.weapon)); add("防具", "armor", 0, gearDef("armor", m.armor)); }
     if (tab === 2) m.items.forEach((id, i) => add("道具", "item", i, gearDef("item", id)));
     return out.join("");
-}
-
-/** カードの見た目：枠・費用・名前・絵・効果の説明。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方＝金） */
-function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
-{
-    const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0;
-    const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0;
-    const name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御")) + "＋".repeat(c.n);
-    const sword = '<g><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="' + SKIN.steel + '" stroke="' + SKIN.ink + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="' + SKIN.gold + '" stroke-width="3" stroke-linecap="round"/></g>';
-    const shield = '<path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="' + SKIN.def + '" stroke="' + SKIN.steel + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="' + SKIN.steel + '" stroke-width="2"/>';
-    const long = (def?.text ?? "").length > 12 || !!def?.pair;                         // 説明が長いカードは、絵を省いて文字の場所を広げる
-    const art = long ? "" : mix ? '<svg width="64" height="48" viewBox="0 0 60 48"><g transform="translate(-6 2) scale(0.9)">' + shield + '</g><g transform="translate(14 -2) scale(0.9)">' + sword + "</g></svg>"
-        : atk ? '<svg width="64" height="48" viewBox="0 0 48 48"><g transform="translate(2 2)">' + sword + "</g></svg>" : '<svg width="64" height="48" viewBox="0 0 60 52">' + shield + "</svg>";
-    const rows = (c.a ? "<div><b>" + (c.a + (pos.ba ?? 0)) + "</b> ダメージ</div>" : "") + (c.g ? "<div><b>" + (c.g + (pos.bg ?? 0)) + "</b> 守り</div>" : "") + (def?.text ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.sub + '">' + esc(def.text) + "</div>" : "") + (def?.pair ? '<div style="font-size:10px;line-height:1.2;color:' + SKIN.cyan + '">◇' + esc(def.pair) + "</div>" : "");   // 武器・防具の＋も入れた数を出す
-    const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;z-index:" + (pos.z ?? 1);
-    return '<button class="card ' + (long ? "lg " : "") + (mix ? "t-mix" : atk ? "t-atk" : fxOnly ? "t-mix" : "t-def") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="kd" style="position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;color:' + (cardKind(c) === "power" ? SKIN.cyan : cardKind(c) === "attack" ? SKIN.atk : SKIN.def) + '">' + ({ attack: "攻撃", skill: "スキル", power: "強化" })[cardKind(c)] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "") + '</span><span class="cost">' + (def?.cost ?? 1) + '</span><span class="nm' + (long && name.length > 5 ? " s" : "") + '">' + name + "</span>" + art + '<span class="ds">' + rows + "</span></button>";
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
@@ -522,21 +505,14 @@ function feetHtml(mid: number, bar: string, name: string, tags: [string, string]
         (tags.length ? '<div class="abs tags" style="left:' + (mid - 140 + shift) + 'px;width:280px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
 }
 
-const PILE_FIT = 14;      // 札の束の画面で、動かさずに見える数（7枚×2段）
-const kindOf = (c: Card): number => c.a > 0 ? (c.g > 0 ? 1 : 0) : c.g > 0 ? 2 : 3;      // 攻撃・反撃・守り・効果だけ
-
-/** 山札か捨て札の中身。山札は、引く順番が分かってしまわないように、必ず種類の順に並べる。同じカードは1枚にまとめて「×枚数」を付ける */
+/** 山札か捨て札の中身。並べ方は cardGrid（山札は、引く順番が分からないように、種類の順） */
 function pileHtml(b: Battle, pl: number, k: number): string
 {
-    const s = b.st[pl], bo = b.bonus?.[pl], piles = [s?.draw ?? [], s?.disc ?? []], cards = piles[k] ?? [];
-    const same = new Map<string, { c: Card; n: number }>();
-    for (const c of cards) { const id = [kindOf(c), c.id ?? "", c.n, c.a, c.g].join("/"), e = same.get(id); if (e) e.n++; else same.set(id, { c, n: 1 }); }
-    const order = [...same.entries()].sort(([x, p], [y, q]) => kindOf(p.c) - kindOf(q.c) || q.c.a + q.c.g - p.c.a - p.c.g || (x < y ? -1 : 1));
-    const grid = order.map(([, { c, n }]) => '<div class="one">' + cardHtml(c, -1, false, { left: 0, top: 0, act: "noop", ba: bo?.a, bg: bo?.g }) + (n > 1 ? "<b>×" + n + "</b>" : "") + "</div>").join("");
+    const s = b.st[pl], piles = [s?.draw ?? [], s?.disc ?? []], cards = piles[k] ?? [], grid = cardGrid(cards, b.bonus?.[pl]);
     const tabs = ["山札", "捨て札"].map((t, i) => '<button class="btn flow' + (i === k ? " go" : "") + '" data-act="pile" data-i="' + i + '" style="min-width:130px;height:40px;padding:0 14px;font-size:15px">' + t + "　" + (piles[i]?.length ?? 0) + "枚</button>").join("");
     const hint = k === 0 ? (cards.length ? "これから引くカード（引く順番ではなく、種類の順に並べている）" : "山札は空。次に引くときに、捨て札を混ぜて山札にもどす") : cards.length ? "使ったカードと、番の終わりに手札に残ったカード。山札が無くなると、山札にもどる" : "捨て札は、まだ無い";
-    const more = order.length > PILE_FIT ? "。下へ動かすと、続きがある" : "";
-    return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '"><div class="cards">' + grid + "</div></div>" +
+    const more = grid.more ? "。下へ動かすと、続きがある" : "";
+    return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '">' + grid.html + "</div>" +
         '<button class="btn flow go" data-act="pileclose">戦いにもどる</button></div>';
 }
 
@@ -656,9 +632,8 @@ function inventoryHtml(): string
         return '<div class="over" style="background:var(--dark)">' + (d ? itemArt(d.id, SIZE.pickArt) : "") + '<div class="t" style="font-size:30px">' + esc(d?.name ?? "") + '</div><div>' + esc(d?.text ?? "") + "<br>だれに使う？</div>" + names + '<button class="btn flow" data-act="usecancel">やめる</button></div>';
     }
     const mine = who === ME;
-    const who_ = (mine ? "★" : "") + esc(nameOf(who));
-    const pick = [0, 1, 2, 3].filter(p => run.members[p]).map(p => '<button class="btn flow' + (p === who ? " go" : "") + '" data-act="invwho" data-i="' + p + '" style="min-height:0;padding:4px 12px;font-size:13px">' + (p === ME ? "★" : "") + esc(nameOf(p)) + "</button>").join("");
-    const tabs = ["持ち物", "デッキ（" + m.deck.length + "）"].map((t, k) => '<button class="btn flow' + (k === app.invTab ? " go" : "") + '" data-act="invtab" data-i="' + k + '" style="min-height:0;padding:4px 14px;font-size:13px">' + t + "</button>").join("");
+    const pick = [0, 1, 2, 3].filter(p => run.members[p]).map(p => '<button class="btn flow' + (p === who ? " go" : "") + '" data-act="invwho" data-i="' + p + '">' + (p === ME ? "★" : "") + esc(nameOf(p)) + "</button>").join("");
+    const tabs = ["持ち物", "デッキ　" + m.deck.length + "枚"].map((t, k) => '<button class="btn flow' + (k === app.invTab ? " go" : "") + '" data-act="invtab" data-i="' + k + '">' + t + "</button>").join("");
     let body: string, worn = "";
     if (app.invTab === 0)
     {
@@ -675,15 +650,11 @@ function inventoryHtml(): string
     }
     else
     {
-        const count = new Map<string, { c: Card; n: number }>();
-        for (const c of m.deck) { const k = c.a + "/" + c.g + "/" + c.n; const e = count.get(k); if (e) e.n++; else count.set(k, { c, n: 1 }); }
-        const chips = [...count.values()].sort((x, y) => (y.c.a + y.c.g) - (x.c.a + x.c.g)).map(({ c, n }) =>
-            '<span style="display:inline-block;margin:3px;padding:3px 8px;border:2px solid ' + (c.a > 0 && c.g > 0 ? SKIN.gold : c.a > 0 ? SKIN.atk : SKIN.def) + ';border-radius:6px;font-size:13px">' +
-            (c.a > 0 && c.g > 0 ? "反撃 " + c.a + "／" + c.g : c.a > 0 ? "攻撃 " + c.a : "守り " + c.g) + "＋".repeat(c.n) + (n > 1 ? " ×" + n : "") + "</span>").join("");
-        body = '<div style="max-width:620px;line-height:1.9">' + chips + "</div>";
+        const grid = cardGrid(m.deck);
+        body = "<div>種類の順に並べている" + (grid.more ? "。下へ動かすと、続きがある" : "") + "</div>" + grid.html;
     }
-    return '<div class="over" style="background:var(--dark);gap:10px;padding:10px 0"><div class="t" style="font-size:30px">' + who_ + " の持ち物</div>" +
-        '<div style="display:flex;gap:8px">' + pick + '</div><div style="display:flex;gap:8px">' + tabs + '</div>' + worn + '<div class="bag' + (worn ? " mid" : "") + '">' + body + "</div>" +
+    // だれの物かは、金のボタンで分かるので、大きな見出しは置かない（変更前は「★自分 の持ち物」。カードを2段見せる高さが要るため）
+    return '<div class="over bagview"><div class="tabs">' + pick + '<i></i>' + tabs + "</div>" + worn + '<div class="bag' + (worn ? " mid" : "") + '" data-scroll="bag' + who + "/" + app.invTab + '">' + body + "</div>" +
         '<button class="btn flow go" data-act="invclose">閉じる</button></div>';
 }
 

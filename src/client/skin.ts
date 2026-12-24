@@ -67,7 +67,7 @@ export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 7
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
-export function applySkin(root: HTMLElement): void
+export function applySkin(root: { style: { setProperty(name: string, value: string): void } }): void      // 画面の型（HTMLElement）に頼らない書き方。画面なしのテストからも、このファイルを読めるように
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
     root.style.setProperty("--font-head", FONT.head);

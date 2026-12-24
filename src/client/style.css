@@ -131,13 +131,18 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes bflash{0%{opacity:.75}20%{opacity:.5}100%{opacity:0}}
 @keyframes bpop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 
-/* 説明が長いカード：絵を省き、文字を詰めて、下の「攻撃・スキル」の段と重ならないようにする */
-.card.lg .nm{font-size:14px;margin-bottom:2px}
-.card.lg .ds{padding-bottom:14px;margin-top:0}
-.card.lg .ds div{font-size:10px!important;line-height:1.2!important}
-.card.lg .ds b{font-size:15px}
-.card.lg .nm.s{font-size:12px;margin-top:4px}
-.card.lg .kd{font-size:9px!important;white-space:nowrap}
+/* カード1枚（card.ts）。上から、名前・絵・数字と説明・種類。絵は余った高さに合わせて縮み、小さすぎるときは消える */
+.card.play{display:flex;flex-direction:column;padding:4px 3px 1px}
+.play .nm{flex:none;margin:1px 0 0 14px;line-height:19px;white-space:nowrap}
+.play .nm.two{white-space:normal;text-wrap:balance;line-height:13px}
+.play .art{flex:1 1 0;min-height:0;position:relative;container-type:size}
+.play .art svg{position:absolute;inset:0;width:100%;height:100%;max-height:48px;margin:auto}
+@container (max-height:17px){.play .art svg{display:none}}
+.play .ds,.play.t-mix .ds{flex:none;margin:2px 3px 0;padding-top:2px;line-height:1.2}
+.play.two .ds>div:not(.tx){line-height:17px}
+.play .tx{font-size:var(--tx);line-break:strict;color:var(--text)}.play .tx.pair{color:var(--cyan)}
+.play .kd{flex:none;display:flex;justify-content:center;gap:6px;font-size:10px;line-height:13px;white-space:nowrap}.play .kd i{font-style:normal}
+.play .kd:has(i:nth-child(3)){gap:3px;letter-spacing:-.4px}      /* 「スキル 1戦1回 超レア」が、1行に収まるように */
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く。左に仲間の行が入るので、右へ寄せた（変更前 left 130・骨組み 88・ノア 66。まん中は skin.ts の HUD.heroMid） */
 .hero{left:166px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
 /* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
@@ -154,7 +159,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bag>*{flex:none}
 /* 山札・捨て札の中身。カードは手札と同じ絵を、7枚ずつ並べる。3段目は、続きがあると分かるように、頭だけ見える高さにする */
 .over.piles{gap:8px;padding:10px 0;background:color-mix(in srgb,var(--dark) 95%,transparent);font-size:13px}
-.piles .tabs{display:flex;gap:8px}.piles .bag{height:306px}
+.piles .tabs,.bagview .tabs{display:flex;gap:8px}.piles .bag{height:306px}
+/* 持ち物とデッキの画面。上の1列に、だれの物か（左）と、持ち物・デッキの切りかえ（右） */
+.over.bagview{gap:8px;padding:10px 0;background:var(--dark);font-size:14px}
+.bagview .tabs i{width:10px}.bagview .tabs .btn{max-width:130px;height:40px;padding:0 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:776px;padding:8px 0}
 .cards .one{position:relative;width:104px;height:136px}
 .cards .card{pointer-events:none}     /* 見るだけ。浮かせない */
