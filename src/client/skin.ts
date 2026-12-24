@@ -74,6 +74,15 @@ export const FONT = {
 export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
 
 /**
+ * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
+ * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）、gearW・gearH＝武器・防具の横長カード（2列2段で、品物と買うの場所いっぱい。買うボタンは無く、押すと「くわしく見る」が開く）
+ * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
+ */
+export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44, gearW: 242, gearH: 88 } as const;
+/** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
+export const UNWATCH_TOP = 368;
+
+/**
  * プレイヤーの表記（hud.ts）の大きさ。face〜＝顔、stat＝体力とコインの印、item・relic＝上の帯の小さな絵、relics＝帯に並べるレリックの数（多いときは「＋2」のように省く）、
  * shield〜＝守りの盾、orb〜＝エネルギーの玉（変更前 296。下に山札の枚数を入れた）、mate〜＝左の仲間の行（高さ46＋間6。間は ui-rules の「6以上」）、
  * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、skillTop＝ボタンで使うパッシブの高さの位置、foeMid＝敵のまん中、

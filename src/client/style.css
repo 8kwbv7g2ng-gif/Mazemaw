@@ -239,8 +239,11 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
 .worn .card .ds b{font-size:14px}
 .worn .card.none{pointer-events:none}
-/* 店の武器・防具：横長のカード。絵と段の札が左、名前と効果が右。位置は app.ts の GEAR_POS（幅と高さをそろえて直す） */
-.card.gear{display:flex;align-items:center;gap:7px;width:246px;height:75px;padding:0 6px;text-align:left}
+/* 店の品物（カード・アイテム・レリック）。見るだけで、買うのは下のボタン。押しても何も起きないので、浮かせない */
+.goods{display:contents}
+.goods .card{pointer-events:none}
+/* 店の武器・防具：横長のカード。絵と段の札が左、名前と効果が右。位置と大きさは skin.ts の SHOP */
+.card.gear{display:flex;align-items:center;gap:7px;padding:0 6px;text-align:left}
 .card.gear:hover{transform:none;background:var(--tile)}
 .card.gear>span:first-child{flex:none;width:52px;text-align:center}
 .card.gear .itemart{margin:0 auto}
