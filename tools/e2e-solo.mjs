@@ -46,7 +46,7 @@ try
     ok("版の番号が出ている", /版 \d+\.\d+/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")));
 
     // 続きがあるときの「はじめから」：聞いてから消す。みんなの続きは、ひとりで始めなおしても残る
-    await page.click("[data-act=new]", F);
+    await page.click("[data-act=new]", F); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);      // はじめに、パッシブを1つ選ぶ
     const saved = k => page.evaluate(k => localStorage.getItem(k), k);
     const solo = await saved("mazemaw-save");
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
@@ -59,15 +59,15 @@ try
     await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
     await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
     await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
-    ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "map" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
+    ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "passive" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
     ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
     ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
 
-    const seen = new Set(); const endings = [];
+    const seen = new Set(); const endings = []; let picked = 0, used = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか。敵を選ぶ透明の枠（foe）は別
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
-    let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
+    let shot = { passive: 0, map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
@@ -78,8 +78,16 @@ try
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
             if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
+            else if (s === "passive")
+            {
+                // 階の最初：3つのどれかを押して、「これにする」で決める
+                const p3 = await page.$$("[data-act=pas]");
+                if (p3.length !== 3) throw new Error("パッシブの選択肢が3つでない：" + p3.length);
+                await p3[Math.floor(Math.random() * 3)].click(F); await page.click("[data-act=pasok]", F); picked++;
+            }
             else if (s === "battle")
             {
+                const sk = await page.$("[data-act=skill].go"); if (sk && Math.random() < 0.5) { await sk.click(F); used++; }      // ボタンで使うパッシブ
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
                 const cards = await page.$$(".card");
                 if (cards.length >= 2 && Math.random() < 0.3)
@@ -105,10 +113,15 @@ try
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
     ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
+    ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);
+    ok("新しく始めると、まずパッシブを選ぶ画面になる", (await screen()) === "passive");
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=resume]", F);
+    ok("選ぶ前にページを開き直しても、選ぶ画面から続けられる", (await screen()) === "passive");
+    await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);
     for (let i = 0; i < 3; i++) { const n = await page.$$(".tile.near"); if (!n.length) break; await n[0].click(F); if ((await screen()) !== "map") break; }
     if ((await screen()) === "map")
     {

@@ -9,7 +9,7 @@ import { SKIN } from "./skin";
 
 /** タイトルの板の大きさ（舞台の px）。hGo＝いちばん押してほしいボタンの高さ、deep＝板の厚み、sink＝押したときの厚み。w・h・hGo は style.css の .stone と同じにする */
 const STONE = { w: 270, h: 44, hGo: 54, deep: 6, sink: 2, pad: 26 } as const;
-/** 光らせ方。gold＝押してほしい、cyan＝合成モード（色の意味は skin.ts） */
+/** 光らせ方。gold＝押してほしい、cyan＝合成モード・選びかけ・構え中（色の意味は skin.ts） */
 type Lit = "gold" | "cyan" | null;
 /** 1枚の石板。w・h＝表の面の大きさ、deep＝板の厚み（面の下に付く） */
 interface Slab { w: number; h: number; deep: number; lit: Lit; down: boolean }
@@ -112,8 +112,8 @@ function slabFor(used: Map<string, number>, slot: number, s: Slab): HTMLCanvasEl
 }
 
 const SHAPES = 5, FIRST = 10;                              // .btn の石の形は5種類（タイトルの 0〜3 とは別の番号）。増やすと、とっておく絵が増える
-/** ボタンの中身（操作の名前と番号）から、石の形を決める。画面を作り直しても、同じボタンは同じ形になる */
-const shapeOf = (b: HTMLElement): number => FIRST + [...(b.dataset.act ?? "") + (b.dataset.i ?? "") + (b.dataset.sid ?? "") + (b.dataset.m ?? "")].reduce((n, ch) => n + ch.charCodeAt(0), 0) % SHAPES;
+/** ボタンの data-*（操作の名前や番号）から、石の形を決める。画面を作り直しても、同じボタンは同じ形になる */
+const shapeOf = (b: HTMLElement): number => FIRST + [...Object.values(b.dataset).join("")].reduce((n, ch) => n + ch.charCodeAt(0), 0) % SHAPES;
 
 /** 石板の絵を、画面の全部のボタンに付ける。画面を作り直すたびに呼ぶ */
 export function mountStones(stage: HTMLElement): void

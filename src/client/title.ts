@@ -44,7 +44,7 @@ export function askHtml(ask: Ask, solo: Run | null, mp: MpSaved | null): string
 export function guideHtml(card: (c: Card, left: number, top: number) => string): string
 {
     const { atk, def } = cardsStarter(), mixed = mergeCard(atk, atk), hit = def.g + 4;      // 敵の攻撃の例。守りで全部は防げない大きさにして、残りを受けることを見せる
-    const step = (n: number, title: string, art: string, text: string): string => '<div class="step"><h3>' + n + "　" + title + '</h3><div class="art">' + art + "</div><p>" + text + "</p></div>";
+    const step = (n: number, title: string, art: string, text: string): string => '<div class="step"><h3>' + n + "　" + title + '</h3><div class="fig">' + art + "</div><p>" + text + "</p></div>";
     const sign = (t: string, left: number, top: number): string => '<div class="abs hd" style="left:' + left + "px;top:" + top + 'px;width:30px;text-align:center;font-size:20px;color:' + SKIN.gold + '">' + t + "</div>";
     return page('<div class="t" style="font-size:30px">あそびかた</div><div class="steps">' +
         step(1, "敵の行動を見る", '<div class="abs" style="left:78px;top:4px">' + markSvg("fight", 46) + '</div><div class="intent" style="left:12px;width:178px;top:62px">敵の次の行動<br><b>' + hit + "</b> ダメージ</div>", "敵が次に何をするかは、いつも出ている。まず、ここを見よう。") +
