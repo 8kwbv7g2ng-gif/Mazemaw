@@ -240,7 +240,7 @@ function showEnergy(stage: HTMLElement, prev: Shot | null, now: Shot, old: reado
     const wait = turned || !prev ? ENERGY.turn : hit, mine = energyGain(prev, now, who);
     if (mine > 0)
     {
-        const energy = now.people[who]?.energy ?? 0, dot = (k: number): Element | null | undefined => stage.querySelectorAll(".en i")[k], n = Math.min(SPARKS, mine, energy);
+        const energy = now.people[who]?.energy ?? 0, dot = (k: number): Element | undefined => { const ds = stage.querySelectorAll(".en i"); return ds[Math.min(k, ds.length - 1)]; }, n = Math.min(SPARKS, mine, energy);
         for (let k = 0; k < n; k++)
         {
             const i = energy - n + k, el = dot(i), at = wait + k * ENERGY.gap;
@@ -248,10 +248,10 @@ function showEnergy(stage: HTMLElement, prev: Shot | null, now: Shot, old: reado
             const to = spot(stage, el);
             spark(from, to, start, at, k);
             hold("energy", () => dot(i), [{ opacity: 0.15 }, { opacity: 0.15 }], start, 0, at + ENERGY.fly);
-            hold("energy", () => dot(i), [{ scale: "1" }, { scale: "2.1" }, { scale: ".85" }, { scale: "1" }], start, at + ENERGY.fly, ENERGY.pop);
+            hold("energy", () => dot(i), [{ scale: "1" }, { scale: energy > 5 ? "1.3" : "2.1" }, { scale: ".85" }, { scale: "1" }], start, at + ENERGY.fly, ENERGY.pop);
         }
         const end = dot(energy - 1);
-        if (end) plus(mine, [spot(stage, end)[0] + 26, spot(stage, end)[1]], start, wait + ENERGY.fly);
+        if (end) plus(mine, [spot(stage, end)[0] + (end as HTMLElement).offsetWidth / 2 + 23, spot(stage, end)[1]], start, wait + ENERGY.fly);      // 「● × 7」のように長いときも、右どなりに出す（変更前は、丸1つ分の幅に決めていた）
     }
     // 仲間にあげた分（番の始まりの分は、自分の分だけを見せる）
     if (prev && !turned) for (const p of Object.keys(now.people).map(Number)) if (p !== who)

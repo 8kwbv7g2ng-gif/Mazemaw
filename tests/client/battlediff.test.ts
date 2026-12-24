@@ -4,7 +4,10 @@ import { ailsGained, energyGain, mergeOf, playedOf, snap } from "../../src/clien
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard, useBattleItem } from "../../src/core/battle";
 import { Card, cardDef } from "../../src/core/cards";
 import { Rng } from "../../src/core/rng";
+import { useFixedNumbers } from "../core/fixed";
 import floors from "../../data/floors.json";
+
+useFixedNumbers();
 
 const A = (a: number): Card => ({ a, g: 0, n: 0 }), G = (g: number): Card => ({ a: 0, g, n: 0 });
 /** 効果つきのカード（data/cards.json の id） */
@@ -92,6 +95,15 @@ describe("増えたエネルギーを数える", () =>
         before = snap(b, 0); endRound(b); beginRound(b, rng, {});
         expect(energyGain(before, snap(b, 0), 0)).toBe(0);
     });
+    it("パッシブで安くなったカードは、払った数で数える（増えたと間違えない）", () =>
+    {
+        const { b, rng, me } = fight([C("k10"), A(6)]);
+        me.pas = ["test"]; me.pst = { ...(me.pst as NonNullable<PlayerBattle["pst"]>), free1: true };      // この番の最初の1枚は、コスト0
+        let before = snap(b, 0); playCard(b, 0, 0, rng);
+        expect(energyGain(before, snap(b, 0), 0)).toBe(2);
+        me.pst.free1 = true; before = snap(b, 0); playCard(b, 0, 0, rng);
+        expect(energyGain(before, snap(b, 0), 0)).toBe(0);
+    });
     it("途中から観戦したときは、数えない", () =>
     {
         const { b, rng, me } = fight([A(6)]);
@@ -121,9 +133,11 @@ describe("状態異常のマーク", () =>
         expect(ailsGained(before, snap(b, 0))).toEqual([]);
     });
     it("出血は、重なったダメージの合計と、いちばん長い残りの回数", () => { expect(ailsOf({ bleed: [{ dmg: 3, turns: 3 }, { dmg: 4, turns: 1 }] })).toEqual([{ k: "bleed", dmg: 7, left: 3, power: 13 }]); });
-    it("何も付いていなければ、何も出さない", () => { expect([ailsText({}), ailsText({ poison: 0, weak: 0, stun: 0, bleed: [] })]).toEqual(["", ""]); });
-    it("4種類とも、説明が出る", () =>
+    it("何も付いていなければ、何も出さない", () => { expect([ailsText({}), ailsText({ poison: 0, weak: 0, stun: 0, vuln: 0, bleed: [] })]).toEqual(["", ""]); });
+    it("4つまでは残りの回数も出し、5つとも付いたら、1行に入るように短くする", () =>
     {
-        expect(ailsText({ bleed: [{ dmg: 3, turns: 2 }], poison: 4, weak: 2, stun: 1 })).toBe("出血：毎番 －3（あと2回）　毒：毎番 －4（1ずつ減る）　弱体：攻撃が弱い（あと2回）　しびれ：動けない（あと1回）");
+        const four = { bleed: [{ dmg: 3, turns: 2 }], poison: 4, weak: 2, stun: 1 };
+        expect(ailsText(four)).toBe("出血：毎番 －3（あと2回）　毒：毎番 －4（1ずつ減る）　弱体：攻撃が弱い（あと2回）　しびれ：動けない（あと1回）");
+        expect(ailsText({ ...four, vuln: 3 })).toBe("出血：毎番 －3　毒：毎番 －4　弱体：攻撃が弱い　しびれ：動けない　隙：受けるダメージ＋3");
     });
 });

@@ -1,10 +1,11 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, effDef, foeCount, foeSt, mergeCard } from "../core";
+import { Battle, Card, canMerge, cardCost, foeCount, foeSt, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 
-export interface Person { hand: Card[]; disc: Card[]; energy: number; played: number; free: boolean; done: boolean }
+/** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく */
+export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean }
 /** ある瞬間の戦い。who＝画面の左にいる人（自分か、観戦している相手）。ails は「敵の番号:種類」→ 強さ */
 export interface Shot { who: number; turn: number; people: Record<number, Person>; ails: Record<string, number> }
 
@@ -15,7 +16,7 @@ export function snap(b: Battle, who: number): Shot
     for (const p of b.ps)
     {
         const s = b.st[p];
-        if (s) people[p] = { hand: [...s.hand], disc: [...s.disc], energy: s.energy, played: s.played ?? 0, free: s.free ?? false, done: s.done };
+        if (s) people[p] = { hand: [...s.hand], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done };
     }
     for (let i = 0; i < foeCount(b); i++) for (const a of ailsOf(foeSt(b, i))) ails[i + ":" + a.k] = a.power;
     return { who, turn: b.turn, people, ails };
@@ -48,9 +49,9 @@ export function playedOf(prev: Shot, now: Shot, p: number): number
 {
     const a = prev.people[p], b = now.people[p];
     if (!a || !b || prev.turn !== now.turn || b.played !== a.played + 1) return -1;
-    const thrown = b.disc.length > a.disc.length ? b.disc[a.disc.length] : undefined;      // 出したカードは、いちばん先に捨て札へ行く（ほかの手札も捨てるカードがあるため、まずここを見る）
+    const thrown = b.spent[a.spent.length];                                                // 出したカードは、番の終わりまで脇に置かれる（ほかの手札も減るカードがあるため、まずここを見る。変更前は捨て札を見ていた）
     const k = thrown ? a.hand.findIndex(c => same(c, thrown)) : -1;
-    return k >= 0 ? k : a.hand.findIndex((c, i) => !same(c, b.hand[i]));                   // 捨て札に行かない「1戦1回」のカードと、山札を切り直したとき
+    return k >= 0 ? k : a.hand.findIndex((c, i) => !same(c, b.hand[i]));                   // 脇に置かれない「1戦1回」のカード
 }
 
 /**
@@ -63,7 +64,7 @@ export function energyGain(prev: Shot | null, now: Shot, p: number): number
     if (!b || b.done) return 0;
     if (!prev || !a) return now.turn === 1 && b.played === 0 ? Math.max(0, b.energy - base) : 0;      // 戦いの始まりだけ。途中から観戦したときは、カードで増えた分が混ざるので数えない
     if (prev.turn !== now.turn) return Math.max(0, b.energy - base);
-    const k = playedOf(prev, now, p), cost = k >= 0 ? (a.free ? 0 : effDef(a.hand[k])?.cost ?? 1) : mergeOf(prev, now, p) ? floors.player.mergeCost : 0;
+    const k = playedOf(prev, now, p), cost = k >= 0 ? a.costs[k] ?? 0 : mergeOf(prev, now, p) ? floors.player.mergeCost : 0;
     return Math.max(0, b.energy - (a.energy - cost));
 }
 
