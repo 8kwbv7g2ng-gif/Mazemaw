@@ -40,5 +40,5 @@ const HANDS: readonly Shape[] = [
 ];
 
 /** 商人の絵（height は 250 の升目に対する表示の高さ） */
-export const merchantImg = (height: number, style = ""): string =>
-    '<img alt="" draggable="false" src="' + artUrl("merchant", [...PACK, ...LANTERN, ...BODY, ...FACE, ...HANDS], 250, 250, 2, 2) + '" style="height:' + height + "px;width:" + height + "px;pointer-events:none;" + style + '">';
+export const merchantImg = (height: number, style = "", cls = ""): string =>
+    '<img class="' + cls + '" alt="" draggable="false" src="' + artUrl("merchant", [...PACK, ...LANTERN, ...BODY, ...FACE, ...HANDS], 250, 250, 2, 2) + '" style="height:' + height + "px;width:" + height + "px;pointer-events:none;" + style + '">';

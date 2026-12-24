@@ -25,7 +25,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 - 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。ユーザーの了解でゲームに入れた。キャラには背景の光を当てている（`src/client/relight.ts`）。Design への依頼はまだ無い
 - 2026-12-23 地図の画面を、手描きの迷宮の地図にした（部屋の形は `src/client/mapshape.ts`、紙と下絵は `mapsheet.ts`、手描きのマークは `marks.ts`）。色は「夜の古地図」にユーザーが決めた（見本は `Tools/style-samples/map-look/` の1番）
-- 2026-12-24 商人の店の見た目の見本5つを Code が作った（`Tools/style-samples/shop-look/`）。ユーザーが選ぶまで、ゲームは今のまま
+- 2026-12-24 商人の店を「迷宮の露店」にした（ユーザーが5つの見本から決定。`src/client/shopview.ts`）。品物33種と商人の絵は Code がコードで描いた（`goodsart.ts`・`merchant.ts`）
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

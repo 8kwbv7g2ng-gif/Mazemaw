@@ -131,6 +131,8 @@ export const GOODS_ART: Record<string, readonly Shape[]> = {
     r10: [{ d: "O 32 32 26 26", c: SKIN.gold }, { d: "O 32 32 20 20", w: thin }, { d: "M32 32 Q20 30 22 21 Q31 18 32 32 Q33 18 42 21 Q44 30 32 32 Q44 34 42 42 Q33 45 32 32 Q31 45 22 42 Q20 34 32 32 Z", c: SKIN.enemy }, { d: "M32 32 Q34 42 39 49", w: 1.7 }, { d: "M13 24 Q17 14 26 10", w: 2, ink: W.light }],
     r11: [{ d: "M16 6 L48 6 L48 12 L16 12 Z", c: W.bronze }, { d: "M19 12 L45 12 Q45 25 34 32 L30 32 Q19 25 19 12 Z", c: W.glass, a: 0.85 }, { d: "M23 20 Q32 17 41 20 Q39 27 33 31 L31 31 Q25 27 23 20 Z", c: SKIN.gold, w: 0 }, { d: "M30 32 L34 32 Q39 36 42 42 L36 40 L34 47 L28 43 L20 50 Q21 38 30 32 Z", c: W.glass, a: 0.85 }, { d: "M14 58 Q28 48 45 58 Z", c: SKIN.gold }, { d: "M46 46 L54 43 L52 53 Z", c: W.glass, a: 0.85 }, { d: "M32 34 L32 44", w: 1.4, ink: SKIN.gold }],
 };
+/** 絵がある品物の id（金貨も入れる） */
+export const GOODS_IDS: readonly string[] = ["coin", ...Object.keys(GOODS_ART)];
 const UNKNOWN: readonly Shape[] = [...pouch(W.sack, []), { d: "M25 36 Q26 30 32 30 Q39 31 38 37 Q36 41 32 43 L32 47 M32 52 L32 53", w: 2.8 }];
 
 /** 金貨 */

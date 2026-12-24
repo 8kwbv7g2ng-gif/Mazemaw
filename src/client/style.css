@@ -3,7 +3,7 @@
 html,body{margin:0;height:100%;background:var(--dark);overflow:hidden}
 body{display:flex;align-items:center;justify-content:center;font-family:var(--font-body);color:var(--text)}
 #stage{position:relative;width:800px;height:450px;background:var(--paper);flex:none;transform-origin:center center;overflow:hidden;user-select:none;-webkit-user-select:none}
-/* 戦闘の背景（backdrop.ts が階の絵を入れる）。重ねる順：弱い光の絵・強い光の絵・チリ・幕 */
+/* 戦闘と店の背景（backdrop.ts が階の絵を入れる）。重ねる順：弱い光の絵・強い光の絵・チリ・幕 */
 .backdrop,.backdrop>*{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .backdrop>i{background-position:center;background-size:cover}
 /* 光のゆれ：強い光の絵の濃さだけを変える。ろうそくのように、間かくも強さもそろえない */
@@ -101,3 +101,61 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+
+/* ---------- 商人の店（shopview.ts） ---------- */
+/* 床が布の下に来るように、階の絵を少し下げる。手前のチリは、品物の上にかかって読みにくいので出さない */
+#stage[data-place="shop"] .backdrop>i:not(.veil){transform:translateY(28px)}
+#stage[data-place="shop"]>.dust{display:none}
+/* 幕：上の帯・右の品書き・下の帯の後ろを暗くし、まん中（商人と布）は見せる */
+#stage[data-place="shop"] .veil{background:linear-gradient(to bottom,var(--paper) 0 62px,color-mix(in srgb,var(--paper) 45%,transparent) 84px 380px,var(--paper) 412px),linear-gradient(to right,transparent 560px,color-mix(in srgb,var(--paper) 78%,transparent) 640px)}
+/* 商人のランタンの光 */
+.glow{left:0;top:62px;width:800px;height:350px;pointer-events:none;background:radial-gradient(circle at 360px 60px,color-mix(in srgb,var(--fire) 46%,transparent),transparent 330px)}
+.merchant{transform-origin:50% 100%;animation:breath 4.6s ease-in-out infinite}
+@keyframes breath{0%,100%{transform:none}50%{transform:scale(1.008,1.018)}}
+.say{position:absolute;background:var(--dark);border:2px solid var(--ink);border-radius:12px 12px 12px 3px;padding:7px 10px;font-size:13px;line-height:1.45}
+.whole{white-space:nowrap}
+.coin{display:inline-flex;align-items:center;gap:2px;color:var(--gold);font-family:var(--font-head);vertical-align:middle}
+.coin b{font-weight:400;line-height:1.1}
+/* 布に置いた品物。--r は置いた傾き */
+.gd{position:absolute;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:var(--text);font-family:var(--font-head);text-align:center;cursor:pointer}
+.gd img{display:block;filter:drop-shadow(0 3px 3px color-mix(in srgb,var(--dark) 80%,transparent))}
+.gd .coin img,.mc img{filter:none}
+.gd .lay{transform:rotate(var(--r,0deg));transition:transform .12s}
+.gd:hover .lay{transform:rotate(var(--r,0deg)) translateY(-3px)}
+.gd.on .lay{transform:translateY(-6px)}
+.gd.relic{margin-top:30px}
+.gd .halo{display:block;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 42%,transparent),transparent)}
+.gd .price{position:relative;margin-top:-4px;padding:0 7px 1px 4px;background:color-mix(in srgb,var(--dark) 82%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:9px}
+.gd.on .lay>img,.gd.on .halo img,.gd.own.on img{filter:drop-shadow(0 0 5px var(--gold)) drop-shadow(0 0 2px var(--gold))}
+.gd.on .price{border-color:var(--gold);background:var(--goldBg2)}
+/* お金が足りない品。押すと説明は見られるので、消えて見えない暗さにとどめる（透かすと、カードの下の布が見えて読みにくい） */
+.gd.poor .lay{filter:brightness(.55) saturate(.7)}.gd.poor .price b{color:var(--sub)}
+.gd.sold{height:72px;justify-content:center;font-size:12px;color:var(--sub);cursor:default;margin-top:14px}
+.gd.own{height:44px;flex-direction:row;justify-content:center;gap:2px;border-radius:7px}
+.gd.own small{font-size:14px;color:var(--gold)}
+.gd.own:hover,.gd.own.on{background:var(--goldBg2)}
+.gd:focus-visible,.deal:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+/* 店に並べる小さいカード */
+.mc{position:relative;width:66px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:var(--cardBg);border:2.5px solid;border-radius:8px;padding:5px 2px 3px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
+.mc b{padding-left:8px;font-weight:400;font-size:12px;line-height:1.1;letter-spacing:-.6px;white-space:nowrap}
+.mc b.long{padding-left:12px;white-space:normal;text-wrap:balance}
+.mc em{display:flex;gap:6px;font-style:normal;font-size:13px;line-height:1}
+.mc u{text-decoration:none}
+.mc .cost{position:absolute;left:-7px;top:-7px;width:20px;height:20px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-size:12px;line-height:16px;font-style:normal}
+.gd.on .mc{box-shadow:0 0 12px var(--gold);outline:2px solid var(--gold)}
+/* 品書き */
+.slip{position:absolute;display:flex;flex-direction:column;padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--gold);border-radius:6px;box-shadow:0 4px 10px color-mix(in srgb,var(--dark) 80%,transparent)}
+.slip .top{display:flex;gap:7px;align-items:center}
+.slip .pic{flex:none;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:6px;background:var(--dark)}
+.slip .nm{display:block;font-family:var(--font-head);font-weight:400;font-size:18px;line-height:1.2}
+.slip small{display:block;font-size:12px;line-height:1.35}
+.slip .top small{color:var(--gold)}
+.slip p{flex:1;margin:5px 0 0;font-size:13px;line-height:1.4}
+.slip p small{margin-top:3px;color:var(--sub)}
+.slip p .no{color:var(--atkText)}
+.slip .word{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6px;font-size:14px;line-height:1.6;text-wrap:balance}
+.slip .word span{opacity:.6}
+.slip .deal{position:static;flex:none;min-height:42px;font-size:17px}
+.purse{position:absolute;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;font-family:var(--font-head)}
+.purse small{font-family:var(--font-body);font-size:12px}
+@media (prefers-reduced-motion:reduce){.merchant{animation:none}.gd .lay{transition:none}}

@@ -30,7 +30,7 @@ export function cardPrice(c: Card): number
     return Math.max(roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate), economy.shop.cardPriceMin[rarityOf(c) - 1] ?? 0);
 }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
+/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2。階が深いほど、強いカードが並ぶ） */
 export function makeStock(run: Run): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
@@ -55,6 +55,23 @@ export function priceFor(m: { relics: string[] }, price: number): number
     return off > 0 ? Math.max(1, Math.round(price * (100 - off) / 100)) : price;
 }
 
+/** 店の置き場所（makeStock が付ける sid と同じ並び）。売れた所を空けたまま見せるために、画面が使う */
+export function shopSlots(): { sid: string; kind: Good["kind"] }[]
+{
+    const n = economy.shop, row = (kind: Good["kind"], count: number): { sid: string; kind: Good["kind"] }[] => Array.from({ length: count }, (_, i) => ({ sid: kind.charAt(0) + i, kind }));
+    return [...row("card", n.cardsPerShop), ...row("weapon", n.weaponsPerShop), ...row("armor", n.armorsPerShop), ...row("item", n.itemsPerShop), ...row("relic", n.relicsPerShop)];
+}
+
+/** 買えない理由（買えるなら null）。画面が、押す前に理由を見せるのにも使う */
+export function buyBlock(m: Member, good: Good): string | null
+{
+    const price = priceFor(m, good.price);
+    if (m.coin < price) return currencyName + "が足りない（あと " + (price - m.coin) + "）";
+    if (good.kind === "item" && m.items.length >= ITEM_MAX) return "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう";
+    if (good.kind === "relic" && m.relics.includes(good.id)) return "そのレリックは、もう持っている";
+    return null;
+}
+
 export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
 
 /** 買う。通貨が足りない・もう売り切れ・持ちきれない、のときは断る。買えたら、在庫から無くなる（ほかの人も、もう買えない） */
@@ -63,8 +80,8 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     const i = stock.findIndex(g => g.sid === sid);
     if (i < 0) return { ok: false, reason: "その商品は、もう売り切れ" };
     const good = stock[i] as Good, m = run.members[p] as Member;
-    const price = priceFor(m, good.price);
-    if (m.coin < price) return { ok: false, reason: currencyName + "が足りない（あと " + (price - m.coin) + "）" };
+    const price = priceFor(m, good.price), block = buyBlock(m, good);
+    if (block) return { ok: false, reason: block };
     let msg: string;
     if (good.kind === "card")
     {
@@ -72,12 +89,10 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     }
     else if (good.kind === "item")
     {
-        if (m.items.length >= ITEM_MAX) return { ok: false, reason: "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう" };
         m.items.push(good.id); msg = (gearDef("item", good.id)?.name ?? "アイテム") + "を買った";
     }
     else if (good.kind === "relic")
     {
-        if (m.relics.includes(good.id)) return { ok: false, reason: "そのレリックは、もう持っている" };
         m.relics.push(good.id); msg = (relicDef(good.id)?.name ?? "レリック") + "を買った";
     }
     else

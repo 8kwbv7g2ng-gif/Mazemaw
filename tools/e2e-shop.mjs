@@ -19,7 +19,7 @@ const made = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { e
 
 const PEER_PORT = 9182, WEB_PORT = 8182;
 PeerServer({ port: PEER_PORT, host: "127.0.0.1", path: "/", allow_discovery: false });
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
 const web = http.createServer((req, res) =>
 {
     const u = req.url.split("?")[0]; const p = "dist" + (u === "/" ? "/index.html" : u);
@@ -35,7 +35,11 @@ const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/\s+/g, " ")).join("|"));
-const tab = (p, i) => p.evaluate(i => document.querySelector(`[data-act=tab][data-i='${i}']`)?.textContent.trim() ?? "", i);
+/** 店に並んでいる品（sid と値段） */
+const goods = p => p.evaluate(() => [...document.querySelectorAll("[data-act=shoppick]")].map(e => e.dataset.sid + ":" + e.querySelector(".price").textContent.trim()).join(" "));
+const waitGoods = (p, n) => p.waitForFunction(n => document.querySelectorAll("[data-act=shoppick]").length === n, n, { timeout: 8000 });
+/** 品を押して、品書きの「買う」を押す */
+async function buy(p, sid) { await p.click(`[data-act=shoppick][data-sid='${sid}']`, F); await p.click("[data-act=buy]", F); }
 async function open(name, seed)
 {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
@@ -64,29 +68,50 @@ try
     for (const u of [host, guest]) await u.page.click(`.tile[data-x='${sx}'][data-y='${sy}']`, F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "event", null, { timeout: 8000 });
     ok("2人とも、商人の店に入れた", true);
-    const [t0h, t0g] = [await tab(host.page, 0), await tab(guest.page, 0)];
-    ok("店の品物（カード4・装備4・アイテム3・レリック2）が、2人とも同じ", t0h === t0g && t0h.includes("4") && (await tab(host.page, 3)).includes("2"), t0h + " / " + t0g);
+    const [t0h, t0g] = [await goods(host.page), await goods(guest.page)], count = k => (t0h.match(new RegExp("\\b" + k + "\\d:", "g")) ?? []).length;
+    ok("店の品物（カード4・武器2・防具2・アイテム3・レリック2）が、2人とも同じ", t0h === t0g && ["c4", "w2", "a2", "i3", "r2"].every(x => count(x[0]) === Number(x[1])), t0h);
 
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
-    await host.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("3"), null, { timeout: 8000 });
-    await guest.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("3"), null, { timeout: 8000 });
+    await host.page.click("[data-act=shoppick][data-sid='c0']", F); await guest.page.click("[data-act=shoppick][data-sid='c0']", F);
+    ok("品を押しただけでは、買わない", (await goods(host.page)) === t0h && (await coinOf(host.page, 0)) === h0);
+    await host.page.click("[data-act=buy]", F);
+    await waitGoods(host.page, 12); await waitGoods(guest.page, 12);
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
+    ok("売れた所は「売り切れ」になり、ゲストが選んでいても、もう買えない", await guest.page.evaluate(() => document.querySelectorAll(".gd.sold").length === 1 && !document.querySelector("[data-act=buy]")));
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
     ok("ゲストの画面でも、ホストのコインの減りが見える", (await coinOf(guest.page, 0)) === h1);
 
     // ゲストが、別のカードを買う
-    await guest.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("2"), null, { timeout: 8000 });
+    await buy(guest.page, "c1");
+    await waitGoods(host.page, 11);
     await sleep(500);
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
+    ok("ゲストの画面に、買った知らせが出る", await guest.page.evaluate(() => document.querySelector(".bar").textContent.includes("買った")));
+
+    // ホストが、自分の武器を売る
+    await host.page.click("[data-act=shopbag][data-slot=weapon]", F); await host.page.click("[data-act=sell]", F); await sleep(500);
+    ok("荷物を売ると、コインが増え、ゲストの画面にも出る", (await coinOf(host.page, 0)) === h1 + 5 && (await coinOf(guest.page, 0)) === h1 + 5, `${h1}→${await coinOf(host.page, 0)}`);
+    if (process.env.SHOTS) for (const u of [host, guest]) await u.page.screenshot({ path: process.env.SHOTS + "/shop-" + (u === host ? "host" : "guest") + ".png" });
+
+    // 先に店を出たゲストが、ホストの買い物を観戦する（見るだけ）
+    await guest.page.click("[data-act=shopout]", F); await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    const w = await guest.page.waitForSelector("[data-act=watch]", { timeout: 4000 }).catch(() => null);
+    ok("先に出た人は、仲間の買い物を観戦できる", w);
+    if (w)
+    {
+        await w.click(F); await guest.page.click("[data-act=shoppick]", F);
+        ok("観戦中は、説明は見られるが、買う・売るボタンは出ない", await guest.page.evaluate(() => !!document.querySelector(".slip .nm") && !document.querySelector("[data-act=buy],[data-act=sell],[data-act=shopout]")));
+        if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/shop-watch.png" });
+        await guest.page.click("[data-act=unwatch]", F);
+    }
+
     // 店を出る
-    for (const u of [host, guest]) await u.page.click("[data-act=shopout]", F);
+    await host.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
     ok("2人とも、店を出て地図にもどれた", true);
     ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));

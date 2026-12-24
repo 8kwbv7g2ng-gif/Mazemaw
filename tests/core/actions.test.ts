@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, buyBlock, shopSlots, itemTargets, playCard, reach } from "../../src/core";
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -469,6 +469,24 @@ describe("gear（持ち物と装備）", () =>
         const s = b.st[0]!; s.hand = [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; s.energy = 3; b.enemy.hp = 100; s.block = 0;
         playCard(b, 0, 0); expect(b.enemy.hp).toBe(90);                 // 6 + 4
         playCard(b, 0, 0); expect(s.block).toBe(7);                      // 5 + 2
+    });
+    it("店の置き場所は、並ぶ品物の sid と同じ（売れた所を、画面で空けて見せるため）", () =>
+    {
+        const { stock } = shopAt();
+        expect(shopSlots().map(x => x.sid).sort()).toEqual(stock.map(g => g.sid).sort());
+        for (const g of stock) expect(shopSlots().find(x => x.sid === g.sid)!.kind).toBe(g.kind);
+    });
+    it("買えない理由は、買う前に分かる。買えるなら null で、理由があるときは本当に買えない", () =>
+    {
+        const { r, stock } = shopAt(); const m = r.members[0]!;
+        const item = stock.find(g => g.kind === "item")!, relic = stock.find(g => g.kind === "relic")!, card = stock.find(g => g.kind === "card")!;
+        for (const g of stock) expect(buyBlock(m, g)).toBeNull();
+        m.items = ["i1", "i1", "i1"]; expect(buyBlock(m, item)).toContain("3 個まで");
+        if (relic.kind === "relic") m.relics = [relic.id];
+        expect(buyBlock(m, relic)).toContain("もう持っている");
+        m.coin = 0; expect(buyBlock(m, card)).toContain("足りない");
+        for (const g of [item, relic, card]) { const res = applyAction(r, 0, { t: "buy", sid: g.sid }); expect(res).toMatchObject({ ok: false, reason: buyBlock(m, g) }); }
+        expect(stock.length).toBe(13);
     });
     it("アイテムは3個まで。買い替えると、前の装備は半値で売れる。店の中で売れる", () =>
     {
