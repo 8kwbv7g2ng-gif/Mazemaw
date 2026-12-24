@@ -1,6 +1,6 @@
 /**
  * 強さの試算（カード・パッシブ・敵）。本物のルールで、機械にたくさん遊ばせる。
- *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率
+ *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ）
  *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
@@ -112,8 +112,14 @@ const save = (x: unknown): void => { const f = opt("out", ""); if (f) writeFileS
 
 async function runs(): Promise<void>
 {
-    const n = num("n", 400), all: { players: number; skill: string; r: RunLog }[] = [], jobs: RunJob[] = [];
-    for (const players of opt("players", "1,2,3,4").split(",").map(Number)) for (const skill of opt("skill", "mid,good").split(",")) for (let s = 1; s <= n; s++) jobs.push({ t: "run", players, skill, seed: s + num("seed", 0) });
+    const only = opt("only", "").split(",").filter(Boolean), n = num("n", only.length ? 200 : 400), all: { players: number; skill: string; r: RunLog }[] = [], jobs: RunJob[] = [];
+    for (const players of opt("players", "1,2,3,4").split(",").map(Number)) for (const skill of opt("skill", "mid,good").split(",")) for (let s = 1; s <= n; s++)
+    {
+        // --only kiri,jack：そのキャラだけを、1人あたり n 回測る（仲間は、種ごとに変わる）
+        const seed = s + num("seed", 0), mate = (i: number): string => CHARACTERS[(seed * (5 + 2 * i) + 3 * i) % CHARACTERS.length]!.id;
+        if (only.length) for (const c of only) jobs.push({ t: "run", players, skill, seed, chars: [c, ...Array.from({ length: players - 1 }, (_, i) => mate(i + 1))] });
+        else jobs.push({ t: "run", players, skill, seed });
+    }
     const res = await pool<RunLog>(jobs);
     jobs.forEach((j, i) => all.push({ players: j.players, skill: j.skill, r: res[i] as RunLog }));
     for (const k of [...new Set(jobs.map(j => j.players + "人 " + j.skill))])
@@ -126,7 +132,7 @@ async function runs(): Promise<void>
     if (argv.includes("--chars"))
     {
         const by: Record<string, { n: number; w: number }> = {}, ps: Record<string, { n: number; w: number }> = {};
-        for (const { r } of all) r.chars.forEach((c, p) => { const x = by[c] ??= { n: 0, w: 0 }; x.n++; x.w += +r.won; for (const q of r.passives[p] ?? []) { const y = ps[q] ??= { n: 0, w: 0 }; y.n++; y.w += +r.won; } });
+        for (const { r } of all) r.chars.forEach((c, p) => { if (only.length && p > 0) return; const x = by[c] ??= { n: 0, w: 0 }; x.n++; x.w += +r.won; for (const q of r.passives[p] ?? []) { const y = ps[q] ??= { n: 0, w: 0 }; y.n++; y.w += +r.won; } });
         console.log("キャラごとのクリア率：" + Object.entries(by).sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n).map(([c, x]) => CHARACTERS.find(d => d.id === c)!.name + Math.round(100 * x.w / x.n)).join(" "));
     }
     save(all);

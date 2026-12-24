@@ -12,9 +12,9 @@
       "floor": 1,
       "slot": "A",
       "name": "手数の達人",
-      "text": "2回以上当たる攻撃カードは、1回ごとに＋2",
+      "text": "2回以上当たる攻撃カードは、1回ごとに＋3",
       "fx": {
-        "multiAtk": 2
+        "multiAtk": 3
       }
     },
     {
@@ -23,9 +23,9 @@
       "floor": 1,
       "slot": "B",
       "name": "先手の連撃",
-      "text": "戦闘の最初の番、カードを2枚多く引く",
+      "text": "戦闘の最初の番、カードを3枚多く引く",
       "fx": {
-        "firstDraw": 2
+        "firstDraw": 3
       }
     },
     {
@@ -57,9 +57,9 @@
       "floor": 2,
       "slot": "B",
       "name": "影走り",
-      "text": "攻撃カードを出すたび、次の攻撃＋5（その番の間）",
+      "text": "攻撃カードを出すたび、次の攻撃＋6（その番の間）",
       "fx": {
-        "chainAtk": 5
+        "chainAtk": 6
       }
     },
     {
@@ -68,9 +68,9 @@
       "floor": 2,
       "slot": "C",
       "name": "連撃の極意",
-      "text": "合成した攻撃カードは、攻撃回数＋2",
+      "text": "合成した攻撃カードは、攻撃回数＋3",
       "fx": {
-        "mergedHits": 2
+        "mergedHits": 3
       }
     },
     {
@@ -101,10 +101,10 @@
       "floor": 3,
       "slot": "C",
       "name": "疾風迅雷",
-      "text": "1つの番に攻撃カードを3枚以上出すと、次の番エネルギー＋2",
+      "text": "1つの番に攻撃カードを3枚以上出すと、次の番エネルギー＋3",
       "fx": {
         "atkCountNextN": 3,
-        "atkCountNextEnergy": 2
+        "atkCountNextEnergy": 3
       }
     },
     {
@@ -113,9 +113,9 @@
       "floor": 1,
       "slot": "A",
       "name": "血の味",
-      "text": "出血の1回あたりのダメージ＋7",
+      "text": "出血の1回あたりのダメージ＋9",
       "fx": {
-        "bleedDmg": 7
+        "bleedDmg": 9
       }
     },
     {
@@ -136,9 +136,9 @@
       "floor": 1,
       "slot": "C",
       "name": "毒の刃",
-      "text": "攻撃のたび、敵に毒7",
+      "text": "攻撃のたび、敵に毒9",
       "fx": {
-        "atkPoison": 7
+        "atkPoison": 9
       }
     },
     {
@@ -158,9 +158,9 @@
       "floor": 2,
       "slot": "B",
       "name": "吸血",
-      "text": "敵の出血ダメージの70％を、自分が回復",
+      "text": "敵の出血ダメージと同じだけ、自分が回復",
       "fx": {
-        "bleedLeech": 70
+        "bleedLeech": 100
       }
     },
     {
@@ -169,9 +169,9 @@
       "floor": 2,
       "slot": "C",
       "name": "血の収穫",
-      "text": "出血中の敵を倒すと、コイン＋20",
+      "text": "出血中の敵を倒すと、コイン＋30",
       "fx": {
-        "bleedKillCoin": 20
+        "bleedKillCoin": 30
       }
     },
     {
@@ -202,9 +202,9 @@
       "floor": 3,
       "slot": "C",
       "name": "赤い霧",
-      "text": "戦闘の最初に、全員に出血10×3",
+      "text": "戦闘の最初に、全員に出血12×3",
       "fx": {
-        "startBleedDmg": 10,
+        "startBleedDmg": 12,
         "startBleedTurns": 3
       }
     },
@@ -1615,9 +1615,9 @@
       "floor": 1,
       "slot": "A",
       "name": "強運",
-      "text": "運まかせの成功率＋30％",
+      "text": "運まかせの成功率＋35％",
       "fx": {
-        "luck": 30
+        "luck": 35
       }
     },
     {
@@ -1637,9 +1637,9 @@
       "floor": 1,
       "slot": "C",
       "name": "勝負勘",
-      "text": "運まかせに成功するたび、次の攻撃＋11",
+      "text": "運まかせに成功するたび、次の攻撃＋14",
       "fx": {
-        "hitNextAtk": 11
+        "hitNextAtk": 14
       }
     },
     {
@@ -1648,9 +1648,9 @@
       "floor": 2,
       "slot": "A",
       "name": "二度目の正直",
-      "text": "外れた次の運まかせは、成功率＋45％",
+      "text": "外れた次の運まかせは、成功率＋60％",
       "fx": {
-        "missLuck": 45
+        "missLuck": 60
       }
     },
     {
@@ -1659,9 +1659,9 @@
       "floor": 2,
       "slot": "B",
       "name": "笑顔の余裕",
-      "text": "運まかせが外れても、守り9",
+      "text": "運まかせが外れても、守り11",
       "fx": {
-        "missBlock": 9
+        "missBlock": 11
       }
     },
     {
@@ -1670,10 +1670,10 @@
       "floor": 2,
       "slot": "C",
       "name": "連勝の勢い",
-      "text": "成功が続くほど、ダメージが増える（最大＋20）",
+      "text": "成功が続くほど、ダメージが増える（最大＋28）",
       "fx": {
-        "streakAtk": 5,
-        "streakMax": 20
+        "streakAtk": 7,
+        "streakMax": 28
       }
     },
     {
