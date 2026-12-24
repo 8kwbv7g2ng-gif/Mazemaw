@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, gearDef, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Ail, type SkillKind,
 } from "../core";
 import { FIELD, HUD, INTENT, SKIN, SIZE } from "./skin";
@@ -104,7 +104,7 @@ function readMp(): { names: string[]; run: Run } | null
 
 // ---------- 流れ ----------
 /** ひとり用：キャラを選ぶ画面を開く。前の続きは、ここではまだ消さない（「もどる」で戻れるように。消すのは、始めたとき） */
-function chooseSolo(): void { app.run = null; app.view = "chars"; render(); }
+function chooseSolo(): void { app.run = null; if (!isPlayable(app.char)) app.char = defaultChar(0); app.view = "chars"; render(); }
 let asked: string | null = null;      // ホストに「これにする」と送って、返事を待っているキャラ
 /** 同時に押して、先に取られたときは、理由を出す（黙って元のキャラのままにしない） */
 function answered(): void
@@ -1075,7 +1075,7 @@ function onClick(ev: Event): void
     else if (a === "chars") { app.char = lobbyChar() ?? app.char; app.view = "chars"; render(); }
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
-    else if (a === "charok") { if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
+    else if (a === "charok") { if (!isPlayable(app.char)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
     else if (a === "next") dispatch({ t: "next" });
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
