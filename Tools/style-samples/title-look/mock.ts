@@ -1,4 +1,4 @@
-// タイトル画面の見た目 5案（見本）。ゲームには入っていない。絵・文字・色は、ゲームで使っている物をそのまま読む。
+// タイトル画面の見た目 5案（見本）。ゲームに入れたのは1番（src/client/title.ts）。絵・文字・色は、ゲームで使っている物をそのまま読む。
 // 見方：README.md。ロゴ（牙ではさんだ文字）・文章・配置は、すべて仮。
 import "../../../src/client/fonts.css";
 import floor1 from "../../../src/client/art/bg_floor1_lit.webp";

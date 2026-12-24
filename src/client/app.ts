@@ -635,7 +635,7 @@ function overlay(title: string, text: string, act: string, label: string, first 
 
 function menuHtml(): string
 {
-    return '<div class="over" style="background:' + SKIN.paper + '"><div class="t" style="font-size:34px">みんなで遊ぶ</div>' +
+    return '<div class="over page"><div class="t" style="font-size:34px">みんなで遊ぶ</div>' +
         '<div>名前：<input id="nm" class="inp" maxlength="12" value="' + esc(app.myName) + '" placeholder="なまえ"></div>' +
         '<div style="display:flex;gap:30px;align-items:center"><div><button class="btn flow go" data-act="create">部屋を作る</button></div><div>または</div>' +
         '<div><input id="cd" class="inp" maxlength="5" value="' + esc(app.code) + '" placeholder="コード5文字" style="width:150px;text-transform:uppercase"> <button class="btn flow" data-act="join">入る</button></div></div>' +
@@ -646,7 +646,7 @@ function lobbyHtml(): string
 {
     const r = app.room as Room;
     const list = app.lobbyNames.map(p => (p.i === app.me ? "★" : "") + esc(p.name)).join("　／　");
-    return '<div class="over" style="background:' + SKIN.paper + '"><div>部屋のコード</div><div class="t" style="font-size:54px;letter-spacing:8px;user-select:text;-webkit-user-select:text">' + esc(r.code) + '</div><button class="btn flow" data-act="copy" style="min-height:36px;padding:6px 16px;font-size:14px">コードをコピー</button>' +
+    return '<div class="over page"><div>部屋のコード</div><div class="t" style="font-size:54px;letter-spacing:8px;user-select:text;-webkit-user-select:text">' + esc(r.code) + '</div><button class="btn flow" data-act="copy" style="min-height:36px;padding:6px 16px;font-size:14px">コードをコピー</button>' +
         '<div style="font-size:13px;color:' + SKIN.sub + '">友だちに、このコードを教えてください（4人まで）</div><div>いま：' + list + "</div>" +
         '<div style="color:' + SKIN.sub + ';font-size:13px;min-height:20px">' + esc(app.status) + '</div>' +
         (r.isHost ? '<button class="btn flow go' + (app.lobbyNames.length >= 2 ? "" : " dim") + '" data-act="go">始める（2人から）</button>' : "<div>ホストが始めるのを待っています…</div>") +
@@ -691,10 +691,10 @@ function render(): void
     if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
     if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
-    if (app.ask) h += askHtml(app.ask, readSave(), readMp());
+    if (app.ask) h = askHtml(app.ask, readSave(), readMp());      // 重ねずに入れ替える（後ろの文字が透けると、大事な文が読みにくい）
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
-    setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
+    setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : app.view === "play" ? null : "title");
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadItems(); preloadGear(); }
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);

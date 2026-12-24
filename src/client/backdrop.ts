@@ -51,12 +51,13 @@ export function preloadBackdrop(floorIndex: number): void
     }
 }
 
-/** 舞台の中身を入れ替える。floorIndex が null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
-export function setStage(stage: HTMLElement, html: string, floorIndex: number | null): void
+/** 舞台の中身を入れ替える。scene は、階の番号（戦闘）か "title"（タイトルと、そこから開く画面）。null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
+export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null): void
 {
     for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas) c.remove();
-    if (floorIndex === null) hide(stage);
-    else show(stage, lookOf(floorIndex));
+    if (scene === null) hide(stage);
+    else if (scene === "title") { show(stage, 0); stage.dataset.backdrop = "title"; }      // 1階の門の絵を、口が真ん中に来るように大きく使う（置き方と幕は style.css）
+    else show(stage, lookOf(scene));
     stage.insertAdjacentHTML("beforeend", html);
 }
 

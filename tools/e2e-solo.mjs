@@ -32,7 +32,8 @@ try
     await page.waitForTimeout(500);
     const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
     const F = { force: true };
-    ok("最初はタイトルの画面", (await screen()) === "title");
+    const backdrop = () => page.evaluate(() => document.getElementById("stage").dataset.backdrop ?? "");
+    ok("最初はタイトルの画面", (await screen()) === "title" && (await backdrop()) === "title");
     if (shots) await page.screenshot({ path: shots + "/0-title.png" });
 
     // タイトルから開く画面と、版の番号
@@ -55,7 +56,7 @@ try
     await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
     await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
     await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
-    ok("消して始めると、新しい迷宮になる", (await screen()) === "map" && (await saved("mazemaw-save")) !== solo);
+    ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "map" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
     ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
     ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);

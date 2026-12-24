@@ -1,8 +1,9 @@
 // タイトルと、そこから開く画面（あそびかた・クレジット・消える前の確認）。
-// 載せる物は 2026-12-24 にユーザーが決めた（docs/shared-decisions.md）。見た目は仮（5案の見本：Tools/style-samples/title-look/）。
+// 載せる物は 2026-12-24 にユーザーが決めた（docs/shared-decisions.md）。見た目はタイトルだけが決まっていて、ほかの3つは仮。
 // 画面の部品（HTML の文字）を返すだけにして、保存や部屋の操作は app.ts に置く。見た目が決まったら、このファイルだけを直せばよい。
 import { Card, cardsStarter, mergeCard, Run } from "../core";
 import floors from "../../data/floors.json";
+import { logoSvg } from "./logo";
 import { markSvg } from "./marks";
 import { SKIN } from "./skin";
 
@@ -11,19 +12,23 @@ export type Ask = "new" | "create";
 export interface MpSaved { names: string[]; run: Run }
 
 const btn = (act: string, label: string, go = false, small = ""): string => '<button class="btn flow' + (go ? " go" : "") + '" data-act="' + act + '">' + label + (small ? "<small>" + small + "</small>" : "") + "</button>";
-const page = (body: string): string => '<div class="over" style="background:' + SKIN.paper + '">' + body + "</div>";
+/** タイトルから開く画面。後ろにタイトルの門が、うっすら見える */
+const page = (body: string): string => '<div class="over page">' + body + "</div>";
 
 /** つづきの中身。どの続きかを、押す前に思い出せるようにする */
 const soloNote = (run: Run): string => run.floorIndex + 1 + "階・体力" + (run.members[0]?.hp ?? 0) + "・カード" + (run.members[0]?.deck.length ?? 0) + "枚";
 const mpNote = (m: MpSaved): string => m.names.length + "人・" + (m.run.floorIndex + 1) + "階";
 
+/**
+ * タイトル。「迷宮の口」（2026-12-24 ユーザーが5案から選んだ。見本は Tools/style-samples/title-look/ の1番）。
+ * 背景の門は backdrop.ts の "title"。続きが両方あるときの並びは見本に無いので、いちばん上の段を2つに分けた（仮）。
+ */
 export function titleHtml(solo: Run | null, mp: MpSaved | null): string
 {
-    return page('<div class="t" style="font-size:56px">Mazemaw</div><div>道で別れた仲間と合流して、集めて合成したカードで、みんなで大ボスを倒す。</div>' +
-        '<div class="menu">' + (solo ? btn("resume", "ひとり：つづきから", true, soloNote(solo)) + btn("new", "ひとり：はじめから") : btn("new", "ひとりで遊ぶ", true)) + "</div>" +
-        '<div class="menu">' + (mp ? btn("mpresume", "みんなでつづきから", true, mpNote(mp)) : "") + btn("menu", "みんなで遊ぶ", !mp) + "</div>" +
-        '<div class="menu">' + btn("guide", "あそびかた") + btn("credits", "クレジット") + "</div>" +
-        '<div class="ver">版 ' + APP_VERSION + "</div>");
+    const saved = (solo ? btn("resume", "つづきから", true, "ひとり・" + soloNote(solo)) : "") + (mp ? btn("mpresume", "みんなでつづきから", true, mpNote(mp)) : ""), first = !saved;      // 続きが無ければ、遊ぶボタンのほうを金色にする
+    return '<div class="title">' + logoSvg(364) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + btn("new", "ひとりで遊ぶ", first) + btn("menu", "みんなで遊ぶ", first) + "</div>" +
+        '<div class="links"><button data-act="guide">あそびかた</button><button data-act="credits">クレジット</button></div>' +
+        '<div class="ver">版 ' + APP_VERSION + "</div></div>";
 }
 
 /** 前の続きが消えるときだけ出す確認。消えるほうを金色にしない（勢いで押さないように） */
