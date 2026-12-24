@@ -1,5 +1,5 @@
 // キャラ選択の画面。仮：モックがまだ無いので、いまの色と部品だけで作った。
-// 置き方は、オーバーウォッチのキャラ選択にならった（2026-12-24 ユーザーの指示）：中央に大きなキャラ、下に役割ごとの顔、左に名前、右にチーム。絵・印・枠・文字は自前の物を使う。
+// 置き方は、オーバーウォッチのキャラ選択にならった（2026-12-24 ユーザーの指示）：中央に大きなキャラ、下に役割ごとの顔。左にチーム、右に名前と説明（左右は、ユーザーの指示で入れ替えた）。絵・印・枠・文字は自前の物を使う。
 // ひとり用（はじめる前）と、部屋（仲間がそろうのを待つ間）の、両方で使う。
 import { CHARACTERS, charDef, isPlayable, LobbyPlayer, PLAYABLE, roleName } from "../core";
 import { faceHtml, standHtml } from "./hero";
@@ -10,7 +10,7 @@ import { uiIcon } from "./uiart";
 
 /** 顔の札。w・h＝大きさ、gap＝札の間（ui-rules の「6以上」）、group＝役割の間、label＝役割の名前の高さの位置、top＝1段めの高さの位置。役割ごとに 2列×2段 */
 const TILE = { w: 64, h: 52, gap: 6, group: 18, label: 302, top: 324, bleed: 5 } as const;
-/** 右のチームの行（部屋のときだけ）。1人1行 */
+/** 左のチームの行（部屋のときだけ）。1人1行 */
 const TEAM = { top: 58, step: 45, face: 34 } as const;
 /** 役割の印。ほかの画面で使っている絵から、意味の近い物を選んだ（仮） */
 const ROLE_ICON: Record<string, string> = { attack: "fight", defense: "shield", support: "horn", heal: "heart", luck: "coin" };
@@ -35,7 +35,7 @@ function group(role: string, k: number, sel: string, others: readonly LobbyPlaye
         four.map((c, i) => tile(c.id, c.name, sel, others.filter(p => p.char === c.id).map(p => esc(p.name)).join("・"), x0 + i % 2 * (TILE.w + TILE.gap), TILE.top + Math.floor(i / 2) * (TILE.h + TILE.gap))).join("");
 }
 
-/** 左：名前・役割・得意なこと・人がら。data の trait は「得意なこと：人がら」の形 */
+/** 右：名前・役割・得意なこと・人がら。data の trait は「得意なこと：人がら」の形 */
 function about(sel: string): string
 {
     const c = charDef(sel);
@@ -45,7 +45,7 @@ function about(sel: string): string
     return '<div class="abs chrabout"><div class="hd role">' + uiIcon(ROLE_ICON[c.role] ?? "", 22) + esc(roleName(c.role)) + '</div><div class="hd name">' + esc(c.name) + '</div><div class="skill">' + esc(skill ?? "") + "</div><div>" + esc(mind ?? "") + "</div></div>";
 }
 
-/** 右：部屋にいる全員と、選んでいるキャラ。空いている席も出して、4人まで入れることが分かるようにする */
+/** 左：部屋にいる全員と、選んでいるキャラ。空いている席も出して、4人まで入れることが分かるようにする */
 function team(players: readonly LobbyPlayer[], me: number): string
 {
     return Array.from({ length: 4 }, (_, i) =>
@@ -64,5 +64,5 @@ export function charSelectHtml(sel: string, players: readonly LobbyPlayer[], me:
         '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) : "") +
         PLAYABLE.map((c, k) => group(c.role, k, sel, others)).join("") +
         '<button class="btn" data-act="charback" style="left:690px;top:10px;width:96px;height:40px">もどる</button>' +
-        '<div class="abs chrplate"></div><button class="btn go chrok' + (no ? " dim" : "") + '"' + (no ? " disabled" : "") + ' data-act="charok" style="left:576px;top:244px;width:210px;height:48px">' + (lost ? "先に選ばれた" : locked ? "まだ使えない" : name + (room ? "にする" : "で始める")) + "</button>";
+        '<div class="abs chrplate"></div><button class="btn go chrok' + (no ? " dim" : "") + '"' + (no ? " disabled" : "") + ' data-act="charok" style="left:566px;top:244px;width:220px;height:48px">' + (lost ? "先に選ばれた" : locked ? "まだ使えない" : name + (room ? "にする" : "で始める")) + "</button>";
 }

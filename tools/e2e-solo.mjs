@@ -100,6 +100,13 @@ try
         const s = document.getElementById("stage").getBoundingClientRect(), r = [...document.querySelectorAll(".chr,.chrlock,.chrrole,.chrabout,.chrtitle,[data-act=charback],[data-act=charok]")].map(e => e.getBoundingClientRect());
         return r.every((a, i) => a.top >= s.top && a.bottom <= s.bottom && r.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
     }));
+    // 説明の長さはキャラで違うので、20人とも、決定ボタンにかからないことを見る
+    ok("20人とも、右の説明が、決定ボタンや「もどる」に重ならない", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click();
+        const r = s => document.querySelector(s).getBoundingClientRect(), a = r(".chrabout");
+        return a.bottom <= r("[data-act=charok]").top && a.top >= r("[data-act=charback]").bottom;
+    })));
     // 何度も切り替えても、描画の部品が増えすぎて止まることがない（ブラウザが持てる数は16くらい）
     const lostGl = []; page.on("console", m => /WebGL/i.test(m.text()) && lostGl.push(m.text()));
     for (let k = 0; k < 40; k++) { await page.evaluate(k => document.querySelectorAll(".chr")[k % 5].click(), k); await page.waitForTimeout(15); }

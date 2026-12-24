@@ -318,22 +318,22 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
 .bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
 .bfx>.plus{font-family:var(--font-head);font-size:24px;color:var(--gold);text-shadow:0 0 4px var(--dark),0 0 4px var(--dark),0 2px 2px var(--dark)}
-/* キャラ選択（charselect.ts。仮）。置き方は、中央に大きなキャラ・下に役割ごとの顔・左に名前・右にチーム */
+/* キャラ選択（charselect.ts。仮）。置き方は、中央に大きなキャラ・下に役割ごとの顔・左にチーム・右に名前と説明 */
 /* 背景は戦闘の1階と同じ絵。キャラを大きく出すので、床が足もとに来るように、絵も大きくする */
 #stage[data-screen="chars"] .backdrop>i:not(.veil){transform:scale(1.4);transform-origin:50% 12%}
-#stage[data-screen="chars"] .veil{background:linear-gradient(to right,color-mix(in srgb,var(--paper) 82%,transparent),transparent 40% 62%,color-mix(in srgb,var(--paper) 70%,transparent)),linear-gradient(to bottom,transparent 270px,color-mix(in srgb,var(--paper) 92%,transparent) 306px)}
+#stage[data-screen="chars"] .veil{background:linear-gradient(to right,color-mix(in srgb,var(--paper) 70%,transparent),transparent 38% 60%,color-mix(in srgb,var(--paper) 86%,transparent)),linear-gradient(to bottom,transparent 270px,color-mix(in srgb,var(--paper) 92%,transparent) 306px)}
 /* 戦闘の .hero を、まるごと大きくして中央へ移す（足もと 221,212 → 400,290） */
 .chrstage{position:absolute;inset:0;pointer-events:none;transform-origin:221px 212px;transform:translate(179px,78px) scale(1.65)}
 .chrnone{left:340px;top:120px;opacity:.75}
 .chrtitle{left:22px;top:12px;font-size:18px;color:var(--sub)}
-.chrabout{left:22px;top:74px;width:230px;font-size:14px;line-height:1.6}
+.chrabout{left:566px;top:60px;width:220px;font-size:14px;line-height:1.6;word-break:auto-phrase}
 .chrabout .role{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--gold)}
 .chrabout .name{font-size:38px;line-height:1.25;transform:skewX(-6deg);transform-origin:0 100%;margin:2px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--gold)}
 .chrabout .skill{font-size:15px;color:var(--gold)}
 .btn.chrok{font-size:18px;z-index:3}
-.chrplate{left:576px;top:244px;width:210px;height:48px;border-radius:6px;background:var(--dark)}   /* 押せないボタンは透けるので、背景の絵に文字が埋もれないように、後ろへ敷く */
+.chrplate{left:566px;top:244px;width:220px;height:48px;border-radius:6px;background:var(--dark)}   /* 押せないボタンは透けるので、背景の絵に文字が埋もれないように、後ろへ敷く */
 /* チームの行 */
-.chrteam{left:576px;width:210px;height:40px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-left:3px solid var(--ink);border-radius:4px}
+.chrteam{left:22px;width:210px;height:40px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-left:3px solid var(--ink);border-radius:4px}
 .chrteam>*{position:absolute;left:48px}.chrteam .face{left:7px;top:3px}
 .chrteam b{top:2px;width:156px;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chrteam small{top:20px;font-size:12px;line-height:16px;color:var(--sub)}
