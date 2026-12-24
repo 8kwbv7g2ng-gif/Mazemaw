@@ -153,11 +153,22 @@ def outline(rgb, a, wide=3):
     return rgb * (1 - k * .93), a * (1 - need) + np.where(d > wide, a, np.clip(s * 2.2 - .6, 0, 1)) * need
 
 
-def tone(clear, im, w):
+def wipe(r, polys, far):
+    """塗り直した絵に描き足された余分な物を、背景の色で消す（polys＝塗り直した絵の画素で、囲む点を並べる）"""
+    m = Image.new("L", (r.shape[1] * 4, r.shape[0] * 4))
+    for p in polys:
+        ImageDraw.Draw(m).polygon([(x * 4, y * 4) for x, y in p], fill=255)
+    k = np.asarray(m.resize((r.shape[1], r.shape[0]), Image.BOX)).astype(np.float32)[..., None] / 255
+    return r * (1 - k) + np.median(r[far], 0) * k
+
+
+def tone(clear, im, w, extra=()):
     """塗り直した絵を切り抜き、元の絵の色へもどす。色あいとこさは元の絵のまま、明るさは tone の割合だけもどす（0＝塗り直した絵のまま、1＝元の絵のまま）。
     足し算でなく比率でもどすので、黒い線は黒いまま残る"""
     r = np.asarray(im.convert("RGB")).astype(np.float32)
-    a, c = edge(clear[..., 3], r)
+    if extra:
+        r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24)
+    a, c = edge(clear[..., 3], r, w.get("grow", 5))
     r, a = outline(r, a)
     # ふちの画素は、いちばん近い黒い線の色にする（背景の色を残さない）
     solid = a > .999
@@ -253,7 +264,7 @@ def main():
             print(n, "まだ塗り直していない絵があるので、仕上げない")
             continue
         for d in mine:
-            d["art"] = tone(d["clear"], Image.open(done(d)), SET["who"][job["who"]])
+            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, job.get("wipe", {}).get(str(d["k"]), ()))
         if "game" in job:
             stand(mine[0]["art"], job, n)
         if "sheet" in job:

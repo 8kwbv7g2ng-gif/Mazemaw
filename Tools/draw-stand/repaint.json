@@ -5,7 +5,9 @@
    "bg": "green",
    "glow": "#6f9cff",
    "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a frayed old cloth at the hip, a notched long steel sword, a tall broken shield with riveted gold bands",
-   "col": "strong pure blue armor and blue shield, brown rust, old gold sword guard and gold bands, gray steel blade, dirty cream torn cloth"
+   "col": "strong pure blue armor and blue shield, brown rust, old gold sword guard and gold bands, gray steel blade, dirty cream torn cloth",
+   "grow": 16,
+   "tone": 0.85
   },
   "kiri": {
    "bg": "green",
@@ -110,7 +112,105 @@
    "tall": 739,
    "floor": 752,
    "x": 290,
-   "sheet": "Tools/character-src/repaint/noa_stand.webp"
+   "sheet": "Tools/character-src/repaint/noa_stand.webp",
+   "wipe": {
+    "0": [
+     [
+      [
+       327,
+       581
+      ],
+      [
+       325,
+       585
+      ],
+      [
+       321,
+       595
+      ],
+      [
+       318.5,
+       603
+      ],
+      [
+       314.5,
+       610
+      ],
+      [
+       312.5,
+       620
+      ],
+      [
+       305.5,
+       642
+      ],
+      [
+       300.5,
+       658
+      ],
+      [
+       296.5,
+       672
+      ],
+      [
+       294.5,
+       681
+      ],
+      [
+       292.5,
+       690
+      ],
+      [
+       291,
+       705
+      ],
+      [
+       290,
+       728
+      ],
+      [
+       291,
+       734
+      ],
+      [
+       300,
+       736.5
+      ],
+      [
+       312,
+       740
+      ],
+      [
+       316,
+       742
+      ],
+      [
+       316.5,
+       750
+      ],
+      [
+       317.5,
+       762
+      ],
+      [
+       319,
+       775
+      ],
+      [
+       300,
+       790
+      ],
+      [
+       215,
+       790
+      ],
+      [
+       215,
+       581
+      ]
+     ]
+    ]
+   }
   },
   "kiri_body": {
    "who": "kiri",
@@ -178,17 +278,20 @@
     1,
     2,
     3
-   ]
+   ],
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
   },
   "noa_2": {
    "who": "noa",
    "src": "Tools/character-src/noa/2_attack.webp",
-   "sheet": "Tools/character-src/repaint/noa_2_attack.webp"
+   "sheet": "Tools/character-src/repaint/noa_2_attack.webp",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
   },
   "noa_3": {
    "who": "noa",
    "src": "Tools/character-src/noa/3_attack.webp",
-   "sheet": "Tools/character-src/repaint/noa_3_attack.webp"
+   "sheet": "Tools/character-src/repaint/noa_3_attack.webp",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
   }
  }
 }
