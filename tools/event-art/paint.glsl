@@ -7,7 +7,13 @@ uniform sampler2D uGeo, uMat, uLit;
 uniform vec4 uCam, uLamps[3];
 uniform vec3 uShade, uMid, uLight, uGlow, uAccent, uStain, uLamp;    // その階の色（暗い所・中間・明るい所・主な光・差し色・さびや汚れ・灯り）
 uniform vec3 uFog;       // もやの中心（px）と、濃さ
-uniform vec4 uBeam, uBeamW;    // さしこむ光のすじ：上の点と下の点（px）、上と下の太さ・強さ・灯りの色の割合
+uniform vec3 uLampCol[3], uKeyCol, uBeamCol[2], uMistCol, uMoteCol, uMarkCol, uWaterCol;
+uniform float uHalo[3];           // 灯りの、にじみの強さ
+uniform vec4 uBeam[2];            // さしこむ光のすじ：上の点と下の点（px）
+uniform vec3 uBeamW[2];           // 上の太さ・下の太さ・強さ
+uniform vec3 uMist;               // 床にたまる霧：高さ・こさ・むらの細かさ
+uniform vec3 uMote;               // 舞う粒：量・大きさ・ぼけ
+uniform float uMarkGlow, uWater;  // 落書きが光る強さ、水面の高さ（-90なら水は無い）
 uniform vec3 uLook;      // 絵の感じ：暗さ（1より大きいと暗い）・傷と斜線の量・色のこさ。1,1,1 がふつう
 out vec4 o;
 
@@ -41,10 +47,12 @@ vec3 road(vec2 u)
 void main()
 {
     vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (800.0 / uRes.x), tx = vec2(px.x / 800.0, 1.0 - px.y / 450.0);
-    vec4 g = geo(px), m = texture(uMat, tx); vec3 lit = texture(uLit, tx).xyz, n = g.xyz; float z = g.w, mt = m.x;
+    vec4 g = geo(px), m = texture(uMat, tx); vec4 lit = texture(uLit, tx); vec3 n = g.xyz; float z = g.w, mt = m.x;
+    float kind = -1.0; vec3 tint = vec3(0.0);
+    if (mt >= 64.0) { float c = mt - 64.0; kind = floor(c / 32768.0); c -= kind * 32768.0; tint = vec3(floor(c / 1024.0), mod(floor(c / 32.0), 32.0), mod(c, 32.0)) / 31.0; mt = 40.0 + kind; }
     vec3 rd = normalize(vec3((px.x - uCam.w) / uCam.y, (uCam.z - px.y) / uCam.y, 1.0)), P = vec3(0.0, uCam.x, 0.0) + rd * z;
     float close = clamp(1.2 - (z - 3.0) / 9.0, 0.0, 1.0), fine = f2(px * 1.3) - 0.5, brush = f2(px * vec2(0.16, 0.24) + n.xy * 3.0) - 0.5;
-    bool made = mt >= 10.0 && mt < 15.0, wet = mt == 15.0 || mt == 16.0;
+    bool made = (mt >= 10.0 && mt < 15.0) || (kind >= 0.0 && kind != 7.0), wet = mt == 15.0 || mt == 16.0;
 
     // 細かいでこぼこ
     vec3 e = vec3(0.012, 0.0, 0.0); float fr = mt == 4.0 ? 20.0 : 15.0, k0 = f3(P * fr), sc = wet ? 0.0 : made ? 0.10 : mt == 4.0 ? 0.30 : 0.50 * close;
@@ -52,7 +60,7 @@ void main()
     float keep = 0.35 + 0.65 * dot(nb, n);
 
     float fill = 0.22 * max(nb.y * 0.5 + 0.5, 0.0) + 0.24 * max(dot(nb, normalize(vec3(-0.45, 0.55, -0.70))), 0.0);
-    float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.5) * m.y, lamp = lit.z * keep;
+    float rim = pow(1.0 - max(dot(n, -rd), 0.0), 2.5) * m.y, lamp = (lit.y + lit.z + lit.w) * keep; vec3 lampC = (uLampCol[0] * lit.y + uLampCol[1] * lit.z + uLampCol[2] * lit.w) * keep;
     float v = m.y * (0.05 + fill) + lit.x * 1.75 * keep + rim * 0.14 + lamp * 0.30 + brush * 0.07 + fine * 0.07;
     float st = 7.0, q = v * st + brush * 0.6, band = (floor(q) + smoothstep(0.25, 0.75, fract(q))) / st;
     v = clamp(mix(v, band, 0.40), 0.0, 1.0);
@@ -67,6 +75,7 @@ void main()
         mid = mix(mid, uAccent, moss * 0.75); light = mix(light, uAccent * 1.9, moss * 0.55);
         mid *= 0.88 + 0.24 * tone; light *= 0.92 + 0.16 * tone;
     }
+    else if (mt == 6.0 && uFloor != 1) { mid = mix(vec3(0.44, 0.39, 0.33), uStain, 0.2 + stain * 0.4); light = vec3(0.86, 0.80, 0.66); v = min(v * 1.25 + 0.02, 1.0); }
     else if (uFloor == 1 && mt < 10.0)
     {
         if (mt == 6.0) { mid = mix(uAccent * 0.55, uStain, 0.25 + stain * 0.5); light = mix(uAccent, uStain * 2.2, stain * 0.35); v = min(v * 1.30 + 0.02, 1.0); }
@@ -79,7 +88,7 @@ void main()
         mid = mix(mid, uStain, stain * 0.45);
     }
     if (mt == 17.0) { mid = mix(vec3(0.36, 0.22, 0.20), uStain, stain * 0.5) * (0.85 + 0.3 * tone); light = vec3(0.74, 0.52, 0.44); }      // まぶた：土と肉の間の色
-    if (mt == 11.0) { mid = mix(vec3(0.30, 0.32, 0.36), uStain * 1.1, smoothstep(0.42, 0.62, f3(P * 21.0))); light = vec3(0.74, 0.76, 0.78); v = min(v * 1.10 + 0.03, 1.0) * (lamp > 0.8 ? 0.45 : 1.0); lamp = min(lamp, 0.35); }
+    if (mt == 11.0) { mid = mix(vec3(0.30, 0.32, 0.36), uStain * 1.1, smoothstep(0.42, 0.62, f3(P * 21.0))); light = vec3(0.74, 0.76, 0.78); v = min(v * 1.10 + 0.03, 1.0) * (lamp > 0.8 ? 0.45 : 1.0); lampC *= min(lamp, 0.35) / max(lamp, 1e-3); lamp = min(lamp, 0.35); }
     if (mt == 12.0 || mt == 13.0)
     {
         float grain = n3(vec3(P.x * 46.0, P.y * 6.0, P.z * 46.0)) * 0.6 + n3(P * 24.0) * 0.4;
@@ -87,10 +96,34 @@ void main()
         if (mt == 13.0) { mid = vec3(0.42, 0.20, 0.10) * (0.8 + 0.4 * grain); light = vec3(1.0, 0.72, 0.38); v = min(v * 1.55 + 0.16, 1.0); }      // みがかれた木
         else { float dust = smoothstep(0.15, 0.75, n.y + (n3(P * 17.0) - 0.5) * 0.7) + 0.22 * smoothstep(0.45, 0.7, f3(P * 6.0)); dust = clamp(dust, 0.0, 1.0); mid = mix(mid, vec3(0.33, 0.30, 0.37), dust * 0.85); light = mix(light, vec3(0.58, 0.54, 0.60), dust * 0.90); }      // 積もったほこり
     }
-    if (mt == 12.0) lamp *= 0.62;
+    if (mt == 12.0) lampC *= 0.62;
+    if (kind >= 0.0)      // 色つきの材質
+    {
+        mid = tint * 0.42; light = tint;
+        if (kind == 0.0) { float we = n3(P * vec3(44.0, 21.0, 44.0)) - 0.5; mid *= 0.92 + 0.30 * we + 0.16 * tone; light *= 0.95 + 0.12 * we; mid = mix(mid, uStain * 0.55, stain * 0.35); }
+        if (kind == 1.0) { float hl = pow(max(dot(reflect(rd, nb), normalize(vec3(-0.35, 0.75, -0.55))), 0.0), 9.0); v = clamp(v * 0.85 + hl * 0.55 * m.y + lamp * 0.10, 0.0, 1.0); light = tint * 1.18; mid = tint * mix(0.36, 0.24, stain); }
+        if (kind == 3.0) { float ha = n3(vec3(P.x * 52.0 + P.y * 14.0, P.y * 17.0, P.z * 52.0)); v = clamp(v * (0.62 + 0.80 * ha), 0.0, 1.0); }
+        if (kind == 5.0) { float gr = n3(vec3(P.x * 40.0, P.y * 6.0, P.z * 40.0)) * 0.55 + n3(P * 22.0) * 0.45; mid *= 0.72 + 0.56 * gr; light *= 0.84 + 0.28 * gr; mid = mix(mid, uStain * 0.5, stain * 0.3); }
+        if (kind == 7.0) { mid = mix(mid, uStain * 0.7, stain * 0.35) * (0.86 + 0.28 * tone); }
+    }
     vec3 col = v < 0.5 ? mix(uShade, mid, v * 2.0) : mix(mid, light, (v - 0.5) * 2.0);
     if (uFloor == 0 && mt < 4.0) col *= 1.0 - 0.55 * clamp(m.w, 0.0, 1.0);
-    col += uLamp * lamp * (0.13 + 0.36 * v);
+    col += lampC * (0.13 + 0.36 * v) + uKeyCol * lit.x * keep * (0.10 + 0.30 * v);
+
+    if (kind == 2.0) col = tint * (0.62 + 0.55 * pow(max(dot(n, -rd), 0.0), 1.5) + 0.12 * brush);
+    if (kind == 4.0)      // 水・血・酸：暗い面に、光のすじ
+    {
+        vec3 wn = normalize(n + vec3(f3(P * vec3(3.0, 1.0, 7.0)) - 0.5, 0.0, f3(P * vec3(2.4, 1.0, 6.0) + 9.0) - 0.5) * 0.30); vec3 rf = reflect(rd, wn);
+        float fr = pow(1.0 - max(dot(wn, -rd), 0.0), 3.0), sp = pow(max(dot(rf, normalize(vec3(-0.25, 0.42, 0.87))), 0.0), 26.0), ri = smoothstep(0.58, 0.72, f3(vec3(P.x * 2.2, 0.0, P.z * 6.5)));
+        col = tint * (0.30 + 0.26 * v) + mix(tint, uGlow, 0.5) * (fr * 0.55 + ri * 0.10) + (mix(tint, vec3(1.0), 0.5)) * sp * 0.55 + lampC * (0.12 + 0.9 * sp + 0.25 * fr);
+    }
+    if (kind == 6.0)      // ガラス：ふちが明るく、つやが強い
+    {
+        float fr = pow(1.0 - max(dot(n, -rd), 0.0), 1.6), sp = smoothstep(0.90, 0.97, dot(reflect(rd, n), normalize(vec3(-0.45, 0.60, -0.66))));
+        col = tint * (0.20 + 0.34 * v + 0.55 * fr) + vec3(0.92, 0.95, 1.0) * sp * 0.75 + lampC * (0.16 + 0.45 * fr);
+    }
+    // 落書き・模様。uMarkGlow があれば、光る文字にする
+    col = mix(col, uMarkCol * mix(0.30 + 0.85 * v, 1.0, min(uMarkGlow, 1.0)), clamp(m.z, 0.0, 1.0) * 0.90);
 
     if (wet)      // 眼：白目には血の筋、ひとみは奥から光り、中に道が映る
     {
@@ -108,7 +141,7 @@ void main()
         float hi = 1.0 - smoothstep(0.050, 0.075, length((q2 - vec2(-0.30, 0.30)) * vec2(1.0, 0.75))), hj = 1.0 - smoothstep(0.018, 0.030, length(q2 - vec2(-0.17, 0.19)));
         col = mix(col, vec3(0.97, 0.98, 0.93), max(hi, hj) * 0.88);
     }
-    else if (mt != 10.0)
+    else if (mt != 10.0 && kind != 2.0 && kind != 4.0 && kind != 6.0)
     {
         // 細かい傷とひび
         if (!made)
@@ -139,24 +172,54 @@ void main()
     float dz = (abs(a.w + b.w - 2.0 * k.w) + abs(d.w + u.w - 2.0 * k.w)) / k.w, dn = max(1.0 - dot(a.xyz, b.xyz), 1.0 - dot(d.xyz, u.xyz)), conv = (a.x - b.x) + (u.y - d.y);
     float cut = smoothstep(0.012, 0.035, dz), dent = smoothstep(0.24, 0.62, dn) * smoothstep(0.25, -0.15, conv), gap = smoothstep(0.10, 0.42, n2(px * 0.12 + 13.0) + 0.26);
     float line = max(cut, dent * 0.8) * gap, edge = smoothstep(0.30, 0.95, conv) * (1.0 - cut) * smoothstep(0.38, 0.62, n2(px * 0.21 + 3.0)) * (0.35 + v) * (1.0 - fog);
-    if (mt != 10.0 && !wet) col = mix(col, light * 1.05 + uLamp * lamp * 0.35, clamp(edge, 0.0, 1.0) * 0.55);
-    col = mix(col, mix(uShade * 0.30, col * 0.55, fog * 0.85), line * 0.94);
+    if (mt != 10.0 && !wet && kind != 2.0 && kind != 4.0) col = mix(col, light * 1.05 + lampC * 0.35, clamp(edge, 0.0, 1.0) * 0.55);
+    col = mix(col, mix(uShade * 0.30, col * 0.55, fog * 0.85), line * (kind == 2.0 ? 0.45 : 0.94));
 
     // 灯りの火と、にじみ
     if (mt == 10.0) col = mix(uLamp * 1.05, vec3(1.0, 0.86, 0.62), smoothstep(0.35, 0.95, dot(n, -rd)));
+    // 水の中：深いほど水の色に。水面には、光のさざ波
+    if (uWater > -50.0 && rd.y < 0.0)
+    {
+        float ts = (uWater - uCam.x) / rd.y;
+        if (ts < z - 0.004)
+        {
+            vec3 S = vec3(0.0, uCam.x, 0.0) + rd * ts; float dp = 1.0 - exp(-(z - ts) * 0.55), wv = f3(vec3(S.x * 2.6, 0.0, S.z * 8.0)), fr = pow(1.0 - max(-rd.y, 0.0), 4.0);
+            col = mix(col * 0.72, uWaterCol * 0.34, dp * 0.75) + uWaterCol * (smoothstep(0.62, 0.70, wv) * 0.16 + fr * 0.22) + uGlow * smoothstep(0.70, 0.76, wv) * 0.10;
+        }
+    }
+    // 床にたまる霧
+    if (uMist.y > 0.0)
+    {
+        float s0 = 0.0; for (int i = 0; i < 14; i++) { float t = mix(1.2, min(z, 13.0), (float(i) + 0.5) / 14.0); vec3 q = vec3(0.0, uCam.x, 0.0) + rd * t; float hgt = uMist.x * (0.45 + 1.1 * n3(q * uMist.z * 0.6 + 11.0)); s0 += smoothstep(hgt, hgt * 0.25, q.y) * smoothstep(0.30, 0.72, f3(q * uMist.z)); }
+        float a = 1.0 - exp(-s0 / 14.0 * uMist.y * (min(z, 13.0) - 1.2)); col = mix(col, uMistCol * (0.50 + 0.75 * f2(px * vec2(0.013, 0.026))) + lampC * 0.10, clamp(a, 0.0, 0.94));
+    }
+    // 灯りのにじみ
     for (int i = 0; i < 3; i++)
     {
         if (uLamps[i].w <= 0.0) continue;
         vec3 lp = uLamps[i].xyz; float r = length((px - vec2(uCam.w + lp.x / lp.z * uCam.y, uCam.z - (lp.y - uCam.x) / lp.z * uCam.y)) * vec2(1.0, 0.9));
-        col += uLamp * (0.28 * exp(-r * r / 420.0) + 0.13 * exp(-r / 52.0));
+        col += uLampCol[i] * uHalo[i] * (0.28 * exp(-r * r / 420.0) + 0.13 * exp(-r / 52.0));
     }
     // さしこむ光のすじ。細かいチリでむらを付ける
-    if (uBeamW.z > 0.0)
+    for (int i = 0; i < 2; i++)
     {
-        vec2 ab = uBeam.zw - uBeam.xy; float h = dot(px - uBeam.xy, ab) / dot(ab, ab), across = abs((px.x - uBeam.x) * ab.y - (px.y - uBeam.y) * ab.x) / length(ab);
-        float w = mix(uBeamW.x, uBeamW.y, clamp(h, 0.0, 1.0)), s = smoothstep(w, w * 0.45, across) * smoothstep(1.12, 0.80, h);
+        if (uBeamW[i].z <= 0.0) continue;
+        vec2 ab = uBeam[i].zw - uBeam[i].xy; float h = dot(px - uBeam[i].xy, ab) / dot(ab, ab), across = abs((px.x - uBeam[i].x) * ab.y - (px.y - uBeam[i].y) * ab.x) / length(ab);
+        float w = mix(uBeamW[i].x, uBeamW[i].y, clamp(h, 0.0, 1.0)), sb = smoothstep(w, w * 0.45, across) * smoothstep(1.12, 0.80, h) * smoothstep(-0.12, 0.05, h);
         float mote = smoothstep(0.80, 0.97, n2(px * 0.42 + 30.0)) * 0.6;
-        col += mix(uGlow, uLamp * 1.3, uBeamW.w) * s * uBeamW.z * (0.75 + 0.5 * f2(px * vec2(0.030, 0.012)) + mote);
+        col += uBeamCol[i] * sb * uBeamW[i].z * (0.75 + 0.5 * f2(px * vec2(0.030, 0.012)) + mote);
+    }
+    // 舞う粒（胞子・砂・火の粉）。3つの大きさを重ねる
+    for (int k = 0; k < 3; k++)
+    {
+        if (uMote.x <= 0.0) break;
+        float cs = 26.0 + 22.0 * float(k), rr = uMote.y * (0.7 + 0.8 * float(k)); vec2 g0 = floor(px / cs), f0 = px - g0 * cs;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+        {
+            vec2 id = g0 + vec2(x, y) + float(k) * 57.0; if (h2(id + 3.0) > uMote.x) continue;
+            vec2 ce = vec2(h2(id + 11.0), h2(id + 29.0)) * cs; float dd = length(f0 - vec2(x, y) * cs - ce), si = rr * (0.5 + h2(id + 41.0));
+            col += uMoteCol * (smoothstep(si, si * 0.4, dd) * 0.75 + uMote.z * exp(-dd * dd / (si * si * 9.0)) * 0.30) * (0.4 + 0.6 * h2(id + 71.0));
+        }
     }
     col *= 1.0 + fine * 0.14 + brush * 0.06;
     // まわりを暗く。右は文章が入るので、右ほど深く落とす
