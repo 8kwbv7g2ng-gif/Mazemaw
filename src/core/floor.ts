@@ -21,6 +21,7 @@ export interface FloorState
     round: number;                 // 何歩目か（1から）
     bossFinder: number | null;     // ボスのマスに最初に入った人
     bossJoined: number[];          // 戦いに途中参加した人
+    bossHp?: number;               // ボスに負けたときの、ボスの残り体力（次に挑む人は、ここから続ける）。無ければ満タン
     cleared: boolean;              // ボスを倒した
     noRevive?: number[];            // 命の献上をして、この階では蘇生できない人
     memos?: Record<string, Record<number, MemoMark>>;   // 地図のメモ：マス（"x,y"）→ 書いた人 → 印。全員に見える（共有）

@@ -43,6 +43,13 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     return m;
 }
 
+/** 最初のデッキの、攻撃と守りのカード1枚ずつ（あそびかたの説明で、本物と同じ数字を見せるため） */
+export function cardsStarter(): { atk: Card; def: Card }
+{
+    const d = starterDeck(), none: Card = { a: 0, g: 0, n: 0 };
+    return { atk: d.find(c => c.a > 0) ?? none, def: d.find(c => c.g > 0) ?? none };
+}
+
 /** 合成の結果のひとこと（x＝メイン、y＝サブ、made＝できたカード）。別のカードになったときと、数字の無いカードは「0 ＋ 0 → 0」では分からないので、名前で言う */
 export function mergeText(x: Card, y: Card, made: Card): string
 {
