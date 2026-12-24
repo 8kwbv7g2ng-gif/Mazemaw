@@ -495,7 +495,7 @@ function battleHtml(pl: number = ME): string
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
-/** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
+/** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果（3つ並ぶときは、中央の召喚獣の枠に重ならないよう、左へずらす） */
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
     const tags: [string, string][] = [];
@@ -504,7 +504,7 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
     return hpBar(hp, block, true, "left:" + (HUD.heroMid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px") +
         '<div class="abs hd" style="left:' + (HUD.heroMid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
-        (tags.length ? '<div class="abs tags" style="left:' + (HUD.heroMid - 110) + 'px;width:220px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+        (tags.length ? '<div class="abs tags" style="left:' + (HUD.heroMid - (tags.length > 2 ? 136 : 110)) + 'px;width:220px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
 }
 
 /** 「ターン終了」を押したときの聞き返し。押し間違えを防ぐための物なので、ターン終了のボタンとは違う場所に出す */
