@@ -240,9 +240,10 @@ def make_parts(made):
     head = poly([(200, 150), (200, 408)] + NAPE + [(396, 384)] + JAW + [(474, 409), (490, 409), (545, 380), (545, 150)], size)
     neck = poly([(340, 395), (402, 390), (425, 408), (440, 418), (436, 470), (400, 452), (360, 424)], size, 1)
     rod = np.maximum(poly([(560, 0), (560, 560), (590, 660), (600, 648), (625, 640), (655, 650), (700, 700), (828, 700), (828, 0)], size, .6), poly([(588, 799), (632, 799), (634, 1150), (625, 1143), (613, 1085), (604, 1030), (596, 975), (590, 940), (586, 870)], size, .6))
+    chin = poly([(451, 420), (458, 416), (466, 414), (484, 410), (486, 433), (452, 433)], size, .5)      # 体の側に残る、あごの下の線。消さないと、体が傾いたとき、口の横に小枝のように出る
     layer = lambda keep: np.dstack([R[..., :3], R[..., 3] * keep])
     area = lambda p, blur=.4: poly(np.float32(p) * Z, (h, w), blur)[..., None]
-    stand, muse = small(at(mult(layer((1 - head) * (1 - rod))), *O)), {i: small(at(m[0], *m[1])) for i, m in made.items()}
+    stand, muse = small(at(mult(layer((1 - head) * (1 - rod) * (1 - chin))), *O)), {i: small(at(m[0], *m[1])) for i, m in made.items()}
     arms = {i: pic * area(ARM[i]) * (1 - area(DIRT[i]) if i in DIRT else 1) for i, pic in {1: stand, **muse}.items()}
     # 白いそでの色を、立ち絵のそでにそろえる
     def tone(pic):
@@ -459,7 +460,7 @@ def run(kind, times, name, hit, end, more={}, slow=1):
     out, start = HERE / "frames.js", "const FRAMES = "
     data = json.loads(out.read_text(encoding="utf-8").split(start)[1].rstrip(";\n")) if out.exists() else {}
     data |= {"scale": KEEP, "size": [round(W * KEEP), round(H * KEEP)], kind: {"files": files, "hit": real(hit), "end": real(end), **{k: real(v) for k, v in more.items()}, "shots": [{"at": real(t), "name": name(t), "cut": c, **p} for t, c, p in zip(times, places, points)]}}
-    out.write_text("// src/strike.py（打撃）と src/magic.py（魔法）が作る。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head・gem・foot＝こまの中の、頭・宝石の真ん中と、つえの下の端、scale＝立ち絵の画素との比\n" + start + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    out.write_text("// src/strike.py（打撃）・magic.py（魔法）・guard.py（ガード）が作る。at＝見せ始める秒、name＝何をしている所か、cut＝[files の何番目か, 絵の中の x, y, 幅, 高さ, こまの中の x, y]、head・gem・foot＝こまの中の、頭・宝石の真ん中と、つえの下の端、scale＝立ち絵の画素との比\n" + start + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(kind, len(frames), "こま", files, [(HERE / f).stat().st_size for f in files])
 
 
