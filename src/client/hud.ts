@@ -1,5 +1,6 @@
 // プレイヤーの表記。上の帯＝自分、左＝仲間（1人1行）、戦闘の自分＝足もとの体力の棒とエネルギーの玉。
 // 置き方は Slay the Spire 2 にならった（2026-12-24 ユーザーの指示）。絵・枠・印は自前で描く。
+// 戦闘の敵の体力も、同じ棒（hpBar）を使う（2026-12-24 ユーザーが選んだ）。
 // どの画面でも、同じ部品を使う（画面ごとに形が違うと、自分の体力を探すことになるため）。
 import { Battle, battleOf, currencyName, ITEM_MAX, Run, sceneOf } from "../core";
 import floors from "../../data/floors.json";
@@ -31,11 +32,11 @@ function face(char: string, p: number, size: number): string
         (faceHtml(char, size) || '<svg width="' + size * 0.6 + '" height="' + size * 0.8 + '" viewBox="-9 -23 18 25">' + pawnMark(color) + "</svg>") + "</i>";
 }
 
-/** 体力の棒。守りがあるときは、左に盾と数字を付け、ふちを青くする */
-export function hpBar(hp: number, block: number, big: boolean, style: string): string
+/** 体力の棒。自分・仲間・敵で同じ形にし、敵だけ中を赤くする（foe）。守りがあるときは、左に盾と数字を付け、ふちを青くする */
+export function hpBar(hp: number, max: number, style: string, o: { block?: number; big?: boolean; foe?: boolean } = {}): string
 {
-    const max = floors.player.hp, now = Math.max(0, hp);
-    return '<span class="hp' + (big ? " big" : "") + (block > 0 ? " blk" : "") + '" style="' + style + '"><i style="width:' + Math.min(100, now / max * 100) + '%"></i><span>' + now + "／" + max + "</span>" +
+    const now = Math.max(0, hp), block = o.block ?? 0, big = o.big ?? false;
+    return '<span class="hp' + (big ? " big" : "") + (o.foe ? " foe" : "") + (block > 0 ? " blk" : "") + '" style="' + style + '"><i style="width:' + Math.min(100, now / max * 100) + '%"></i><span>' + now + "／" + max + "</span>" +
         (block > 0 ? '<em title="守り">' + uiIcon("shield", big ? HUD.shield : HUD.shieldMini) + "<b>" + block + "</b></em>" : "") + "</span>";
 }
 
@@ -44,6 +45,14 @@ export function energyOrb(now: number, left: number): string
 {
     return '<div class="orb' + (now > 0 ? "" : " none") + '" style="left:' + left + "px;top:" + HUD.orbTop + "px;width:" + HUD.orb + "px;height:" + HUD.orb + 'px"><b>' + now + "／" + floors.player.energy + "</b></div>" +
         '<div class="abs orbname" style="left:' + (left - 10) + "px;width:" + (HUD.orb + 20) + "px;top:" + (HUD.orbTop + HUD.orb + 4) + 'px">エネルギー</div>';
+}
+
+/** 山札と捨て札の枚数。引く側（山札）はエネルギーの下、使った側（捨て札）はターン終了の下に置く（左きき用の並びでは入れかわる）。mid＝まん中の位置 */
+export function pilesHtml(draw: number, disc: number, drawMid: number, discMid: number): string
+{
+    const one = (icon: string, name: string, tip: string, n: number, mid: number): string =>
+        '<div class="pile' + (n > 0 ? "" : " none") + '" data-pile="' + icon + '" data-n="' + n + '" title="' + tip + '" style="left:' + (mid - HUD.pileW / 2) + "px;top:" + HUD.pileTop + "px;width:" + HUD.pileW + 'px">' + uiIcon(icon, HUD.pile) + "<small>" + name + "</small><b>" + n + "</b></div>";
+    return one("draw", "山札", "これから引くカード。無くなると、捨て札を混ぜて山札にもどす", draw, drawMid) + one("disc", "捨て札", "使ったカードと、番の終わりに残ったカード", disc, discMid);
 }
 
 const hpOf = (run: Run, p: number): number => battleOf(run, p)?.hp[p] ?? run.members[p]?.hp ?? 0;
@@ -75,7 +84,7 @@ function mateRow(run: Run, p: number, k: number, name: string, fight: Battle | n
     if (!m) return "";
     const line = st && doing === "battle" ? '<small class="go nums"><i class="pip">' + st.energy + "</i>" + uiIcon("card", 15) + st.hand.length + "枚</small>" : '<small class="' + toneOf(doing) + '">' + WORDS[doing] + "</small>";
     return '<button class="pl mate' + (doing === "down" || doing === "carried" ? " out" : "") + '" data-act="inv" data-i="' + p + '"' + facts(run, p) + ' title="' + esc(name) + ' の持ち物を見る" style="top:' + (HUD.mateTop + k * HUD.mateStep) + 'px">' + face(m.char, p, HUD.faceMate) +
-        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), st?.block ?? 0, false, "") + line + "</button>";
+        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), floors.player.hp, "", { block: st?.block ?? 0 }) + line + "</button>";
 }
 
 /** 仲間の行が終わる高さ。この下に、地図の凡例などを置く */

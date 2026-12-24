@@ -53,21 +53,26 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .mate small{top:27px;line-height:14px}.mate .nums{display:flex;align-items:center;gap:3px}
 .mate.out .face{filter:grayscale(1) brightness(.7)}
 .pip{display:inline-block;min-width:15px;height:14px;padding:0 3px;border-radius:7px;background:var(--goldBg2);box-shadow:inset 0 0 0 1px var(--gold);font-style:normal;font-family:var(--font-head);line-height:14px;text-align:center;color:var(--text);margin-right:4px}
-/* 体力の棒。数字を中に書く。守りがあるときは、左に盾が付き、ふちが青くなる */
+/* 体力の棒（自分・仲間・敵で同じ形。敵は中が赤）。数字を中に書く。守りがあるときは、左に盾が付き、ふちが青くなる */
 .hp{position:absolute;height:13px;background:var(--dark);border:1px solid var(--ink);border-radius:4px;font-family:var(--font-head);font-size:12px;line-height:10px;text-align:center;color:var(--text)}
 .hp>i{position:absolute;left:0;top:0;height:100%;background:var(--enemy);border-radius:3px}
+.hp.foe>i{background:var(--atk)}
 .hp>span{position:relative;text-shadow:0 0 2px var(--dark),0 0 2px var(--dark),0 1px 2px var(--dark)}
 .hp.blk{border-color:var(--def);box-shadow:0 0 0 1px var(--def)}.hp.blk>i{background:color-mix(in srgb,var(--def) 55%,var(--enemy))}
 .hp em{position:absolute;left:-15px;top:62%;translate:0 -50%;font-style:normal;display:grid;place-items:center}
 .hp em>*{grid-area:1/1}.hp em b{position:relative;font-size:12px;line-height:1;font-weight:400;text-shadow:0 0 2px var(--dark),0 0 3px var(--dark)}
 .hp.big{height:19px;border-width:2px;border-radius:6px;font-size:15px;line-height:15px;z-index:2}
 .hp.big em{left:-22px;top:50%}.hp.big em b{font-size:17px}
-.tags{display:flex;justify-content:center;gap:5px;font-size:12px}.tags span{border:1.5px solid;border-radius:5px;background:var(--dark);padding:0 6px;line-height:16px}
+.tags{display:flex;justify-content:center;gap:4px;font-size:12px}.tags span{white-space:nowrap;border:1.5px solid;border-radius:5px;background:var(--dark);padding:0 6px;line-height:16px}
 /* エネルギーの玉。カードの費用の丸（.card .cost）と、同じ色と形 */
 .orb{position:absolute;z-index:2;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--gold) 55%,var(--goldBg2)),var(--goldBg2) 62%);border:3px solid var(--gold);box-shadow:0 0 12px color-mix(in srgb,var(--gold) 45%,transparent)}
 .orb b{font-family:var(--font-head);font-weight:400;font-size:21px;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .orb.none{border-color:var(--sub);background:var(--dark);box-shadow:none}.orb.none b{color:var(--sub)}
 .orbname{text-align:center;font-size:12px}
+/* 山札と捨て札の枚数。0枚のときは、絵と数字を暗くする */
+.pile{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;white-space:nowrap;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
+.pile small{font-size:12px;color:var(--text)}.pile b{font-family:var(--font-head);font-weight:400;font-size:18px;line-height:1}
+.pile.none .uiicon{opacity:.5}.pile.none b{color:var(--sub)}
 .panel.key h4{line-height:1.25}
 .legend{display:grid;gap:0;line-height:15px}.legend.two{grid-template-columns:auto auto;column-gap:6px;row-gap:2px;justify-content:space-between}
 .legend>span{display:flex;align-items:center;gap:4px;height:15px;white-space:nowrap}
@@ -111,9 +116,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}
 .over .t{font-family:var(--font-head);font-size:38px;color:var(--gold)}
-.hpbar{position:absolute;height:7px;background:var(--dark);border:1px solid var(--ink);border-radius:4px;overflow:hidden}
-.hpbar i{display:block;height:100%;background:var(--atk)}
-.hpbar.me i{background:var(--enemy)}
 .intent{position:absolute;text-align:center;background:var(--atkBg);border:2px solid var(--atk);border-radius:6px;padding:3px;font-size:14px}
 .intent b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
 #rot{display:none;position:fixed;top:0;left:0;right:0;background:var(--gold);color:var(--dark);font-size:13px;padding:6px;text-align:center;z-index:99}

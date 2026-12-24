@@ -7,7 +7,7 @@ import floors from "../../data/floors.json";
 import { HUD, SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { hasHero, mountHero, playHero, preloadHero, tryShake } from "./hero";
-import { doingOf, energyOrb, hpBar, hudHtml, matesBottom } from "./hud";
+import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
 import { mapShape, ringKind } from "./mapshape";
@@ -423,10 +423,9 @@ function foesHtml(b: Battle): string
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
         const size = Math.min(w - 8, 120);
         const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 78, size, Math.floor(size * 0.88)) +
-            '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
-            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
-            '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + monsterSvg(b.kind === "boss", x + Math.floor((w - size) / 2), 184 - Math.floor(size * 0.88), size, Math.floor(size * 0.88)) +   // 足もとをそろえる（変更前は、頭の高さ 78）
+            hpBar(f.hp, f.max, "left:" + (x + 6) + "px;top:184px;width:" + (w - 12) + "px", { big: true, foe: true }) +
+            '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:205px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:226px;text-align:center;font-size:11px;color:' + SKIN.mix + '">' + esc(stat) + "</div>" +
             (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:242px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
             "</div>" +
@@ -478,33 +477,48 @@ function battleHtml(pl: number = ME): string
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0;
     const fxX = app.fxSide === "enemy" ? 530 : HUD.heroMid - 85, actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
+    const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT;
     return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : monsterSvg(b.kind === "boss")) +
-        selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT) +
-        (multi ? foesHtml(b) : ('<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
-        '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
-        ((b.poison ?? 0) > 0 || (b.weak ?? 0) > 0 || (b.stun ?? 0) > 0 ? '<div class="abs" style="left:510px;width:210px;top:270px;text-align:center;font-size:12px;color:' + SKIN.mix + '">' + [(b.poison ?? 0) > 0 ? "毒 " + b.poison : "", (b.weak ?? 0) > 0 ? "弱体 " + b.weak + "回" : "", (b.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join("　") + "</div>" : "") +
-        (b.bleed?.length ? '<div class="abs" style="left:510px;width:210px;top:254px;text-align:center;font-size:12px;color:' + SKIN.atk + '">出血 ' + b.bleed.reduce((n, x) => n + x.dmg, 0) + " ダメージ／番（あと " + Math.max(...b.bleed.map(x => x.turns)) + " 回）</div>" : ""))) +
+        selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, s?.disc.length ?? 0, orbX + HUD.orb / 2, actX + ACT_W / 2) +
+        (multi ? foesHtml(b) : foeHtml(b)) +
         (multi ? intentsHtml(b, blk) : ('<div class="intent" style="left:296px;width:208px;top:96px">敵の次の行動<br><b>' + d.dmg + "</b> ダメージ" + (d.target === "all" ? "（全員）" : "") + '<div style="font-size:13px">' + (blk ? "守り " + blk + " で <b>" + take + "</b> に減る" : "→ " + (ro ? esc(nameOf(pl)) : "あなた")) + "</div></div>")) +
         summonsHtml(b) +
         handHtml(s?.hand ?? [], ro, b.bonus?.[pl]) +
-        (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:330px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
-        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
-        '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:346px;width:136px;height:50px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
+        (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:326px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
+        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
+        '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
         '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
-/** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果（3つ並ぶときは、中央の召喚獣の枠に重ならないよう、左へずらす） */
+/** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
     const tags: [string, string][] = [];
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
-    return hpBar(hp, block, true, "left:" + (HUD.heroMid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px") +
-        '<div class="abs hd" style="left:' + (HUD.heroMid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
-        (tags.length ? '<div class="abs tags" style="left:' + (HUD.heroMid - (tags.length > 2 ? 136 : 110)) + 'px;width:220px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+    return feetHtml(HUD.heroMid, hpBar(hp, floors.player.hp, barAt(HUD.heroMid), { block, big: true }), name, tags, tags.length > 2 ? -26 : 0);
+}
+
+/** 敵（1体のとき）の足もと。形は、自分と同じ */
+function foeHtml(b: Battle): string
+{
+    const tags: [string, string][] = [];
+    if (b.bleed?.length) tags.push(["出血 " + b.bleed.reduce((n, x) => n + x.dmg, 0) + "／番（あと" + Math.max(...b.bleed.map(x => x.turns)) + "回）", SKIN.atk]);
+    if ((b.poison ?? 0) > 0) tags.push(["毒 " + b.poison, SKIN.mix]);
+    if ((b.weak ?? 0) > 0) tags.push(["弱体 " + b.weak + "回", SKIN.mix]);
+    if ((b.stun ?? 0) > 0) tags.push(["しびれ", SKIN.mix]);
+    return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name, tags, tags.length > 2 ? 34 : 0);
+}
+
+const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
+/** 足もとの並び：体力の棒・名前・かかっている効果。shift＝効果が多いときに、中央の枠に重ならないよう横へずらす量 */
+function feetHtml(mid: number, bar: string, name: string, tags: [string, string][], shift: number): string
+{
+    return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
+        (tags.length ? '<div class="abs tags" style="left:' + (mid - 140 + shift) + 'px;width:280px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
 }
 
 /** 「ターン終了」を押したときの聞き返し。押し間違えを防ぐための物なので、ターン終了のボタンとは違う場所に出す */

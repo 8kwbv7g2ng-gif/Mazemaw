@@ -86,6 +86,10 @@ try
     // 戦い
     await tap(".tile.near"); await page.waitForTimeout(500);
     ok("戦いに入った。エネルギーの玉に 3", (await screen()) === "battle" && (await energy()) === 3);
+    const piles = async () => [...await ev(() => ["draw", "disc"].map(k => Number(document.querySelector(`[data-pile=${k}] b`).textContent))), await hand()];
+    const deck = await ev(() => Number(document.querySelector("[data-act=deck]").textContent.replace(/\D/g, ""))), p0 = await piles();
+    ok("山札＋捨て札＋手札が、デッキの枚数と同じ", p0[0] + p0[1] + p0[2] === deck && p0[1] === 0, p0.join("＋") + "＝" + deck);
+    ok("敵の体力も、自分と同じ形の棒で出る", await ev(() => { const [a, b] = [document.querySelector(".hp.big:not(.foe)"), document.querySelector(".hp.foe")].map(e => e.getBoundingClientRect()); return document.querySelectorAll(".hp.foe").length === 1 ? Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1 : document.querySelectorAll(".hp.foe").length > 1; }));
     const dots = () => ev(() => document.querySelector(".dust").toDataURL().length + ":" + document.querySelector(".dust").toDataURL().slice(-400));
     const d0 = await dots(); await page.waitForTimeout(400);
     ok("背景の動きがオフの間、灯りもチリも止まっている", (await dots()) === d0 && await ev(() => getComputedStyle(document.querySelector(".backdrop .lit")).animationName === "none"));
@@ -99,12 +103,17 @@ try
     await tap(".card.rdy");
     ok("2回押す：もう1回で出る。守りが、棒の左の盾に出る", (await hand()) === n0 - 1 && (await block()) > 0, "守り " + await block());
 
+    const p1 = await piles();
+    ok("使ったカードは、捨て札に数えられる", p1[1] === 1 && p1[0] === p0[0] && p1[2] === p0[2] - 1, p1.join("＋"));
+
     await tap("[data-act=end]");
     ok("出せるカードが残っていると、聞き返す", (await page.$("[data-act=endyes]")) !== null && (await energy()) === 2);
     await tap("[data-act=endno]");
     ok("「まだ続ける」で、番は続く", (await page.$("[data-act=endyes]")) === null && (await energy()) === 2);
     await tap("[data-act=end]"); await tap("[data-act=endyes]");
     ok("「終える」で、次の番になる", (await energy()) === 3);
+    const p2 = await piles();
+    ok("次の番でも、合計はデッキの枚数のまま", p2[0] + p2[1] + p2[2] === deck, p2.join("＋"));
     await set("control", "end", 0); await tap(".card"); await tap(".card.rdy"); await tap("[data-act=end]");
     ok("「なし」では、聞き返さずに終わる", (await page.$("[data-act=endyes]")) === null && (await energy()) === 3);
 

@@ -13,6 +13,14 @@ const teeth = (r0: number, r1: number, n: number): Pt[] => Array.from({ length: 
 const ring = (cx: number, cy: number, rx: number, ry: number, n = 12): Pt[] => Array.from({ length: n + 1 }, (_, i) => [cx + Math.cos(i / n * 6.283 - 1) * rx, cy + Math.sin(i / n * 6.283 - 1) * ry] as const);
 const HEART = L(12, 21, 6.6, 16.4, 3, 11.6, 3.4, 6.8, 7, 4.2, 10.4, 5.2, 12, 8, 13.8, 5.2, 17.2, 4.2, 20.8, 6.8, 21, 11.6, 17.4, 16.4);
 const SHIELD = L(12, 2.4, 16, 4.6, 20.6, 5, 20.4, 12, 17.6, 17.8, 12, 21.8, 6.4, 17.8, 3.6, 12, 3.4, 5, 8, 4.6);
+/** 角ばった札の形。角ごとに、辺の少し内側へ2点置く（1点だけだと、なめらかな線でつながれて丸くなるため） */
+const slab = (...n: number[]): Pt[] =>
+{
+    const c = L(...n), at = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * 0.1, a[1] + (b[1] - a[1]) * 0.1] as const;
+    return c.flatMap((p, i) => [at(p, c[(i + c.length - 1) % c.length] as Pt), at(p, c[(i + 1) % c.length] as Pt)]);
+};
+const PILE = [slab(4, 3, 16.6, 2.7, 17, 18.4, 4.4, 18.6), slab(8, 6.2, 20.4, 5.9, 20.8, 21.4, 8.4, 21.6)] as const;      // 上の札・下の札
+const TOSS = [slab(10.6, 3.7, 21.1, 6.3, 17.3, 21.5, 6.9, 18.9), slab(1.9, 6.1, 12.3, 3.5, 16.1, 18.7, 5.6, 21.3)] as const;
 const CARD = L(5.4, 3.6, 18.6, 3.2, 19, 20.6, 5.8, 20.9);
 
 const ART: Record<string, Art> = {
@@ -47,6 +55,16 @@ const ART: Record<string, Art> = {
     coin: { fill: [{ c: SKIN.gold, p: ring(12, 12, 9, 9, 16), a: 0.85 }], line: [{ p: ring(12, 12, 9.2, 9.2, 18), w: 1.8 }, { p: ring(12, 12, 5.4, 5.6, 14), w: 1.1 }, { p: L(12.2, 9, 11.9, 12, 12.1, 15), w: 1.7 }] },
     // 守り。中に数字を重ねるので、模様は入れない
     shield: { fill: [{ c: SKIN.def, p: SHIELD, a: 1 }], line: [{ p: [...SHIELD, SHIELD[0] as Pt], w: 1.7 }] },
+    // 山札：裏向きにそろえて重ねたカード（菱形は、裏の模様）
+    draw: {
+        fill: [{ c: SKIN.cardBg, p: PILE[1], a: 1 }, { c: SKIN.cardBg, p: PILE[0], a: 1 }, { c: SKIN.gold, p: L(10.6, 6, 14, 10.7, 10.6, 15.4, 7.2, 10.7), a: 0.75 }],
+        line: [{ p: [...PILE[0], PILE[0][0] as Pt], w: 1.7 }, { p: [[17.4, 6] as const, ...PILE[1].slice(2, 7), [8.3, 19] as const], w: 1.5 }],
+    },
+    // 捨て札：表向きで、ばらばらに重なったカード
+    disc: {
+        fill: [{ c: SKIN.cardBg, p: TOSS[1], a: 1 }, { c: SKIN.cardBg, p: TOSS[0], a: 1 }, { c: SKIN.ink, p: L(12.4, 7.2, 18.4, 8.7, 17.2, 13.4, 11.2, 11.9), a: 0.45 }],
+        line: [{ p: [...TOSS[0], TOSS[0][0] as Pt], w: 1.7 }, { p: [[9.8, 4.2] as const, TOSS[1][1] as Pt, TOSS[1][0] as Pt, TOSS[1][7] as Pt, TOSS[1][6] as Pt, [9.4, 20.3] as const], w: 1.5 }],
+    },
     // 手札の1枚
     card: { fill: [{ c: SKIN.cardBg, p: CARD, a: 1 }, { c: SKIN.ink, p: L(8.4, 7, 15.8, 6.8, 16, 12, 8.6, 12.2), a: 0.45 }], line: [{ p: [...CARD, CARD[0] as Pt], w: 2 }, { p: L(8.6, 15.4, 12, 15.2, 15.8, 15.5), w: 1.5 }] },
 };
