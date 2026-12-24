@@ -53,7 +53,7 @@ async function bot0(u)
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
-    else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
@@ -102,7 +102,7 @@ try
     let auto = false, lost = 0;
 
     // 両方がしばらく遊ぶ
-    let rounds = 0, watched = false, watchText = "";
+    let rounds = 0, watched = false, watchText = "", loots = 0, lootBad = "";
     for (let i = 0; i < 60 && (i < 30 || !watched || !auto); i++)      // 場面は運で決まるので、見たい場面が来ていなければ、少し長く遊ぶ
     {
         await bot(host); await bot(guest); await sleep(120);
@@ -123,10 +123,19 @@ try
                 if (watched) await u.page.click("[data-act=unwatch]", F).catch(() => {}); break; }
             }
         if (process.env.DBG) console.log(i, a, b, await bar(host.page));
+        // ご褒美の画面が出ている間も、2人の画面の数が同じか（押すまで足さずに見せると、ここで食い違う）
+        if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
+        {
+            await sleep(400); loots++;
+            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            if (x !== y) lootBad ||= x + " ≠ " + y;
+        }
         if (a === "end" || b === "end") break;
         rounds++;
     }
     ok("待っている間に、ほかの人の画面を観戦できた（見るだけの表示）", watched, watchText);
+    if (loots) ok("ご褒美の画面が出ている間も、2人の画面の「体力と状態」が一致する（" + loots + "回）", !lootBad, lootBad);
+    else console.log("--  ご褒美の画面は、今回は出なかった（未確認）");
     ok("待っている間、相手が戦っているか選んでいれば、観戦のボタンがいつもある", lost === 0, "無かった回数 " + lost);
     ok("「自動で観戦」をオンにしたゲストは、押さなくても観戦に入った", auto);
     const flashes = [await host.page.evaluate(() => window.flashes), await guest.page.evaluate(() => window.flashes)];

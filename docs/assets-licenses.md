@@ -37,7 +37,7 @@
 | 14 | 絵（2026-12-23 からゲームで使用中：`src/client/art/foe/`） | ふつうの敵30体（1つの階に10体。動きを付けられるように、1体を7〜14の部品に分けた。名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-enemies.mjs`・`tools/enemy/`・`tools/paint3d/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-enemies.mjs`（1体だけなら `WHO=s1`）。ボスは今までの仮の絵 |
 | 15 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/logo.ts`・`stone.ts`） | タイトルのロゴ（仮）と、石板のボタン（全部の画面）。文字は Yusei Magic（4番） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | |
 | 16 | 絵（2026-12-24 からゲームで使用中：`src/client/art/shop_*.webp`） | 商人5人（ボッカ・ホムラ・カラン・イト・アギト）の店の絵。後ろの景色ちがいで、1人に3枚（1〜3階）、全部で15枚（名前と見た目は仮。清書したら差し替える） | 自作。Claude Code がコードで描いた（`Tools/style-samples/shop-look/src/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | 描き直し方は `Tools/style-samples/shop-look/README.md` |
-| 17 | 絵（画像ファイルは無く、コードで描く：`src/client/inkart.ts`・`shopview.ts`・`lootview.ts`） | 敷き布・宝箱・戦利品の袋・金貨（2026-12-24 からゲームで使用中）。見本だけで使う品物33種と商人1人の絵は `Tools/style-samples/stall-look/` の `goods.ts`・`merchant.ts` | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude | 薬の印は、赤十字の印（法律で使えない）を避けてハートにした |
+| 17 | 絵（画像ファイルは無く、コードで描く：`src/client/inkart.ts`・`shopview.ts`・`chestview.ts`） | 敷き布・宝箱・金貨（2026-12-24 からゲームで使用中）。見本だけで使う品物33種と商人1人の絵は `Tools/style-samples/stall-look/` の `goods.ts`・`merchant.ts` | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude | 薬の印は、赤十字の印（法律で使えない）を避けてハートにした |
 
 ## クレジット表記（公開版に載せる文）
 

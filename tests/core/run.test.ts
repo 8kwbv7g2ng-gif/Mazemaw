@@ -191,6 +191,24 @@ describe("save（版つきのセーブ）", () =>
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
     });
+    it("版6（ご褒美に、もらった物の記録が無い形）のセーブも、選びかけのまま読める", () =>
+    {
+        const r = newRun(3, 1); const old = JSON.parse(serialize(r));
+        const v6 = { ...old, v: 6, ev: { 0: { type: "reward", choices: [{ a: 8, g: 0, n: 0 }], back: [0, 0] } } };
+        const res = parseSave(JSON.stringify(v6));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); expect(res.run.members[0]!.passives).toEqual([]); expect(res.run.picks[0]).toEqual([1]); }
+    });
+    it("版7〜9（パッシブはあり、もらった物の記録が無い形）のセーブも、選んだパッシブと選びかけのまま読める", () =>
+    {
+        const r = newRun(3, 1); const old = JSON.parse(serialize(r)); old.members[0].passives = ["kiri-1A"]; old.picks = { 0: [] };
+        for (const v of [7, 8, 9])
+        {
+            const res = parseSave(JSON.stringify({ ...old, v, ev: { 0: { type: "reward", choices: [{ a: 8, g: 0, n: 0 }], back: [0, 0] } } }));
+            expect(res.ok).toBe(true);
+            if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.members[0]!.passives).toEqual(["kiri-1A"]); expect(res.run.picks[0]).toEqual([]); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); }
+        }
+    });
     it("版6〜8のセーブ：戦っている最中の敵に、名前から id が付く（大技を引けるように）。群れの印は外して引き、ボスには付かない", () =>
     {
         const r = newRun(3, 1), b = startSoloBattle(r, 0), old = JSON.parse(serialize(r)); old.v = 6;

@@ -61,7 +61,7 @@ export function wakeBackdrop(): void
 }
 
 /** 舞台の中身を入れ替える。scene は、階の番号（戦闘）か "title"（タイトルと、そこから開く画面）。null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す。place は、暗くする場所の違い（style.css の [data-place]） */
-export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null, place: "battle" | "shop" | "loot" = "battle"): void
+export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null, place: "battle" | "shop" | "chest" = "battle"): void
 {
     stage.dataset.place = place;
     for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas && !(c instanceof HTMLElement && c.dataset.keep)) c.remove();      // data-keep＝設定の画面など、つまんでいる途中で消えると困る物

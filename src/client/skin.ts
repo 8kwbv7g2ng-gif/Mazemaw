@@ -67,14 +67,12 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
-/** 筆で描く絵（inkart.ts：商人・宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
+/** 筆で描く絵（inkart.ts：宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
     light: "#f4ead2",                                             // つや・紙
-    leather: "#8d5c3a", leatherDark: "#54382b",                   // 荷物の革／その影と、革ひも
-    wood: "#7d5533",                                              // 宝箱の板（SKIN.wood より、くすんだ色）
-    rope: "#d2b98a", sack: "#8f7a5c", moss: "#5e7347",            // 袋の口の縄／袋と荷物の布／荷物の巻いた布
-    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱の錠／金貨の刻みと、金具の影
-    cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマントと敷き布の地／フードと敷き布のふち／えり巻き
+    leatherDark: "#54382b", wood: "#7d5533",                      // 宝箱の内側／宝箱の板（SKIN.wood より、くすんだ色）
+    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱のふち／金貨の刻みと、金具の影
+    cloak: "#3f5570", hood: "#87403f",                            // 敷き布の地／敷き布のふち
 } as const;
 
 export const FONT = {
@@ -82,8 +80,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。 */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。lootArt は、戦いのご褒美で床に落ちているレリックの絵 */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116 } as const;
 
 /** 「観戦をやめて地図にもどる」の高さの位置（焚き火・仕掛けなどの出来事の画面で共通。店と宝箱は、それぞれの並びに合わせて置く）（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;

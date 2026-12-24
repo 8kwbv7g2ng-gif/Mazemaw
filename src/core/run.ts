@@ -1,7 +1,7 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, enemyIds, groupRule } from "./enemies";
-import { relicSum } from "./relic";
+import { RELICS, RelicDef, relicSum } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { bonusOf } from "./gear";
 import { MERCHANTS } from "./merchant";
@@ -33,19 +33,22 @@ import { Rng } from "./rng";
  *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
  *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
- * 10 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
- *        （9 → 10 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
+ * 10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ *        （9 → 10 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
+ * 11 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
+ *        （10 → 11 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string }
+/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように） */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string }
 
 export interface Run
 {
@@ -222,6 +225,16 @@ export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }
 
+/** まだ持っていないレリックを、ランダムに1つ手に入れる（同じレリックは、1人1つまで）。全部持っていたら undefined */
+export function gainRelic(run: Run, p: number): RelicDef | undefined
+{
+    const m = run.members[p] as Member, left = RELICS.filter(r => !m.relics.includes(r.id));
+    if (!left.length) return undefined;
+    const r = withRng(run, rng => rng.shuffle(left))[0] as RelicDef;
+    m.relics.push(r.id);
+    return r;
+}
+
 /** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
@@ -307,13 +320,13 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
     },
-    9: old =>
+    10: old =>
     {
         const floor = old.floor as { map?: { tiles?: Record<string, unknown>[][] } } | undefined;
-        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 10 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
+        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 11 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
         let k = 0;
         const tiles = floor.map.tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.stock ? { ...t, mer: (MERCHANTS[k++ % MERCHANTS.length] as { id: string }).id } : t));
-        return { ...old, v: 10, floor: { ...floor, map: { ...floor.map, tiles } } };
+        return { ...old, v: 11, floor: { ...floor, map: { ...floor.map, tiles } } };
     },
     5: old =>
     {
@@ -333,6 +346,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
         return { ...old, v: 4, members };
     },
+    9: old => ({ ...old, v: 10 }),
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);

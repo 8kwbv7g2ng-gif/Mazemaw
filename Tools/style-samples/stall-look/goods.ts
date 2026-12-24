@@ -4,7 +4,7 @@ import { COIN, Shape, artUrl } from "../../../src/client/inkart";
 import { SKIN, WARES } from "../../../src/client/skin";
 
 /** 見本の絵だけで使う色を足したもの */
-export const W = { ...WARES, cork: "#b08a5c", cloth: "#8c4247", paper: "#d9c69c", steelBlue: "#93a5bd", rust: "#96705a", glass: "#5c7280", bottle: "#47614f", wind: "#a9cfd6" } as const;
+export const W = { ...WARES, leather: "#8d5c3a", rope: "#d2b98a", sack: "#8f7a5c", moss: "#5e7347", scarf: "#a88a3a", cork: "#b08a5c", cloth: "#8c4247", paper: "#d9c69c", steelBlue: "#93a5bd", rust: "#96705a", glass: "#5c7280", bottle: "#47614f", wind: "#a9cfd6" } as const;
 const D = SKIN.dark, thin = 1.1;
 const BOOT = "M22 8 L40 7 L41 34 Q44 40 54 42 Q60 45 58 53 L18 54 Q15 46 19 38 Z";
 const boot = (c: string, cuff: string, more: Shape[]): Shape[] => [{ d: BOOT, c }, { d: "M20 7 Q31 3 42 6 L42 15 Q31 12 21 16 Z", c: cuff }, { d: "M17 53 L59 52 L59 57 Q38 60 17 58 Z", c: W.leatherDark }, { d: "M33 27 L42 25 M34 33 L43 31", w: 1.4, ink: D }, ...more];

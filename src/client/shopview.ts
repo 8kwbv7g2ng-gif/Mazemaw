@@ -6,7 +6,7 @@ import { Pen } from "./mappen";
 import { Pt, seeded } from "./mapshape";
 import { newCanvas } from "./mapsheet";
 import { markSvg } from "./marks";
-import { lootImg } from "./lootview";
+import { chestImg } from "./chestview";
 import { merchantHtml } from "./shopart";
 import { SKIN, WARES as W } from "./skin";
 import { esc } from "./text";
@@ -142,7 +142,7 @@ export function prepareArt(mates: number): void
 {
     if (warming) return;
     warming = true;
-    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), () => rugHtml(layoutFor(mates)), () => coinHtml(0, 13)];
+    const jobs: (() => unknown)[] = [() => chestImg(240), () => rugHtml(layoutFor(mates)), () => coinHtml(0, 13)];
     const next = (): void => { jobs.shift()?.(); if (jobs.length) later(); };
     const later = (): void => { if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 1000 }); else setTimeout(next, 60); };      // Safari には requestIdleCallback が無い
     later();
