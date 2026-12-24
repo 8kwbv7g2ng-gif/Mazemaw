@@ -94,9 +94,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 /* 武器・防具の絵（384×384。背景は透明）。後ろを少し明るくして、鉄の黒い所が、カードの地に沈まないようにする */
 .card.gear{background:radial-gradient(circle at 50% 44%,var(--tile) 0,var(--cardBg) 62%)}
-.card.gear .nm{margin:0;font-size:14px;line-height:18px;white-space:nowrap}
-.card.gear img{display:block;width:66px;height:66px;margin:1px auto 0}
-.card.gear .ds{margin-top:1px;padding-top:0;line-height:21px}
+.card.gear .nm{margin:-1px 0 0;font-size:14px;line-height:17px;white-space:nowrap}
+.card.gear img{display:block;width:72px;height:72px;margin:0 auto}      /* アイテムの絵と同じ大きさ */
+.card.gear .ds{margin-top:0;padding-top:0;line-height:20px}
 .card.gear .kd{position:absolute;left:0;right:0;bottom:1px;font-size:10px;line-height:12px;color:var(--atk)}
 .card.gear.t-def .kd{color:var(--def)}
 .card.gear.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
