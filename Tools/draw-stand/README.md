@@ -16,11 +16,11 @@ FLUX.2 [klein] 4B（Black Forest Labs）。https://huggingface.co/black-forest-l
 ```bash
 python3 Tools/draw-stand/draw.py <モデルの場所> <出力の場所> zakuro,kanna          # 1回目。1人 2〜4分（直しの文がある人は2倍）
 python3 Tools/draw-stand/finish.py <出力の場所> zakuro,kanna                      # 余分な物を消し、2回目のもとになる <id>_base.png を作る
-python3 Tools/draw-stand/draw.py <モデルの場所> <出力の場所> zakuro,kanna --rich   # 2回目
+python3 Tools/draw-stand/draw.py <モデルの場所> <出力の場所> zakuro,kanna --rich   # 2回目。1人 2〜8分
 python3 Tools/draw-stand/finish.py <出力の場所> zakuro,kanna                      # 背景を消し、大きさと色をそろえて書き出す
 ```
 
-別の絵にしたいときは `--seed 5` のように番号を変える。
+同じ番号なら、同じ絵になる（2026-12-24 にザクロで、1回目・2回目とも1画素も違わないことを確認）。別の絵にしたいときは `--seed 5` のように番号を変える。
 
 ## 分かったこと
 
