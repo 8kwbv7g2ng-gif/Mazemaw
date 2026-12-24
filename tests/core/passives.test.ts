@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { useFixedNumbers } from "./fixed";
 import floors from "../../data/floors.json";
-import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
+import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
 
 useFixedNumbers();
 /*
@@ -141,11 +141,15 @@ const T: Record<string, () => void> = {
     "zanku-3C": () => { const b = fight(["zanku-3C"]); cast(b, "k15", { rng: MISS }); expect(me(b).hand.length).toBe(1); cast(b, A, { rng: MISS }); expect(me(b).hand.length).toBe(1); },
     // ---- ノア ----
     "noa-1A": moreHp("noa-1A", 8),
-    "noa-1B": () => { const b = fight(["noa-1B"]); expect(me(b).block).toBe(2); turn(b); expect(me(b).block).toBe(2); },
+    "noa-1B": () => { const b = fight(["noa-1B"]); for (const n of [5, 14, 19]) { cast(b, G); expect(me(b).block).toBe(n); } turn(b); cast(b, G); expect(me(b).block).toBe(5); cast(b, A); expect(me(b).block).toBe(5); cast(b, G); expect(me(b).block).toBe(14); },
     "noa-1C": () => { const b = fight(["noa-1C"]); cast(b, G); expect(me(b).block).toBe(7); },
     "noa-2A": () => { const b = fight(["noa-2A"], { dmg: 4 }); cast(b, G); cast(b, G); turn(b); expect(me(b).block).toBe(3); },
-    "noa-2B": () => { const b = fight(["noa-2B"]); cast(b, G); expect(hit(b, A)).toBe(6); cast(b, G); expect(hit(b, A)).toBe(9); },
-    "noa-2C": rest("noa-2C", 5),
+    "noa-2B": () => { const b = fight(["noa-2B"]); cast(b, G); expect(cardCost(b, 0, A)).toBe(1); cast(b, G); expect(cardCost(b, 0, G)).toBe(1); expect(spend(b, A)).toBe(0); expect(spend(b, A)).toBe(1); turn(b); expect(spend(b, A)).toBe(1); cast(b, G); cast(b, G); expect(spend(b, A)).toBe(1); },
+    "noa-2C": () =>
+    {
+        const next = (o: Opt, g: number, second = 0): number => { const b = fight(["noa-2C"], o); if (second) b.mobs![0]!.pat = [[second, "self"]]; for (let i = 0; i < g; i++) cast(b, G); turn(b, true); return me(b).hand.length - P.hand; };
+        expect([next({ dmg: 10 }, 2), next({ dmg: 10 }, 1), next({ dmg: 0 }, 2), next({ dmg: 5, foes: 2 }, 2), next({ dmg: 5, foes: 2 }, 2, 12)]).toEqual([1, 0, 0, 1, 0]);   // 全部防いだ／足りない／攻撃されていない／2体とも防いだ／2体目が通った
+    },
     "noa-3A": () => { const b = fight(["noa-3A"], { dmg: 25 }); for (let i = 0; i < 3; i++) cast(b, G); expect(hurtBy(b)).toBe(5); const c = fight(["noa-3A"], { dmg: 25 }); cast(c, G); cast(c, G); expect(hurtBy(c)).toBe(15); },
     "noa-3B": () => { const b = fight(["noa-3B"]); cast(b, G); cast(b, G); endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(495); },
     "noa-3C": endure("noa-3C"),
@@ -162,20 +166,20 @@ const T: Record<string, () => void> = {
     // ---- ベルタ ----
     "berta-1A": () => { const b = fight(["berta-1A"]); cast(b, "k11"); expect(me(b).block).toBe(12); cast(b, G); expect(me(b).block).toBe(17); },
     "berta-1B": () => { const b = fight(["berta-1B"], { hp: 20 }); cast(b, G); expect(b.hp[0]).toBe(21); },
-    "berta-1C": () => { const b = fight(["berta-1C"]); expect(me(b).block).toBe(5); turn(b); expect(me(b).block).toBe(0); },
+    "berta-1C": () => { const b = fight(["berta-1C"]); b.enemy.pat = [[3, "self"], [9, "self"], [9, "self"]]; const l = [1, 2, 3, 4].map(() => { turn(b); return me(b).block; }); expect(l).toEqual([5, 5, 0, 5]); b.stun = 2; turn(b); expect(me(b).block).toBe(0); expect(me(fight(["berta-1C"])).block).toBe(0); },
     "berta-2A": () => { const b = fight(["berta-2A"], { n: 2 }); cast(b, "k3"); expect(me(b).block).toBe(6); expect(me(b, 1).block).toBe(4); },
     "berta-2B": () => { const b = fight(["berta-2B"], { dmg: 20 }); cast(b, "k11"); expect(hurtBy(b)).toBe(9); expect(hurtBy(fight(["berta-2B"], { dmg: 20 }))).toBe(20); },
-    "berta-2C": () => { const b = fight(["berta-2C"]); cast(b, G); cast(b, G); expect(hit(b, A)).toBe(10); expect(hit(b, A)).toBe(6); },
+    "berta-2C": () => { const b = fight(["berta-2C"], { dmg: 7 }); cast(b, G); cast(b, G); expect(hit(b, A)).toBe(6); turn(b); expect(nextAtkOf(b, 0)).toBe(5); expect(hit(b, A)).toBe(11); expect(hit(b, A)).toBe(6); },
     "berta-3A": () => { const b = fight(["berta-3A"]); expect(spend(b, "k11")).toBe(0); },
     "berta-3B": () => { const b = fight(["berta-3B"], { hp: 20 }); expect(me(b).block).toBe(10); },
     "berta-3C": () => { const b = fight(["berta-3C"], { hp: 5, dmg: 10 }); turn(b); expect(b.hp[0]).toBe(1); expect(me(b).block).toBe(10); turn(b); expect(b.hp[0]).toBe(1); },
     // ---- レイ ----
     "rei-1A": () => { const b = fight(["rei-1A"]); expect(spend(b, "k28")).toBe(0); expect(spend(b, G)).toBe(1); },
-    "rei-1B": () => { expect(hurtBy(fight(["rei-1B"], { dmg: 10 }))).toBe(6); expect(hurtBy(fight(["rei-1B"], { dmg: 10, foes: 2 }))).toBe(16); },
+    "rei-1B": () => { const left = (n: number, foes = 1): number => { const b = fight(["rei-1B"], { dmg: 10, foes }); me(b).hand = Array.from({ length: n }, () => ({ ...A })); expect(previewHit(b, 0)).toBe(n >= 2 ? 6 * foes : 10 * foes); return hurtBy(b); }; expect([left(0), left(1), left(2), left(5), left(2, 2)]).toEqual([10, 10, 6, 6, 12]); },
     "rei-1C": () => { const b = fight(["rei-1C"], { dmg: 10 }); turn(b); expect(b.hp[0]).toBe(P.hp); turn(b); expect(b.hp[0]).toBe(P.hp - 10); },
     "rei-2A": () => { const b = fight(["rei-2A"], { dmg: 10 }); cast(b, "k28"); hurtBy(b); expect(b.enemy.hp).toBe(495); },
     "rei-2B": () => { const b = fight(["rei-2B"], { dmg: 10 }); cast(b, "k28"); turn(b); expect(me(b).energy).toBe(P.energy + 1); },
-    "rei-2C": () => { expect(hurtBy(fight(["rei-2C"], { dmg: 20 }))).toBe(15); expect(hurtBy(fight(["rei-2C"], { dmg: 20, to: "all", kind: "boss" }))).toBe(20); },
+    "rei-2C": () => { const next = (parry: boolean, foes = 1): number => { const b = fight(["rei-2C"], { dmg: 10, foes }); if (parry) b.parry = [0]; turn(b, true); return me(b).hand.length - P.hand; }; expect([next(true), next(true, 2), next(false)]).toEqual([1, 1, 0]); },
     "rei-3A": () => { const b = fight(["rei-3A"], { dmg: 10, foes: 3 }); turn(b); expect(b.hp[0]).toBe(P.hp); turn(b); expect(b.hp[0]).toBe(P.hp - 30); },
     "rei-3B": () => { const b = fight(["rei-3B"], { dmg: 10 }); cast(b, "k28"); expect(hurtBy(b)).toBe(0); expect(b.enemy.hp).toBe(490); },
     "rei-3C": () => { const b = fight(["rei-3C"], { dmg: 10 }); cast(b, "k28"); turn(b); expect(hit(b, A)).toBe(12); expect(hit(b, A)).toBe(6); },
@@ -260,8 +264,8 @@ const T: Record<string, () => void> = {
     "nero-3B": () => { const b = fight(["nero-3B"], { hp: 10, foes: 2 }); cast(b, "k217", { e: 0 }); expect(b.hp[0]).toBe(10); b.enemy.hp = 3; cast(b, "k217", { e: 0 }); expect(b.hp[0]).toBe(15); },
     "nero-3C": () => { const b = fight(["nero-3C"], { hp: 10, foes: 2 }); usePassive(b, 0, "actHealAoe", MISS); cast(b, "k186"); expect(b.enemy.hp).toBe(492); expect(b.mobs![0]!.hp).toBe(492); expect(b.hp[0]).toBe(18); cast(b, "k186"); expect(b.enemy.hp).toBe(492); },
     // ---- ジャック（k13＝成功率50％・攻撃14） ----
-    "jack-1A": () => { expect(hit(fight(["jack-1A"]), "k13", { rng: roll(54) })).toBe(14); expect(hit(fight(["jack-1A"]), "k13", { rng: roll(55) })).toBe(0); },
-    "jack-1B": () => { const b = fight(["jack-1B"]); expect(hit(b, "k13", { rng: roll(69) })).toBe(14); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); turn(b); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); },
+    "jack-1A": () => { const b = fight(["jack-1A"]); expect([hit(b, A, { rng: roll(29) }), me(b).pst!.crit]).toEqual([12, true]); expect([hit(b, A, { rng: roll(30) }), me(b).pst!.crit]).toEqual([6, undefined]); expect(hit(b, "k13", { rng: roll(29) })).toBe(14); expect(hit(b, A)).toBe(6); },
+    "jack-1B": () => { const flip = (n: number): Battle => { const b = newBattle("solo", { name: "まと", max: 500, pat: [[0, "self"]] }, []); joinBattle(b, 0, [A, A, A], new Rng(3), P.hp, ["jack-1B"]); beginRound(b, roll(n), {}); return b; }; const x = flip(49), y = flip(50); expect([me(x).pst!.flip, hit(x, A), me(x).block]).toEqual(["atk", 9, 0]); expect([me(y).pst!.flip, hit(y, A), me(y).block]).toEqual(["def", 6, 8]); turn(x); expect(hit(x, A)).toBe(9); turn(y); expect(me(y).block).toBe(0); },
     "jack-1C": () => { const b = fight(["jack-1C"]); cast(b, "k13", { rng: roll(0) }); expect(hit(b, A)).toBe(8); expect(hit(b, A)).toBe(6); },
     "jack-2A": () => { const b = fight(["jack-2A"]); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); expect(hit(b, "k13", { rng: roll(69) })).toBe(14); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); },
     "jack-2B": () => { const b = fight(["jack-2B"]); cast(b, "k13", { rng: roll(0) }); expect(me(b).block).toBe(0); cast(b, "k13", { rng: MISS }); expect(me(b).block).toBe(3); },
@@ -271,7 +275,7 @@ const T: Record<string, () => void> = {
     "jack-3C": () => { const b = fight(["jack-3C"]); usePassive(b, 0, "actHit", MISS); expect(hit(b, "k13", { rng: MISS })).toBe(14); expect(hit(b, "k13", { rng: MISS })).toBe(0); },
     // ---- トビ ----
     "tobi-1A": () => { const b = fight(["tobi-1A"]); expect(hit(b, "k13", { rng: roll(59) })).toBe(14); expect(hit(b, "k13", { rng: roll(60) })).toBe(0); turn(b); expect(hit(b, "k13", { rng: roll(59) })).toBe(14); },
-    "tobi-1B": () => { const b = fight(["tobi-1B"]); cast(b, "k13", { rng: roll(0) }); expect(me(b).hand.length).toBe(0); cast(b, "k13", { rng: MISS }); expect(me(b).hand.length).toBe(1); },
+    "tobi-1B": () => { const b = fight(["tobi-1B"]), go = (n: number): void => { endTurn(b, 0); endRound(b); beginRound(b, roll(n), {}); }; go(29); expect(cardCost(b, 0, card("k15"))).toBe(0); expect(spend(b, A)).toBe(0); expect(spend(b, A)).toBe(1); go(30); expect(spend(b, A)).toBe(1); go(0); go(99); expect(spend(b, A)).toBe(1); },
     "tobi-1C": () => { const b = fight(["tobi-1C"]); expect(spend(b, "k14")).toBe(1); expect(spend(b, "k14")).toBe(2); turn(b); expect(spend(b, "k13")).toBe(1); },
     "tobi-2A": () => { const b = fight(["tobi-2A"]); cast(b, "k48"); expect(b.luck?.[0]).toBe(20); },
     "tobi-2B": () => { const b = fight(["tobi-2B"]); cast(b, "k13", { rng: MISS }); cast(b, "k13", { rng: MISS }); expect(hit(b, "k13", { rng: roll(59) })).toBe(14); expect(hit(b, "k13", { rng: roll(60) })).toBe(0); },
@@ -431,8 +435,8 @@ describe("画面に出す数", () =>
     it("攻撃・守りの＋、次の攻撃の＋、コストは、実際に出したときと同じ", () =>
     {
         const b = fight(["zanku-1B", "berta-2C", "vio-3B"]); b.bonus = { 0: { a: 2, g: 1 } };
-        cast(b, "k31"); cast(b, G); cast(b, A);
-        const up = atkBonus(b, 0), next = nextAtkOf(b, 0); expect(hit(b, A)).toBe(6 + up + next);
+        cast(b, G); cast(b, A); turn(b); cast(b, "k31");
+        const up = atkBonus(b, 0), next = nextAtkOf(b, 0); expect(next).toBeGreaterThan(0); expect(hit(b, A)).toBe(6 + up + next);
         const g = grdBonus(b, 0), before = me(b).block; cast(b, G); expect(me(b).block - before).toBe(5 + g);
     });
     it("いろいろな組み合わせで最後まで戦っても、体力やエネルギーがおかしな数にならない", () =>

@@ -62,7 +62,7 @@ export function makeCtx(b: Battle): Ctx
             all++;
             if (d?.gamble) gam++;
             if (d?.heal || d?.healAll || d?.revHeal) heal++;
-            if (c.a > 0) { atk++; hits += h; per.push((c.a + bo) * h * (d?.gamble ? d.gamble.pct / 100 : 1) / Math.max(1, cardCost(b, p, c))); }
+            if (c.a > 0) { atk++; hits += h; per.push((c.a + bo) * h * (d?.gamble ? d.gamble.pct / 100 : 1 + passiveSum(s.pas, "critPct") / 100) / Math.max(1, cardCost(b, p, c))); }
         }
         per.sort((x, y) => y - x);
         const top = per.slice(0, Math.max(1, Math.ceil(per.length * 0.6)));
@@ -156,7 +156,7 @@ function chanceOf(b: Battle, p: number, d: CardDef): number
     const s = b.st[p] as PlayerBattle, v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(s.pas, k), hp = b.hp[p] ?? 0;
     if (s.pst?.arm.includes("actHit")) return 1;
     const base = d.lowPct && hp <= 20 ? d.lowPct : d.gamble?.pct ?? 100;
-    return Math.min(95 + v("luckCap"), base + (b.luck?.[p] ?? 0) + v("luck") + (s.pst?.missed ? v("missLuck") : 0) + (hp === 1 ? v("oneLuck") : 0)) / 100;
+    return Math.min(95 + v("luckCap"), base + (b.luck?.[p] ?? 0) + (s.pst?.missed ? v("missLuck") : 0) + (hp === 1 ? v("oneLuck") : 0)) / 100;
 }
 
 function applyTo(b: Battle, p: number, a: Act, rng: Rng): Battle | null
@@ -164,10 +164,10 @@ function applyTo(b: Battle, p: number, a: Act, rng: Rng): Battle | null
     const x = copyBattle(b);
     if (a.t === "merge") return mergeInHand(x, p, a.a, a.b) ? x : null;
     if (a.t === "skill") return usePassive(x, p, a.k, rng) ? x : null;
-    const c = (b.st[p] as PlayerBattle).hand[a.i] as Card, d = effDef(c);
-    if (!d?.gamble) return playCard(x, p, a.i, rng, a.e) ? x : null;
-    // 運まかせ：当たり・はずれの両方を試し、数字は平均、ほかは起きやすいほうを使う
-    const y = copyBattle(b), pc = chanceOf(b, p, d);
+    const me = b.st[p] as PlayerBattle, c = me.hand[a.i] as Card, d = effDef(c), crit = c.a > 0 && !d?.gamble ? passiveSum(me.pas, "critPct") / 100 : 0;
+    if (!d?.gamble && !crit) return playCard(x, p, a.i, rng, a.e) ? x : null;
+    // 運まかせ・ときどき2倍になる攻撃：当たり・はずれの両方を試し、数字は平均、ほかは起きやすいほうを使う
+    const y = copyBattle(b), pc = d?.gamble ? chanceOf(b, p, d) : crit;
     if (!playCard(x, p, a.i, new FixedRng(0, rng.int(1e9)), a.e)) return null;
     playCard(y, p, a.i, new FixedRng(99, rng.int(1e9)), a.e);
     if (pc >= 0.99) return x;
@@ -237,8 +237,8 @@ export function plan(b: Battle, p: number, k: Skill, c: Ctx, rng: Rng): Act[]
             if (!x) continue;
             const id = signature(x, p);
             if (next.has(id)) continue;
-            const v = ifEnd(x, p, c) + noise(), d = a.t === "card" ? effDef((n.b.st[p] as PlayerBattle).hand[a.i]) : undefined;
-            const rnd = n.rnd >= 0 ? n.rnd : (a.t === "card" && isRandom(d, s0.pas)) || (a.t === "skill" && a.k === "actRedraw") ? n.path.length : -1;
+            const v = ifEnd(x, p, c) + noise(), card = a.t === "card" ? (n.b.st[p] as PlayerBattle).hand[a.i] : undefined, d = effDef(card);
+            const rnd = n.rnd >= 0 ? n.rnd : (a.t === "card" && (isRandom(d, s0.pas) || ((card?.a ?? 0) > 0 && passiveSum(s0.pas, "critPct") > 0))) || (a.t === "skill" && a.k === "actRedraw") ? n.path.length : -1;
             next.set(id, { b: x, path: [...n.path, a], v, rank: defeated(x) ? v + 1000 : v + potential(x, p, c), rnd });
         }
         beam = [...next.values()].sort((x, y) => y.rank - x.rank).slice(0, k.beam);
