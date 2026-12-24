@@ -1,0 +1,194 @@
+{
+ "text": "Redraw this character as a finished fantasy game character in a bold inked comic style: clear bold black ink outlines around the whole figure and around every part, thinner black ink lines for folds and seams, fine hatching lines in the shadows, smooth soft painted colors with clear highlights and deep shadows, {mat}, a thin warm rim light along the edges. Keep exactly the same colors: {col}. Keep the same person, the same face and expression, the same hair shape, clothes, items, pose, size and position, and add nothing new. Plain flat {bg} background, no shadow on the ground.",
+ "who": {
+  "noa": {
+   "bg": "green",
+   "glow": "#6f9cff",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a frayed old cloth at the hip, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "col": "strong pure blue armor and blue shield, brown rust, old gold sword guard and gold bands, gray steel blade, dirty cream torn cloth"
+  },
+  "kiri": {
+   "bg": "green",
+   "glow": "#e0a048",
+   "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, many fine folds and hatching in the worn dark cloth, stitched aged leather, scratched dark steel throwing knives",
+   "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap and belt, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes, dark gray steel kunai with rings"
+  },
+  "vio": {
+   "bg": "green",
+   "glow": "#e8ab4c",
+   "mat": "a calm gentle young face in side profile with a thin soft eyebrow, one clear dark eye with long eyelashes fully visible behind thin round wire glasses, long straight hair with fine strands, a wide-brimmed hat with a big fluffy feather, many folds and hatching in the worn long coat, aged cracked parchment rolls, stitched leather, tall laced boots",
+   "col": "dark navy blue hat and long coat with gold trim and gold star ornaments, red orange feather, black hair, light warm skin, cream parchment maps, dark brown trousers and brown boots"
+  },
+  "yuno": {
+   "bg": "green",
+   "glow": "#58b8cf",
+   "mat": "a soft clean young face with big clear blue eyes and smooth skin, short fluffy hair with fine strands, a thick fluffy white fur scarf, many deep folds in the layered robe, an old stitched leather travel bag with a fluffy white fur ball on top, a gnarled wooden staff with wood grain, one glossy hanging crystal drop",
+   "col": "light brown hair, blue eyes, light skin, white robe and sleeves with teal blue hems, teal blue inner robe, white fur scarf, brown leather bag, brown wooden staff, bright purple crystal drop"
+  },
+  "jack": {
+   "bg": "blue",
+   "glow": "#9cc85a",
+   "mat": "a smirking clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps, one shiny gold coin held up between the fingers",
+   "col": "green top hat and green long coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons and gold coin"
+  }
+ },
+ "jobs": {
+  "yuno": {
+   "who": "yuno",
+   "src": "Tools/pose-guides/yuno/0_yuno_side.png",
+   "cut": "Tools/character-src/repaint/yuno.webp",
+   "game": "src/client/art/yuno.webp",
+   "tall": 692,
+   "floor": 712,
+   "x": 250,
+   "erase": [
+    [
+     [
+      473,
+      413
+     ],
+     [
+      486,
+      402
+     ],
+     [
+      492,
+      402
+     ],
+     [
+      482,
+      436
+     ],
+     [
+      461,
+      436
+     ],
+     [
+      465,
+      428
+     ],
+     [
+      470,
+      419
+     ]
+    ]
+   ]
+  },
+  "jack": {
+   "who": "jack",
+   "src": "Tools/character-src/repaint/from/jack.webp",
+   "cut": "Tools/character-src/repaint/jack.webp",
+   "game": "src/client/art/jack.webp",
+   "tall": 649,
+   "floor": 712,
+   "x": 270
+  },
+  "vio": {
+   "who": "vio",
+   "src": "Tools/character-src/repaint/from/vio.webp",
+   "cut": "Tools/character-src/repaint/vio.webp",
+   "game": "src/client/art/vio.webp",
+   "tall": 645,
+   "floor": 712,
+   "x": 270,
+   "seed": 2
+  },
+  "kiri": {
+   "who": "kiri",
+   "src": "Tools/pose-guides/kiri-request/character-side-look.png",
+   "cut": "Tools/character-src/repaint/kiri.webp",
+   "game": "src/client/art/kiri.webp",
+   "tall": 645,
+   "floor": 712,
+   "x": 270
+  },
+  "noa": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/stand.webp",
+   "cut": "Tools/character-src/repaint/noa.webp",
+   "game": "src/client/art/noa.webp",
+   "tall": 739,
+   "floor": 752,
+   "x": 290,
+   "sheet": "Tools/character-src/repaint/noa_stand.webp"
+  },
+  "kiri_body": {
+   "who": "kiri",
+   "src": "Tools/character-src/kiri_body.webp",
+   "sheet": "Tools/character-src/repaint/kiri_body.webp",
+   "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, two empty closed fists, many fine folds and hatching in the worn dark cloth, stitched aged leather pouches",
+   "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap, belt and pouches, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes"
+  },
+  "kiri_extra": {
+   "who": "kiri",
+   "src": "Tools/character-src/kiri_extra.webp",
+   "sheet": "Tools/character-src/repaint/kiri_extra.webp",
+   "per": 2,
+   "only": [
+    0,
+    1
+   ],
+   "text": "Redraw these two torn strips of worn cloth as finished fantasy game art in a bold inked comic style: clear bold black ink outlines around each strip, thinner black ink lines for folds and torn threads, fine hatching lines in the shadows, smooth soft painted colors with clear highlights and deep shadows. Keep exactly the same colors: dark charcoal gray-brown cloth with thin orange brown edges. Keep the same shape, the same torn edges, size and position, and add nothing new. Plain flat {bg} background, no shadow."
+  },
+  "jack_stance": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_stance.webp",
+   "sheet": "Tools/character-src/repaint/jack_stance.webp",
+   "per": 2,
+   "mat": "a smirking clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+  },
+  "jack_attack_1": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_1.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_1.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+  },
+  "jack_attack_2": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_2.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_2.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+  },
+  "jack_attack_3": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_3.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_3.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+  },
+  "jack_damage_1": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_damage_1.webp",
+   "sheet": "Tools/character-src/repaint/jack_damage_1.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green coat, dark green coat lining, dusty pink red scarf and vest, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+  },
+  "noa_1": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/1_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_1_attack.webp",
+   "only": [
+    1,
+    2,
+    3
+   ]
+  },
+  "noa_2": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/2_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_2_attack.webp"
+  },
+  "noa_3": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/3_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_3_attack.webp"
+  }
+ }
+}

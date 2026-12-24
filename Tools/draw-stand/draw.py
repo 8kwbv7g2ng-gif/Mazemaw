@@ -56,6 +56,28 @@ def style(n):
     return im.resize((even(im.width * 720 / im.height), 720), Image.LANCZOS)
 
 
+def read(model, texts):
+    """指示の文を、絵を描くモデルに渡す形にする。文を読むモデルと絵を描くモデルは、メモリに同時に入らないので、終わったら捨てる"""
+    tok = AutoTokenizer.from_pretrained(f"{model}/tokenizer")
+    te = Qwen3ForCausalLM.from_pretrained(f"{model}/text_encoder", dtype=torch.bfloat16, low_cpu_mem_usage=True).eval()
+    with torch.inference_mode():
+        res = {k: Flux2KleinPipeline._get_qwen3_prompt_embeds(te, tok, v, dtype=torch.bfloat16, device="cpu").clone() for k, v in texts.items()}
+    del te
+    gc.collect()
+    return res
+
+
+def pipe(model):
+    tr = Flux2Transformer2DModel.from_pretrained(f"{model}/transformer", torch_dtype=torch.bfloat16, low_cpu_mem_usage=True).eval()
+    vae = AutoencoderKLFlux2.from_pretrained(f"{model}/vae", torch_dtype=torch.bfloat16).eval()
+    return Flux2KleinPipeline(FlowMatchEulerDiscreteScheduler.from_pretrained(f"{model}/scheduler"), vae, None, None, tr, is_distilled=True)
+
+
+def run(p, images, emb, width, height, seed):
+    with torch.inference_mode():
+        return p(image=images, prompt_embeds=emb, width=width, height=height, guidance_scale=1.0, num_inference_steps=4, generator=torch.Generator("cpu").manual_seed(seed)).images[0]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("model"), p.add_argument("out"), p.add_argument("ids", nargs="?"), p.add_argument("--seed", type=int), p.add_argument("--rich", action="store_true")
@@ -63,38 +85,28 @@ def main():
     ids = o.ids.split(",") if o.ids else list(WHO["who"])
     out = Path(o.out)
     out.mkdir(parents=True, exist_ok=True)
-    # 文を読むモデルと絵を描くモデルは、メモリに同時に入らないので、順に使う
-    tok = AutoTokenizer.from_pretrained(f"{o.model}/tokenizer")
-    te = Qwen3ForCausalLM.from_pretrained(f"{o.model}/text_encoder", dtype=torch.bfloat16, low_cpu_mem_usage=True).eval()
-    with torch.inference_mode():
-        def read(text):
-            return Flux2KleinPipeline._get_qwen3_prompt_embeds(te, tok, text, dtype=torch.bfloat16, device="cpu").clone()
-        rich = {i: read(WHO["rich"].replace("{mat}", w["rich"][0]).replace("{col}", w["rich"][1]).replace("{bg}", w["bg"].split(" ")[-2])) for i, w in WHO["who"].items() if o.rich and i in ids}
-        emb = {} if o.rich else {i: read(WHO["frame"].replace("{who}", WHO["who"][i]["text"]).replace("{bg}", WHO["who"][i]["bg"])) for i in ids}
-        again = {i: read(WHO["who"][i]["edit"]) for i in ids if "edit" in WHO["who"][i] and not o.rich}
-    del te
-    gc.collect()
-    tr = Flux2Transformer2DModel.from_pretrained(f"{o.model}/transformer", torch_dtype=torch.bfloat16, low_cpu_mem_usage=True).eval()
-    vae = AutoencoderKLFlux2.from_pretrained(f"{o.model}/vae", torch_dtype=torch.bfloat16).eval()
-    pipe = Flux2KleinPipeline(FlowMatchEulerDiscreteScheduler.from_pretrained(f"{o.model}/scheduler"), vae, None, None, tr, is_distilled=True)
-    for i in ids:
-        a, w, seed = time.time(), WHO["who"][i], WHO["who"][i]["seed"] if o.seed is None else o.seed
+    who = {i: WHO["who"][i] for i in ids}
+    if o.rich:
+        emb = read(o.model, {i: WHO["rich"].replace("{mat}", w["rich"][0]).replace("{col}", w["rich"][1]).replace("{bg}", w["bg"].split(" ")[-2]) for i, w in who.items()})
+    else:
+        emb = read(o.model, {i: WHO["frame"].replace("{who}", w["text"]).replace("{bg}", w["bg"]) for i, w in who.items()} | {f"{i} edit": w["edit"] for i, w in who.items() if "edit" in w})
+    flux = pipe(o.model)
+    for i, w in who.items():
+        a, seed = time.time(), w.get("richSeed", 1) if o.rich else w["seed"]
+        seed = seed if o.seed is None else o.seed
         if o.rich:
             im = Image.open(out / f"{i}_base.png").convert("RGB")
-            with torch.inference_mode():
-                im = pipe(image=[im], prompt_embeds=rich[i], width=im.width, height=im.height, guidance_scale=1.0, num_inference_steps=4, generator=torch.Generator("cpu").manual_seed(w.get("richSeed", 1) if o.seed is None else o.seed)).images[0]
+            im = run(flux, [im], emb[i], im.width, im.height, seed)
             im.save(out / f"{i}_rich.png")
-            print(i, "描きこみ", im.size, round(time.time() - a), "秒", flush=True)
-            continue
-        big, _ = doll(i)
-        small = big.resize((even(big.width * w.get("doll", .5)), even(big.height * w.get("doll", .5))), Image.LANCZOS)
-        with torch.inference_mode():
-            im = pipe(image=[small, style(w["style"])], prompt_embeds=emb[i], width=even(big.width * w.get("size", 1)), height=even(big.height * w.get("size", 1)), guidance_scale=1.0, num_inference_steps=4, generator=torch.Generator("cpu").manual_seed(seed)).images[0]
-            if i in again and o.seed is None:                # 描けた絵の一部だけを、もう一度直させる
+        else:
+            big, _ = doll(i)
+            small = big.resize((even(big.width * w.get("doll", .5)), even(big.height * w.get("doll", .5))), Image.LANCZOS)
+            im = run(flux, [small, style(w["style"])], emb[i], even(big.width * w.get("size", 1)), even(big.height * w.get("size", 1)), seed)
+            if "edit" in w and o.seed is None:               # 描けた絵の一部だけを、もう一度直させる
                 im.save(out / f"{i}_before.png")
-                im = pipe(image=[im], prompt_embeds=again[i], width=im.width, height=im.height, guidance_scale=1.0, num_inference_steps=4, generator=torch.Generator("cpu").manual_seed(1)).images[0]
-        im.save(out / f"{i}.png")
-        print(i, "seed", seed, im.size, round(time.time() - a), "秒", flush=True)
+                im = run(flux, [im], emb[f"{i} edit"], im.width, im.height, 1)
+            im.save(out / f"{i}.png")
+        print(i, "描きこみ" if o.rich else "形と服", "seed", seed, im.size, round(time.time() - a), "秒", flush=True)
 
 
 if __name__ == "__main__":

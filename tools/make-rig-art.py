@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """腕と足を開いた1枚の絵（緑背景）と、手・布の絵から、骨組みで動かすための部品の詰め合わせを作る。
 使い方：python3 tools/make-rig-art.py kiri （要 Pillow・NumPy）
-もとの絵：Tools/character-src/<id>_body.webp・<id>_extra.webp
+もとの絵：Tools/character-src/<id>_body.webp・<id>_extra.webp（同じ名前の絵が repaint/ にあれば、塗り直したそちらを使う。Tools/draw-stand/README.md）
 出力：src/client/art/<id>_rig.webp（部品）、<id>_glow.webp（後ろの光。半分の細かさ）、<id>_rig.json
 切り分ける線は、もとの絵の画素の座標。出力の座標は 260×380 の枠（足もと y=357）"""
 import json, pathlib, sys
@@ -103,7 +103,8 @@ def knife(k):
     return im.resize((round(W * k), round(H * k)), Image.LANCZOS), -ox, -oy
 
 cid = sys.argv[1]; C = CHARS[cid]
-src = {"body": key(ROOT / f"Tools/character-src/{cid}_body.webp"), "extra": key(ROOT / f"Tools/character-src/{cid}_extra.webp")}
+SRC = ROOT / "Tools/character-src"
+src = {n: key(next(p for p in (SRC / "repaint" / f"{cid}_{n}.webp", SRC / f"{cid}_{n}.webp") if p.exists())) for n in ("body", "extra")}
 src["under"] = fill_under(src["body"], C["under"])
 src["coat"] = src["body"]
 for way, poly in C["coat"]: src["coat"] = fill_under(src["coat"], [poly], way == "up")

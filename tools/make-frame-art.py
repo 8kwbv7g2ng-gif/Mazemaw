@@ -128,7 +128,9 @@ def main(name):
     s = json.loads((ROOT / "tools/frame-art" / f"{name}.json").read_text())
     cells = {}
     for f in s["src"]:
-        im = Image.open(ROOT / "Tools/character-src" / f"{f['file']}.webp").convert("RGB")
+        src = ROOT / "Tools/character-src"
+        new = src / "repaint" / (f["file"].replace("/", "_") + ".webp")      # 塗り直した絵（Tools/draw-stand/README.md）があれば、そちらを使う
+        im = Image.open(new if new.exists() else src / f"{f['file']}.webp").convert("RGB")
         g, w, h = f["grid"], im.width // f["grid"], im.height // f["grid"]
         for q in range(g * g):
             if f["first"] + q not in f["skip"]:

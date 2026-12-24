@@ -48,7 +48,7 @@ def coat(o,give,move,edge):
     body=o*(1-own);back=body*(green(o)*(xx<212)*(yy>y0+8))[...,None];front=body-back                                 # 裏地 → もらったすそ → 足、の順に重ねる
     return front+(d+back*(1-d[...,3:]/255))*(1-front[...,3:]/255)
 def cut(n):
-    im=stance.key(Image.open(ROOT/f"Tools/character-src/jack_attack_{n}.webp"));im=np.dstack([im[...,:3]*im[...,3:]/255,im[...,3]]).astype("float32");return [im[i//4*CH:i//4*CH+CH,i%4*CW:i%4*CW+CW] for i in range(8)]
+    im=stance.key(Image.open(stance.sheet(f"jack_attack_{n}")));im=np.dstack([im[...,:3]*im[...,3:]/255,im[...,3]]).astype("float32");return [im[i//4*CH:i//4*CH+CH,i%4*CW:i%4*CW+CW] for i in range(8)]
 def cells(n):
     """n 枚目の直した8体。色に透明度を掛けた形。[(コマの番号, 何体目, 絵)]。番号は 1〜24（時間の順）"""
     raw=cut(n);order=json.loads((HERE.parents[1]/"jack-moves/frames.json").read_text())["attack"]["order"];order=order[n*8-8:n*8];out=[]

@@ -25,7 +25,7 @@ def clear(o,raw,box,k,dim):
     a=np.clip(1-(B-k*G)/255,.05,1);cloth=((G>R+3)|(a<.75))&(a<.97);f=np.dstack([R/a,G/a,np.minimum(B,k*G)/a]).clip(0,255);f=f*(dim+(1-dim)*ss(a,.8,.97))[...,None]*np.clip(150/np.maximum(f.max(2,keepdims=True),1),0,1)      # 明るくなりすぎた所は抑える
     al=ss(a,.30,.52)*255;n=np.dstack([f*al[...,None]/255,al]);m=(cv2.GaussianBlur((m*cloth).astype("float32"),(0,0),.6))[...,None];return o*(1-m)+n*m
 def cut(n):
-    im=Image.open(ROOT/f"Tools/character-src/jack_damage_{n}.webp").convert("RGB");k=stance.key(im);k=np.dstack([k[...,:3]*k[...,3:]/255,k[...,3]]).astype("float32");r=np.asarray(im).astype("float32");c=lambda a,i:a[i//4*CH:i//4*CH+CH,i%4*CW:i%4*CW+CW]
+    im=Image.open(stance.sheet(f"jack_damage_{n}")).convert("RGB");k=stance.key(im);k=np.dstack([k[...,:3]*k[...,3:]/255,k[...,3]]).astype("float32");r=np.asarray(im).astype("float32");c=lambda a,i:a[i//4*CH:i//4*CH+CH,i%4*CW:i%4*CW+CW]
     return [(c(k,i),c(r,i)) for i in range(8)]
 def cells(n):
     """n 枚目の直した8体。色に透明度を掛けた形。[(コマの番号, 何体目, 絵)]。番号は 1〜24（時間の順）"""

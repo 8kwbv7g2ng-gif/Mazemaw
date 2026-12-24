@@ -8,7 +8,11 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT=Path(__file__).resolve().parents[4];SRC=ROOT/"Tools/character-src/jack_stance.webp"
+ROOT=Path(__file__).resolve().parents[4]
+def sheet(name):
+    """もとの絵の場所。塗り直した絵（Tools/draw-stand/README.md）が repaint/ にあれば、そちらを使う"""
+    new=ROOT/f"Tools/character-src/repaint/{name}.webp";return new if new.exists() else ROOT/f"Tools/character-src/{name}.webp"
+SRC=sheet("jack_stance")
 TALL=7.5                                                      # 頭身。もとの絵は約6.4
 W=H=560;Z=500/1007                                            # 枠と縮める割合（もとの絵の全高 1007 を、前の立ち絵と同じ 500 に）
 CROWN,CHIN,SOLE,FEET=142,287,1068,507                         # もとの絵の、頭のてっぺん（帽子の中）・あご・足の裏の y、両足の中央の x
