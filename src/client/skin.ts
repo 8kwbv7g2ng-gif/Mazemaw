@@ -64,7 +64,7 @@ export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 7
  * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、foeMid＝敵のまん中、
  * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
  */
-export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 28, pileW: 104, pileTop: 388, heroMid: 221, foeMid: 615, bar: 146 } as const;
+export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void

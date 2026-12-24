@@ -47,12 +47,12 @@ export function energyOrb(now: number, left: number): string
         '<div class="abs orbname" style="left:' + (left - 10) + "px;width:" + (HUD.orb + 20) + "px;top:" + (HUD.orbTop + HUD.orb + 4) + 'px">エネルギー</div>';
 }
 
-/** 山札と捨て札の枚数。引く側（山札）はエネルギーの下、使った側（捨て札）はターン終了の下に置く（左きき用の並びでは入れかわる）。mid＝まん中の位置 */
+/** 山札と捨て札の枚数。押すと、中のカードが見られる（data-act=pile）。引く側（山札）はエネルギーの下、使った側（捨て札）はターン終了の下に置く（左きき用の並びでは入れかわる）。mid＝まん中の位置 */
 export function pilesHtml(draw: number, disc: number, drawMid: number, discMid: number): string
 {
     const one = (icon: string, name: string, tip: string, n: number, mid: number): string =>
-        '<div class="pile' + (n > 0 ? "" : " none") + '" data-pile="' + icon + '" data-n="' + n + '" title="' + tip + '" style="left:' + (mid - HUD.pileW / 2) + "px;top:" + HUD.pileTop + "px;width:" + HUD.pileW + 'px">' + uiIcon(icon, HUD.pile) + "<small>" + name + "</small><b>" + n + "</b></div>";
-    return one("draw", "山札", "これから引くカード。無くなると、捨て札を混ぜて山札にもどす", draw, drawMid) + one("disc", "捨て札", "使ったカードと、番の終わりに残ったカード", disc, discMid);
+        '<button class="pile' + (n > 0 ? "" : " none") + '" data-act="pile" data-i="' + (icon === "draw" ? 0 : 1) + '" data-pile="' + icon + '" title="' + tip + '" style="left:' + (mid - HUD.pileW / 2) + "px;top:" + HUD.pileTop + "px;width:" + HUD.pileW + 'px">' + uiIcon(icon, HUD.pile) + "<small>" + name + "</small><b>" + n + "</b></button>";
+    return one("draw", "山札", "これから引くカード。無くなると、捨て札を混ぜて山札にもどす", draw, drawMid) + one("disc", "捨て札", "使ったカードと、番の終わりに手札に残ったカード", disc, discMid);
 }
 
 const hpOf = (run: Run, p: number): number => battleOf(run, p)?.hp[p] ?? run.members[p]?.hp ?? 0;

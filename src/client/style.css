@@ -69,8 +69,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .orb b{font-family:var(--font-head);font-weight:400;font-size:21px;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
 .orb.none{border-color:var(--sub);background:var(--dark);box-shadow:none}.orb.none b{color:var(--sub)}
 .orbname{text-align:center;font-size:12px}
-/* 山札と捨て札の枚数。0枚のときは、絵と数字を暗くする */
-.pile{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;white-space:nowrap;text-shadow:0 0 3px var(--dark),0 1px 2px var(--dark)}
+/* 山札と捨て札の枚数。押すと中が見られる。枠は高さ30だが、押せる所は下へ広げて40にする（::after）。0枚のときは、絵と数字を暗くする */
+.pile{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-body);color:var(--text);cursor:pointer;white-space:nowrap}
+.pile::after{content:"";position:absolute;left:-2px;right:-2px;top:-2px;height:40px}
 .pile small{font-size:12px;color:var(--text)}.pile b{font-family:var(--font-head);font-weight:400;font-size:18px;line-height:1}
 .pile.none .uiicon{opacity:.5}.pile.none b{color:var(--sub)}
 .panel.key h4{line-height:1.25}
@@ -151,6 +152,13 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
 .bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
 .bag>*{flex:none}
+/* 山札・捨て札の中身。カードは手札と同じ絵を、7枚ずつ並べる。3段目は、続きがあると分かるように、頭だけ見える高さにする */
+.over.piles{gap:8px;padding:10px 0;background:color-mix(in srgb,var(--dark) 95%,transparent);font-size:13px}
+.piles .tabs{display:flex;gap:8px}.piles .bag{height:306px}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:776px;padding:8px 0}
+.cards .one{position:relative;width:104px;height:136px}
+.cards .card{pointer-events:none}     /* 見るだけ。浮かせない */
+.cards .one>b{position:absolute;z-index:2;right:-2px;top:-8px;min-width:30px;padding:0 5px;border:2px solid var(--ink);border-radius:12px;background:var(--panel);font-family:var(--font-head);font-weight:400;font-size:15px;line-height:20px}
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
 /* 持ち物の左右に出す、装備中の武器・防具 */
 .worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */

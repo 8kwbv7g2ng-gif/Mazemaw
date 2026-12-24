@@ -89,6 +89,15 @@ try
     const piles = async () => [...await ev(() => ["draw", "disc"].map(k => Number(document.querySelector(`[data-pile=${k}] b`).textContent))), await hand()];
     const deck = await ev(() => Number(document.querySelector("[data-act=deck]").textContent.replace(/\D/g, ""))), p0 = await piles();
     ok("山札＋捨て札＋手札が、デッキの枚数と同じ", p0[0] + p0[1] + p0[2] === deck && p0[1] === 0, p0.join("＋") + "＝" + deck);
+    const shown = () => ev(() => [...document.querySelectorAll(".piles .one")].reduce((n, e) => n + Number(e.querySelector(":scope>b")?.textContent.slice(1) ?? 1), 0));
+    // 枠の下の端（押せる所を40に広げた分）を押しても開くこと
+    await ev(() => { const r = document.querySelector("[data-pile=draw]").getBoundingClientRect(), k = document.getElementById("stage").getBoundingClientRect().width / 800; document.elementFromPoint(r.left + r.width / 2, r.top + 39 * k).click(); });
+    ok("山札を押すと、中のカードが全部見られる", (await shown()) === p0[0], (await shown()) + "枚");
+    ok("山札は、引く順番のままには並べない（種類の順）", await ev(() => { const k = [...document.querySelectorAll(".piles .card")].map(e => e.classList.contains("t-atk") ? 0 : 1); return k.every((x, i) => i === 0 || k[i - 1] <= x) && document.querySelector(".piles").textContent.includes("引く順番ではなく"); }));
+    await tap(".piles [data-act=pile][data-i='1']");
+    ok("捨て札に切りかえられる。空なら、そう書いてある", (await shown()) === 0 && await ev(() => document.querySelector(".piles").textContent.includes("まだ無い")));
+    await page.keyboard.press("Escape");
+    ok("Esc で、戦いにもどる（設定は開かない）", (await page.$(".piles")) === null && (await page.$(".settings")) === null);
     ok("敵の体力も、自分と同じ形の棒で出る", await ev(() => { const [a, b] = [document.querySelector(".hp.big:not(.foe)"), document.querySelector(".hp.foe")].map(e => e.getBoundingClientRect()); return document.querySelectorAll(".hp.foe").length === 1 ? Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1 : document.querySelectorAll(".hp.foe").length > 1; }));
     const dots = () => ev(() => document.querySelector(".dust").toDataURL().length + ":" + document.querySelector(".dust").toDataURL().slice(-400));
     const d0 = await dots(); await page.waitForTimeout(400);
@@ -105,6 +114,9 @@ try
 
     const p1 = await piles();
     ok("使ったカードは、捨て札に数えられる", p1[1] === 1 && p1[0] === p0[0] && p1[2] === p0[2] - 1, p1.join("＋"));
+    await tap("[data-pile=disc]");
+    ok("使ったカードが、捨て札の中に見える", (await shown()) === 1 && await ev(() => document.querySelector(".piles .card").classList.contains("t-def")));
+    await tap("[data-act=pileclose]");
 
     await tap("[data-act=end]");
     ok("出せるカードが残っていると、聞き返す", (await page.$("[data-act=endyes]")) !== null && (await energy()) === 2);

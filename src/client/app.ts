@@ -33,6 +33,7 @@ interface App
     watch: number | null;         // 観戦している相手（待っている間だけ）
     noAuto: boolean;              // 自動で開いた観戦を、自分で閉じた（次の番まで、また開かない）
     ready: number | null;         // 「2回押す」で、1回めに選んだカード（手札の番号）
+    pile: number | null;          // 戦いで、中を見ている札の束（0 山札／1 捨て札）
     askEnd: boolean;              // 「まだ出せるカードがある。終える？」と聞いているところ
     myName: string;
     code: string;                 // 部屋のコードの入力欄
@@ -58,7 +59,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
+const app: App = { run: null, view: "title", me: 0, names: [], room: null, lobbyNames: [], status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, sel: [], bmsg: "", fx: "", fxSide: "enemy", shopTab: 0, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -489,7 +490,7 @@ function battleHtml(pl: number = ME): string
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
         '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
-        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
+        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
 
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
@@ -519,6 +520,24 @@ function feetHtml(mid: number, bar: string, name: string, tags: [string, string]
 {
     return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
         (tags.length ? '<div class="abs tags" style="left:' + (mid - 140 + shift) + 'px;width:280px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+}
+
+const PILE_FIT = 14;      // 札の束の画面で、動かさずに見える数（7枚×2段）
+const kindOf = (c: Card): number => c.a > 0 ? (c.g > 0 ? 1 : 0) : c.g > 0 ? 2 : 3;      // 攻撃・反撃・守り・効果だけ
+
+/** 山札か捨て札の中身。山札は、引く順番が分かってしまわないように、必ず種類の順に並べる。同じカードは1枚にまとめて「×枚数」を付ける */
+function pileHtml(b: Battle, pl: number, k: number): string
+{
+    const s = b.st[pl], bo = b.bonus?.[pl], piles = [s?.draw ?? [], s?.disc ?? []], cards = piles[k] ?? [];
+    const same = new Map<string, { c: Card; n: number }>();
+    for (const c of cards) { const id = [kindOf(c), c.id ?? "", c.n, c.a, c.g].join("/"), e = same.get(id); if (e) e.n++; else same.set(id, { c, n: 1 }); }
+    const order = [...same.entries()].sort(([x, p], [y, q]) => kindOf(p.c) - kindOf(q.c) || q.c.a + q.c.g - p.c.a - p.c.g || (x < y ? -1 : 1));
+    const grid = order.map(([, { c, n }]) => '<div class="one">' + cardHtml(c, -1, false, { left: 0, top: 0, act: "noop", ba: bo?.a, bg: bo?.g }) + (n > 1 ? "<b>×" + n + "</b>" : "") + "</div>").join("");
+    const tabs = ["山札", "捨て札"].map((t, i) => '<button class="btn flow' + (i === k ? " go" : "") + '" data-act="pile" data-i="' + i + '" style="min-width:130px;height:40px;padding:0 14px;font-size:15px">' + t + "　" + (piles[i]?.length ?? 0) + "枚</button>").join("");
+    const hint = k === 0 ? (cards.length ? "これから引くカード（引く順番ではなく、種類の順に並べている）" : "山札は空。次に引くときに、捨て札を混ぜて山札にもどす") : cards.length ? "使ったカードと、番の終わりに手札に残ったカード。山札が無くなると、山札にもどる" : "捨て札は、まだ無い";
+    const more = order.length > PILE_FIT ? "。下へ動かすと、続きがある" : "";
+    return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '"><div class="cards">' + grid + "</div></div>" +
+        '<button class="btn flow go" data-act="pileclose">戦いにもどる</button></div>';
 }
 
 /** 「ターン終了」を押したときの聞き返し。押し間違えを防ぐための物なので、ターン終了のボタンとは違う場所に出す */
@@ -754,7 +773,7 @@ function followTurn(sc: string): void
 function render(): void
 {
     const sc = currentScene();
-    if (sc !== "battle") { app.ready = null; app.askEnd = false; }
+    if (sc !== "battle") { app.ready = null; app.askEnd = false; if (app.watch === null) app.pile = null; }
     if (settingsOpen() && (app.view !== "play" || sc === "end" || app.paused)) closeSettings();
     followTurn(sc);
     stageEl.dataset.screen = sc;
@@ -786,7 +805,11 @@ function render(): void
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.paused) h += overlay("止まった", esc(app.paused), "leave", "タイトルへ");
     const inBattle = sc === "battle" || (sc === "map" && app.watch !== null && sceneOf(app.run as Run, app.watch) === "battle");      // 仲間の戦いの観戦も、同じ背景
+    if (!inBattle) app.pile = null;
+    const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle ? (app.run as Run).floorIndex : null);
+    const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
+    if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadItems(); preloadGear(); }
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
@@ -918,6 +941,8 @@ function onClick(ev: Event): void
     else if (a === "endyes") dispatch({ t: "end" });
     else if (a === "endno") { app.askEnd = false; render(); }
     else if (a === "set") openSettings(stageEl, settingsHost);
+    else if (a === "pile") { app.pile = i; render(); }
+    else if (a === "pileclose") { app.pile = null; render(); }
     else if (a === "deck") { app.inv = true; app.invFor = ME; app.invTab = 1; render(); }      // 持ち物の画面の「デッキ」を開く（変更前は window.alert）
     else if (a === "pick") dispatch({ t: "event", c: "pick", i });
     else if (a === "sell") dispatch({ t: "sell", slot: t.dataset.slot as "weapon" | "armor" | "item", i });
@@ -940,6 +965,7 @@ function onEsc(): void
     if (settingsOpen()) escSettings();
     else if (app.askEnd) { app.askEnd = false; render(); }
     else if (app.inv) { app.inv = false; app.useSel = null; render(); }
+    else if (app.pile !== null) { app.pile = null; render(); }
     else openSettings(stageEl, settingsHost);
 }
 
