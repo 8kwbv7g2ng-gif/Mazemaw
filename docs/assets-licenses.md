@@ -36,6 +36,8 @@
 | 13 | 絵（2026-12-23 からゲームで使用中：`src/client/art/cards/*.webp`） | カードの絵。5つの役割の各66枚（専用58・合成だけ8）と、ふつうのカード3枚（`atk.webp`・`def.webp`・`mix.webp`） | 自作。Claude Code がコードで描いた（`tools/make-card-art.mjs`・`tools/card-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-card-art.mjs`。一覧で見るときは `npm run gallery -- attack` |
 | 14 | 絵（2026-12-23 からゲームで使用中：`src/client/art/foe/`） | ふつうの敵30体（1つの階に10体。動きを付けられるように、1体を7〜14の部品に分けた。名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-enemies.mjs`・`tools/enemy/`・`tools/paint3d/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-enemies.mjs`（1体だけなら `WHO=s1`）。ボスは今までの仮の絵 |
 | 15 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/logo.ts`・`stone.ts`） | タイトルのロゴ（仮）と、石板のボタン（全部の画面）。文字は Yusei Magic（4番） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | |
+| 16 | 音（見本だけ。ゲームにはまだ入れていない：`Tools/style-samples/sound-look/index.html`） | 効果音の案25個（斬る・守る・ダメージを受ける・ボタン・コインを5案ずつ。全部仮） | 自作。Claude Code がコードで計算して作った（`tools/make-sounds.mjs`・`tools/sound/`）。録音・外の素材・AI の音は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | |
+| 17 | 作る道具（BGM を作る AI。まだ使っていない） | ACE-Step 1.5 | https://github.com/ace-step/ACE-Step-1.5 | MIT（Claude が LICENSE の原文で確認） | 条文に商用の禁止は無い | 可 | 未確認（README は、AI を使ったことの明記を求めている） | 2026-12-24 Claude が確認（最終確認はユーザー） | 似た曲になっていないかの確認も、README が求めている。曲を作ったら、曲ごとに1行足す |
 
 ## クレジット表記（公開版に載せる文）
 

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>効果音の聞きくらべ</title>
+<meta name="claude:search" content="ゲームの効果音を5種類、5案ずつ聞きくらべて選ぶページ。押すと音が鳴り、気に入った案を選ぶと、返事に貼る文が下にできる。暗い迷宮の色に、石板のような行が並ぶ。サウンドボード、試聴ページ。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--paper:#1e1a24;--panel:#2f2838;--floor:#3a3244;--mist:#14111a;--line:#e8dcc0;--ink:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+header,main{max-width:1180px;margin:auto;padding:0 max(16px,4vw)}
+header{padding-block:clamp(24px,5vw,48px) 8px}
+h1,h2,b{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:0 0 10px}
+p{margin:0;color:var(--sub);max-width:44em}
+section{padding:28px 0 8px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
+h2{font-size:27px;line-height:1.2;margin:0}
+.top p{flex:1 1 12em;max-width:none}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.all{border:1.5px solid var(--sub);border-radius:8px;padding:0 14px}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--panel);border-radius:10px;overflow:hidden;box-shadow:inset 0 2px 0 #ffffff14,inset 0 -3px 0 #0005}
+.play{text-align:left;padding:12px 8px 12px 14px;display:grid;gap:2px}
+.play b{font-size:20px;line-height:1.3}
+.play small{font-size:14px;color:var(--sub);line-height:1.5}
+em{font:700 13px "Zen Maru Gothic",sans-serif;color:var(--line);border:1px solid var(--line);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:3px;white-space:nowrap}
+.wave{display:flex;align-items:center;gap:2px;height:34px;margin-top:4px}
+.wave i{flex:1;max-width:5px;border-radius:2px;background:var(--sub);min-height:2px}
+.on .wave i{background:var(--gold)}
+.pick{width:82px;border-left:1.5px solid var(--paper);font-size:15px;font-weight:700}
+.pick[aria-pressed=true]{background:var(--gold);color:var(--mist)}
+footer{position:sticky;bottom:0;margin-top:28px;background:var(--mist);border-top:1.5px solid var(--floor);padding:12px max(16px,4vw) calc(12px + env(safe-area-inset-bottom,0px))}
+footer div{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+output{flex:1 1 240px;font-size:15px;overflow-wrap:anywhere}
+#copy{background:var(--gold);color:var(--mist);font-weight:700;border-radius:8px;padding:0 18px}
+</style>
+</head>
+<body>
+<header>
+<h1>効果音の聞きくらべ</h1>
+<p>名前を押すと鳴ります。気に入ったら「これ」を押してください。鳴らないときは、端末の音量を上げてください。</p>
+</header>
+<main id="list"></main>
+<footer><div><output id="answer"></output><button id="copy">返事をコピー</button></div></footer>
+<script>
+{
+const SOUNDS = /*SOUNDS*/[];
+const $ = id => document.getElementById(id), KEY = "mazemaw-sound-pick";
+let picked = {}, now = null, run = 0;
+try { picked = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 覚えられない端末では、選び直してもらう */ }
+
+$("list").innerHTML = SOUNDS.map((s, i) => `<section><div class="top"><h2>${s.name}</h2><p>${s.when}</p><button class="all" data-all="${i}">5つ続けて聞く</button></div><ul>${s.takes.map((t, j) =>
+    `<li id="${s.id}${j + 1}"><button class="play" data-play="${i},${j}"><b>${j + 1}. ${t.name}${t.best ? "<em>おすすめ</em>" : ""}</b><small>${t.note}</small><span class="wave" aria-hidden="true">${t.bars.map(v => `<i style="height:${v}%"></i>`).join("")}</span></button><button class="pick" data-pick="${i},${j}" aria-label="${s.name}は${t.name}にする">これ</button></li>`).join("")}</ul></section>`).join("");
+
+const audio = SOUNDS.map(s => s.takes.map(t => new Audio("data:audio/mpeg;base64," + t.src)));
+const stop = () => { if (now) { now.a.pause(); now.li.classList.remove("on"); now = null; } };
+function play(i, j)
+{
+    stop();
+    const a = audio[i][j], li = $(SOUNDS[i].id + (j + 1)), me = { a, li };
+    now = me; li.classList.add("on"); a.currentTime = 0;
+    a.onended = () => { if (now === me) stop(); };
+    return a.play().catch(() => { if (now === me) { stop(); $("answer").textContent = "音を鳴らせませんでした。もう一度押してください。"; } });
+}
+async function playAll(i)
+{
+    const mine = ++run;
+    for (let j = 0; j < SOUNDS[i].takes.length && mine === run; j++)
+    {
+        play(i, j);
+        await new Promise(r => setTimeout(r, SOUNDS[i].takes[j].sec * 1000 + 450));
+    }
+}
+const reply = () => SOUNDS.filter(s => picked[s.id]).map(s => s.name + "＝" + picked[s.id]).join("、");
+function show()
+{
+    for (const b of document.querySelectorAll(".pick")) { const [i, j] = b.dataset.pick.split(",").map(Number), on = picked[SOUNDS[i].id] === j + 1; b.setAttribute("aria-pressed", on); b.textContent = on ? "選択中" : "これ"; }
+    const left = SOUNDS.filter(s => !picked[s.id]).length;
+    $("answer").textContent = (reply() || "まだ選んでいません") + (left ? `（あと${left}つ）` : "");
+    $("copy").textContent = "返事をコピー";
+}
+document.addEventListener("click", async e =>
+{
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.play) { run++; play(...b.dataset.play.split(",").map(Number)); }
+    else if (b.dataset.all) playAll(+b.dataset.all);
+    else if (b.dataset.pick)
+    {
+        const [i, j] = b.dataset.pick.split(",").map(Number), id = SOUNDS[i].id;
+        if (picked[id] === j + 1) delete picked[id]; else picked[id] = j + 1;
+        try { localStorage.setItem(KEY, JSON.stringify(picked)); } catch { /* 同上 */ }
+        show();
+    }
+    else if (b.id === "copy" && reply())
+    {
+        try { await navigator.clipboard.writeText("効果音：" + reply()); b.textContent = "コピーしました"; }
+        catch { b.textContent = "左の文を書き写してください"; }
+    }
+});
+show();
+}
+</script>
+</body>
+</html>
