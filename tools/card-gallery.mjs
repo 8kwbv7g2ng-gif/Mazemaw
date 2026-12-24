@@ -23,7 +23,7 @@ const groups = [
 const all = groups.flatMap(g => g[2]);
 
 const vars = Object.entries(SKIN).filter(([, v]) => typeof v === "string").map(([k, v]) => "--" + k + ":" + v).join(";");
-const css = readFileSync("src/client/style.css", "utf-8").split("\n").filter(l => /^\.(card|pic|nb)[ .:{]/.test(l)).join("\n");
+const css = readFileSync("src/client/style.css", "utf-8").split("\n").filter(l => /^\.(card|play|nb)[ .:{]/.test(l)).join("\n");
 const html = `<!DOCTYPE html>
 <html lang="ja">
 <head>
