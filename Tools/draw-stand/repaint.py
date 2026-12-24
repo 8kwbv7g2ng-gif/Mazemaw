@@ -13,6 +13,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
 import finish
+import turn
 from finish import cut
 
 HERE = Path(__file__).resolve().parent
@@ -248,12 +249,10 @@ def plan(work, names):
     return todo
 
 
-def stand(rgba, job, name):
-    """立ち絵：描いた大きさの絵と、ゲームの枠（260×380 の2倍）に置いた絵を書き出す。tall＝枠の中の背の高さ、floor＝床の y、x＝足の真ん中の場所。
+def put(big, job, name):
+    """描いた大きさの立ち絵の向きをそろえ、ゲームの枠（260×380 の2倍）に置いて書き出す。tall＝枠の中の背の高さ、floor＝床の y、x＝足の真ん中の場所。
     ゲームの絵には、暗い画面で形が見えるように、後ろへ薄い光を焼き込む（tools/make-hero-art.py と同じ）"""
-    big = finish.trim(rgba)
-    big.save(ROOT / job["cut"], quality=93, method=6)
-    s = cut.small(big, job["tall"] / big.height)
+    s = cut.small(turn.turn(name, big), job["tall"] / big.height)
     c = Image.new("RGBA", (520, 760))
     x, y = round(job["x"] - cut.feet(s)), job["floor"] - s.height
     if x < 0 or y < 0 or x + s.width > 520:
@@ -306,7 +305,8 @@ def main():
         for d in mine:
             d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "line", "fine", "spot", "keep")))
         if "game" in job:
-            stand(mine[0]["art"], job, n)
+            finish.trim(mine[0]["art"]).save(ROOT / job["cut"], quality=93, method=6)
+            put(turn.source(n), job, n)                      # 書き出した絵を読み直すのは、turn.py だけを動かしたときと同じ絵になるように
         if "sheet" in job:
             sheet(mine, job, n)
 

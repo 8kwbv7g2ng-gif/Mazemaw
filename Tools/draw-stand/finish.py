@@ -1,7 +1,7 @@
 """描いた絵の背景を消し、大きさ・床・色をいまの5人にそろえる
 python3 finish.py <描いた絵の場所> [id,id]
 入力：<id>.png（1回目の絵）と、あれば <id>_rich.png（描きこみを足した絵）。無ければ、足すためのもとになる <id>_base.png を同じ場所に作る
-出力：Tools/character-src/stand15/<id>.webp（描いた大きさのまま、背景なし）、stand/<id>.webp（ゲーム用。高さ760・床 y=714）、stand.json、compare.webp"""
+出力：Tools/character-src/stand15/<id>.webp（描いた大きさのまま、背景なし。向きを変える前）、stand/<id>.webp（向きをユノにそろえた、ゲーム用。高さ760・床 y=714）、stand.json、compare.webp"""
 import json
 import sys
 from pathlib import Path
@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "muse/stand15/src"))
 sys.dont_write_bytecode = True
 import cut  # noqa: E402
+import turn  # noqa: E402
 
 GUIDE = HERE.parent / "muse/stand15"
 WHO = json.loads((HERE / "who.json").read_text())["who"]
@@ -128,11 +129,22 @@ def touch(im, ops, bg):
     return im
 
 
-def main(src, ids):
-    out = cut.OUT
-    (out / "stand").mkdir(parents=True, exist_ok=True)
-    info = out / "stand.json"
+def put(i, big, k=None):
+    """描いた大きさの絵の向きをそろえ、ゲーム用の大きさ（高さ760・床 y=714）にして書き出す。k＝縮める割合（書かなければ、前に書き出したときと同じ）"""
+    info = cut.OUT / "stand.json"
     d = json.loads(info.read_text()) if info.exists() else {}
+    k = k or d[i]["scale"]
+    s = cut.small(turn.turn(i, big), k)
+    c = Image.new("RGBA", (s.width + 24, cut.H))
+    c.paste(s, (12, cut.FLOOR - s.height))
+    (cut.OUT / "stand").mkdir(parents=True, exist_ok=True)
+    c.save(cut.OUT / "stand" / f"{i}.webp", quality=90, method=6)
+    d[i] = {"w": c.width, "h": cut.H, "foot": round(cut.feet(s) + 12), "scale": round(k, 5)}
+    info.write_text(json.dumps({n: d[n] for n in WHO if n in d}, indent=1) + "\n")
+    print(i, big.size, "→", c.size, d[i])
+
+
+def main(src, ids):
     for i in ids:
         w, im = WHO[i], Image.open(Path(src) / f"{i}.png").convert("RGB")
         bg = tuple(int(v) for v in np.median(np.asarray(im)[:8].reshape(-1, 3), 0))
@@ -159,14 +171,9 @@ def main(src, ids):
         big = trim(glass(base, w["glass"], g) if "glass" in w else base)
         k = cut.PER_METER / per_meter(i, base.shape[1])
         k = min(k, (cut.FLOOR - 8) / big.height)             # 背の高い人は、枠に入る大きさまで縮める
-        s = cut.small(big, k)
-        c = Image.new("RGBA", (s.width + 24, cut.H))
-        c.paste(s, (12, cut.FLOOR - s.height))
-        big.save(out / f"{i}.webp", quality=93, method=6)
-        c.save(out / "stand" / f"{i}.webp", quality=90, method=6)
-        d[i] = {"w": c.width, "h": cut.H, "foot": round(cut.feet(s) + 12)}
-        print(i, big.size, "→", c.size, d[i])
-    info.write_text(json.dumps({i: d[i] for i in WHO if i in d}, indent=1) + "\n")
+        cut.OUT.mkdir(parents=True, exist_ok=True)
+        big.save(cut.OUT / f"{i}.webp", quality=93, method=6)
+        put(i, turn.source(i), k)                            # 書き出した絵を読み直すのは、turn.py だけを動かしたときと同じ絵になるように
 
 
 if __name__ == "__main__":
