@@ -54,7 +54,7 @@ export function faceOf(g: Good, m: Member): Face
     if (g.kind === "card") return cardFace(g.card, m);
     if (g.kind !== "relic") return gearFace(g.kind, g.id, m, false);
     const d = relicDef(g.id);
-    return { art: size => wareArt("relic", g.id, size), name: d?.name ?? "？", tag: "レリック", text: (d?.text ?? "") + "。", note: "持っているだけで、ずっと効く", tone: SKIN.gold };
+    return { art: size => wareArt("relic", g.id, size), name: d?.name ?? "？", tag: "レリック", text: (d?.text ?? "") + "。", note: "持っているだけで、" + whole("ずっと効く"), tone: SKIN.gold };
 }
 
 // カードの中の絵。戦闘のカードと同じ剣と盾を、商人や宝箱と同じ筆で描く
