@@ -87,7 +87,7 @@ try
         {
             st.querySelector(q).click(); await rest();
             const k = st.getBoundingClientRect().width / 800, box = e => { const r = e.getBoundingClientRect(); return { l: r.left / k, t: r.top / k, r: r.right / k, b: r.bottom / k, n: e.getAttribute("aria-label") ?? e.textContent.trim() }; };
-            const bs = [...st.querySelectorAll("[data-act=shoppick],[data-act=shopbag],[data-act=shopout],.slip .btn")].map(box);
+            const bs = [...st.querySelectorAll("[data-act=shoppick],[data-act=shopbag],[data-act=shopout],.slip .btn,.pl.mate")].map(box);
             bs.forEach((a, i) =>
             {
                 if (a.r - a.l < 39.9 || a.b - a.t < 39.9) bad.add(a.n + " 大きさ" + Math.round(a.r - a.l) + "×" + Math.round(a.b - a.t));
@@ -97,6 +97,8 @@ try
             const text = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
             if (text(st.querySelector(".slip p")).bottom > st.querySelector(".slip .btn").getBoundingClientRect().top + 1) bad.add(q + " 説明がボタンにかかる");
         }
+        // 傾けた絵は、枠の外にはみ出すので、押しても反応しない（隣の品を選んでしまわないように）
+        for (const e of st.querySelectorAll(".gd .lay")) if (getComputedStyle(e).pointerEvents !== "none") bad.add("傾けた絵が、押すと反応する");
         return [...bad];
     });
     ok("どの品と荷物を選んでも、ボタンは指で押せる大きさで重ならず、説明が収まる", tight.length === 0, tight.slice(0, 6).join("／"));
