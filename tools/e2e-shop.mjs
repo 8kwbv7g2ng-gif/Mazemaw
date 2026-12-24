@@ -65,14 +65,20 @@ try
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "event", null, { timeout: 8000 });
     ok("2人とも、商人の店に入れた", true);
     const [t0h, t0g] = [await tab(host.page, 0), await tab(guest.page, 0)];
-    ok("店の品物（カード4・装備4・アイテム3・レリック2）が、2人とも同じ", t0h === t0g && t0h.includes("4") && (await tab(host.page, 3)).includes("2"), t0h + " / " + t0g);
+    const all = async p => (await Promise.all([0, 1, 2, 3].map(i => tab(p, i)))).join(" ");
+    const count = t => Number((t.match(/（(\d+)）/) ?? [])[1]);
+    const [ah, ag] = [await all(host.page), await all(guest.page)], n0 = count(t0h);
+    ok("店の品物（カード4・装備4・アイテム3・レリック2と、得意な品の1つ）が、2人とも同じ", ah === ag && ah.split(" ").map(count).reduce((a, b) => a + b, 0) === 14 && ah.split("2割引").length === 2, ah);
+    const who = p => p.evaluate(() => [document.querySelector(".say b")?.textContent, document.getElementById("stage").style.backgroundImage.replace(/.*assets.shop_(\w+?_\d).*/, "$1")].join(" "));
+    const [wh, wg] = [await who(host.page), await who(guest.page)];
+    ok("2人とも、同じ商人に会う（絵も、その商人）", wh === wg && /_1$/.test(wh), wh + " / " + wg);
 
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
     await host.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("3"), null, { timeout: 8000 });
-    await guest.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("3"), null, { timeout: 8000 });
+    await host.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 1, { timeout: 8000 });
+    await guest.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 1, { timeout: 8000 });
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
@@ -80,13 +86,22 @@ try
 
     // ゲストが、別のカードを買う
     await guest.page.click("[data-act=buy]:not([disabled])", F);
-    await host.page.waitForFunction(() => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("2"), null, { timeout: 8000 });
+    await host.page.waitForFunction(n => document.querySelector("[data-act=tab][data-i='0']")?.textContent.includes("（" + n + "）"), n0 - 2, { timeout: 8000 });
     await sleep(500);
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
+    // 先に出たホストが、ゲストの買い物を観戦する
+    await host.page.click("[data-act=shopout]", F);
+    await host.page.click("[data-act=watch]", { ...F, timeout: 8000 });
+    await host.page.waitForFunction(() => document.querySelector(".bar")?.textContent.includes("観戦中"), null, { timeout: 8000 });
+    if (process.env.SHOT) await host.page.screenshot({ path: process.env.SHOT });
+    ok("観戦でも、同じ商人の店が見え、買うボタンは押せない", (await who(host.page)) === wh && await host.page.evaluate(() => !document.querySelector("[data-act=buy]:not([disabled]),[data-act=sell],[data-act=shopout]")), await who(host.page));
+    await host.page.click("[data-act=unwatch]", F);
+    ok("地図にもどると、店の絵は片づく", await host.page.evaluate(() => { const s = document.getElementById("stage"); return !s.hasAttribute("data-shop") && !s.style.backgroundImage; }));
+
     // 店を出る
-    for (const u of [host, guest]) await u.page.click("[data-act=shopout]", F);
+    await guest.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
     ok("2人とも、店を出て地図にもどれた", true);
     ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));

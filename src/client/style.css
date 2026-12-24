@@ -115,6 +115,31 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .worn .card{pointer-events:none}    /* 見るだけ。押しても何も起きないので、浮かせない */
 .card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
 .card.none .nm{margin:0;font-size:14px;line-height:118px;color:var(--sub)}
+/* 商人の店（shopart.ts が、舞台の後ろに絵を置く）。上の欄と下の帯の所だけ、黒い紙の色へ落とす */
+#stage[data-shop]{background-size:cover;background-position:center}
+.shopveil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--paper) 82%,transparent) 0 58px,transparent 84px 400px,color-mix(in srgb,var(--paper) 75%,transparent) 420px)}
+/* 商人の吹き出し。左の商人へ、しっぽを向ける */
+.say{position:absolute;left:296px;top:66px;width:360px;height:46px;background:color-mix(in srgb,var(--dark) 92%,transparent);border:2px solid var(--ink);border-radius:6px;padding:3px 10px;font-size:13px;line-height:1.35;white-space:nowrap}
+.say b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;color:var(--gold)}
+.say::before{content:"";position:absolute;left:-9px;top:15px;width:14px;height:14px;background:var(--dark);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.say.none{top:220px;width:auto;height:auto;padding:8px 14px;font-size:14px}.say.none::before{display:none}
+.goods .card:not(.relic){width:var(--w);height:var(--h)}
+/* 店のカードは、買う前に説明を全部読めるように、上から詰めて並べ、絵を小さくする（5枚並ぶと、幅も92に縮む。全カードで、文字が重ならないことを確かめた） */
+.goods button.card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:8px 2px 0}
+.goods button.card .nm{margin:0 0 0 8px;font-size:14px;line-height:20px;white-space:nowrap}
+.goods button.card.n2 .nm{font-size:13px;line-height:15px;white-space:normal;text-wrap:balance}      /* 6文字以上の名前は、2行にする（いちばん長い名前は8文字） */
+.goods button.card svg{flex:none;width:auto;height:42px;margin:3px 0}
+.goods button.card.n2 svg{height:34px}
+.goods button.card .ds{align-self:stretch;margin:0 2px;padding:2px 0 0}
+.goods button.card.lg .ds{margin-top:3px}
+.goods button.card.n2 .ds{margin-top:0}
+.goods button.card .ds div:first-child{line-height:1.2}
+.goods button.card.once .kd{font-size:9px!important;letter-spacing:-.8px;white-space:nowrap}      /* いちばん長い「スキル・1戦1回・超レア」が、幅92に収まる */
+/* 得意な品の印と、安くなる前の値段 */
+.off{position:absolute;right:-6px;top:-9px;background:var(--atk);color:var(--onColor);border:1px solid var(--ink);border-radius:5px;padding:0 6px;font-size:12px;line-height:18px}
+.btn s{color:var(--sub);font-size:12px;margin-right:5px}
+/* 買えない品：後ろの絵が明るいので、うすくせず、色を落とす（値段は読めるように） */
+.btn.poor{opacity:1;color:var(--sub);border-color:var(--sub);background:var(--dark);cursor:default}
 /* 店のレリック：横長のカード。絵が左、名前と説明が右 */
 .card.relic{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 4px;border-color:var(--gold)}
 .card.relic>div{flex:1;min-width:0}

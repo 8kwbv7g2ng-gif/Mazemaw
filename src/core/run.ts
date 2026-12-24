@@ -3,6 +3,7 @@ import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, groupRule } from "./enemies";
 import { relicSum } from "./relic";
 import { bonusOf } from "./gear";
+import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
 import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
@@ -23,12 +24,14 @@ import { Rng } from "./rng";
  *        （4 → 5 の変換：全員の relics を空にする）
  *  6 …… キャラを足した。各人に char（キャラの id）。宝箱・ご褒美・商人のカードは、そのキャラの役割で変わる。
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
+ *  7 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
+ *        （6 → 7 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -258,6 +261,14 @@ export const MIGRATIONS: Record<number, Migration> = {
         const members: Record<string, unknown> = {};
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
+    },
+    6: old =>
+    {
+        const floor = old.floor as { map?: { tiles?: Record<string, unknown>[][] } } | undefined;
+        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 7 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
+        let k = 0;
+        const tiles = floor.map.tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.stock ? { ...t, mer: (MERCHANTS[k++ % MERCHANTS.length] as { id: string }).id } : t));
+        return { ...old, v: 7, floor: { ...floor, map: { ...floor.map, tiles } } };
     },
     5: old =>
     {

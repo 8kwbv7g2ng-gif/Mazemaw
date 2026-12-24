@@ -7,7 +7,7 @@ import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor
 import { relicSum } from "./relic";
 import { gearDef, isBattleUse } from "./gear";
 import { dotDamage } from "./pressure";
-import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
+import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { MEMO_MARKS, MemoMark, finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
@@ -138,7 +138,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     if (e.tile === "shop")
     {
         const t = fs.map.tiles[y]![x]!;
-        if (!t.stock) t.stock = makeStock(run);                        // 最初に入った人が、在庫を決める（以後は全員で共通）
+        openShop(run, t);                                             // 最初に入った人が、商人と在庫を決める（以後は全員で共通）
     }
     // ？イベント（と、一部の宝箱が変わった「呪いの宝箱」）：どのイベントかは、そのマスを最初に踏んだ人が決め、あとの人も同じ（全員同じ出来事が起きる）
     if (e.tile === "mystery" || e.tile === "chest")

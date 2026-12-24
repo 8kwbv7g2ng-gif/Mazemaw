@@ -32,6 +32,7 @@
 | 9 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/mapsheet.ts`・`mapview.ts`・`marks.ts`） | 地図の紙・階ごとの下絵（石の門・あばら骨・心臓）・部屋と通路・マーク・人の駒（2026-12-23 ユーザーが「夜の古地図」に決めた） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 案の見本は `Tools/style-samples/map-look/` |
 | 10 | 絵（`src/client/art/items.webp`・`relics.webp` と、同じ名前の `.json`） | アイテム16種とレリック11種のイラスト（それぞれ1枚に並べた画像） | 自作。Claude Code がコードで描いた（`tools/make-item-art.mjs`・`tools/item-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23・24 Claude Code が作成 | 描き直すときは `node tools/make-item-art.mjs`（レリックだけなら `SHEET=relics`） |
 | 11 | 絵（2026-12-23 からゲームで使用中：`src/client/art/gear_*.webp`） | 武器・防具の絵。鉄の剣・鋼の剣・古びた短剣・革の鎧・鋼の鎧・木の盾と、布で包んだ「仮の武器」「仮の防具」（名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-gear-art.mjs`・`tools/gear-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成。2026-12-24 アイテムとレリックの絵に合わせて描き直した（塗り方は `tools/item-art/paint.glsl` と同じ。これも自作） | 描き直すときは `node tools/make-gear-art.mjs` |
+| 12 | 絵（2026-12-24 からゲームで使用中：`src/client/art/shop_*.webp`） | 商人5人（ボッカ・ホムラ・カラン・イト・アギト）の店の絵。後ろの景色ちがいで、1人に3枚（1〜3階）、全部で15枚（名前と見た目は仮。清書したら差し替える） | 自作。Claude Code がコードで描いた（`Tools/style-samples/shop-look/src/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | 描き直し方は `Tools/style-samples/shop-look/README.md` |
 
 ## クレジット表記（公開版に載せる文）
 
