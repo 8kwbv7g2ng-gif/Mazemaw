@@ -86,6 +86,8 @@ try
                 if (a.over) bad.push(a.n + " 文字がはみ出す");
                 for (const b of [...btns.slice(i + 1), ...cards]) if (gap(a, b) < 6) bad.push(a.n + "と" + b.n.slice(0, 8) + " すき間" + gap(a, b));
             });
+            // 品物は見るだけ。さわれると、浮き上がって段のボタンをおおう
+            for (const c of document.querySelectorAll("#stage .card")) if (getComputedStyle(c).pointerEvents !== "none") bad.push(c.textContent.trim().slice(0, 8) + " さわると浮く");
             return { bad, sells: document.querySelectorAll("[data-act=sell]").length };
         });
         tight.push(...r.bad.map(b => "段" + i + "：" + b)); sells += r.sells;
