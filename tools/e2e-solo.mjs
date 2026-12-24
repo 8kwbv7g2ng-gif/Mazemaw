@@ -42,6 +42,7 @@ try
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
+        const chars = await page.$$("[data-act=char]"); await chars[game % chars.length].click(F); await page.click("[data-act=charok]", F);      // キャラを順に変えて遊ぶ
         let steps = 0, last = "";
         while (steps++ < 600)
         {
@@ -89,6 +90,19 @@ try
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);
+    ok("「ひとりで遊ぶ」を押すと、キャラを選ぶ画面になる（5人）", (await screen()) === "chars" && (await page.$$("[data-act=char]")).length === 5);
+    for (const id of ["kiri", "noa", "vio", "yuno", "jack"])
+    {
+        if ((await screen()) !== "chars") { await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=new]", F); }
+        await page.click("[data-act=char][data-id=" + id + "]", F); if (shots) await page.screenshot({ path: shots + "/2-chars-" + id + ".png" });
+        await page.click("[data-act=charok]", F);
+        const got = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("mazemaw-save")); return (s.run ?? s).members[0].char; });
+        ok("選んだキャラで始まる：" + id, got === id, got);
+    }
+    const kept = await page.evaluate(() => localStorage.getItem("mazemaw-save"));
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=new]", F); await page.click("[data-act=charback]", F);
+    ok("キャラを選ぶ画面で「もどる」を押すと、前の続きは消えずに残る", (await screen()) === "title" && kept !== null && (await page.evaluate(() => localStorage.getItem("mazemaw-save"))) === kept);
+    await page.click("[data-act=new]", F); await page.click("[data-act=charok]", F);
     ok("新しく始めると、まずパッシブを選ぶ画面になる", (await screen()) === "passive");
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=resume]", F);
     ok("選ぶ前にページを開き直しても、選ぶ画面から続けられる", (await screen()) === "passive");

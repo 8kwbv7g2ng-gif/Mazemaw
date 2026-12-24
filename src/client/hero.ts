@@ -74,6 +74,9 @@ export function faceHtml(id: string, size: number): string
     return '<i style="background:url(' + h.url + ") " + (-(f[0] - f[2]) * k).toFixed(1) + "px " + (-(f[1] - f[2]) * k).toFixed(1) + "px/" + (W * k).toFixed(1) + 'px auto no-repeat"></i>';
 }
 
+/** 立ち絵（止まった絵）。大きさは、置く側の CSS で決める。絵がまだ無いキャラは、空の文字を返す */
+export const standHtml = (id: string): string => HEROES[id] ? '<img src="' + HEROES[id].url + '" alt="">' : "";
+
 const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 varying vec2 v;uniform sampler2D tex;uniform float t;

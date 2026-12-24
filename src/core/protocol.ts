@@ -1,33 +1,37 @@
 // 部屋の中でやりとりするメッセージ。ただのデータ（JSON）なので、どの言語・どの通信方式でも同じ形で使える。
 // 形を変えるときは PROTOCOL_VERSION を上げ、古い版の相手をどう扱うかを書く（CLAUDE.md ルール4）。
-export const PROTOCOL_VERSION = 1;
+// 版1：最初の形
+// 版2：キャラを選べるようにした（hello と lobby に char を足した）。版1の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版1の人は自分のキャラを選べず、理由も分からないため。ページを開き直せば、いつも新しい版になる）
+export const PROTOCOL_VERSION = 2;
 
 import type { Action } from "./actions";
 import type { Note } from "./actions";
 import { ACTIVES } from "./passives";
 
-export interface LobbyPlayer { i: number; name: string }
+/** char＝選んでいるキャラ。前の挑戦の続きでは、セーブのキャラを使うので付けない（付いていなければ、選べない） */
+export interface LobbyPlayer { i: number; name: string; char?: string }
 
-/** 友達 → 部屋を作った人：入りたい */
-export interface HelloMsg { v: 1; t: "hello"; name: string }
+/** 友達 → 部屋を作った人：入りたい。入ったあとに char を付けて送り直すと、キャラを選び直せる */
+export interface HelloMsg { v: typeof PROTOCOL_VERSION; t: "hello"; name: string; char?: string }
 /** 部屋を作った人 → 全員：いまの顔ぶれ。you は受け取った人の番号 */
-export interface LobbyMsg { v: 1; t: "lobby"; players: LobbyPlayer[]; you: number }
+export interface LobbyMsg { v: typeof PROTOCOL_VERSION; t: "lobby"; players: LobbyPlayer[]; you: number }
 /** 部屋を作った人 → 全員：始める。同じ種から、全員が同じ地図を作る */
-export interface StartMsg { v: 1; t: "start"; seed: number; players: number }
+export interface StartMsg { v: typeof PROTOCOL_VERSION; t: "start"; seed: number; players: number }
 /** 部屋を作った人 → 入りたい人：満員 */
-export interface FullMsg { v: 1; t: "full" }
-/** 版が合わない */
+export interface FullMsg { v: typeof PROTOCOL_VERSION; t: "full" }
+/** 版が合わない。どの版の相手にも読めるように、これだけは v を1のままにする */
 export interface VersionMsg { v: 1; t: "version"; host: number }
 
 /** 仲間 → 部屋を作った人：この操作をしたい（誰の操作かは、受け取った側が通信の相手から決める） */
-export interface ActMsg { v: 1; t: "act"; a: Action }
+export interface ActMsg { v: typeof PROTOCOL_VERSION; t: "act"; a: Action }
 /** 部屋を作った人 → 全員：いまの状態（秘密は取り除いてある）。note は操作した本人にだけ付く */
-export interface StateMsg { v: 1; t: "state"; run: unknown; note?: Note }
+export interface StateMsg { v: typeof PROTOCOL_VERSION; t: "state"; run: unknown; note?: Note }
 /** 部屋を作った人 → 全員：通信が切れて、止まった（text は画面に出す理由） */
-export interface PauseMsg { v: 1; t: "pause"; text: string }
+export interface PauseMsg { v: typeof PROTOCOL_VERSION; t: "pause"; text: string }
 
 /** 生きているかの合図（数秒おきに、お互いに送る。一定時間とだえたら、切れたとみなす） */
-export interface PingMsg { v: 1; t: "ping" | "pong" }
+export interface PingMsg { v: typeof PROTOCOL_VERSION; t: "ping" | "pong" }
 
 export type Msg = PingMsg | HelloMsg | LobbyMsg | StartMsg | FullMsg | VersionMsg | ActMsg | StateMsg | PauseMsg;
 
@@ -76,30 +80,32 @@ function parseNote(x: unknown): Note | undefined
     return n;
 }
 
+/** キャラの id。知らない id かどうかは、使う側（Lobby）で確かめる */
+const charOf = (x: Record<string, unknown>): { char?: string } => typeof x.char === "string" && x.char.length <= 20 ? { char: x.char } : {};
 
 /** 受け取った生のデータを、メッセージとして読む。形が違えば null（相手を信用しない） */
 export function parseMsg(x: unknown): Msg | null
 {
     if (!isObj(x) || typeof x.t !== "string") return null;
+    if (x.t === "version") return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;      // 版が違う相手から届くので、版を確かめる前に読む
     if (x.v !== PROTOCOL_VERSION) return null;
     switch (x.t)
     {
         case "hello":
-            return typeof x.name === "string" ? { v: 1, t: "hello", name: x.name.slice(0, 12) } : null;
+            return typeof x.name === "string" ? { v: PROTOCOL_VERSION, t: "hello", name: x.name.slice(0, 12), ...charOf(x) } : null;
         case "lobby":
             if (!Array.isArray(x.players) || typeof x.you !== "number") return null;
             const players: LobbyPlayer[] = [];
-            for (const p of x.players) { if (!isObj(p) || typeof p.i !== "number" || typeof p.name !== "string") return null; players.push({ i: p.i, name: p.name }); }
-            return { v: 1, t: "lobby", players, you: x.you };
+            for (const p of x.players) { if (!isObj(p) || typeof p.i !== "number" || typeof p.name !== "string") return null; players.push({ i: p.i, name: p.name, ...charOf(p) }); }
+            return { v: PROTOCOL_VERSION, t: "lobby", players, you: x.you };
         case "start":
-            return typeof x.seed === "number" && typeof x.players === "number" ? { v: 1, t: "start", seed: x.seed >>> 0, players: x.players } : null;
-        case "full": return { v: 1, t: "full" };
-        case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
-        case "ping": return { v: 1, t: "ping" };
-        case "pong": return { v: 1, t: "pong" };
-        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
-        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
-        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
+            return typeof x.seed === "number" && typeof x.players === "number" ? { v: PROTOCOL_VERSION, t: "start", seed: x.seed >>> 0, players: x.players } : null;
+        case "full": return { v: PROTOCOL_VERSION, t: "full" };
+        case "ping": return { v: PROTOCOL_VERSION, t: "ping" };
+        case "pong": return { v: PROTOCOL_VERSION, t: "pong" };
+        case "act": { const a = parseAction(x.a); return a ? { v: PROTOCOL_VERSION, t: "act", a } : null; }
+        case "state": return isObj(x.run) ? { v: PROTOCOL_VERSION, t: "state", run: x.run, note: parseNote(x.note) } : null;
+        case "pause": return typeof x.text === "string" ? { v: PROTOCOL_VERSION, t: "pause", text: x.text.slice(0, 200) } : null;
         default: return null;
     }
 }

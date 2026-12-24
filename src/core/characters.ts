@@ -7,12 +7,18 @@ import chestData from "../../data/cards.json";
  * キャラと、役割ごとの専用カード（data/characters.json）。
  * 宝箱・ご褒美・商人に出るカードは、そのキャラの役割の専用カードが多め（exclusivePercent）で、残りは共通。
  */
-export interface CharDef { id: string; name: string; role: string; start: boolean }
+export interface CharDef { id: string; name: string; role: string; start: boolean; trait: string }
 export const CHARACTERS: readonly CharDef[] = data.characters as CharDef[];
 export const charDef = (id: string | undefined): CharDef | undefined => CHARACTERS.find(c => c.id === id);
 export const EXCLUSIVE_PERCENT = data.exclusivePercent;
 
-/** はじめから使えるキャラ（3体）の次に、順に割り当てる。いまは、キャラを選ぶ画面が無いので、人の番号から決める仮の割り当て */
+/** キャラ選択の画面で選べるキャラ。いまは、はじめから使える5体だけ（ほかの15体は、絵と、解放条件を数える仕組みがまだ無い） */
+export const PLAYABLE: readonly CharDef[] = CHARACTERS.filter(c => c.start);
+export const isPlayable = (id: string | undefined): id is string => PLAYABLE.some(c => c.id === id);
+/** 役割の日本語の名前（攻め・守り など） */
+export const roleName = (role: string): string => (data.roles as Record<string, { ja: string }>)[role]?.ja ?? "";
+
+/** 人の番号から決める割り当て（はじめから使えるキャラの次に、ほかのキャラ）。まだ選んでいない人と、キャラが入る前の古いセーブに使う */
 export const defaultChar = (p: number): string => (CHARACTERS.filter(c => c.start).concat(CHARACTERS.filter(c => !c.start))[p % CHARACTERS.length] as CharDef).id;
 
 /** その役割の専用カードの id */

@@ -22,7 +22,7 @@ try
 {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    const load = async () => { await page.goto("http://127.0.0.1:" + PORT + "/index.html?char=noa", { waitUntil: "load" }); await page.waitForTimeout(300); };
+    const load = async () => { await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" }); await page.waitForTimeout(300); };
     const ev = f => page.evaluate(f), screen = () => ev(() => document.getElementById("stage").dataset.screen);
     const tap = s => page.click(s, F), tip = () => ev(() => document.querySelector(".settip").textContent);
     const set = async (card, key, i) => { await tap("[data-act=set]"); await tap(`[data-card=${card}]`); await tap(`[data-set=${key}][data-i='${i}']`); await tap("[data-do=close]"); };
@@ -31,7 +31,7 @@ try
     const energy = () => ev(() => Number(document.querySelector(".orb b").textContent.split("／")[0]));
 
     // 隣のマスを全部「戦闘」にしたセーブを作って、戦いから始められるようにする
-    await load(); await tap("[data-act=new]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
+    await load(); await tap("[data-act=new]"); await tap("[data-act=char][data-id=noa]"); await tap("[data-act=charok]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
     await ev(() =>
     {
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0];

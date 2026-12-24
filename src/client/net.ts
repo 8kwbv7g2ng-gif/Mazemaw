@@ -42,6 +42,8 @@ export interface Room
     code: string; isHost: boolean;
     /** ホスト：始める。始められなければ false */
     start(): boolean;
+    /** 始まる前に、自分のキャラを選ぶ。結果は onLobby で全員に届く */
+    pick(char: string): void;
     /** 仲間：ホストへ操作を送る */
     sendAct(a: Action): void;
     /** ホスト：いまの状態を全員に配る。who の人にだけ note を付ける */
@@ -72,7 +74,7 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
         {
             lastSeen.set(c.peer, Date.now());
             const m = parseMsg(d);
-            if (!m) { c.send({ v: PROTOCOL_VERSION, t: "version", host: PROTOCOL_VERSION }); return; }
+            if (!m) { c.send({ v: 1, t: "version", host: PROTOCOL_VERSION }); return; }
             if (m.t === "ping") { c.send({ v: PROTOCOL_VERSION, t: "pong" }); return; }
             if (m.t === "pong") return;
             if (m.t === "act")
@@ -82,9 +84,11 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
                 return;
             }
             if (m.t !== "hello") return;
+            if (started && conns.has(c.peer)) return;      // 始めるのと同時に、仲間がキャラを選び直した。もう席にいる人なので、追い出さない
             if (started) { c.send({ v: PROTOCOL_VERSION, t: "full" }); setTimeout(() => c.close(), 300); return; }
             const i = lobby.join(c.peer, m.name);
             if (i === null) { c.send({ v: PROTOCOL_VERSION, t: "full" }); setTimeout(() => c.close(), 300); return; }
+            lobby.pick(c.peer, m.char);
             conns.set(c.peer, c); push();
         });
         const drop = (): void =>
@@ -123,6 +127,7 @@ export function createRoom(name: string, ev: RoomEvents, reserved: readonly stri
             ev.onStart(msg);
             return true;
         },
+        pick(char) { if (started) return; lobby.pick("host", char); push(); },
         sendAct() {},
         publish(run, who, note)
         {
@@ -176,6 +181,7 @@ export function joinRoom(code: string, name: string, ev: RoomEvents): Room
     return {
         code: code.trim().toUpperCase(), isHost: false,
         start() { return false; },
+        pick(char) { if (conn?.open && !started) conn.send({ v: PROTOCOL_VERSION, t: "hello", name, char }); },
         sendAct(a) { if (conn?.open) conn.send({ v: PROTOCOL_VERSION, t: "act", a }); },
         publish() {},
         close() { clearInterval(timer); peer.destroy(); },
