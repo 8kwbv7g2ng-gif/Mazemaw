@@ -28,7 +28,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-23 #11 武器・防具の絵6つと、布で包んだ「仮の武器」「仮の防具」を、Code がコードで描いて入れた（仮：`src/client/art/gear_*.webp`。作る道具は `tools/make-gear-art.mjs`）。2026-12-24 アイテムとレリックの絵に合わせて描き直した。キャラごとの武器・防具はまだ作らない。Design への依頼はまだ無い
 - 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
-- 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、大きいボタンは「石板」で `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い
+- 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

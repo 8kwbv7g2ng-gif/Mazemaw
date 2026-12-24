@@ -65,6 +65,8 @@ try
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
 
     const seen = new Set(); const endings = [];
+    // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか。敵を選ぶ透明の枠（foe）は別
+    const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn:not([data-act=foe])")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     let shot = { map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
@@ -72,7 +74,7 @@ try
         let steps = 0, last = "";
         while (steps++ < 600)
         {
-            const s = await screen(); seen.add(s);
+            const s = await screen(); seen.add(s); await noStone(s);
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
             if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
@@ -101,6 +103,7 @@ try
         if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
     }
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
+    ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     // 保存と続き

@@ -23,7 +23,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/design
 
 ## デザインの決まり
 
-**（ゲームごとに書く。決めるのはユーザー）** `.claude/skills/ui-rules/SKILL.md` と同じ内容にそろえる：デザイン言語、色の意味、フォント・文字サイズ、使ってよい記号、確かめる画面比。
+**（ゲームごとに書く。決めるのはユーザー）** `.claude/skills/ui-rules/SKILL.md` と同じ内容にそろえる：デザイン言語、色の意味、フォント・文字サイズ、使ってよい記号、確かめる画面比。ボタンは全部「石板」（2026-12-24 ユーザー決定。見本は `Tools/style-samples/stone-buttons/zoom.webp` の3番）。
 
 ## 守ること
 

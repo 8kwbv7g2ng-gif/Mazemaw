@@ -51,11 +51,23 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes glow{from{opacity:.45}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ring .halo{animation:none}}
 .pawn{position:absolute;pointer-events:none;z-index:3;overflow:visible}
-.btn{position:absolute;font-family:var(--font-head);font-size:16px;background:var(--tile);color:var(--text);border:2px solid var(--ink);border-radius:6px;cursor:pointer;padding:0;min-height:40px}
-.btn.go{background:var(--goldBg2);border-color:var(--gold)}
-.btn.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan)}
-.btn.dim{opacity:.4;pointer-events:none}
-.btn.flow{position:static;padding:10px 24px}
+/* ボタンは、ゲーム全体で「石板」。石の絵（ふだん .up・押したとき .down）と、文字を入れる .cap は stone.ts が付ける。
+   透明の線 2px は、ボタンの大きさを変えないために残してある（変更前は、--tile の地・--ink の線・角丸6。金は --goldBg2 の地に --gold の線） */
+.btn{position:absolute;font-family:var(--font-head);font-size:16px;line-height:1.1;background:none;color:var(--text);border:2px solid transparent;cursor:pointer;padding:0;min-height:40px}
+.btn.flow{position:relative;padding:10px 24px;line-height:normal}
+.btn.dim,.btn:disabled{opacity:.4;cursor:default}
+.btn.dim{pointer-events:none}
+.stone,.btn{text-shadow:0 -1.5px 0 var(--dark),0 1px 0 color-mix(in srgb,var(--stone) 70%,transparent)}
+.stone.go,.btn.go{color:var(--gold);text-shadow:0 0 9px color-mix(in srgb,var(--fire) 85%,transparent),0 -1px 0 var(--dark)}
+.btn.on{color:var(--cyan)}
+.stone canvas,.btn canvas{position:absolute;pointer-events:none}
+.btn canvas{margin:-2px 0 0 -2px}
+.cap{position:relative;display:block;top:calc(var(--deep) / -2)}      /* 厚みの分だけ、文字を表の面の真ん中へ上げる */
+.cap svg{display:block;margin:auto}
+.stone .down,.btn .down,.stone:active .up,.btn:active .up{visibility:hidden}
+.stone:active .down,.btn:active .down{visibility:visible}
+.stone:active>*,.btn:active>*{transform:translateY(var(--sink))}      /* 薄くなった厚みの分だけ、表の面と文字を下げる */
+@media (hover:hover){.stone:hover canvas,.btn:hover:not(:disabled) canvas{filter:brightness(1.14)}}
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
 .card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
@@ -80,7 +92,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.t-mix .ds b{font-size:14px}
 .card.t-mix .ds{line-height:1.2}
 .inp{font-family:var(--font-body);font-size:16px;background:var(--dark);color:var(--text);border:2px solid var(--ink);border-radius:6px;padding:8px 10px;width:170px;user-select:text;-webkit-user-select:text}
-.btn.flow.dim{opacity:.4}
 .bar.alert{border-color:var(--atk);color:var(--gold)}
 .bossflash{position:absolute;inset:0;background:var(--atk);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;animation:bflash 1.6s forwards}
 .bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
@@ -107,7 +118,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.pic .itemart{margin:2px auto 3px}
 .card.pic .ds{margin-top:0;padding-top:3px}
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
-.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
+.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto;overflow-x:hidden}
 .bag>*{flex:none}
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
 /* 持ち物の左右に出す、装備中の武器・防具 */
@@ -136,16 +147,11 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .logo text{font-family:var(--font-head);font-size:98px}
 .title .col{position:absolute;left:0;right:0;bottom:66px;display:flex;flex-direction:column;align-items:center;gap:11px}
 .title .row{display:flex;gap:12px}
-/* 石板のボタン（stone.ts が、ふだんの絵 .up と、押したときの絵 .down を付ける）。大きさは stone.ts の STONE と同じ */
-.stone{position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:18px;line-height:1.2;color:var(--text);text-shadow:0 -1.5px 0 var(--dark),0 1px 0 color-mix(in srgb,var(--stone) 70%,transparent)}
-.stone.go{height:54px;color:var(--gold);text-shadow:0 0 9px color-mix(in srgb,var(--fire) 85%,transparent),0 -1px 0 var(--dark)}
-.stone canvas{position:absolute;pointer-events:none}
-.stone .down,.stone:active .up{visibility:hidden}
-.stone:active .down{visibility:visible}
+/* タイトルの大きい石板。大きさと沈む深さは stone.ts の STONE（deep－sink）と同じ */
+.stone{--sink:4px;position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:18px;line-height:1.2;color:var(--text)}
+.stone.go{height:54px}
 .stone span{position:relative;display:block}
 .stone small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text)}
-.stone:active span,.stone:active canvas{transform:translateY(4px)}      /* 厚みが 6 から 2 になる分だけ、表面を下げる */
-@media (hover:hover){.stone:hover canvas{filter:brightness(1.14)}}
 .title .links{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px}
 .title .links button{min-width:104px;height:40px;background:none;border:0;cursor:pointer;font-family:var(--font-head);font-size:14px;color:var(--text);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px;text-shadow:0 0 4px var(--dark),0 0 2px var(--dark)}
 .ver{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--sub);user-select:text;-webkit-user-select:text}

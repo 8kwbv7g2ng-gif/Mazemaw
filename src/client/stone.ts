@@ -1,4 +1,5 @@
-// タイトルの大きいボタン「石板」（2026-12-24 ユーザーが5案から選んだ。見本は Tools/style-samples/title-buttons/ の1番）。
+// ボタンの見た目「石板」。タイトルの大きいボタン（.stone）と、ほかの画面の全部のボタン（.btn）に付ける。
+// 2026-12-24 ユーザーが、それぞれ5案から選んだ（見本は Tools/style-samples/title-buttons/ の1番と、stone-buttons/ の3番）。
 // 後ろの門と同じ石を、厚みのある板に切り出した形。画像は使わず、ひび・こけ・欠けまでコードで描く。
 // 画面の中身は操作のたびに作り直すので、描いた絵はとっておき、作り直したボタンへ付け直す（毎回描くと重く、ひびの形も変わってしまう）。
 import { seeded, type Pt, type Rand } from "./mapshape";
@@ -6,12 +7,12 @@ import { Pen } from "./mappen";
 import { newCanvas } from "./mapsheet";
 import { SKIN } from "./skin";
 
-/** 大きさ（舞台の px）。hGo＝いちばん押してほしいボタンの高さ、deep＝板の厚み、sink＝押したときの厚み。w・h・hGo は style.css の .stone と同じにする */
+/** タイトルの板の大きさ（舞台の px）。hGo＝いちばん押してほしいボタンの高さ、deep＝板の厚み、sink＝押したときの厚み。w・h・hGo は style.css の .stone と同じにする */
 const STONE = { w: 270, h: 44, hGo: 54, deep: 6, sink: 2, pad: 26 } as const;
 /** 光らせ方。gold＝押してほしい、cyan＝合成モード（色の意味は skin.ts） */
-export type Lit = "gold" | "cyan" | null;
-/** 1枚の石板。w・h＝表の面の大きさ、deep＝板の厚み（面の下に付く）、rim＝暗めの石に、ほかの枠と同じ明るいふちの線を付ける（ひびとこけは無し） */
-export interface Slab { w: number; h: number; deep: number; lit: Lit; down: boolean; rim?: boolean }
+type Lit = "gold" | "cyan" | null;
+/** 1枚の石板。w・h＝表の面の大きさ、deep＝板の厚み（面の下に付く） */
+interface Slab { w: number; h: number; deep: number; lit: Lit; down: boolean }
 
 const rgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 /** 2つの色を混ぜる（t＝b の割合）。石の明るい所・暗い所を、skin.ts の色だけから作るため */
@@ -42,7 +43,7 @@ function slab(w: number, h: number, rand: Rand, rough: number, cut: number, chip
 }
 
 /** 石の表面：むら・つぶ・ふちの明暗・ひび・こけ */
-function surface(c: CanvasRenderingContext2D, pts: readonly Pt[], { w, h, rim }: Slab, base: string, rand: Rand): void
+function surface(c: CanvasRenderingContext2D, pts: readonly Pt[], { w, h }: Slab, base: string, rand: Rand): void
 {
     const k = scaleOf(h), area = Math.max(0.2, w / STONE.w) * k;      // 小さい板は、つぶ・ひび・こけも減らす（文字が読みにくくなる）
     c.save(); c.clip(shape(pts));
@@ -60,7 +61,6 @@ function surface(c: CanvasRenderingContext2D, pts: readonly Pt[], { w, h, rim }:
     grains(260, SKIN.dark, 0.5, 1); grains(130, SKIN.ink, 0.28, 0.8);
     c.lineWidth = 3 * k; c.strokeStyle = mix(base, SKIN.ink, 0.6); c.stroke(shape(pts, 0.6 * k, 1.4 * k));         // 上と左のふちに光
     c.lineWidth = 3.4 * k; c.strokeStyle = SKIN.dark + "90"; c.stroke(shape(pts, -0.8 * k, -1.8 * k));             // 下と右のふちに影
-    if (rim) { c.restore(); return; }
     const pen = new Pen(c, SKIN.dark, rand);
     for (const [x0, y0, a0, n] of [[w * 0.10, 0, 1.2, 4], [w * 0.92, h, -2, 4], [w, h * 0.35, 3, 3]] as const)
     {
@@ -77,10 +77,10 @@ function surface(c: CanvasRenderingContext2D, pts: readonly Pt[], { w, h, rim }:
 const scaleOf = (h: number): number => Math.min(1, h / STONE.h);
 
 /** 石板を1枚描く。slot＝何枚目か（ひびの形が変わる） */
-export function drawSlab(slot: number, s: Slab): HTMLCanvasElement
+function drawSlab(slot: number, s: Slab): HTMLCanvasElement
 {
     const { w, h, deep, lit } = s, { pad } = STONE, k = scaleOf(h), [cv, c] = newCanvas(w + pad * 2, h + pad * 2), dense = cv.width / (w + pad * 2);      // 影のぼかしは、canvas の細かさに合わせて大きくする
-    const rand = seeded(slot, 41), pts = slab(w, h, rand, 0.9 * k, 5 * k, 0.09), base = mix(SKIN.stone, SKIN.dark, (s.rim ? 0.62 : 0.48) + (s.down ? 0.14 : 0));      // 押すと、薄く・暗くなる
+    const rand = seeded(slot, 41), pts = slab(w, h, rand, 0.9 * k, 5 * k, 0.09), base = mix(SKIN.stone, SKIN.dark, s.down ? 0.62 : 0.48);      // 押すと、薄く・暗くなる
     const line = lit === "cyan" ? SKIN.cyan : SKIN.gold, glow = lit === "cyan" ? SKIN.cyan : SKIN.fire;
     c.translate(pad, pad); c.lineJoin = "round";
     if (lit) { c.save(); c.globalAlpha = 0.55; c.shadowColor = c.fillStyle = glow; c.shadowBlur = 11 * k * dense; c.fill(shape(pts, 0, deep)); c.restore(); }
@@ -90,33 +90,51 @@ export function drawSlab(slot: number, s: Slab): HTMLCanvasElement
     const light = c.createLinearGradient(0, 0, 0, h); light.addColorStop(0, mix(base, SKIN.ink, 0.16)); light.addColorStop(0.5, base); light.addColorStop(1, mix(base, SKIN.dark, 0.28));
     c.fillStyle = light; c.fill(shape(pts));
     surface(c, pts, s, base, rand);
-    if (!s.rim)      // 彫った溝を1周。押してほしいボタンは、溝に灯りが入る（ふちの線がある板は、線が二重になってうるさいので彫らない）
-    {
-        const groove = slab(w - 18 * k, h - 14 * k, rand, 0.5 * k, 5 * k, 0).map(([x, y]) => [x + 9 * k, y + 7 * k] as const);
-        c.save();
-        if (lit) { c.shadowColor = glow; c.shadowBlur = 5 * dense; }
-        c.strokeStyle = lit ? line : SKIN.dark; c.globalAlpha = lit ? 0.95 : 0.75; c.lineWidth = lit ? 1.5 : 1.7 * k; c.stroke(shape(groove));
-        c.restore();
-        if (!lit) { c.strokeStyle = SKIN.ink; c.globalAlpha = 0.2; c.lineWidth = 0.9; c.stroke(shape(groove, 0.4, 1.3 * k)); c.globalAlpha = 1; }
-    }
-    c.strokeStyle = s.rim ? (lit ? line : SKIN.ink) : SKIN.dark; c.lineWidth = s.rim ? 1.8 : 2; c.stroke(shape(pts));
+    // 彫った溝を1周。押してほしいボタンは、溝に灯りが入る
+    const groove = slab(w - 18 * k, h - 14 * k, rand, 0.5 * k, 5 * k, 0).map(([x, y]) => [x + 9 * k, y + 7 * k] as const);
+    c.save();
+    if (lit) { c.shadowColor = glow; c.shadowBlur = 5 * dense; }
+    c.strokeStyle = lit ? line : SKIN.dark; c.globalAlpha = lit ? 0.95 : 0.75; c.lineWidth = lit ? 1.5 : 1.7 * k; c.stroke(shape(groove));
+    c.restore();
+    if (!lit) { c.strokeStyle = SKIN.ink; c.globalAlpha = 0.2; c.lineWidth = 0.9; c.stroke(shape(groove, 0.4, 1.3 * k)); c.globalAlpha = 1; }
+    c.strokeStyle = SKIN.dark; c.lineWidth = 2; c.stroke(shape(pts));
     cv.className = s.down ? "down" : "up"; cv.style.cssText = "left:" + -pad + "px;top:" + -pad + "px;width:" + (w + pad * 2) + "px;height:" + (h + pad * 2) + "px";
     return cv;
 }
 
-const kept = new Map<string, HTMLCanvasElement>();
-/** 石板の絵を、ボタン（data-stone＝何枚目か。同じ番号は、いつも同じひびの形になる）に付ける。画面を作り直すたびに呼ぶ */
+const kept = new Map<string, HTMLCanvasElement[]>();
+/** とっておいた絵を出す（無ければ描く）。1枚の canvas は1か所にしか置けないので、同じ絵を使うボタンの数だけ持つ。used＝この画面で、もう使った数 */
+function slabFor(used: Map<string, number>, slot: number, s: Slab): HTMLCanvasElement
+{
+    const key = [slot, s.w, s.h, s.lit, s.down].join(), n = used.get(key) ?? 0, list = kept.get(key) ?? [], cv = list[n] ?? drawSlab(slot, s);
+    list[n] = cv; kept.set(key, list); used.set(key, n + 1);
+    return cv;
+}
+
+const SHAPES = 5, FIRST = 10;                              // .btn の石の形は5種類（タイトルの 0〜3 とは別の番号）。増やすと、とっておく絵が増える
+/** ボタンの中身（操作の名前と番号）から、石の形を決める。画面を作り直しても、同じボタンは同じ形になる */
+const shapeOf = (b: HTMLElement): number => FIRST + [...(b.dataset.act ?? "") + (b.dataset.i ?? "") + (b.dataset.sid ?? "") + (b.dataset.m ?? "")].reduce((n, ch) => n + ch.charCodeAt(0), 0) % SHAPES;
+
+/** 石板の絵を、画面の全部のボタンに付ける。画面を作り直すたびに呼ぶ */
 export function mountStones(stage: HTMLElement): void
 {
+    const used = new Map<string, number>();
     stage.querySelectorAll<HTMLElement>("[data-stone]").forEach(b =>
     {
-        const slot = Number(b.dataset.stone), go = b.classList.contains("go");
-        for (const down of [true, false])
-        {
-            const key = [slot, go, down].join(), cv = kept.get(key) ?? drawSlab(slot, { w: STONE.w, h: go ? STONE.hGo : STONE.h, deep: down ? STONE.sink : STONE.deep, lit: go ? "gold" : null, down });
-            kept.set(key, cv); b.prepend(cv);
-        }
+        const slot = Number(b.dataset.stone), go = b.classList.contains("go"), box = { w: STONE.w, h: go ? STONE.hGo : STONE.h, lit: go ? "gold" : null } as const;
+        b.prepend(slabFor(used, slot, { ...box, deep: STONE.deep, down: false }), slabFor(used, slot, { ...box, deep: STONE.sink, down: true }));
     });
+    // 敵を選ぶ透明の枠（foe）は、石にしない。大きさは先に全部測る（測る・書くを交互にすると、そのたびに並べ直しが起きて遅い）
+    const btns = Array.from(stage.querySelectorAll<HTMLElement>(".btn:not([data-act=foe])"), b => ({ b, w: b.offsetWidth, h: b.offsetHeight })).filter(x => x.w > 0);
+    for (const { b, w, h } of btns)
+    {
+        // 厚みは、ボタンの枠の中に収める（タイトルのように外へ出すと、すぐ下の帯や隣のボタンに重なる）。低いボタンほど薄い
+        const deep = Math.max(2, Math.min(STONE.deep, Math.round(h / 9))), low = Math.max(1, Math.round(deep / 3)), slot = shapeOf(b), cap = document.createElement("span");
+        const box = { w, h: h - deep, lit: b.classList.contains("on") ? "cyan" : b.classList.contains("go") ? "gold" : null } as const;
+        cap.className = "cap"; cap.append(...Array.from(b.childNodes));
+        b.style.setProperty("--deep", deep + "px"); b.style.setProperty("--sink", deep - low + "px");
+        b.append(slabFor(used, slot, { ...box, deep, down: false }), slabFor(used, slot, { ...box, deep: low, down: true }), cap);
+    }
 }
 
 /** 石板のボタン。文字だけを span に入れ、押したときに石と一緒に沈める */
