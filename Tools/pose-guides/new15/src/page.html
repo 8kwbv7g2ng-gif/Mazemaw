@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>残り15人の構えと動き</title>
+<meta name="claude:search" content="ゲームのキャラ15人について、立ち絵の構え5案ずつと、待機・攻撃・防御・ダメージ・倒れる動きの案を、マネキンの絵で見くらべるページ。構えを1つ選び、直したい動きに印を付け、選んだ内容を文にしてコピーできる。夜の迷宮の暗い色に、古い地図の紙の色のマス。キャラクターデザイン案、ポーズ集、ラフ案の選択シート。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1e1a24;--panel:#2f2838;--ink:#efe6d0;--sub:#c6bdad;--gold:#ffb85c;--line:#e8dcc0;--map:#d8ccb2;--dark:#2a2028}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:30px}
+p{margin:0}a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+.lead{max-width:44em;margin-top:12px;color:var(--sub)}
+.line{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:24px}
+.group{background:var(--map);color:var(--dark);border-radius:10px;overflow:hidden;padding:10px 10px 8px}
+.group>b{font:400 20px/1.2 "Yusei Magic",sans-serif}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.row a{display:block;text-align:center;text-decoration:none;font-size:14px;font-weight:700;line-height:1.3;border-radius:8px;position:relative}
+.row small{display:block;font-size:13px;font-weight:500}
+.pose{display:block;height:180px;position:relative;pointer-events:none}
+.pose>*{position:absolute;height:100%;left:50%;transform:translateX(-50%)}
+.pose img{height:94%;bottom:1%;max-width:none}
+.fig{display:block;aspect-ratio:21/20;background-size:500% 200%;background-position:calc(var(--c)*25%) calc(var(--r)*100%)}
+.how{background:var(--panel);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;justify-content:space-between}
+.how ol{margin:0;padding-left:1.4em}
+button{font:700 16px/1.2 "Zen Maru Gothic",sans-serif;min-height:48px;padding:10px 20px;border:0;border-radius:8px;background:var(--gold);color:#2a1c10;cursor:pointer}
+button.quiet{background:none;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav{position:sticky;top:0;z-index:5;background:#15111a;padding:0 max(4vw,16px)}
+nav div{display:flex;gap:4px;max-width:1240px;margin:auto;overflow-x:auto}
+nav a{flex:none;padding:14px 14px;text-decoration:none;font-weight:700}
+nav a:hover{color:var(--gold)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px}
+dl{margin:14px 0 0}dt{font-weight:700;color:var(--gold)}dd{margin:0 0 12px}
+#role-attack{background:#232638}#role-defense{background:#1d3350}#role-support{background:#292a55}#role-heal{background:#17404f}#role-luck{background:#1d3a2c}
+article{padding-top:36px}article+article{margin-top:36px;border-top:1px solid #ffffff2e}
+.head{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px 32px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:14px}
+.chips i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);vertical-align:-3px;margin-right:5px}
+h4{margin:20px 0 8px;font-size:16px;line-height:1.4}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.card{display:flex;flex-direction:column;background:#17131cb8;border:2px solid #ffffff24;border-radius:10px;overflow:hidden;position:relative}
+.card .fig{background-color:var(--map)}
+.card .txt{padding:9px 11px 11px;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:3px;flex:1}
+.card strong{font-size:15px;line-height:1.4}.card .txt span{color:var(--sub)}
+label.card{cursor:pointer}label.card:hover{border-color:var(--line)}
+.card input[type=radio]{position:absolute;opacity:0}
+.card:has(input[type=radio]:checked){border-color:var(--gold);background:#3a2b26}
+.card:has(input[type=radio]:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.tag{font-size:13px;font-weight:700;color:var(--ink)!important}
+.tag em{font-style:normal;color:var(--gold);margin-left:.5em}
+.fix{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:auto;font-weight:700;cursor:pointer}
+.fix input{width:22px;height:22px;accent-color:var(--gold);margin:0}
+.card:has(.fix input:checked){border-color:#ff8f78}
+textarea{width:100%;font:500 16px/1.6 "Zen Maru Gothic",sans-serif;background:#15111a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px 32px;margin-top:18px}
+.sum label{display:block;font-weight:700;margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards>:first-child{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;align-items:center;background:linear-gradient(90deg,var(--map) 50%,#17131c 50%) border-box}.cards>:first-child:has(input[type=radio]:checked){background:linear-gradient(90deg,var(--map) 50%,#3a2b26 50%) border-box}.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pose{height:165px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>残り15人の構えと動きの案</h1>
+<p class="lead">絵がまだ無い15人を、いまの5人の立ち絵と動きに合わせて考えました。マネキンの絵なので、顔や服の細かい所はまだ決まっていません。見てほしいのは、体の形と、動きの違いです。</p>
+<div class="line" id="line"></div>
+</div></header>
+<nav aria-label="役割"><div><a href="#role-attack">攻め</a><a href="#role-defense">守り</a><a href="#role-support">補助</a><a href="#role-heal">回復</a><a href="#role-luck">運まかせ</a><a href="#matome">まとめ</a></div></nav>
+<section class="band"><div class="in notes">
+<div><h2>いまの5人から引き継いだこと</h2><dl>
+<dt>ほぼ真横を向き、右の敵を見る</dt><dd>5人の立ち絵と同じ向きです。並べたときに、そろって見えます。</dd>
+<dt>待機は、ほとんど息だけ</dt><dd>しぐさは10〜20秒に1回にしました。動かしすぎは落ち着かない、という前の結論に合わせています。</dd>
+<dt>守り方と痛がり方に、持ち物や性格を使う</dt><dd>ノアは盾、ユノは光の壁、ジャックはトランプ。同じ考えで、15人とも違う守り方にしました。</dd>
+<dt>倒れ方を、全員変える</dt><dd>絵が小さくても、だれが倒れたか分かるようにするためです。</dd></dl></div>
+<div><h2>先に知ってほしいこと</h2><dl>
+<dt>紫が3人います</dt><dd>ザクロは赤い紫、クロエは明るい藤色、ヨハンは暗い紫に黄緑の毒、と分けました。</dd>
+<dt>黒い服も重なります</dt><dd>キリ・カルロ・ネロです。カルロは青い裏地とランタンの灯、ネロは青い帯と紫の本で見分けます。</dd>
+<dt>トビは、クリスマスに見えやすい色です</dt><dd>設定の赤と白に、運まかせの深い緑が入るためです。緑は暗くして、帽子の片方・腰・くつだけに使いました。</dd>
+<dt>仮に足した物があります</dt><dd>ダリオの鉄こぶし、レイの剣、トビのおもちゃの剣、ノエルの短剣は、まだ仮の装備一覧から借りました。ザンクのひげ、ノエルのサイコロ、カルロやクロエの服の細かい形は、この案で足した物です。</dd></dl></div>
+</div></section>
+<main id="main"></main>
+<section class="band" id="matome"><div class="in">
+<h2>選んだ内容</h2>
+<p class="lead">この文をコピーして、Claude とのチャットに貼ると、選んだ案で次へ進めます。</p>
+<div class="sum">
+<div><label for="memo">ほかに伝えたいこと（書かなくても大丈夫です）</label><textarea id="memo" rows="5" placeholder="例：ザンクはもっと怖くしたい"></textarea>
+<div class="acts"><button id="copy2" type="button">選んだ内容をコピー</button><button class="quiet" id="reset" type="button">全部おすすめに戻す</button><span role="status" id="msg"></span></div></div>
+<div><label for="out">コピーされる文</label><textarea id="out" rows="14" readonly></textarea></div>
+</div></div></section>
+<script>
+{
+const CAST=/*CAST*/[];
+const ROLES={attack:["攻め","kiri","キリ","前のめりの形で、刃が外へ飛び出す"],defense:["守り","noa","ノア","どっしりした形で、足を広く開く"],support:["補助","vio","ヴィオ","縦に長い形で、横に持ち物が張り出す"],heal:["回復","yuno","ユノ","すそが広い形で、光る物を持つ"],luck:["運まかせ","jack","ジャック","左右をそろえず、形をくずす"]};
+const MOVES=["攻撃","防御","ダメージ","倒れる"],KEY="mazemaw-new15-v1",$=i=>document.getElementById(i);
+const fig=(id,n,alt)=>`<span class="fig" role="img" aria-label="${alt}" style="--c:${n%5};--r:${n/5|0};background-image:url(sheets/${id}.webp)"></span>`;
+let st={stand:{},fix:{},memo:""};
+const pick=c=>st.stand[c.id]??0;
+$("line").innerHTML=Object.entries(ROLES).map(([r,[n,id,nm]])=>`<div class="group"><b>${n}</b><div class="row"><a href="#role-${r}"><span class="pose"><img src="ref/${id}.webp" alt="${nm}のいまの立ち絵"></span>${nm}<small>いまの絵</small></a>${CAST.filter(c=>c.role===r).map(c=>`<a href="#${c.id}"><span class="pose" data-of="${c.id}">${fig(c.id,0,c.name)}</span>${c.name}<small data-no="${c.id}">案1</small></a>`).join("")}</div></div>`).join("")+`<div class="how"><ol><li>構えを、1人に1つずつ選ぶ（はじめは、おすすめが選んであります）</li><li>直したい動きに、印を付ける</li><li>コピーして、チャットに貼る</li></ol><p id="count"></p><button id="copy1" type="button">選んだ内容をコピー</button></div>`;
+$("main").innerHTML=Object.entries(ROLES).map(([r,[n,,nm,d]])=>`<section class="band" id="role-${r}"><div class="in"><h2>${n}</h2><p class="lead">${nm}と同じ、${d}のが目印です。</p>${CAST.filter(c=>c.role===r).map(c=>`<article id="${c.id}"><div class="head"><div><h3>${c.name}</h3><div class="chips">${c.colors.map(([t,h])=>`<span><i style="background:${h}"></i>${t}</span>`).join("")}</div></div><div><p><b>目印：</b>${c.key}</p><p>${c.why}</p></div></div>
+<h4 id="h-${c.id}">構え（1つ選ぶ）</h4><div class="cards" role="radiogroup" aria-labelledby="h-${c.id}">${c.stands.map((s,i)=>`<label class="card"><input type="radio" name="s-${c.id}" id="s-${c.id}-${i}" value="${i}"${i?"":" checked"}>${fig(c.id,i,s.n)}<span class="txt"><span class="tag">案${i+1}${i?"":"<em>おすすめ</em>"}</span><strong>${s.n}</strong><span>${s.d}</span></span></label>`).join("")}</div>
+<h4>動き</h4><div class="cards"><div class="card"><span data-of="${c.id}">${fig(c.id,0,c.name+"の待機")}</span><div class="txt"><span class="tag">待機</span><span>${c.idle}</span>${fix(c.id,0,c.name+"の待機")}</div></div>${c.moves.map((m,i)=>`<div class="card">${fig(c.id,5+i,m.n)}<div class="txt"><span class="tag">${MOVES[i]}</span><strong>${m.n}</strong><span>${m.d}</span>${fix(c.id,i+1,c.name+"の"+MOVES[i])}</div></div>`).join("")}</div></article>`).join("")}</div></section>`).join("");
+function fix(id,i,t){return `<label class="fix"><input type="checkbox" id="f-${id}-${i}" aria-label="${t}を変えたい">変えたい</label>`}
+const text=()=>{const f=[];for(const c of CAST)["待機",...MOVES].forEach((m,i)=>st.fix[c.id+"-"+i]&&f.push(c.name+"の"+m));return "残り15人の構えと動きの案から、選びました。\n\n"+Object.entries(ROLES).map(([r,[n]])=>`【${n}】\n`+CAST.filter(c=>c.role===r).map(c=>`${c.name}：案${pick(c)+1}（${c.stands[pick(c)].n}）`).join("\n")).join("\n")+`\n\n変えたい動き：${f.join("、")||"なし（このままでよい）"}`+(st.memo.trim()?`\nほかに：${st.memo.trim()}`:"")};
+const show=()=>{for(const c of CAST){const n=pick(c);for(const e of document.querySelectorAll(`[data-of="${c.id}"] .fig`))e.style.setProperty("--c",n);document.querySelector(`[data-no="${c.id}"]`).textContent="案"+(n+1)}$("out").value=text();const k=Object.values(st.fix).filter(Boolean).length,m=CAST.filter(c=>pick(c)).length;$("count").textContent=`おすすめから変えた構え：${m}人／変えたい動き：${k}個`};
+const fill=()=>{for(const c of CAST){const e=$(`s-${c.id}-${pick(c)}`);if(e)e.checked=true;for(let i=0;i<5;i++)$(`f-${c.id}-${i}`).checked=!!st.fix[c.id+"-"+i]}$("memo").value=st.memo;show()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}show()};
+addEventListener("change",e=>{const m=/^([sf])-(\w+)-(\d)$/.exec(e.target.id);if(!m)return;if(m[1]==="s")st.stand[m[2]]=+m[3];else st.fix[m[2]+"-"+m[3]]=e.target.checked;save()});
+$("memo").addEventListener("input",e=>{st.memo=e.target.value;save()});
+$("reset").addEventListener("click",()=>{st={stand:{},fix:{},memo:st.memo};fill();save();$("msg").textContent="構えをおすすめに戻し、動きの印を消しました"});
+const copy=async b=>{const old="選んだ内容をコピー";try{await navigator.clipboard.writeText(text());b.textContent="コピーしました"}catch{$("matome").scrollIntoView();$("out").focus();$("out").select();$("msg").textContent="コピーできませんでした。選ばれている文を、手でコピーしてください"}setTimeout(()=>b.textContent=old,2500)};
+for(const i of["copy1","copy2"])$(i).addEventListener("click",e=>copy(e.currentTarget));
+const start=d=>{let o=d&&d.stand?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}if(o&&o.stand)st={stand:o.stand,fix:o.fix||{},memo:o.memo||""};fill()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>st);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>残り15人の構えと動き</title>
+<meta name="claude:search" content="ゲームのキャラ15人について、立ち絵の構え5案ずつと、待機・攻撃・防御・ダメージ・倒れる動きの案を、マネキンの絵で見くらべるページ。構えを1つ選び、直したい動きに印を付け、選んだ内容を文にしてコピーできる。夜の迷宮の暗い色に、古い地図の紙の色のマス。キャラクターデザイン案、ポーズ集、ラフ案の選択シート。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1e1a24;--panel:#2f2838;--ink:#efe6d0;--sub:#c6bdad;--gold:#ffb85c;--line:#e8dcc0;--map:#d8ccb2;--dark:#2a2028}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:30px}
+p{margin:0}a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+.lead{max-width:44em;margin-top:12px;color:var(--sub)}
+.line{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:24px}
+.group{background:var(--map);color:var(--dark);border-radius:10px;overflow:hidden;padding:10px 10px 8px}
+.group>b{font:400 20px/1.2 "Yusei Magic",sans-serif}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.row a{display:block;text-align:center;text-decoration:none;font-size:14px;font-weight:700;line-height:1.3;border-radius:8px;position:relative}
+.row small{display:block;font-size:13px;font-weight:500}
+.pose{display:block;height:180px;position:relative;pointer-events:none}
+.pose>*{position:absolute;height:100%;left:50%;transform:translateX(-50%)}
+.pose img{height:94%;bottom:1%;max-width:none}
+.fig{display:block;aspect-ratio:21/20;background-size:500% 200%;background-position:calc(var(--c)*25%) calc(var(--r)*100%)}
+.how{background:var(--panel);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;justify-content:space-between}
+.how ol{margin:0;padding-left:1.4em}
+button{font:700 16px/1.2 "Zen Maru Gothic",sans-serif;min-height:48px;padding:10px 20px;border:0;border-radius:8px;background:var(--gold);color:#2a1c10;cursor:pointer}
+button.quiet{background:none;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav{position:sticky;top:0;z-index:5;background:#15111a;padding:0 max(4vw,16px)}
+nav div{display:flex;gap:4px;max-width:1240px;margin:auto;overflow-x:auto}
+nav a{flex:none;padding:14px 14px;text-decoration:none;font-weight:700}
+nav a:hover{color:var(--gold)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px}
+dl{margin:14px 0 0}dt{font-weight:700;color:var(--gold)}dd{margin:0 0 12px}
+#role-attack{background:#232638}#role-defense{background:#1d3350}#role-support{background:#292a55}#role-heal{background:#17404f}#role-luck{background:#1d3a2c}
+article{padding-top:36px}article+article{margin-top:36px;border-top:1px solid #ffffff2e}
+.head{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px 32px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:14px}
+.chips i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);vertical-align:-3px;margin-right:5px}
+h4{margin:20px 0 8px;font-size:16px;line-height:1.4}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.card{display:flex;flex-direction:column;background:#17131cb8;border:2px solid #ffffff24;border-radius:10px;overflow:hidden;position:relative}
+.card .fig{background-color:var(--map)}
+.card .txt{padding:9px 11px 11px;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:3px;flex:1}
+.card strong{font-size:15px;line-height:1.4}.card .txt span{color:var(--sub)}
+label.card{cursor:pointer}label.card:hover{border-color:var(--line)}
+.card input[type=radio]{position:absolute;opacity:0}
+.card:has(input[type=radio]:checked){border-color:var(--gold);background:#3a2b26}
+.card:has(input[type=radio]:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.tag{font-size:13px;font-weight:700;color:var(--ink)!important}
+.tag em{font-style:normal;color:var(--gold);margin-left:.5em}
+.fix{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:auto;font-weight:700;cursor:pointer}
+.fix input{width:22px;height:22px;accent-color:var(--gold);margin:0}
+.card:has(.fix input:checked){border-color:#ff8f78}
+textarea{width:100%;font:500 16px/1.6 "Zen Maru Gothic",sans-serif;background:#15111a;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px 32px;margin-top:18px}
+.sum label{display:block;font-weight:700;margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+@media(max-width:960px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards>:first-child{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;align-items:center;background:linear-gradient(90deg,var(--map) 50%,#17131c 50%) border-box}.cards>:first-child:has(input[type=radio]:checked){background:linear-gradient(90deg,var(--map) 50%,#3a2b26 50%) border-box}.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pose{height:165px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>残り15人の構えと動きの案</h1>
+<p class="lead">絵がまだ無い15人を、いまの5人の立ち絵と動きに合わせて考えました。マネキンの絵なので、顔や服の細かい所はまだ決まっていません。見てほしいのは、体の形と、動きの違いです。</p>
+<div class="line" id="line"></div>
+</div></header>
+<nav aria-label="役割"><div><a href="#role-attack">攻め</a><a href="#role-defense">守り</a><a href="#role-support">補助</a><a href="#role-heal">回復</a><a href="#role-luck">運まかせ</a><a href="#matome">まとめ</a></div></nav>
+<section class="band"><div class="in notes">
+<div><h2>いまの5人から引き継いだこと</h2><dl>
+<dt>ほぼ真横を向き、右の敵を見る</dt><dd>5人の立ち絵と同じ向きです。並べたときに、そろって見えます。</dd>
+<dt>待機は、ほとんど息だけ</dt><dd>しぐさは10〜20秒に1回にしました。動かしすぎは落ち着かない、という前の結論に合わせています。</dd>
+<dt>守り方と痛がり方に、持ち物や性格を使う</dt><dd>ノアは盾、ユノは光の壁、ジャックはトランプ。同じ考えで、15人とも違う守り方にしました。</dd>
+<dt>倒れ方を、全員変える</dt><dd>絵が小さくても、だれが倒れたか分かるようにするためです。</dd></dl></div>
+<div><h2>先に知ってほしいこと</h2><dl>
+<dt>紫が3人います</dt><dd>ザクロは赤い紫、クロエは明るい藤色、ヨハンは暗い紫に黄緑の毒、と分けました。</dd>
+<dt>黒い服も重なります</dt><dd>キリ・カルロ・ネロです。カルロは青い裏地とランタンの灯、ネロは青い帯と紫の本で見分けます。</dd>
+<dt>トビは、クリスマスに見えやすい色です</dt><dd>設定の赤と白に、運まかせの深い緑が入るためです。緑は暗くして、帽子の片方・腰・くつだけに使いました。</dd>
+<dt>仮に足した物があります</dt><dd>ダリオの鉄こぶし、レイの剣、トビのおもちゃの剣、ノエルの短剣は、まだ仮の装備一覧から借りました。ザンクのひげ、ノエルのサイコロ、カルロやクロエの服の細かい形は、この案で足した物です。</dd></dl></div>
+</div></section>
+<main id="main"></main>
+<section class="band" id="matome"><div class="in">
+<h2>選んだ内容</h2>
+<p class="lead">この文をコピーして、Claude とのチャットに貼ると、選んだ案で次へ進めます。</p>
+<div class="sum">
+<div><label for="memo">ほかに伝えたいこと（書かなくても大丈夫です）</label><textarea id="memo" rows="5" placeholder="例：ザンクはもっと怖くしたい"></textarea>
+<div class="acts"><button id="copy2" type="button">選んだ内容をコピー</button><button class="quiet" id="reset" type="button">全部おすすめに戻す</button><span role="status" id="msg"></span></div></div>
+<div><label for="out">コピーされる文</label><textarea id="out" rows="14" readonly></textarea></div>
+</div></div></section>
+<script>
+{
+const CAST=[
+{"id":"zakuro","name":"ザクロ","role":"attack","colors":[["赤紫","#8d2f5c"],["黒紺","#2a2a38"],["金","#e0a83c"]],"key":"ぎざぎざの鎌","idle":"肩をゆすって小さく笑う。約15秒に1回、耳飾りを指ではじく。","why":"キリと同じ攻めなので、前のめりの三角の形にした。まっすぐ静かなキリに対して、体をゆらして笑う。","stands":[{"n":"鎌を後ろへ下げ、前のめりに笑う","d":"鎌の刃が背中から出て、影だけでも分かる"},{"n":"鎌を立てて、もたれる","d":"足を組んで、余裕を見せる"},{"n":"鎌を肩にかつぐ","d":"設定の「鎌を担いだ青年」に一番近い。ただ、剣をかつぐノアと形が似る"},{"n":"刃を指でなでて、品定めする","d":"毒舌らしい、いやな感じが出る"},{"n":"しゃがんで、下から見上げる","d":"15人の中で一番低い。すぐ飛びかかれる"}],"moves":[{"n":"刃を引っかけて、手前へ引き斬る","d":"振り下ろすノアと逆の動き。出血の役に合う"},{"n":"柄を立てて受け、刃先へすべらせる","d":"受けきらずに、力を逃がす"},{"n":"体が折れても、口をぬぐって笑う","d":"笑いを消さないのが、この人らしさ"},{"n":"あお向けに倒れ、鎌だけが床に刺さって残る","d":"最後まで鎌が目印になる"}]},
+{"id":"kanna","name":"カンナ","role":"attack","colors":[["包帯の白","#efe6d8"],["くすんだ赤","#8a2c30"],["黒紺","#2b2936"]],"key":"体より大きな、重い刀","idle":"ほとんど動かない。約15秒に1回、ほどけた包帯を口でくわえて巻き直す。","why":"小さな体と大きな刀の差を見せる。ほかの人が揺れる中で、1人だけ動かないのが特徴になる。","stands":[{"n":"刀を引きずったまま、棒立ち","d":"設定そのまま。力の無さと、刀の重さが両方見える"},{"n":"刀を前の床に突き、両手をのせる","d":"少しだけ強そう。刀が体を守る形"},{"n":"刀に引っぱられながら、1歩ふみ出す","d":"前へ進む意志が出る"},{"n":"刀を抱えて、座りこむ","d":"さびしい感じ。戦う前には見えにくい"},{"n":"刀を肩にあずけ、首をかしげる","d":"かわいさが出る。かつぐ形はノアと近い"}],"moves":[{"n":"刀の重さに振り回されながら、横になぐ","d":"体を後ろへ倒して、つり合いを取る"},{"n":"刀を床に突き立て、そのかげに入る","d":"広い刃が、盾の代わりになる"},{"n":"体はずれても、顔は前を向いたまま","d":"痛みを感じないことが、ひと目で分かる"},{"n":"棒のように、まっすぐ後ろへ倒れる","d":"ひざも曲げない。人形のようなこわさ"}]},
+{"id":"zanku","name":"ザンク","role":"attack","colors":[["赤茶","#8a4630"],["黒紺","#2c2b36"],["鉄","#8b8f94"]],"key":"背中の大剣と、傷だらけの腕","idle":"肩で荒く息をする（ほかの人より深い）。約15秒に1回、首を鳴らす。","why":"ノアと並ぶ大きな体。よろいで固めたノアに対して、腕を出した無防備な姿にして、「守りを捨てる」を見せる。ひげは仮に足した。","stands":[{"n":"背中の大剣に手をかけ、今にも抜く","d":"抜く前なので、攻撃の動きが派手に見える"},{"n":"大剣を床に突き、両手をのせる","d":"落ち着いて見える。狂乱の役には静かすぎるかも"},{"n":"片手で大剣を下げ、刃先を床にすべらせる","d":"荒っぽさが出る"},{"n":"床に手をつき、獣のように低くかまえる","d":"一番荒々しい。人というより獣"},{"n":"腕を組み、だまってにらむ","d":"無口な感じ。動きのはじまりが遅くなる"}],"moves":[{"n":"跳びこんで、両手でたたきつける","d":"15人の中で一番大きな一撃。画面も揺らす"},{"n":"守らず、片腕で受けて、にらみ返す","d":"「ガードを捨てる」攻めの役に合わせた"},{"n":"1歩も下がらず、歯をくいしばる","d":"足は動かさない。上半身だけが沈む"},{"n":"大剣を突き立て、片ひざのまま動かなくなる","d":"皆を逃がすため、1人で残った過去と重なる"}]},
+{"id":"dario","name":"ダリオ","role":"defense","colors":[["朱","#c4482f"],["青","#2f5f98"],["金","#e0a83c"]],"key":"丸い赤い盾と、鉄のこぶし","idle":"いらいらと、つま先で床を鳴らす。約12秒に1回、こぶしを握り直す。","why":"ノアの兄弟子なので、同じ重い体にした。盾を前に出すノアの逆で、こぶしを前、盾を後ろにする。","stands":[{"n":"鉄のこぶしを前に、盾は後ろに引く","d":"ノアと左右が逆。「殴り返す人」と分かる"},{"n":"盾を下げ、こぶしを上げて「来い」と招く","d":"短気で、けんか好きな感じ"},{"n":"頭を下げ、角を突き出す","d":"牛のような形。頭突きも似合う"},{"n":"腕を組み、盾は背中に","d":"ふてぶてしい。守りの役には見えにくい"},{"n":"こぶしで盾をたたいて、鳴らす","d":"音で挑発する。にぎやかな構え"}],"moves":[{"n":"受けた勢いのまま、鉄こぶしで殴り返す","d":"まっすぐ1発。ノアの盾打ちより速く"},{"n":"盾で受けながら、こぶしを引いてためる","d":"次に殴り返すことが、見ただけで分かる"},{"n":"顔が横を向き、すぐに、にらみ直す","d":"体は動かず、首だけ。怒りが増す合図"},{"n":"殴りかかる形のまま、前へ倒れる","d":"最後まで、こぶしは前に出ている"}]},
+{"id":"berta","name":"ベルタ","role":"defense","colors":[["青","#3f73ad"],["前かけの生成り","#e6d9bd"],["金","#e0a83c"]],"key":"小さめの盾と、長い槍","idle":"約12秒に1回、後ろを振り返って、仲間が無事か確かめる。","why":"ノアの四角い形を、丸くやさしくした。1人を守るノアに対して、後ろへ手を広げて「みんなを守る」を見せる。","stands":[{"n":"盾を前に、もう片方の手で後ろをかばう","d":"かばう役だと、すぐ分かる。ほかの誰とも違う形"},{"n":"槍を立てて、門番のように立つ","d":"まじめで頼れる。おとなしい"},{"n":"槍を腰にかまえ、前へ向ける","d":"戦う人に見えるが、やさしさは減る"},{"n":"心配そうに、のぞきこむ","d":"世話焼きらしい。少し弱そう"},{"n":"片ひざをつき、盾を立てる","d":"守りがかたい。防御の動きと似てしまう"}],"moves":[{"n":"盾ごと踏みこんで、槍でまっすぐ突く","d":"盾を前に出したまま、安全に突く"},{"n":"盾を頭の上まで上げ、後ろまでおおう","d":"1人用のノアの防御と、はっきり分かれる"},{"n":"よろけても、盾だけは下げない","d":"後ろに人がいるから、下げない"},{"n":"盾を前に立てたまま、そのかげに座りこむ","d":"倒れても、盾は後ろを守っている"}]},
+{"id":"rei","name":"レイ","role":"defense","colors":[["橙","#e07a32"],["白","#f3ece0"],["青","#34547e"]],"key":"ゆれる羽織と、抜かない剣","idle":"体が、風にゆれるようにゆっくり左右へ動く。そでと羽織が、少し遅れてゆれる。","why":"四角くかたい守りの中で、1人だけ細くてやわらかい形。よろいの代わりに、布の動きで守る。","stands":[{"n":"両手をそでに入れて、ゆるく立つ","d":"やる気が無さそうなのに、当たらない人に見える"},{"n":"片手を、ふわりと前へ出す","d":"受け流す手が見える。武術家らしい"},{"n":"背中を向けぎみに、肩ごしに見る","d":"つかめない感じ。顔が見えにくい"},{"n":"さやに手を置く。まだ抜かない","d":"剣士らしいが、トモエと近くなる"},{"n":"片足を引いて、ひらりと半身","d":"動きがある。長く止まると不自然"}],"moves":[{"n":"すれちがいざまに、1度だけ抜く","d":"普段は抜かないから、1回が目立つ"},{"n":"体だけ後ろへ流し、羽織を打たせる","d":"攻撃は布だけに当たる。空振りが見える"},{"n":"勢いに乗って、くるりと1回まわる","d":"痛そうに見せず、踊りのように流す"},{"n":"ひじをつき、昼寝のように横になる","d":"負けても、本気を見せない"}]},
+{"id":"kuroe","name":"クロエ","role":"support","colors":[["藤紫","#8c6cc8"],["藍","#2b3a6b"],["金","#e0a83c"]],"key":"浮かぶ、ひび入りの水晶玉","idle":"玉がゆっくり上下し、中の光が、満ちたり引いたりする（ためている量に見える）。","why":"ヴィオの「縦に長い体と、横に張り出す持ち物」を引き継いだ。急いで見えるヴィオに対して、すべてが遅い。","stands":[{"n":"手のひらの上に玉を浮かせ、のぞきこむ","d":"占い師だとすぐ分かる。玉の光も見せやすい"},{"n":"両手で、玉を胸に抱く","d":"守っているように見える"},{"n":"玉が、肩のまわりをゆっくり回る","d":"手が空いて、不思議な感じが強い"},{"n":"見えないいすに、腰かけて浮く","d":"15人の中で1人だけ浮く。影の付け方に工夫がいる"},{"n":"片手を上げ、星の並びを読む","d":"星形の飾りのヴィオと、つながりが出る"}],"moves":[{"n":"ためた光を、玉ごと前へ押し出す","d":"ためた分だけ、玉を大きく光らせる"},{"n":"時計の輪で、当たるのを遅らせる","d":"ユノは光の壁、クロエは時計。見分けがつく"},{"n":"フードが落ちて、素顔が見える","d":"普段かくれている髪が、ふわりと出る"},{"n":"玉の光が消え、ローブがふわりと沈む","d":"音も無く小さくなる。玉だけが転がる"}]},
+{"id":"yohan","name":"ヨハン","role":"support","colors":[["暗い紫","#553a70"],["毒の黄緑","#a8d048"],["藍","#2b3a6b"]],"key":"指にはさんだ小瓶と針","idle":"約12秒に1回、小瓶を軽くふって、色が変わるのを確かめる。","why":"背の高いヴィオを、猫背にくずした形。クロエと紫が重なるので、こちらは暗い紫にして、黄緑の毒で見分ける。","stands":[{"n":"猫背で、指のあいだの小瓶3本を見せる","d":"薬売りで毒使い、と一目で分かる"},{"n":"小瓶を光にかざして、のぞく","d":"研究好きに見える。目線は敵から外れる"},{"n":"外套を開いて、売り物を見せる","d":"あやしい商人。店の商人と間違えそう"},{"n":"毒針をかまえて、横目で見る","d":"強そう。武器が細くて見えにくい"},{"n":"しゃがんで、毒を混ぜる","d":"戦いの最中に調合する、変わり者"}],"moves":[{"n":"毒針を3本、すくい上げるように投げる","d":"上から投げるジャックのコインと、軌道を変えた"},{"n":"小瓶を足もとで割り、毒のけむりにかくれる","d":"けむりが、そのまま守りの見た目になる"},{"n":"腹を押さえながら、小瓶だけはかばう","d":"体より商売道具が大事、という皮肉"},{"n":"座りこみ、最後の1本が手から転がる","d":"自分の薬は間に合わない、という終わり方"}]},
+{"id":"tomoe","name":"トモエ","role":"support","colors":[["白","#f3f0e8"],["藍","#2f477d"],["赤い髪ひも","#c0403a"]],"key":"白い柄の細い剣と、長い髪","idle":"静かに息をする。髪とそでだけがゆれる。約15秒に1回、となりの仲間を見る。","why":"キリの姉なので、キリの「まっすぐな立ち方」と「余計な動きをしない」を引き継いだ。色は、黒のキリと反対の白。","stands":[{"n":"剣を静かに下げ、背すじをのばす","d":"姿勢の良さだけで強そう。どの構えより静か"},{"n":"さやに納めたまま、柄に手をそえる","d":"抜く瞬間が見せ場になる。キリの待機と近い"},{"n":"剣を、顔の横にまっすぐ立てる","d":"りりしい。攻めの役に見えやすい"},{"n":"剣先を、まっすぐ敵へ向ける","d":"次の突きと、なめらかにつながる"},{"n":"さやごと床に立て、両手を重ねる","d":"見守る人に見える。落ち着きすぎるかも"}],"moves":[{"n":"仲間のすぐ後に、1歩で突く","d":"1本の線になる。斬るキリとは、点と線の違い"},{"n":"剣をななめにして、上から受け流す","d":"力で受けない。レイより動きは小さい"},{"n":"半歩下がり、片そでを押さえる","d":"片そでは、弟のキリにつかまれた思い出の所"},{"n":"剣を納め、正座して、目を閉じる","d":"礼をするような、静かな終わり方"}]},
+{"id":"carlo","name":"カルロ","role":"heal","colors":[["黒","#2c2b35"],["青い裏地","#2b5a8e"],["灯の色","#ffcf6e"]],"key":"ランタンとシャベル","idle":"灯がゆれて、影が動く。約15秒に1回、火に手をかざして、風から守る。","why":"ユノと対の人なので、ユノの「すその広い形」と「高く持つ光」を引き継いだ。白に対して黒、しずくに対してランタン。","stands":[{"n":"ランタンを高くかかげ、シャベルは後ろ手","d":"暗い迷宮で、顔だけが照らされる"},{"n":"シャベルを床に突き、片足をかける","d":"仕事中の墓守。足もとが面白い形になる"},{"n":"シャベルをかつぎ、ランタンを下げて歩く","d":"夜の見回り。かつぐ形はノアと近い"},{"n":"両手でランタンを抱き、うつむく","d":"弔いの気持ちが一番出る"},{"n":"ランタンを床に置き、シャベルをかまえる","d":"戦う形。灯が下にあると顔が暗くなる"}],"moves":[{"n":"シャベルで、足もとからすくい上げる","d":"土をすくう仕事の動きが、そのまま攻撃になる"},{"n":"シャベルの面を立てて、受ける","d":"本職の道具で守る。5人の「持ち物で守る」と同じ"},{"n":"体で風をふせぎ、火を守る","d":"自分より火が大事。一番やさしい動き"},{"n":"火を床に置き、祈る形で止まる","d":"倒れても、火だけは消えずに残る"}]},
+{"id":"marin","name":"マリン","role":"heal","colors":[["青緑","#57b0a3"],["青","#2b5a8e"],["木の色","#b98046"]],"key":"木の笛と、長い布","idle":"布が、水の中のようにゆっくりゆれる。約15秒に1回、笛を短く吹き、足もとに獣の影が出る。","why":"ユノに助けられた人なので、ユノの青と、すその広がりを入れた。くつが無く、かかとを上げて立つのが目印。","stands":[{"n":"笛を口に当て、かかとを上げて立つ","d":"笛吹きだと、すぐ分かる。軽くて静か"},{"n":"笛を胸に、小さな獣と並ぶ","d":"召喚の役と分かるが、獣がいつも出て見える"},{"n":"片手を床につき、獣のようにかまえる","d":"獣に育てられた設定が出る。ザンクの案と近い"},{"n":"笛を頭の後ろに渡し、のんびり伸びる","d":"ゆったりした口調に合う。戦う気が無さそう"},{"n":"布を広げて、くるりと回る","d":"一番きれい。止まった絵では、分かりにくい"}],"moves":[{"n":"笛の音で、光の獣を飛びかからせる","d":"本人は動かず、獣が攻撃する"},{"n":"大きな獣が前に立ち、その背にかくれる","d":"獣が盾になる。頭だけがのぞく"},{"n":"四つ足で、後ろへ跳びのく","d":"とっさに、育ちが出る"},{"n":"獣によりそわれ、丸くなって眠る","d":"倒れても、ひとりにならない"}]},
+{"id":"nero","name":"ネロ","role":"heal","colors":[["黒","#2f2a3a"],["青い帯","#2b5a8e"],["呪いの紫","#7a57c8"]],"key":"黒い呪いの本と、短い杖","idle":"本のページが、勝手にめくれる。約12秒に1回、いらっとして手で押さえる。","why":"ユノの弟弟子なので、ユノの服を黒く小さくした形。長い杖をきちんと持つユノに対して、短い杖で肩をたたく。","stands":[{"n":"本を片手に開き、短い杖で肩をたたく","d":"めんどくさそうな態度が出る。本も杖も見える"},{"n":"本をわきに抱え、杖を突き出す","d":"いばった感じ。まっすぐ敵へ向く"},{"n":"本を読みながら、目だけで見る","d":"無関心な感じ。顔がかくれやすい"},{"n":"本を宙に浮かせ、腕を組んでそっぽ","d":"ふてくされた顔に合う。クロエの玉と近い"},{"n":"あぐらで座り、本をひざにのせる","d":"かわいい。低くて、画面で小さく見える"}],"moves":[{"n":"本を突き出し、杖でたたいて、黒い光を出す","d":"いやす力が、逆に出ていく感じ"},{"n":"本を頭にかぶせて、しゃがむ","d":"口は悪いのに、こわがり。照れ隠しと合う"},{"n":"しりもちをついて、舌打ちする","d":"痛いより、くやしい"},{"n":"本を抱えて、うずくまる","d":"最後まで本をはなさない"}]},
+{"id":"tobi","name":"トビ","role":"luck","colors":[["赤","#c8423a"],["白","#f4ede0"],["深い緑","#2f6a3a"]],"key":"2つの角の帽子と、おもちゃの剣","idle":"帽子の角が、右と左でぴょこぴょこ動く。約12秒に1回、よろけるふりをして、立ち直る。","why":"ジャックの元相棒なので、「交差した足・張ったひじ」の崩れた形をさらに大げさにした。ジャックより丸くて、おどけている。","stands":[{"n":"つま先の片足立ちで、両手を広げる","d":"一番道化らしい。影だけでも分かる"},{"n":"深々と、おじぎをする","d":"礼儀正しくて、逆にあやしい。顔が見えない"},{"n":"3つの玉を、お手玉する","d":"動きが楽しい。ジャックのコイントスと近い"},{"n":"逆立ちで、足をばたつかせる","d":"15人で一番目立つ。待機がずっと逆立ちになる"},{"n":"おもちゃの剣を、指先に立てる","d":"大道芸らしい。剣を持つことも伝わる"}],"moves":[{"n":"でたらめに突いた剣から、本物の刃が出る","d":"笑わせてから刺す。片足は浮いたまま"},{"n":"体をそらして、ひらりとくぐる","d":"攻撃の下をくぐる。守りも芸のうち"},{"n":"大げさに跳ね上がる","d":"本当に痛いのかどうか、分からない"},{"n":"長々と倒れ、最後に、花を持つ手だけが下りる","d":"お芝居の幕切れのように終わる"}]},
+{"id":"lotta","name":"ロッタ","role":"luck","colors":[["深い緑","#3f7a4c"],["金","#e8b23a"],["茶","#7a4a34"]],"key":"金色の、重い財布","idle":"約12秒に1回、財布の中をのぞいて、にんまりする。2つ結びの髪がはねる。","why":"ジャックの緑を入れた。気前よくコインを投げるジャックに対して、絶対にはなさない。小さくて、上半身が丸い形。","stands":[{"n":"財布を両手で抱え、横目で見る","d":"金好きで用心深い。小さな体に合う"},{"n":"ひもの先の財布を、ぶらぶらさせる","d":"攻撃の振り回しと、なめらかにつながる"},{"n":"しゃがんで、コインを数える","d":"かわいいが、敵を見ていない"},{"n":"財布を突き出して、胸をはる","d":"強気。「これで勝負」と言っていそう"},{"n":"財布を背中にかくし、前のめり","d":"あげないよ、という顔。財布が見えにくい"}],"moves":[{"n":"重い財布を振り回して、ぶつける","d":"お金は投げない。ひもつきなので、必ず戻る"},{"n":"背中を向けて、財布を守る","d":"自分より財布。守りの理由が、お金"},{"n":"コインがこぼれ、あわてて手をのばす","d":"痛がるより先に、コインを追う"},{"n":"ぺたんと座り、空の財布をさかさに振る","d":"お金が尽きた、で負けを見せる"}]},
+{"id":"noel","name":"ノエル","role":"luck","colors":[["灰青","#7890a6"],["深い緑","#2f6a45"],["勝負の赤","#c0403a"]],"key":"長すぎるマフラーと、かくした短剣","idle":"おとなしく息をする。約15秒に1回、ずり落ちたマフラーを、口もとまで引き上げる。","why":"左右がそろわない運まかせの形を、片側だけに長いマフラーで出した。普段は小さく、勝負の時だけ大きく動く。","stands":[{"n":"マフラーに口をうずめ、短剣は後ろにかくす","d":"おとなしさと危なさが、1枚に両方入る"},{"n":"眼鏡を外し、目つきが変わる","d":"豹変したあとの顔。普段の姿が伝わらない"},{"n":"両手でマフラーをにぎり、うつむく","d":"一番おとなしい。弱そうに見えすぎるかも"},{"n":"サイコロを1つ、手のひらにのせる","d":"賭けの人だと分かる。小物が1つ増える"},{"n":"片手をまっすぐ前へ。すべてを賭ける","d":"かっこいい。動きの最後のポーズ向き"}],"moves":[{"n":"眼鏡を外したとたん、一気に斬りこむ","d":"待機との差が一番大きい。速さで見せる"},{"n":"マフラーを腕に巻き、布で受ける","d":"持ち物で守る。父のマフラーが守ってくれる"},{"n":"眼鏡がずれて、本当の目がのぞく","d":"手のすき間から、赤い目が一瞬だけ見える"},{"n":"ひざをつき、眼鏡だけが前に落ちる","d":"賭けに負けた瞬間のように、静かに"}]}
+];
+const ROLES={attack:["攻め","kiri","キリ","前のめりの形で、刃が外へ飛び出す"],defense:["守り","noa","ノア","どっしりした形で、足を広く開く"],support:["補助","vio","ヴィオ","縦に長い形で、横に持ち物が張り出す"],heal:["回復","yuno","ユノ","すそが広い形で、光る物を持つ"],luck:["運まかせ","jack","ジャック","左右をそろえず、形をくずす"]};
+const MOVES=["攻撃","防御","ダメージ","倒れる"],KEY="mazemaw-new15-v1",$=i=>document.getElementById(i);
+const fig=(id,n,alt)=>`<span class="fig" role="img" aria-label="${alt}" style="--c:${n%5};--r:${n/5|0};background-image:url(sheets/${id}.webp)"></span>`;
+let st={stand:{},fix:{},memo:""};
+const pick=c=>st.stand[c.id]??0;
+$("line").innerHTML=Object.entries(ROLES).map(([r,[n,id,nm]])=>`<div class="group"><b>${n}</b><div class="row"><a href="#role-${r}"><span class="pose"><img src="ref/${id}.webp" alt="${nm}のいまの立ち絵"></span>${nm}<small>いまの絵</small></a>${CAST.filter(c=>c.role===r).map(c=>`<a href="#${c.id}"><span class="pose" data-of="${c.id}">${fig(c.id,0,c.name)}</span>${c.name}<small data-no="${c.id}">案1</small></a>`).join("")}</div></div>`).join("")+`<div class="how"><ol><li>構えを、1人に1つずつ選ぶ（はじめは、おすすめが選んであります）</li><li>直したい動きに、印を付ける</li><li>コピーして、チャットに貼る</li></ol><p id="count"></p><button id="copy1" type="button">選んだ内容をコピー</button></div>`;
+$("main").innerHTML=Object.entries(ROLES).map(([r,[n,,nm,d]])=>`<section class="band" id="role-${r}"><div class="in"><h2>${n}</h2><p class="lead">${nm}と同じ、${d}のが目印です。</p>${CAST.filter(c=>c.role===r).map(c=>`<article id="${c.id}"><div class="head"><div><h3>${c.name}</h3><div class="chips">${c.colors.map(([t,h])=>`<span><i style="background:${h}"></i>${t}</span>`).join("")}</div></div><div><p><b>目印：</b>${c.key}</p><p>${c.why}</p></div></div>
+<h4 id="h-${c.id}">構え（1つ選ぶ）</h4><div class="cards" role="radiogroup" aria-labelledby="h-${c.id}">${c.stands.map((s,i)=>`<label class="card"><input type="radio" name="s-${c.id}" id="s-${c.id}-${i}" value="${i}"${i?"":" checked"}>${fig(c.id,i,s.n)}<span class="txt"><span class="tag">案${i+1}${i?"":"<em>おすすめ</em>"}</span><strong>${s.n}</strong><span>${s.d}</span></span></label>`).join("")}</div>
+<h4>動き</h4><div class="cards"><div class="card"><span data-of="${c.id}">${fig(c.id,0,c.name+"の待機")}</span><div class="txt"><span class="tag">待機</span><span>${c.idle}</span>${fix(c.id,0,c.name+"の待機")}</div></div>${c.moves.map((m,i)=>`<div class="card">${fig(c.id,5+i,m.n)}<div class="txt"><span class="tag">${MOVES[i]}</span><strong>${m.n}</strong><span>${m.d}</span>${fix(c.id,i+1,c.name+"の"+MOVES[i])}</div></div>`).join("")}</div></article>`).join("")}</div></section>`).join("");
+function fix(id,i,t){return `<label class="fix"><input type="checkbox" id="f-${id}-${i}" aria-label="${t}を変えたい">変えたい</label>`}
+const text=()=>{const f=[];for(const c of CAST)["待機",...MOVES].forEach((m,i)=>st.fix[c.id+"-"+i]&&f.push(c.name+"の"+m));return "残り15人の構えと動きの案から、選びました。\n\n"+Object.entries(ROLES).map(([r,[n]])=>`【${n}】\n`+CAST.filter(c=>c.role===r).map(c=>`${c.name}：案${pick(c)+1}（${c.stands[pick(c)].n}）`).join("\n")).join("\n")+`\n\n変えたい動き：${f.join("、")||"なし（このままでよい）"}`+(st.memo.trim()?`\nほかに：${st.memo.trim()}`:"")};
+const show=()=>{for(const c of CAST){const n=pick(c);for(const e of document.querySelectorAll(`[data-of="${c.id}"] .fig`))e.style.setProperty("--c",n);document.querySelector(`[data-no="${c.id}"]`).textContent="案"+(n+1)}$("out").value=text();const k=Object.values(st.fix).filter(Boolean).length,m=CAST.filter(c=>pick(c)).length;$("count").textContent=`おすすめから変えた構え：${m}人／変えたい動き：${k}個`};
+const fill=()=>{for(const c of CAST){const e=$(`s-${c.id}-${pick(c)}`);if(e)e.checked=true;for(let i=0;i<5;i++)$(`f-${c.id}-${i}`).checked=!!st.fix[c.id+"-"+i]}$("memo").value=st.memo;show()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}show()};
+addEventListener("change",e=>{const m=/^([sf])-(\w+)-(\d)$/.exec(e.target.id);if(!m)return;if(m[1]==="s")st.stand[m[2]]=+m[3];else st.fix[m[2]+"-"+m[3]]=e.target.checked;save()});
+$("memo").addEventListener("input",e=>{st.memo=e.target.value;save()});
+$("reset").addEventListener("click",()=>{st={stand:{},fix:{},memo:st.memo};fill();save();$("msg").textContent="構えをおすすめに戻し、動きの印を消しました"});
+const copy=async b=>{const old="選んだ内容をコピー";try{await navigator.clipboard.writeText(text());b.textContent="コピーしました"}catch{$("matome").scrollIntoView();$("out").focus();$("out").select();$("msg").textContent="コピーできませんでした。選ばれている文を、手でコピーしてください"}setTimeout(()=>b.textContent=old,2500)};
+for(const i of["copy1","copy2"])$(i).addEventListener("click",e=>copy(e.currentTarget));
+const start=d=>{let o=d&&d.stand?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}if(o&&o.stand)st={stand:o.stand,fix:o.fix||{},memo:o.memo||""};fill()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>st);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
