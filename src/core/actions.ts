@@ -4,8 +4,7 @@ import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
-import { relicSum } from "./relic";
-import { gearDef, isBattleUse } from "./gear";
+import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, nextBattleRound, nextFloor, restHeal, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
@@ -48,7 +47,7 @@ const advance = (run: Run): void =>
     if (dot > 0) for (const p of run.floor.players)
     {
         const m = run.members[p] as Member;
-        if (run.boss?.ps.includes(p) || relicSum(m.relics, "noDot") > 0) continue;       // 砂時計の欠片は、継続ダメージを受けない
+        if (run.boss?.ps.includes(p) || perkSum(m, "noDot") > 0) continue;       // 砂時計の欠片は、継続ダメージを受けない
         m.hp = Math.max(0, m.hp - dot);
     }
     if (allDown(run)) { run.status = "lost"; return; }
@@ -270,8 +269,8 @@ function win(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): number
     const p = b.ps[0] as number;
     settleBattle(run, b, true);
     run.ev[p] = { type: "reward", choices: rewardChoices(run, 3, p), back: [...(fs.pos[p] as [number, number])] as [number, number] };
-    const coin = income(run, "fightWin") + relicSum((run.members[p] as Member).relics, "winCoin"); gainCoin(run, p, coin);
-    { const mw = run.members[p] as Member; if (mw.hp > 0) mw.hp = Math.min(floors.player.hp, mw.hp + relicSum(mw.relics, "winHeal")); }   // 傷薬の瓶
+    const coin = income(run, "fightWin") + perkSum(run.members[p] as Member, "winCoin"); gainCoin(run, p, coin);
+    { const mw = run.members[p] as Member; if (mw.hp > 0) mw.hp = Math.min(floors.player.hp, mw.hp + perkSum(mw, "winHeal")); }   // 傷薬の瓶・涙じみの杖など
     return coin;
 }
 
@@ -293,7 +292,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     const done = (msg: string, kind?: "chest" | "rest" | "trap"): ActResult =>
     {
         let text = msg;
-        if (kind) { const coin = income(run, kind) + (kind === "chest" ? relicSum((run.members[p] as Member).relics, "chestCoin") : 0); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
+        if (kind) { const coin = income(run, kind) + (kind === "chest" ? perkSum(run.members[p] as Member, "chestCoin") : 0); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
         finishEvent(fs, p); delete run.ev[p]; advance(run); return yes({ msg: text, log: text });
     };
     if (c === "opt")                                                // ？イベントの選択肢（data/events.json）

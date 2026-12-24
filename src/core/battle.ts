@@ -10,10 +10,22 @@ export type Target = "self" | "one" | "all";
 /** pat は [ダメージ, 狙い方] の並び。JSON から読んだものをそのまま渡せるように、型はゆるくしてある */
 export interface EnemySpec { name: string; max: number; pat: readonly (readonly (number | string)[])[] }
 /** 守りの強化カード（Guardian）の、その戦いの間の効果 */
-export interface Pwx { endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; growN?: number; counter?: number; rage?: boolean; cut?: number; cutUsed?: boolean; nextAtk?: number; assist?: number; assistT?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; hg?: number; nextMult?: number; luckEach?: number; coinEach?: number }
+export interface Pwx { endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; growN?: number; counter?: number; rage?: boolean; cut?: number; cutUsed?: boolean; nextAtk?: number; assist?: number; assistT?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; hg?: number; nextMult?: number; luckEach?: number; coinEach?: number; lowAtk?: number }
+/**
+ * 装備とレリックの、戦いに効く分の合計（gear.ts の battlePerks が作る）。0 は、効果なし。
+ * startBlock・firstEnergy・firstDraw＝最初の番だけの守り・エネルギー・引く枚数／charge＝最初の攻撃に＋／lowHpAtk＝体力が半分以下で攻撃＋／wager＝はじめに失う体力（攻撃の＋は、Battle.bonus に入っている）
+ * splash＝ほかの敵への％／endAtk＝番の終わりに残った守りの％／assist＝仲間の攻撃に追撃／counter＝反撃／cut＝番の最初の攻撃を減らす／gAll＝毎番の全員の守り／regen＝毎番の全員の回復／last＝1度だけ、この体力で耐える
+ * startPoison＝敵みんなに毒／healDmg＝回復のカードで敵にダメージ／luck＝運まかせの成功率／bleed＝攻撃した敵の出血／summon＝いっしょに戦う獣
+ */
+export interface PerkSum
+{
+    startBlock: number; firstEnergy: number; firstDraw: number; charge: number; lowHpAtk: number; wager: number;
+    splash: number; endAtk: number; assist: number; counter: number; cut: number; gAll: number; regen: number; last: number;
+    startPoison: number; healDmg: number; luck: number; bleed: Bleed; summon: { name: string; a: number; turns: number };
+}
 /** 召喚獣：持ち主の番の終わりに行動する。敵には狙われない。turns は残りの番数 */
 export interface Summon { name: string; a: number; g: number; h: number; turns: number; owner: number }
-export interface PlayerBattle { pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number } }
+export interface PlayerBattle { pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: { g: number; draw: number } }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -125,6 +137,36 @@ export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng
     b.st[p] = { draw: rng.shuffle(deck.map(c => ({ ...c }))), disc: [], hand: [], energy: P.energy, block: 0, done: b.turn > 0 };
 }
 
+/**
+ * 装備とレリックの効果を、その人に付ける。joinBattle のすぐあと、最初の番が配られる前に1回だけ呼ぶ。
+ * 途中参加の人にも同じように効くように、「最初の番だけ」の分は first・nextEnergy に置き、その人の最初の番（beginRound）で使う。
+ */
+export function equipPerks(b: Battle, p: number, k: PerkSum): void
+{
+    const s = b.st[p];
+    if (!s) return;
+    if (k.startBlock || k.firstDraw) s.first = { g: k.startBlock, draw: k.firstDraw };
+    if (k.firstEnergy) s.nextEnergy = (s.nextEnergy ?? 0) + k.firstEnergy;
+    if (k.charge) s.charge = (s.charge ?? 0) + k.charge;
+    if (k.splash) s.splash = k.splash;
+    if (k.bleed.dmg) s.pwBleed = { dmg: k.bleed.dmg, turns: k.bleed.turns };
+    const px: Pwx = {};
+    if (k.lowHpAtk) px.lowAtk = k.lowHpAtk;
+    if (k.endAtk) px.endAtk = k.endAtk;
+    if (k.assist) px.assist = k.assist;
+    if (k.counter) px.counter = k.counter;
+    if (k.cut) px.cut = k.cut;
+    if (k.regen) px.regen = k.regen;
+    if (k.last) px.last = true;
+    if (k.healDmg) px.healDmg = k.healDmg;
+    if (Object.keys(px).length) s.pwx = px;
+    if (k.gAll) b.gAll = (b.gAll ?? 0) + k.gAll;
+    if (k.luck) { b.luck = b.luck ?? {}; b.luck[p] = (b.luck[p] ?? 0) + k.luck; }
+    if (k.wager && isUp(b, p)) b.hp[p] = Math.max(1, (b.hp[p] ?? 0) - k.wager);
+    if (k.startPoison) for (const i of liveFoes(b)) { const st = foeSt(b, i); st.poison = (st.poison ?? 0) + k.startPoison; }
+    if (k.summon.a && (b.summons?.length ?? 0) < 3) (b.summons = b.summons ?? []).push({ name: k.summon.name, a: k.summon.a, g: 0, h: 0, turns: k.summon.turns, owner: p });   // 3体いるときは、カードで呼んだ獣を追い出さない
+}
+
 /** 新しい番を始める（手札を配り、エネルギーを戻し、守りを消す）。まだ入っていない人は入れる */
 export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly Card[]>, hps: Record<number, number> = {}): void
 {
@@ -137,6 +179,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (!isUp(b, p)) { s.done = true; continue; }
         s.energy = P.energy + (s.nextEnergy ?? 0) + (s.powerEnergy ?? 0); s.nextEnergy = 0; s.block = b.gAll ?? 0; s.done = false; s.dbl = false; if (s.pwx) { s.pwx.cutUsed = false; s.pwx.assistT = 0; if (s.pwx.counter) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + s.pwx.counter; } } s.free = false; s.noBlock = false;
         drawN(s, P.hand, rng);
+        if (s.first) { s.block += s.first.g; drawN(s, s.first.draw, rng); delete s.first; }                // その人の最初の番だけの効果（装備・レリック）
     }
     for (const p of b.ps)                                                                                   // 召喚獣の守り・灯守りの誓い・獣と共に
     {
@@ -205,7 +248,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     const grd = c.g > 0 ? c.g + (bo?.g ?? 0) + (def?.growG ?? 0) * c.n : 0;
     const px = (s.pwx = s.pwx ?? {});
     const dnCount = b.down.filter(q => q !== p).length, alone = alive(b).length <= 1, atkdMe = (b.atkd ?? []).includes(p), atkdOthers = (b.atkd ?? []).some(q => q !== p);
-    const extraA = (px.gAtk && s.block >= px.gAtk.min ? px.gAtk.a : 0) + (px.nextAtk ?? 0) + (def?.perHandGuard ?? 0) * s.hand.filter(h => h.g > 0).length
+    const extraA = (px.gAtk && s.block >= px.gAtk.min ? px.gAtk.a : 0) + (px.nextAtk ?? 0) + (px.lowAtk && (b.hp[p] ?? 0) * 2 <= P.hp ? px.lowAtk : 0) + (def?.perHandGuard ?? 0) * s.hand.filter(h => h.g > 0).length
         + (def?.perSummon ?? 0) * (b.summons?.length ?? 0) + (def?.perDown ?? 0) * dnCount + (def?.ifDown && dnCount > 0 ? def.ifDown : 0)
         + (def?.ifPoison && ts.poison ? def.ifPoison : 0)
         + ((def?.afterAlly && (atkdOthers || (alone && atkdMe))) ? def.afterAlly : 0) + ((def?.bothAtk && atkdMe && (atkdOthers || alone)) ? def.bothAtk : 0);
@@ -287,7 +330,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
         if (def.power.healEcho) px.healEcho = true;
         if (def.power.summonG) px.summonG = (px.summonG ?? 0) + def.power.summonG;
         if (def.power.assist) px.assist = (px.assist ?? 0) + def.power.assist;
-        if (def.power.endAtk) px.endAtk = def.power.endAtk;
+        if (def.power.endAtk) px.endAtk = Math.max(px.endAtk ?? 0, def.power.endAtk);
         if (def.power.gAtk) px.gAtk = def.power.gAtk;
         if (def.power.grow) px.grow = def.power.grow;
         if (def.power.counter) px.counter = (px.counter ?? 0) + def.power.counter;

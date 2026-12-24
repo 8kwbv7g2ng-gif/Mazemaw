@@ -1,5 +1,5 @@
 // 武器・防具の絵。絵は tools/make-gear-art.mjs で作る。描き方と大きさは、アイテム・レリックの絵（itemart.ts）にそろえてある。
-// キャラごとの武器・防具はまだ作らない（ユーザーが決めた）。絵が無い物には、布で包んだ「仮の絵」を出すので、data/gear.json に足すだけで画面は崩れない。
+// キャラが持っていたと考えられる50種（2026-12-24 に追加）の絵は、まだ無い。絵が無い物には、布で包んだ「仮の絵」を出すので、data/gear.json に足すだけで画面は崩れない。
 import w1 from "./art/gear_w1.webp";
 import w2 from "./art/gear_w2.webp";
 import w3 from "./art/gear_w3.webp";

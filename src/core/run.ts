@@ -1,10 +1,9 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, groupRule } from "./enemies";
-import { relicSum } from "./relic";
-import { bonusOf } from "./gear";
+import { battlePerks, bonusOf, perkSum } from "./gear";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
+import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle } from "./battle";
 import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -134,10 +133,9 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
-        for (const p of ps) joinBattle(b, p, (run.members[p] as Member).deck, rng, (run.members[p] as Member).hp);
+        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp); equipPerks(b, p, battlePerks(m)); }
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
 }
 
 /** 武器・防具の＋を、戦いに入れる */
@@ -155,6 +153,7 @@ export function joinRunBattle(run: Run, p: number): void
     const m = run.members[p] as Member;
     setBonus(run, b, p);
     withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp));
+    equipPerks(b, p, battlePerks(m));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
@@ -201,7 +200,7 @@ export function restHeal(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0 && (run.floor.noRevive ?? []).includes(p)) return 0;        // 命の献上をした人は、この階では蘇生できない
     const before = m.hp;
-    m.hp = Math.min(P.hp, m.hp + P.heal + relicSum(m.relics, "restPlus"));
+    m.hp = Math.min(P.hp, m.hp + P.heal + perkSum(m, "restPlus"));
     return m.hp - before;
 }
 
@@ -224,7 +223,7 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    const dmg = Math.ceil(P.trap * Math.max(0, 100 - perkSum(m, "trapHalf")) / 100);      // 幸運の硬貨・地図裏地の藍外套で、減る
     m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }

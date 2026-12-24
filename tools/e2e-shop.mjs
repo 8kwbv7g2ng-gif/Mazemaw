@@ -85,6 +85,17 @@ try
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
+    // 装備の段：押すと、くわしく見る画面（手がかりの文つき）が開き、そこから買える
+    for (const u of [host, guest]) await u.page.click("[data-act=tab][data-i='1']", F);
+    const cheap = await host.page.evaluate(() => [...document.querySelectorAll(".card.gear")].map(e => [e.dataset.sid, Number((e.textContent.match(/(\d+)コイン/) ?? [])[1])]).sort((a, b) => a[1] - b[1])[0]);
+    for (const u of [host, guest]) await u.page.click(`[data-act=look][data-sid='${cheap[0]}']`, F);
+    ok("装備を押すと、くわしく見る画面が開く", (await host.page.$$(".look .t")).length === 1);
+    await host.page.click(".look [data-act=buy]", F);
+    await guest.page.waitForFunction(() => document.querySelector(".look [data-act=buy]")?.textContent.includes("売り切れ"), null, { timeout: 8000 });
+    ok("ホストが買うと、同じ品を見ていたゲストの画面が「売り切れ」になる", true);
+    await guest.page.click("[data-act=lookclose]", F);
+    ok("装備の数が、2人とも1つ減る", (await tab(host.page, 1)).includes("3") && (await tab(guest.page, 1)).includes("3"));
+
     // 店を出る
     for (const u of [host, guest]) await u.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
