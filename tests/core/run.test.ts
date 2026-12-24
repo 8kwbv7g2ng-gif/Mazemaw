@@ -218,6 +218,15 @@ describe("save（版つきのセーブ）", () =>
         for (const res of reads) if (!res.ok) throw new Error(res.reason); else { expect(res.run.v).toBe(SAVE_VERSION); expect([res.run.solo[0]!.enemy.id, res.run.solo[0]!.mobs![0]!.id, res.run.solo[0]!.enemy.name]).toEqual(["s6", "s1", "石ネズミＡ"]); }
         const boss = newRun(3, 1); startBossBattle(boss, 0); expect(boss.boss!.enemy.id).toBeUndefined(); const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 6 })); expect(again.ok && again.run.boss).toEqual(boss.boss);
     });
+    it("版10（だれが踏んだかの記録が無い形）のセーブは、見えているマスを、全員が踏んだことにして読める", () =>
+    {
+        const old = JSON.parse(serialize(newRun(3, 2))), [sx, sy] = old.floor.map.start; old.v = 10;
+        for (const row of old.floor.map.tiles) for (const t of row) delete t.trod;
+        const res = parseSave(JSON.stringify(old));
+        if (!res.ok) throw new Error(res.reason);
+        expect(res.run.v).toBe(SAVE_VERSION);
+        for (const [y, row] of res.run.floor.map.tiles.entries()) for (const [x, t] of row.entries()) expect(t.trod).toEqual(x === sx && y === sy ? [0, 1] : undefined);
+    });
     it("版7（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
     {
         const r = newRun(3, 2);
