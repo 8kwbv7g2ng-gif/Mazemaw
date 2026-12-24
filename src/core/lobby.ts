@@ -1,4 +1,4 @@
-import { defaultChar, isPlayable } from "./characters";
+import { defaultChar, isPlayable, PLAYABLE } from "./characters";
 import { LobbyMsg, StartMsg, LobbyPlayer, PROTOCOL_VERSION } from "./protocol";
 
 export const MAX_PLAYERS = 4;
@@ -22,15 +22,20 @@ export class Lobby
             let i = this.reserved.findIndex((n, k) => k > 0 && n === name && !this.slots[k]);
             if (i < 0) i = this.reserved.findIndex((_, k) => k > 0 && !this.slots[k] && k < seats);
             if (i < 0) return null;
-            this.slots[i] = { id, name, char: defaultChar(i) }; return i;
+            this.slots[i] = { id, name, char: this.freeChar(i) }; return i;
         }
         for (let i = 0; i < MAX_PLAYERS; i++)
-            if (!this.slots[i]) { this.slots[i] = { id, name, char: defaultChar(i) }; return i; }
+            if (!this.slots[i]) { this.slots[i] = { id, name, char: this.freeChar(i) }; return i; }
         return null;
     }
 
-    /** キャラを選ぶ。選べないキャラの id が届いたら、いまのままにする（相手を信用しない）。同じキャラを2人が選ぶのは、いまは止めない（仮） */
-    pick(id: string, char: string | undefined): void { const s = this.slots.find(x => x?.id === id); if (s && isPlayable(char)) s.char = char; }
+    private taken(char: string, id: string): boolean { return this.slots.some(s => s && s.id !== id && s.char === char); }
+
+    /** 入ってきた人の、はじめのキャラ。番号から決まるキャラが先に選ばれていたら、空いているキャラにする（部屋は4人までで、選べるキャラは5人なので、必ず空きがある） */
+    private freeChar(i: number): string { return [defaultChar(i), ...PLAYABLE.map(c => c.id)].find(c => !this.taken(c, "")) ?? defaultChar(i); }
+
+    /** キャラを選ぶ。同じキャラは2人で選べず、早い者勝ち（2026-12-24 ユーザーの決定）。ほかの人が選んでいるキャラや、選べないキャラの id が届いたら、いまのままにする */
+    pick(id: string, char: string | undefined): void { const s = this.slots.find(x => x?.id === id); if (s && isPlayable(char) && !this.taken(char, id)) s.char = char; }
 
     leave(id: string): void { const i = this.slots.findIndex(s => s?.id === id); if (i > 0) this.slots[i] = null; }
 

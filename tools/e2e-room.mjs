@@ -77,7 +77,18 @@ try
     await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=yuno]", F); await host.page.click("[data-act=charok]", F);
     await guest.page.waitForFunction(() => document.querySelector("[data-act=char][data-id=yuno] em")?.textContent === "ホスト", null, { timeout: 15000 });
     ok("選んでいる途中に、ほかの人が選んだキャラが分かり、自分の選びかけは残る", await guest.page.evaluate(() => document.querySelector(".chr.on")?.dataset.id === "jack"));
+    await guest.page.click("[data-act=char][data-id=yuno]", F);
+    ok("ほかの人が選んだキャラは、押しても選べない", await guest.page.evaluate(() => document.querySelector(".chr[data-id=yuno]").disabled && document.querySelector(".chr.on").dataset.id === "jack"));
+    // 選びかけていたジャックを、ホストに先に取られる → 決められない。ホストが手放すと、また選べる
+    const hostPick = async id => { await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=" + id + "]", F); await host.page.click("[data-act=charok]", F); };
+    await hostPick("jack"); await guest.page.waitForFunction(() => document.querySelector("[data-act=charok]").disabled, null, { timeout: 15000 });
     if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/room-chars.png" });
+    // 画面に届く前に押したつもりで、ボタンの「押せない」を外して送る。ホストが断り、理由が出る
+    await guest.page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
+    await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ジャックは、ほかの人が先に選んだ"), null, { timeout: 15000 });
+    ok("同時に選んで先に取られたら、理由が出て、前のキャラのまま", (await guest.page.textContent(".over")).includes("★ゲスト（ノア）"));
+    await hostPick("yuno"); await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ホスト（ユノ）"), null, { timeout: 15000 });
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
     await guest.page.click("[data-act=charok]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => { const t = document.querySelector(".over")?.textContent ?? ""; return t.includes("ホスト（ユノ）") && t.includes("ゲスト（ジャック）"); }, null, { timeout: 15000 });
     ok("選んだキャラが、両方の部屋の画面に出る", true);

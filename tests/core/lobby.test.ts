@@ -115,6 +115,22 @@ describe("キャラを選ぶ", () =>
         l.join("a", "A"); expect(charsOf(l)).toEqual(["yuno", "jack", "vio"]);      // もう一度 hello が来ても、選んだキャラは変わらない
         expect(l.snapshot("a").players[1]).toEqual({ i: 1, name: "A", char: "jack" });
     });
+    it("同じキャラは2人で選べない（早い者勝ち）。手放せば、ほかの人が選べる", () =>
+    {
+        const l = new Lobby("H"); l.join("a", "A");
+        l.pick("a", "kiri"); expect(charsOf(l)).toEqual(["kiri", "noa"]);
+        l.pick("a", "noa"); expect(charsOf(l)).toEqual(["kiri", "noa"]);      // 自分のキャラを選び直しても、そのまま
+        l.pick("host", "jack"); l.pick("a", "kiri"); expect(charsOf(l)).toEqual(["jack", "kiri"]);
+        l.leave("a"); l.pick("host", "kiri"); expect(charsOf(l)).toEqual(["kiri"]);
+    });
+    it("後から入った人にも、空いているキャラが割り当たる。4人とも必ず別々", () =>
+    {
+        for (const c of PLAYABLE)
+        {
+            const l = new Lobby("H"); l.pick("host", c.id); for (const p of ["a", "b", "c"]) l.join(p, p);
+            expect(l.players()[0]!.char).toBe(c.id); expect(new Set(charsOf(l)).size).toBe(4);
+        }
+    });
     it("選べないキャラ・知らない id・知らない人は、無視する", () =>
     {
         const l = new Lobby("H"); l.join("a", "A");

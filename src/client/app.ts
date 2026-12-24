@@ -105,6 +105,15 @@ function readMp(): { names: string[]; run: Run } | null
 // ---------- 流れ ----------
 /** ひとり用：キャラを選ぶ画面を開く。前の続きは、ここではまだ消さない（「もどる」で戻れるように。消すのは、始めたとき） */
 function chooseSolo(): void { app.run = null; app.view = "chars"; render(); }
+let asked: string | null = null;      // ホストに「これにする」と送って、返事を待っているキャラ
+/** 同時に押して、先に取られたときは、理由を出す（黙って元のキャラのままにしない） */
+function answered(): void
+{
+    if (asked === null) return;
+    if (app.lobbyNames.some(p => p.i !== ME && p.char === asked)) app.status = (charDef(asked)?.name ?? "") + "は、ほかの人が先に選んだ";
+    else if (lobbyChar() !== asked) return;
+    asked = null;
+}
 /** 部屋で、自分が選んでいるキャラ。前の挑戦の続きでは、選べないので無い */
 const lobbyChar = (): string | undefined => app.lobbyNames.find(p => p.i === ME)?.char;
 
@@ -960,7 +969,7 @@ function myNameOrDefault(): string
 function roomEvents(resumeRun: Run | null)
 {
     return {
-        onLobby: (players: LobbyPlayer[], you: number) => { app.lobbyNames = players; app.me = ME = you; if (app.view !== "chars") app.view = "lobby"; render(); },
+        onLobby: (players: LobbyPlayer[], you: number) => { app.lobbyNames = players; app.me = ME = you; answered(); if (app.view !== "chars") app.view = "lobby"; render(); },
         onStatus: (t: string) => { app.status = t; render(); },
         onStart: () =>
         {
@@ -1000,6 +1009,7 @@ function copyCode(): void
 
 function leaveRoom(): void
 {
+    asked = null;
     app.room?.close(); app.room = null; app.run = null; app.view = "title"; app.paused = null; app.status = ""; app.lobbyNames = []; app.names = []; app.me = ME = 0; pendingBefore = "map";
     render();
 }
@@ -1065,7 +1075,7 @@ function onClick(ev: Event): void
     else if (a === "chars") { app.char = lobbyChar() ?? app.char; app.view = "chars"; render(); }
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
-    else if (a === "charok") { if (app.room) { app.view = "lobby"; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
+    else if (a === "charok") { if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
     else if (a === "next") dispatch({ t: "next" });
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
