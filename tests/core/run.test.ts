@@ -227,6 +227,11 @@ describe("save（版つきのセーブ）", () =>
         expect(res.run.v).toBe(SAVE_VERSION);
         for (const [y, row] of res.run.floor.map.tiles.entries()) for (const [x, t] of row.entries()) expect(t.trod).toEqual(x === sx && y === sy ? [0, 1] : undefined);
     });
+    it("版10のセーブで、地図のマスが壊れていても、変換の途中で落ちない", () =>
+    {
+        const old = { ...JSON.parse(serialize(newRun(3, 2))), v: 10 };
+        for (const floor of [undefined, null, {}, { map: null }, { map: { tiles: [null, [null]] } }]) expect(() => parseSave(JSON.stringify({ ...old, floor }))).not.toThrow();
+    });
     it("版7（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
     {
         const r = newRun(3, 2);

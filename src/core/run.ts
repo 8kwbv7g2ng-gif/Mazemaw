@@ -343,7 +343,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         const all = Array.from({ length: typeof old.players === "number" ? Math.min(4, old.players) : 0 }, (_, p) => p);      // 人数がおかしいセーブは、あとの validate が断る
         const floor = old.floor as { map?: { tiles?: { type?: string; seen?: boolean }[][] } } | undefined, tiles = floor?.map?.tiles;
         if (!Array.isArray(tiles)) return { ...old, v: 11 };
-        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => row.map(t => t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
+        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
     },
 };
 
