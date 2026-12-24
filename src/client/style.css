@@ -114,7 +114,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */
 .worn .card{padding-top:4px;height:148px}
 .worn .card:hover{transform:none}   /* 押すと、くわしく見る画面が開く。手札とちがい、持ち上げない */
-.worn .card .nm{white-space:normal;line-height:1.15}
+.worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
 .worn .card .ds b{font-size:14px}
 .worn .card.none{pointer-events:none}
 /* 店の武器・防具：横長のカード。絵と段の札が左、名前と効果が右 */

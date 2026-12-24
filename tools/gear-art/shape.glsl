@@ -15,7 +15,8 @@ const float EYE = 5.2, PI = 3.14159265;
 const float IRON = 5.0, STEEL = 24.0, RUST = 5.0, BRASS = 4.0, LEATHER = 1.0, WOOD = 6.0, CLOTH = 3.0, WRAP = 22.0, CORD = 12.0, INSIDE = 15.0, PAPER = 7.0, STRAP = 2.0;
 // 41 から先は、武器・防具だけの色（アイテムの絵には無い）。持ち主の服の色に合わせてある
 const float SILVER = 24.0, POWDER = 14.0, TRIM = 47.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, NAVY = 22.0, FAWN = 28.0, GAUZE = 32.0,
-    BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INK = 55.0, TEARS = 56.0;
+    BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INK = 55.0, TEARS = 56.0,
+    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0, SOLE_ = 2.0;
 
 float gGroove, gMark;    // いま調べている所の、溝の深さと、明るい印（色づけに使う）
 vec3 gLoc;
@@ -382,6 +383,7 @@ vec2 hiddenArmor(vec3 p)
 }
 
 //@rare.glsl
+//@special.glsl
 
 vec2 map(vec3 p)
 {
@@ -422,6 +424,46 @@ vec2 map(vec3 p)
     return oddCloak(p);
 #elif ITEM == 17
     return featherlessHat(p);
+#elif ITEM == 18
+    return sawSickle(p);
+#elif ITEM == 19
+    return chargeSword(p);
+#elif ITEM == 20
+    return bashedTower(p);
+#elif ITEM == 21
+    return crackedOrb(p);
+#elif ITEM == 22
+    return poisonNeedles(p);
+#elif ITEM == 23
+    return tearStaff(p);
+#elif ITEM == 24
+    return bittenFlute(p);
+#elif ITEM == 25
+    return reversedBook(p);
+#elif ITEM == 26
+    return heavyPurse(p);
+#elif ITEM == 27
+    return softShoes(p);
+#elif ITEM == 28
+    return rewoundBandage(p);
+#elif ITEM == 29
+    return spikedCuirass(p);
+#elif ITEM == 30
+    return caringHelm(p);
+#elif ITEM == 31
+    return duskHaori(p);
+#elif ITEM == 32
+    return mapCoat(p);
+#elif ITEM == 33
+    return gripHaori(p);
+#elif ITEM == 34
+    return nightCloak(p);
+#elif ITEM == 35
+    return pocketCoat(p);
+#elif ITEM == 36
+    return jesterHat(p);
+#elif ITEM == 37
+    return longMuffler(p);
 #endif
 }
 

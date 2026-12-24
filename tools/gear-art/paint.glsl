@@ -12,7 +12,8 @@ out vec4 o;
 const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WOOD = 6.0, PAPER = 7.0, CORD = 12.0, INSIDE = 15.0, NAVY = 22.0, SILVER = 24.0,      // 番号も、アイテムと同じ
     POWDER = 14.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, FAWN = 28.0, GAUZE = 32.0;
 // ここから先は、武器・防具だけの色。持ち主の服の色に合わせてある
-const float BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, TRIM = 47.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INKWET = 55.0, TEARS = 56.0;
+const float BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, TRIM = 47.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INKWET = 55.0, TEARS = 56.0,
+    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0;
 const vec3 KEY = vec3(-0.50, 0.72, -0.58);
 const vec3 INK = vec3(0.055, 0.045, 0.075);        // ペンの色。画面の地（skin.ts の dark #14111a）に寄せる
 
@@ -69,11 +70,17 @@ void pal(float m, out vec3 a, out vec3 b, out vec3 c, out float gloss)
     if (m == GEMV)    { a = vec3(0.14, 0.05, 0.26); b = vec3(0.49, 0.22, 0.78); c = vec3(0.88, 0.70, 1.00); gloss = 1.00; }
     if (m == INKWET)  { a = vec3(0.04, 0.04, 0.09); b = vec3(0.11, 0.10, 0.22); c = vec3(0.45, 0.45, 0.65); gloss = 0.45; }
     if (m == TEARS)   { a = vec3(0.24, 0.29, 0.42); b = vec3(0.60, 0.71, 0.84); c = vec3(0.88, 0.95, 1.00); }
+    if (m == CRYSTAL) { a = vec3(0.13, 0.09, 0.30); b = vec3(0.40, 0.36, 0.74); c = vec3(0.82, 0.86, 1.00); gloss = 1.00; }
+    if (m == GLOW)    { a = vec3(0.86, 0.50, 0.20); b = vec3(1.00, 0.78, 0.36); c = vec3(1.00, 0.96, 0.74); }
+    if (m == POISON)  { a = vec3(0.08, 0.20, 0.10); b = vec3(0.36, 0.66, 0.20); c = vec3(0.82, 0.98, 0.46); gloss = 0.45; }
+    if (m == SEA)     { a = vec3(0.06, 0.16, 0.19); b = vec3(0.20, 0.51, 0.49); c = vec3(0.56, 0.86, 0.77); }
+    if (m == SLATE)   { a = vec3(0.10, 0.12, 0.19); b = vec3(0.35, 0.44, 0.55); c = vec3(0.68, 0.77, 0.84); }
+    if (m == STAIN)   { a = vec3(0.32, 0.15, 0.15); b = vec3(0.80, 0.47, 0.40); c = vec3(0.97, 0.76, 0.66); }
     if (m == INSIDE)  { a = vec3(0.05, 0.04, 0.06); b = vec3(0.16, 0.12, 0.13); c = vec3(0.30, 0.23, 0.21); }
 }
 
 /** 布と同じ塗り方をする材質か */
-bool soft(float m) { return m == CLOTH || m == PAPER || m == GAUZE || m == BIRCH || m == FAWN || m == POWDER || (m > 40.5 && m < 52.5 && m != VERMILION) || m == TEARS; }
+bool soft(float m) { return m == CLOTH || m == PAPER || m == GAUZE || m == BIRCH || m == FAWN || m == POWDER || (m > 40.5 && m < 52.5 && m != VERMILION) || m == TEARS || m > 57.5 && m != POISON; }
 
 void main()
 {
@@ -120,7 +127,7 @@ void main()
             col *= 1.0 - 0.34 * smoothstep(0.72, 0.88, s1) - 0.24 * smoothstep(0.76, 0.90, s2); col += c * 0.30 * smoothstep(0.80, 0.92, n3(vec3(P.x * 10.0 - P.y * 6.0, P.y * 38.0 + P.x * 9.0, 3.0))) * smoothstep(0.25, 0.6, v);
         }
         // 溝（板の継ぎ目・切り傷）は暗く、縫い目は明るい糸で
-        col = mix(col, a * 0.45, smoothstep(0.25, 0.85, groove) * 0.85); vec3 yarn = mt == BONE ? (mark < 0.0 ? vec3(0.40, 0.17, 0.58) : vec3(0.10, 0.11, 0.24)) : mark < 0.0 ? vec3(0.72, 0.17, 0.16) : mt == GAUZE ? vec3(0.13, 0.22, 0.46) : vec3(0.90, 0.78, 0.56) * (0.55 + 0.6 * v); col = mix(col, yarn, smoothstep(0.35, 0.75, abs(mark)));      // 白い布の縫い目は、青い糸と赤い糸（−）。骨の軸は、紺のインクと紫のインク（−）
+        col = mix(col, a * 0.45, smoothstep(0.25, 0.85, groove) * 0.85); vec3 yarn = mt == CRYSTAL || mt == GLOW || mt == INKWET ? vec3(0.93, 0.97, 1.0) : mt == BLACK && mark < 0.0 ? vec3(0.74, 0.76, 0.84) : mt == BONE ? (mark < 0.0 ? vec3(0.40, 0.17, 0.58) : vec3(0.10, 0.11, 0.24)) : mark < 0.0 ? vec3(0.72, 0.17, 0.16) : mt == GAUZE ? vec3(0.13, 0.22, 0.46) : vec3(0.90, 0.78, 0.56) * (0.55 + 0.6 * v); col = mix(col, yarn, smoothstep(0.35, 0.75, abs(mark)));      // 白い布の縫い目は、青い糸と赤い糸（−）。骨の軸は、紺のインクと紫のインク（−）。水晶は、白いひび。黒い表紙は、銀の字（−）
         // 影の所の、ペンの斜線
         float wob = f2(px * 0.05) * 9.0, hs = abs(fract((px.x * 0.70 + px.y + wob) / 4.6) - 0.5) * 2.0;
         col = mix(col, a * 0.55, smoothstep(0.50, 0.85, hs) * smoothstep(0.44, 0.18, v) * smoothstep(0.30, 0.52, n2(px * 0.11)) * 0.62);

@@ -1,5 +1,5 @@
 // 武器・防具の絵を作る。絵はコードで描く方針なので、外の素材は使わない（背景の make-backdrops.mjs と同じ作り方）。
-// 立体を計算で組み立て（tools/gear-art/shape.glsl。レアは rare.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
+// 立体を計算で組み立て（tools/gear-art/shape.glsl。レアは rare.glsl、特殊効果は special.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
 // 絵柄・線の太さ・マスの中での大きさは、アイテムとレリックの絵（tools/make-item-art.mjs）に合わせる（ユーザーが決めた）。
 // 使い方：node tools/make-gear-art.mjs   （playwright が入っている環境で。1つだけなら ONLY=w1、下書きは SS=1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -18,6 +18,27 @@ const ITEMS = [
     { id: "a1", name: "革の鎧", shape: 3, wear: 0.60 },
     { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.22 },
     { id: "a3", name: "木の盾", shape: 5, wear: 0.55 },
+    // 特殊効果（形は tools/gear-art/special.glsl）
+    { id: "w15", name: "のこぎり刃の鎌", shape: 18, wear: 0.12 },
+    { id: "w16", name: "刃の欠けた突撃剣", shape: 19, wear: 0.45 },
+    { id: "w17", name: "殴り跡の大盾", shape: 20, wear: 0.30 },
+    { id: "w18", name: "ひび入りの水晶玉", shape: 21, wear: 0.03 },
+    { id: "w19", name: "量り売りの毒針", shape: 22, wear: 0.03 },
+    { id: "w20", name: "涙じみの杖", shape: 23, wear: 0.10 },
+    { id: "w21", name: "かじり跡の木笛", shape: 24, wear: 0.10 },
+    { id: "w22", name: "裏返しの黒い本", shape: 25, wear: 0.10 },
+    { id: "w23", name: "金色の重い財布", shape: 26, wear: 0.10 },
+    { id: "a13", name: "綿底の黒い布ぐつ", shape: 27, wear: 0.10 },
+    { id: "a14", name: "巻きなおした包帯", shape: 28, wear: 0.10 },
+    { id: "a15", name: "とげ打ちの胸当て", shape: 29, wear: 0.18 },
+    { id: "a16", name: "世話焼きの丸兜", shape: 30, wear: 0.18 },
+    { id: "a17", name: "夕焼けと雲の羽織", shape: 31, wear: 0.10 },
+    { id: "a18", name: "地図裏地の藍外套", shape: 32, wear: 0.10 },
+    { id: "a19", name: "片そでの白羽織", shape: 33, wear: 0.10 },
+    { id: "a20", name: "夜番の黒外套", shape: 34, wear: 0.10 },
+    { id: "a21", name: "札つきの緑外套", shape: 35, wear: 0.10 },
+    { id: "a22", name: "鈴なしの道化帽", shape: 36, wear: 0.10 },
+    { id: "a23", name: "長すぎるマフラー", shape: 37, wear: 0.10 },
     // レア（形は tools/gear-art/rare.glsl）
     { id: "w24", name: "片割れの小太刀", shape: 8, wear: 0.03 },
     { id: "w25", name: "二つのにぎり跡の大剣", shape: 9, wear: 0.30 },
@@ -33,7 +54,7 @@ const ITEMS = [
     { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4 },
 ];
 
-const dir = new URL("./gear-art/", import.meta.url), read = f => readFileSync(new URL(f, dir), "utf-8"), shape = read("shape.glsl").replace("//@rare.glsl", () => read("rare.glsl")), paint = read("paint.glsl");
+const dir = new URL("./gear-art/", import.meta.url), read = f => readFileSync(new URL(f, dir), "utf-8"), shape = read("shape.glsl").replace(/\/\/@(\w+\.glsl)/g, (_, f) => read(f)), paint = read("paint.glsl");
 const items = ITEMS.filter(i => !process.env.ONLY || process.env.ONLY.split(",").includes(i.id));
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
