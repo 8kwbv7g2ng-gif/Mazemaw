@@ -379,6 +379,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .gd{position:absolute;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:var(--text);font-family:var(--font-head);text-align:center;cursor:pointer}
 .gd :is(img,.itemart){display:block;filter:drop-shadow(0 3px 3px color-mix(in srgb,var(--dark) 80%,transparent))}
 .gd .coin img{filter:none}
+/* 押して反応するのは、傾けた絵やコストの丸ではなく、まっすぐな枠だけ。はみ出した角が隣の枠にかかると、押し間違える */
+.gd .lay,.bc .cost{pointer-events:none}
 .gd .lay{transform:rotate(var(--r,0deg));transition:transform .12s}
 .gd:hover .lay{transform:rotate(var(--r,0deg)) translateY(-3px)}
 .gd.on .lay{transform:translateY(-6px)}
@@ -397,15 +399,15 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .gd.own:hover{background:var(--goldBg2)}.gd.own.on{background:color-mix(in srgb,var(--cyan) 18%,transparent)}
 .gd:focus-visible,.deal:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 /* 店に並べる小さいカード。戦闘のカードと同じ絵を上いっぱいに置き、名前と数字を下から重ねる */
-.mc{position:relative;width:66px;height:90px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--cardBg);border:2px solid;border-radius:8px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
-.mc img{position:absolute;left:0;top:0;width:62px;height:53px;border-radius:6px 6px 0 0}
+.mc{position:relative;width:var(--card,66px);height:90px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--cardBg);border:2px solid;border-radius:8px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
+.mc img{position:absolute;left:0;top:0;width:100%;height:53px;object-fit:cover;border-radius:6px 6px 0 0}
 .gd .mc img,.fly .mc img{filter:none}
 .mc .in{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 7px;border-radius:0 0 6px 6px;background:linear-gradient(transparent,var(--cardBg) 9px)}
 .mc b{font-weight:400;font-size:12px;line-height:1.05;letter-spacing:-.6px;white-space:nowrap}
 .mc b.long{white-space:normal;text-wrap:balance}
 .mc em{display:flex;gap:3px;font-style:normal;font-size:15px;line-height:1;letter-spacing:-.5px;white-space:nowrap}
 .mc u{text-decoration:none}
-.mc .cost{position:absolute;z-index:1;left:-7px;top:-7px;width:20px;height:20px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-size:12px;line-height:16px;font-style:normal}
+.mc .cost{position:absolute;z-index:1;left:-7px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-size:15px;line-height:17px;font-style:normal}
 .gd.on .mc{box-shadow:0 0 12px var(--cyan);outline:2px solid var(--cyan)}
 /* 品書き */
 .slip{position:absolute;display:flex;flex-direction:column;padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--gold);border-radius:6px;box-shadow:0 4px 10px color-mix(in srgb,var(--dark) 80%,transparent)}

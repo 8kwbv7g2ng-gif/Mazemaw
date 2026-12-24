@@ -32,22 +32,26 @@ const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 357, tilt: [] };      
 /** 絵の大きさ。商人の品と、自分の荷物（飛んでいく絵も、同じ大きさから始まる） */
 export const ART = { good: 54, bag: 38 } as const;
 
+/** 小さいカードの高さ（style.css の .mc）と、ふだんの幅。枠がせまいときは、枠の幅まで細くする（隣のカードと重ならないように） */
+const CARD_H = 90, CARD_W = 66;
 const leftOf = (r: Row, i: number, n: number): number => r.x + i * Math.min(r.step, Math.floor(r.w / Math.max(1, n)));
 const tiltOf = (r: Row, i: number): number => r.tilt[i % Math.max(1, r.tilt.length)] ?? 0;
-const place = (r: Row, i: number, n: number): string => "left:" + leftOf(r, i, n) + "px;top:" + r.y + "px;width:" + r.size + "px;--r:" + tiltOf(r, i) + "deg";
+const place = (r: Row, i: number, n: number): string => "left:" + leftOf(r, i, n) + "px;top:" + r.y + "px;width:" + r.size + "px;--card:" + Math.min(CARD_W, r.size) + "px;--r:" + tiltOf(r, i) + "deg";
 /** 奥の列（カードとレリック）に並ぶ品か */
 const isFar = (x: { kind: Good["kind"] }): boolean => x.kind === "card" || x.kind === "relic";
 
 // 動き（shopfx.ts）の出発点と行き先。絵のまん中を指す
 export const MERCHANT_AT: Pt = [346, 142];
-export const PURSE_AT: Pt = [620, 344];
+/** 財布の欄の左上。PURSE_AT は、その中の金貨 */
+const PURSE = { x: 608, y: 318 } as const;
+export const PURSE_AT: Pt = [PURSE.x + 12, PURSE.y + 26];
 /** 荷物の列の、左から k 番目の絵 */
 export const bagAt = (k: number): Pt => [leftOf(BAG, k, 1) + 23, BAG.y + 22];
-/** 商人の品が置いてある所と、傾き */
+/** 商人の品が置いてある所と、傾き。レリックは、カードと足もとをそろえるため、30 下げてある（style.css の .gd.relic） */
 export function goodAt(sid: string, mates: number): { at: Pt; tilt: number }
 {
     const look = layoutFor(mates), me = shopSlots().find(x => x.sid === sid), far = !me || isFar(me), r = far ? look.far : look.near, row = shopSlots().filter(x => isFar(x) === far), i = Math.max(0, row.findIndex(x => x.sid === sid));
-    return { at: [leftOf(r, i, row.length) + r.size / 2, r.y + (me?.kind === "card" ? 45 : me?.kind === "relic" ? 57 : 27)], tilt: tiltOf(r, i) };
+    return { at: [leftOf(r, i, row.length) + r.size / 2, r.y + (me?.kind === "card" ? CARD_H / 2 : me?.kind === "relic" ? 30 + ART.good / 2 : ART.good / 2)], tilt: tiltOf(r, i) };
 }
 
 interface Own { slot: GearKind; i: number; price: number; face: Face }
@@ -110,7 +114,7 @@ export function shopHtml(s: ShopScene): string
     const breath = "position:absolute;left:236px;top:60px;clip-path:inset(0 0 14% 0);animation-delay:-" + Math.round(performance.now() % 4600) + "ms";
     return '<div class="abs lamp"></div>' + merchantImg(150, breath, "merchant") + rugHtml(look) + '<div class="say" style="left:396px;top:74px;width:182px">' + word + "</div>" +
         far.map((x, i) => goodHtml(s, x.sid, look.far, i, far.length)).join("") + near.map((x, i) => goodHtml(s, x.sid, look.near, i, near.length)).join("") + bagHtml(s) + slipHtml(s) +
-        '<div class="purse" style="left:608px;top:318px"><small>お金</small>' + coinHtml(s.me.coin, 20) + "</div>" +
+        '<div class="purse" style="left:' + PURSE.x + "px;top:" + PURSE.y + 'px"><small>お金</small>' + coinHtml(s.me.coin, 20) + "</div>" +
         (s.who ? '<button class="btn go" data-act="unwatch" style="left:688px;top:324px;width:100px;height:46px;font-size:14px;line-height:1.2">観戦をやめて<br>地図にもどる</button>' : '<button class="btn" data-act="shopout" style="left:700px;top:324px;width:88px;height:46px;font-size:15px">店を出る</button>') +
         '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (s.who ? s.who + " の買い物を観戦中（見るだけ）" : s.msg || "布の奥が商人の品、手前が自分の荷物。押すと、右に説明が出ます。買い終わったら「店を出る」。") + "</div>";
 }

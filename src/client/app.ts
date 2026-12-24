@@ -629,14 +629,16 @@ function shopScene(run: Run, ev: PendingEvent, pl: number): ShopScene
     return { stock: stockOf(run, ev), me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg), who: pl === ME ? null : esc(nameOf(pl)), mates: Object.keys(run.members).length - 1 };
 }
 
-/** 出来事の画面の左下に出す、体力・デッキ・装備の欄 */
-const statusHtml = (m: Member | undefined): string => '<div class="panel" style="left:24px;top:326px;width:240px;height:82px;padding:6px 10px;font-size:12px;line-height:1.4">体力 ' + (m?.hp ?? 0) + "／" + maxHpOf(m ?? {}) + "　デッキ " + (m?.deck.length ?? 0) + " 枚　" + currencyName + " " + (m?.coin ?? 0) + "<br>" + gearLine(m) + "</div>";
+/** 出来事の画面に出す、その人の体力・デッキの枚数・お金 */
+const statsOf = (m: Member | undefined): string[] => ["体力 " + (m?.hp ?? 0) + "／" + maxHpOf(m ?? {}), "デッキ " + (m?.deck.length ?? 0) + " 枚", currencyName + " " + (m?.coin ?? 0)];
+/** 宝箱とご褒美の左下に出す欄。仲間がいるときは、ほかの出来事の画面と同じく、上の帯と重なる自分の体力などは出さない（stats＝出すか） */
+const statusHtml = (m: Member | undefined, stats: boolean): string => '<div class="panel" style="left:24px;top:326px;width:240px;height:' + (stats ? 82 : 64) + 'px;padding:6px 10px;font-size:12px;line-height:1.4">' + (stats ? statsOf(m).join("　") : '<b style="color:var(--gold);font-weight:400">いまの装備</b>') + "<br>" + gearLine(m) + "</div>";
 
 function eventHtml(pl: number = ME): string
 {
-    const run = app.run as Run, ev = run.ev[pl] as PendingEvent, hp = run.members[pl]?.hp ?? 0, ro = pl !== ME;
+    const run = app.run as Run, ev = run.ev[pl] as PendingEvent, ro = pl !== ME, party = Object.keys(run.members).length > 1;
     if (ev.type === "shop") return hud() + shopHtml(shopScene(run, ev, pl));
-    if (ev.type === "chest" || ev.type === "reward") return hud() + lootHtml({ from: ev.type, cards: ev.type === "chest" ? chestLoot(run, ev) : ev.choices, me: run.members[pl] as Member, who: ro ? esc(nameOf(pl)) : null, party: Object.keys(run.members).length > 1 }, statusHtml(run.members[pl]));
+    if (ev.type === "chest" || ev.type === "reward") return hud() + lootHtml({ from: ev.type, cards: ev.type === "chest" ? chestLoot(run, ev) : ev.choices, me: run.members[pl] as Member, who: ro ? esc(nameOf(pl)) : null, party }, statusHtml(run.members[pl], ro || !party));
     const title = { rest: "休める場所だ", trap: "罠だ！", mystery: eventDef(ev.eid)?.name ?? "？イベント" }[ev.type];
     let body = "", btns = "";
     if (ev.type === "mystery")
@@ -647,7 +649,7 @@ function eventHtml(pl: number = ME): string
     }
     else if (ev.type === "rest")
     {
-        body = hp <= 0 ? "たき火の暖かさで、倒れていた体が動く。" : "たき火の暖かさに、少し気持ちが落ち着く。どうする？";
+        body = (run.members[pl]?.hp ?? 0) <= 0 ? "たき火の暖かさで、倒れていた体が動く。" : "たき火の暖かさに、少し気持ちが落ち着く。どうする？";
         btns = '<button class="btn" data-act="heal" style="left:300px;top:220px;width:250px;height:48px">体力を ' + restAmount(run.members[pl] as Run["members"][number]) + ' 回復する</button><button class="btn" data-act="up" style="left:300px;top:278px;width:250px;height:48px">カードを1枚、強くする（＋25％）</button>' + payHtml(run, pl);
     }
     else
@@ -657,8 +659,8 @@ function eventHtml(pl: number = ME): string
     }
     if (ro) btns = "";
     // 仲間がいるときは、左上に仲間の行が入るので、絵を少し小さくして下へ、体力や装備の枠を行の右へ動かす
-    const party = Object.keys(run.members).length > 1, art = party ? { x: 48, y: 218, s: 188 } : { x: 24, y: 80, s: 240 };
-    const who = run.members[pl], stats = ["体力 " + hp + "／" + maxHpOf(who ?? {}), "デッキ " + (who?.deck.length ?? 0) + " 枚", currencyName + " " + (who?.coin ?? 0)];
+    const art = party ? { x: 48, y: 218, s: 188 } : { x: 24, y: 80, s: 240 };
+    const who = run.members[pl], stats = statsOf(who);
     // 仲間がいるときの枠は幅が狭いので、1つずつ改行する。自分の体力などは上の帯にあるので、観戦している人の分だけ出す
     const info = party ? { at: "left:152px;top:" + SIDE_TOP + "px;width:132px;height:150px", text: '<h4 style="line-height:1.4">' + (ro ? esc(nameOf(pl)) : "いまの装備") + "</h4>" + [...(ro ? stats : []), gearLine(who).replace("　", "<br>")].join("<br>") }
         : { at: "left:24px;top:326px;width:240px;height:82px", text: stats.join("　") + "<br>" + gearLine(who) };
