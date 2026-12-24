@@ -14,7 +14,8 @@ export const SKIN = {
     goldBg: "#3a3020",     // 自分の枠の中
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
     atk: "#c0605a",        // 攻撃・敵の行動・危険
-    atkBg: "#3a2a2a",      // 敵の行動の枠の中
+    atkBg: "#3a2a2a",      // ボスのマスの中
+    hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体
@@ -39,6 +40,18 @@ export const SKIN = {
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
     ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
+    foeFx: {                // 敵の大技の光やほこり（仮）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
+        steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
+        ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
+        dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
+    },
+    mark: {                 // 敵の頭の上の印（intent.ts。仮）。出血・毒・弱体の色は、状態異常のマーク（ail）と同じにする（変更前は別の色で、印の「弱体」とマークの「毒」が同じ紫に見えた）
+        blade: "#d9d4e2",       // 武器の刃
+        bladeDark: "#8f889e",   // 刃の影・柄
+        flask: "#3a2b4c",       // 毒のびんのガラス
+        moon: "#cfc6b4",        // 休み・しびれの月
+        flame: "#ffe08a",       // やけどの炎の芯
+    },
     rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
@@ -68,8 +81,30 @@ export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 7
  */
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
-/** CSS から使えるように、変数にして <html> に付ける */
-export function applySkin(root: { style: { setProperty(name: string, value: string): void } }): void      // 画面の型（HTMLElement）に頼らない書き方。画面なしのテストからも、このファイルを読めるように
+/**
+ * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
+ * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
+ */
+export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+
+/**
+ * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
+ * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
+ * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
+ * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）／
+ * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
+ */
+export const FIELD = {
+    left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    fxFoe: { x: 530, y: 112 }, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
+} as const;
+/** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
+export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
+
+/** CSS から使えるように、変数にして <html> に付ける。型を HTMLElement にしないのは、色の表をテスト（画面なし）からも読むため */
+export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
     root.style.setProperty("--font-head", FONT.head);

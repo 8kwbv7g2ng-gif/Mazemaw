@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
-import { enemiesFor, groupRule } from "./enemies";
+import { enemiesFor, enemyIds, groupRule } from "./enemies";
 import { relicSum } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { bonusOf } from "./gear";
@@ -30,10 +30,12 @@ import { Rng } from "./rng";
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  *  8 …… ボスに負けても挑戦が続くようになり（2026-12-24 ユーザー決定）、地図の状態（floor）に bossHp（ボスの残り体力。まだ負けていなければ項目ごと無い）が増えた。
  *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
+ *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
+ *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -109,16 +111,17 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
-    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力は少なめ）
+    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力も攻撃も、1体のときより少なめ）
     {
         const g = groupRule();
         const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(([d, t]) => [(d as number) > 0 ? Math.floor(((d as number) * g.hitPercent + 50) / 100) : d as number, t as Target] as [number, Target]) }; };
+            const cut = (v: number, percent: number): number => Math.floor((v * percent + 50) / 100), attack = more.length > 1 ? g.threeAttackPercent : g.twoAttackPercent;
+            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
-            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat;
             b.mobs = more.map(mk);
             const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
@@ -283,13 +286,20 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
     },
-    7: old => ({ ...old, v: 8 }),
     6: old =>
     {
         const members: Record<string, unknown> = {}, picks: Record<string, number[]> = {};
         const upTo = Math.min(MAX_FLOOR, (typeof old.floorIndex === "number" ? old.floorIndex : 0) + 1);
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) { members[k] = { ...m, passives: [] }; picks[k] = Array.from({ length: upTo }, (_, i) => i + 1); }
         return { ...old, v: 7, members, picks };
+    },
+    7: old => ({ ...old, v: 8 }),
+    8: old =>
+    {
+        const ids = new Map(enemyIds()), named = (f: unknown): unknown => { const x = f as { name?: string }, id = ids.get((x?.name ?? "").replace(/[ＡＢＣ]$/, "")); return id ? { id, ...x } : f; };      // 末尾のＡＢＣは、群れの印
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
+        return { ...old, v: 9, solo };
     },
     5: old =>
     {
