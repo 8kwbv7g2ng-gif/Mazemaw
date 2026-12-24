@@ -1,0 +1,33 @@
+Open these two image links and look at both images before drawing. If you cannot open them, stop and tell me which one failed; do not guess.
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/style.jpg?v=856dfa5
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/2_defense.png?v=ec45dc1
+
+Image 1: the ART STYLE. Five finished heroes of my own game, in one shared style.
+Image 2: simple 3D dolls that show only the pose, the direction, the held objects, the colors and the size of three new heroes.
+
+Draw these three new heroes for the same game. Make ONE 16:9 image with THREE separate full-body figures side by side, in the same order, at the same places and with the same size differences as in image 2. Leave a clear empty gap between the figures; nothing of one figure touches or overlaps another.
+
+STYLE (most important): put next to image 1, the new heroes must look like finished art in this same style, for the same game, at the same level of detail:
+- fine dark ink outlines with changing thickness, thin inner lines for folds, seams, straps, buckles, cracks and strands of hair;
+- painted anime-style coloring with soft gradients plus clear, darker cel shadows, light coming from the upper left, small highlights on metal, leather, hair and eyes;
+- real, used materials: worn leather, scratched metal, cloth with weight and many folds, wood grain; slightly dark, rich, muted fantasy colors;
+- the same natural adult body proportions (about 7 heads tall; children about 5.5 to 6 heads tall), the same finely drawn faces, eyes and hands with five fingers.
+Do NOT copy the look of the dolls in image 2: no plain round shapes, no thick outline, no dot eyes, no flat colors, no ball hands, no empty surfaces.
+
+DIRECTION: all three face RIGHT, toward an enemy who stands off the right edge of the picture. Almost a side view, like image 1: head, chest, hips and feet point to the right, and we see the hero's right side (the near side). The face is in near profile and is not hidden. Nobody looks at the viewer. No front view.
+
+LEFT FIGURE: a short-tempered, stocky armored fighter in his thirties, broad and heavy.
+Look: An open-faced vermilion helmet with a gold brow band and two curved ivory bull horns; the face is visible: black eyebrows, a deep angry frown, clenched teeth. Worn vermilion (#c4482f) plate armor with a few small iron spikes riveted on the breastplate, thin gold trim, vermilion shoulder plates, knee guards and hip plates; navy-blue padded sleeves and trousers under the armor; brown boots. On the near (right) hand a big, dented iron gauntlet fist. One round red shield with a gold rim, a gold center spike and small steel studs.
+Pose (same as the doll): a boxer-like stance, legs wide, leaning forward. The near (right) iron fist is raised in front of the chest toward the enemy. The far (left) arm holds the round shield back, behind the body to the left, its front turned toward us.
+
+MIDDLE FIGURE: a kind, sturdy middle-aged woman, a former knight who looks after everyone like a mother.
+Look: A round steel-blue helmet with a gold band and a small gold knob on top, open face; warm, worried brown eyes with small wrinkles; light-brown hair tucked under the helmet, short at the neck. Blue plate armor on the chest, shoulders and arms, solid and rounded, worn by long use; a long cream-colored cloth apron-skirt with a blue hem over dark trousers; a brown leather belt with a small pouch; brown boots. Weapons: one long spear with a wooden shaft whose middle is blackened by soot, and one small blue heater shield with a plain cream cross band.
+Pose (same as the doll): a protective stance, legs apart. The far (left) arm holds the small shield up in front, toward the enemy. The near (right) arm is stretched out behind her to the left and holds the spear upright, its butt on the ground, as if keeping friends safely behind her.
+
+RIGHT FIGURE: a slim, tall, relaxed swordsman in his late twenties who is hard to read.
+Look: Dark-brown hair tied in a long high ponytail with an orange cord, some loose strands; narrow, sleepy eyes and a faint smile. A loose, wide-sleeved orange (#e07a32) haori coat with plain white borders at the sleeves and collar, a few small mended cuts, thin and light so that it sways; a white kimono under it; long, wide navy-blue hakama trousers; brown leather sandals with straps. The haori is plain: NO flame pattern, NO triangles, NO checks. One long sword in a plain dark-red scabbard at the far (left) hip, sheathed. No shield, no armor.
+Pose (same as the doll): standing easily and a little leaning back, as if bored. Both hands are tucked into the opposite wide sleeves in front of the belly. The scabbard sticks out behind him to the left. The hems and sleeves drift softly to the left.
+
+Clothes hide the body properly and fit a game for all ages. Every design is original: do not make anyone look like a character from an existing game, anime or manga.
+BACKGROUND: flat pure green #00FF00 everywhere, also between arms, legs and hair. No floor, no shadow on the ground, no glow or light around the bodies. Do not use this green on the heroes.
+Do NOT draw: the dolls, the heroes of image 1, text, names, numbers, borders, frames, extra arms, legs, fingers or weapons, more than THREE figures. Nothing is cropped: every body, weapon and cloth end is completely inside the picture with some space around it.

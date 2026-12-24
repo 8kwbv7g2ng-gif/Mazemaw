@@ -1,0 +1,33 @@
+Open these two image links and look at both images before drawing. If you cannot open them, stop and tell me which one failed; do not guess.
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/style.jpg?v=856dfa5
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/3_support.png?v=edf1756
+
+Image 1: the ART STYLE. Five finished heroes of my own game, in one shared style.
+Image 2: simple 3D dolls that show only the pose, the direction, the held objects, the colors and the size of three new heroes.
+
+Draw these three new heroes for the same game. Make ONE 16:9 image with THREE separate full-body figures side by side, in the same order, at the same places and with the same size differences as in image 2. Leave a clear empty gap between the figures; nothing of one figure touches or overlaps another.
+
+STYLE (most important): put next to image 1, the new heroes must look like finished art in this same style, for the same game, at the same level of detail:
+- fine dark ink outlines with changing thickness, thin inner lines for folds, seams, straps, buckles, cracks and strands of hair;
+- painted anime-style coloring with soft gradients plus clear, darker cel shadows, light coming from the upper left, small highlights on metal, leather, hair and eyes;
+- real, used materials: worn leather, scratched metal, cloth with weight and many folds, wood grain; slightly dark, rich, muted fantasy colors;
+- the same natural adult body proportions (about 7 heads tall; children about 5.5 to 6 heads tall), the same finely drawn faces, eyes and hands with five fingers.
+Do NOT copy the look of the dolls in image 2: no plain round shapes, no thick outline, no dot eyes, no flat colors, no ball hands, no empty surfaces.
+
+DIRECTION: all three face RIGHT, toward an enemy who stands off the right edge of the picture. Almost a side view, like image 1: head, chest, hips and feet point to the right, and we see the hero's right side (the near side). The face is in near profile and is not hidden. Nobody looks at the viewer. No front view.
+
+LEFT FIGURE: a calm, slow, mysterious fortune-teller, a slender adult woman.
+Look: A light violet (#8c6cc8) hooded robe reaching the ground, with very wide sleeves, dark-indigo borders at the sleeves and hem, and small, fine star stitches in gold thread; a gold cord belt; the hood is up, a few strands of long, pale silver-lilac hair come out of it. Half-closed, gentle eyes. One violet crystal ball, about the size of a head, with a thin crack inside.
+Pose (same as the doll): standing quietly. The near (right) hand is held out in front, palm up, and the crystal ball floats just above it, not touching the hand. The far (left) hand is held near the belly. She looks down into the ball. No light rays, no glow around the ball.
+
+MIDDLE FIGURE: a tall, thin, sarcastic medicine peddler and poison expert in his thirties.
+Look: Short, untidy ash-olive hair; narrow, foxy eyes and a crooked smile. A long, dark purple (#553a70) coat with an indigo lining, open at the front, over a pale beige shirt and dark navy trousers; brown gloves; a leather apron-belt around the hips full of small pockets with corked bottles, needles and price tags; worn brown boots. Three small corked glass bottles in his hand: yellow-green, pink and light blue.
+Pose (same as the doll): hunched forward, neck out. The near (right) hand is raised in front of the chest and shows the three small bottles, held between the fingers. The far (left) hand hangs behind the coat.
+
+RIGHT FIGURE: a composed swordswoman in her late twenties with perfect posture, the elder sister of the ninja in image 1.
+Look: Very long, straight black hair tied high with a red cord; calm gray-blue eyes. A white (#f3f0e8) haori with wide sleeves and thin indigo borders, one sleeve slightly creased; long, wide indigo (#2f477d) hakama trousers; dark split-toe boots; no armor. Weapon: one slender, straight-looking single-edged sword with a white grip and a small gold guard partly wrapped in cloth; its empty dark-indigo scabbard at the far (left) hip.
+Pose (same as the doll): standing perfectly upright, feet close together, shoulders relaxed. The near (right) hand holds the drawn sword low, the blade pointing down and forward to the right. The far (left) hand rests at the hip on the scabbard, which sticks out behind her to the left.
+
+Clothes hide the body properly and fit a game for all ages. Every design is original: do not make anyone look like a character from an existing game, anime or manga.
+BACKGROUND: flat pure green #00FF00 everywhere, also between arms, legs and hair. No floor, no shadow on the ground, no glow or light around the bodies. Do not use this green on the heroes.
+Do NOT draw: the dolls, the heroes of image 1, text, names, numbers, borders, frames, extra arms, legs, fingers or weapons, more than THREE figures. Nothing is cropped: every body, weapon and cloth end is completely inside the picture with some space around it.
