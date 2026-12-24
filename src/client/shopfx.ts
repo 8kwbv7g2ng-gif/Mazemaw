@@ -5,8 +5,9 @@ import { Member } from "../core";
 import { calm } from "./backdrop";
 import { Pt } from "./mapshape";
 import { MERCHANT_AT, PURSE_AT, bagAt, frameAt, ghostArt, goodAt } from "./shopview";
-import { goodsImg } from "./goodsart";
+import { coinImg } from "./inkart";
 import { Shelf, Trade, bagIndex, tradesSince } from "./trades";
+import { wareArt } from "./wares";
 
 /** 時間（ミリ秒）。待たされていると感じないよう、全部で1秒ほどにおさめる */
 const T = { lift: 110, fly: 520, old: 430, coin: 400, gap: 55, pop: 280, slide: 240, end: 1200 } as const;
@@ -39,7 +40,7 @@ function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): voi
     if (t.t === "sell")
     {
         const k = bagIndex(a, t.slot, t.i);
-        fly(stage, start, { art: goodsImg(t.id, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 70, size: [1.1, 0.7], turn: [0, -25], gone: true });
+        fly(stage, start, { art: wareArt(t.slot, t.id, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 70, size: [1.1, 0.7], turn: [0, -25], gone: true });
         slide(stage, start, k, 1);
         nod(merchant, start, T.old);
         const n = coinsFor(b.coin - a.coin), at = T.old * 0.6;
@@ -58,7 +59,7 @@ function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): voi
     run(dest, [{ scale: "1" }, { scale: "1.28" }, { scale: ".94" }, { scale: "1" }], start, land, T.pop);
     ping(stage, start, to, land);
     if (!mine) return;
-    if (t.old && slot) fly(stage, start, { art: goodsImg(t.old, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 60, size: [1, 0.7], turn: [0, -25], gone: true });
+    if (t.old && slot) fly(stage, start, { art: wareArt(slot, t.old, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 60, size: [1, 0.7], turn: [0, -25], gone: true });
     else if (slot && slot !== "item") slide(stage, start, k + 1, -1);
     const n = coinsFor(Math.max(0, a.coin - b.coin));
     coins(stage, start, n, PURSE_AT, MERCHANT_AT, 0);
@@ -118,7 +119,7 @@ function coins(stage: HTMLElement, start: number, n: number, from: Pt, to: Pt, a
     for (let i = 0; i < n; i++)
     {
         const off = (i % 3 - 1) * 9;      // 同じ所に重ならないように、着く場所を散らす
-        fly(stage, start, { art: goodsImg("coin", 32), from, to: [to[0] + off, to[1] + (i % 2) * 5], at: at + i * T.gap, ms: T.coin, lift: 74 + (i % 3) * 16, size: [1, 0.9], turn: [0, 200 + i * 40], gone: true, hop: 12 });
+        fly(stage, start, { art: coinImg(32), from, to: [to[0] + off, to[1] + (i % 2) * 5], at: at + i * T.gap, ms: T.coin, lift: 74 + (i % 3) * 16, size: [1, 0.9], turn: [0, 200 + i * 40], gone: true, hop: 12 });
     }
 }
 

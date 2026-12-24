@@ -3,6 +3,7 @@ import { Good } from "./map";
 import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
 import { RELICS, relicDef, relicSum } from "./relic";
+import { passiveSum } from "./passives";
 import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
@@ -48,11 +49,11 @@ export function makeStock(run: Run): Good[]
     });
 }
 
-/** 商人の値段（レリックの値引きを入れる）。1つは必ず払う */
-export function priceFor(m: { relics: string[] }, price: number): number
+/** 商人の値段（レリックとパッシブの値引きを入れる）。1つは必ず払う */
+export function priceFor(m: { relics: string[]; passives?: string[] }, price: number): number
 {
-    const off = relicSum(m.relics, "shopDiscount");
-    return off > 0 ? Math.max(1, Math.round(price * (100 - off) / 100)) : price;
+    const off = relicSum(m.relics, "shopDiscount") + passiveSum(m.passives, "shopOff");
+    return off > 0 ? Math.min(price, Math.max(1, Math.round(price * (100 - off) / 100))) : price;      // 値引きで、もとの値段より高くなることはない
 }
 
 /** 店の置き場所（makeStock が付ける sid と同じ並び）。売れた所を空けたまま見せるために、画面が使う */

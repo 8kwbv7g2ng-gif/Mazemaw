@@ -2,7 +2,7 @@
 // 宝箱（または戦利品の袋）から、カードが浮かび上がったように並べる。押すとそのままもらえるのは、前と同じ。
 // 店と違って品書きを出さないのは、選ぶ枚数が少なく（1〜4枚）、説明までカードに書いて見くらべられるため。
 import { Card, Member } from "../core";
-import { Shape, artUrl } from "./goodsart";
+import { Shape, artUrl } from "./inkart";
 import { SKIN, WARES as W } from "./skin";
 import { bigCard, cardFace } from "./wares";
 

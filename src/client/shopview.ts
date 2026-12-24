@@ -6,11 +6,10 @@ import { Pen } from "./mappen";
 import { Pt, seeded } from "./mapshape";
 import { newCanvas } from "./mapsheet";
 import { markSvg } from "./marks";
-import { GOODS_IDS, goodsImg } from "./goodsart";
 import { lootImg } from "./lootview";
 import { merchantImg } from "./merchant";
 import { SKIN, WARES as W } from "./skin";
-import { Face, coinHtml, faceImg, faceOf, gearFace, miniCard } from "./wares";
+import { Face, coinHtml, faceOf, gearFace, miniCard } from "./wares";
 
 /** 選んでいるもの。商人の品は sid、自分の荷物は場所で指す */
 export type ShopPick = { side: "buy"; sid: string } | { side: "sell"; slot: GearKind; i: number };
@@ -58,7 +57,7 @@ function owned(m: Member): Own[]
 export function ghostArt(g: Good, m: Member): string
 {
     const f = faceOf(g, m);
-    return f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + faceImg(f, 54) + "</span>" : faceImg(f, 54);
+    return f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + f.art(54) + "</span>" : f.art(54);
 }
 
 /** 商人の品1つ。売れた所は空けたままにする（詰めると、選ぼうとした品の場所がずれて、押し間違える） */
@@ -79,7 +78,7 @@ function bagHtml(s: ShopScene): string
     return label + list.map((o, k) =>
     {
         const on = s.pick?.side === "sell" && s.pick.slot === o.slot && s.pick.i === o.i;
-        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + "を売る　" + o.price + '" style="' + place(BAG, k, list.length) + '">' + faceImg(o.face, 38) + "<small>＋" + o.price + "</small></button>";
+        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + "を売る　" + o.price + '" style="' + place(BAG, k, list.length) + '">' + o.face.art(38) + "<small>＋" + o.price + "</small></button>";
     }).join("");
 }
 
@@ -95,7 +94,7 @@ function slipHtml(s: ShopScene): string
     const button = s.who ? "" : good
         ? '<button class="btn go deal' + (block ? " dim" : "") + '" data-act="buy" data-sid="' + good.sid + '">買う　' + coinHtml(priceFor(s.me, good.price), 17) + "</button>"
         : own ? '<button class="btn go deal" data-act="sell" data-slot="' + own.slot + '" data-i="' + own.i + '">売る　' + coinHtml("＋" + own.price, 17) + "</button>" : "";
-    return open + '<div class="top"><span class="pic">' + faceImg(f, 72) + '</span><span><b class="nm">' + f.name + "</b><small>" + f.tag + "</small></span></div><p>" + f.text + (block && !s.who ? '<small class="no">' + block + "</small>" : f.note ? "<small>" + f.note + "</small>" : "") + "</p>" + button + "</div>";
+    return open + '<div class="top"><span class="pic">' + f.art(72) + '</span><span><b class="nm">' + f.name + "</b><small>" + f.tag + "</small></span></div><p>" + f.text + (block && !s.who ? '<small class="no">' + block + "</small>" : f.note ? "<small>" + f.note + "</small>" : "") + "</p>" + button + "</div>";
 }
 
 export function shopHtml(s: ShopScene): string
@@ -119,12 +118,12 @@ const RUG_BOX = { x: 0, y: RUG.top - 8, w: 604, h: RUG.bottom - RUG.top + 24 } a
 const onRug = (u: number, v: number): Pt => { const l = RUG.tl + (RUG.bl - RUG.tl) * v, r = RUG.tr + (RUG.br - RUG.tr) * v; return [l + (r - l) * u, RUG.top + (RUG.bottom - RUG.top) * v]; };
 
 let warming = false;
-/** 地図を見ている間に、店と宝箱の絵を1つずつ描いておく。店に入った瞬間に全部描くと、遅いスマホで1秒近く止まる（4分の1の速さの計測で 0.7 秒だった） */
+/** 地図を見ている間に、筆で描く絵（宝箱・敷き布・商人・金貨）を1つずつ描いておく。店に入った瞬間に全部描くと、遅いスマホで1秒近く止まる（4分の1の速さの計測で 0.7 秒だった） */
 export function prepareArt(): void
 {
     if (warming) return;
     warming = true;
-    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), rugHtml, () => merchantImg(150), ...GOODS_IDS.map(id => () => goodsImg(id, 54))];
+    const jobs: (() => unknown)[] = [() => lootImg("chest", 240), () => lootImg("reward", 240), rugHtml, () => merchantImg(150), () => coinHtml(0, 13)];
     const next = (): void => { jobs.shift()?.(); if (jobs.length) later(); };
     const later = (): void => { if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 1000 }); else setTimeout(next, 60); };      // Safari には requestIdleCallback が無い
     later();

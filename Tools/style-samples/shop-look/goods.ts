@@ -1,82 +1,10 @@
-// 品物（武器・防具・アイテム・レリック）の絵。地図のマークと同じ筆の線に、淡い色と、影の斜線をのせる（絵は素材を使わず、コードで描く）。
-// 絵は 64×64 の升目で書く。形は SVG の path と同じ書き方（大文字の M L Q C Z と、だ円の O cx cy rx ry だけ）。
-// 光は左上から当たる。どの品物も同じ向きから照らすと、同じ棚に並べたときに、そろって見える。
-import { Pt, Rand, seeded } from "./mapshape";
-import { brush } from "./marks";
-import { SKIN, WARES as W } from "./skin";
+// 見本のために描いた、品物33種の絵。**ゲームでは使っていない**（ゲームの品物の絵は、ユーザーが決めた src/client/art/ の items・relics・gear_*）。
+// 見本5つを、選んだときのままの見た目で開けるように、ここに残してある。書き方は src/client/inkart.ts と同じ。
+import { COIN, Shape, artUrl } from "../../../src/client/inkart";
+import { SKIN, WARES } from "../../../src/client/skin";
 
-/** 形1つ。c＝塗り（省くと線だけ）、w＝線の太さ（0 で線なし）、ink＝線の色、a＝塗りの濃さ、flat＝影を付けない（光る物・液体のつや） */
-export interface Shape { d: string; c?: string; w?: number; ink?: string; a?: number; flat?: boolean }
-
-/** path の書き方を、線のひと筆ごとの点の並びにする。角で筆を止めて、次の線を引き直す（角まで丸くなると、やわらかい物に見える） */
-export function strokes(d: string): Pt[][]
-{
-    const out: Pt[][] = [], tok = d.match(/[MLQCZO]|-?[\d.]+/g) ?? [];
-    let i = 0, cmd = "", cur: Pt = [0, 0], from: Pt = [0, 0], run: Pt[] = [];
-    const num = (): number => Number(tok[i++]), pt = (): Pt => { const x = num(); return [x, num()]; };
-    const add = (seg: Pt[]): void =>
-    {
-        const a = run[run.length - 2], b = run[run.length - 1], c = seg[1];
-        if (a && b && c)
-        {
-            const t = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
-            if (Math.cos(t) > 0.82) { run.push(...seg.slice(1)); return; }
-        }
-        if (run.length > 1) out.push(run);
-        run = [...seg];
-    };
-    const curve = (f: (t: number) => Pt, n: number): Pt[] => Array.from({ length: n + 1 }, (_, k) => f(k / n));
-    while (i < tok.length)
-    {
-        if (/[A-Z]/.test(tok[i] as string)) cmd = tok[i++] as string;
-        const p = cur;
-        if (cmd === "M") { if (run.length > 1) out.push(run); run = []; cur = from = pt(); cmd = "L"; }
-        else if (cmd === "L") { cur = pt(); const q = cur; add(curve(t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], 4)); }
-        else if (cmd === "Q") { const a = pt(); cur = pt(); const q = cur; add(curve(t => { const u = 1 - t; return [u * u * p[0] + 2 * u * t * a[0] + t * t * q[0], u * u * p[1] + 2 * u * t * a[1] + t * t * q[1]]; }, 8)); }
-        else if (cmd === "C") { const a = pt(), b = pt(); cur = pt(); const q = cur; add(curve(t => { const u = 1 - t; return [u * u * u * p[0] + 3 * u * u * t * a[0] + 3 * u * t * t * b[0] + t * t * t * q[0], u * u * u * p[1] + 3 * u * u * t * a[1] + 3 * u * t * t * b[1] + t * t * t * q[1]]; }, 10)); }
-        else if (cmd === "O") { const [x, y] = pt(), [rx, ry] = pt(); if (run.length > 1) out.push(run); run = []; out.push(curve(t => { const g = -2.2 + t * Math.PI * 2.08; return [x + Math.cos(g) * rx, y + Math.sin(g) * ry]; }, 22)); }
-        else { if (Math.hypot(p[0] - from[0], p[1] - from[1]) > 0.3) { const q = from; add(curve(t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], 4)); } cur = from; cmd = "L"; }
-    }
-    if (run.length > 1) out.push(run);
-    return out;
-}
-
-/** だ円（O）を、Path2D で読める書き方に直す */
-const toPath = (d: string): Path2D => new Path2D(d.replace(/O\s*(-?[\d.]+)\s+(-?[\d.]+)\s+([\d.]+)\s+([\d.]+)/g, (_, x: string, y: string, rx: string, ry: string) => "M" + (Number(x) - Number(rx)) + " " + y + "a" + rx + " " + ry + " 0 1 0 " + 2 * Number(rx) + " 0a" + rx + " " + ry + " 0 1 0 " + -2 * Number(rx) + " 0Z"));
-
-/** 形を順に描く。size＝升目の大きさ（斜線の間かくと線のふるえを、これに合わせる） */
-export function drawShapes(ctx: CanvasRenderingContext2D, shapes: readonly Shape[], rand: Rand, size = 64, line = 1.7): void
-{
-    const big = size / 64;      // 大きい絵ほど、斜線とふるえを広げる。ただし同じ割合では広げない（線が太く粗くなり、拡大した絵に見える）
-    for (const s of shapes)
-    {
-        if (s.c)
-        {
-            const path = toPath(s.d), all = strokes(s.d).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
-            const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-            ctx.save(); ctx.globalAlpha = s.a ?? 1; ctx.fillStyle = s.c; ctx.fill(path); ctx.clip(path);
-            if (!s.flat)
-            {
-                const g = ctx.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.75, y1);
-                g.addColorStop(0, W.light + "66"); g.addColorStop(0.35, W.light + "10"); g.addColorStop(0.6, SKIN.dark + "20"); g.addColorStop(1, SKIN.dark + "a0");
-                ctx.fillStyle = g; ctx.fillRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4);
-                // 影の斜線：光の反対側（右下）だけ
-                const len = Math.hypot(x1 - x0, y1 - y0), gap = 2.5 * big ** 0.45;
-                ctx.strokeStyle = SKIN.dark; ctx.lineCap = "round";
-                for (let o = len * 0.52; o < len * 1.1; o += gap * (0.75 + rand() * 0.5))
-                {
-                    const k = 0.707, cx = x0 + o * (x1 - x0) / len, cy = y0 + o * (y1 - y0) / len, l = len * (0.2 + rand() * 0.35);
-                    ctx.lineWidth = 0.7 * big ** 0.3 * (0.7 + rand() * 0.6); ctx.globalAlpha = 0.30 + rand() * 0.25;
-                    ctx.beginPath(); ctx.moveTo(cx - k * l, cy + k * l); ctx.quadraticCurveTo(cx + rand() * 2, cy + rand() * 2, cx + k * l, cy - k * l); ctx.stroke();
-                }
-            }
-            ctx.restore();
-        }
-        const w = s.w ?? line;
-        if (w > 0) { ctx.fillStyle = s.ink ?? SKIN.ink; for (const p of strokes(s.d)) { const b = brush(p, w, rand, 0.22 * big ** 0.5, 1.9 * big ** 0.4); if (b) ctx.fill(new Path2D(b)); } }
-    }
-}
-
+/** 見本の絵だけで使う色を足したもの */
+export const W = { ...WARES, cork: "#b08a5c", cloth: "#8c4247", paper: "#d9c69c", steelBlue: "#93a5bd", rust: "#96705a", glass: "#5c7280", bottle: "#47614f", wind: "#a9cfd6" } as const;
 const D = SKIN.dark, thin = 1.1;
 const BOOT = "M22 8 L40 7 L41 34 Q44 40 54 42 Q60 45 58 53 L18 54 Q15 46 19 38 Z";
 const boot = (c: string, cuff: string, more: Shape[]): Shape[] => [{ d: BOOT, c }, { d: "M20 7 Q31 3 42 6 L42 15 Q31 12 21 16 Z", c: cuff }, { d: "M17 53 L59 52 L59 57 Q38 60 17 58 Z", c: W.leatherDark }, { d: "M33 27 L42 25 M34 33 L43 31", w: 1.4, ink: D }, ...more];
@@ -90,7 +18,7 @@ const heart = (x: number, y: number, r: number, c: string): Shape => { const f =
 const spark = (x: number, y: number, r: number, c: string = SKIN.gold): Shape => ({ d: "M" + x + " " + (y - r) + " Q" + x + " " + y + " " + (x + r) + " " + y + " Q" + x + " " + y + " " + x + " " + (y + r) + " Q" + x + " " + y + " " + (x - r) + " " + y + " Q" + x + " " + y + " " + x + " " + (y - r) + " Z", c, flat: true, w: 0 });
 
 /** 品物の id と絵。data/gear.json・data/relics.json に足したら、ここにも足す（無いときは「？」の包みが出る） */
-export const GOODS_ART: Record<string, readonly Shape[]> = {
+const GOODS_ART: Record<string, readonly Shape[]> = {
     // ---- 武器 ----
     w1: [{ d: "M53 6 L58 11 L27 45 L19 37 Z", c: SKIN.steel }, { d: "M53 11 L25 40", w: thin }, { d: "M11 34 Q14 31 17 34 L31 48 Q34 51 30 54 Q27 56 25 52 L13 40 Q9 37 11 34 Z", c: W.iron }, { d: "M19 43 L23 47 L13 57 L8 52 Z", c: W.leather }, { d: "M12 49 L16 53 M15 46 L19 50", w: thin }, { d: "O 9 56 4 4", c: W.iron }],
     w2: [{ d: "M58 4 L60 17 L31 48 L17 34 L46 5 Z", c: W.steelBlue }, { d: "M55 9 L26 40 L22 36", w: 1.3 }, { d: "M50 9 L24 35", w: 2.2, ink: W.light }, { d: "M8 30 L14 27 L20 33 L32 45 L38 51 L34 57 L28 52 L13 37 Z", c: SKIN.gold }, { d: "M17 43 L22 48 L12 58 L7 53 Z", c: W.cloth }, { d: "O 8 57 5 5", c: SKIN.gold }, { d: "O 23 42 3.6 3.6", c: SKIN.cyan, flat: true, w: 1 }],
@@ -131,29 +59,6 @@ export const GOODS_ART: Record<string, readonly Shape[]> = {
     r10: [{ d: "O 32 32 26 26", c: SKIN.gold }, { d: "O 32 32 20 20", w: thin }, { d: "M32 32 Q20 30 22 21 Q31 18 32 32 Q33 18 42 21 Q44 30 32 32 Q44 34 42 42 Q33 45 32 32 Q31 45 22 42 Q20 34 32 32 Z", c: SKIN.enemy }, { d: "M32 32 Q34 42 39 49", w: 1.7 }, { d: "M13 24 Q17 14 26 10", w: 2, ink: W.light }],
     r11: [{ d: "M16 6 L48 6 L48 12 L16 12 Z", c: W.bronze }, { d: "M19 12 L45 12 Q45 25 34 32 L30 32 Q19 25 19 12 Z", c: W.glass, a: 0.85 }, { d: "M23 20 Q32 17 41 20 Q39 27 33 31 L31 31 Q25 27 23 20 Z", c: SKIN.gold, w: 0 }, { d: "M30 32 L34 32 Q39 36 42 42 L36 40 L34 47 L28 43 L20 50 Q21 38 30 32 Z", c: W.glass, a: 0.85 }, { d: "M14 58 Q28 48 45 58 Z", c: SKIN.gold }, { d: "M46 46 L54 43 L52 53 Z", c: W.glass, a: 0.85 }, { d: "M32 34 L32 44", w: 1.4, ink: SKIN.gold }],
 };
-/** 絵がある品物の id（金貨も入れる） */
-export const GOODS_IDS: readonly string[] = ["coin", ...Object.keys(GOODS_ART)];
 const UNKNOWN: readonly Shape[] = [...pouch(W.sack, []), { d: "M25 36 Q26 30 32 30 Q39 31 38 37 Q36 41 32 43 L32 47 M32 52 L32 53", w: 2.8 }];
 
-/** 金貨 */
-export const COIN: readonly Shape[] = [{ d: "O 32 32 24 24", c: SKIN.gold, w: 3 }, { d: "O 32 32 17 17", w: 2, ink: W.goldDark }, { d: "M32 22 L32 42 M26 27 L38 27 M26 34 L38 34", w: 3, ink: W.goldDark }];
-
-const kept = new Map<string, string>();
-const DENSITY = 3;                       // 絵の細かさ（64 の升目の何倍で描いて、とっておくか）
-
-/** 形を1枚の絵にして、とっておく（画面は操作のたびに作り直すので、毎回は描かない） */
-export function artUrl(key: string, shapes: readonly Shape[], w = 64, h = 64, density = DENSITY, line = 1.7): string
-{
-    const have = kept.get(key);
-    if (have !== undefined) return have;
-    const cv = document.createElement("canvas"), pad = 4; cv.width = (w + pad * 2) * density; cv.height = (h + pad * 2) * density;
-    const ctx = cv.getContext("2d");
-    if (!ctx) return "";
-    ctx.scale(density, density); ctx.translate(pad, pad);
-    drawShapes(ctx, shapes, seeded(...[...key].map(c => c.charCodeAt(0))), Math.max(w, h), line);
-    const url = cv.toDataURL(); kept.set(key, url);
-    return url;
-}
-
-/** 品物の絵（id は gear.json・relics.json のもの） */
 export const goodsImg = (id: string, size: number, extra = ""): string => '<img alt="" draggable="false" src="' + artUrl("g:" + id, id === "coin" ? COIN : GOODS_ART[id] ?? UNKNOWN) + '" style="width:' + size + "px;height:" + size + "px;pointer-events:none;" + extra + '">';

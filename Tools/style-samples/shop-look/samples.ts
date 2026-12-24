@@ -3,9 +3,10 @@
 import "../../../src/client/style.css";
 import "./samples.css";
 import { Card, Good, Member, Run, buy, cardKind, currencyName, effDef, gearDef, isBattleUse, makeStock, newRun, priceFor, rarityOf, RARITY_NAMES, relicDef, sell, sellPrice, GearKind, ITEM_MAX } from "../../../src/core";
-import { Shape, artUrl, goodsImg } from "../../../src/client/goodsart";
+import { Shape, artUrl } from "../../../src/client/inkart";
+import { W, goodsImg } from "./goods";
 import { merchantImg } from "../../../src/client/merchant";
-import { MAP, SKIN, WARES as W, applySkin } from "../../../src/client/skin";
+import { MAP, SKIN, applySkin } from "../../../src/client/skin";
 import { newCanvas } from "../../../src/client/mapsheet";
 import { Pen } from "../../../src/client/mappen";
 import { Pt, seeded } from "../../../src/client/mapshape";

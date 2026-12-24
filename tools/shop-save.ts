@@ -1,6 +1,6 @@
 // e2e-shop.mjs 用：2人とも、商人のマスの隣にいる状態のセーブを作って、JSON で出す（ホストは、売るのを試すために武器を持つ）
 import { newRun, serialize } from "../src/core/index";
-const r = newRun(5, 2);
+const r = newRun(5, 2); r.picks = {};      // パッシブを選ぶ所は飛ばして、すぐ歩ける状態にする
 let f: [number, number] | null = null;
 for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "shop") { f = [x, y]; break; }
 const [x, y] = f!;

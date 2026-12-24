@@ -1,6 +1,6 @@
 // 旅の商人の絵。大きな荷物を背負い、フードの奥で目だけが光る（前の絵の特徴を残して、品物と同じ筆と影で描き直した）。
 // 升目は 240×250。下の端（y=215 より下）は、台や布の後ろに隠れる前提で描く。
-import { Shape, artUrl } from "./goodsart";
+import { Shape, artUrl } from "./inkart";
 import { SKIN, WARES as W } from "./skin";
 
 const D = SKIN.dark;

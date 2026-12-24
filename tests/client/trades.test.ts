@@ -10,7 +10,8 @@ const STOCK: Good[] = [
 /** 2人が、同じ店にいるところから始める */
 function shop(): { r: Run; look: () => ReturnType<typeof takeShelf> }
 {
-    const r = newRun(5, 2), stock = STOCK.map(g => ({ ...g }));
+    const r = newRun(5, 2); r.picks = {};      // パッシブを選ぶ所は飛ばす
+    const stock = STOCK.map(g => ({ ...g }));
     (r.floor.map.tiles[0]![0]!).stock = stock;
     for (const p of [0, 1]) { r.ev[p] = { type: "shop", at: [0, 0] } as NonNullable<Run["ev"][number]>; r.floor.step[p] = "event"; r.members[p]!.coin = 100; }
     return { r, look: () => takeShelf("0", stock, r.members) };

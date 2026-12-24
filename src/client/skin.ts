@@ -52,13 +52,9 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
-/**
- * 品物の絵（goodsart.ts）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所と中身だけ、上の SKIN の色を使う。
- * light＝つや・紙・包帯、glass＝びんのガラス、wind＝風の線
- */
+/** 筆で描く絵（inkart.ts：商人・宝箱・敷き布・カードの剣）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
-    light: "#f4ead2", leather: "#8d5c3a", leatherDark: "#54382b", wood: "#7d5533", cork: "#b08a5c", rope: "#d2b98a", cloth: "#8c4247", sack: "#8f7a5c", paper: "#d9c69c",
-    iron: "#6f717d", steelBlue: "#93a5bd", rust: "#96705a", bronze: "#a5793f", goldDark: "#8a5a1e", glass: "#5c7280", bottle: "#47614f", moss: "#5e7347", wind: "#a9cfd6",
+    light: "#f4ead2", leather: "#8d5c3a", leatherDark: "#54382b", wood: "#7d5533", rope: "#d2b98a", sack: "#8f7a5c", iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e", moss: "#5e7347",
     cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマント・フード・えり巻き
 } as const;
 
@@ -67,8 +63,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42 } as const;
 
 /** CSS から使えるように、変数にして <html> に付ける */
 export function applySkin(root: HTMLElement): void

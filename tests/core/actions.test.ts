@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, buyBlock, shopSlots, itemTargets, playCard, reach } from "../../src/core";
+import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, buyBlock, shopSlots, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+
+useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
+
+/** パッシブ以外のルールを確かめるので、1階のパッシブは選ばずに始める（選ぶ・効くの確かめは passives.test.ts） */
+const newRun = (seed: number, players: number): Run => { const r = newRunWithPick(seed, players); r.picks = {}; return r; };
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -33,6 +39,7 @@ function play(run: Run, p: number): boolean
 {
     const sc = sceneOf(run, p);
     if (sc === "map") { if (moves(run.floor, p).length === 0) return false; step(run, p); return true; }
+    if (sc === "passive") { const l = passiveOptions(run.members[p]!.char, run.picks[p]![0]!); act(run, p, { t: "passive", id: l[(run.seed + p) % l.length]!.id }); return true; }
     if (sc === "battle")
     {
         const b = battleOf(run, p)!, s = b.st[p]!;
@@ -171,7 +178,7 @@ describe("actions（仲間といっしょ）", () =>
         expect(defeated(r.boss ?? { enemy: { hp: 0 } } as never)).toBe(true);
         expect(r.boss).toBeNull(); expect(sceneOf(r, 0)).toBe("floorclear"); expect(sceneOf(r, 1)).toBe("floorclear");
         act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(0);
-        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("map");
+        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("passive"); expect(r.picks).toEqual({ 0: [2], 1: [2] });   // 新しい階は、パッシブを選ぶところから
     });
 });
 
@@ -379,6 +386,7 @@ describe("shop（通貨と商人）", () =>
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k10" })).toBe(12);                       // 集中（通常）
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k5" })).toBe(20);                        // 手当て（コスト2＝レア）
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k188" })).toBe(32);                      // 命の光（コスト3＝超レア）
+        for (const d of CARD_DEFS) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }), d.name).toBeGreaterThanOrEqual(12);   // どのカードも、タダにならない
     });
     it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
     {
@@ -416,11 +424,11 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
 {
     it("10回までは変わらず、超えると小鬼が強くなる。15回を超えると継続ダメージ。ボスは変わらない", () =>
     {
-        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(110); expect(enemyPercent(15)).toBe(150);
+        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(106); expect(enemyPercent(14)).toBe(124); expect(enemyPercent(15)).toBe(130); expect(enemyPercent(99)).toBe(130);   // 130％で止まる
         expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
         const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
         const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
-        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
+        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 130 + 50) / 100));
         expect(lb.enemy.pat[0]![0]).toBeGreaterThan(bb.enemy.pat[0]![0]);
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
         expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
