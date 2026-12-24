@@ -83,7 +83,17 @@
    "game": "src/client/art/jack.webp",
    "tall": 649,
    "floor": 712,
-   "x": 270
+   "x": 270,
+   "fine": {
+    "0": [
+     [
+      349,
+      188,
+      7,
+      0.3
+     ]
+    ]
+   }
   },
   "vio": {
    "who": "vio",
@@ -102,7 +112,17 @@
    "game": "src/client/art/kiri.webp",
    "tall": 645,
    "floor": 712,
-   "x": 270
+   "x": 270,
+   "fine": {
+    "0": [
+     [
+      366,
+      158,
+      11,
+      0.2
+     ]
+    ]
+   }
   },
   "noa": {
    "who": "noa",
@@ -113,6 +133,16 @@
    "floor": 752,
    "x": 290,
    "sheet": "Tools/character-src/repaint/noa_stand.webp",
+   "fine": {
+    "0": [
+     [
+      498,
+      242,
+      13,
+      1
+     ]
+    ]
+   },
    "wipe": {
     "0": [
      [
@@ -217,6 +247,22 @@
    "src": "Tools/character-src/kiri_body.webp",
    "sheet": "Tools/character-src/repaint/kiri_body.webp",
    "grow": 12,
+   "fine": {
+    "0": [
+     [
+      381,
+      159,
+      13,
+      0.2
+     ],
+     [
+      423,
+      164,
+      12,
+      0.2
+     ]
+    ]
+   },
    "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, two empty closed fists, many fine folds and hatching in the worn dark cloth, stitched aged leather pouches",
    "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap, belt and pouches, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes"
   },

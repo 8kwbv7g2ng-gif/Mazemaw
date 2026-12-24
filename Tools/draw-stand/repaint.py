@@ -162,9 +162,17 @@ def wipe(r, polys, far):
     return r * (1 - k) + np.median(r[far], 0) * k
 
 
-def tone(clear, im, w, extra=()):
-    """塗り直した絵を切り抜き、元の絵の色へもどす。色あいとこさは元の絵のまま、明るさは tone の割合だけもどす（0＝塗り直した絵のまま、1＝元の絵のまま）。
+def tint(r, was, m, size, q):
+    """元の絵 was の色へもどす。色あいとこさは元の絵のまま、明るさは q の割合だけもどす（0＝塗り直した絵のまま、1＝元の絵のまま）。size＝ならして比べる広さ。
     足し算でなく比率でもどすので、黒い線は黒いまま残る"""
+    new, old = finish.soft(r, m, size), finish.soft(was, m, size)
+    yn, yo = (np.maximum(x @ LUMA, 4)[..., None] for x in (new, old))
+    want = old * (1 + (yn / yo - 1) * (1 - q))
+    return r * np.clip((want + 6) / (new + 6), .25, 2.5)
+
+
+def tone(clear, im, w, extra=(), fine=()):
+    """塗り直した絵を切り抜き、元の絵の色へもどす。fine＝目のような小さな所で、まわりと混ぜずに細かくもどす円（x, y, 半径, 明るさをもどす割合）"""
     r = np.asarray(im.convert("RGB")).astype(np.float32)
     if extra:
         r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24)
@@ -177,10 +185,11 @@ def tone(clear, im, w, extra=()):
     r = fringe(spill(r, c), a, c)
     m = ((a > .8) & (clear[..., 3] > 200)).astype(np.float32)
     was = fringe(clear[..., :3].astype(np.float32), clear[..., 3] / 255, c, 14)            # 元の絵のふちに残っている背景の色を、写さないように
-    new, old = finish.soft(r, m, 5), finish.soft(was, m, 5)
-    yn, yo = (np.maximum(x @ LUMA, 4)[..., None] for x in (new, old))
-    want = old * (1 + (yn / yo - 1) * (1 - w.get("tone", .6)))
-    rgb = r * np.clip((want + 6) / (new + 6), .25, 2.5)
+    rgb = tint(r, was, m, 5, w.get("tone", .6))
+    iy, ix = np.ogrid[:a.shape[0], :a.shape[1]]
+    for x, y, rad, q in fine:
+        k = np.clip((1 - np.hypot(ix - x, iy - y) / rad) * 2.5, 0, 1)[..., None]      # ふちの4割で、だんだん混ぜる
+        rgb = rgb * (1 - k) + tint(r, was, m, 1.6, q) * k
     return np.dstack([rgb.clip(0, 255), a * 255]).round().astype(np.uint8)
 
 
@@ -265,7 +274,7 @@ def main():
             print(n, "まだ塗り直していない絵があるので、仕上げない")
             continue
         for d in mine:
-            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, job.get("wipe", {}).get(str(d["k"]), ()))
+            d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "fine")))
         if "game" in job:
             stand(mine[0]["art"], job, n)
         if "sheet" in job:
