@@ -79,6 +79,34 @@ try
     const [wh, wg] = [await who(host.page), await who(guest.page)];
     ok("2人とも、同じ商人に会う（絵も、その商人）", wh === wg && /_1$/.test(wh) && !/^undefined| $|^ /.test(wh), wh + " / " + wg);
 
+    // どの段でも、ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、カードと重ならず、文字も収まっている
+    const tight = []; let sells = 0;
+    for (let i = 0; i < 4; i++)
+    {
+        await host.page.click(`[data-act=tab][data-i='${i}']`, F); await sleep(200);
+        if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/shop" + i + ".png" });
+        const r = await host.page.evaluate(() =>
+        {
+            // 石板の絵はボタンの外まであるので、文字そのものの場所で、はみ出しを見る
+            const spill = e => { const q = e.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(e.querySelector(".cap") ?? e); const c = t.getBoundingClientRect(); return c.left < q.left || c.right > q.right || c.top < q.top || c.bottom > q.bottom; };
+            const box = e => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight, w: e.offsetWidth, h: e.offsetHeight, n: e.textContent.trim(), over: spill(e) });
+            const gap = (a, b) => Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);      // 縦か横に、どれだけ離れているか（負なら重なり）
+            const btns = [...document.querySelectorAll("[data-act=tab],[data-act=buy],[data-act=sell],[data-act=shopout]")].map(box), cards = [...document.querySelectorAll("#stage .card")].map(box), bad = [];
+            btns.forEach((a, i) =>
+            {
+                if (a.w < 40 || a.h < 40) bad.push(a.n + " 大きさ" + a.w + "×" + a.h);
+                if (a.over) bad.push(a.n + " 文字がはみ出す");
+                for (const b of [...btns.slice(i + 1), ...cards]) if (gap(a, b) < 6) bad.push(a.n + "と" + b.n.slice(0, 8) + " すき間" + gap(a, b));
+            });
+            // 品物は見るだけ。さわれると、浮き上がって段のボタンをおおう
+            for (const c of document.querySelectorAll("#stage .card")) if (getComputedStyle(c).pointerEvents !== "none") bad.push(c.textContent.trim().slice(0, 8) + " さわると浮く");
+            return { bad, sells: document.querySelectorAll("[data-act=sell]").length };
+        });
+        tight.push(...r.bad.map(b => "段" + i + "：" + b)); sells += r.sells;
+    }
+    await host.page.click("[data-act=tab][data-i='0']", F); await sleep(200);
+    ok("店のボタンは、どの段でも指で押せる大きさで、重ならない（売る5個も）", tight.length === 0 && sells === 5, tight.slice(0, 6).join("／") + (sells === 5 ? "" : " 売る" + sells + "個"));
+
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
