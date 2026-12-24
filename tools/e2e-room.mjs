@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
-const PEER_PORT = 9181, WEB_PORT = 8181;
+const PEER_PORT = Number(process.env.PEER_PORT || 9181), WEB_PORT = Number(process.env.PORT || 8181);      // 変えると、いくつか同時に走らせられる
 PeerServer({ port: PEER_PORT, host: "127.0.0.1", path: "/", allow_discovery: false });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
@@ -24,7 +24,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/あなたの番/g, "").replace(/（）/g, "")).join("|"));
+const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 
 async function open(name)
 {
@@ -49,7 +49,7 @@ async function bot0(u)
             const c = (await p.$(".card.t-atk")) || (await p.$(".card"));
             if (!c) break; await c.click(F); await sleep(40);
         }
-        if ((await screen(p)) === "battle") await p.click("[data-act=end]", F).catch(() => {});
+        if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
     else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
@@ -73,18 +73,40 @@ try
     await host.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     ok("始めると、両方が地図の画面になる", true);
-    const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl b")].map(e => e.textContent));
+    const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl .who b,.pl.mate>b")].map(e => e.textContent));
     const hn = await names(host.page), gn = await names(guest.page);
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
 
+    // 設定：ゲストは「自動で観戦」をオンにする。ホストは設定を開いたまま、ゲストが動いても画面が閉じない・作り直されないことを見る
+    await guest.page.click("[data-act=set]", F); await guest.page.click("[data-card=party]", F); await guest.page.click("[data-set=watch][data-i='1']", F); await guest.page.click("[data-do=close]", F);
+    await host.page.click("[data-act=set]", F); await host.page.evaluate(() => { document.querySelector(".settings").mark = 1; });
+    ok("設定の「つながり」に、2人いると出る", await host.page.evaluate(() => { document.querySelector("[data-card=party]").click(); return document.querySelector("[data-row=conn]").textContent; }).then(t => t.includes("2人")));
+    // ゲストが、何か起きるマスに着くまで歩く（何も無いマスでは番が終わらず、上の帯や仲間の行の中身が変わらない）
+    const seenHost = await bar(host.page);
+    for (let k = 0; k < 12 && (await bar(host.page)) === seenHost; k++) { await bot(guest); await sleep(200); }
+    ok("設定を開いている間も、ゲームは進む", (await bar(host.page)) !== seenHost, await bar(host.page));
+    ok("仲間が動いても、開いている設定の画面は、作り直されずに残る", await host.page.evaluate(() => document.querySelector(".settings")?.mark === 1));
+    await host.page.keyboard.press("Escape");
+    ok("Esc で、設定が閉じる", (await host.page.$(".settings")) === null);
+    for (const u of [host, guest]) await u.page.evaluate(() => { window.flashes = 0; new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.className === "turnflash") window.flashes++; }))).observe(document.getElementById("stage"), { childList: true }); });
+    let auto = false, lost = 0;
+
     // 両方がしばらく遊ぶ
     let rounds = 0, watched = false, watchText = "";
-    for (let i = 0; i < 30; i++)
+    for (let i = 0; i < 60 && (i < 30 || !watched || !auto); i++)      // 場面は運で決まるので、見たい場面が来ていなければ、少し長く遊ぶ
     {
         await bot(host); await bot(guest); await sleep(120);
         const [a, b] = [await screen(host.page), await screen(guest.page)];
+        // 自動の観戦を1度見たら、ゲストの設定をオフにもどす（あとは2人とも、手で開くほうを確かめる）
+        if (!auto && b === "map" && await guest.page.evaluate(() => (document.querySelector(".bar")?.textContent ?? "").includes("観戦中")))
+        {
+            auto = true;
+            await guest.page.evaluate(() => { for (const q of ["[data-act=set]", "[data-card=party]", "[data-set=watch][data-i='0']", "[data-do=close]", "[data-act=unwatch]"]) document.querySelector(q)?.click(); });
+        }
+        // 自分が待っていて、相手が戦っているか選んでいるなら、観戦のボタンが必ずある
+        for (const u of [host, guest]) lost += await u.page.evaluate(() => { const d = [...document.querySelectorAll(".pl")], me = d.find(e => e.classList.contains("me")), it = d.find(e => e !== me); return me?.dataset.doing === "wait" && document.getElementById("stage").dataset.screen === "map" && ["battle", "event"].includes(it.dataset.doing) && !document.querySelector("[data-act=watch],[data-act=unwatch]") ? 1 : 0; });
         if (!watched)
-            for (const u of [host, guest])
+            for (const u of auto ? [host, guest] : [host])      // 自動で観戦に入る間のゲストは、手で開く確かめに数えない
             {
                 const w = await u.page.$("[data-act=watch]");
                 if (w) { await w.click(F); await sleep(200); const t = await u.page.evaluate(() => document.querySelector(".bar")?.textContent || ""); watched = t.includes("観戦中"); watchText = t; if (watched && process.env.SHOT) await u.page.screenshot({ path: process.env.SHOT });
@@ -95,6 +117,10 @@ try
         rounds++;
     }
     ok("待っている間に、ほかの人の画面を観戦できた（見るだけの表示）", watched, watchText);
+    ok("待っている間、相手が戦っているか選んでいれば、観戦のボタンがいつもある", lost === 0, "無かった回数 " + lost);
+    ok("「自動で観戦」をオンにしたゲストは、押さなくても観戦に入った", auto);
+    const flashes = [await host.page.evaluate(() => window.flashes), await guest.page.evaluate(() => window.flashes)];
+    ok("待ったあと自分の番が来ると、画面のふちが光った", flashes[0] + flashes[1] > 0, flashes.join("回／") + "回");
     await sleep(600);
     const [hb, gb] = [await bar(host.page), await bar(guest.page)];
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
