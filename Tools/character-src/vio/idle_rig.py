@@ -131,7 +131,7 @@ def carried(p, pivot, to, deg):
 
 # ---- 2. 絵を読んで、足もとをそろえる -------------------------------------------------
 def load():
-    spec = importlib.util.spec_from_file_location("art", HERE.parents[2] / "tools/make-frame-art.py")
+    spec = importlib.util.spec_from_file_location("art", HERE.parents[2] / "tools/check-pose-sheets.py")
     art = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(art)
 

@@ -1,81 +1,62 @@
-# 絵の依頼ボックス（Muse への依頼と、できた絵の置き場所）
+# Muse 依頼ボックス（絵の依頼と、できた絵の置き場）
 
-キャラの動きの絵を Muse に頼むときは、依頼文・見本・できた絵を、すべてこのリポジトリに置く（2026-12-23 ユーザーが決めた）。チャットには、このファイルの URL だけを書く。
+Muse（Meta の AI）への絵の依頼は、このファイルから始める。できた絵もリポジトリに入れる。
 
-URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/docs/muse-inbox.md`（取り込んだら、URL のブランチの名前を直す）
+- **ジャック**：[docs/muse/jack.md](muse/jack.md)（今頼むもの：被ダメージの2枚目と3枚目。貼る文は、そのページにある）
+- **ヴィオ**：[docs/muse/vio.md](muse/vio.md)（次に頼むもの：攻撃の前半と後半。貼る文は、そのページから開ける）
+- **ユノ**：この下（今頼むものは無い）
 
-## 使い方
+## 使い方（人が読む所）
 
-依頼文を Muse に貼るだけでよい。画像は付けない（ユーザーが決めた：プロンプトだけで指示できる形）。
+1. Muse の**新しい会話**に、次の文を貼る（これは6回目の例。ほかの回は、2行目を下の表のアドレスに変える）。**いま頼む物は無い。** 魔法・ガード・被ダメージは、もう届いている絵だけで作れたので、ほかの動きも、Claude が先に今ある絵で試し、作れない物だけを頼む
 
-1. 下の表の「依頼文」を開き、全部コピーして Muse に貼る
-2. Muse が GitHub につながっていれば、絵は `Tools/character-src/<キャラ>/` に直接入る。つながっていなければ絵が表示されるので、[この画面](https://github.com/8kwbv7g2ng-gif/mazemaw/upload/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio)から入れて、緑の「Commit changes」を押す
-3. Claude に「置いた」と伝える。Claude が見本と並べて動かし、下の表の「状態」を直す
+   ```text
+   Open this page, load the two images listed there, and make the image with the prompt written there.
+   https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md
+   ```
 
-依頼文の中には、キャラの絵と見本の URL、守ること、絵の置き場所と名前が入っている。Muse が画像を開けないときは、描かずにそう言う。その場合だけ、依頼文の1と2の画像を付けて、同じ文で頼み直す。
+2. できた絵を、Claude のチャットに送る（何回目かも書く）。Claude がリポジトリに入れて、見本と見比べる
 
-## 依頼中：ヴィオの動き #40
+- Muse がページや絵を開けないときは、下の「依頼書」を開き、並んでいる絵を上から順に添付して、依頼文を貼る
+- キリの依頼は `Tools/pose-guides/kiri-request/README.md` にまとめてある（次は防御）
+- 1枚ずつ頼む（1回の返事に1枚）。届いた絵が見本と合っているのを Claude が確かめてから、次の回へ進む
 
-| 順 | 動き | 人数 | 依頼文（全部コピーして貼る） | 見本（確かめる用） | 状態 |
-|---|---|---|---|---|---|
-| 1 | 立ち絵（敵の方を向いた、全コマの元） | 1人 | [key.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/key.txt) | [key.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/key.png) | できた：`Tools/character-src/vio/key.png`。全コマの元に使う |
-| 2 | 待機（1〜4） | 4人 | [sheet1a_idle.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1a_idle.txt) | [sheet1a_idle.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1a_idle.png) | できた：`sheet1a_idle.png` |
-| 3 | 待機（5〜7。腰の地図をつかんで、上げる） | 3人 | [sheet1b_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1b_map.txt) | [sheet1b_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1b_map.png) | できた：`sheet1b_map.png`。形は見本と少し違うが、寝かせて読む所まで描かれている（下の点検）。待機の動きは、これで決まり（ユーザー） |
-| 4 | 待機（8〜10。前に広げて、敵の方へ寝かせて読む） | 3人 | [sheet1c_map.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet1c_map.txt) | [sheet1c_map.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet1c_map.png) | 頼まない（3の絵で足りて、待機が決まった） |
-| 5 | 攻撃（前半） | 4人 | [sheet2a_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2a_attack.txt) | [sheet2a_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2a_attack.png) | 次に頼む。見本を大きく作り直した（正方形に4人） |
-| 6 | 攻撃（後半） | 4人 | [sheet2b_attack.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet2b_attack.txt) | [sheet2b_attack.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2b_attack.png) | 5と続けて頼む（同じ会話で頼むと、顔と服がそろいやすい） |
-| 7 | ガード | 8人 | [sheet4_guard.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet4_guard.txt) | [sheet4_guard.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet4_guard.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 8 | 被ダメージ | 8人 | [sheet5_damage.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet5_damage.txt) | [sheet5_damage.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet5_damage.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 9 | 死亡（前半） | 8人 | [sheet6_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet6_down.txt) | [sheet6_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet6_down.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
-| 10 | 死亡（後半） | 6人 | [sheet7_down.txt](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/docs/muse-prompts/vio/sheet7_down.txt) | [sheet7_down.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet7_down.png) | 攻撃が決まってから。見本を大きく作り直すので、まだ頼まない |
+## For Muse
 
-元の絵は [0_vio.png](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/0_vio.png)。できた絵は `Tools/character-src/vio/` に、見本と同じ名前で置く。名前を変えられないときは、そのまま置けば Claude が直す。
+Do only the request whose address the user gave you. If there is no address, ask for the number and use the list below.
 
-依頼文は `Tools/pose-guides/vio/src/prompts.mjs` が作る。直すときは、`.txt` ではなくこちらを直す。取り込んでブランチが変わったら、新しいブランチの名前を付けて作り直す。
+1. Open the request file. It lists two images and the prompt.
+2. Load the listed images, in that order, and use them as Image 1 and Image 2.
+3. Generate ONE image with the prompt, exactly as written. If you cannot load the images, stop and ask the user to attach them. Do not draw from the text alone.
+4. Show the image in the chat at full size, so that the user can save it. Do not try to upload it to GitHub.
 
-### 届いた絵の点検
+## 依頼書（requests）
 
-- 2026-12-23 待機の1回目（描き直し）：足が開きすぎ（ガニ股）、絵が粗い、奥の手が見本どおりに動かない（ユーザー）。顔・服・大きさがそろっているのはよい。絵と点検は `Tools/character-src/vio/check/`
-  - 直したこと：見本の立ち方を、足をそろえた形に変えた。1枚を8人から4人にして、1人を約2倍の大きさにした。依頼文に、足・奥の手・きれいさの注意を足した
+| Number | Request file | 中身 | 状態 |
+|---|---|---|---|
+| 1b | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1b_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_1b_strike.md)） | 打撃：つえを振りかぶって、振り出すまで（8人） | 届いた（`side_1b_strike.jpg`） |
+| 2 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_2_strike.md)） | 打撃：叩く所（6人） | 届いた（`side_2_strike.jpg`） |
+| 3 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_3_strike.md)） | 打撃：そっと見て、構えに戻る（8人） | いまは頼まない（今ある絵だけで、構えに戻る所まで作れた） |
+| 4 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_4_magic.md)） | 魔法：つえを持ち上げて、地面を突く（8人） | いまは頼まない（打撃の腕の絵だけで作れた。`src/magic.py`） |
+| 5 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_5_magic_guard.md)） | 魔法の終わりと、ガード（8人） | いまは頼まない（魔法もガードも、打撃の腕の絵だけで作れた。`src/magic.py`・`src/guard.py`） |
+| 6 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_6_hurt.md)） | 被ダメージ（8人） | いまは頼まない（被ダメージは、立ち絵の1枚だけで作れた） |
+| 7 | https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_7_down.md （[見やすい表示](https://github.com/8kwbv7g2ng-gif/mazemaw/blob/claude/sharp-babbage-f0cyud/Tools/pose-guides/yuno/requests/side_7_down.md)） | 死亡（8人） | 待ち |
 
-- 2026-12-23 待機の2回目（1〜4番。描き直し）：きれいさ・足の開き・奥の手はよくなった。体が正面を向き、片足が敵と反対を向いているので、敵と向き合って見えない（ユーザー「向き合ってる？」）。戦闘画面にキリ・ノアと並べて確かめた
-  - 直したこと：元の絵（正面向き）の体をそのまま写していたので、先に、敵の方を向いた立ち絵を1枚描いてもらい、それを全コマの元にする。見本は、体をもっと敵の方へ回し、胸のボタン・ベルトの金具・つま先の色で向きが読めるようにした
+## 届いた絵
 
-- 2026-12-23 立ち絵（1回目）：体・顔・両方のつま先が敵の方を向いた。背の高さも見本と同じ。戦闘画面にキリ・ノアと並べて確かめた。元の絵とちがう所は、ズボンのひし形の模様、うしろへ流れた髪、少し明るい羽根
+- 2026-12-23 1回目の描き直し 1b・打撃の振りかぶり（8人）：`Tools/character-src/yuno/side_1b_strike.jpg`。頭の大きさ・服の細さ・閉じた目が立ち絵とそろい、かぎの向きと、8人目のつえの向き（前へ振り出す）も見本どおり。8人とも使う。つえは長さが人によって少しちがうので、立ち絵のつえに取りかえた。前の絵 `side_1_strike_v1.jpg` は、もう使わない
+- 2026-12-23 2回目・打撃の叩く所（6人）：`Tools/character-src/yuno/side_2_strike.jpg`。頭の大きさ・服の細さ・塗り・閉じた目が、立ち絵とほぼ同じになった（依頼文を強くした効き目）。向きと、つえの角度の順も見本どおり。見本とちがう所：つえの下の端を持っていて、手から下のつえが無い／腰と足の踏みこみが小さい。つえは `src/fix_sheet.py` で立ち絵のつえに取りかえ、1回目の絵とつないだ。1回目の絵だけ、頭が大きく見えるので、描き直しの依頼 1b を用意した
+- 2026-12-23 1回目・打撃の前半（8人）：`Tools/character-src/yuno/side_1_strike_v1.jpg`。体と腕の形、向き、表情の順は見本どおりで、つえは端まで木。直した所：立ち絵より頭が大きく服が幅広で、色がうすい／2〜4人目だけ、つえのかぎが左向き／つえが長い。`Tools/pose-guides/yuno/src/fix_sheet.py` で、横を8割に細くし、色を合わせ、つえを立ち絵のつえに取りかえた（`frames-strike.webp`）。8人目は、つえを振る向きが見本と逆なので使わない
+- 2026-12-23 横向きの立ち絵 0（5人）：`Tools/character-src/yuno/0_side.jpg`。5人とも顔・服・つえがそろい、敵（右）を向いた。5人目だけ、すそが後ろへなびいている。かばん・服・つえは、もとの立ち絵と同じ。**ユーザーが3番を選んだ**。つえの、手の下が白い布になっていた所を直した絵が `0_side_3.png`
+- 2026-12-23 待機の作り直し 1A（12人）：`Tools/character-src/yuno/1a_idle.jpg`。頭の高さがそろい、息は浅くなった。6人目だけ服とマフラーの形がちがうので使わず、8〜12人目に出てくるマフラーの端も使わない。絵を切りかえると髪とすそが跳ねて見えたので、今は1人目の絵だけを使い、形を計算で動かしている
+- 2026-12-23 待機の最初の絵（8人）：`Tools/character-src/yuno/1_idle_v1.jpg`。見本どおりにできたが、息が深く、動きを小さくすると止まって見えたので、作り直した
 
-- 2026-12-23 待機（1〜4番、新しい立ち絵から）：合格。向き・顔・服・大きさがそろい、足もとのぶれは高さ約640画素の絵で3画素まで（ゲームでは1画素より小さい）。弱い所は、頭を下げる動きと、地図が少し伸びる動きがほとんど無いこと、4番の手がにぎりこぶしなこと（4番は約0.1秒だけ見える）。5〜8番の依頼文に、頭・地図・手の注意を足した
+## Claude への覚え書き
 
-- 2026-12-23 待機（5〜8番）：向き・顔・服・大きさ・足もとはそろった。頭も下がった。8番は合格。5番と7番は、わきの地図とは別に、前にもう1枚の地図がある（依頼文の「hanging map」があいまいだった）。6番はその地図が無く、左の腕も消えている。続けて出すと、地図が消えたり出たりする
-- 2026-12-23 待機（5〜8番の2回目。1人だけの描き直しを頼んだ）：左から2人目が、短い地図を引き出した形になった。頼んでいない1人目からは、前の地図と左の腕が消え、全体が約2パーセント大きくなった。そこで、2回目の2人目（5番）と、1回目の1・3・4人目（6・7・8番）を組み合わせた（今は `check/idle_3b.png`）。もとの2枚は `check/idle_3b_v1_muse.png`・`idle_3b_v2_muse.png`
-  - 8コマを動かした結果：足もとのぶれは高さ約640画素の絵で2画素まで。戦闘画面の大きさでも、地図を引き出して指さすのが分かる
-- 2026-12-23 待機の動き（ユーザー：地図を指す時間を伸ばして、動きを滑らかに。地図を出す速さは遅めに）：8コマの絵を、体・左腕・手に持つ地図の部品に分けて、間の形をその場で作るようにした（`Tools/character-src/vio/idle_rig.py`）。追加の絵は頼んでいない
-  - 指さしは1.6秒→4秒（指で道をなぞる）、引き出しは0.6秒→2秒。1周は20秒のまま
-  - 地図の出し方の直し（ユーザー：大きくなって小さくなっているだけで不自然）：地図の大きさを変えるのをやめた。抱えている太い巻物の口から、巻いた地図を引き抜き（1.5秒）、左はしを右手で押さえて、下へほどく（0.9秒）。しまう時は、巻き上げて口へ戻す。巻いた地図の絵は、抱えている巻物の絵から写した
-  - 持ち方の直し（ユーザー：手がなくなるのが不自然。目線が敵で、地図を見ていない。目線まで持ち上げる動きに変える）：巻いた地図のはしを、いつも口から少し出しておき、前の手がそれをつかんで引き抜く。目の高さまで持ち上げて、下へひらいて読む（約4秒）。指さしはやめた。腕は1〜4番の絵を曲げて使い、追加の絵は頼んでいない
-  - 点検：毎秒25枚の全部で、急に飛ぶ所は無し。足もとと1周のつなぎ目の差は、255段階中1まで（`check/vio_idle_full.mp4`・`check/vio_idle.mp4`）
-
-- 2026-12-23 攻撃の見本を作り直した（ユーザーが待機を決めたので、次へ進む）：待機で分かったことを当てはめた
-  - 1人の大きさを待機と同じ（約2倍）にした。腕と地図が左右に広がるので、正方形に2人×2段で並べる
-  - 描いてもらうのは16人から8人に減らした。戻りの動きは同じ絵を逆の順で使い、止まっている間の揺れと、間の形は、待機と同じように絵を部品に分けて作る
-  - 地図は「伸びる」のではなく、束の下の1本が落ちてほどける。巻物は、いつも2本。右手は、紙の手前に見える。胸も、もう少し敵の方へ向けた
-
-### 置く前に見る所
-
-- 見本と同じ人数で、全員が右を向いている。手足は2本ずつ
-- どの人も、帽子が1つ、地図が2本。顔・眼鏡・服が全員同じ
-- 体・顔・両方のつま先が、右（敵の方）を向いている。正面を向いていない
-- 足をそろえて立っている（ガニ股でない）。奥の手が、いつも体の前に見えている
-- 背景が緑一色。文字や線が入っていない。体や持ち物が、絵の端で切れていない
-
-## 済み
-
-- 2026-12-23 ノアの攻撃（8コマ、2枚）：依頼文は `Tools/pose-guides/noa-attack/README.md`、絵は `Tools/character-src/noa_attack_a.webp`・`noa_attack_b.webp`
-- 2026-12-23 待機の動きを作り直す（ユーザー：腰の地図を自分の前に広げて確認するモーションを新しく作り、それを元にまた描いてもらう）：1〜4番の絵はそのまま使い、5〜10番の6人を頼む。前の5〜8番の絵（`check/idle_3b.png`）は、もう使わない
-  - 地図は、束の下に見えている1枚だけ。びょうぶのように4つにたたんであり、引き抜いて、胸の前に立てたまま横に広げ、それから敵の方へほとんど水平（75度）に寝かせて読む（角度と倒し具合はユーザーが決めた）。開くのと倒すのを分けたのは、同時にすると左手が紙に隠れるため。紙の大きさは変えない。両手はいつも見え、頭と目は地図を向く
-  - 前の失敗（地図が増える・手が消える・目が敵を見る）をくり返さないよう、地図の枚数・両手の場所・目の向きを依頼文に書いた
-- 2026-12-23 待機（5〜7番）：向き・顔・服・大きさ・足もとは、1〜4番とそろった（背の高さは見本の1.00〜1.03倍）。広げた地図は1枚で、目も地図を向いている。見本の「上げる」形ではなく、「引き出す → 持ち上げる → 両手で寝かせて読む」の3つが描かれた。決めた形（ほとんど水平）はここに入っているので、この3人だけで待機を作った
-  - 直したこと：左の人は、右手のこぶしの横に指がもう1組あった。描き直しは頼まず、`idle_rig.py` で紙の絵をかぶせて消した
-  - 見本とちがう所：胸の前で新聞のように立てる場面は無い。たれた地図が、手を中心に前へ振れて、そのまま水平になる
-  - ユーザー「地図を見るまでの動作は早くして」：眼鏡から手を下ろして読み始めるまでを、約6秒から約3秒にした。途中で手を止めず、右手は地図を持ち上げている間に出す。1周20秒と読む時間は変えていない
-  - ユーザー「もっと速くする（約2秒）」「しまう動きも、同じくらい早くする」：どちらも約2秒にし、続けて「1.5ぐらいで」で約1.5秒にした。速いので、絵の入れかえは重ねずに一瞬で行う（重ねると、半分透けたコマが見える）
-  - 動画：`Tools/character-src/vio/check/vio_idle_full.mp4`（1周を大きく）・`vio_idle.mp4`（戦闘画面）
+- GitHub への絵のアップロードは、できなかった（2026-12-23 ユーザーの報告）。絵はチャットで受け取り、Claude が入れる
+- 1回目の結果を見て、2026-12-23 に依頼文を強くした（頭を小さく・服を細く・色を濃く・閉じた目を「＞＜」にしない・つえを左右逆にしない）。1回目に渡した文は、コミット 1cda7fe にある
+- 依頼書は `Tools/pose-guides/yuno/sheets.js` から作る（`node Tools/pose-guides/yuno/src/requests.mjs`）
+- 依頼や見本を直すときは、番号とファイル名も新しくする（GitHub の配信や Muse に、古い内容が残ることがある）
+- 1枚目に渡すユノの絵は `Tools/pose-guides/yuno/0_yuno_side.png`（横向き。つえは直してある）。ゲームの立ち絵（`src/client/art/yuno.webp`）は、まだ前の正面寄りの絵
+- URL はブランチ名を含む。ブランチが変わったら、`requests.mjs` の `BRANCH` とこのファイルの URL を直す
+- 絵が届いたら：付属情報に個人情報が無いかを見る → 依頼書と同じ名前で `Tools/character-src/yuno/` に入れる → 見本と見比べる → `src/fix_sheet.py` で立ち絵にそろえ、ページで動かす → 「届いた絵」と「状態」を直す → `docs/assets-licenses.md` に足す

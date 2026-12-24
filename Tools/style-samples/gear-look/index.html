@@ -1,0 +1,8 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>武器・防具の描き方 5案（見本）</title>
+<style>body{margin:0;background:#1e1a24;color:#efe6d0;font-family:"Zen Maru Gothic",sans-serif}h1{font:400 26px "Yusei Magic",sans-serif;color:#ffb85c;margin:0}
+#all{width:1500px;box-sizing:border-box;padding:16px 20px;background:#1e1a24;color:#efe6d0}.row{display:grid;grid-template-columns:250px repeat(8,1fr);gap:8px;align-items:center;margin-top:8px;background:#2f2838;border-radius:8px;padding:8px}
+.no{font:400 24px/1.2 "Yusei Magic",sans-serif;color:#ffb85c}.nt{font-size:15px;line-height:1.45;color:#efe6d0;margin-top:4px}
+.c{background:#2a2431;border:3px solid #c0605a;border-radius:10px;padding:8px 0 4px;text-align:center;font:400 15px "Yusei Magic",sans-serif}.c svg{margin:0 auto 4px}.c.a{border-color:#5a88b8}.c.t{border-style:dashed;border-color:#b9b0a0}</style>
+<div id="all"><h1>武器・防具の描き方 5案（斜めから見た形。見本で、ゲームには使っていない）</h1><div id="rows"></div></div>
+<script src="gear.js"></script>
+<script>document.getElementById("rows").innerHTML = DEFS + STYLES.map(s => `<div class="row"><div><div class="no">${s.id}　${s.name}</div><div class="nt">${s.note}</div></div>` + Object.entries(GEAR).sort((a, b) => a[0].includes("tmp") - b[0].includes("tmp")).map(([k, g]) => `<div class="c ${k[0] === "a" ? "a" : ""} ${k.includes("tmp") ? "t" : ""}">${gearSvg(k, s.id, 104)}${g.name}</div>`).join("") + "</div>").join("");</script></html>

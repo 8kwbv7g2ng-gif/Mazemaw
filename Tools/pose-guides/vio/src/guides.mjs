@@ -9,7 +9,7 @@ export const FRAMES = [
  [.04, .09, .18, .27, .36, .45, .53, .62, .75, .92, 1.06, 1.15, 1.23, 1.32],
 ];
 const cells = (m, from = 0, to = 99) => FRAMES[m].slice(from, to).map(t => [m, t]);
-// cols・rows＝横と縦の人数、x・y＝マスの真ん中に来る場所（メートル）、m＝1メートルの画素。tools/make-frame-art.py の SETS にも同じ数を書く
+// cols・rows＝横と縦の人数、x・y＝マスの真ん中に来る場所（メートル）、m＝1メートルの画素。tools/check-pose-sheets.py の SETS にも同じ数を書く
 // 1枚に8人だと1人の背が約400画素で粗いので、待機は4人ずつの2枚にして、約2倍に大きくした（ほかの動きは、待機が決まってから同じように直す）
 const SMALL = { rows: 2, y: 1.06, m: 213.46 }, BIG = { cols: 4, rows: 1, x: -.03, y: .99, m: 440 };
 // 地図を前に広げると横に長くなるので、1枚に3人。1人の大きさは BIG と同じ

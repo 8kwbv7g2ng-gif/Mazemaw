@@ -37,15 +37,15 @@
 
 ## Muse への依頼
 
-頼む順番とできた絵の置き場所は `docs/muse-inbox.md`、貼るだけの依頼文は `docs/muse-prompts/vio/`（`src/prompts.mjs` が作る）。
+頼む順番とできた絵の置き場所は `docs/muse/vio.md`、貼るだけの依頼文は `docs/muse-prompts/vio/`（`src/prompts.mjs` が作る）。
 
 ## このあと
 
 できた絵は `Tools/character-src/vio/` に、見本と同じ名前で置く。
 
 ```bash
-python3 tools/make-frame-art.py vio --check 出力先
+python3 tools/check-pose-sheets.py vio 出力先
 ```
 
-で、見本と並べて動かした動画と、コマごとのずれ（位置・背の高さ・離れた物の数）が出る。1枚だけでも見られる。全部そろったら `python3 tools/make-frame-art.py vio` で `src/client/art/` に入れ、`src/client/frames.ts` で動かす（ノアと同じ）。指さしの光は、絵ではなく画面側で描く。
+で、見本と並べて動かした動画と、コマごとのずれ（位置・背の高さ・離れた物の数）が出る。1枚だけでも見られる。ゲームに入れるときは、絵を部品に分けて `src/client/frames.ts` で間をつなぐ（ノアと同じやり方。ヴィオ用の分け方はこれから作る）。指さしの光は、絵ではなく画面側で描く。
 ゲームが今呼んでいるのは攻撃だけ（`src/client/app.ts`）。ガード・被ダメージ・死亡は、呼び出しと、倒れた形で止める仕組みを足す必要がある。

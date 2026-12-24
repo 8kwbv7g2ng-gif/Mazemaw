@@ -1,5 +1,8 @@
 // 骨組みでキャラを動かす。部品の絵を細かい網に分け、関節に沿ってなめらかに曲げる（WebGL）。
 // 体の動きは「決まった姿勢のつなぎ」（motions）、足は地面に置いた位置からひざの曲げを逆算、布・毛束・かばんは物理で遅れてついてくる。服のシワは描くときに足す
+import { EASES, type Ease } from "./ease";
+
+import { Relight } from "./relight";
 
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 
@@ -17,10 +20,10 @@ export interface Pose
     kf: number; kb: number;                            // 左・右に見える手の小刀の向き（腕の向きから測る。0＝腕の先へまっすぐ）
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
+    held: number;                                      // 0.5 より大きい間は、武器を抜いて手に持っている（show で絵を選ぶのに使う）
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0, held: 0 };
 
-export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
 export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number]; slash?: { hand: "front" | "back"; t: [number, number] }[] }   // hit＝当たる瞬間、ghost＝残像を出す間、slash＝刃の軌跡を出す間
 
@@ -34,6 +37,8 @@ export interface RigSpec
     // 服：fabric は、体の速さに遅れてふくらむ大きさ。ここに書いた部品には、曲げた所のシワと、動きで流れるシワも出る
     fabric: Record<string, number>;
     same: Record<string, string>;                      // 別の部品とまったく同じに動く部品（まぶた＝頭）
+    grips?: Record<string, "hand-front" | "hand-back">;   // 手の代わりに出す絵（武器を握った手）。chains の a＝手首、b＝ひじから先の向き
+    show?: Record<string, (p: Pose) => boolean>;       // いつ見せるか。書かなかった部品は、いつも見せる
     base: Pose;                                        // 構えの姿勢。どの動きも、ここから始まりここへ戻る
     motions: Record<string, Motion>;
 }
@@ -43,10 +48,6 @@ const RAD = Math.PI / 180;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (v: number): number => { const x = clamp(v, 0, 1); return x * x * (3 - 2 * x); };
 const rot = (x: number, y: number, r: number): V => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
-const EASES: Record<Ease, (x: number) => number> = {
-    in: x => x * x * x, out: x => 1 - (1 - x) ** 3, both: smooth, line: x => x,
-    snap: x => 1 - (1 - x) ** 5 * Math.cos(x * 5),     // 一気に出て、少し行きすぎて止まる
-};
 
 const HAND = 13;                  // 手首から、小刀を握る所までの長さ
 const ARC_SEC = 0.13;             // 刃の軌跡が消えるまでの秒数
@@ -185,15 +186,20 @@ const curve = (p0: V, p1: V, p2: V, p3: V, f: number): V =>
 const ARC_VERT = "attribute vec2 p;attribute vec2 e;uniform vec4 view;varying vec2 v;void main(){v=e;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
 const ARC_FRAG = "precision mediump float;varying vec2 v;void main(){float a=v.y*smoothstep(0.,.75,v.x);vec3 c=mix(vec3(1.,.66,.27),vec3(1.,.97,.88),smoothstep(.35,.95,v.x));gl_FragColor=vec4(c*a,a)*.95;}";
 
+/** 足首から、足の裏のまん中までのずれ */
+const SOLE = [6, 31] as const;
+
 export class Rig
 {
     private gl: WebGLRenderingContext;
+    private relight: Relight;                        // 背景の光を当てる
     private prog: WebGLProgram;
     private plain: WebGLProgram;
     private tex: WebGLTexture[];
     private grid: { x: number; y: number }[][] = [];
     private curves: Record<string, Curve> = {};
     private slack: Record<string, Slack> = {};
+    private hidden = new Set<string>();
     private mat: Float32Array;                       // 頂点ごとの、シワを描くための4つの数値（FRAG の k）
     private verts: Float32Array;
     private index: number;
@@ -208,11 +214,14 @@ export class Rig
     private arcProg: WebGLProgram | null = null;
     private buf: Record<"q" | "p" | "m" | "arc", WebGLBuffer | null> = { q: null, p: null, m: null, arc: null };
     onHit: (() => void) | null = null;
+    /** 足の裏の場所（右・下が＋）と、床からの高さ。足もとの影を付けるために使う */
+    feet: [number, number, number][] = [];
 
     constructor(readonly canvas: HTMLCanvasElement, private spec: RigSpec, private parts: PartImage[], images: [TexImageSource, TexImageSource], private view: [number, number, number, number])
     {
         const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: true });
         if (!g) throw new Error("WebGL が使えない");
+        this.relight = new Relight(g, () => canvas.offsetWidth, [(18 - view[1]) / view[3], (356 - view[1]) / view[3]]);
         this.gl = g; this.prog = this.link(VERT, FRAG); this.plain = this.link(VERT, PLAIN);
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -364,6 +373,8 @@ export class Rig
             "leg-back": leg(ch("leg-back"), sp.knee.bf, onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
         };
         for (const n of Object.keys(cl)) curves[n] = (cl[n] as Cloth).curve();
+        const sole = (n: string, dx: number, dy: number): [number, number, number] => [ch(n).b[0] + dx + SOLE[0], ch(n).b[1] + SOLE[1], Math.max(0, -dy)];
+        this.feet = [sole("leg-front", p.ffx, p.ffy), sole("leg-back", p.bfx, p.bfy)];
         curves.pelvis = bend(ch("pelvis"), onHip(ch("pelvis").a), pel * 0.6, []);
         curves.belt = bend(ch("belt"), onHip(ch("belt").a), pel + lean * 0.12, []);
         // 手は腕の先（手首）につく
@@ -372,6 +383,12 @@ export class Rig
             const a = curves[arm] as Curve, at = warp(a, ch(hand).a[0], ch(hand).a[1]);
             curves[hand] = bend(ch(hand), at, (a.ang[SAMPLES] as number) + w * RAD, []);
         }
+        for (const [n, hand] of Object.entries(sp.grips ?? {}))
+        {
+            const h = curves[hand] as Curve, c = ch(n), arm = ch(hand === "hand-front" ? "arm-front" : "arm-back");     // 絵ごとに手の向きが違うので、ひじから先の向きに合わせて回す
+            curves[n] = bend(c, h.pos[0] as V, (h.ang[0] as number) + Math.atan2(arm.b[1] - arm.a[1], arm.b[0] - arm.a[0]) - Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), []);
+        }
+        this.hidden = new Set(Object.entries(sp.show ?? {}).filter(([, on]) => !on(p)).map(([n]) => n));
         for (const [n, arm, k] of [["knife-front", "arm-front", p.kf], ["knife-back", "arm-back", p.kb]] as const)
         {
             const a = curves[arm] as Curve, c = ch(arm), dir = (a.ang[SAMPLES] as number) + Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), end = warp(a, c.b[0], c.b[1]);
@@ -404,10 +421,10 @@ export class Rig
         this.parts.forEach((part, k) =>
         {
             const cv = this.curves[part.n] as Curve, cloth = sp.cloths.find(c => c.n === part.n), flutter = cloth?.flutter ?? 0, slack = this.slack[part.n], wrinkle = slack !== undefined || flutter > 0;
-            const half = Math.max(8, Math.min(part.w, part.h) * 0.28), step = cv.len / SAMPLES;
+            const half = Math.max(8, Math.min(part.w, part.h) * 0.28), step = cv.len / SAMPLES, hide = this.hidden.has(part.n) || (part.n === "lids" && !shut);
             for (const q of this.grid[k] as { x: number; y: number }[])
             {
-                const r: V = part.n === "lids" && !shut ? [-999, -999] : warp(cv, q.x, q.y);
+                const r: V = hide ? [-999, -999] : warp(cv, q.x, q.y);
                 const rx = q.x - cv.c.a[0], ry = q.y - cv.c.a[1], s = rx * cv.u[0] + ry * cv.u[1], n = -rx * cv.u[1] + ry * cv.u[0], far = clamp(s / cv.len, 0, 1.1);
                 let squeeze = 0, push = 0;
                 if (flutter)
@@ -455,11 +472,13 @@ export class Rig
         const glow = (verts: Float32Array, alpha: number): void => { g.uniform1f(g.getUniformLocation(this.plain, "alpha"), alpha); pass(verts, 1); };
         use(this.plain);
         if (m?.ghost && this.mt >= m.ghost[0] && this.mt <= m.ghost[1]) this.trail.forEach((v, i) => glow(v, 0.13 * (i + 1) / this.trail.length));
-        glow(this.verts, 0.8);
+        const lit = this.relight.begin();
+        if (!lit) glow(this.verts, 0.8);                 // ふちの光は、黒い画面で見えやすくするため。背景の光が当たるときは要らない
         use(this.prog);
         g.uniform1f(g.getUniformLocation(this.prog, "t"), this.time);
         g.uniform2f(g.getUniformLocation(this.prog, "px"), (part.uv[2] as number) / part.w, (part.uv[3] as number) / part.h);      // 絵の座標1あたりの、画像の中での長さ
         pass(this.verts, 0);
+        if (lit) this.relight.end();
         this.drawArcs();
         this.trail.push(this.verts.slice());
         if (this.trail.length > 4) this.trail.shift();
