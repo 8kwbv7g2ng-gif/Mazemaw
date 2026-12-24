@@ -1,6 +1,6 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { cardName, effDef } from "./cards";
+import { cardName, effDef, mergeText } from "./cards";
 import type { Card } from "./cards";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
@@ -240,8 +240,7 @@ function doMerge(run: Run, p: number, i: number, j: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y || !mergeInHand(b, p, i, j)) return no("その2枚は合成できない");
-    const n = s.hand[s.hand.length - 1] as { a: number; g: number };
-    const text = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g);
+    const text = mergeText(x, y, s.hand[s.hand.length - 1] as Card);
     return yes({ msg: "合成！ " + text, fx: { text, side: "me" } });
 }
 
