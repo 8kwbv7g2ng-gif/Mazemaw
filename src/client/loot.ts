@@ -1,4 +1,4 @@
-// 戦いのご褒美の画面で、床に落ちている物の絵（コインの山・レリック・扇に開いたカード・見出しの後ろの墨）。
+// 戦いのご褒美の画面で、床に落ちている物の絵（コインの山・レリックの後ろの光・扇に開いたカード・文字の後ろの墨）。
 // 絵はコードで描く（素材は使わない）。線は地図と同じペンなので、ほかの画面と手ざわりがそろう。見た目は Tools/style-samples/reward-look/ の E「床に落ちた物」（ユーザーが選んだ）。
 // 画面の中身は操作のたびに作り直すが、絵は1回だけ描いて使い回す（mountLoot が、枠の中へ入れ直す）。
 import { Pt, Rand, seeded } from "./mapshape";
@@ -66,38 +66,16 @@ function coins(c: Ctx, r: Rand): void
     swipe(c, r, 80, 368, 40, 0.7);
 }
 
-/** 光を背にした首飾り。レリックごとの絵ができるまでは、どのレリックもこれを出す（仮） */
+/** レリックの後ろの光のすじと、文字の後ろの墨。レリックの絵は itemart.ts のものを、この上に重ねる（app.ts の rewardHtml） */
 function relic(c: Ctx, r: Rand): void
 {
     const y = 262, pen = new Pen(c, SKIN.gold, r);
     shadow(c, 0, 78);
     for (let i = 0; i < 18; i++)
     {
-        const a = i / 18 * Math.PI * 2 + r() * 0.12, s = 46 + r() * 5, e = s + 32 * (i % 2 ? 0.55 : 1) * (0.8 + r() * 0.4);
+        const a = i / 18 * Math.PI * 2 + r() * 0.12, s = 62 + r() * 5, e = s + 28 * (i % 2 ? 0.55 : 1) * (0.8 + r() * 0.4);
         pen.flick([Math.cos(a) * s, y + Math.sin(a) * s], [Math.cos(a) * e, y + Math.sin(a) * e], 2.2, 0.65);
     }
-    for (const s of [-1, 1])
-    {
-        const cord: Pt[] = [[s * 28, y - 72], [s * 22, y - 54], [s * 6, y - 45]];
-        pen.ink = SKIN.dark; pen.line(cord, 5, 0.9, 0, false); pen.ink = mix(SKIN.woodLight, SKIN.ink, 0.25); pen.line(cord, 2.6, 1, 0.05, false);
-    }
-    c.save(); c.translate(0, y); c.scale(1.1, 1.1);
-    const ring = arc(0, -37, 8, 8, 0, 345, 12), disk = Pen.smooth(arc(0, 0, 30, 30, 0, 360, 16).map(([u, v], i) => (i % 2 ? [u * 0.965, v * 0.965] : [u, v]) as Pt), 2.5), gem: Pt[] = [[0, -18], [13, 0], [0, 19], [-13, 0]];
-    pen.ink = SKIN.dark; pen.outline(ring, 6, 1, 0); pen.ink = SKIN.gold; pen.outline(ring, 3, 1, 0);
-    const metal = c.createRadialGradient(-8, -10, 2, -8, -10, 42);
-    metal.addColorStop(0, mix(SKIN.gold, SKIN.ink, 0.35)); metal.addColorStop(0.5, SKIN.mix); metal.addColorStop(1, mix(SKIN.mix, SKIN.dark, 0.5));
-    c.fillStyle = metal; c.fill(poly(disk));
-    c.save(); c.clip(poly(disk)); pen.ink = SKIN.dark; pen.hatch(disk, 0.9, 3.4, 0.9, 0.6, [0.7, 0.6]); c.restore();
-    pen.outline(disk, 2.4, 0.95, 0.04);
-    c.fillStyle = mix(SKIN.mix, SKIN.dark, 0.7);
-    for (const [u, v] of arc(0, 0, 24.5, 24.5, 0, 330, 11)) { c.beginPath(); c.arc(u, v, 1.7, 0, 7); c.fill(); }
-    const stone = c.createLinearGradient(-10, -16, 10, 18);
-    stone.addColorStop(0, mix(SKIN.cyan, SKIN.onColor, 0.55)); stone.addColorStop(0.4, SKIN.cyan); stone.addColorStop(1, mix(SKIN.def, SKIN.dark, 0.25));
-    c.fillStyle = stone; c.fill(poly(gem));
-    pen.ink = SKIN.dark; pen.outline(gem, 2, 1, 0);
-    pen.ink = mix(SKIN.def, SKIN.dark, 0.3); for (const e of gem) pen.line([[-3, -3], e], 1, 0.8, 0, false);
-    pen.ink = SKIN.onColor; pen.line([[-8, -3], [-2, -12]], 1.8, 0.9, 0); pen.line(arc(0, 0, 27.5, 27.5, 200, 262, 8), 1.5, 0.75, 0);
-    c.restore();
     swipe(c, r, 98, 374, 54, 0.7);
 }
 
