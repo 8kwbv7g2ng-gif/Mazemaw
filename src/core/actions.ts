@@ -1,5 +1,5 @@
 import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem } from "./battle";
-import { cardDef, effDef } from "./cards";
+import { cardDef, effDef, mergeText } from "./cards";
 import type { Card } from "./cards";
 import floors from "../../data/floors.json";
 import { allDown } from "./run";
@@ -212,8 +212,7 @@ function doMerge(run: Run, p: number, i: number, j: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y || !mergeInHand(b, p, i, j)) return no("その2枚は合成できない");
-    const n = s.hand[s.hand.length - 1] as { a: number; g: number };
-    const text = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g);
+    const text = mergeText(x, y, s.hand[s.hand.length - 1] as Card);
     return yes({ msg: "合成！ " + text, fx: { text, side: "me" } });
 }
 

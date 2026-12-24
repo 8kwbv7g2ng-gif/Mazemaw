@@ -42,6 +42,13 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     return m;
 }
 
+/** 合成の結果のひとこと（x＝メイン、y＝サブ、made＝できたカード）。別のカードになったときと、数字の無いカードは「0 ＋ 0 → 0」では分からないので、名前で言う */
+export function mergeText(x: Card, y: Card, made: Card): string
+{
+    const v = (c: Card): string => (c.a > 0 && c.g > 0 ? c.a + "／" + c.g : String(c.a || c.g));      // 攻撃と守りの両方があるカードは「8／6」
+    return made.id !== x.id || (made.a === 0 && made.g === 0) ? "「" + (cardDef(made.id)?.name ?? "") + "＋".repeat(made.n) + "」になった！" : v(x) + " ＋ " + v(y) + " → " + v(made);
+}
+
 export function starterDeck(): Card[]
 {
     const d: Card[] = [];
