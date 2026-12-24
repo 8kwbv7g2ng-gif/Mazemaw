@@ -23,7 +23,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 ## Code → Design（デザインへの質問・依頼）
 
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
-- 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。世界観はユーザーがOK。ふつうの敵30体の絵も、Code がコードで描いて入れた（仮：`src/client/art/foe/`。部品に分けてあり、動きはまだ無い。ボスは元の仮の絵）。Design への依頼はまだ無い
+- 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。世界観はユーザーがOK。ふつうの敵30体の絵も、Code がコードで描いて入れた（仮：`src/client/art/foe/`。待機・攻撃・ダメージ・倒れるの共通の動き付き。ボスは元の仮の絵）。Design への依頼はまだ無い
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

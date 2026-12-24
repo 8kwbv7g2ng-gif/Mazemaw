@@ -2,8 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import data from "../data/enemies.json";
+import { motionsOf, styleOf } from "../src/client/foes";
 
-interface Art { name: string; k: number; box: number[]; ground: number[]; parts: { n: string; up: number; at: number[]; w: number; h: number }[] }
+interface Art { name: string; k: number; box: number[]; ground: number[]; parts: { n: string; up: number; at: number[]; end?: number[]; w: number; h: number }[] }
 const dir = new URL("../src/client/art/foe/", import.meta.url);
 
 describe("敵の絵", () =>
@@ -25,6 +26,29 @@ describe("敵の絵", () =>
             expect(names.length, e.name).toBeGreaterThanOrEqual(6); expect(new Set(names).size).toBe(names.length);
             expect(names).toContain("head"); expect(names).toContain("torso");
             for (const p of a.parts) { let i = a.parts.indexOf(p), n = 0; while ((a.parts[i]?.up ?? -1) >= 0 && n++ < 20) i = a.parts[i]!.up; expect(a.parts[i]!.n, e.name + " の " + p.n).toBe("torso"); }
+        }
+    });
+    it("30体すべてに4つの動きがある。攻撃は0.35秒以内に当たり、立ち姿へ戻る。倒れたら、戻らない", () =>
+    {
+        for (const e of all)
+        {
+            const m = motionsOf(e.id);
+            for (const n of ["idle", "attack", "hurt", "down"])
+            {
+                const k = m[n]!.keys, times = k.map(x => x.t);
+                expect(times, e.name + " の " + n).toEqual([...times].sort((a, b) => a - b)); expect(times.at(-1)).toBe(m[n]!.len);
+                expect(Object.keys(k.at(-1)!.p).length > 0, e.name + " の " + n).toBe(n === "down");
+            }
+            expect(m.idle!.loop).toBe(true); expect(m.down!.stay).toBe(true);
+            expect(m.attack!.hit).toBeGreaterThan(0); expect(m.attack!.hit).toBeLessThanOrEqual(0.35);
+        }
+    });
+    it("床に着けておく足は、どの敵も、ももとすねの部品がつながっている", () =>
+    {
+        for (const e of all)
+        {
+            const a = JSON.parse(readFileSync(new URL(e.id + ".json", dir), "utf-8")) as Art, at = (n: string): number => a.parts.findIndex(p => p.n === n);
+            for (const [up, low] of styleOf(e.id).feet) if (at(up) >= 0 && at(low) >= 0) { expect(a.parts[at(low)]!.up, e.name + " の " + low).toBe(at(up)); expect(a.parts[at(low)]!.end, e.name + " の " + low).toHaveLength(2); }
         }
     });
 });

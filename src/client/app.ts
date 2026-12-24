@@ -6,7 +6,7 @@ import {
 import floors from "../../data/floors.json";
 import { SKIN, SIZE } from "./skin";
 import { preloadBackdrop, setStage } from "./backdrop";
-import { foeHtml, groupLimit, mountFoes, playFoes, preloadFoes } from "./foe";
+import { foeHtml, foesAttack, foesFall, groupLimit, mountFoes, preloadFoes } from "./foe";
 import { hasHero, mountHero, playHero, preloadHero } from "./hero";
 import { Room, createRoom, joinRoom } from "./net";
 
@@ -384,9 +384,9 @@ function foesHtml(b: Battle): string
     {
         const f = foeHp(b, i), st = foeSt(b, i), x = 510 + i * w, dead = f.hp <= 0, it = dead ? null : intentOf(b, i);
         const stat = [(st.bleed?.length ?? 0) > 0 ? "出血" + (st.bleed ?? []).reduce((a, y) => a + y.dmg, 0) : "", (st.poison ?? 0) > 0 ? "毒" + st.poison : "", (st.weak ?? 0) > 0 ? "弱体" : "", (st.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join(" ");
-        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + foeHtml(i, f.name, f.hp, x + w / 2, 170, x, x + w, 84, limit) +
+        h += '<div style="opacity:' + (dead ? 0.25 : 1) + '">' + foeHtml({ slot: i, name: f.name, hp: f.hp, acts: (it?.dmg ?? 0) > 0 }, x + w / 2, 170, x, x + w, 84, limit) +
             '<div class="abs hd" style="left:' + x + 'px;width:' + w + 'px;top:178px;text-align:center;font-size:13px">' + esc(f.name) + "</div>" +
-            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px">' + Math.max(0, f.hp) + "／" + f.max + "</div>" +
+            '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:196px;text-align:center;font-size:12px"><span class="foehp">' + Math.max(0, f.hp) + "</span>／" + f.max + "</div>" +
             '<div class="hpbar" style="left:' + (x + 8) + 'px;width:' + (w - 16) + 'px;top:212px"><i style="width:' + Math.max(0, f.hp) / f.max * 100 + '%"></i></div>' +
             '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:226px;text-align:center;font-size:11px;color:' + SKIN.mix + '">' + esc(stat) + "</div>" +
             (it ? '<div class="abs" style="left:' + x + 'px;width:' + w + 'px;top:242px;text-align:center;font-size:12px;color:' + SKIN.gold + '">次：<b>' + it.dmg + "</b>" + (it.target === "all" ? "（全員）" : "") + "</div>" : "") +
@@ -438,12 +438,11 @@ function battleHtml(pl: number = ME): string
     if (!b) return "";
     const multi = foeCount(b) > 1, s = b.st[pl], d = intent(b), blk = s?.block ?? 0, take = Math.max(0, d.dmg - blk), en = s?.energy ?? 0;
     const myHp = b.hp[pl] ?? 0, myMax = floorsPlayerHp();
-    const fxX = app.fxSide === "enemy" ? 530 : 100;
-    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : b.kind === "boss" ? bossSvg() : foeHtml(0, b.enemy.name, b.enemy.hp, 615, 211, 508, 792, 150)) +
+    return topbar() + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : b.kind === "boss" ? bossSvg() : foeHtml({ slot: 0, name: b.enemy.name, hp: b.enemy.hp, acts: d.dmg > 0 }, 615, 211, 508, 792, 150)) +
         '<div class="abs hd" style="left:90px;width:190px;top:218px;text-align:center;font-size:16px">' + (ro ? esc(nameOf(pl)) : "あなた") + "　体力 " + myHp + "／" + myMax + "</div>" +
         '<div class="hpbar me" style="left:110px;width:150px;top:242px"><i style="width:' + Math.max(0, myHp) / myMax * 100 + '%"></i></div>' +
         '<div class="abs" style="left:90px;width:190px;top:252px;text-align:center;font-size:13px">守り <b class="hd" style="font-size:17px;color:' + SKIN.def + '">' + blk + '</b>　エネルギー <b class="hd" style="font-size:15px;color:' + SKIN.gold + '">' + "●".repeat(en) + "○".repeat(Math.max(0, 3 - en)) + "</b>" + (b.counter?.[pl] ? '<br><span style="color:' + SKIN.atk + '">反撃 ' + b.counter[pl] + "</span>" : "") + (b.parry?.includes(pl) ? '<br><span style="color:' + SKIN.def + '">受け流し</span>' : "") + (b.taunt === pl ? '<br><span style="color:' + SKIN.def + '">かばい中</span>' : "") + "</div>" +
-        (multi ? foesHtml(b) : ('<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + "　体力 " + Math.max(0, b.enemy.hp) + "／" + b.enemy.max + "</div>" +
+        (multi ? foesHtml(b) : ('<div class="abs hd" style="left:510px;width:210px;top:218px;text-align:center;font-size:16px">' + esc(b.enemy.name) + '　体力 <span class="foehp">' + Math.max(0, b.enemy.hp) + "</span>／" + b.enemy.max + "</div>" +
         '<div class="hpbar" style="left:540px;width:150px;top:242px"><i style="width:' + Math.max(0, b.enemy.hp) / b.enemy.max * 100 + '%"></i></div>' +
         ((b.poison ?? 0) > 0 || (b.weak ?? 0) > 0 || (b.stun ?? 0) > 0 ? '<div class="abs" style="left:510px;width:210px;top:270px;text-align:center;font-size:12px;color:' + SKIN.mix + '">' + [(b.poison ?? 0) > 0 ? "毒 " + b.poison : "", (b.weak ?? 0) > 0 ? "弱体 " + b.weak + "回" : "", (b.stun ?? 0) > 0 ? "しびれ" : ""].filter(Boolean).join("　") + "</div>" : "") +
         (b.bleed?.length ? '<div class="abs" style="left:510px;width:210px;top:254px;text-align:center;font-size:12px;color:' + SKIN.atk + '">出血 ' + b.bleed.reduce((n, x) => n + x.dmg, 0) + " ダメージ／番（あと " + Math.max(...b.bleed.map(x => x.turns)) + " 回）</div>" : ""))) +
@@ -454,7 +453,7 @@ function battleHtml(pl: number = ME): string
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:652px;top:290px;width:136px;height:48px;font-size:15px">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー1</span></button>' +
         '<button class="btn go" data-act="end" style="left:652px;top:346px;width:136px;height:50px">ターン終了</button>' 
         )) +
-        '<div class="fx" id="fx" style="left:' + fxX + 'px;width:170px;top:80px"></div>' +
+        '<div class="fx" id="fx" style="width:170px;top:80px"></div>' +
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
@@ -634,8 +633,42 @@ function currentScene(): Scene | "title" | "menu" | "lobby"
     return app.run ? sceneOf(app.run, ME) : "title";
 }
 
+/** 勝ったあと、敵が倒れるのを見せている間のタイマー。この間は、戦闘の画面のままにする（0＝見せていない） */
+let falling = 0;
+
+/** 見せるのをやめて、いまの状態の画面へ進む */
+function endFall(): void { clearTimeout(falling); falling = 0; stageEl.classList.remove("won"); render(); }
+
+/** 最後の敵が倒れるのを見せる。見せる物が無ければ（ボス・「動きを減らす」設定）false。画面を押せば、すぐ進む（onClick） */
+function showFall(): boolean
+{
+    const run = app.run;
+    if (stageEl.dataset.screen !== "battle" || !run || sceneOf(run, ME) !== "event" || run.ev[ME]?.type !== "reward") return false;
+    const sec = foesFall(showFx());
+    if (!sec) return false;
+    stageEl.querySelectorAll(".foehp").forEach(e => { e.textContent = "0"; });
+    stageEl.querySelectorAll<HTMLElement>(".hpbar:not(.me) i").forEach(e => { e.style.width = "0"; });
+    stageEl.classList.add("won");                         // 手札・ボタン・敵の次の行動を消す（style.css）
+    falling = window.setTimeout(endFall, sec * 1000);
+    return true;
+}
+
+/** 数字（ダメージ・守りなど）を浮かべ、それを起こした攻撃の動きを始める。返すのは、自分の攻撃が当たるまでの秒数 */
+function showFx(): number
+{
+    const e = document.getElementById("fx"), text = app.fx, mine = app.fxSide === "enemy";
+    app.fx = "";
+    if (!e || !text) return 0;
+    const hit = mine ? playHero("attack") : 0, struck = !mine && (text.startsWith("－") || text === "防いだ！");      // struck＝敵の攻撃を受けた
+    e.textContent = text; e.style.left = (mine ? 530 : 100) + "px"; e.style.animationDelay = (struck ? foesAttack() : hit) + "s";
+    e.classList.remove("on"); void e.offsetWidth; e.classList.add("on");      // 同じ画面で続けて出すときも、始めから動かす
+    return hit;
+}
+
 function render(): void
 {
+    if (falling) { if (app.paused || app.view !== "play") endFall(); return; }
+    if (showFall()) return;
     const sc = currentScene();
     stageEl.dataset.screen = sc;
     let h = "";
@@ -671,19 +704,7 @@ function render(): void
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
-    let hit = 0;                                          // 攻撃を始めてから、当たるまでの秒数。数字とダメージの動きは、当たる瞬間に出す
-    if (app.fx)
-    {
-        const e = document.getElementById("fx");
-        if (e)
-        {
-            if (app.fxSide === "enemy") hit = playHero("attack");
-            const struck = app.fxSide === "me" && (app.fx.startsWith("－") || app.fx === "防いだ！");      // 敵の攻撃を受けた
-            e.textContent = app.fx; e.style.animationDelay = (struck ? playFoes("attack") : hit) + "s"; e.classList.add("on");
-        }
-        app.fx = "";
-    }
-    mountFoes(hit);
+    mountFoes(showFx());                                  // 数字とダメージの動きは、自分の攻撃が当たる瞬間に出す
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------
@@ -743,6 +764,7 @@ function leaveRoom(): void
 
 function onClick(ev: Event): void
 {
+    if (falling) { endFall(); return; }                   // 敵が倒れるのを、とばす
     const t = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null;
     if (!t) return;
     const a = t.dataset.act as string, i = Number(t.dataset.i ?? -1);

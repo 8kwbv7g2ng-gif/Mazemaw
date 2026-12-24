@@ -1,5 +1,6 @@
 // 骨組みでキャラを動かす。部品の絵を細かい網に分け、関節に沿ってなめらかに曲げる（WebGL）。
 // 体の動きは「決まった姿勢のつなぎ」（motions）、足は地面に置いた位置からひざの曲げを逆算、布・毛束・かばんは物理で遅れてついてくる。服のシワは描くときに足す
+import { EASES, type Ease } from "./ease";
 
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 
@@ -20,7 +21,6 @@ export interface Pose
 }
 export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0 };
 
-export type Ease = "in" | "out" | "both" | "line" | "snap";
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
 export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number]; slash?: { hand: "front" | "back"; t: [number, number] }[] }   // hit＝当たる瞬間、ghost＝残像を出す間、slash＝刃の軌跡を出す間
 
@@ -43,10 +43,6 @@ const RAD = Math.PI / 180;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 const smooth = (v: number): number => { const x = clamp(v, 0, 1); return x * x * (3 - 2 * x); };
 const rot = (x: number, y: number, r: number): V => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
-export const EASES: Record<Ease, (x: number) => number> = {
-    in: x => x * x * x, out: x => 1 - (1 - x) ** 3, both: smooth, line: x => x,
-    snap: x => 1 - (1 - x) ** 5 * Math.cos(x * 5),     // 一気に出て、少し行きすぎて止まる
-};
 
 const HAND = 13;                  // 手首から、小刀を握る所までの長さ
 const ARC_SEC = 0.13;             // 刃の軌跡が消えるまでの秒数
