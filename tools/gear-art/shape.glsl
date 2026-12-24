@@ -16,7 +16,7 @@ const float IRON = 5.0, STEEL = 24.0, RUST = 5.0, BRASS = 4.0, LEATHER = 1.0, WO
 // 41 から先は、武器・防具だけの色（アイテムの絵には無い）。持ち主の服の色に合わせてある
 const float SILVER = 24.0, POWDER = 14.0, TRIM = 47.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, NAVY = 22.0, FAWN = 28.0, GAUZE = 32.0,
     BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INK = 55.0, TEARS = 56.0,
-    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0, SOLE_ = 2.0;
+    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0, CHAR = 63.0, DIRT = 64.0;
 
 float gGroove, gMark;    // いま調べている所の、溝の深さと、明るい印（色づけに使う）
 vec3 gLoc;
@@ -384,6 +384,7 @@ vec2 hiddenArmor(vec3 p)
 
 //@rare.glsl
 //@special.glsl
+//@normal.glsl
 
 vec2 map(vec3 p)
 {
@@ -464,6 +465,46 @@ vec2 map(vec3 p)
     return jesterHat(p);
 #elif ITEM == 37
     return longMuffler(p);
+#elif ITEM == 38
+    return inkedKnife(p);
+#elif ITEM == 39
+    return draggedBlade(p);
+#elif ITEM == 40
+    return ironFist(p);
+#elif ITEM == 41
+    return kettleSpear(p);
+#elif ITEM == 42
+    return flawlessSword(p);
+#elif ITEM == 43
+    return wornPointer(p);
+#elif ITEM == 44
+    return veiledRapier(p);
+#elif ITEM == 45
+    return graveShovel(p);
+#elif ITEM == 46
+    return featherKnife(p);
+#elif ITEM == 47
+    return stageSword(p);
+#elif ITEM == 48
+    return loserDagger(p);
+#elif ITEM == 49
+    return mercVest(p);
+#elif ITEM == 50
+    return squareCutCloak(p);
+#elif ITEM == 51
+    return bluePauldrons(p);
+#elif ITEM == 52
+    return starRobe(p);
+#elif ITEM == 53
+    return vialApron(p);
+#elif ITEM == 54
+    return healerCoat(p);
+#elif ITEM == 55
+    return seaweedCloth(p);
+#elif ITEM == 56
+    return dyedTunic(p);
+#elif ITEM == 57
+    return patchworkJacket(p);
 #endif
 }
 

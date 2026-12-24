@@ -13,7 +13,7 @@ const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WO
     POWDER = 14.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, FAWN = 28.0, GAUZE = 32.0;
 // ここから先は、武器・防具だけの色。持ち主の服の色に合わせてある
 const float BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, TRIM = 47.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INKWET = 55.0, TEARS = 56.0,
-    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0;
+    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0, CHAR = 63.0, DIRT = 64.0;
 const vec3 KEY = vec3(-0.50, 0.72, -0.58);
 const vec3 INK = vec3(0.055, 0.045, 0.075);        // ペンの色。画面の地（skin.ts の dark #14111a）に寄せる
 
@@ -76,6 +76,8 @@ void pal(float m, out vec3 a, out vec3 b, out vec3 c, out float gloss)
     if (m == SEA)     { a = vec3(0.06, 0.16, 0.19); b = vec3(0.20, 0.51, 0.49); c = vec3(0.56, 0.86, 0.77); }
     if (m == SLATE)   { a = vec3(0.10, 0.12, 0.19); b = vec3(0.35, 0.44, 0.55); c = vec3(0.68, 0.77, 0.84); }
     if (m == STAIN)   { a = vec3(0.32, 0.15, 0.15); b = vec3(0.80, 0.47, 0.40); c = vec3(0.97, 0.76, 0.66); }
+    if (m == CHAR)    { a = vec3(0.05, 0.05, 0.07); b = vec3(0.15, 0.15, 0.18); c = vec3(0.40, 0.39, 0.45); }
+    if (m == DIRT)    { a = vec3(0.12, 0.07, 0.06); b = vec3(0.35, 0.23, 0.15); c = vec3(0.60, 0.44, 0.29); }
     if (m == INSIDE)  { a = vec3(0.05, 0.04, 0.06); b = vec3(0.16, 0.12, 0.13); c = vec3(0.30, 0.23, 0.21); }
 }
 

@@ -1,5 +1,5 @@
 // 武器・防具の絵を作る。絵はコードで描く方針なので、外の素材は使わない（背景の make-backdrops.mjs と同じ作り方）。
-// 立体を計算で組み立て（tools/gear-art/shape.glsl。レアは rare.glsl、特殊効果は special.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
+// 立体を計算で組み立て（tools/gear-art/shape.glsl。レアは rare.glsl、特殊効果は special.glsl、ノーマルは normal.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
 // 絵柄・線の太さ・マスの中での大きさは、アイテムとレリックの絵（tools/make-item-art.mjs）に合わせる（ユーザーが決めた）。
 // 使い方：node tools/make-gear-art.mjs   （playwright が入っている環境で。1つだけなら ONLY=w1、下書きは SS=1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -18,6 +18,27 @@ const ITEMS = [
     { id: "a1", name: "革の鎧", shape: 3, wear: 0.60 },
     { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.22 },
     { id: "a3", name: "木の盾", shape: 5, wear: 0.55 },
+    // ノーマル（形は tools/gear-art/normal.glsl）
+    { id: "w4", name: "墨塗りの小刀", shape: 38, wear: 0.05 },
+    { id: "w5", name: "引きずり傷の大刀", shape: 39, wear: 0.28 },
+    { id: "w6", name: "朱塗りの鉄こぶし", shape: 40, wear: 0.30 },
+    { id: "w7", name: "鍋かけ跡の槍", shape: 41, wear: 0.12 },
+    { id: "w8", name: "傷のない長剣", shape: 42, wear: 0.00 },
+    { id: "w9", name: "先の減った指示棒", shape: 43, wear: 0.10 },
+    { id: "w10", name: "白い柄の細剣", shape: 44, wear: 0.03 },
+    { id: "w11", name: "土のついたシャベル", shape: 45, wear: 0.32 },
+    { id: "w12", name: "羽根つき投げナイフ", shape: 46, wear: 0.03 },
+    { id: "w13", name: "芝居用のおもちゃ剣", shape: 47, wear: 0.03 },
+    { id: "w14", name: "負け札の短剣", shape: 48, wear: 0.04 },
+    { id: "a4", name: "裏が赤紫の胴着", shape: 49, wear: 0.10 },
+    { id: "a5", name: "すその短い外套", shape: 50, wear: 0.10 },
+    { id: "a6", name: "青い塗りの肩当て", shape: 51, wear: 0.18 },
+    { id: "a7", name: "星縫いの紫ローブ", shape: 52, wear: 0.10 },
+    { id: "a8", name: "小瓶だらけの前かけ", shape: 53, wear: 0.10 },
+    { id: "a9", name: "腕章つきの白衣", shape: 54, wear: 0.10 },
+    { id: "a10", name: "水草色の長い布", shape: 55, wear: 0.10 },
+    { id: "a11", name: "黒染めの見習い服", shape: 56, wear: 0.10 },
+    { id: "a12", name: "つぎはぎの上着", shape: 57, wear: 0.10 },
     // 特殊効果（形は tools/gear-art/special.glsl）
     { id: "w15", name: "のこぎり刃の鎌", shape: 18, wear: 0.12 },
     { id: "w16", name: "刃の欠けた突撃剣", shape: 19, wear: 0.45 },
