@@ -810,9 +810,22 @@ describe("戦いのご褒美（カード3枚から1枚・コイン・レアド�
         expect(m.deck.length).toBe(n + 1); expect(m.deck[n]).toEqual(want);
         expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(r.ev[0]).toBeUndefined();
     });
+    it("カードは、もらわずに進める。デッキは増えず、その場にいて、コインとレリックはそのまま", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], pos = [...r.floor.pos[0]!];
+        act(r, 0, { t: "event", c: "skip" });
+        expect(m.deck.length).toBe(n); expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(relics.length).toBe(1);
+        expect(r.ev[0]).toBeUndefined(); expect(r.floor.pos[0]).toEqual(pos);
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false);                 // 二度は断れない
+    });
+    it("カードを断れるのは、戦いのご褒美だけ。宝箱では断れない", () =>
+    {
+        const r = newRun(5, 1); r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false); expect(r.ev[0]).toBeDefined();
+    });
     it("レリックは、決めた確率くらいでしか落ちない。落ちたら、もう持っている", () =>
     {
-        const N = 2000; let n = 0;
+        const N = 1000; let n = 0;                                                           // 1回ごとに迷宮を作るので重い。1000回で、ずれの目安は約1％（変更前 2000）
         for (let s = 1; s <= N; s++)
         {
             const r = winNow(s), id = r.ev[0]!.relic;

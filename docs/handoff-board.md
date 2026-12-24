@@ -25,7 +25,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 - 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。ユーザーの了解でゲームに入れた。キャラには背景の光を当てている（`src/client/relight.ts`）。Design への依頼はまだ無い
 - 2026-12-23 地図の画面を、手描きの迷宮の地図にした（部屋の形は `src/client/mapshape.ts`、紙と下絵は `mapsheet.ts`、手描きのマークは `marks.ts`）。色は「夜の古地図」にユーザーが決めた（見本は `Tools/style-samples/map-look/` の1番）
-- 2026-12-24 戦いのあとの報酬画面を、Code が仮の見た目で作った（`src/client/app.ts` の `rewardHtml`。モックはまだ無い）。Design への依頼はまだ無い
+- 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、どれも同じ首飾り（仮）
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

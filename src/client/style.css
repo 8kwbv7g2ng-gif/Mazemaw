@@ -101,13 +101,37 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
-/* 戦いのご褒美（仮）：手に入れた物の並び。レリックが無いときも、コインの行が真ん中に来る */
-.loots{position:absolute;left:296px;top:114px;width:492px;height:92px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.loot{display:flex;align-items:center;gap:10px;padding:0 10px;font-size:14px}
-.loot svg{flex:none}
-.loot b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
-.loot.rare{padding:4px 10px;line-height:1.3;background:var(--goldBg);border:2px solid var(--gold);border-radius:6px;animation:rare 1.2s ease-in-out infinite alternate}
-.loot.rare small{font-family:var(--font-head);font-size:13px;color:var(--gold)}
-.rays{transform-origin:120px 120px;animation:glow 1.2s ease-in-out infinite alternate}
-@keyframes rare{from{box-shadow:0 0 2px var(--gold)}to{box-shadow:0 0 12px var(--gold)}}
-@media (prefers-reduced-motion:reduce){.loot.rare,.rays{animation:none}}
+/* 戦いのご褒美：戦った場所の床に、手に入れた物が落ちている（絵は loot.ts）。床に物があるので、戦闘より下のほうまで床を見せる */
+#stage[data-loot] .veil{background:radial-gradient(ellipse 66% 78% at 50% 55%,transparent 45%,color-mix(in srgb,var(--dark) 70%,transparent)),linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 240px,color-mix(in srgb,var(--paper) 72%,transparent) 400px,var(--paper) 440px)}
+/* キャラは、戦闘と同じ絵を大きくして、手前に立たせる（足もとを軸に広げる） */
+.lootme{position:absolute;left:0;top:0;width:0;height:0;transform-origin:185px 222px;transform:translate(-78px,172px) scale(1.5);pointer-events:none}
+.lootart{position:absolute;pointer-events:none;z-index:1}
+.lootart canvas{display:block}
+.lootart.dim{opacity:.4}
+.lootart.gone{animation:gone .45s ease-in forwards}
+.lootart:has(+.drop:hover){filter:brightness(1.18)}
+.drop{position:absolute;z-index:3;background:none;border:0;margin:0;padding:0;font-family:var(--font-body);font-size:12px;line-height:1.35;color:var(--text);cursor:pointer;text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark)}
+.drop .hd,.loottx .hd{font-size:16px;white-space:nowrap}
+.drop .hd b{font-weight:400;font-size:23px;color:var(--gold)}
+.drop .rare{display:block;font-size:17px;color:var(--gold)}
+.drop .rare small{font-size:12px;border:1px solid var(--gold);border-radius:4px;padding:0 5px;margin-left:6px}
+.loottx{width:190px;text-align:center;font-size:12px;line-height:1.35;z-index:3}
+.loottt{left:200px;width:400px;text-align:center;color:var(--gold);z-index:3}
+/* 押せる物は、後ろが金に光る。レリックは大きく光る */
+.halo{position:absolute;top:212px;width:176px;height:176px;margin-left:-88px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 34%,transparent),color-mix(in srgb,var(--gold) 13%,transparent) 45%,transparent);animation:halo 2.4s ease-in-out infinite alternate}
+.halo.rare{top:170px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 62%,transparent),color-mix(in srgb,var(--gold) 24%,transparent) 45%,transparent);animation-duration:1.4s}
+.lootdim{position:absolute;left:0;top:62px;width:100%;height:388px;background:color-mix(in srgb,var(--dark) 62%,transparent)}
+/* 大きく開いたカード。拡大ではなく、文字と絵をそれぞれ大きくする（小さい字も読めるように） */
+.bigs .card{width:148px;height:206px;border-radius:12px;padding-top:8px;transform:none;transform-origin:50% 50%;z-index:3;box-shadow:0 0 22px color-mix(in srgb,var(--gold) 30%,transparent),0 8px 14px var(--dark)}
+.bigs .card:hover{transform:translateY(-6px)}
+.bigs .card .cost{left:-9px;top:-9px;width:32px;height:32px;font-size:19px;line-height:28px}
+.bigs .card .nm{font-size:19px;margin:2px 0 6px 8px}
+.bigs .card .nm.s{font-size:15px;margin:6px 0 6px 8px;white-space:nowrap}
+.bigs .card svg{width:56px;height:44px;margin:4px auto 2px}
+.bigs .card .ds{font-size:15px;padding-top:4px}
+.bigs .card .ds b{font-size:21px}
+.bigs .card .ds div[style],.bigs .card.lg .ds div{font-size:13px!important;line-height:1.25!important}
+.bigs .card .kd{font-size:12px!important;bottom:3px!important}
+@keyframes gone{to{transform:translateY(-46px) scale(.8);opacity:0}}
+@keyframes halo{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.halo{animation:none}.lootart.gone{display:none}}

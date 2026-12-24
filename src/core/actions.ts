@@ -286,7 +286,7 @@ export function chestLoot(run: Run, ev: PendingEvent): Card[]
     return t?.loot ?? [];
 }
 
-const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"] };
+const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick", "skip"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"] };
 
 function doEvent(run: Run, p: number, c: string, i: number): ActResult
 {
@@ -321,6 +321,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
         addCard(run, p, card);
         return done("カードを手に入れた（デッキ " + (run.members[p] as Member).deck.length + " 枚）", ev.type === "chest" ? "chest" : undefined);
     }
+    if (c === "skip" && ev.type === "reward") return done("カードはもらわなかった。");      // 罠の skip（引き返す）と違い、元のマスへは戻らない
     if (c === "leave") return done("店を出た。");
     if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
     if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
