@@ -455,12 +455,12 @@ function battleHtml(pl: number = ME): string
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>";
 }
 
-/** 自分の状態を1行で：次の攻撃の＋・反撃・受け流し・かばい中・コイン投げの結果・最初の1枚が0 */
+/** 自分の状態を1行で：次の攻撃の＋・反撃・受け流し・かばい中・コイン投げの結果・最初の1枚が0・さいころの結果 */
 function stateLine(b: Battle, pl: number): string
 {
     const n = nextAtkOf(b, pl), c = b.counter?.[pl] ?? 0, tag = (t: string, color: string): string => '<span style="color:' + color + '">' + t + "</span>";
     const t = b.st[pl]?.pst, coin = t?.turn === 1 ? t.flip : undefined;             // コイン投げは、最初の番だけ知らせる
-    const l = [coin ? tag(coin === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold) : "", t?.free1 ? tag("最初の1枚はコスト0", SKIN.gold) : "", n > 0 ? tag("次の攻撃＋" + n, SKIN.gold) : "", c ? tag("反撃 " + c, SKIN.atk) : "", b.parry?.includes(pl) ? tag("受け流し", SKIN.def) : "", b.taunt === pl ? tag("かばい中", SKIN.def) : ""].filter(Boolean);
+    const l = [coin ? tag(coin === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold) : "", t?.dice !== undefined ? tag(t.dice ? "さいころは当たり" : "さいころは外れ：1枚多く引いた", SKIN.gold) : "", t?.free1 ? tag("最初の1枚はコスト0", SKIN.gold) : "", n > 0 ? tag("次の攻撃＋" + n, SKIN.gold) : "", c ? tag("反撃 " + c, SKIN.atk) : "", b.parry?.includes(pl) ? tag("受け流し", SKIN.def) : "", b.taunt === pl ? tag("かばい中", SKIN.def) : ""].filter(Boolean);
     return l.length ? '<div class="abs" style="left:12px;width:280px;top:274px;text-align:center;font-size:12px">' + l.join("・") + "</div>" : "";
 }
 

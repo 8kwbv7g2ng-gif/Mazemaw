@@ -259,15 +259,16 @@ function doEnd(run: Run, p: number): ActResult
 /** 全員が番を終えた：敵が行動して、次の番へ（または、勝ち・負け） */
 function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: number): ActResult
 {
-    const r = endRound(b);
+    const r = withRng(run, rng => endRound(b, rng)), dice = b.st[p]?.pst?.dice;
+    const rolled = dice === undefined ? "" : dice ? "さいころは当たり！ " : "さいころは外れ。次の番に1枚多く引く。";   // 勝負勘
     if (defeated(b))                                                 // 出血や反撃で、敵が倒れた
     {
         const coin = win(run, b);
-        const t = "敵が倒れた！" + (coin ? " " + coin + " " + currencyName + "を手に入れた。" : "");
+        const t = rolled + "敵が倒れた！" + (coin ? " " + coin + " " + currencyName + "を手に入れた。" : "");
         return yes({ msg: t, log: t });
     }
     const d = r.damage[p] ?? 0;
-    const note: Note = { msg: d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
+    const note: Note = { msg: rolled + (d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"), fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
     if (r.lost)
     {
         settleBattle(run, b, false);
@@ -313,7 +314,7 @@ function winPassives(run: Run, b: NonNullable<ReturnType<typeof battleOf>>): voi
         const m = run.members[q];
         if (!m) continue;
         gainCoin(run, q, passiveSum(m.passives, "winCoin"));
-        if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + passiveSum(m.passives, "winHeal"));
+        if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + passiveSum(m.passives, "winHeal") + ((b.st[q]?.block ?? 0) > 0 ? passiveSum(m.passives, "winGuardHeal") : 0));
     }
 }
 

@@ -247,7 +247,7 @@ function engine(): void
                 most = Math.max(most, k);
                 if (k >= 300) { inf++; break; }
                 endTurn(b, 0);
-                if (endRound(b).lost) break;
+                if (endRound(b, rng).lost) break;
                 beginRound(b, rng, {});
             }
         }

@@ -2,7 +2,7 @@
 // ずるはしない：山札の並びと運まかせの当たりはずれは、見えないものとして扱う（写しの山札は混ぜ直し、運まかせは平均で考える）。
 import {
     ACTIVES, ActiveFx, Battle, Card, CardDef, Foe, PlayerBattle, Rng, activesOf, alive, allDone, atkBonus, beginRound, canMerge, cardCost, defeated, effDef,
-    endRound, endTurn, foeCount, foeHp, foeSt, liveFoes, mergeInHand, passiveSum, playCard, usePassive,
+    endRound, endTurn, foeCount, foeHp, foeSt, liveFoes, maxHpIn, mergeInHand, passiveSum, playCard, usePassive,
 } from "../../src/core/index";
 
 /** beam＝何通りの続きを残して先読みするか（大きいほど上手）。sloppy＝見積もりのぶれ（人の見落としの代わり） */
@@ -94,7 +94,11 @@ function worth(b: Battle, c: Ctx): number
         v -= (b.st[p]?.pst?.used.length ?? 0) * 1.5;                           // 1戦に1回の力は、使いどきを選ぶ
     }
     if (up.length === 0) return LOST - c.w * live.reduce((n, i) => n + foeHp(b, i).hp, 0);
-    if (!live.length) return WON + v;
+    if (!live.length)                                                         // 守りを残して勝つと回復する力（頑丈）は、勝ったときに数える
+    {
+        for (const p of up) if ((b.st[p]?.block ?? 0) > 0) v += Math.min(passiveSum(b.st[p]?.pas, "winGuardHeal"), maxHpIn(b, p) - (b.hp[p] ?? 0));
+        return WON + v;
+    }
     let left = 0, inc = 0, soft = 0;                                          // 残りの敵の体力／1番に来るダメージ／弱体・しびれで減る分
     const rough = Math.max(1, Math.min(8, live.reduce((n, i) => n + foeHp(b, i).hp, 0) / c.dpt + 0.5));
     for (const i of live)
@@ -218,7 +222,7 @@ function potential(b: Battle, p: number, c: Ctx): number
 const signature = (b: Battle, p: number): string =>
 {
     const s = b.st[p] as PlayerBattle;
-    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.charge ?? 0, s.pwx?.nextAtk ?? 0, b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, b.summons?.length ?? 0, b.taunt ?? "", s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
+    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.pst?.last ?? "", s.charge ?? 0, s.pwx?.nextAtk ?? 0, b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, b.summons?.length ?? 0, b.taunt ?? "", s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
 };
 
 /** この番の出し方を考える。返すのは、続けて出してよい操作の並び（空なら、番を終える） */
@@ -289,7 +293,7 @@ export function fight(b: Battle, k: Skill, seed: number): FightResult
         }
         if (defeated(b)) break;
         if (!allDone(b)) throw new Error("番が終わっていない");
-        const r = endRound(b);
+        const r = endRound(b, rng);
         if (r.lost || defeated(b)) break;
         beginRound(b, rng, {});
     }
