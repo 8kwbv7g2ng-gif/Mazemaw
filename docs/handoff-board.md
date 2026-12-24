@@ -9,6 +9,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - このファイルは **40行以内**に保つ。超えそうになったら、終わったものはすぐ月ごとの別ファイル（`docs/handoff-archive-YYYY-MM.md`）に移してここからは消す
 - 書くときは自分の欄に、日付と Issue/PR 番号付きで1〜2行で書く。読んだら「読んだ」とは書かず、対応する作業を進める
 - 決まったことはここではなく `docs/shared-decisions.md` に書く（決めるのはユーザーだけ）
+- Muse への絵の依頼は `docs/muse-inbox.md` に書き、できた絵は `Tools/character-src/` に置く
 - 成果物（モック・仕様書）は `Tools/design-mock-*/` に置き、ここには置き場所だけ書く。長い説明や仕様はここに書かない（Issue・spec.md を読む）
 - 「済み」欄は作らない。終わったものはその場で月ごとの別ファイルに移す
 

@@ -1,0 +1,16 @@
+Open these 2 images from my GitHub repo. If you can't open them, stop and tell me.
+1. Character: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/character-src/vio/key.png
+2. Pose guide: https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/claude/bold-heisenberg-zl0dn8/Tools/pose-guides/vio/sheet2a_attack.png
+
+Redraw image 2 as one square (1:1) picture in the highest resolution you can (4K if possible): replace all 4 mannequins with the character from image 1. Copy the pose, body angle, position and size from image 2 (orange = right arm and leg, blue = left).
+Everyone faces the enemy on the right: chest, hips and feet point where the mannequin's gold buttons and toes point, never at the camera.
+Order: 1 top left, 2 top right, 3 bottom left, 4 bottom right.
+Always exactly 2 rolls, held by the right hand (orange). The lower roll drops and unrolls like a hanging scroll: its top edge stays in the right hand just under the upper roll, the paper hangs straight down, as wide as the roll, and the rest is still rolled up at the bottom. Worn paper, thin brown map lines (ignore the mannequin's boxes and red line). The right hand and forearm stay in front of the paper. Natural fingers.
+1: left hand at the glasses, both rolls closed, the old torn sheet hangs under them as in image 1.
+2: the lower roll starts to drop, a little paper shows. From here on, do not draw the torn sheet.
+3: a short piece of map is open.
+4: the map is half open, the left index finger points straight up.
+They are frames of one animation, so face, clothes and size must be identical in all 4. Clean sharp ink lines, smooth edges.
+Background: flat green #00FF00. No shadows, no text, nothing cropped.
+
+Save it to GitHub 8kwbv7g2ng-gif/mazemaw, branch claude/bold-heisenberg-zl0dn8, as Tools/character-src/vio/sheet2a_attack.png. If you can't, show it here.
