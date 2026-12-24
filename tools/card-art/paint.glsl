@@ -111,16 +111,17 @@ void drops(inout vec3 c, vec2 p, vec2 at, float r0, float r1, float n, float see
     }
 }
 /** 降る血の雨 */
-void rain(inout vec3 c, vec2 p, float seed, float amt)
+void rainC(inout vec3 c, vec2 p, float seed, float amt, vec3 col)
 {
     for (float j = 0.0; j < 3.0; j++)
     {
         float sc = 5.5 + j * 2.2; vec2 q = vec2(p.x + p.y * 0.10, p.y) / vec2(sc, sc * 3.0) + seed + j * 7.3; vec2 id = floor(q); q.y += h2(vec2(id.x, seed)) * 1.0; id = floor(q);
         if (h2(id + seed) > amt) continue; vec2 f = (fract(q) - vec2(0.3 + 0.4 * h2(id + 3.0), 0.5)) * vec2(sc, sc * 3.0);
         float w = (0.55 + 0.15 * j) * S(-sc * 1.15, sc * 0.55, f.y) * step(f.y, sc * 0.75), d = abs(f.x) - w; if (w <= 0.02) continue;
-        c = mix(c, INK, S(0.6, 0.2, d) * 0.7); c = mix(c, mix(BLOOD * 1.3, uPale, S(0.0, -w, d) * 0.5), S(0.15, -0.1, d));
+        c = mix(c, INK, S(0.6, 0.2, d) * 0.7); c = mix(c, mix(col, uPale, S(0.0, -w, d) * 0.5), S(0.15, -0.1, d));
     }
 }
+void rain(inout vec3 c, vec2 p, float seed, float amt) { rainC(c, p, seed, amt, BLOOD * 1.3); }
 /** 月 */
 void moon(inout vec3 c, vec2 p, vec2 at, float r, vec3 a, vec3 b)
 {
@@ -132,15 +133,16 @@ void moon(inout vec3 c, vec2 p, vec2 at, float r, vec3 a, vec3 b)
     c = mix(c, INK, S(0.9, 0.4, d) * step(-1.0, d)); c = mix(c, m, S(0.15, -0.25, d));
 }
 /** 舞う花びら */
-void petals(inout vec3 c, vec2 p, float seed, float n, float size)
+void petalsC(inout vec3 c, vec2 p, float seed, float n, float size, vec3 c1, vec3 c2)
 {
     for (float i = 0.0; i < n; i++)
     {
         vec2 at = vec2(h2(vec2(i, seed)) * 98.0, 8.0 + h2(vec2(i, seed + 1.0)) * 66.0), q = rot(6.28 * h2(vec2(i, seed + 2.0))) * (p - at); float s = size * (0.6 + 0.8 * h2(vec2(i, seed + 3.0)));
         q /= s; q.y *= 1.35 + 0.8 * h2(vec2(i, seed + 4.0)); float d = (max(length(q - vec2(0.0, 0.45)) - 1.0, length(q + vec2(0.0, 0.45)) - 1.0)); d = max(d, 0.28 - length(q - vec2(0.98, 0.0))) * s;
-        c = mix(c, INK, S(0.5, 0.2, d) * 0.85); c = mix(c, mix(vec3(0.86, 0.42, 0.50), vec3(1.0, 0.88, 0.88), S(-0.8, 0.8, q.x)), S(0.12, -0.12, d));
+        c = mix(c, INK, S(0.5, 0.2, d) * 0.85); c = mix(c, mix(c1, c2, S(-0.8, 0.8, q.x)), S(0.12, -0.12, d));
     }
 }
+void petals(inout vec3 c, vec2 p, float seed, float n, float size) { petalsC(c, p, seed, n, size, vec3(0.86, 0.42, 0.50), vec3(1.0, 0.88, 0.88)); }
 /** 当たって飛ぶ火花 */
 void spark(inout vec3 c, vec2 p, vec2 at, float len)
 {
@@ -210,9 +212,9 @@ void ember(inout vec3 c, vec2 p, vec2 at, float s)
     c = mix(c, INK, S(0.75, 0.45, d) * 0.75); c = mix(c, S(-0.6, -2.2, d) < 0.5 ? vec3(0.98, 0.50, 0.28) : vec3(1.0, 0.93, 0.72), S(0.2, 0.0, d)); c += vec3(1.0, 0.55, 0.30) * exp(-dot(q, q) / 45.0) * 0.42;
 }
 /** 大きな炎。at＝根もとのまん中、w＝半分の幅、h＝高さ */
-void blaze(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed)
+void blazeC(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed, float cold)
 {
-    vec2 q = (p - at) / vec2(w, -h); c += vec3(0.95, 0.35, 0.15) * exp(-dot(q - vec2(0.0, 0.4), q - vec2(0.0, 0.4)) * 1.6) * 0.40;
+    vec2 q = (p - at) / vec2(w, -h); c += (cold > 0.5 ? vec3(0.20, 0.75, 0.70) : vec3(0.95, 0.35, 0.15)) * exp(-dot(q - vec2(0.0, 0.4), q - vec2(0.0, 0.4)) * 1.6) * 0.40;
     float k = -1.0;
     for (float i = 0.0; i < 7.0; i++)
     {
@@ -222,9 +224,10 @@ void blaze(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed)
         k = max(k, (1.0 - abs(q.x - cx) / max(W_, 0.01)) * (1.0 - 0.55 * max(t, 0.0)) * S(-0.25, 0.05, t));
     }
     float e = k + (n2(p * vec2(0.45, 0.22) + seed) - 0.5) * 0.16 * step(0.0, k), hs = abs(fract((p.x * 0.8 + p.y) / 1.6) - 0.5) * 2.0;
-    c = mix(c, INK, S(-0.10, 0.0, k) * 0.9); c = mix(c, vec3(0.62, 0.10, 0.10), S(0.0, 0.05, k)); c = mix(c, vec3(0.90, 0.30, 0.15), S(0.16, 0.20, e)); c = mix(c, vec3(0.98, 0.58, 0.26), S(0.40, 0.44, e)); c = mix(c, vec3(1.0, 0.86, 0.56), S(0.66, 0.70, e));
-    c = mix(c, vec3(0.45, 0.05, 0.08), S(0.6, 0.9, hs) * S(0.0, 0.05, k) * S(0.34, 0.20, e) * 0.6);
+    c = mix(c, INK, S(-0.10, 0.0, k) * 0.9); c = mix(c, (cold > 0.5 ? vec3(0.06, 0.28, 0.36) : vec3(0.62, 0.10, 0.10)), S(0.0, 0.05, k)); c = mix(c, (cold > 0.5 ? vec3(0.14, 0.52, 0.56) : vec3(0.90, 0.30, 0.15)), S(0.16, 0.20, e)); c = mix(c, (cold > 0.5 ? vec3(0.42, 0.82, 0.76) : vec3(0.98, 0.58, 0.26)), S(0.40, 0.44, e)); c = mix(c, (cold > 0.5 ? vec3(0.90, 1.0, 0.94) : vec3(1.0, 0.86, 0.56)), S(0.66, 0.70, e));
+    c = mix(c, (cold > 0.5 ? vec3(0.04, 0.20, 0.28) : vec3(0.45, 0.05, 0.08)), S(0.6, 0.9, hs) * S(0.0, 0.05, k) * S(0.34, 0.20, e) * 0.6);
 }
+void blaze(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed) { blazeC(c, p, at, w, h, seed, 0.0); }
 /** 舞い上がる火の粉 */
 void cinders(inout vec3 c, vec2 p, float seed, float n) { for (float i = 0.0; i < n; i++) { vec2 at = vec2(h2(vec2(i, seed)) * 98.0, 10.0 + h2(vec2(i, seed + 1.0)) * 64.0); float s = 0.3 + 0.7 * h2(vec2(i, seed + 2.0)), d = length((p - at) * vec2(1.0, 0.7)); c = mix(c, vec3(1.0, 0.78, 0.45), S(s, s * 0.4, d)); c += vec3(1.0, 0.45, 0.2) * exp(-d * d / (s * 5.0)) * 0.35; } }
 /** 下からはい上がる暗いもや */
@@ -242,11 +245,12 @@ void link(inout vec3 c, vec2 p, vec2 a, vec2 b)
     c += uPale * (star4(p - a, 6.5) + star4(p - b, 6.5)) * 0.8; c = mix(c, vec3(1.0), S(1.2, 0.7, min(length(p - a), length(p - b))));
 }
 /** 流れ星の尾。a＝先、b＝しっぽの端、w＝先の太さ */
-void meteor(inout vec3 c, vec2 p, vec2 a, vec2 b, float w)
+void meteorC(inout vec3 c, vec2 p, vec2 a, vec2 b, float w, vec3 edge, vec3 core, vec3 hot)
 {
     vec2 d = b - a; float L = length(d); d /= L; vec2 q = vec2(dot(p - a, d), dot(p - a, vec2(-d.y, d.x))); float u = clamp(q.x / L, 0.0, 1.0), t = w * pow(1.0 - u, 0.8) * (0.72 + 0.56 * n2(vec2(q.x * 0.10, sign(q.y) * 3.0 + w))), e = (q.x < 0.0 ? length(q) : abs(q.y)) - t; if (q.x > L) return;
-    float st = S(0.35, 0.7, n2(vec2(q.y * 1.3 + 9.0, q.x * 0.05))); c += uRole * exp(-max(e, 0.0) / (w * 0.7)) * 0.55 * (1.0 - u); c = mix(c, INK, S(1.0, 0.4, e) * 0.8 * S(1.0, 0.85, u)); c = mix(c, mix(mix(uRole * 1.35, uPale, 0.25), uPale, st), S(0.2, -0.2, e) * S(1.0, 0.75, u)); c = mix(c, vec3(1.0, 0.98, 0.92), S(0.0, -w * 0.5, e + w * 0.25) * (1.0 - u));
+    float st = S(0.35, 0.7, n2(vec2(q.y * 1.3 + 9.0, q.x * 0.05))); c += edge * exp(-max(e, 0.0) / (w * 0.7)) * 0.55 * (1.0 - u); c = mix(c, INK, S(1.0, 0.4, e) * 0.8 * S(1.0, 0.85, u)); c = mix(c, mix(mix(edge * 1.35, core, 0.25), core, st), S(0.2, -0.2, e) * S(1.0, 0.75, u)); c = mix(c, hot, S(0.0, -w * 0.5, e + w * 0.25) * (1.0 - u));
 }
+void meteor(inout vec3 c, vec2 p, vec2 a, vec2 b, float w) { meteorC(c, p, a, b, w, uRole, uPale, vec3(1.0, 0.98, 0.92)); }
 /** もくもくした霧。at＝まん中、R＝広がり、col＝色。ふちにペンの線 */
 void mist(inout vec3 c, vec2 p, vec2 at, vec2 R, float seed, vec3 col)
 {
@@ -272,13 +276,35 @@ void rays(inout vec3 c, vec2 p, vec2 at, float a0, float a1, float amt, vec3 col
     c += col * (0.25 + 0.75 * k) * e * amt * S(100.0, 15.0, r); c += col * exp(-r * r / 160.0) * 0.8 * amt;
 }
 
+/** 魂。at＝頭、a＝しっぽの向き（右が0、上が＋）、s＝大きさ */
+void soul(inout vec3 c, vec2 p, vec2 at, float s, float a, float seed)
+{
+    vec2 t = vec2(cos(a), -sin(a)), d = (p - at) / s, q = vec2(dot(d, t), dot(d, vec2(-t.y, t.x))); float u = clamp(q.x / 7.5, 0.0, 1.0); q.y += (0.9 * sin(q.x * 0.95 + seed) + 0.35 * sin(q.x * 2.1 + seed * 2.0)) * u * 1.5; float w = 2.0 * pow(1.0 - u, 0.75) * (1.0 - 0.25 * sin(q.x * 1.7 + seed) * u), e = (q.x < 0.0 ? length(q) : abs(q.y)) - w; if (q.x > 7.5) return;
+    c += mix(uRole, uPale, 0.5) * exp(-max(e, 0.0) * 0.9) * 0.40 * (1.0 - 0.7 * u); c = mix(c, INK, S(0.75 / s + 0.15, 0.15 / s, e) * 0.75 * (1.0 - u)); c = mix(c, mix(mix(uRole * 1.5, uPale, 0.45), vec3(1.0), S(-0.3, -1.5, e)), S(0.12, -0.12, e) * (1.0 - 0.65 * u * u));
+}
+/** 音符。k＝0 で1つ、1 でつながった2つ */
+void note(inout vec3 c, vec2 p, vec2 at, float s, float k)
+{
+    vec2 q = rot(0.14) * (p - at) / s, h = rot(0.45) * q; float d = length(h * vec2(0.78, 1.15)) - 0.95; d = min(d, seg(q, vec2(0.95, -0.2), vec2(0.95, -5.0)) - 0.20);
+    if (k > 0.5) { vec2 g = rot(0.45) * (q - vec2(4.2, 0.3)); d = min(d, length(g * vec2(0.78, 1.15)) - 0.95); d = min(d, seg(q, vec2(5.15, 0.1), vec2(5.15, -4.7)) - 0.20); d = min(d, seg(q, vec2(0.95, -4.8), vec2(5.15, -4.5)) - 0.48); } else { d = min(d, seg(q, vec2(0.95, -4.9), vec2(2.7, -3.3)) - 0.34); d = min(d, seg(q, vec2(2.7, -3.3), vec2(2.4, -1.9)) - 0.20); }
+    c += uPale * exp(-max(d, 0.0) * 1.1) * 0.22; c = mix(c, INK, S(0.62, 0.30, d)); c = mix(c, uPale, S(0.10, -0.10, d));
+}
+/** 獣の足あと。a＝かたむき */
+void track(inout vec3 c, vec2 p, vec2 at, float s, float a)
+{
+    vec2 q = rot(a) * (p - at) / s; float d = length((q - vec2(0.0, 0.55)) * vec2(0.85, 1.1)) - 1.15; for (float i = 0.0; i < 4.0; i++) { float x = i - 1.5; d = min(d, length((q - vec2(x * 1.05, -1.55 + 0.42 * x * x * 0.8)) * vec2(1.25, 0.85)) - 0.58); }
+    c += uPale * exp(-max(d, 0.0) * 1.6) * 0.18; c = mix(c, INK, S(0.50, 0.22, d) * 0.8); c = mix(c, mix(uRole * 1.4, uPale, 0.65), S(0.10, -0.10, d));
+}
+/** 光が消えた闇。at から遠いほど暗い */
+void gloom(inout vec3 c, vec2 p, vec2 at, float R, float amt) { float d = length((p - at) * vec2(0.9, 1.0)) + (f2(p * 0.12) - 0.5) * 9.0; c = mix(c, vec3(0.025, 0.030, 0.050), S(R * 0.5, R * 1.5, d) * amt); }
+
 // ---- 道具の1点を塗る ----
 vec3 body(vec2 p, vec4 g, vec4 m)
 {
     vec3 n = g.xyz; float mt = m.x, v;
     vec3 rd = normalize(vec3((p.x - 49.0) / 171.5, (43.0 - p.y) / 171.5, 1.0)), P = vec3(0.0, 0.0, -7.0) + rd * g.w;
     vec3 L = normalize(vec3(-0.55, 0.75, -0.62)), H = normalize(L - rd), B = normalize(vec3(0.85, 0.15, 0.45));
-    bool metal = mt == 1.0 || mt == 2.0, gloss = mt == 11.0 || mt == 13.0 || mt == 16.0 || mt == 20.0 || mt == 21.0 || mt == 23.0 || mt == 25.0;
+    bool metal = mt == 1.0 || mt == 2.0, gloss = mt == 11.0 || mt == 13.0 || mt == 16.0 || mt == 20.0 || mt == 21.0 || mt == 23.0 || mt == 25.0 || mt == 27.0 || mt == 30.0;
     float dif = max(dot(n, L), 0.0) * m.z, fill = 0.5 + 0.5 * n.y, spec = pow(max(dot(n, H), 0.0), metal ? 34.0 : gloss ? 46.0 : 18.0) * m.z;
     float rim = pow(clamp(1.0 - dot(n, -rd), 0.0, 1.0), 2.2) * S(-0.2, 0.7, dot(n, B) + 0.35);
     v = (0.10 + 0.20 * fill) * m.y + dif * 0.72;
@@ -309,6 +335,13 @@ vec3 body(vec2 p, vec4 g, vec4 m)
     else if (mt == 24.0) { a = vec3(0.42, 0.24, 0.26); b = vec3(0.90, 0.76, 0.50); c = vec3(1.0, 0.98, 0.84); v = clamp(v * 0.90 + 0.22, 0.0, 1.0); }
     else if (mt == 25.0) { a = vec3(0.18, 0.04, 0.26); b = vec3(0.58, 0.20, 0.62); c = vec3(0.98, 0.66, 0.92); v = clamp(v * 0.85 + 0.24, 0.0, 1.0); }
     else if (mt == 26.0) { a = vec3(0.30, 0.15, 0.20); b = vec3(0.78, 0.55, 0.48); c = vec3(1.0, 0.86, 0.76); v = min(v * 1.08 + 0.06, 1.0); }
+    else if (mt == 27.0) { a = vec3(0.08, 0.34, 0.36); b = vec3(0.38, 0.80, 0.70); c = vec3(0.94, 1.0, 0.94); v = clamp(v * 0.80 + 0.30, 0.0, 1.0); }
+    else if (mt == 28.0) { a = vec3(0.04, 0.13, 0.17); b = vec3(0.17, 0.45, 0.46); c = vec3(0.58, 0.85, 0.78); v = min(v * 1.08 + 0.04, 1.0) * (1.0 - 0.45 * m.w); }
+    else if (mt == 29.0) { a = vec3(0.24, 0.28, 0.38); b = vec3(0.72, 0.77, 0.80); c = vec3(1.0, 1.0, 0.96); v = min(v * 1.12 + 0.08, 1.0); }
+    else if (mt == 30.0) { a = vec3(0.05, 0.012, 0.07); b = vec3(0.23, 0.045, 0.20); c = vec3(0.74, 0.30, 0.56); v = clamp(v * 0.90 + 0.10, 0.0, 1.0); }
+    else if (mt == 31.0) { a = vec3(0.05, 0.14, 0.11); b = vec3(0.24, 0.46, 0.26); c = vec3(0.72, 0.86, 0.48); v = min(v * 1.08 + 0.06, 1.0) * (1.0 - 0.40 * m.w); }
+    else if (mt == 32.0) { a = vec3(0.11, 0.12, 0.20); b = vec3(0.40, 0.44, 0.54); c = vec3(0.84, 0.88, 0.92); v = clamp(v * 1.05 + 0.05 + 0.16 * (n2(p * vec2(1.6, 0.7)) - 0.5), 0.0, 1.0); }
+    else if (mt == 33.0) { a = vec3(0.13, 0.07, 0.08); b = vec3(0.45, 0.29, 0.20); c = vec3(0.86, 0.66, 0.45); v = clamp(v * 1.05 + 0.05 + 0.16 * (n2(p * vec2(1.6, 0.7)) - 0.5), 0.0, 1.0); }
     else if (mt == 19.0) { a = vec3(0.10, 0.17, 0.30); b = vec3(0.42, 0.62, 0.80); c = vec3(0.96, 1.0, 1.0); float k = m.w * 1.6; v = clamp(0.46 + 0.22 * m.w + 0.30 * S(0.12, 0.08, abs(fract(k) - 0.35)) + br * 0.2, 0.0, 1.0); }
     else if (mt == 16.0) { a = vec3(0.16, 0.02, 0.05); b = vec3(0.55, 0.10, 0.11); c = vec3(0.90, 0.40, 0.31); }
     else { a = vec3(0.05, 0.03, 0.06); b = vec3(0.13, 0.05, 0.09); c = vec3(0.30, 0.12, 0.16); }
