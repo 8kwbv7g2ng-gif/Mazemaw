@@ -285,7 +285,7 @@ let mapScene: MapScene | null = null;
 function mapHtml(): string
 {
     const run = app.run as Run, fs = run.floor;
-    const near = [...moves(fs, ME), ...farMoves(fs, ME)];      // 隣と、まっすぐ先の踏んだことのあるマス
+    const near = moves(fs, ME), far = farMoves(fs, ME).map(m => m.at);      // far＝踏んだマスをたどって、一度に行けるマス
     // 風の靴の行き先を選んでいるとき：届く範囲の、見えているマスを光らせる
     const pickReach = new Set<string>();
     if (app.pickTile !== null)
@@ -306,7 +306,8 @@ function mapHtml(): string
     for (const s of shape.spots)
     {
         const { x, y } = s, v = visible(fs, x, y), tile = fs.map.tiles[y]?.[x];
-        const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : near.some(([a, b]) => a === x && b === y);
+        const isNear = app.pickTile !== null ? pickReach.has(x + "," + y) : [...near, ...far].some(([a, b]) => a === x && b === y);
+        const isFar = app.pickTile === null && far.some(([a, b]) => a === x && b === y);
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const hasMark = v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery";
         const doneHere = isDoneFor(fs, x, y, ME) && hasMark, bossHere = v === "boss" && !tile?.cleared;
@@ -316,7 +317,7 @@ function mapHtml(): string
         if (bg) colors[x + "," + y] = bg;
         // 押す場所は升目いっぱいの四角のまま（40 以上）。見える形は、いびつな部屋（地図の絵と roomRing）
         const box = { x: gx + x * ts + 1, y: gy + y * ts + 1, size: ts - 2 };
-        const kind = ringKind(isNear, bossHere, here);
+        const kind = ringKind(isNear, bossHere, here, isFar);
         t += '<button class="tile' + (v === "fog" ? " fog" : "") + (isNear ? " near" : "") + (here ? " cur" : "") + (bossHere ? " boss" : "") + '" data-act="tile" data-x="' + x + '" data-y="' + y + '" style="left:' + box.x + "px;top:" + box.y + "px;width:" + box.size + "px;height:" + box.size + 'px"' + (isNear ? "" : " tabindex=-1") + ">" +
             roomRing(s, box, kind) + '<span class="mark" style="transform:translate(' + (s.cx - box.x - box.size / 2).toFixed(1) + "px," + (s.cy - box.y - box.size / 2).toFixed(1) + 'px)">' + label + "</span>" + memoBadges(fs, x, y, ts) + "</button>";
     }

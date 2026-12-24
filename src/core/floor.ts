@@ -3,7 +3,7 @@ import { Rng } from "./rng";
 
 /**
  * 1つの階の進み具合。ただのデータ（JSON にできる）。
- * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む（来たことのあるマスへは、まっすぐなら一度に行ける） → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
+ * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む（来たことのあるマスへは、離れていても一度に行ける） → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
  * 先に片づけた人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
  */
 export type Step = "move" | "event" | "wait";
@@ -79,27 +79,34 @@ function passable(fs: FloorState, p: number, x: number, y: number): boolean
 }
 
 /**
- * まっすぐ（上下左右）先にある、2マス以上離れた、踏んだことのあるマス。途中を飛ばして、一度に行ける（1マスずつ押すのが面倒なため。2026-12-24 ユーザー決定）。
+ * 踏んだことのあるマスだけをたどって着ける、2マス以上離れたマス。途中を飛ばして、一度に行ける（1マスずつ押すのが面倒なため。2026-12-24 ユーザー決定。曲がった先でもよい）。
  * 途中のマスは、何も起きない所だけ。まだ片づいていないマス（取っていない宝箱など）は、行き先にはできるが、その先へは飛べない。
+ * prev は、いちばん短い道での1つ手前のマス（罠から引き返すときに戻る所）。
  */
-export function farMoves(fs: FloorState, p: number): [number, number][]
+export function farMoves(fs: FloorState, p: number): { at: [number, number]; prev: [number, number] }[]
 {
-    const out: [number, number][] = [];
+    const out: { at: [number, number]; prev: [number, number] }[] = [];
     if (fs.step[p] !== "move" || fs.cleared) return out;
-    const [x, y] = fs.pos[p] as [number, number];
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
-        for (let n = 2; passable(fs, p, x + a * (n - 1), y + b * (n - 1)); n++)
+    const here = fs.pos[p] as [number, number], near = moves(fs, p);
+    const found = new Set<string>([here, ...near].map(c => c.join()));
+    const queue = near.filter(([x, y]) => passable(fs, p, x, y));
+    for (let i = 0; i < queue.length; i++)
+    {
+        const [x, y] = queue[i] as [number, number];
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
         {
-            const t = tileAt(fs, x + a * n, y + b * n);
-            if (!t || t.type === "wall" || !t.seen) break;
-            out.push([x + a * n, y + b * n]);
+            const at: [number, number] = [x + a, y + b], t = tileAt(fs, at[0], at[1]);
+            if (!t || t.type === "wall" || !t.seen || found.has(at.join())) continue;
+            found.add(at.join()); out.push({ at, prev: [x, y] });
+            if (passable(fs, p, at[0], at[1])) queue.push(at);
         }
+    }
     return out;
 }
 
-export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => [...moves(fs, p), ...farMoves(fs, p)].some(([a, b]) => a === x && b === y);
+export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => [...moves(fs, p), ...farMoves(fs, p).map(m => m.at)].some(([a, b]) => a === x && b === y);
 
-/** 隣か、まっすぐ先の踏んだことのあるマスへ動く。動けなければ null */
+/** 隣か、踏んだマスをたどって着けるマスへ動く。動けなければ null */
 export function move(fs: FloorState, p: number, x: number, y: number): Entry | null
 {
     if (!canMove(fs, p, x, y)) return null;

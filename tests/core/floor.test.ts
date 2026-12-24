@@ -67,10 +67,10 @@ function corridor(types: TileType[]): FloorState
     return fs;
 }
 
-describe("floor（踏んだマスへ、まっすぐ飛ばす）", () =>
+describe("floor（踏んだマスへ、飛ばして行く）", () =>
 {
-    const xs = (fs: FloorState): number[] => farMoves(fs, 0).map(([x]) => x);
-    it("まっすぐ先の踏んだマスへ、一度に行ける。続けて進める", () =>
+    const xs = (fs: FloorState): number[] => farMoves(fs, 0).map(m => m.at[0]);
+    it("離れた踏んだマスへ、一度に行ける。続けて進める", () =>
     {
         const fs = corridor(["start", "empty", "fight", "shop", "empty"]);
         expect(xs(fs)).toEqual([2, 3, 4]);                                                  // 隣（1）は moves の分。商人は飛ばしてよい
@@ -85,18 +85,26 @@ describe("floor（踏んだマスへ、まっすぐ飛ばす）", () =>
         fs.map.tiles[1]![1]!.seen = false; expect(xs(fs)).toEqual([]);
         fs.map.tiles[1]![1]!.seen = true; fs.map.tiles[1]![2]!.type = "wall"; expect(xs(fs)).toEqual([]);
     });
-    it("曲がった先・斜めへは飛べない", () =>
+    it("曲がった先へも行ける。道がつながっていない踏んだマスへは行けない。1つ手前のマスも分かる", () =>
     {
-        const fs = corridor(["start", "empty", "empty"]);
+        const fs = corridor(["start", "empty", "empty", "wall", "empty"]);
         fs.map.tiles[0]![2] = { type: "empty", seen: true, cleared: true };
-        expect(canMove(fs, 0, 2, 0)).toBe(false);
+        expect(farMoves(fs, 0)).toEqual([{ at: [2, 1], prev: [1, 1] }, { at: [2, 0], prev: [2, 1] }]);
+        expect(canMove(fs, 0, 2, 0)).toBe(true); expect(canMove(fs, 0, 4, 1)).toBe(false);
+    });
+    it("片づいていないマスがふさいでいても、回り道があれば行ける", () =>
+    {
+        const fs = corridor(["start", "fight", "empty"]);
+        fs.map.tiles[1]![1]!.cleared = false; expect(xs(fs)).toEqual([]);
+        for (let x = 0; x < 3; x++) fs.map.tiles[0]![x] = { type: "empty", seen: true, cleared: true };
+        expect(canMove(fs, 0, 2, 1)).toBe(true);
     });
     it("自分に中身が残っているマスは、行き先にはできるが、その先へは飛べない（取り終えた人は通れる）", () =>
     {
         const fs = corridor(["start", "empty", "chest", "empty"]), chest = fs.map.tiles[1]![2]!;
         chest.cleared = false; chest.done = [1];
         expect(xs(fs)).toEqual([2]);
-        expect(farMoves(fs, 1).map(([x]) => x)).toEqual([2, 3]);
+        expect(farMoves(fs, 1).map(m => m.at[0])).toEqual([2, 3]);
         expect(move(fs, 0, 2, 1)!.event).toBe(true); expect(farMoves(fs, 0)).toEqual([]);     // 着いたマスは、ふつうに入ったのと同じ
     });
     it("倒れた仲間を運んでいるときは、休憩所を飛ばさない", () =>
