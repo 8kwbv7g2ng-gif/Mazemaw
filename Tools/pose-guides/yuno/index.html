@@ -255,8 +255,8 @@ function light(c, t, { stomp, hit, back }, [gx, gy], [fx, fy], pillars, z, only)
 // ガードの盾の、六角形の板 [中心の x, y]。盾の半分の高さを1とした場所
 const SIDE = .15, PLATES = (() => { const out = []; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const x = i * SIDE * 1.5, y = (j + (i & 1) / 2) * SIDE * Math.sqrt(3); if (Math.hypot(x, y) < 1.02) out.push([x, y]); } return out; })();
 const plate = (() => { const p = new Path2D(); for (let n = 0; n < 6; n++) p[n ? "lineTo" : "moveTo"](Math.cos(n * Math.PI / 3), Math.sin(n * Math.PI / 3)); p.closePath(); return p; })();
-/** ガードで受けたとき、体ごとうしろへ滑る長さ（こまの画素。マイナスが、うしろ）。times＝受ける秒の並び。続けて受けるほど、滑りにくくなる（足すだけだと、画面の外へ出てしまう）。受けていない間は、じわじわ押し返す（loop のある被ダメージでは、つえを床についているので動かない） */
-const slide = (t, { times, stop, back, end, loop }) => { const push = times.reduce((q, h) => q + (t > h + stop ? (1 - Math.exp(-(t - h - stop) * 10)) * (loop ? 1 : Math.exp(-(t - h - stop) / 1.1)) : 0), 0); return t >= end ? 0 : -430 * (1 - Math.exp(-1.1 * push)) * (1 - ease(back, end - .06, t)); };
+/** ガードで受けたとき、体ごとうしろへ滑る長さ（こまの画素。マイナスが、うしろ）。times＝受ける秒の並び。続けて受けるほど、滑りにくくなる（足すだけだと、画面の外へ出てしまう）。受けていない間は、じわじわ押し返す（loop のある被ダメージでは、つえを床についているので動かない）。loop があるのは被ダメージで、見本に合わせて、少ししか下がらない */
+const slide = (t, { times, stop, back, end, loop }) => { const push = times.reduce((q, h) => q + (t > h + stop ? (1 - Math.exp(-(t - h - stop) * 10)) * (loop ? 1 : Math.exp(-(t - h - stop) / 1.1)) : 0), 0); return t >= end ? 0 : (loop ? -110 * (1 - Math.exp(-.6 * push)) : -430 * (1 - Math.exp(-1.1 * push))) * (1 - ease(back, end - .06, t)); };
 /** 足もとの土けむり（仮の絵）。v＝押されてからの秒、feet＝うしろ足の先の x、s＝こまの1画素が何画素になるか */
 function dust(c, v, feet, floor, s) {
   c.save(); c.globalCompositeOperation = "source-over";

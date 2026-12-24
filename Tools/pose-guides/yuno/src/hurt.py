@@ -26,11 +26,11 @@ def planted(base, bend, sink, lean, nod, head, flare=0):
 
 def extra(state):
     one = state[1].copy()
-    cling = planted(one, .74, 34, 0, 24, (146, 110))      # うつむいて、つえに体をあずける
-    wince = planted(one, .52, 26, -2.2, 14, (92, 76), .3)      # すがったまま、少しだけ押される
+    cling = planted(one, .76, 108, 0, 33, (158, 122), .9)      # うつむいて、つえに体をあずける。腰を深く落とし、引いた足の分、すそをうしろへ広げる（見本に合わせた）
+    wince = planted(one, .64, 100, -2.2, 23, (106, 92), 1.05)      # すがったまま、少しだけ押される
     state |= {"flinch": body(one, 6, .1, (-10, -6), 0, (-14, 10), 5),
               "reel": body(one, 6, .62, (-58, -34), 7, (-84, 34), -11, .8),      # 打たれてよろけ、つえが床からうく
-              "plant": planted(one, .42, 18, 0, 10, (72, 56), .3), "cling": cling, "wince": wince, "settle": cling + (wince - cling) * .22}
+              "plant": planted(one, .6, 78, 0, 22, (110, 90), .85), "cling": cling, "wince": wince, "settle": cling + (wince - cling) * .22}
 
 
 def pose(t):
@@ -50,6 +50,14 @@ def pose(t):
     return v, a, b, s, mix
 
 
+def reach(v):
+    """奥のそでの向き。手はつえに残り、体だけ沈むので、肩の方が下がる。下がりすぎる分は、だんだんゆるめる"""
+    move = v - S.STATE[1]
+    sunk = (move[AT("nf")][1] + move[AT("wf")][1]) / 2 - move[n + 1]
+    turn = np.tanh(max(0, sunk) / 95)
+    return [(np.radians(k) * turn, pull * turn) for k, pull in ((52, 34), (42, 20), (32, 0))]      # 手前のそでとの間に穴があかないように、下向きの物を敷いて、布の厚みにする
+
+
 def look(t):
     """当たる瞬間に、ぎゅっと目をつぶり、すがってから、涙をこらえて開ける。続けて受ける間は、つぶったまま。涙目と「ふるえる口」は、打撃と同じ（ユーザーが決めた）"""
     return soft(HIT - .08, HIT - .01, t) - soft(LOOP + .1, LOOP + .26, t), soft(HIT, REEL, t) - soft(BACK + .3, END - .06, t)
@@ -57,7 +65,7 @@ def look(t):
 
 name = lambda t: "構え" if t <= .34 else "びくっとする" if t < HIT - .002 else "当たる" if t < HIT + STOP + .001 else "よろける" if t < .9 else "つえをつく" if t < AGAIN - .06 else "すがる" if t < AGAIN - .002 else "すがったまま受ける" if t < AGAIN + .3 else "すがる" if t <= LOOP + .1 else "息をととのえる" if t <= BACK + .001 else "立ち直る"
 
-S.pose, S.look, S.extra = pose, look, extra
+S.pose, S.look, S.extra, S.REACH = pose, look, extra, reach
 S.wind = lambda t: 26 * soft(HIT + .04, HIT + .12, t) * (1 - soft(HIT + .2, HIT + .5, t)) + 14 * soft(AGAIN + .04, AGAIN + .12, t) * (1 - soft(AGAIN + .18, AGAIN + .5, t))
 S.ART.update(flinch=1, reel=1, plant=1, cling=1, wince=1, settle=1)
 S.POSES = {k: S.POSES[k] for k in (1, 2)}

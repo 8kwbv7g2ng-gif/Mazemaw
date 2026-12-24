@@ -359,6 +359,7 @@ def field(p, q):
     return cv2.remap(g.reshape(*gx.shape, 2).astype(np.float32), xx / 12, yy / 12, cv2.INTER_LINEAR)
 
 
+REACH = None      # 奥のそでの向きを決める関数（姿 → [肩の方を下げる角度, 肩の方へずらす長さ] の並び。下に敷く物から）。None なら、体と手に合わせて絵をのばす
 sample = lambda img, m: cv2.remap(img, m, None, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
 
 
@@ -391,7 +392,7 @@ def frame(t):
     n = len(NAMES) * 2
     marks, grab, lean, gap, tilt, skull = v[:n].reshape(-1, 2), v[n:n + 2], v[n + 2], v[n + 3], v[n + 4], v[n + 5:n + 7]
     arm = np.float32([np.sin(lean), -np.cos(lean)]) * gap / 2
-    now = np.vstack([marks, grab + arm, grab - arm])      # 手は、いつもつえの上
+    arm_at, now = arm, np.vstack([marks, grab + arm, grab - arm])      # 手は、いつもつえの上
     warp = lambda i: field(now, np.vstack([MARKS[i], HANDS[i]]))
     if (a, b) in SAME and 0 < mix < 1:
         ma, mb, g = warp(a), warp(b), np.dstack([xx, yy])
@@ -405,7 +406,12 @@ def frame(t):
     fit = field(np.vstack([body_marks(marks), v[n + 7:].reshape(-1, 2)]), np.vstack([body_marks(MARKS[1]), np.float32(FRONT[1])]))
     dress, scarf, *near = [sample(q, fit) for q in (BODY[0], BODY[1], BODY[3])]
     show = (b if mix >= .5 else a) == 1      # 奥のそでと肩は、構えの腕の時だけ
-    far = [q * show for q in (sample(BODY[2], warp(1)), *near)]
+    if REACH and show:      # のばすと細く折れる姿では、そでの形を変えずに、手首を軸に回す
+        spun = lambda r: np.float32([[np.cos(r), np.sin(r)], [-np.sin(r), np.cos(r)]])
+        behind = [cv2.warpAffine(BODY[2], np.hstack([spun(r), ((grab + arm_at - spun(r) @ (HANDS[1][0] + np.float32([pull, 0]))) * Z)[:, None]]).astype(np.float32), (w, h), flags=cv2.INTER_CUBIC) for r, pull in REACH(v)]
+    else:
+        behind = [sample(BODY[2], warp(1))]
+    far = [q * show for q in (*behind, *near)]
     staff, gem, grip, tip = STAFF
     turn = lambda r: np.float32([[np.cos(r), -np.sin(r)], [np.sin(r), np.cos(r)]])
     to = lambda r, frm, at: np.hstack([turn(r), (np.float32(at) - turn(r) @ np.float32(frm))[:, None]]) * Z
