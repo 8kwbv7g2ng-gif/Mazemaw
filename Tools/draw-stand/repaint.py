@@ -224,10 +224,11 @@ def tone(clear, im, w, extra=(), lines=(), fine=(), spot=(), keep=()):
     return np.dstack([rgb.clip(0, 255), a * 255]).round().astype(np.uint8)
 
 
-def text(job, many=False):
-    """指示の文。仕事に mat・col・text があれば、人の物より先に使う（立ち絵と違う物が写っている絵で、無い物を描き足されないように）"""
+def text(job, many=False, k=0):
+    """指示の文。仕事に mat・col・text があれば、人の物より先に使う（立ち絵と違う物が写っている絵で、無い物を描き足されないように）。
+    mats は、k 枚目だけに使う mat（驚いた顔・笑った顔など、表情を書いておかないと、まじめな顔に変わりやすい）"""
     w = {**SET["who"][job["who"]], **job}
-    s = w.get("text", SET["text"]).replace("{mat}", w["mat"]).replace("{col}", w["col"]).replace("{bg}", w["bg"])
+    s = w.get("text", SET["text"]).replace("{mat}", job.get("mats", {}).get(str(k), w["mat"])).replace("{col}", w["col"]).replace("{bg}", w["bg"])
     return s.replace("Redraw this character", "This picture shows the same character several times in different poses. Redraw every one of them") if many else s
 
 
@@ -289,7 +290,7 @@ def main():
     if o.model != "-" and left:
         import draw                                          # 絵を描く部品は重いので、要るときだけ読む
         for d in left:
-            d["text"] = text(SET["jobs"][d["job"]], len(d["put"]) > 1)
+            d["text"] = text(SET["jobs"][d["job"]], len(d["put"]) > 1, d["k"])
         emb = draw.read(o.model, {d["text"]: d["text"] for d in left})
         pipe = draw.pipe(o.model)
         for d in left:

@@ -710,7 +710,65 @@
    "sheet": "Tools/character-src/repaint/jack_attack_3.webp",
    "per": 2,
    "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
-   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      243,
+      149,
+      8,
+      0.3
+     ],
+     [
+      743,
+      180,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      268,
+      164,
+      8,
+      0.3
+     ],
+     [
+      773,
+      157,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      249,
+      161,
+      8,
+      0.3
+     ],
+     [
+      732,
+      154,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      274,
+      173,
+      8,
+      0.3
+     ],
+     [
+      802,
+      159,
+      8,
+      0.3
+     ]
+    ]
+   }
   },
   "jack_damage_1": {
    "who": "jack",
@@ -718,7 +776,70 @@
    "sheet": "Tools/character-src/repaint/jack_damage_1.webp",
    "per": 2,
    "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
-   "col": "green coat, dark green coat lining, dusty pink red scarf and vest, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons"
+   "col": "green coat, dark green coat lining, dusty pink red scarf and vest, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "mats": {
+    "0": "a shocked clean young face in side profile with a wide open green eye and a wide open mouth, gasping in surprise, wavy hair with fine strands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+    "2": "a gently smiling clean young face in side profile with a clear green eye and a small soft closed-mouth smile, lips closed, no teeth, wavy hair with fine strands, a tall top hat with a fluffy feather held in both hands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+    "3": "a gently smiling clean young face in side profile with a half-closed green eye and a small soft closed-mouth smile, lips closed, no teeth, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps"
+   },
+   "fine": {
+    "0": [
+     [
+      264,
+      116,
+      8,
+      0.3
+     ],
+     [
+      764,
+      132,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      213,
+      145,
+      8,
+      0.3
+     ],
+     [
+      697,
+      144,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      226,
+      279,
+      8,
+      0.3
+     ],
+     [
+      671,
+      292,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      286,
+      221,
+      8,
+      0.3
+     ],
+     [
+      769,
+      169,
+      8,
+      0.3
+     ]
+    ]
+   }
   },
   "noa_1": {
    "who": "noa",
@@ -876,6 +997,42 @@
        481.6
       ]
      ]
+    ],
+    "3": [
+     [
+      [
+       580.9,
+       133.7
+      ],
+      [
+       595.4,
+       139.8
+      ],
+      [
+       611.2,
+       146.9
+      ],
+      [
+       609.8,
+       154.8
+      ],
+      [
+       601.9,
+       155.8
+      ],
+      [
+       593.3,
+       153.7
+      ],
+      [
+       586.2,
+       147.7
+      ],
+      [
+       580.9,
+       133.7
+      ]
+     ]
     ]
    },
    "keep": {
@@ -914,6 +1071,26 @@
       22,
       "#d2f6ff"
      ]
+    ],
+    "2": [
+     [
+      651.3,
+      197.4,
+      5.2,
+      3.6,
+      32,
+      "#d2f6ff"
+     ]
+    ],
+    "3": [
+     [
+      597,
+      148,
+      5.2,
+      3.6,
+      22,
+      "#d2f6ff"
+     ]
     ]
    }
   },
@@ -921,7 +1098,87 @@
    "who": "noa",
    "src": "Tools/character-src/noa/3_attack.webp",
    "sheet": "Tools/character-src/repaint/noa_3_attack.webp",
-   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands"
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "line": {
+    "2": [
+     [
+      [
+       452.3,
+       327.7
+      ],
+      [
+       474.7,
+       334.8
+      ],
+      [
+       491.8,
+       342.7
+      ],
+      [
+       489.2,
+       353.2
+      ],
+      [
+       478.6,
+       355
+      ],
+      [
+       468.1,
+       351.9
+      ],
+      [
+       457.6,
+       345.3
+      ],
+      [
+       452.3,
+       327.7
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "0": [
+     [
+      571.7,
+      347.8,
+      5.2,
+      3.6,
+      18,
+      "#d2f6ff"
+     ]
+    ],
+    "1": [
+     [
+      663.9,
+      145.4,
+      5.2,
+      3.6,
+      20,
+      "#d2f6ff"
+     ]
+    ],
+    "2": [
+     [
+      472.8,
+      343.2,
+      5.2,
+      3.6,
+      20,
+      "#d2f6ff"
+     ]
+    ],
+    "3": [
+     [
+      558.2,
+      194.5,
+      5.2,
+      3.6,
+      15,
+      "#d2f6ff"
+     ]
+    ]
+   }
   }
  }
 }

@@ -1,4 +1,4 @@
-// 絵を1枚ずつ切りかえて動くキャラ（ジャック）。コマの間は、体の傾き・沈み・残像でつなぎ、待機は、体の絵に腕の絵を重ねて動かす。絵を部品に分けて間を計算するキャラ（ノア）は frames.ts
+// 絵を1枚ずつ切りかえて動くキャラ（ジャック）。コマの間は、体の傾き・沈み・残像でつなぎ、待機は、体の絵の後ろで、腕の絵だけを動かす。絵を部品に分けて間を計算するキャラ（ノア）は frames.ts
 // 座標は、絵の画素。原点は後ろ足の接地した所、x は右（敵の方）、y は下が＋。傾きと沈みは床の高さを動かさないので、足がすべらない
 
 import { Relight } from "./relight";
@@ -169,13 +169,13 @@ export class FlipHero
         g.uniform3f(this.at.live ?? null, -this.spec.breath * out, c.k * out, c.x);
         g.uniform4f(this.at.tint ?? null, ...this.spec.ghost, ghost ? 0.7 : 0);
         g.uniform1f(this.at.fade ?? null, fade);
+        if (f === this.spec.stance) { this.arm(this.sheet.idle, [x, y, w, h, ox, oy], k, s); g.uniform4f(this.at.box ?? null, x, y, w, h); }
         const v: number[] = [];
         for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const py = (b * h - oy) * s; v.push(a * w - ox - py * k, py, a, b, 0, 0, 0, 0); }
         this.strip(v);
-        if (f === this.spec.stance) this.arm(this.sheet.idle, [x, y, w, h, ox, oy], k, s);
     }
 
-    /** 構えの体に、今の腕を重ねる。息の計算を体と合わせるため、体と同じ大きさの枠の一部分として描く */
+    /** 今の腕を、体の後ろに描く（ひじは、えりまきに少しかくれる）。息の計算を体と合わせるため、体と同じ大きさの枠の一部分として描く */
     private arm(d: ArmIdle, [, , w, h, ox, oy]: FrameBox, k: number, s: number): void
     {
         const shot = d.shots.reduce((a, b) => (b[0] as number) <= this.idleAt ? b : a), [x, y, aw, ah, ax, ay] = this.sheet.frames[shot[1] as string] as FrameBox, g = this.gl;
@@ -276,7 +276,7 @@ export class FlipHero
  *  攻撃は、コインを指ではじいて撃ち、帽子に手をやり、戻ってきたコインを受ける（ユーザーが選んだ動き）。24コマ（Muse の絵3枚。切り抜きと直しは Tools/pose-guides/jack-attack/src/attack_art.py）。絵の番号は、100＋時間の順の番号（1〜24）。
  *  コインは、ねらった敵へ飛ぶ（場所は app.ts の foeSpot）。敵の並びを変えたら、枠の広さ（hero.ts の view・style.css）もいっしょに直す */
 export const JACK: FlipSpec = {
-    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 110 },     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
+    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 120 },     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
     motions: {
         attack: {
             len: 1.4, hit: 0.33, aim: [1130, -240],
@@ -309,11 +309,11 @@ export const JACK: FlipSpec = {
                 { t: 1.31, f: 1, k: [0, 0], s: [1, 1], move: 0.08, ghost: 0.2 },
             ],
             flies: [
-                { t: [0.27, 0.33], hand: [243, -299], way: "go", up: 0, turns: 1, r: 2.6, tail: 0.9, core: 0.9, color: [1, 0.78, 0.28] },      // 大きく、光を強く（ユーザーが決めた。変更前 r 1.5、tail 0.75、白い筋なし）
-                { t: [0.33, 1.0], hand: [161, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
+                { t: [0.27, 0.33], hand: [222, -299], way: "go", up: 0, turns: 1, r: 2.6, tail: 0.9, core: 0.9, color: [1, 0.78, 0.28] },      // 大きく、光を強く（ユーザーが決めた。変更前 r 1.5、tail 0.75、白い筋なし）
+                { t: [0.33, 1.0], hand: [140, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
             ],
             sparks: [
-                { t: 0.27, fade: 0.14, c: [243, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
+                { t: 0.27, fade: 0.14, c: [222, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
                 { t: 0.33, fade: 0.36, r: 250, glow: 120, ring: 170, color: [1, 0.86, 0.45] },             // 当たった所
             ],
         },
@@ -333,7 +333,7 @@ export const JACK: FlipSpec = {
                 { t: 1.0, f: 221, k: [0, 0], s: [0.99, 1], move: 0.12, ghost: 0.3 },
                 { t: 1.2, f: 1, k: [0, 0], s: [0.995, 1], move: 0.1, ghost: 0.3 },
             ],
-            props: [{ t: [0.034, 0.597], sprite: "hat", a: [24, -362], b: [11, -420], bow: [-62, -68], turn: [18, -360] }],
+            props: [{ t: [0.034, 0.597], sprite: "hat", a: [28, -362], b: [15, -420], bow: [-62, -68], turn: [18, -360] }],
             sparks: [{ t: 0.02, fade: 0.22, c: [72, -352], r: 130, glow: 60, color: [1, 0.72, 0.5] }],
         },
     },

@@ -2,6 +2,8 @@
 使い方：build-hand.py から読む。python3 stance.py だけで動かすと、頭身の見比べ（../tall_options.jpg）を書き出す
 頭身の変え方：頭（帽子ごと）を小さくし、脚と胴を縦に伸ばす。1枚の絵をなめらかに変形するだけなので、線や塗りはそのまま。足の裏は動かさない
 """
+import json
+import sys
 from pathlib import Path
 
 import cv2
@@ -9,6 +11,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT=Path(__file__).resolve().parents[4]
+sys.path.append(str(ROOT/"Tools/draw-stand"))
+import turn as _T                                             # noqa: E402
+
+SIDE=json.loads((ROOT/"Tools/draw-stand/turn_cells.json").read_text())
 def sheet(name):
     """もとの絵の場所。塗り直した絵（Tools/draw-stand/README.md）が repaint/ にあれば、そちらを使う"""
     new=ROOT/f"Tools/character-src/repaint/{name}.webp";return new if new.exists() else ROOT/f"Tools/character-src/{name}.webp"
@@ -50,6 +56,11 @@ def frame(k,tall=TALL,z=Z,size=(W,H),at=(300,545)):
     x,y=sx,sy
     for _ in range(6): q=(1/h-1)*(1-ss(y,262,322))*(1-ss(x,604,672));x,y=sx+(sx-478)*q,sy+(sy-292)*q      # 頭は首元を中心に縮める。右の手には、かからないようにする
     o=cv2.remap(o,x.astype("float32"),y.astype("float32"),cv2.INTER_CUBIC,borderValue=0).clip(0,255);return cv2.resize(o,size,interpolation=cv2.INTER_AREA)
+def side(name,f,o,draw=("far","body","near")):
+    """コマの体の向きを、ユノの立ち絵と同じ角度にそろえる（Tools/draw-stand/turn.py）。どこをどれだけずらすかは turn_cells.json。設定の無いコマは、そのまま返す。draw＝重ねる物（far＝奥の腕）"""
+    w=SIDE.get(name,{}).get(str(f),{})
+    if "move" not in w: return o
+    r=np.asarray(_T.turned(png(o),w,draw)).astype("float32")[:,_T.PAD:-_T.PAD];return np.dstack([r[...,:3]*r[...,3:]/255,r[...,3]])
 def png(o): a=np.maximum(o[...,3:],1e-3);return Image.fromarray(np.dstack([(o[...,:3]*255/a).clip(0,255),o[...,3]]).astype("uint8"),"RGBA")
 if __name__=="__main__":
     ft=lambda s:ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",s);N=[6.4,7,7.5,8,8.5,9];S=Image.new("RGB",(3*560,2*800),"#1f1b26");d=ImageDraw.Draw(S)
