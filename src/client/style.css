@@ -101,3 +101,25 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:66px;top:-1px;width:333px;height:223px}
 .pl{z-index:2}   /* 振り上げた武器は、上の欄の後ろを通る（持ち物のボタンを隠さない） */
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+/* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
+.itemart{display:block;flex:none;pointer-events:none}
+.card.pic .nm{margin:0;font-size:14px;white-space:nowrap}
+.card.pic .itemart{margin:2px auto 3px}
+.card.pic .ds{margin-top:0;padding-top:3px}
+/* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
+.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
+.bag>*{flex:none}
+.bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
+/* 持ち物の左右に出す、装備中の武器・防具 */
+.worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */
+.worn .card{pointer-events:none}    /* 見るだけ。押しても何も起きないので、浮かせない */
+.card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
+.card.none .nm{margin:0;font-size:14px;line-height:118px;color:var(--sub)}
+/* 店のレリック：横長のカード。絵が左、名前と説明が右 */
+.card.relic{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 4px;border-color:var(--gold)}
+.card.relic>div{flex:1;min-width:0}
+.card.relic .nm{margin:0 0 4px;font-size:15px;white-space:nowrap}
+.card.relic .ds{margin:0;line-height:1.4;text-align:left}
+/* 持ち物のレリック：小さな絵と説明を、2列に並べる */
+.relics{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;width:560px;text-align:left;line-height:1.3}
+.relics>div{display:flex;gap:8px;align-items:center}
