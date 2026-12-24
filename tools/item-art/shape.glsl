@@ -11,12 +11,22 @@ layout(location = 2) out vec4 oLoc;    // もよう用の、部品ごとの座�
 
 // ---- 材質の番号（paint.glsl と同じにする） ----
 const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WOOD = 6.0, PAPER = 7.0, STONE = 8.0, PLUME = 9.0, GLASS = 10.0, CORK = 11.0,
-    CORD = 12.0, FLAME = 13.0, POWDER = 14.0, INSIDE = 15.0, BRONZE = 16.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, RUNE = 21.0, NAVY = 22.0, MOSS = 23.0, SILVER = 24.0, PLUME2 = 25.0;
+    CORD = 12.0, FLAME = 13.0, POWDER = 14.0, INSIDE = 15.0, BRONZE = 16.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, RUNE = 21.0, NAVY = 22.0, MOSS = 23.0, SILVER = 24.0, PLUME2 = 25.0,
+    EYE = 26.0, GEM = 27.0, FAWN = 28.0, FAWN2 = 29.0, CERAMIC = 30.0, HERB = 31.0, GAUZE = 32.0;
 
 const vec3 KEY = vec3(-0.50, 0.72, -0.58);        // 主な光：左上の手前から（背景と同じ向き）
 
 vec3 gLoc;                                         // もよう用の座標
-float gLevel = -9.0;                               // 液面の高さ（薬のびんだけ使う）
+float gLevel = -9.0;                               // 液面の高さ（薬のびんと、砂時計の砂だけ使う）
+/** その場所の、中身の表面の高さ。砂は、まん中が山になる */
+float levelAt(vec3 p)
+{
+#if ITEM == 26
+    return gLevel + 0.30 * exp(-dot(p.xz, p.xz) * 11.0) - 0.05;
+#else
+    return gLevel;
+#endif
+}
 
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x)
@@ -341,6 +351,161 @@ vec2 map(vec3 p)
         float d = cyl(k, 0.215, 0.040, 0.014); d = max(d, -max(length(k.xz) - 0.160, 0.028 - abs(k.y))); d = min(d, cyl(k, 0.062, 0.040, 0.010));
         res = U(res, vec2(d, COIN));
     }
+
+// ======== ここから下は、レリック（持っているだけで効く物） ========
+#elif ITEM == 16   // 古い護符：ふちの欠けた八角の青銅の札。まん中に青い石（守り）
+    p.y += 0.22; vec3 q = p; q.xz = rot(-0.30) * q.xz; q.xy = rot(0.07) * q.xy; gLoc = q; vec2 u = abs(q.xy);
+    float oc = max(max(u.x, u.y), (u.x + u.y) * 0.7071) - 0.62; oc = max(oc, dot(q.xy - vec2(0.50, -0.40), normalize(vec2(1.0, -0.75))) + 0.03 * sin(q.x * 40.0)); oc += 0.018 * (noise(q * 9.0) - 0.5);
+    float pl = max(oc, abs(q.z) - 0.075) - 0.012; float an = atan(q.y, q.x), rr = length(q.xy), sg = 6.28318 / 8.0, k = mod(an + sg * 0.5, sg) - sg * 0.5;
+    // 彫り：まわりに8つの刻み。1つおきに形を変えて、文字らしく見せる
+    vec2 g = vec2(cos(k), sin(k)) * rr; float odd = mod(floor((an + sg * 0.5) / sg), 2.0); float gv = max(abs(g.y) - 0.020, abs(g.x - 0.42) - 0.075); gv = min(gv, odd > 0.5 ? max(abs(g.x - 0.42) - 0.018, abs(g.y) - 0.070) : max(abs(abs(g.y) - 0.055) - 0.016, abs(g.x - 0.45) - 0.045));
+    pl = max(pl, -max(gv, 0.045 - abs(q.z)));
+    res = vec2(pl, BRONZE);
+    res = U(res, vec2(max(abs(oc + 0.050) - 0.038, abs(q.z) - 0.115) - 0.010, BRASS));
+    res = U(res, vec2(length(vec2(rr - 0.265, q.z + 0.075)) - 0.042, BRASS));
+    float a6 = mod(an + 0.5236, 1.0472) - 0.5236; res = U(res, vec2(max(max(rr * cos(a6) - 0.225, dot(vec2(rr * cos(a6), -q.z), normalize(vec2(0.62, 1.0))) - 0.255), abs(q.z + 0.10) - 0.13) * 0.9, GEM));
+    res = U(res, vec2(length(vec2(length(q.xy - vec2(0, 0.70)) - 0.085, q.z)) - 0.032, BRASS));
+    // ひもと、木の玉
+    float c = min(rope(p, vec3(0.03, 0.74, 0), vec3(-0.80, 0.98, 0.10), vec3(-0.14, 1.36, 0.22), 0.030), rope(p, vec3(0.05, 0.74, 0), vec3(0.86, 0.92, 0.10), vec3(-0.14, 1.36, 0.22), 0.030)); res = U(res, vec2(c, CORD));
+    res = U(res, vec2(min(length(p - vec3(-0.26, 0.86, 0.02)) - 0.080, length(p - vec3(0.32, 0.86, 0.02)) - 0.080), WOOD));
+
+#elif ITEM == 17   // 鋭い目：つり上がった金のまぶたの中に、縦に細いひとみ（攻撃）
+    p.xy = rot(0.10) * p.xy; vec3 q = p; q.xz = rot(-0.16) * q.xz; gLoc = q - vec3(0, -0.02, 0);
+    vec2 u = vec2(abs(q.x), q.y); float ves = max(length(u - vec2(0.0, -0.70)) - 1.22, length(u - vec2(0.0, 0.66)) - 1.16);      // 目の形（2つの円の重なり）
+    res = vec2(length(gLoc) - 0.49, EYE);
+    res = U(res, vec2(max(ves + 0.02, abs(q.z - 0.06) - 0.05), SOLE));
+    res = U(res, vec2(length(vec2(max(abs(ves) - 0.045, 0.0), max(abs(q.z) - 0.10, 0.0))) - 0.028, BRASS));
+    // 上まぶた：目玉にかぶさり、内側へ下がる（にらむ形）
+    float ld = max(abs(length(gLoc) - 0.525) - 0.028, 0.18 - q.y + 0.30 * (q.x + 0.05)); ld = max(ld, ves); res = U(res, vec2(ld * 0.8, BRASS));
+    float lw = max(max(abs(length(gLoc) - 0.515) - 0.022, q.y + 0.37 - 0.10 * abs(q.x)), ves); res = U(res, vec2(lw * 0.8, BRASS));
+    // まつげの刃：上に3本、下に1本
+    for (int i = 0; i < 4; i++)
+    {
+        float s = float(i) - 1.0; vec2 b = i == 3 ? vec2(0.0, -0.50) : vec2(0.40 * s, 0.50 - 0.12 * s * s), d = i == 3 ? vec2(0.0, -1.0) : normalize(vec2(0.62 * s, 1.0)); vec2 w = q.xy - b; float x = dot(w, d), y = dot(w, vec2(-d.y, d.x)), L = i == 1 ? 0.52 : i == 3 ? 0.36 : 0.44;
+        float h = clamp(x / L, 0.0, 1.0); res = U(res, vec2(max(max((abs(y) + abs(q.z) * 1.3) * 0.72 - 0.085 * (1.0 - h), -x - 0.02), x - L) * 0.85, STEEL));
+    }
+    res = U(res, vec2(min(length(q - vec3(-1.03, -0.02, 0)), length(q - vec3(1.03, -0.02, 0))) - 0.075, BRASS));
+
+#elif ITEM == 18   // 金の指輪：コインの形の飾りが付いた、太い金の輪
+    p.y += 0.12; p.xz = rot(0.38) * p.xz; p.yz = rot(-0.62) * p.yz; gLoc = p;
+    float rr = length(p.xy), wd = 0.135 + 0.090 * smoothstep(0.05, 0.60, p.y), band = length(vec2(max(abs(rr - 0.60) - 0.030, 0.0), max(abs(p.z) - wd, 0.0))) - 0.040;
+    float an = atan(p.y, p.x), nt = abs(fract(an * 7.0 / 3.14159) - 0.5); band = max(band, -(length(vec2(rr - 0.685, max(abs(p.z) - 0.055, 0.0))) - 0.030 + 0.030 * smoothstep(0.10, 0.22, nt)));
+    res = vec2(band, COIN);
+    vec3 c = p - vec3(0, 0.72, 0); float sig = cyl(c, 0.345, 0.075, 0.025); sig = max(sig, -max(length(c.xz) - 0.265, 0.045 - c.y)); res = U(res, vec2(sig, COIN));
+    float a = atan(c.z, c.x) + 0.3, s5 = 6.28318 / 5.0; a = mod(a, s5) - s5 * 0.5; vec2 st = length(c.xz) * vec2(cos(a), abs(sin(a))); float star = dot(st - vec2(0.225, 0.0), normalize(vec2(0.62, 1.0)));
+    res = U(res, vec2(max(star, abs(c.y - 0.04) - 0.040) - 0.006, BRASS));
+    res = U(res, vec2(min(length(p - vec3(0.36, 0.60, 0)) - 0.10, length(p - vec3(-0.36, 0.60, 0)) - 0.10), COIN));
+
+#elif ITEM == 19 || ITEM == 24 || ITEM == 20
+    #if ITEM == 19 // 薬草の袋：緑の小袋から、葉と白い花があふれる（休憩の回復）
+    p.y += 0.22; gLoc = p; float a = atan(p.z, p.x);
+    float fold = 0.028 * sin(a * 8.0 + 1.2 * sin(a * 3.0)) * smoothstep(-0.30, 0.35, p.y);
+    float s = ell(p - vec3(0, -0.22, 0), vec3(0.62, 0.50, 0.52)); s = smin(s, ell(p - vec3(0, 0.08, 0), vec3(0.46, 0.36, 0.40)), 0.22); s = smax(s, -0.62 - p.y, 0.10);
+    float nk = 0.235 + 0.16 * smoothstep(0.36, 0.62, p.y); s = smin(s, max(abs(length(p.xz) - nk - 0.028 * sin(a * 7.0)) - 0.026, abs(p.y - 0.45) - 0.17 - 0.03 * sin(a * 4.0)), 0.08) - fold;
+    res = vec2(s * 0.62, HERB);
+    res = U(res, vec2(min(torus(p - vec3(0, 0.335, 0), 0.268, 0.034), torus(p - vec3(0, 0.385, 0), 0.268, 0.030)), BONE));
+    res = U(res, vec2(min(rope(p, vec3(-0.04, 0.35, -0.28), vec3(-0.18, 0.30, -0.44), vec3(-0.25, 0.06, -0.49), 0.024), rope(p, vec3(-0.04, 0.35, -0.28), vec3(0.08, 0.28, -0.46), vec3(0.10, 0.02, -0.52), 0.024)), BONE));
+    // 袋に縫い付けた葉のしるし
+    vec3 e = p - vec3(0.02, -0.24, -0.53); e.xy = rot(0.9) * e.xy; e.z -= 0.35 * dot(e.xy, e.xy); float lw = 0.13 * sqrt(max(sin(clamp((e.x + 0.24) / 0.48, 0.0, 1.0) * 3.14159), 0.0)); res = U(res, vec2(max(max(abs(e.y) - lw, abs(e.z) - 0.035), abs(e.x) - 0.24) * 0.6 + 0.004 * smoothstep(0.018, 0.0, abs(e.y)), PAPER));
+    // 薬草：くきに、葉を左右に付ける
+    for (int i = 0; i < 5; i++)
+    {
+        float f = float(i) - 2.0, L = 0.98 - 0.13 * abs(f) - (i == 3 ? 0.14 : 0.0); vec3 q = p - vec3(0.055 * f, 0.36, 0.05 * abs(f) - 0.05); q.xy = rot(-0.30 * f) * q.xy; q.x += 0.10 * f * q.y * q.y * 0.5;
+        float d = capsule(q, vec3(0), vec3(0, L * 0.86, 0), 0.022, 0.014);
+        if (i == 1 || i == 3) { d = min(d, 9.0); vec3 h = q - vec3(0, L * 0.90, 0); float ha = atan(h.y, h.x), hs = 6.28318 / 5.0; ha = mod(ha, hs) - hs * 0.5; vec3 k = vec3(length(h.xy) * cos(ha), length(h.xy) * sin(ha), h.z); res = U(res, vec2(ell(k - vec3(0.105, 0, 0), vec3(0.090, 0.068, 0.035)), PLUME)); res = U(res, vec2(length(h - vec3(0, 0, -0.02)) - 0.052, BRASS)); }
+        else for (int j = 0; j < 7; j++) { float y = L * (0.28 + 0.115 * float(j)), sd = mod(float(j), 2.0) * 2.0 - 1.0; if (j == 6) sd = 0.0; vec3 k = q - vec3(0, y, 0); k.xy = rot(sd == 0.0 ? 1.571 : sd > 0.0 ? 0.62 : 2.52) * k.xy; float w = 0.18 - 0.010 * float(j); d = min(d, ell(k - vec3(w * 0.95, 0, -0.02), vec3(w, 0.078, 0.030)) + 0.006 * smoothstep(0.014, 0.0, abs(k.y))); }
+        res = U(res, vec2(d * 0.8, LEAF));
+    }
+    #elif ITEM == 24 // 傷薬の瓶：ずんぐりした焼き物の瓶に、布のふた。横に、巻いた包帯（勝つたび回復）
+    p.x += 0.16; p.y += 0.10; gLoc = p; float a = atan(p.z, p.x);
+    float R = 0.60 * sqrt(max(1.0 - pow(abs((p.y + 0.16) / 0.72), 2.6), 0.0)); float jar = max(lathe(p, max(R, 0.02)), abs(p.y + 0.12) - 0.56); jar = smin(jar, cyl(p - vec3(0, 0.42, 0), 0.37, 0.12, 0.03), 0.06);
+    res = vec2(jar * 0.85, CERAMIC);
+    float sk = 0.43 + 0.10 * smoothstep(0.44, 0.20, p.y) + 0.026 * sin(a * 11.0) * smoothstep(0.50, 0.24, p.y); float lid = max(abs(length(p.xz) - sk) - 0.018, abs(p.y - 0.40) - 0.17 - 0.03 * sin(a * 5.0)); lid = smin(lid, cyl(p - vec3(0, 0.60, 0), 0.42, 0.045, 0.04), 0.08);
+    res = U(res, vec2(lid * 0.7, HERB)); res = U(res, vec2(min(torus(p - vec3(0, 0.445, 0), 0.440, 0.030), torus(p - vec3(0, 0.395, 0), 0.448, 0.028)), CORD));
+    // 正面の葉のしるし
+    for (int i = 0; i < 2; i++) { vec3 e = p - vec3(0.0, -0.20, -0.585); e.z -= 0.7 * dot(e.xy, e.xy); e.xy = rot(i == 0 ? 0.95 : 2.20) * e.xy; float lw = 0.105 * sqrt(max(sin(clamp(e.x / 0.36, 0.0, 1.0) * 3.14159), 0.0)); res = U(res, vec2(max(max(abs(e.y) - lw, abs(e.z) - 0.030), abs(e.x - 0.18) - 0.18) * 0.6 + 0.004 * smoothstep(0.014, 0.0, abs(e.y)), LEAF)); }
+    // 包帯：うず巻きが、こちらを向く
+    vec3 b = p - vec3(0.74, -0.44, -0.44); b.xz = rot(-0.35) * b.xz; float br = length(b.xy), sp = abs(fract((br - atan(b.y, b.x) / 6.28318 * 0.066) / 0.066) - 0.5) * 0.066; float roll = max(br - 0.265, abs(b.z) - 0.19 + 0.022 * smoothstep(0.016, 0.004, sp)) - 0.010; roll = max(roll, 0.045 - br);
+    res = U(res, vec2(roll * 0.8, GAUZE)); res = U(res, vec2(max(max(abs(b.y + 0.255 + 0.05 * sin((b.x - 0.02) * 6.0) * step(0.0, b.x)) - 0.016, abs(b.x - 0.22) - 0.24), abs(b.z) - 0.185) * 0.7, GAUZE));
+    #else          // 拾い屋の袋：革の肩かけかばん。巻物・剣の柄・かぎが顔を出す（宝箱のコイン）
+    p.y += 0.10; vec3 q = p; q.xz = rot(-0.36) * q.xz; gLoc = q;
+    float bul = 0.05 * smoothstep(0.6, 0.0, abs(q.x)) * smoothstep(0.55, -0.2, abs(q.y + 0.25)), bag = box(q - vec3(0, -0.24, 0), vec3(0.66 - 0.05 * q.y, 0.48, 0.25 + bul), 0.13) - 0.012 * (fbm(q * 4.0) - 0.5);
+    res = vec2(bag * 0.85, LEATHER);
+    // ふた：下のふちが丸い
+    float fe = max(abs(q.x) - 0.665, -(q.y + 0.24 - 0.20 * q.x * q.x * 1.6 + 0.0)), fl = max(max(bag - 0.045, -bag + 0.0), fe); fl = max(fl, q.z - 0.12); res = U(res, vec2(fl * 0.8, SOLE));
+    res = U(res, vec2(max(max(bag - 0.062, -bag), abs(fe + 0.045) - 0.010) * 0.7, CLOTH));      // ぬい目
+    // 帯と留め金
+    float st = max(max(bag - 0.082, -bag), max(abs(q.x) - 0.075, max(q.y - 0.10, -0.50 - q.y))); res = U(res, vec2(max(st, q.z) * 0.8, LEATHER)); vec3 k = q - vec3(0, -0.30, -0.40); res = U(res, vec2(max(box(k, vec3(0.125, 0.105, 0.035), 0.03), -box(k, vec3(0.070, 0.052, 0.09), 0.01)), BRASS));
+    // 肩ひも
+    res = U(res, vec2(rope(q * vec3(1, 1, 0.55), vec3(-0.62, 0.12, 0.02), vec3(-0.40, 1.30, 0.06), vec3(0.22, 0.98, 0.06), 0.042), SOLE)); res = U(res, vec2(rope(q * vec3(1, 1, 0.55), vec3(0.22, 0.98, 0.06), vec3(0.72, 0.72, 0.06), vec3(0.62, 0.12, 0.02), 0.042), SOLE));
+    res = U(res, vec2(min(length(vec2(length(q.xy - vec2(-0.64, 0.10)) - 0.075, q.z)), length(vec2(length(q.xy - vec2(0.64, 0.10)) - 0.075, q.z))) - 0.026, BRASS));
+    // 巻物と、古い剣の柄
+    vec3 s = q - vec3(-0.26, 0.40, 0.06); s.xy = rot(0.22) * s.xy; float sr = length(s.xz); res = U(res, vec2(max(max(sr - 0.105, abs(s.y) - 0.36), -max(sr - 0.040, 0.32 - s.y)) - 0.012, PAPER)); res = U(res, vec2(torus(s - vec3(0, 0.12, 0), 0.115, 0.024), CORD));
+    vec3 h = q - vec3(0.24, 0.34, 0.06); h.xy = rot(-0.28) * h.xy; res = U(res, vec2(capsule(h, vec3(0), vec3(0, 0.36, 0), 0.052, 0.052) - 0.010 * sin(h.y * 60.0) * 0.5, WOOD)); res = U(res, vec2(min(length(h - vec3(0, 0.42, 0)) - 0.085, box(h - vec3(0, 0.03, 0), vec3(0.21, 0.042, 0.050), 0.03)), STEEL));
+    // かぎ：右の輪からぶら下がる
+    vec3 y = q - vec3(0.47, -0.10, -0.36); y.xy = rot(0.16) * y.xy; float ky = length(vec2(length(y.xy) - 0.085, y.z)) - 0.027; ky = min(ky, capsule(y, vec3(0, -0.09, 0), vec3(0, -0.40, 0), 0.028, 0.028)); ky = min(ky, min(box(y - vec3(0.065, -0.37, 0), vec3(0.065, 0.028, 0.022), 0.008), box(y - vec3(0.055, -0.285, 0), vec3(0.050, 0.026, 0.022), 0.008))); res = U(res, vec2(ky, BRASS));
+    res = U(res, vec2(rope(q, vec3(0.62, 0.05, -0.05), vec3(0.58, 0.02, -0.40), vec3(0.47, -0.04, -0.37), 0.020), CORD));
+    #endif
+
+#elif ITEM == 21   // 商人の友：天びん。左の皿にコイン、右の皿に小袋
+    p.y += 0.02; vec3 q = p; q.xz = rot(-0.30) * q.xz; gLoc = q;
+    res = vec2(cyl(q - vec3(0, -0.86, 0), 0.44, 0.065, 0.03), WOOD); res = U(res, vec2(cyl(q - vec3(0, -0.76, 0), 0.31, 0.055, 0.03), WOOD)); res = U(res, vec2(cyl(q - vec3(0, -0.68, 0), 0.16, 0.05, 0.03), BRASS));
+    float pr = 0.050 + 0.030 * smoothstep(0.10, 0.0, abs(q.y + 0.42)) + 0.022 * smoothstep(0.08, 0.0, abs(q.y - 0.10)); res = U(res, vec2(max(length(q.xz) - pr, abs(q.y - 0.05) - 0.76) * 0.8, BRASS)); res = U(res, vec2(length(q - vec3(0, 0.90, 0)) - 0.105, BRASS));
+    vec3 b = q - vec3(0, 0.66, -0.03); b.xy = rot(0.09) * b.xy; float by = b.y + 0.11 * b.x * b.x - 0.02; res = U(res, vec2(max(box(vec3(b.x, by, b.z), vec3(0.84, 0.050 - 0.018 * abs(b.x), 0.040), 0.02), -9.0) * 0.9, BRASS)); res = U(res, vec2(length(b.xy) > 0.0 ? cyl(b.xzy, 0.105, 0.070, 0.02) : 9.0, BRASS));
+    for (int i = 0; i < 2; i++)
+    {
+        float s = i == 0 ? -1.0 : 1.0; vec3 e = vec3(0.82 * s, 0.60 + 0.075 * s, -0.03), c = q - e; float drop = 0.72;
+        res = U(res, vec2(length(vec2(length(c.xy) - 0.050, c.z)) - 0.020, BRASS));
+        for (int j = 0; j < 3; j++) { float an = 0.5 + 2.0944 * float(j); res = U(res, vec2(capsule(c, vec3(0, -0.05, 0), vec3(0.33 * cos(an), -drop, 0.33 * sin(an)), 0.015, 0.015), BONE)); }
+        vec3 d = c - vec3(0, -drop + 0.20, 0); float dish = max(abs(length(d) - 0.40) - 0.020, d.y + 0.185); res = U(res, vec2(dish * 0.9, d.y > -0.32 - 0.0 && length(d) < 0.395 ? INSIDE : BRASS)); res = U(res, vec2(torus(d - vec3(0, -0.19, 0), 0.352, 0.026), BRASS));
+        if (i == 0) for (int j = 0; j < 5; j++) { vec3 k = d - (j < 3 ? vec3(-0.06 + 0.012 * float(j), -0.27 + 0.075 * float(j), 0.02) : vec3(0.15, -0.27 + 0.075 * float(j - 3), -0.10)); res = U(res, vec2(cyl(k, 0.150, 0.034, 0.012), COIN)); }
+        else { float a = atan(d.z, d.x); vec3 k = d - vec3(0, -0.10, 0); float sk = ell(k, vec3(0.225, 0.20, 0.215)); sk = smin(sk, max(length(k.xz) - 0.065 - 0.32 * max(k.y - 0.20, 0.0) - 0.012 * sin(a * 6.0), abs(k.y - 0.23) - 0.085), 0.07) - 0.010 * sin(a * 8.0) * smoothstep(-0.1, 0.15, k.y); res = U(res, vec2(sk * 0.75, CLOTH)); res = U(res, vec2(torus(k - vec3(0, 0.195, 0), 0.082, 0.022), CORD)); }
+    }
+
+#elif ITEM == 22   // 戦士の腕輪：革を鉄の帯ではさんだ太い腕輪。正面に盾の形の板と青い石（守り）
+    p.xy = rot(-0.20) * p.xy; p.yz = rot(-0.20) * p.yz; gLoc = p;
+    float R = 0.60 + 0.11 * (p.y + 0.1), rr = length(p.xz), a = atan(p.z, p.x);
+    res = vec2(max(abs(rr - R) - 0.040, abs(p.y) - 0.27) * 0.9 - 0.008, rr < R - 0.030 ? INSIDE : LEATHER);
+    for (int i = 0; i < 2; i++) { float y = i == 0 ? 0.25 : -0.25, r = 0.60 + 0.11 * (y + 0.1); res = U(res, vec2(max(abs(rr - r - 0.010) - 0.062, abs(p.y - y) - 0.050) - 0.014, STEEL)); float s = 6.28318 / 14.0, k = mod(a, s) - s * 0.5; res = U(res, vec2(length(vec3(rr * cos(k) - r - 0.088, p.y - y, rr * sin(k))) - 0.032, BRASS)); }
+    // 革に巻いた、2本の細い帯
+    res = U(res, vec2(max(abs(rr - R - 0.046) - 0.014, abs(abs(p.y) - 0.075) - 0.022) - 0.006, SOLE));
+    vec3 e = p - vec3(0, 0.0, -0.70); e.z -= 0.55 * e.x * e.x; vec2 u = vec2(abs(e.x), e.y); float sh = max(max(u.x - 0.34, u.y - 0.37 + 0.14 * u.x), dot(u - vec2(0.34, 0.02), normalize(vec2(1.0, -0.72))));
+    res = U(res, vec2(max(sh, abs(e.z) - 0.055) * 0.85 - 0.014, STEEL)); res = U(res, vec2(max(abs(sh + 0.055) - 0.018, abs(e.z) - 0.085) * 0.85 - 0.008, BRASS));
+    vec3 g = e - vec3(0, 0.05, -0.05); float dg = (abs(g.x) * 1.25 + abs(g.y)) * 0.62; res = U(res, vec2(max(dg - 0.125, max(dot(vec2(dg, -g.z), normalize(vec2(0.8, 1.0))) - 0.135, g.z - 0.05)) * 0.8, GEM)); res = U(res, vec2(max(abs(dg - 0.140) - 0.016, abs(g.z) - 0.055) * 0.85 - 0.006, BRASS));
+
+#elif ITEM == 23   // 追い風の羽：3枚の羽根を束ねたお守り。金茶の羽根（最初の番のエネルギー）
+    p.y -= 0.05; p.xy = rot(-0.16) * p.xy; gLoc = p;
+    for (int i = 0; i < 3; i++)
+    {
+        float f = i == 0 ? 0.0 : i == 1 ? -1.0 : 1.0, L = i == 0 ? 1.0 : 0.84; vec3 q = p - vec3(0.03 * f, -0.40, i == 0 ? -0.09 : 0.05 + 0.03 * f); q.xy = rot(-0.60 * f) * q.xy; q.x += -0.16 * f * q.y * q.y; q /= L;
+        float t = clamp((q.y - 0.10) / 1.38, 0.0, 1.0), v = q.y - abs(q.x) * 0.95, w = 0.255 * pow(sin(pow(t, 0.80) * 3.14159), 0.60); w -= 0.11 * smoothstep(0.045, 0.0, abs(v - 0.62 - 0.12 * f)) * step(0.0, q.x * (f == 0.0 ? 1.0 : f)) + 0.09 * smoothstep(0.035, 0.0, abs(v - 0.26)) * step(q.x, 0.0) + 0.010 * sin(v * 50.0);
+        float z = q.z + 0.30 * abs(q.x), vane = max(max(abs(q.x) - w, abs(z) - 0.022 - 0.003 * sin(v * 66.0)), abs(q.y - 0.79) - 0.70); vec2 one = vec2(vane * 0.55, v > 0.84 ? SOLE : abs(v - 0.70) < 0.055 ? PLUME : FAWN);
+        one = U(one, vec2(capsule(q, vec3(0, -0.34, 0), vec3(0, 1.36, 0), 0.034, 0.010), BONE)); one.x *= L; res = U(res, one);
+        if (i == 0) gLoc = p;
+    }
+    // 束ねる赤いひもと、金の玉、たれるひも
+    for (int i = 0; i < 4; i++) res = U(res, vec2(torus((p - vec3(0, -0.44 + 0.055 * float(i), 0.0)) * vec3(1, 1, 0.9), 0.110, 0.032), CORD));
+    res = U(res, vec2(min(rope(p, vec3(0, -0.46, -0.10), vec3(-0.16, -0.56, -0.16), vec3(-0.20, -0.80, -0.08), 0.024), rope(p, vec3(0, -0.46, -0.10), vec3(0.14, -0.58, -0.16), vec3(0.16, -0.90, -0.08), 0.024)), CORD)); res = U(res, vec2(min(length(p - vec3(-0.20, -0.84, -0.08)), length(p - vec3(0.16, -0.94, -0.08))) - 0.062, BRASS));
+
+#elif ITEM == 25   // 幸運の硬貨：四つ葉の浮き出た、大きなコイン
+    vec3 q = p; q.xz = rot(-0.42) * q.xz; q.xy = rot(0.14) * q.xy; gLoc = q; float rr = length(q.xy), an = atan(q.y, q.x);
+    float c = max(rr - 0.86 + 0.010 * smoothstep(-0.2, 0.6, sin(an * 64.0)), abs(q.z) - 0.085) - 0.014; c = max(c, -max(rr - 0.705, 0.052 - abs(q.z))); res = vec2(c, COIN);
+    float s = 6.28318 / 20.0, k = mod(an, s) - s * 0.5; res = U(res, vec2(length(vec3(rr * cos(k) - 0.635, rr * sin(k), q.z + 0.050)) - 0.026, BRASS));
+    // 四つ葉：ハートの形を4つ
+    vec2 u = rot(0.785 + 0.10) * q.xy; float qa = atan(u.y, u.x), hs = 1.5708; qa = mod(qa + hs * 0.5, hs) - hs * 0.5; vec2 h = rr * vec2(cos(qa), abs(sin(qa))); float cl = length(h - vec2(0.345, 0.105)) - 0.140; cl = smin(cl, max(dot(h - vec2(0.03, 0.0), normalize(vec2(-0.62, 1.0))), h.x - 0.36), 0.04);
+    float dome = abs(q.z + 0.055) - 0.055 - 0.05 * smoothstep(0.0, -0.12, cl) + 0.012 * smoothstep(0.018, 0.0, h.y); res = U(res, vec2(max(cl, dome) * 0.75, LEAF));
+    res = U(res, vec2(rope(q, vec3(0, 0, -0.08), vec3(0.04, -0.28, -0.08), vec3(0.17, -0.52, -0.075), 0.030), LEAF));
+
+#elif ITEM == 26   // 砂時計の欠片：上半分が割れた砂時計。残った砂は、もう落ちない
+    gLevel = -0.22; p.y += 0.02; p.xy = rot(-0.07) * p.xy; gLoc = p; float a = atan(p.z, p.x);
+    res = vec2(cyl(p - vec3(0, -0.82, 0), 0.62, 0.070, 0.03), WOOD); res = U(res, vec2(cyl(p - vec3(0, -0.72, 0), 0.52, 0.045, 0.02), BRASS));
+    float y = p.y + 0.22, R = 0.075 + 0.395 * sqrt(max(1.0 - pow(abs(y) / 0.52, 2.2), 0.0)) + 0.34 * smoothstep(0.52, 0.98, y), low = max(lathe(p, R), max(p.y - 0.30, -0.70 - p.y));
+    float jag = 0.62 + 0.13 * abs(fract(a * 1.10 + 0.2) - 0.5) * 2.0 + 0.16 * abs(fract(a * 0.64 + 0.55) - 0.5) * 2.0 - 0.10 * sin(a + 0.6), up = max(abs(length(p.xz) - R) - 0.022, max(0.26 - p.y, p.y - jag)) * 0.62;      // 首から上は、うすいガラスが割れ残る
+    res = U(res, vec2(min(low, up), GLASS)); res = U(res, vec2(torus(p - vec3(0, 0.30, 0), 0.098, 0.034), BRASS));
+    // 支えの柱：1本は残り、2本は折れている
+    for (int i = 0; i < 3; i++) { float an = i == 0 ? 2.75 : i == 1 ? -0.42 : 1.30, tp = i == 0 ? 0.74 : i == 1 ? 0.02 : 0.42; vec3 q = p - vec3(cos(an) * 0.54, 0, sin(an) * 0.54); float w = 0.052 + 0.018 * sin(q.y * 9.0); res = U(res, vec2(max(max(length(q.xz) - w, -0.76 - q.y), q.y - tp - 0.10 * sin(q.x * 34.0) - 0.5 * q.x) * 0.7, WOOD)); }
+    // こぼれたガラスのかけら
+    for (int i = 0; i < 3; i++) { vec3 q = p - (i == 0 ? vec3(0.66, 0.44, -0.20) : i == 1 ? vec3(0.46, 0.84, -0.05) : vec3(0.82, 0.02, -0.25)); q.xy = rot(1.3 * float(i) + 0.4) * q.xy; q.xz = rot(0.5) * q.xz; float s = i == 0 ? 0.135 : 0.095; res = U(res, vec2(max(max(dot(q.xy, vec2(0.90, 0.43)), dot(q.xy, vec2(-0.80, 0.60))) - s * 0.6, max(dot(q.xy, vec2(-0.10, -0.99)) - s, abs(q.z) - 0.018)) * 0.9, SILVER)); }
 #endif
     return res;
 }
@@ -358,12 +523,20 @@ void main()
     float ao = 0.0, w = 1.0; for (int i = 1; i <= 5; i++) { float h = 0.045 * float(i); ao += (h - map(p + n * h).x) * w; w *= 0.72; } ao = clamp(1.0 - 1.9 * ao, 0.0, 1.0);
     vec3 L = normalize(KEY); float sh = 1.0, k = 0.03; for (int i = 0; i < 40; i++) { float d = map(p + n * 0.01 + L * k).x; sh = min(sh, 9.0 * d / k); k += clamp(d, 0.015, 0.12); if (sh < 0.01 || k > 2.2) break; } sh = clamp(sh, 0.0, 1.0);
     float thick = 0.0, see = 0.0;
-#if ITEM <= 3
+#if ITEM <= 3 || ITEM == 26
     if (mat == GLASS)
     {
         // びんの中：液体の中を通る長さを測る。液面より上から入った光線は、液面に当たるかを調べる
-        float q = 0.03; for (int i = 0; i < 40; i++) { vec3 c = p + fwd * q; vec2 d = map(c); if (d.x > 0.004) break; if (c.y < gLevel) thick += 0.04; q += 0.04; }
-        if (p.y > gLevel) { float d = (gLevel - p.y) / fwd.y; see = map(p + fwd * d).x < -0.035 ? 2.0 : 1.0; }
+        float q = 0.03; for (int i = 0; i < 40; i++) { vec3 c = p + fwd * q; vec2 d = map(c); if (d.x > 0.004) break; if (c.y < levelAt(c)) thick += 0.04; q += 0.04; }
+        if (p.y > levelAt(p))
+        {
+            see = 1.0;
+    #if ITEM == 26
+            for (float d = 0.03; d < 1.1; d += 0.012) { vec3 c = p + fwd * d; if (d > 0.10 && map(c).x > -0.012) break; if (d > 0.05 && c.y < levelAt(c)) { see = 2.0; loc = c; break; } }      // 山は平らでないので、少しずつ進めて探す
+    #else
+            float d = (gLevel - p.y) / fwd.y; if (map(p + fwd * d).x < -0.035) see = 2.0;
+    #endif
+        }
     }
 #endif
     oGeo = vec4(n, t); oMat = vec4(mat, ao, sh, thick); oLoc = vec4(loc, see);

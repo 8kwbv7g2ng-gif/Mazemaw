@@ -29,7 +29,7 @@
 | 6 | 絵・音・カードの名前など | （まだ作っていない） | — | — | — | — | — | — | 作るときに、この表へ1行ずつ足す。AI で作る場合は、使ったサービスと利用規約を書く |
 | 7 | 絵（2026-12-23 からゲームで使用中：`src/client/art/`） | キャラの絵5人：キリ・ノア・ヴィオ・ユノ・ジャック（`Tools/design-mock-characters/characters/`）。ノアの新しい立ち絵と攻撃の3枚（`Tools/character-src/noa/`）。前の攻撃8コマ（`Tools/character-src/noa_attack_a.webp`・`noa_attack_b.webp`）は、もうゲームでは使っていない | ユーザーが AI の Muse（Meta の Muse Image と受け取った）で作った画像を切り抜いた | Meta の利用規約（条文は未確認。Design からは開けなかった） | 未確認 | 未確認 | 未確認 | 規約は未確認 | 2026-12-23 ユーザーが、完成品にも使うと決めた（`docs/shared-decisions.md`）。商用の可否は未確認のまま。骨組み用のキリの絵2枚（`Tools/character-src/`、2026-12-23 にユーザーが Muse で作成）も同じ扱い |
 | 8 | 絵（2026-12-23 からゲームで使用中：`src/client/art/bg_floor1〜3.webp`・`bg_floor1〜3_lit.webp`） | 階ごとの戦闘の背景。1つの階に2枚（光が弱いとき・強いとき。行き来させて光をゆらす）（1階 石の回廊・2階 あばらの通路・3階 心臓の間。名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-backdrops.mjs`・`tools/backdrop/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-backdrops.mjs` |
-| 9 | 絵（仮。`src/client/art/items.webp`・`items.json`） | アイテム16種のイラスト（1枚に並べた画像） | 自作。Claude Code がコードで描いた（`tools/make-item-art.mjs`・`tools/item-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-item-art.mjs`。1つだけの下書きは `ONLY=i1 OUT=場所` |
+| 9 | 絵（`src/client/art/items.webp`・`relics.webp` と、同じ名前の `.json`） | アイテム16種とレリック11種のイラスト（それぞれ1枚に並べた画像） | 自作。Claude Code がコードで描いた（`tools/make-item-art.mjs`・`tools/item-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23・24 Claude Code が作成 | 描き直すときは `node tools/make-item-art.mjs`（レリックだけなら `SHEET=relics`） |
 
 ## クレジット表記（公開版に載せる文）
 

@@ -1,7 +1,7 @@
-// アイテムのイラストを作る。絵はコードで描く方針なので、素材は使わない。
+// アイテムとレリックのイラストを作る。絵はコードで描く方針なので、素材は使わない。
 // 立体を計算で組み立て（tools/item-art/shape.glsl）、塗りとペンの線をのせる（paint.glsl）。階の背景（make-backdrops.mjs）と同じ作り方。
-// 出来るもの：src/client/art/items.webp（全部を並べた1枚）と items.json（どのマスがどのアイテムか）。
-// 使い方：node tools/make-item-art.mjs   （playwright が入っている環境で。1つだけの下書きは ONLY=i1 OUT=場所）
+// 出来るもの：src/client/art/ の items.webp・relics.webp（それぞれ、全部を並べた1枚）と、同じ名前の .json（どのマスがどれか）。
+// 使い方：node tools/make-item-art.mjs   （playwright が入っている環境で。片方だけなら SHEET=relics、1つだけの下書きは SHEET=relics ONLY=r1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -10,22 +10,27 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const CELL = 256, SS = Number(process.env.SS || 3), COLS = 4, OUT = process.env.OUT || "src/client/art", QUALITY = 0.9;
 const FILL = 0.94;         // マスの中で、絵が占める割合（ふちの線がはみ出さないように、少し空ける）
 
-// data/gear.json の id。並びの番号が、shape.glsl・paint.glsl の ITEM の番号になる
-const ITEMS = ["i1", "b1", "b2", "b3", "b4", "m1", "m6", "m7", "m8", "m3", "m4", "m12", "m9", "m10", "m5", "m11"];
+// data/gear.json（アイテム）と data/relics.json（レリック）の id。first＋並びの番号が、shape.glsl・paint.glsl の ITEM の番号になる
+const SHEETS = {
+    items: { first: 0, ids: ["i1", "b1", "b2", "b3", "b4", "m1", "m6", "m7", "m8", "m3", "m4", "m12", "m9", "m10", "m5", "m11"] },
+    relics: { first: 16, ids: ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11"] },
+};
 
-const names = new Map(JSON.parse(readFileSync("data/gear.json", "utf-8")).items.map(d => [d.id, d.name]));
+const read = f => JSON.parse(readFileSync("data/" + f, "utf-8"));
+const names = new Map([...read("gear.json").items, ...read("relics.json").relics].map(d => [d.id, d.name]));
 const dir = new URL("./item-art/", import.meta.url), shape = readFileSync(new URL("shape.glsl", dir), "utf-8"), paint = readFileSync(new URL("paint.glsl", dir), "utf-8");
-const only = process.env.ONLY ? process.env.ONLY.split(",") : ITEMS;
+const sheets = process.env.SHEET ? process.env.SHEET.split(",") : Object.keys(SHEETS), rowsOf = ids => Math.ceil(ids.length / COLS);
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 try
 {
     const page = await browser.newPage();
     page.setDefaultTimeout(0);
-    await page.evaluate(({ shape, paint, cell, ss, fill, cols, rows }) =>
+    await page.evaluate(({ shape, paint, cell, ss, fill, cols }) =>
     {
         const VS = "#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0);gl_Position=vec4(p,0.0,1.0);}";
-        const sheet = document.createElement("canvas"); sheet.width = cols * cell; sheet.height = rows * cell;
+        const sheet = document.createElement("canvas");
+        window.newSheet = rows => { sheet.width = cols * cell; sheet.height = rows * cell; };      // 大きさを決め直すと、中身も消える
         /** 1つを W×W で描いて、canvas を返す。fit＝絵の中心と半分の幅 */
         const draw = async (no, W, fit) =>
         {
@@ -79,15 +84,20 @@ try
             return { edge: x0 <= 1 || y0 <= 1 || x1 >= T - 1 || y1 >= T - 1, fit };
         };
         window.sheetUrl = q => sheet.toDataURL("image/webp", q);
-    }, { shape, paint, cell: CELL, ss: SS, fill: FILL, cols: COLS, rows: Math.ceil(only.length / COLS) });
-    for (const [slot, id] of only.entries())
+    }, { shape, paint, cell: CELL, ss: SS, fill: FILL, cols: COLS });
+    for (const name of sheets)
     {
-        const t0 = Date.now(), r = await page.evaluate(([n, s]) => window.makeItem(n, s), [ITEMS.indexOf(id), slot]);
-        console.log(id, names.get(id) ?? "（gear.json に無い）", r.edge ? "★はみ出している" : "", "幅" + r.fit[2].toFixed(2), ((Date.now() - t0) / 1000).toFixed(1) + "秒");
+        const { first, ids } = SHEETS[name], only = process.env.ONLY ? process.env.ONLY.split(",") : ids;
+        await page.evaluate(r => window.newSheet(r), rowsOf(only));
+        for (const [slot, id] of only.entries())
+        {
+            const t0 = Date.now(), r = await page.evaluate(([n, s]) => window.makeItem(n, s), [first + ids.indexOf(id), slot]);
+            console.log(id, names.get(id) ?? "（data に無い）", r.edge ? "★はみ出している" : "", "幅" + r.fit[2].toFixed(2), ((Date.now() - t0) / 1000).toFixed(1) + "秒");
+        }
+        const data = Buffer.from((await page.evaluate(q => window.sheetUrl(q), QUALITY)).split(",")[1], "base64");
+        writeFileSync(OUT + "/" + name + ".webp", data);
+        writeFileSync(OUT + "/" + name + ".json", JSON.stringify({ cols: COLS, rows: rowsOf(only), ids: only }) + "\n");
+        console.log(OUT + "/" + name + ".webp", Math.round(data.length / 1024) + "KB");
     }
-    const data = Buffer.from((await page.evaluate(q => window.sheetUrl(q), QUALITY)).split(",")[1], "base64");
-    writeFileSync(OUT + "/items.webp", data);
-    writeFileSync(OUT + "/items.json", JSON.stringify({ cols: COLS, rows: Math.ceil(only.length / COLS), ids: only }) + "\n");
-    console.log(OUT + "/items.webp", Math.round(data.length / 1024) + "KB");
 }
 finally { await browser.close(); }

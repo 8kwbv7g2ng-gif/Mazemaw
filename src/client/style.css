@@ -100,3 +100,11 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
 .bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
 .bag>*{flex:none}
+/* 店のレリック：横長のカード。絵が左、名前と説明が右 */
+.card.relic{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 4px;border-color:var(--gold)}
+.card.relic>div{flex:1;min-width:0}
+.card.relic .nm{margin:0 0 4px;font-size:15px;white-space:nowrap}
+.card.relic .ds{margin:0;line-height:1.4;text-align:left}
+/* 持ち物のレリック：小さな絵と説明を、2列に並べる */
+.relics{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;width:560px;text-align:left;line-height:1.3}
+.relics>div{display:flex;gap:8px;align-items:center}

@@ -10,7 +10,8 @@ uniform sampler2D uGeo, uMat, uLoc;
 out vec4 o;
 
 const float LEATHER = 1.0, SOLE = 2.0, CLOTH = 3.0, BRASS = 4.0, STEEL = 5.0, WOOD = 6.0, PAPER = 7.0, STONE = 8.0, PLUME = 9.0, GLASS = 10.0, CORK = 11.0,
-    CORD = 12.0, FLAME = 13.0, POWDER = 14.0, INSIDE = 15.0, BRONZE = 16.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, RUNE = 21.0, NAVY = 22.0, MOSS = 23.0, SILVER = 24.0, PLUME2 = 25.0;
+    CORD = 12.0, FLAME = 13.0, POWDER = 14.0, INSIDE = 15.0, BRONZE = 16.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, RUNE = 21.0, NAVY = 22.0, MOSS = 23.0, SILVER = 24.0, PLUME2 = 25.0,
+    EYE = 26.0, GEM = 27.0, FAWN = 28.0, FAWN2 = 29.0, CERAMIC = 30.0, HERB = 31.0, GAUZE = 32.0;
 const vec3 KEY = vec3(-0.50, 0.72, -0.58);
 const vec3 INK = vec3(0.055, 0.045, 0.075);        // ペンの色。画面の地（skin.ts の dark #14111a）に寄せる
 
@@ -55,6 +56,12 @@ void pal(float m, out vec3 a, out vec3 b, out vec3 c, out float gloss)
     if (m == BONE)    { a = vec3(0.32, 0.22, 0.18); b = vec3(0.80, 0.71, 0.55); c = vec3(0.99, 0.95, 0.83); gloss = 0.35; }
     if (m == NAVY)    { a = vec3(0.07, 0.09, 0.20); b = vec3(0.20, 0.33, 0.56); c = vec3(0.52, 0.70, 0.88); gloss = 0.15; }
     if (m == POWDER)  { a = vec3(0.62, 0.34, 0.16); b = vec3(0.98, 0.76, 0.34); c = vec3(1.00, 0.97, 0.78); }
+    if (m == EYE)     { a = vec3(0.34, 0.20, 0.18); b = vec3(0.82, 0.74, 0.60); c = vec3(1.00, 0.97, 0.88); gloss = 0.45; }
+    if (m == GEM)     { a = vec3(0.04, 0.09, 0.26); b = vec3(0.16, 0.42, 0.78); c = vec3(0.66, 0.90, 1.00); gloss = 1.00; }
+    if (m == FAWN)    { a = vec3(0.26, 0.13, 0.09); b = vec3(0.78, 0.50, 0.22); c = vec3(0.99, 0.82, 0.50); }
+    if (m == CERAMIC) { a = vec3(0.24, 0.24, 0.27); b = vec3(0.72, 0.72, 0.66); c = vec3(0.99, 0.98, 0.91); gloss = 0.45; }
+    if (m == HERB)    { a = vec3(0.13, 0.17, 0.13); b = vec3(0.40, 0.50, 0.31); c = vec3(0.72, 0.78, 0.53); }
+    if (m == GAUZE)   { a = vec3(0.33, 0.30, 0.33); b = vec3(0.84, 0.80, 0.72); c = vec3(1.00, 0.98, 0.92); }
     if (m == INSIDE)  { a = vec3(0.05, 0.04, 0.06); b = vec3(0.16, 0.12, 0.13); c = vec3(0.30, 0.23, 0.21); }
 }
 
@@ -94,7 +101,7 @@ void main()
     if (on)
     {
         // 表面の細かいでこぼこ（材質ごとに粗さを変える）
-        float rough = mt == STONE || mt == MOSS ? 1.3 : mt == LEATHER || mt == TEAL || mt == SOLE || mt == CORK ? 0.75 : mt == WOOD || mt == BRONZE || mt == CLOTH ? 0.6 : mt == GLASS || mt == FLAME ? 0.0 : mt == POWDER ? 1.6 : 0.30;
+        float rough = mt == STONE || mt == MOSS ? 1.3 : mt == LEATHER || mt == TEAL || mt == SOLE || mt == CORK ? 0.75 : mt == WOOD || mt == BRONZE || mt == CLOTH || mt == HERB || mt == GAUZE ? 0.6 : mt == GLASS || mt == FLAME || mt == GEM || mt == EYE ? 0.0 : mt == POWDER ? 1.6 : 0.30;
         vec3 e = vec3(0.012, 0, 0), S = mt == WOOD ? P * vec3(4.0, 22.0, 22.0) : P * 15.0; float k0 = f3(S);
         #if ITEM == 10
         if (mt == WOOD) { S = P * vec3(22.0, 4.0, 22.0); k0 = f3(S); }
@@ -126,6 +133,8 @@ void main()
             liq = vec3(0.22, 0.46, 0.78); deep = vec3(0.05, 0.11, 0.30); hot = vec3(0.64, 0.88, 0.98);
             #elif ITEM == 3
             liq = vec3(0.78, 0.43, 0.12); deep = vec3(0.26, 0.10, 0.06); hot = vec3(1.00, 0.80, 0.38);
+            #elif ITEM == 26
+            liq = vec3(0.62, 0.46, 0.74); deep = vec3(0.24, 0.14, 0.36); hot = vec3(0.96, 0.84, 0.94);
             #endif
             float see = l.w, rim = 1.0 - face;
             if (see < 0.5)
@@ -145,6 +154,14 @@ void main()
                 col = mix(col, vec3(0.42, 0.34, 0.22), 0.55); alpha = 0.85;
                 #endif
             }
+            #if ITEM == 26
+            if (see < 0.5 || see > 1.5)
+            {
+                // 砂：つぶのざらざら。山の左上が明るい（液体に見えないように、つやと泡は付けない）
+                float gr = n2(px * 1.25), gr2 = n2(px * 0.55 + 7.0), lt = see > 1.5 ? 0.62 - 0.9 * P.x : 0.30 + 0.55 * max(dot(n, L), 0.0) + 0.22 * smoothstep(0.2, 0.9, n.x);
+                lt += 0.34 * (gr - 0.5) + 0.20 * (gr2 - 0.5); lt = clamp(lt, 0.0, 1.0); col = lt < 0.5 ? mix(deep, liq, lt * 2.0) : mix(liq, hot, lt * 2.0 - 1.0); col = mix(col, deep, smoothstep(0.55, 0.95, rim) * 0.7); alpha = 1.0;
+            }
+            #endif
             // ガラスのてかり：左上に窓のような光、右のふちに細い照り返し
             vec3 rf = reflect(fwd, n); vec2 wq = vec2(rf.x + 0.50, rf.y - 0.58); wq = vec2(wq.x * 0.94 + wq.y * 0.34, wq.y * 0.94 - wq.x * 0.34);
             float sp = smoothstep(0.03, -0.02, max(abs(wq.x) - 0.16, abs(wq.y) - 0.26)) * smoothstep(0.012, 0.030, abs(wq.y + 0.06)) * step(rf.z, 0.35); col = mix(col, vec3(1.0, 0.99, 0.95), sp * 0.80);
@@ -176,8 +193,18 @@ void main()
             col = v < 0.5 ? mix(a, b, v * 2.0) : mix(b, c, (v - 0.5) * 2.0);
             col += c * gloss * 0.75 * pow(max(dot(r, L), 0.0), gloss > 0.5 ? 26.0 : 9.0) * m.z;
             if (mt == RUNE) col = mix(vec3(0.30, 0.78, 0.80), vec3(0.88, 1.0, 0.95), 0.45 + brush);
+            #if ITEM == 17
+            if (mt == EYE)
+            {
+                // ひとみ：赤と金の虹彩に、縦に細い黒。左上に光の点
+                vec2 e = P.xy - vec2(0.02, -0.05); e *= 0.88; float er = length(e), ea = atan(e.y, e.x), fib = n2(vec2(ea * 9.0, er * 9.0)); vec3 ir = mix(vec3(0.98, 0.72, 0.24), vec3(0.74, 0.15, 0.11), smoothstep(0.08, 0.25, er + 0.05 * (fib - 0.5))) * (0.55 + 0.65 * v) * (0.80 + 0.40 * fib);
+                col = mix(col, vec3(0.62, 0.20, 0.17), 0.45 * smoothstep(0.26, 0.40, er) * smoothstep(0.62, 0.78, n2(vec2(ea * 7.0, er * 5.0 + 3.0)))); col = mix(col, ir, smoothstep(0.272, 0.258, er)); col = mix(col, INK, smoothstep(0.030, 0.012, abs(er - 0.265)) * 0.85);
+                col = mix(col, INK, smoothstep(0.012, -0.008, abs(e.x) - 0.060 * sqrt(max(1.0 - pow(e.y / 0.235, 2.0), 0.0))) * step(abs(e.y), 0.235)); col = mix(col, vec3(1.0), smoothstep(0.055, 0.035, length((e - vec2(-0.105, 0.075)) * vec2(1.0, 0.8))));
+            }
+            #endif
+            if (mt == GEM) { float cau = smoothstep(-0.1, 1.0, dot(n, normalize(vec3(0.55, -0.55, -0.62)))); col = mix(col, c, cau * cau * 0.55); }
             // 細かい傷：短い線を、暗い線と明るい線で入れる
-            if (mt != INSIDE && mt != POWDER && mt != RUNE && mt != PAPER)
+            if (mt != EYE && mt != GEM && mt != GAUZE && mt != INSIDE && mt != POWDER && mt != RUNE && mt != PAPER)
             {
                 float s1 = n3(vec3(P.x * 8.0 + P.y * 5.0, P.y * 34.0 - P.x * 12.0, P.z * 8.0)), s2 = n3(vec3(P.x * 40.0 - P.y * 9.0, P.y * 7.0, P.z * 9.0 + 5.0));
                 col *= 1.0 - 0.34 * smoothstep(0.72, 0.88, s1) - 0.24 * smoothstep(0.76, 0.90, s2); col += c * 0.30 * smoothstep(0.80, 0.92, n3(vec3(P.x * 10.0 - P.y * 6.0, P.y * 38.0 + P.x * 9.0, 3.0))) * smoothstep(0.25, 0.6, v);
@@ -224,6 +251,10 @@ void main()
     deco = max(arc(s, vec2(-0.72, -0.30), 0.26, 1.7, 5.3, 0.026), arc(s, vec2(-0.66, -0.29), 0.13, 0.4, 3.9, 0.020)); dc = vec3(0.70, 0.88, 0.86);
     #elif ITEM == 6
     for (int i = 0; i < 3; i++) { float y = -0.18 - 0.20 * float(i), x0 = -1.18 + 0.10 * float(i), x1 = -0.50 + 0.03 * float(i), t = clamp((s.x - x0) / (x1 - x0), 0.0, 1.0); float w = 0.030 * t; deco = max(deco, smoothstep(w + 0.004, w - 0.004, abs(s.y - y + 0.05 * (1.0 - t))) * step(x0, s.x) * step(s.x, x1)); } dc = vec3(0.55, 0.86, 0.86);
+    #elif ITEM == 23
+    deco = max(arc(s, vec2(-0.72, -0.44), 0.30, 1.6, 5.2, 0.028), arc(s, vec2(-0.66, -0.43), 0.15, 0.3, 3.8, 0.022)); dc = vec3(0.70, 0.88, 0.86);
+    #elif ITEM == 25
+    dc = vec3(1.0, 0.95, 0.74); deco = max(star(s, vec2(-0.80, 0.82), 0.24), max(star(s, vec2(0.86, -0.72), 0.17), star(s, vec2(-0.98, 0.50), 0.11)));
     #elif ITEM == 4
     dc = vec3(1.0, 0.93, 0.62); deco = max(max(star(s, vec2(0.05, 0.92), 0.27), star(s, vec2(-0.48, 0.66), 0.17)), max(star(s, vec2(0.52, 0.62), 0.15), max(star(s, vec2(-0.20, 1.14), 0.10), star(s, vec2(0.36, 1.06), 0.10))));
     #endif
