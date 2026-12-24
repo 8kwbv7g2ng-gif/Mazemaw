@@ -6,12 +6,13 @@ import floors from "../../data/floors.json";
 import { logoSvg } from "./logo";
 import { markSvg } from "./marks";
 import { SKIN } from "./skin";
+import { stoneBtn } from "./stone";
 
 /** 消える前に聞く内容。new＝ひとりの続きが消える、create＝みんなの続きが消える */
 export type Ask = "new" | "create";
 export interface MpSaved { names: string[]; run: Run }
 
-const btn = (act: string, label: string, go = false, small = ""): string => '<button class="btn flow' + (go ? " go" : "") + '" data-act="' + act + '">' + label + (small ? "<small>" + small + "</small>" : "") + "</button>";
+const btn = (act: string, label: string, go = false): string => '<button class="btn flow' + (go ? " go" : "") + '" data-act="' + act + '">' + label + "</button>";
 /** タイトルから開く画面。後ろにタイトルの門が、うっすら見える */
 const page = (body: string): string => '<div class="over page">' + body + "</div>";
 
@@ -25,8 +26,8 @@ const mpNote = (m: MpSaved): string => m.names.length + "人・" + (m.run.floorI
  */
 export function titleHtml(solo: Run | null, mp: MpSaved | null): string
 {
-    const saved = (solo ? btn("resume", "つづきから", true, "ひとり・" + soloNote(solo)) : "") + (mp ? btn("mpresume", "みんなでつづきから", true, mpNote(mp)) : ""), first = !saved;      // 続きが無ければ、遊ぶボタンのほうを金色にする
-    return '<div class="title">' + logoSvg(364) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + btn("new", "ひとりで遊ぶ", first) + btn("menu", "みんなで遊ぶ", first) + "</div>" +
+    const saved = (solo ? stoneBtn(0, "resume", "つづきから", true, "ひとり・" + soloNote(solo)) : "") + (mp ? stoneBtn(1, "mpresume", "みんなでつづきから", true, mpNote(mp)) : ""), first = !saved;      // 続きが無ければ、遊ぶボタンのほうを金色にする
+    return '<div class="title">' + logoSvg(364) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + stoneBtn(2, "new", "ひとりで遊ぶ", first) + stoneBtn(3, "menu", "みんなで遊ぶ", first) + "</div>" +
         '<div class="links"><button data-act="guide">あそびかた</button><button data-act="credits">クレジット</button></div>' +
         '<div class="ver">版 ' + APP_VERSION + "</div></div>";
 }

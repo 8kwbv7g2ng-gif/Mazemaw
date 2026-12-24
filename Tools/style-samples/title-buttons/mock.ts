@@ -1,4 +1,4 @@
-// タイトルのボタンの見た目 5案（見本）。ゲームには入っていない。背景・ロゴ・文字・色は、ゲームの物をそのまま読む。見方：README.md
+// タイトルのボタンの見た目 5案（見本）。ゲームに入れたのは1番（src/client/stone.ts）。背景・ロゴ・文字・色は、ゲームの物をそのまま読む。見方：README.md
 import "../../../src/client/fonts.css";
 import floor1 from "../../../src/client/art/bg_floor1_lit.webp";
 import { applySkin, MAP, SKIN } from "../../../src/client/skin";

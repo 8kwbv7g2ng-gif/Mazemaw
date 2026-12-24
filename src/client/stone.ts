@@ -1,0 +1,112 @@
+// タイトルの大きいボタン「石板」（2026-12-24 ユーザーが5案から選んだ。見本は Tools/style-samples/title-buttons/ の1番）。
+// 後ろの門と同じ石を、厚みのある板に切り出した形。画像は使わず、ひび・こけ・欠けまでコードで描く。
+// 画面の中身は操作のたびに作り直すので、描いた絵はとっておき、作り直したボタンへ付け直す（毎回描くと重く、ひびの形も変わってしまう）。
+import { seeded, type Pt, type Rand } from "./mapshape";
+import { Pen } from "./mappen";
+import { newCanvas } from "./mapsheet";
+import { SKIN } from "./skin";
+
+/** 大きさ（舞台の px）。hGo＝いちばん押してほしいボタンの高さ、deep＝板の厚み、sink＝押したときの厚み。w・h・hGo は style.css の .stone と同じにする */
+const STONE = { w: 270, h: 44, hGo: 54, deep: 6, sink: 2, pad: 26 } as const;
+interface State { go: boolean; down: boolean }
+
+const rgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** 2つの色を混ぜる（t＝b の割合）。石の明るい所・暗い所を、skin.ts の色だけから作るため */
+function mix(a: string, b: string, t: number): string
+{
+    const y = rgb(b);
+    return "#" + rgb(a).map((v, i) => Math.round(v + ((y[i] ?? 0) - v) * t).toString(16).padStart(2, "0")).join("");
+}
+const shape = (pts: readonly Pt[], dx = 0, dy = 0): Path2D => new Path2D("M" + pts.map(([x, y]) => (x + dx).toFixed(2) + " " + (y + dy).toFixed(2)).join("L") + "Z");
+
+/** ふちが少しでこぼこした四角。rough＝でこぼこの大きさ、cut＝角の落とし方、chip＝欠けの出やすさ */
+function slab(w: number, h: number, rand: Rand, rough: number, cut: number, chip: number): Pt[]
+{
+    const out: Pt[] = [], shake = (): number => (rand() - 0.5) * 2 * rough, corner = (): number => cut * (0.6 + rand() * 0.8);
+    // nx・ny は、板の内側への向き。でこぼこと欠けは、この向きにだけ付ける
+    const side = (a: Pt, b: Pt, nx: number, ny: number): void =>
+    {
+        const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9));
+        for (let i = 0; i <= n; i++)
+        {
+            const t = i / n, bite = i > 0 && i < n && rand() < chip ? 2 + rand() * 3.4 : 0;
+            out.push([a[0] + (b[0] - a[0]) * t + shake() * Math.abs(nx) + nx * bite, a[1] + (b[1] - a[1]) * t + shake() * Math.abs(ny) + ny * bite]);
+        }
+    };
+    const c1 = corner(), c2 = corner(), c3 = corner(), c4 = corner();
+    side([c1, 0], [w - c2, 0], 0, 1); side([w, c2], [w, h - c3], -1, 0); side([w - c3, h], [c4, h], 0, -1); side([0, h - c4], [0, c1], 1, 0);
+    return out;
+}
+
+/** 石の表面：むら・つぶ・ふちの明暗・ひび・こけ */
+function surface(c: CanvasRenderingContext2D, pts: readonly Pt[], w: number, h: number, base: string, rand: Rand): void
+{
+    c.save(); c.clip(shape(pts));
+    for (let i = 0; i < 9; i++)
+    {
+        const x = rand() * w, y = rand() * h, r = 14 + rand() * 30, tone = rand() < 0.5 ? SKIN.dark : SKIN.stone, g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, tone + "38"); g.addColorStop(1, tone + "00"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }
+    const grains = (n: number, color: string, a: number, size: number): void =>
+    {
+        c.fillStyle = color;
+        for (let i = 0; i < n; i++) { c.globalAlpha = a * (0.3 + rand() * 0.7); c.beginPath(); c.ellipse(rand() * w, rand() * h, size * (0.3 + rand()), size * (0.25 + rand() * 0.6), rand() * 3, 0, 7); c.fill(); }
+        c.globalAlpha = 1;
+    };
+    grains(260, SKIN.dark, 0.5, 1); grains(130, SKIN.ink, 0.28, 0.8);
+    c.lineWidth = 3; c.strokeStyle = mix(base, SKIN.ink, 0.6); c.stroke(shape(pts, 0.6, 1.4));         // 上と左のふちに光
+    c.lineWidth = 3.4; c.strokeStyle = SKIN.dark + "90"; c.stroke(shape(pts, -0.8, -1.8));             // 下と右のふちに影
+    const pen = new Pen(c, SKIN.dark, rand);
+    for (const [x0, y0, a0, n] of [[w * 0.10, 0, 1.2, 4], [w * 0.92, h, -2, 4], [w, h * 0.35, 3, 3]] as const)
+    {
+        const line: Pt[] = [[x0, y0]]; let x = x0, y = y0, a = a0 as number;
+        for (let i = 0; i < n; i++) { a += (rand() - 0.5) * 1.1; x += Math.cos(a) * 7; y += Math.sin(a) * 7; line.push([x, y]); }
+        pen.line(line, 1.5, 0.95, 0);
+    }
+    for (const [x, y, n] of [[4, h - 2, 70], [w - 26, 1, 46], [w * 0.62, h, 30]] as const)               // こけは、角とふちにだけ生やす（文字の後ろを汚さない）
+        for (let i = 0; i < n; i++) { c.fillStyle = mix(SKIN.enemy, SKIN.dark, 0.1 + rand() * 0.5); c.globalAlpha = 0.75; c.beginPath(); c.arc(x + (rand() + rand() - 1) * 24, y + (rand() + rand() - 1) * 7, 0.7 + rand() * 1.7, 0, 7); c.fill(); }
+    c.restore();
+}
+
+function draw(slot: number, s: State): HTMLCanvasElement
+{
+    const { w, pad } = STONE, h = s.go ? STONE.hGo : STONE.h, [cv, c] = newCanvas(w + pad * 2, h + pad * 2), scale = cv.width / (w + pad * 2);      // 影のぼかしは、canvas の細かさに合わせて大きくする
+    const rand = seeded(slot, 41), pts = slab(w, h, rand, 0.9, 5, 0.09), deep = s.down ? STONE.sink : STONE.deep, base = mix(SKIN.stone, SKIN.dark, s.down ? 0.62 : 0.48);      // 押すと、薄く・暗くなる
+    c.translate(pad, pad); c.lineJoin = "round";
+    if (s.go) { c.save(); c.globalAlpha = 0.55; c.shadowColor = c.fillStyle = SKIN.fire; c.shadowBlur = 11 * scale; c.fill(shape(pts, 0, deep)); c.restore(); }
+    c.fillStyle = mix(base, SKIN.dark, 0.62);
+    for (let d = deep; d > 0; d--) c.fill(shape(pts, 0, d));
+    c.strokeStyle = SKIN.dark; c.lineWidth = 2.6; c.stroke(shape(pts, 0, deep));
+    const light = c.createLinearGradient(0, 0, 0, h); light.addColorStop(0, mix(base, SKIN.ink, 0.16)); light.addColorStop(0.5, base); light.addColorStop(1, mix(base, SKIN.dark, 0.28));
+    c.fillStyle = light; c.fill(shape(pts));
+    surface(c, pts, w, h, base, rand);
+    // 彫った溝を1周。押してほしいボタンは、溝に灯りが入る
+    const groove = slab(w - 18, h - 14, rand, 0.5, 5, 0).map(([x, y]) => [x + 9, y + 7] as const);
+    c.save();
+    if (s.go) { c.shadowColor = SKIN.fire; c.shadowBlur = 5 * scale; }
+    c.strokeStyle = s.go ? SKIN.gold : SKIN.dark; c.globalAlpha = s.go ? 0.95 : 0.75; c.lineWidth = s.go ? 1.5 : 1.7; c.stroke(shape(groove));
+    c.restore();
+    if (!s.go) { c.strokeStyle = SKIN.ink; c.globalAlpha = 0.2; c.lineWidth = 0.9; c.stroke(shape(groove, 0.4, 1.3)); c.globalAlpha = 1; }
+    c.strokeStyle = SKIN.dark; c.lineWidth = 2; c.stroke(shape(pts));
+    cv.className = s.down ? "down" : "up"; cv.style.cssText = "left:" + -pad + "px;top:" + -pad + "px;width:" + (w + pad * 2) + "px;height:" + (h + pad * 2) + "px";
+    return cv;
+}
+
+const kept = new Map<string, HTMLCanvasElement>();
+/** 石板の絵を、ボタン（data-stone＝何枚目か。同じ番号は、いつも同じひびの形になる）に付ける。画面を作り直すたびに呼ぶ */
+export function mountStones(stage: HTMLElement): void
+{
+    stage.querySelectorAll<HTMLElement>("[data-stone]").forEach(b =>
+    {
+        const slot = Number(b.dataset.stone), go = b.classList.contains("go");
+        for (const down of [true, false])
+        {
+            const key = [slot, go, down].join(), cv = kept.get(key) ?? draw(slot, { go, down });
+            kept.set(key, cv); b.prepend(cv);
+        }
+    });
+}
+
+/** 石板のボタン。文字だけを span に入れ、押したときに石と一緒に沈める */
+export const stoneBtn = (slot: number, act: string, label: string, go: boolean, small = ""): string =>
+    '<button class="stone' + (go ? " go" : "") + '" data-act="' + act + '" data-stone="' + slot + '"><span>' + label + (small ? "<small>" + small + "</small>" : "") + "</span></button>";

@@ -53,6 +53,9 @@ try
     await page.click("[data-act=leave]", F); ok("地図から、タイトルへ戻れる（続きは残る）", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=new]", F); ok("はじめから：消す前に確認が出る", (await page.$("[data-act=newyes]")) !== null && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=askno]", F); ok("やめると、続きが残る", (await screen()) === "title" && (await saved("mazemaw-save")) === solo);
+    // 画面を作り直したあとも、石板の絵（ふだん・押したとき）が、どのボタンにも1組ずつ付いている
+    const slabs = await page.evaluate(() => [...document.querySelectorAll(".stone")].map(b => b.querySelectorAll("canvas.up").length + "-" + b.querySelectorAll("canvas.down").length));
+    ok("タイトルのボタンに石板の絵が付いている", slabs.length >= 3 && slabs.every(x => x === "1-1"), slabs.join(","));
     await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
     await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
     await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);

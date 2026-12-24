@@ -126,7 +126,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* タイトルと、そこから開く画面（title.ts・logo.ts） */
 .menu{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:stretch}
 .menu .btn{min-width:150px}
-.btn small{display:block;font-family:var(--font-body);font-size:12px;margin-top:2px}
 /* タイトルの背景：1階の門を大きくし、口のまわりだけを明るく残す。上はロゴ、下はボタンの読みやすさのために暗くする */
 #stage[data-backdrop="title"] .backdrop>i:not(.veil){left:-150px;top:-16px;width:1100px;height:619px}
 #stage[data-backdrop="title"] .backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--dark) 82%,transparent) 0,transparent 34%,transparent 46%,color-mix(in srgb,var(--dark) 88%,transparent) 88%),radial-gradient(ellipse 330px 200px at 400px 190px,transparent 40%,color-mix(in srgb,var(--dark) 74%,transparent) 100%)}
@@ -135,11 +134,18 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .title{position:absolute;inset:0}
 .logo{position:absolute;left:218px;top:6px;overflow:visible;pointer-events:none}
 .logo text{font-family:var(--font-head);font-size:98px}
-.title .col{position:absolute;left:0;right:0;bottom:70px;display:flex;flex-direction:column;align-items:center;gap:8px}
-.title .row{display:flex;gap:8px}
-.title .col .btn{width:250px;min-height:44px;padding:4px 8px;font-size:17px;line-height:1.25;background:color-mix(in srgb,var(--panel) 92%,transparent)}
-.title .col .btn.go{min-height:50px;background:var(--goldBg2);box-shadow:0 0 14px color-mix(in srgb,var(--gold) 45%,transparent)}
-.title .col .btn small{margin:0;color:var(--text)}
+.title .col{position:absolute;left:0;right:0;bottom:66px;display:flex;flex-direction:column;align-items:center;gap:11px}
+.title .row{display:flex;gap:12px}
+/* 石板のボタン（stone.ts が、ふだんの絵 .up と、押したときの絵 .down を付ける）。大きさは stone.ts の STONE と同じ */
+.stone{position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:18px;line-height:1.2;color:var(--text);text-shadow:0 -1.5px 0 var(--dark),0 1px 0 color-mix(in srgb,var(--stone) 70%,transparent)}
+.stone.go{height:54px;color:var(--gold);text-shadow:0 0 9px color-mix(in srgb,var(--fire) 85%,transparent),0 -1px 0 var(--dark)}
+.stone canvas{position:absolute;pointer-events:none}
+.stone .down,.stone:active .up{visibility:hidden}
+.stone:active .down{visibility:visible}
+.stone span{position:relative;display:block}
+.stone small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text)}
+.stone:active span,.stone:active canvas{transform:translateY(4px)}      /* 厚みが 6 から 2 になる分だけ、表面を下げる */
+@media (hover:hover){.stone:hover canvas{filter:brightness(1.14)}}
 .title .links{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px}
 .title .links button{min-width:104px;height:40px;background:none;border:0;cursor:pointer;font-family:var(--font-head);font-size:14px;color:var(--text);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px;text-shadow:0 0 4px var(--dark),0 0 2px var(--dark)}
 .ver{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--sub);user-select:text;-webkit-user-select:text}

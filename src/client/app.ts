@@ -13,6 +13,7 @@ import { mapShape, ringKind } from "./mapshape";
 import { MapScene, mountMap, pawn, roomRing } from "./mapview";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
+import { mountStones } from "./stone";
 import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
 
 type View = "title" | "guide" | "credits" | "menu" | "lobby" | "play";
@@ -699,6 +700,7 @@ function render(): void
     const mine = app.run?.members[ME]?.char;
     if (mine) preloadHero(mine);
     mountHero();
+    mountStones(stageEl);
     mountMap(mapScene);
     if (app.fx) { const e = document.getElementById("fx"); if (e) { e.textContent = app.fx; if (app.fxSide === "enemy") e.style.animationDelay = playHero("attack") + "s"; e.classList.add("on"); } app.fx = ""; }
 }
