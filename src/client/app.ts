@@ -190,9 +190,24 @@ function topbar(): string
     return h;
 }
 
+const memoOpen = (run: Run): boolean => app.memo !== null && run.status === "playing";
+
+/**
+ * メモの印を選ぶ所。右の枠（幅136・高さ326）に、押す場所40以上・間6以上（ui-rules）で 2列×6段 に収める（変更前は 58×28・間4 で、スマホで押し間違えやすかった）。
+ * 観戦や「運ぶ」のボタンまで並べると入りきらないので、メモの間は出さない（「やめる」を押すと戻る）。
+ * 印は絵だけなので、選んだ印の名前を枠の見出しに出す（title の文字は、スマホでは見えない）。
+ */
+function memoPalette(): string
+{
+    const cell = (act: string, k: string, inner: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="' + act + '" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="height:' + SIZE.minTap + 'px;padding:0;font-size:14px;display:flex;align-items:center;justify-content:center">' + inner + "</button>";
+    return '<div style="position:absolute;left:658px;bottom:60px;width:124px;display:grid;grid-template-columns:1fr 1fr;gap:6px;z-index:5">' +
+        MEMO_MARKS.map(k => cell("memomark", k, markSvg(k, 26, 0, true))).join("") + cell("memomark", "clear", "消す") + cell("memomode", "", "やめる") + "</div>";
+}
+
 /** 待っている間にできること：ほかの人の画面を観戦する */
 function actionButtons(run: Run): string
 {
+    if (memoOpen(run)) return memoPalette();
     const btns: string[] = [];
     const fs = run.floor, me = run.members[ME];
     if (me && me.hp > 0 && fs.step[ME] === "move" && !run.ev[ME] && !battleOf(run, ME))
@@ -203,16 +218,11 @@ function actionButtons(run: Run): string
     }
     if (run.status === "playing")
     {
-        btns.push('<button class="btn' + (app.memo ? " go" : "") + '" data-act="memomode" style="font-size:14px;padding:2px 2px;min-height:0;height:28px">メモ' + (app.memo ? "をやめる" : "") + "</button>");
-        if (app.memo)
-        {
-            const cell = (k: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="memomark" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="width:58px;height:28px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center">' + (k === "clear" ? '<span style="font-size:13px">消す</span>' : markSvg(k, 22, 0, true)) + "</button>";
-            btns.push('<div style="display:grid;grid-template-columns:58px 58px;gap:4px">' + [...MEMO_MARKS, "clear"].map(cell).join("") + "</div>");
-        }
+        btns.push('<button class="btn" data-act="memomode" style="font-size:14px;padding:2px">メモ</button>');      // 高さは .btn の 40（変更前 28）
     }
     for (const q of watchable(run, ME)) btns.push('<button class="btn" data-act="watch" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を観戦</button>");
     if (!btns.length) return "";
-    return '<div style="position:absolute;left:658px;bottom:' + 46 + 'px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
+    return '<div style="position:absolute;left:658px;bottom:60px;width:124px;display:flex;flex-direction:column;gap:6px;z-index:5">' + btns.map(b => b.replace('class="btn', 'class="btn flow').replace(/class="btn flow go"/, 'class="btn flow go"')).join("") + "</div>";
 }
 
 const MEMO_NAME: Record<string, string> = { safe: "安全", danger: "危険", fight: "戦闘", chest: "宝箱", shop: "商人", rest: "休憩", boss: "ボス", trap: "罠", rally: "集合", avoid: "行かない" };
@@ -304,7 +314,7 @@ function mapHtml(): string
         '<div class="panel" style="left:12px;top:70px;width:136px;height:326px;padding:8px;font-size:12px;line-height:1.22"><h4>凡例</h4>' + [["fog", "未知のマス"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "？イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]].map(([k, n]) => '<span style="display:flex;align-items:center;gap:4px;height:15px"><span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k as string] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k as string, 13, 0, k === "fog") + "</span>" + n + "</span>").join("") + '<span style="display:flex;align-items:center;gap:4px;height:15px"><svg width="14" height="15" viewBox="-9 -23 18 25">' + pawnMark(SKIN.gold) + '</svg>自分</span><br><h4>この階</h4>' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て<br><span style="font-size:12px;color:' + SKIN.sub + '">ボスは、どこかに隠れている</span>' +
         '<button class="btn" data-act="deck" style="left:8px;bottom:8px;width:116px;height:40px;font-size:14px">デッキ ' + (run.members[ME]?.deck.length ?? 0) + " 枚</button></div>" +
         t + pawns + arrow +
-        '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px"><h4>出来事</h4>' + logs + "</div>" + actionButtons(run) +
+        '<div class="panel" style="left:652px;top:70px;width:136px;height:326px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : "<h4>出来事</h4>" + logs) + "</div>" + actionButtons(run) +
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || pressureNote(run.floor.round) || app.msg) + "</div>";
 }
 
