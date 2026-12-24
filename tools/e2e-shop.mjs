@@ -34,7 +34,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/\s+/g, " ")).join("|"));
+const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 const tab = (p, i) => p.evaluate(i => document.querySelector(`[data-act=tab][data-i='${i}']`)?.textContent.trim() ?? "", i);
 async function open(name, seed)
 {
@@ -65,13 +65,19 @@ try
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "event", null, { timeout: 8000 });
     ok("2人とも、商人の店に入れた", true);
     const [t0h, t0g] = [await tab(host.page, 0), await tab(guest.page, 0)];
-    const all = async p => (await Promise.all([0, 1, 2, 3].map(i => tab(p, i)))).join(" ");
+    // 段のボタンの文字に、右上に付く「2割引」の札を足す（札はボタンの外にあるので、いちばん近いボタンの物とみなす）
+    const deals = p => p.evaluate(() => [...document.querySelectorAll(".deal")].map(d =>
+    {
+        const x = d.getBoundingClientRect().right, tabs = [...document.querySelectorAll("[data-act=tab]")].map(t => [t.dataset.i, Math.abs(t.getBoundingClientRect().right - x)]);
+        return [Number(tabs.sort((a, b) => a[1] - b[1])[0][0]), d.textContent];
+    }));
+    const all = async p => { const on = await deals(p); return (await Promise.all([0, 1, 2, 3].map(async i => await tab(p, i) + on.filter(d => d[0] === i).map(d => d[1]).join("")))).join(" "); };
     const count = t => Number((t.match(/（(\d+)）/) ?? [])[1]);
     const [ah, ag] = [await all(host.page), await all(guest.page)], n0 = count(t0h);
     ok("店の品物（カード4・装備4・アイテム3・レリック2と、得意な品の1つ）が、2人とも同じ", ah === ag && ah.split(" ").map(count).reduce((a, b) => a + b, 0) === 14 && ah.split("2割引").length === 2, ah);
-    const who = p => p.evaluate(() => [document.querySelector(".say b")?.textContent, document.getElementById("stage").style.backgroundImage.replace(/.*assets.shop_(\w+?_\d).*/, "$1")].join(" "));
+    const who = p => p.evaluate(() => [document.querySelector(".talk b")?.textContent, document.getElementById("stage").style.backgroundImage.replace(/.*assets.shop_(\w+?_\d).*/, "$1")].join(" "));
     const [wh, wg] = [await who(host.page), await who(guest.page)];
-    ok("2人とも、同じ商人に会う（絵も、その商人）", wh === wg && /_1$/.test(wh), wh + " / " + wg);
+    ok("2人とも、同じ商人に会う（絵も、その商人）", wh === wg && /_1$/.test(wh) && !/^undefined| $|^ /.test(wh), wh + " / " + wg);
 
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
@@ -82,7 +88,11 @@ try
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
-    ok("ゲストの画面でも、ホストのコインの減りが見える", (await coinOf(guest.page, 0)) === h1);
+    // 仲間のコインは、左の仲間の行を押すと出る、持ち物の画面で見る
+    await guest.page.click(".pl.mate", F);
+    const bag = await guest.page.evaluate(() => document.querySelector(".over")?.textContent ?? "");
+    await guest.page.click("[data-act=invclose]", F);
+    ok("ゲストの画面でも、ホストのコインの減りが見える（仲間の行 → 持ち物）", (await coinOf(guest.page, 0)) === h1 && bag.includes("コイン " + h1), bag.slice(0, 60));
 
     // ゲストが、別のカードを買う
     await guest.page.click("[data-act=buy]:not([disabled])", F);

@@ -43,6 +43,20 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     return m;
 }
 
+/** 最初のデッキの、攻撃と守りのカード1枚ずつ（あそびかたの説明で、本物と同じ数字を見せるため） */
+export function cardsStarter(): { atk: Card; def: Card }
+{
+    const d = starterDeck(), none: Card = { a: 0, g: 0, n: 0 };
+    return { atk: d.find(c => c.a > 0) ?? none, def: d.find(c => c.g > 0) ?? none };
+}
+
+/** 合成の結果のひとこと（x＝メイン、y＝サブ、made＝できたカード）。別のカードになったときと、数字の無いカードは「0 ＋ 0 → 0」では分からないので、名前で言う */
+export function mergeText(x: Card, y: Card, made: Card): string
+{
+    const v = (c: Card): string => (c.a > 0 && c.g > 0 ? c.a + "／" + c.g : String(c.a || c.g));      // 攻撃と守りの両方があるカードは「8／6」
+    return made.id !== x.id || (made.a === 0 && made.g === 0) ? "「" + (cardDef(made.id)?.name ?? "") + "＋".repeat(made.n) + "」になった！" : v(x) + " ＋ " + v(y) + " → " + v(made);
+}
+
 /**
  * デッキの攻撃カードを1枚、強くする（休憩・泉）。まだ合成していないもののうち、いちばん弱いものから。強くできたら強くしたカード、無ければ null。
  * 効果つきのカードは、効果を残したまま数値だけが増える（前は効果が消えて、ただの攻撃カードになっていた）。数値が小さすぎて増えないカードは選ばない

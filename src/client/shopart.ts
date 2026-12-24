@@ -38,10 +38,10 @@ export function preloadShops(floorIndex: number): void
     }
 }
 
-/** 舞台の後ろに、商人の店を置く。null なら片づける（ふつうの黒い紙に戻す） */
-export function setShop(stage: HTMLElement, shop: { id: string; floorIndex: number } | null): void
+/** 舞台の後ろに、商人の店を置く。party＝左に仲間の行が出ているので、商人の顔にかからないように絵を右へ寄せる（寄せ幅は style.css）。null なら片づける（ふつうの黒い紙に戻す） */
+export function setShop(stage: HTMLElement, shop: { id: string; floorIndex: number; party: boolean } | null): void
 {
     const url = shop ? pick(ART[shop.id] ?? [], shop.floorIndex) : "";
-    stage.toggleAttribute("data-shop", url !== "");
+    if (url) stage.dataset.shop = shop?.party ? "party" : ""; else delete stage.dataset.shop;
     stage.style.backgroundImage = url ? 'url("' + url + '")' : "";
 }
