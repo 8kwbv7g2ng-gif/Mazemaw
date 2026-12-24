@@ -92,7 +92,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .play .art::after{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:linear-gradient(var(--dark) 24%,color-mix(in srgb,var(--dark) 70%,transparent) 60%,transparent)}
 .play .cost{left:-8px;top:-8px;z-index:2}
 .play .nm{position:absolute;left:14px;right:0;top:3px;margin:0;line-height:18px;white-space:nowrap;text-shadow:0 0 2px var(--dark),0 0 3px var(--dark)}
-.play .nm.s{font-size:13px}.play .nm.xs{font-size:11px}
+/* 6文字は14、7文字からは12（前の最小と同じ）。8文字は字の間も詰めて、1行に収める */
+.play .nm.s{font-size:14px}.play .nm.xs{font-size:12px}.play .nm.tight{letter-spacing:-.8px}
+.play .up{position:absolute;left:-8px;top:17px;z-index:2;min-width:24px;padding:0 3px;border-radius:8px;background:var(--dark);border:1.5px solid var(--ink);font-family:var(--font-head);font-size:14px;line-height:15px;color:var(--text)}
 .play .tx{position:absolute;left:0;right:0;bottom:0;min-height:56px;padding:9px 3px 15px;display:flex;flex-direction:column;justify-content:center;border-radius:0 0 7px 7px;background:linear-gradient(transparent,color-mix(in srgb,var(--cardBg) 95%,transparent) 8px,var(--cardBg));font-size:12px;line-height:1.2;text-wrap:balance;word-break:auto-phrase}
 .play .tx b{font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.1;color:var(--gold)}
 /* 折り返しは文節で。長い文だけは、行が増えて絵が隠れないように、文字で折り返す */
