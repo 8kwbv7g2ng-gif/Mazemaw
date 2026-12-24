@@ -227,10 +227,15 @@ describe("save（版つきのセーブ）", () =>
         expect(res.run.v).toBe(SAVE_VERSION);
         for (const [y, row] of res.run.floor.map.tiles.entries()) for (const [x, t] of row.entries()) expect(t.trod).toEqual(x === sx && y === sy ? [0, 1] : undefined);
     });
-    it("版10のセーブで、地図のマスが壊れていても、変換の途中で落ちない", () =>
+    it("地図のマスが壊れたセーブは、変換の途中で落ちずに、理由つきで断る", () =>
     {
-        const old = { ...JSON.parse(serialize(newRun(3, 2))), v: 10 };
-        for (const floor of [undefined, null, {}, { map: null }, { map: { tiles: [null, [null]] } }]) expect(() => parseSave(JSON.stringify({ ...old, floor }))).not.toThrow();
+        const base = JSON.parse(serialize(newRun(3, 2))), { map } = base.floor;
+        const maps = [undefined, null, {}, { ...map, tiles: [null, [null]] }, { ...map, tiles: map.tiles.slice(1) }, { ...map, tiles: map.tiles.map((row: unknown[]) => row.map(() => null)) }];
+        for (const v of [10, SAVE_VERSION])
+        {
+            for (const m of maps) expect(parseSave(JSON.stringify({ ...base, v, floor: { ...base.floor, map: m } })).ok).toBe(false);
+            expect(parseSave(JSON.stringify({ ...base, v })).ok).toBe(true);
+        }
     });
     it("版7（ボスの残り体力が無い形）のセーブは、ボスが満タンのまま読める。残り体力は、保存しても残る", () =>
     {

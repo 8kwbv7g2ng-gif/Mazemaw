@@ -381,6 +381,9 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const map = x.floor.map;      // 地図のマスが欠けていると、読めたあとに、地図の画面で止まる
+    if (!isObj(map) || !Array.isArray(map.tiles) || map.tiles.length !== map.h) return null;
+    for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
     const bh = x.floor.bossHp;
     if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
