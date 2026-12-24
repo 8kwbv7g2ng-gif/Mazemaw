@@ -133,7 +133,8 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     if (!Number.isInteger(x) || !Number.isInteger(y)) return no("場所が正しくない");
     if ((run.members[p] as Member).hp <= 0) return no("倒れているので歩けない。仲間に運んでもらおう");
     if (run.ev[p] || battleOf(run, p)) return no("いまは動けない");
-    const back = [...(fs.pos[p] as [number, number])] as [number, number];
+    const [px, py] = fs.pos[p] as [number, number];
+    const back: [number, number] = [x - Math.sign(x - px), y - Math.sign(y - py)];      // 引き返す先は、着いたマスの1つ手前（何マスか飛ばしても、1マスずつ歩いたときと同じ所）
     const e = move(fs, p, x, y);
     if (!e) return no("そこへは動けない");
     if (e.tile === "rest" && fs.carrying?.[p] !== undefined)           // 倒れた仲間を連れて、休憩所に着いた：運ばれた人だけが回復する。運んだ人は、何も起きない（休憩はそのまま残る）

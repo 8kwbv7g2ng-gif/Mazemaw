@@ -3,7 +3,7 @@ import { Rng } from "./rng";
 
 /**
  * 1つの階の進み具合。ただのデータ（JSON にできる）。
- * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
+ * 進み方：それぞれが、戦闘や出来事が起きるマスに着くまで、1マスずつ進む（来たことのあるマスへは、まっすぐなら一度に行ける） → 中身を片づける → 全員が片づけ終わったら次の一歩、を繰り返す。
  * 先に片づけた人は wait（観戦できる）。全員が wait になったとき、次の一歩が始まる。
  */
 export type Step = "move" | "event" | "wait";
@@ -69,9 +69,37 @@ export function moves(fs: FloorState, p: number): [number, number][]
         .filter(([a, b]) => { const t = tileAt(fs, a, b); return t !== undefined && t.type !== "wall"; });
 }
 
-export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => moves(fs, p).some(([a, b]) => a === x && b === y);
+/** 飛ばして通れるマスか：誰かが踏んでいて、その人には何も起きない所。商人は、入るたびに店が開くだけなので、飛ばしてよい */
+function passable(fs: FloorState, p: number, x: number, y: number): boolean
+{
+    const t = tileAt(fs, x, y);
+    if (!t || t.type === "wall" || !t.seen) return false;
+    if (t.type === "rest" && fs.carrying?.[p] !== undefined) return false;      // 倒れた仲間を運んでいるときは、休憩所で止まる（飛ばすと、仲間が回復する機会を逃す）
+    return t.type === "shop" || isDoneFor(fs, x, y, p);
+}
 
-/** 1マス動く。動けなければ null */
+/**
+ * まっすぐ（上下左右）先にある、2マス以上離れた、踏んだことのあるマス。途中を飛ばして、一度に行ける（1マスずつ押すのが面倒なため。2026-12-24 ユーザー決定）。
+ * 途中のマスは、何も起きない所だけ。まだ片づいていないマス（取っていない宝箱など）は、行き先にはできるが、その先へは飛べない。
+ */
+export function farMoves(fs: FloorState, p: number): [number, number][]
+{
+    const out: [number, number][] = [];
+    if (fs.step[p] !== "move" || fs.cleared) return out;
+    const [x, y] = fs.pos[p] as [number, number];
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+        for (let n = 2; passable(fs, p, x + a * (n - 1), y + b * (n - 1)); n++)
+        {
+            const t = tileAt(fs, x + a * n, y + b * n);
+            if (!t || t.type === "wall" || !t.seen) break;
+            out.push([x + a * n, y + b * n]);
+        }
+    return out;
+}
+
+export const canMove = (fs: FloorState, p: number, x: number, y: number): boolean => [...moves(fs, p), ...farMoves(fs, p)].some(([a, b]) => a === x && b === y);
+
+/** 隣か、まっすぐ先の踏んだことのあるマスへ動く。動けなければ null */
 export function move(fs: FloorState, p: number, x: number, y: number): Entry | null
 {
     if (!canMove(fs, p, x, y)) return null;

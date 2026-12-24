@@ -672,6 +672,18 @@ describe("use（みんな用を増やす）", () =>
     });
 });
 
+describe("move（踏んだマスを飛ばす）", () =>
+{
+    it("飛ばして罠のマスに着き、引き返すと、罠の1つ手前に戻る（1マスずつ歩いたときと同じ）", () =>
+    {
+        const r = newRun(5, 1), types = ["start", "empty", "empty", "trap"] as const;
+        r.floor.map = { w: 4, h: 1, start: [0, 0], boss: [-1, -1], tiles: [types.map(type => ({ type, seen: true, cleared: type !== "trap" }))] };
+        r.floor.pos[0] = [0, 0];
+        act(r, 0, { t: "move", x: 3, y: 0 });
+        expect(r.ev[0]?.type).toBe("trap"); expect(r.ev[0]?.back).toEqual([2, 0]);
+    });
+});
+
 describe("carry（倒れた仲間を運ぶ）", () =>
 {
     /** 3人。2番が倒れている。0番と2番は同じマス。休憩所の隣まで、0番を連れて行く */
