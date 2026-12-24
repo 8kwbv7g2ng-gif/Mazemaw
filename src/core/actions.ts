@@ -2,6 +2,7 @@ import { allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
 import { cardName, effDef, mergeText } from "./cards";
 import type { Card } from "./cards";
+import { bossHpAfterLoss } from "./enemies";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, choiceBlock, eventDef, eventsFor, runChoice } from "./events";
 import { relicSum } from "./relic";
@@ -279,10 +280,11 @@ function resolveRound(run: Run, b: NonNullable<ReturnType<typeof battleOf>>, p: 
         {
             const fs = run.floor;
             for (const q of b.ps) if (fs.step[q] === "event") fs.step[q] = "wait";      // ボス戦は、途中から入った人も全員
-            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、減らした体力の続きから戦う（引き継ぐのは体力だけ。毒や出血は消える）
+            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、続きから戦う（引き継ぐのは体力だけ。毒や出血は消える）。ただし、減らした分の一部は戻る
             {
-                fs.bossJoined = []; fs.bossHp = b.enemy.hp;
-                note.log = "ボスに負けて、倒れた。ボスの残り体力は " + b.enemy.hp + "。";
+                const left = bossHpAfterLoss(b.enemy.max, b.enemy.hp), back = left - b.enemy.hp;
+                fs.bossJoined = []; fs.bossHp = left;
+                note.log = "ボスに負けて、倒れた。" + (back ? "ボスの体力が " + back + " 戻って、" : "ボスの体力は、") + "残り " + left + "。";
             }
             advance(run);
         }

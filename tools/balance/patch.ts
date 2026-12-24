@@ -9,7 +9,7 @@ import { CARD_DEFS, PASSIVES } from "../../src/core/index";
 export interface Patch
 {
     cards?: Record<string, Record<string, unknown>>; passives?: Record<string, Record<string, number | null>>;
-    soloHp?: number[]; soloHit?: number[]; bossHp?: number[]; bossHit?: number[]; group?: Partial<typeof enemies.group>; pressure?: Partial<typeof pressure>; player?: Partial<typeof floors.player>; hpBoss?: Record<string, number>; hpSolo?: Record<string, number>;   // 人数ごとの体力の倍率（％）
+    soloHp?: number[]; soloHit?: number[]; bossHp?: number[]; bossHit?: number[]; group?: Partial<typeof enemies.group>; pressure?: Partial<typeof pressure>; player?: Partial<typeof floors.player>; hpBoss?: Record<string, number>; hpSolo?: Record<string, number>; bossRecover?: number;   // 人数ごとの体力の倍率（％）
 }
 type Spec = { max: number; pat: (number | string)[][] };
 const pct = (n: number, p: number): number => (n > 0 ? Math.max(1, Math.round(n * p / 100)) : n);
@@ -25,6 +25,6 @@ export function applyPatch(p: Patch): void
         grow(f.solo as Spec, p.soloHp?.[i] ?? 100, p.soloHit?.[i] ?? 100); grow(f.boss as Spec, p.bossHp?.[i] ?? 100, p.bossHit?.[i] ?? 100);
         for (const s of (enemies.floors as Spec[][])[i] ?? []) grow(s, p.soloHp?.[i] ?? 100, p.soloHit?.[i] ?? 100);
     });
-    Object.assign(enemies.group, p.group ?? {}); Object.assign(pressure, p.pressure ?? {}); Object.assign(floors.player, p.player ?? {}); Object.assign(floors.hpPercentByPlayers.boss, p.hpBoss ?? {}); Object.assign(floors.hpPercentByPlayers.solo, p.hpSolo ?? {});
+    Object.assign(enemies.group, p.group ?? {}); Object.assign(pressure, p.pressure ?? {}); Object.assign(floors.player, p.player ?? {}); Object.assign(floors.hpPercentByPlayers.boss, p.hpBoss ?? {}); Object.assign(floors.hpPercentByPlayers.solo, p.hpSolo ?? {}); if (p.bossRecover !== undefined) enemies.boss.recoverPercent = p.bossRecover;
 }
 export const readPatch = (file: string | undefined): Patch => (file ? JSON.parse(readFileSync(file, "utf8")) as Patch : {});
