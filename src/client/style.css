@@ -103,11 +103,23 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes glow{from{opacity:.45}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ring .halo{animation:none}}
 .pawn{position:absolute;pointer-events:none;z-index:3;overflow:visible}
-.btn{position:absolute;font-family:var(--font-head);font-size:16px;background:var(--tile);color:var(--text);border:2px solid var(--ink);border-radius:6px;cursor:pointer;padding:0;min-height:40px}
-.btn.go{background:var(--goldBg2);border-color:var(--gold)}
-.btn.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan)}
-.btn.dim{opacity:.4;pointer-events:none}
-.btn.flow{position:static;padding:10px 24px}
+/* ボタンは、ゲーム全体で「石板」。石の絵（ふだん .up・押したとき .down）と、文字を入れる .cap は stone.ts が付ける。
+   透明の線 2px は、ボタンの大きさを変えないために残してある（変更前は、--tile の地・--ink の線・角丸6。金は --goldBg2 の地に --gold の線） */
+.btn{position:absolute;font-family:var(--font-head);font-size:16px;line-height:1.1;background:none;color:var(--text);border:2px solid transparent;cursor:pointer;padding:0;min-height:40px}
+.btn.flow{position:relative;padding:10px 24px;line-height:normal}
+.btn.dim,.btn:disabled{opacity:.4;cursor:default}
+.btn.dim{pointer-events:none}
+.stone,.btn{text-shadow:0 -1.5px 0 var(--dark),0 1px 0 color-mix(in srgb,var(--stone) 70%,transparent)}
+.stone.go,.btn.go{color:var(--gold);text-shadow:0 0 9px color-mix(in srgb,var(--fire) 85%,transparent),0 -1px 0 var(--dark)}
+.btn.on{color:var(--cyan)}      /* 光る溝は stone.ts が描く（変更前は、シアンの枠と 0 0 10px の影） */
+.stone canvas,.btn canvas{position:absolute;pointer-events:none}
+.btn canvas{margin:-2px 0 0 -2px}
+.cap{position:relative;display:block;top:calc(var(--deep) / -2)}      /* 厚みの分だけ、文字を表の面の真ん中へ上げる */
+.cap svg{display:block;margin:auto}
+.stone .down,.btn .down,.stone:active .up,.btn:active .up{visibility:hidden}
+.stone:active .down,.btn:active .down{visibility:visible}
+.stone:active>*,.btn:active>*{transform:translateY(var(--sink))}      /* 薄くなった厚みの分だけ、表の面と文字を下げる */
+@media (hover:hover){.stone:hover canvas,.btn:hover:not(:disabled) canvas{filter:brightness(1.14)}}
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
 .card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
@@ -155,7 +167,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.t-mix .ds b{font-size:14px}
 .card.t-mix .ds{line-height:1.2}
 .inp{font-family:var(--font-body);font-size:16px;background:var(--dark);color:var(--text);border:2px solid var(--ink);border-radius:6px;padding:8px 10px;width:170px;user-select:text;-webkit-user-select:text}
-.btn.flow.dim{opacity:.4}
 .bar.alert{border-color:var(--atk);color:var(--gold)}
 .bossflash{position:absolute;inset:0;background:var(--atk);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;animation:bflash 1.6s forwards}
 .bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
@@ -188,14 +199,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 
 /* ボタンで使うパッシブ */
-.btn.skill{left:8px;width:112px;height:40px;min-height:0;padding:0;font-size:14px;line-height:1.15;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
+/* 2行の文字が、石板の溝の中に収まる大きさ（変更前は 高さ40・行の間 1.15）。下は、足もとの効果（top 260）の手前まで */
+.btn.skill{left:8px;width:112px;height:44px;min-height:0;padding:0;font-size:14px;line-height:.95;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
 /* パッシブを選ぶ画面の札（仮） */
-.btn.pas{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 16px}
+.btn.pas{padding:10px 16px}
+.btn.pas .cap{display:flex;flex-direction:column;align-items:center;gap:10px}      /* 中身は .cap が包むので、たて並びは .cap に付ける */
 .btn.pas .pn{font-size:22px;color:var(--gold)}
 /* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
-.btn.pas .pt{font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
+.btn.pas .pt{color:var(--text);/* 選んだとき（.on）のシアンを、説明文には移さない */font-family:var(--font-body);font-size:15px;line-height:1.6;word-break:auto-phrase;text-wrap:balance}
 .btn.pas .pt i{font-style:normal;white-space:nowrap}
 .btn.pas .pk{font-family:var(--font-body);font-size:12px;color:var(--cyan)}
 /* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
@@ -204,14 +217,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.pic .itemart{margin:2px auto 3px}
 .card.pic .ds{margin-top:0;padding-top:3px}
 /* 持ち物の中身。レリックやアイテムが多いときは、ここだけを上下に動かす（「閉じる」が画面の外へ出ないように） */
-.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto}
+/* 横は隠す：石板の絵はボタンの外まで（灯りのぶん）あるので、そのままだと横にも動く一覧になる */
+.bag{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-height:0;overflow-y:auto;overflow-x:hidden}
 .bag>*{flex:none}
 /* 山札・捨て札の中身。カードは手札と同じ絵を、7枚ずつ並べる。3段目は、続きがあると分かるように、頭だけ見える高さにする */
 .over.piles{gap:8px;padding:10px 0;background:color-mix(in srgb,var(--dark) 95%,transparent);font-size:13px}
 .piles .tabs,.bagview .tabs{display:flex;gap:8px}.piles .bag{height:306px}
 /* 持ち物とデッキの画面。上の1列に、だれの物か（左）と、持ち物・デッキの切りかえ（右） */
 .over.bagview{gap:8px;padding:10px 0;background:var(--dark);font-size:14px}.bagview small{font-size:12px}
-.bagview .tabs i{width:10px}.bagview .tabs .btn{max-width:130px;height:40px;padding:0 12px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bagview .tabs i{width:10px}.bagview .tabs .btn{max-width:130px;height:40px;padding:0 12px;font-size:14px;white-space:nowrap}
+.bagview .tabs .cap{overflow:hidden;text-overflow:ellipsis;line-height:1.4}     /* 長い名前は、文字だけを切る（ボタンごと切ると、石板のふちと灯りも切れる） */
 .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:776px;padding:8px 0}
 .cards .one{position:relative;width:104px;height:136px}
 .cards .card{pointer-events:none}     /* 見るだけ。浮かせない */
@@ -230,6 +245,39 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 持ち物のレリック：小さな絵と説明を、2列に並べる */
 .relics{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;width:560px;text-align:left;line-height:1.3}
 .relics>div{display:flex;gap:8px;align-items:center}
+/* タイトルと、そこから開く画面（title.ts・logo.ts） */
+.menu{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:stretch}
+.menu .btn{min-width:150px}
+/* タイトルの背景：1階の門を大きくし、口のまわりだけを明るく残す。上はロゴ、下はボタンの読みやすさのために暗くする */
+#stage[data-backdrop="title"] .backdrop>i:not(.veil){left:-150px;top:-16px;width:1100px;height:619px}
+#stage[data-backdrop="title"] .backdrop>.veil{background:linear-gradient(to bottom,color-mix(in srgb,var(--dark) 82%,transparent) 0,transparent 34%,transparent 46%,color-mix(in srgb,var(--dark) 88%,transparent) 88%),radial-gradient(ellipse 330px 200px at 400px 190px,transparent 40%,color-mix(in srgb,var(--dark) 74%,transparent) 100%)}
+#stage[data-backdrop="title"]>.dust{display:none}      /* 手前のチリは、戦闘のキャラの前に置く物 */
+/* タイトルのまわりの画面。後ろの門をうっすら見せて、同じ場所にいる感じを残す（変更前は、部屋づくりと待合が --paper のベタ塗り） */
+.over.page{background:color-mix(in srgb,var(--paper) 88%,transparent)}
+.over.page .t{font-size:30px}
+.title{position:absolute;inset:0}
+.logo{position:absolute;left:0;right:0;margin:auto;top:6px;overflow:visible;pointer-events:none}
+.logo text{font-family:var(--font-head);font-size:98px}
+.title .col{position:absolute;left:0;right:0;bottom:66px;display:flex;flex-direction:column;align-items:center;gap:11px}
+.title .row{display:flex;gap:12px}
+/* タイトルの大きい石板。文字は 17（見本は 18。ボタンの文字は 14〜17 の決まりに合わせた）。大きさと沈む深さは stone.ts の STONE（deep－sink）と同じ */
+.stone{--sink:4px;position:relative;width:270px;height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-head);font-size:17px;line-height:1.2;color:var(--text)}
+.stone.go{height:54px}
+.stone span{position:relative;display:block}
+.stone small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text)}
+.title .links{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px}
+.title .links button{min-width:104px;height:40px;background:none;border:0;cursor:pointer;font-family:var(--font-head);font-size:14px;color:var(--text);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px;text-shadow:0 0 4px var(--dark),0 0 2px var(--dark)}
+.ver{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--sub);user-select:text;-webkit-user-select:text}
+.steps{display:grid;grid-template-columns:206px 262px 288px;gap:8px}      /* 中に並べるカードの数に合わせた幅 */
+.step{background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:8px 0 10px}
+.step h3{margin:0;font-family:var(--font-head);font-weight:400;font-size:18px;color:var(--gold)}
+.step .fig{position:relative;height:148px;margin:8px 0;pointer-events:none}
+.step .take{position:absolute;text-align:center;background:var(--atkBg);border:2px solid var(--atk);border-radius:6px;padding:3px;font-size:14px}
+.step .take b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
+.step p{margin:0 12px;font-size:13px;line-height:1.55;text-align:left}
+.credits{border-collapse:collapse;font-size:13px;text-align:left}
+.credits td{padding:7px 14px;border-bottom:1px solid var(--tile)}
+.credits td:first-child,.credits td:last-child{color:var(--sub)}
 /* 聞き返し（ターンを終える？・中断する？） */
 .ask{position:absolute;left:0;right:0;top:132px;z-index:10;display:grid;justify-items:center;pointer-events:none}
 .askbox{pointer-events:auto;background:var(--panel);border:2px solid var(--gold);border-radius:8px;padding:12px 20px 16px;text-align:center;font-size:14px;line-height:1.6;box-shadow:0 0 0 200vmax color-mix(in srgb,var(--dark) 55%,transparent)}

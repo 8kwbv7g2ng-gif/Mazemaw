@@ -13,21 +13,21 @@ export const SKIN = {
     gold: "#ffb85c",       // 自分・押せる・いまの番・合図
     goldBg: "#3a3020",     // 自分の枠の中
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
-    atk: "#c0605a",        // 攻撃・敵の行動・危険
-    atkBg: "#3a2a2a",      // ボスのマスの中
+    atk: "#c0605a",        // 攻撃・敵の行動・危険／ロゴの歯ぐきのつや
+    atkBg: "#3a2a2a",      // ボスのマスの中／あそびかたの「受けるのは」の枠の中
     hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
-    enemy: "#5f8a70",      // 小鬼の体
-    boss: "#8a4a6a",       // ボスの体
+    enemy: "#5f8a70",      // 小鬼の体／石板のこけ
+    boss: "#8a4a6a",       // ボスの体／ロゴの歯ぐき
     cyan: "#7fe3ff",       // 選んでいるカード・合成モード
     eyeWhite: "#ffffff",   // 敵の目
     eyeDark: "#222222",    // 敵の瞳
     onColor: "#ffffff",    // 色つきの丸の中の文字
-    fire: "#ff9d4d",       // たき火
+    fire: "#ff9d4d",       // たき火／石板の溝の灯り
     wood: "#8a5a2a",       // 宝箱の木
     woodLight: "#a8742f",  // 宝箱のふた
-    stone: "#8a8a96",      // 罠の石
+    stone: "#8a8a96",      // 罠の石／ボタンの石板の地
     stoneDark: "#4a4452",  // 罠の土台
     heroFace: "#e8c9a0",   // 自分のキャラの顔
     steel: "#c8ccd8",      // 剣・盾のふち
@@ -70,8 +70,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364 } as const;
 
 /**
  * プレイヤーの表記（hud.ts）の大きさ。face〜＝顔、stat＝体力とコインの印、item・relic＝上の帯の小さな絵、relics＝帯に並べるレリックの数（多いときは「＋2」のように省く）、

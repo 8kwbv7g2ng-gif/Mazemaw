@@ -35,8 +35,11 @@
 | 12 | 開発の道具（製品には入らない。絵の拡大に使う） | Real-ESRGAN の realesr-animevideov3-x4（PyPI の realesrgan-ncnn-py 2.0.0 に入っているモデル）、ncnn、opencv-python-headless | https://pypi.org/project/realesrgan-ncnn-py/ | 包みは BSD-3-Clause（Claude がパッケージの表示で確認）。モデル自体の条文は未確認 | 未確認 | 未確認 | 製品に入らないので不要の見込み | 2026-12-23 Claude が確認 | ユノの待機の絵の拡大（`Tools/pose-guides/yuno/src/idle-art.py`）。もとの絵は 7 番 |
 | 13 | 絵（2026-12-23 からゲームで使用中：`src/client/art/cards/*.webp`） | カードの絵。5つの役割の各66枚（専用58・合成だけ8）と、ふつうのカード3枚（`atk.webp`・`def.webp`・`mix.webp`） | 自作。Claude Code がコードで描いた（`tools/make-card-art.mjs`・`tools/card-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-card-art.mjs`。一覧で見るときは `npm run gallery -- attack` |
 | 14 | 絵（2026-12-23 からゲームで使用中：`src/client/art/foe/`） | ふつうの敵30体（1つの階に10体。動きを付けられるように、1体を7〜14の部品に分けた。名前と見た目は仮） | 自作。Claude Code がコードで描いた（`tools/make-enemies.mjs`・`tools/enemy/`・`tools/paint3d/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-23 Claude Code が作成 | 描き直すときは `node tools/make-enemies.mjs`（1体だけなら `WHO=s1`）。ボスは今までの仮の絵 |
+| 15 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/logo.ts`・`stone.ts`） | タイトルのロゴ（仮）と、石板のボタン（全部の画面）。文字は Yusei Magic（4番） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | |
 
 ## クレジット表記（公開版に載せる文）
+
+2026-12-24 タイトルの「クレジット」（`src/client/title.ts` の `CREDITS`）に、名前とライセンス名を載せた。**ライセンス文の全文は、まだ入れていない**（公開の前に入れる）。一覧の表に足したら、`CREDITS` も直す。
 
 （公開版を作るときに、上の表の「表記が要る」ものをまとめる。peerjs の MIT・webrtc-adapter の BSD-3-Clause は、ライセンス文を同梱する）
 
