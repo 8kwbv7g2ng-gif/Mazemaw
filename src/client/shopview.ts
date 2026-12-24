@@ -25,7 +25,25 @@ const FAR: Row = { x: 92, w: 444, step: 74, size: 68, y: 162, tilt: [-6, 3, -2, 
 const NEAR: Row = { x: 50, w: 504, step: 72, size: 66, y: 279, tilt: [-8, 5, 0, -4, 6, -5, 8] };
 const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 356, tilt: [] };
 
-const place = (r: Row, i: number, n: number): string => "left:" + (r.x + i * Math.min(r.step, Math.floor(r.w / Math.max(1, n)))) + "px;top:" + r.y + "px;width:" + r.size + "px;--r:" + (r.tilt[i % Math.max(1, r.tilt.length)] ?? 0) + "deg";
+const leftOf = (r: Row, i: number, n: number): number => r.x + i * Math.min(r.step, Math.floor(r.w / Math.max(1, n)));
+const tiltOf = (r: Row, i: number): number => r.tilt[i % Math.max(1, r.tilt.length)] ?? 0;
+const place = (r: Row, i: number, n: number): string => "left:" + leftOf(r, i, n) + "px;top:" + r.y + "px;width:" + r.size + "px;--r:" + tiltOf(r, i) + "deg";
+/** 奥の列（カードとレリック）に並ぶ品か */
+const isFar = (x: { kind: Good["kind"] }): boolean => x.kind === "card" || x.kind === "relic";
+
+// 動き（shopfx.ts）の出発点と行き先。絵のまん中を指す
+export const MERCHANT_AT: Pt = [346, 142];
+export const PURSE_AT: Pt = [620, 344];
+/** 荷物の列の、左から k 番目の絵 */
+export const bagAt = (k: number): Pt => [leftOf(BAG, k, 1) + 23, BAG.y + 22];
+/** 上の欄の、その人の「持ち物（見る）」ボタン */
+export const frameAt = (p: number): Pt => [163 + p * 196, 46];
+/** 商人の品が置いてある所と、傾き */
+export function goodAt(sid: string): { at: Pt; tilt: number }
+{
+    const me = shopSlots().find(x => x.sid === sid), far = !me || isFar(me), r = far ? FAR : NEAR, row = shopSlots().filter(x => isFar(x) === far), i = Math.max(0, row.findIndex(x => x.sid === sid));
+    return { at: [leftOf(r, i, row.length) + r.size / 2, r.y + (me?.kind === "card" ? 45 : me?.kind === "relic" ? 57 : 27)], tilt: tiltOf(r, i) };
+}
 
 interface Own { slot: GearKind; i: number; price: number; face: Face }
 /** 売れるもの（武器・防具・アイテム。カードとレリックは売れない） */
@@ -35,15 +53,21 @@ function owned(m: Member): Own[]
     return all.flatMap(([slot, i, id]) => { const d = gearDef(slot, id); return d ? [{ slot, i, price: sellPrice(d), face: gearFace(slot, d.id, m, true) }] : []; });
 }
 
+/** 布の上の、品物の絵（値段は付けない）。飛んでいくときも同じ絵を使う */
+export function ghostArt(g: Good, m: Member): string
+{
+    const f = faceOf(g, m);
+    return f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + faceImg(f, 54) + "</span>" : faceImg(f, 54);
+}
+
 /** 商人の品1つ。売れた所は空けたままにする（詰めると、選ぼうとした品の場所がずれて、押し間違える） */
 function goodHtml(s: ShopScene, sid: string, r: Row, i: number, n: number): string
 {
     const g = s.stock.find(x => x.sid === sid), at = place(r, i, n);
-    if (!g) return '<span class="gd sold" style="' + at + '">売り切れ</span>';
+    if (!g) return '<span class="gd sold" data-spot="' + sid + '" style="' + at + '">売り切れ</span>';
     const f = faceOf(g, s.me), on = s.pick?.side === "buy" && s.pick.sid === sid;
-    const art = f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + faceImg(f, 54) + "</span>" : faceImg(f, 54);
     const cost = priceFor(s.me, g.price);
-    return '<button class="gd ' + (f.card ? "crd" : g.kind) + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + '" style="' + at + '"><span class="lay">' + art + '</span><span class="price">' + coinHtml(cost, 13) + "</span></button>";
+    return '<button class="gd ' + (f.card ? "crd" : g.kind) + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price">' + coinHtml(cost, 13) + "</span></button>";
 }
 
 function bagHtml(s: ShopScene): string
@@ -75,7 +99,7 @@ function slipHtml(s: ShopScene): string
 
 export function shopHtml(s: ShopScene): string
 {
-    const slots = shopSlots(), far = slots.filter(x => x.kind === "card" || x.kind === "relic"), near = slots.filter(x => x.kind !== "card" && x.kind !== "relic");
+    const slots = shopSlots(), far = slots.filter(isFar), near = slots.filter(x => !isFar(x));
     const word = s.stock.length ? "「いらっしゃい。<br>　先に買った人の分は、<br>　もう無いよ」" : "「すまないね、品物は<br>　全部売れてしまった」";
     // 商人の絵は、ゆっくり息をする。画面は操作のたびに作り直すので、動きの途中から始める（毎回はじめに戻ると、びくっと動いて見える）
     const breath = "position:absolute;left:236px;top:60px;clip-path:inset(0 0 14% 0);animation-delay:-" + Math.round(performance.now() % 4600) + "ms";

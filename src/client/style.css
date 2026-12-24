@@ -158,4 +158,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .slip .deal{position:static;flex:none;min-height:42px;font-size:17px}
 .purse{position:absolute;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;font-family:var(--font-head)}
 .purse small{font-family:var(--font-body);font-size:12px}
+/* 売り買いの動き（shopfx.ts）。left・top が、絵のまん中になる。動いている間だけ見える。持ち物の画面（.over は 9）よりは後ろ */
+.fly,.ping{position:absolute;width:0;height:0;z-index:8;opacity:0;pointer-events:none}
+.fly>span{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-family:var(--font-head);text-align:center}
+.fly img{display:block;filter:drop-shadow(0 4px 4px color-mix(in srgb,var(--dark) 70%,transparent))}
+.ping::before{content:"";position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:radial-gradient(closest-side,transparent 45%,var(--gold) 70%,transparent)}
 @media (prefers-reduced-motion:reduce){.merchant{animation:none}.gd .lay{transition:none}}

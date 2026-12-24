@@ -86,11 +86,15 @@ try
 
     // ゲストが、別のカードを買う
     await buy(guest.page, "c1");
+    const flew = p => p.waitForSelector(".fly", { state: "attached", timeout: 4000 }).then(() => true, () => false);
+    ok("ゲストが買うと、品物の飛ぶ動きが、2人の画面に出る", (await Promise.all([flew(guest.page), flew(host.page)])).every(Boolean));
     await waitGoods(host.page, 11);
     await sleep(500);
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
+    await sleep(1300);
+    ok("動きが終わると、飛んだ絵は残らず、財布の数字は本当の額になる", await guest.page.evaluate(c => !document.querySelector(".fly,.ping") && document.querySelector(".purse b").textContent === String(c), await coinOf(guest.page, 1)));
     ok("ゲストの画面に、買った知らせが出る", await guest.page.evaluate(() => document.querySelector(".bar").textContent.includes("買った")));
 
     // ホストが、自分の武器を売る
