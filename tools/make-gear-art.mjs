@@ -1,5 +1,5 @@
 // 武器・防具の絵を作る。絵はコードで描く方針なので、外の素材は使わない（背景の make-backdrops.mjs と同じ作り方）。
-// 立体を計算で組み立て（tools/gear-art/shape.glsl）、塗りとペンの線をのせる（paint.glsl）。背景は透明。
+// 立体を計算で組み立て（tools/gear-art/shape.glsl）、素材の色・傷・光をのせる（paint.glsl）。斜めから見たリアルな絵（ユーザーが決めた）。背景は透明。
 // 使い方：node tools/make-gear-art.mjs   （playwright が入っている環境で。1つだけなら ONLY=w1、下書きは SS=1 OUT=場所）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,12 +13,12 @@ const SIZE = 384, SS = Number(process.env.SS || 3), OUT = process.env.OUT || "sr
 const ITEMS = [
     { id: "w1", name: "鉄の剣", shape: 0, wear: 0.42, cloth: "#6f6457", wrap: "#5a3420" },
     { id: "w2", name: "鋼の剣", shape: 1, wear: 0.05, cloth: "#6f6457", wrap: "#26406e" },
-    { id: "w3", name: "古びた短剣", shape: 2, wear: 1.00, cloth: "#93826a", wrap: "#5a3420" },
+    { id: "w3", name: "古びた短剣", shape: 2, wear: 1.00, cloth: "#9a8a70", wrap: "#5a3420" },
     { id: "a1", name: "革の鎧", shape: 3, wear: 0.45, cloth: "#6f6457", wrap: "#5a3420" },
     { id: "a2", name: "鋼の鎧", shape: 4, wear: 0.05, cloth: "#6f6457", wrap: "#26406e" },
     { id: "a3", name: "木の盾", shape: 5, wear: 0.60, cloth: "#6f6457", wrap: "#5a3420" },
-    { id: "weapon_tmp", name: "仮の武器", shape: 6, wear: 0.4, cloth: "#8b7f97", wrap: "#5a3420" },
-    { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4, cloth: "#8b7f97", wrap: "#5a3420" },
+    { id: "weapon_tmp", name: "仮の武器", shape: 6, wear: 0.4, cloth: "#80778a", wrap: "#5a3420" },
+    { id: "armor_tmp", name: "仮の防具", shape: 7, wear: 0.4, cloth: "#80778a", wrap: "#5a3420" },
 ];
 
 const dir = new URL("./gear-art/", import.meta.url), shape = readFileSync(new URL("shape.glsl", dir), "utf-8"), paint = readFileSync(new URL("paint.glsl", dir), "utf-8");

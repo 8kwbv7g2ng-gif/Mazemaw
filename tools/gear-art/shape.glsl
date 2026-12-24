@@ -1,6 +1,7 @@
 #version 300 es
 // 1枚目の工程：武器・防具の立体を光線で調べて、向き・奥行き・材質・陰を書き出す（色と線は paint.glsl）。
-// 座標：x=右、y=上、z=手前。絵に写る範囲は、縦横とも -VIEW〜VIEW。遠近は付けない（小さく出すので、形がゆがまない方が見やすい）。
+// 座標：x=右、y=上、z=手前。絵に写る範囲は、z=0 の所で縦横とも -VIEW〜VIEW。
+// 物はどれも、斜め（左前）を向ける（ユーザーが決めた）。少しだけ遠近を付け、比率は本物に近づける（変更前：正面寄り・遠近なし・太めの形）。
 precision highp float;
 // ITEM は描く物の番号（make-gear-art.mjs が #define で入れる。1つずつ組み立てる方が速い）
 uniform vec2 uRes;
@@ -8,7 +9,7 @@ layout(location = 0) out vec4 oGeo;    // 向き xyz、奥行き（当たらな�
 layout(location = 1) out vec4 oMat;    // 材質、すきまの陰、光の影、溝の深さ
 layout(location = 2) out vec4 oLoc;    // 物の上での場所 xyz（もようを、物の向きに沿わせる）、縫い目などの明るい印
 
-const float VIEW = 1.15, PI = 3.14159265;
+const float VIEW = 1.15, EYE = 5.2, PI = 3.14159265;
 // 材質
 const float IRON = 1.0, STEEL = 2.0, RUST = 3.0, BRASS = 4.0, LEATHER = 5.0, WOOD = 6.0, CLOTH = 7.0, WRAP = 8.0, CORD = 9.0, INSIDE = 10.0, PAPER = 11.0, STRAP = 12.0;
 
@@ -41,8 +42,10 @@ float blade(vec3 q, float w, float t) { w = max(w, 0.002); return (abs(q.x) * t 
 /** 刃こぼれ：x の符号の側の刃を、高さ y の所で、r だけ丸くえぐる */
 float notch(vec3 q, float x, float y, float r) { return sign(q.x) == sign(x) ? r * 0.95 * max(1.0 - abs(q.y - y + 0.25 * r) / r, 0.0) : 0.0; }
 
-/** 斜めに持ち上げた剣の向きにする（切っ先が右上） */
-vec3 swordSpace(vec3 p, float lean, float turn) { p.xy = rot(-lean) * p.xy; p.xz = rot(turn) * p.xz; return p; }
+/** 斜めに持ち上げた剣の向きにする（切っ先が右上）。pitch だけ、切っ先を奥へ倒す */
+vec3 swordSpace(vec3 p, float lean, float turn, float pitch) { p.xy = rot(-lean) * p.xy; p.yz = rot(-pitch) * p.yz; p.xz = rot(turn) * p.xz; return p; }
+/** 本物に近い刃：平らな腹と、両側の刃の斜面。w=幅の半分、t=腹の厚みの半分 */
+float realBlade(vec3 q, float w, float t) { return max(abs(q.z) - t, blade(q, w, t * 2.1)); }
 
 /** 巻いた革ひも。y の範囲 a〜b、太さ r。巻き目は、少し傾いた段にする */
 float wrapGrip(vec3 q, float a, float b, float r, float pitch, float swell)
@@ -57,44 +60,45 @@ float wrapGrip(vec3 q, float a, float b, float r, float pitch, float swell)
 // ---- 0：鉄の剣。飾りのない、まっすぐな剣。まっすぐなつば、丸い柄頭 ----
 vec2 ironSword(vec3 p)
 {
-    vec3 q = swordSpace(p, 0.785, 0.50); q.y += 0.06; gLoc = q;
-    float nick = notch(q, 0.175, 0.62, 0.052) + notch(q, -0.170, 0.16, 0.045) + notch(q, -0.165, 0.86, 0.035) + 0.006 * noise(vec3(q.y * 7.0, sign(q.x) * 3.0, 2.0));      // 刃こぼれ
-    float w = 0.178 * (1.0 - 0.10 * ss(-0.6, 1.1, q.y)) - nick, tip = max(1.50 - q.y, 0.0) * 0.46;
-    float bl = max(blade(q, min(w, tip), 0.055 * min(1.0, tip / 0.15 + 0.12)), max(-0.66 - q.y, q.y - 1.49));
-    vec2 r = vec2(bl * 0.8, IRON); float g = 0.0;
-    float guard = box(q - vec3(0, -0.70, 0), vec3(0.40 + 0.02, 0.040, 0.055) - 0.02) - 0.028;
-    guard = min(guard, box(vec3(abs(q.x) - 0.42, q.y + 0.70, q.z), vec3(0.035, 0.052, 0.060)) - 0.022);         // 両端の、少し太い所
-    guard = min(guard, box(q - vec3(0, -0.70, 0), vec3(0.085, 0.075, 0.075)) - 0.015);
-    r = opU(r, vec2(guard, IRON));
-    gGroove = 0.0; float gr = wrapGrip(q, -1.20, -0.76, 0.066, 0.092, 0.012); g = gGroove; gGroove = 0.0;
-    if (gr < r.x) { r = vec2(gr, LEATHER); gGroove = g; }
-    float pm = smin(ellipsoid(q - vec3(0, -1.32, 0), vec3(0.128, 0.120, 0.095)), capsule(q, vec3(0, -1.22, 0), vec3(0, -1.20, 0), 0.075), 0.03);
-    if (pm < r.x) { r = vec2(pm, IRON); gGroove = 0.0; }
-    return r;
+    vec3 q = swordSpace(p - vec3(0.01, 0.01, 0), 0.785, 0.62, 0.42) / 1.02; q.y -= 0.01; gLoc = q; gGroove = 0.0;
+    float nick = notch(q, 0.1, 0.62, 0.034) + notch(q, -0.1, 0.18, 0.026) + notch(q, 0.1, 1.02, 0.022) + notch(q, -0.1, 0.90, 0.030) + 0.004 * noise(vec3(q.y * 16.0, sign(q.x) * 3.0, 2.0));      // 刃こぼれ
+    float w = 0.146 - 0.034 * ss(-0.7, 1.35, q.y) - nick, tip = max(1.62 - q.y, 0.0) * 0.40, k = min(1.0, tip / 0.10 + 0.10);
+    float ful = (1.0 - ss(0.018, 0.036, abs(q.x))) * (1.0 - ss(0.55, 0.95, q.y));                                  // 浅い溝
+    float bl = max(realBlade(q, max(min(w, tip), 0.002), 0.021 * k) + 0.010 * ful, max(-0.74 - q.y, q.y - 1.61));
+    vec2 r = vec2(bl * 0.7, IRON); float g = ful * 0.18;
+    float ax = abs(q.x), guard = box(q - vec3(0, -0.765, 0), vec3(0.385, 0.026 + 0.022 * ss(0.10, 0.40, ax), 0.034 + 0.014 * ss(0.10, 0.40, ax)) - 0.012) - 0.012;
+    guard = min(guard, box(q - vec3(0, -0.765, 0), vec3(0.075, 0.040, 0.058) - 0.012) - 0.012);
+    if (guard * 0.8 < r.x) { r = vec2(guard * 0.8, IRON); g = 0.0; }
+    gGroove = 0.0; float gr = wrapGrip(q, -1.225, -0.80, 0.056, 0.050, 0.010), gg = gGroove; if (gr < r.x) { r = vec2(gr, LEATHER); g = gg; }
+    vec3 c = q - vec3(0, -1.335, 0); float cr = length(c.xy), pm = smax(ellipsoid(c, vec3(0.132, 0.132, 0.105)), abs(c.z) - 0.058, 0.03);
+    pm = max(pm, -max(abs(cr - 0.070) - 0.007, 0.046 - abs(c.z))); pm = min(pm, capsule(q, vec3(0, -1.225, 0), vec3(0, -1.215, 0), 0.066)); pm = min(pm, capsule(q, vec3(0, -1.46, 0), vec3(0, -1.475, 0), 0.028));
+    if (pm * 0.8 < r.x) { r = vec2(pm * 0.8, IRON); g = 0.0; }
+    gGroove = g; return r;
 }
 
-// ---- 1：鋼の剣。幅広で、まん中に溝。反った真ちゅうのつば ----
+// ---- 1：鋼の剣。よくみがいた刃に、細い溝。先が巻いた真ちゅうのつば、青い革と針金の柄 ----
 vec2 steelSword(vec3 p)
 {
-    vec3 q = swordSpace(p, 0.785, 0.50); q.y += 0.02; gLoc = q; gGroove = 0.0;
-    float w = 0.215 - 0.030 * ss(-0.6, 0.2, q.y) + 0.012 * ss(0.3, 0.9, q.y), tip = max(1.50 - q.y, 0.0) * (0.50 - 0.06 * ss(1.1, 1.5, q.y));
-    float bl = blade(q, min(w, tip), 0.066 * min(1.0, tip / 0.16 + 0.10));
-    float fw = 0.058 * (1.0 - ss(0.35, 0.92, q.y)), inF = 1.0 - ss(fw * 0.55, fw + 0.004, abs(q.x));                // まん中の溝。先へ行くほど細く消える
-    bl = max(bl + inF * 0.020, max(-0.62 - q.y, q.y - 1.49)) * 0.75;
-    vec2 r = vec2(bl, STEEL); float gb = inF * 0.42;
-    // つば：刃の側へ反った腕。先が三つまたに広がる
-    vec3 a = vec3(abs(q.x), q.y, q.z); float bend = -0.70 + 0.62 * a.x * a.x;
-    float arm = length(vec2(max(a.x - 0.47, 0.0), length(vec2((a.y - bend), a.z * 0.85)))) - mix(0.070, 0.044, clamp(a.x / 0.4, 0.0, 1.0));
-    float ends = ellipsoid(a - vec3(0.50, -0.535, 0.0), vec3(0.082, 0.082, 0.070));
-    float hub = ellipsoid(q - vec3(0, -0.69, 0), vec3(0.150, 0.120, 0.112));
-    float guard = smin(smin(arm * 0.85, ends, 0.05), hub, 0.06);
-    r = opU(r, vec2(guard, BRASS));
-    gGroove = 0.0; float gr = wrapGrip(q, -1.22, -0.80, 0.070, 0.080, 0.016), g = gGroove; gGroove = r.y == STEEL ? gb : 0.0;
-    if (gr < r.x) { r = vec2(gr, WRAP); gGroove = g; }
-    float ring = min(torus(q - vec3(0, -0.815, 0), 0.066, 0.024), torus(q - vec3(0, -1.215, 0), 0.066, 0.026));
-    vec3 c = q - vec3(0, -1.345, 0); float pm = max(ellipsoid(c, vec3(0.140, 0.130, 0.110)), (abs(c.x) + abs(c.y) * 0.9) * 0.72 - 0.112);
-    float b = min(ring, pm); if (b < r.x) { r = vec2(b, BRASS); gGroove = 0.0; }
-    return r;
+    vec3 q = swordSpace(p - vec3(0.01, 0.01, 0), 0.785, 0.62, 0.42) / 1.02; q.y -= 0.01; gLoc = q; gGroove = 0.0;
+    float w = 0.158 - 0.040 * ss(-0.7, 1.30, q.y), tip = max(1.62 - q.y, 0.0) * 0.36, k = min(1.0, tip / 0.10 + 0.08);
+    float ful = (1.0 - ss(0.014, 0.030, abs(abs(q.x) - 0.034 * (1.0 - ss(0.2, 0.75, q.y))))) * (1.0 - ss(0.50, 0.80, q.y)) * ss(-0.70, -0.62, q.y);      // 2本の細い溝が、先で1本になって消える
+    float bl = max(blade(q, max(min(w, tip), 0.002), 0.042 * k) + 0.008 * ful, max(-0.72 - q.y, q.y - 1.61));
+    vec2 r = vec2(bl * 0.7, STEEL); float g = ful * 0.28;
+    // つば：刃の側へ反った腕。先は、平たく巻いた渦
+    vec3 a = vec3(abs(q.x), q.y, q.z); float bend = -0.775 + 0.80 * a.x * a.x;
+    float arm = length(vec2(max(a.x - 0.36, 0.0), length(vec2(a.y - bend, a.z * 0.80)))) - mix(0.050, 0.034, clamp(a.x / 0.36, 0.0, 1.0));
+    vec3 cu = a - vec3(0.400, -0.622, 0.0); float cr = length(cu.xy), curl = smax(cr - 0.070, abs(cu.z) - 0.040, 0.02); float spiral = abs(fract(cr / 0.034 - atan(cu.y, cu.x) / (2.0 * PI)) - 0.5) * 2.0; curl += 0.006 * ss(0.5, 0.95, spiral) * (1.0 - ss(0.050, 0.066, cr));
+    float hub = smax(ellipsoid(q - vec3(0, -0.765, 0), vec3(0.115, 0.092, 0.092)), abs(q.y + 0.765) - 0.075, 0.02);
+    float guard = smin(smin(arm * 0.8, curl, 0.03), hub, 0.035);
+    if (guard < r.x) { r = vec2(guard, BRASS); g = 0.0; }
+    float mid = -1.02, u = (q.y - mid) / 0.20, R = 0.054 + 0.012 * (1.0 - u * u), turn = (q.y / 0.075 + atan(q.x, q.z) / (2.0 * PI)), f = abs(fract(turn) - 0.5) * 2.0;
+    float gr = max(length(q.xz * vec2(1.0, 1.12)) - R + 0.007 * ss(0.62, 0.95, f), abs(q.y - mid) - 0.205) * 0.8; if (gr < r.x) { r = vec2(gr, WRAP); g = 0.7 * ss(0.60, 0.90, f); }
+    float wire = max(abs(length(q.xz * vec2(1.0, 1.12)) - R + 0.004) - 0.007, max((1.0 - f) * 0.036 - 0.007, abs(q.y - mid) - 0.200)) * 0.5; if (wire < r.x) { r = vec2(wire, BRASS); g = 0.0; }      // 溝にそわせた針金
+    float ring = min(torus(q - vec3(0, -0.835, 0), 0.056, 0.016), torus(q - vec3(0, -1.222, 0), 0.056, 0.018));
+    vec3 c = q - vec3(0, -1.345, 0); float pm = ellipsoid(c, vec3(0.120, 0.112, 0.112)); pm += 0.007 * ss(0.55, 0.95, abs(fract(atan(c.x, c.z) / (2.0 * PI) * 10.0) - 0.5) * 2.0) * (1.0 - ss(0.06, 0.10, abs(c.y)));
+    pm = min(pm, capsule(q, vec3(0, -1.45, 0), vec3(0, -1.475, 0), 0.026));
+    float b = min(ring, pm * 0.8); if (b < r.x) { r = vec2(b, BRASS); g = 0.0; }
+    gGroove = g; return r;
 }
 
 /** 垂れた布きれ。a から下へ、dir の側へ流れて、先が細く裂ける（見る人から見た向きで、下に垂れる） */
@@ -111,22 +115,23 @@ float ribbon(vec3 p, vec3 a, float len, float sway, float w, float seed)
 // ---- 2：古びた短剣。刃が欠けて、さびている。つばは片方が折れ、柄に布を巻いてある ----
 vec2 oldDagger(vec3 p)
 {
-    vec3 q = swordSpace(p, 0.785, 0.46) / 1.14; q.y += 0.14; gLoc = q; gGroove = 0.0;
-    float chip = notch(q, 0.2, 0.46, 0.085) + notch(q, -0.2, 0.18, 0.070) + notch(q, -0.2, 0.74, 0.050) + notch(q, 0.2, 0.02, 0.045) + 0.016 * noise(vec3(q.y * 9.0, sign(q.x) * 4.0, 8.0));
-    float w = 0.235 - 0.045 * ss(-0.1, 0.8, q.y) - chip, tip = max(1.22 - q.y, 0.0) * 0.46;
-    float bl = max(max(blade(q, min(w, tip), 0.066 * min(1.0, tip / 0.15 + 0.15)), -0.22 - q.y), q.y - 1.13 - 0.7 * (q.x + 0.02));       // 切っ先も、少し折れている
-    vec2 r = vec2((bl + 0.006 * fbm(q * 11.0)) * 0.75, RUST);
-    float gl = box(q - vec3(-0.10, -0.26, 0), vec3(0.235, 0.046, 0.066)) - 0.022;                                // 左は残り、右は短く折れている
-    gl = max(gl, q.x - 0.17 - 0.06 * noise(vec3(q.y * 25.0, q.z * 25.0, 1.0)));
-    r = opU(r, vec2(gl + 0.006 * fbm(q * 12.0), RUST));
-    float gr = wrapGrip(q, -0.90, -0.32, 0.098, 0.150, 0.018) - 0.012 * (fbm(q * 9.0) - 0.5), g = gGroove; gGroove = 0.0;
-    if (gr < r.x) { r = vec2(gr, CLOTH); gGroove = g; }
-    float pm = ellipsoid(q - vec3(0, -0.97, 0), vec3(0.128, 0.095, 0.105)) + 0.008 * fbm(q * 12.0);
-    if (pm < r.x) { r = vec2(pm, RUST); gGroove = 0.0; }
+    vec3 q = swordSpace(p - vec3(0.05, 0.08, 0), 0.785, 0.62, 0.40) / 1.20; q.y += 0.14; gLoc = q; gGroove = 0.0;
+    float pit = fbm(q * 15.0);
+    float chip = notch(q, 0.1, 0.42, 0.044) + notch(q, -0.1, 0.20, 0.036) + notch(q, -0.1, 0.66, 0.030) + notch(q, 0.1, 0.04, 0.026) + notch(q, 0.1, 0.80, 0.024) + 0.012 * noise(vec3(q.y * 22.0, sign(q.x) * 4.0, 8.0));
+    float w = 0.152 - 0.030 * ss(-0.2, 0.8, q.y) - chip, tip = max(1.18 - q.y, 0.0) * 0.34, k = min(1.0, tip / 0.10 + 0.12);
+    float bl = max(max(blade(q, max(min(w, tip), 0.002), 0.044 * k), max(-0.24 - q.y, q.y - 1.17)), q.y - 1.09 - 0.8 * (q.x + 0.01));      // 切っ先も、少し折れている
+    vec2 r = vec2((bl + 0.006 * pit) * 0.7, RUST); float g = 0.0;
+    float gl = box(q - vec3(-0.075, -0.27, 0), vec3(0.215, 0.030 + 0.012 * ss(0.1, 0.25, abs(q.x)), 0.044) - 0.012) - 0.012;
+    gl = max(gl, q.x - 0.115 - 0.05 * noise(vec3(q.y * 28.0, q.z * 28.0, 1.0)));                                     // 左は残り、右は短く折れている
+    gl = min(gl, box(q - vec3(0, -0.27, 0), vec3(0.070, 0.044, 0.062) - 0.012) - 0.012) + 0.006 * pit;
+    if (gl * 0.8 < r.x) r = vec2(gl * 0.8, RUST);
+    gGroove = 0.0; float gr = wrapGrip(q, -0.80, -0.315, 0.066, 0.092, 0.014) - 0.012 * (fbm(q * 13.0) - 0.5), gg = gGroove; if (gr < r.x) { r = vec2(gr, CLOTH); g = gg * 0.8; }
+    vec3 c = q - vec3(0, -0.875, 0); float pm = smax(ellipsoid(c, vec3(0.108, 0.100, 0.092)), abs(c.z) - 0.066, 0.03) + 0.007 * pit;
+    if (pm < r.x) { r = vec2(pm, RUST); g = 0.0; }
     // ほどけた布の先。物は傾いていても、布は下へ垂れる
-    float t = min(ribbon(p, vec3(-0.68, -0.68, 0.06), 0.36, 0.03, 0.080, 1.0), ribbon(p, vec3(-0.59, -0.61, 0.07), 0.46, 0.17, 0.070, 4.0));
-    if (t < r.x) { r = vec2(t, CLOTH); gGroove = 0.0; }
-    return r;
+    float t = min(ribbon(p, vec3(-0.59, -0.50, 0.46), 0.42, 0.03, 0.058, 1.0), ribbon(p, vec3(-0.52, -0.44, 0.46), 0.54, 0.12, 0.048, 4.0));
+    if (t < r.x) { r = vec2(t, CLOTH); g = 0.0; }
+    gGroove = g; return r;
 }
 
 /** 胴の形（鎧の下地）。外側が＋。keel=まん中の出っぱり */
@@ -149,15 +154,15 @@ float cuirassCut(vec3 q, float low, float deep)
     float arm = ellipsoid(vec3(abs(q.x) - 0.82, q.y - 0.30, 0.0), vec3(0.27, 0.38, 1.0));
     return smax(smax(-neck, -arm, 0.03), max(q.y - 0.93 + 0.20 * abs(q.x), low - q.y), 0.03);
 }
-vec3 armorSpace(vec3 p) { p.yz = rot(-0.13) * p.yz; p.xz = rot(0.40) * p.xz; return p; }
+vec3 armorSpace(vec3 p) { p.yz = rot(-0.16) * p.yz; p.xz = rot(0.62) * p.xz; return p; }
 
 /** 端にそった縫い目：端からの距離 e、端にそった長さ s */
-float stitch(float e, float s) { return (1.0 - ss(0.007, 0.014, abs(e - 0.045))) * ss(0.38, 0.50, abs(fract(s * 12.0) - 0.5) * 2.0); }
+float stitch(float e, float s) { return (1.0 - ss(0.004, 0.010, abs(e - 0.040))) * ss(0.34, 0.46, abs(fract(s * 17.0) - 0.5) * 2.0); }
 
 // ---- 3：革の鎧。胸をひもで編み上げ、肩に2枚重ねの革、腰に帯と短冊の革 ----
 vec2 leatherArmor(vec3 p)
 {
-    vec3 q = armorSpace(p); q /= 1.02; gLoc = q; gGroove = 0.0; gMark = 0.0;
+    vec3 q = armorSpace(p); q /= 1.04; gLoc = q; gGroove = 0.0; gMark = 0.0;
     vec2 rr; float d = torso(q, 0.02, rr), cut = cuirassCut(q, -0.62, 0.42);
     float seam = q.z > 0.0 ? abs(q.x) : 1.0, slit = (1.0 - ss(0.010, 0.030, seam)) * ss(-0.24, -0.18, q.y);
     float side = abs(abs(q.x) - 0.30 - 0.05 * q.y);                                                         // 前の革を3枚に分ける、縦の継ぎ目
@@ -214,12 +219,12 @@ vec2 steelArmor(vec3 p)
     float g = q.z > 0.0 ? (1.0 - ss(0.0, 0.016, abs(arc + 0.012))) * 0.8 : 0.0;
     vec2 r = vec2(sh * 0.6, d < -0.015 ? INSIDE : (-cut < 0.048 && q.y > -0.42 ? BRASS : STEEL));
     if (r.y == BRASS) { r.x -= 0.006; g = 0.0; }
-    // 腰の重ね板（下へ行くほど広がる）。いちばん下は、足が動くように、まん中を山形に切ってある
+    // 腰の重ね板（下へ行くほど広がる）
     vec3 s = vec3(abs(q.x), q.yz);
     for (int i = 0; i < 3; i++)
     {
-        float fi = float(i), top = -0.42 - 0.140 * fi, arch = i == 2 && q.z > 0.0 ? 0.17 * (1.0 - ss(0.0, 0.26, s.x)) - 0.07 * ss(0.10, 0.34, s.x) * (1.0 - ss(0.40, 0.62, s.x)) : 0.0;
-        float bot = top - 0.190 - 0.05 * q.x * q.x + arch, u = (top - q.y) / 0.19;
+        float fi = float(i), top = -0.42 - 0.140 * fi, dy = 0.05 * q.x * q.x;
+        float bot = top - 0.190 - dy, u = (top - q.y) / 0.19;
         float t = max(abs(d - 0.020 - 0.018 * fi - 0.050 * u) - 0.020, max(q.y - top, (bot - q.y) * 0.8));
         if (t * 0.6 < r.x) { r = vec2(t * 0.6, i == 2 && q.y - bot < 0.046 ? BRASS : STEEL); g = 0.0; }
     }
@@ -234,7 +239,12 @@ vec2 steelArmor(vec3 p)
         float t = smax(abs(e) - 0.022, max(lo, -0.235 - c.x), 0.015);
         if (t * 0.7 < r.x) { r = vec2(t * 0.7, e < -0.012 ? INSIDE : (-lo < 0.040 ? BRASS : STEEL)); g = 0.0; }
     }
-    // びょう
+    // びょう（腰の板のわき、胸の上）
+    for (int i = 0; i < 3; i++)
+    {
+        float yy = -0.50 - 0.140 * float(i), aa = atan(q.x / rr.x, q.z / rr.y), ka = floor(aa / 1.05 + 0.5) * 1.05, rad = 0.05 + 0.022 * float(i);
+        float t = length(q - vec3(sin(ka) * (rr.x + rad), yy, cos(ka) * (rr.y + rad))) - 0.020; if (t * 0.7 < r.x) { r = vec2(t * 0.7, STEEL); g = 0.0; }
+    }
     for (int i = 0; i < 2; i++) { float t = length(s - vec3(0.30 - 0.02 * float(i), i == 0 ? 0.52 : -0.02, rr.y * 0.93 + 0.02)) - 0.030; if (t < r.x) { r = vec2(t, BRASS); g = 0.0; } }
     gGroove = g;
     return r;
@@ -243,7 +253,7 @@ vec2 steelArmor(vec3 p)
 // ---- 5：木の盾。丸い板の盾。鉄のふちと、まん中の丸い金具 ----
 vec2 woodShield(vec3 p)
 {
-    vec3 q = p; q.yz = rot(0.20) * q.yz; q.xz = rot(-0.46) * q.xz; q.xy = rot(0.10) * q.xy; q /= 1.06; gLoc = q; gGroove = 0.0; gMark = 0.0;
+    vec3 q = p; q.yz = rot(-0.14) * q.yz; q.xz = rot(0.72) * q.xz; q.xy = rot(0.10) * q.xy; q /= 1.10; gLoc = q; gGroove = 0.0; gMark = 0.0;
     float R = length(q.xy), h = 0.24 * (1.0 - R * R), pw = 0.262, id = floor(q.x / pw + 0.5), f = abs(q.x - id * pw);
     float gap = 1.0 - ss(0.006, 0.026, pw * 0.5 - f);
     // 刀傷
@@ -281,16 +291,18 @@ float tag(vec3 q) { float d = box(q, vec3(0.105, 0.150, 0.008)); d = max(d, (abs
 // ---- 6：仮の武器。布に包んで、ひもで縛ってある。中が何かは、まだ分からない ----
 vec2 hiddenWeapon(vec3 p)
 {
-    vec3 q = swordSpace(p, 0.785, 0.30); gLoc = q; gGroove = 0.0; gMark = 0.0;
+    vec3 q = swordSpace(p, 0.785, 0.30, 0.62) / 1.03; gLoc = q; gGroove = 0.0; gMark = 0.0;
     float a = atan(q.x, q.z), tie = min(min(abs(q.y + 0.86), abs(q.y + 0.16)), abs(q.y - 0.62));
-    float R = 0.170 + 0.075 * exp(-pow((q.y + 0.50) / 0.17, 2.0)) + 0.030 * ss(-0.2, 0.3, q.y) - 0.130 * ss(0.75, 1.42, q.y) - 0.055 * ss(-0.95, -1.32, q.y);
+    float R = 0.170 + 0.075 * exp(-pow((q.y + 0.50) / 0.17, 2.0)) + 0.030 * ss(-0.2, 0.3, q.y) - 0.130 * ss(0.75, 1.42, q.y) + 0.030 * (1.0 - ss(-1.30, -0.95, q.y));
     R -= 0.050 * exp(-tie * tie * 220.0);                                                                  // ひもで締まった所
     // 巻いた布の重なり（斜めの段）と、しわ
     float u = q.y * 2.35 + a / (2.0 * PI), f = fract(u), lap = 0.026 * f;
     float fold = 0.020 * sin(a * 5.0 + q.y * 6.0 + 3.0 * noise(q * 3.0)) * exp(-tie * 5.0) + 0.018 * (fbm(vec3(q.xz * 5.0, q.y * 3.0)) - 0.5);
     float d = length(q.xz * vec2(1.0, 1.35)) - R - lap - fold;
     float cap = abs(q.y - 0.05) - 1.40 + 0.05 * noise(vec3(q.xz * 14.0, 1.0));
-    vec2 r = vec2(smax(d, cap, 0.05) * 0.5, CLOTH); float g = 1.0 - ss(0.0, 0.09, min(f, 1.0 - f) + (f < 0.5 ? 0.0 : 0.05));
+    float sp = abs(fract(length(q.xz * vec2(1.0, 1.35)) / 0.052 - a / (2.0 * PI)) - 0.5) * 2.0, endc = 1.0 - ss(-1.33, -1.28, q.y);
+    cap += 0.020 * ss(0.55, 0.95, sp) * endc;
+    vec2 r = vec2(smax(d, cap, 0.04) * 0.5, CLOTH); float g = mix(1.0 - ss(0.0, 0.09, min(f, 1.0 - f) + (f < 0.5 ? 0.0 : 0.05)), ss(0.60, 0.95, sp), endc);
     // ひも（3か所。2重に巻く）
     for (int i = 0; i < 3; i++)
     {
@@ -318,7 +330,7 @@ vec2 hiddenWeapon(vec3 p)
 // ---- 7：仮の防具。台にのせて、布をかぶせてある ----
 vec2 hiddenArmor(vec3 p)
 {
-    vec3 q = p; q.yz = rot(-0.13) * q.yz; q.xz = rot(0.30) * q.xz; q.y -= 0.02; gLoc = q; gGroove = 0.0; gMark = 0.0;
+    vec3 q = p; q.yz = rot(-0.13) * q.yz; q.xz = rot(0.55) * q.xz; q.y -= 0.06; gLoc = q; gGroove = 0.0; gMark = 0.0;
     float a = atan(q.x, q.z), y = q.y;
     // 下の形：首・肩・胸・腰。布は、肩から下へ広がる
     float waist = exp(-pow((y + 0.28) / 0.13, 2.0));
@@ -380,8 +392,8 @@ vec2 map(vec3 p)
 void main()
 {
     vec2 uv = (gl_FragCoord.xy / uRes * 2.0 - 1.0) * VIEW;
-    vec3 ro = vec3(uv, 2.0), rd = vec3(0, 0, -1); float t = 0.6; vec2 h; bool hit = false;
-    for (int i = 0; i < 260; i++) { h = map(ro + rd * t); if (h.x < 0.0012) { hit = true; break; } t += h.x * 0.75; if (t > 3.6) break; }
+    vec3 ro = vec3(0, 0, EYE), rd = normalize(vec3(uv, 0) - ro); float t = EYE - 1.9; vec2 h; bool hit = false;
+    for (int i = 0; i < 260; i++) { h = map(ro + rd * t); if (h.x < 0.0012) { hit = true; break; } t += h.x * 0.75; if (t > EYE + 2.0) break; }
     if (!hit) { oGeo = vec4(0, 0, 0, -9); oMat = vec4(0); oLoc = vec4(0); return; }
     vec3 P = ro + rd * t; h = map(P); vec3 loc = gLoc; float gr = gGroove, mk = gMark;
     vec2 e = vec2(0.0022, 0.0);
