@@ -4,7 +4,7 @@ import { ITEM_MAX } from "./gear";
 import type { Run, Member } from "./run";
 import { addCard, gainRelic, rewardChoices, restUpgrade, withRng } from "./run";
 import { gainCoin, currencyName } from "./shop";
-import floors from "../../data/floors.json";
+import { maxHpOf, passiveSum } from "./passives";
 
 /**
  * ？イベント：data/events.json の表で、中身が決まる。表に1件足すだけで、新しいイベントが増える。
@@ -36,17 +36,18 @@ export function choiceBlock(m: Member, c: EventChoice): string | null
 export function runChoice(run: Run, p: number, c: EventChoice): string
 {
     const m = run.members[p] as Member, out: string[] = [];
-    const go = (steps: EventStep[]): void =>
+    const pas = (k: "betTile" | "betTile2" | "betTileBack"): number => passiveSum(m.passives, k);
+    const go = (steps: EventStep[], back = 0): void =>                   // back：外れたとき、失うコインの何％が戻るか（黄金の勘）
     {
         for (const s of steps)
         {
-            if ("hp" in s) { const b = m.hp; m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(floors.player.hp, m.hp + s.hp)); const d = m.hp - b; if (d) out.push("体力 " + (d > 0 ? "＋" : "－") + Math.abs(d)); }
-            else if ("coin" in s) { if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin); out.push(currencyName + " " + (s.coin > 0 ? "＋" : "－") + Math.abs(s.coin)); }
+            if ("hp" in s) { const b = m.hp; m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(maxHpOf(m), m.hp + s.hp)); const d = m.hp - b; if (d) out.push("体力 " + (d > 0 ? "＋" : "－") + Math.abs(d)); }
+            else if ("coin" in s) { if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin); out.push(currencyName + " " + (s.coin > 0 ? "＋" : "－") + Math.abs(s.coin)); const ret = s.coin < 0 ? Math.floor(-s.coin * back / 100) : 0; if (ret) { gainCoin(run, p, ret); out.push(ret + " " + currencyName + "は戻ってきた"); } }
             else if ("card" in s) { for (let k = 0; k < s.card; k++) { const cs = rewardChoices(run, 1, p); if (cs[0]) { addCard(run, p, cs[0]); out.push("カードを1枚手に入れた"); } } }
             else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) out.push(restUpgrade(run, p) ? "カードが強くなった" : "強くできるカードがなかった"); }
             else if ("relic" in s) { const r = gainRelic(run, p); out.push(r ? "レリック「" + r.name + "」を手に入れた" : "もらえるレリックが無かった"); }
             else if ("item" in s) { const l = gearList("item"); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r && m.items.length < ITEM_MAX) { m.items.push(r.id); out.push("「" + r.name + "」を手に入れた"); } else out.push("持ちきれなかった"); }
-            else if ("chance" in s) { const won = withRng(run, rng => rng.int(100)) < Math.min(95, s.chance + (m.gl ?? 0)); const dbl = won && m.gx; m.gx = false; go(won ? s.then : (s.else ?? [])); if (dbl) go(s.then); }   // ギャンブルマス強化：確率の上乗せ・勝てば報酬2倍
+            else if ("chance" in s) { const won = withRng(run, rng => rng.int(100)) < Math.min(95, s.chance + (m.gl ?? 0) + pas("betTile")); const dbl = won && (m.gx || pas("betTile2") > 0); m.gx = false; if (won) go(s.then); else go(s.else ?? [], pas("betTileBack")); if (dbl) go(s.then); }   // ギャンブルマス強化：確率の上乗せ・勝てば報酬2倍
             else if ("msg" in s) out.push(s.msg);
         }
     };

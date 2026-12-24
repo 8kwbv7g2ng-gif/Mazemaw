@@ -101,6 +101,9 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
+        expect(restUpgrade(r, 0)).toBeNull();
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {
@@ -170,7 +173,14 @@ describe("save（版つきのセーブ）", () =>
         const v6 = { ...old, v: 6, ev: { 0: { type: "reward", choices: [{ a: 8, g: 0, n: 0 }], back: [0, 0] } } };
         const res = parseSave(JSON.stringify(v6));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); }
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); expect(res.run.members[0]!.passives).toEqual([]); expect(res.run.picks[0]).toEqual([1]); }
+    });
+    it("版7（パッシブはあり、もらった物の記録が無い形）のセーブも、選んだパッシブと選びかけのまま読める", () =>
+    {
+        const r = newRun(3, 1); const old = JSON.parse(serialize(r)); old.members[0].passives = ["kiri-1A"]; old.picks = { 0: [] };
+        const res = parseSave(JSON.stringify({ ...old, v: 7, ev: { 0: { type: "reward", choices: [{ a: 8, g: 0, n: 0 }], back: [0, 0] } } }));
+        expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.members[0]!.passives).toEqual(["kiri-1A"]); expect(res.run.picks[0]).toEqual([]); expect(res.run.ev[0]!.choices.length).toBe(1); expect(res.run.ev[0]!.coin).toBeUndefined(); }
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {
