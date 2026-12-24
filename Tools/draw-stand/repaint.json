@@ -216,6 +216,7 @@
    "who": "kiri",
    "src": "Tools/character-src/kiri_body.webp",
    "sheet": "Tools/character-src/repaint/kiri_body.webp",
+   "grow": 12,
    "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, two empty closed fists, many fine folds and hatching in the worn dark cloth, stitched aged leather pouches",
    "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap, belt and pouches, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes"
   },
@@ -228,6 +229,7 @@
     0,
     1
    ],
+   "grow": 12,
    "text": "Redraw these two torn strips of worn cloth as finished fantasy game art in a bold inked comic style: clear bold black ink outlines around each strip, thinner black ink lines for folds and torn threads, fine hatching lines in the shadows, smooth soft painted colors with clear highlights and deep shadows. Keep exactly the same colors: dark charcoal gray-brown cloth with thin orange brown edges. Keep the same shape, the same torn edges, size and position, and add nothing new. Plain flat {bg} background, no shadow."
   },
   "jack_stance": {
