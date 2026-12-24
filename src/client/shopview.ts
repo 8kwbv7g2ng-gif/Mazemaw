@@ -22,8 +22,10 @@ const RUG = { top: 184, bottom: 404, tl: 84, tr: 528, br: 592, bl: 8, split: 0.7
 /** 1列の置き方。x＝左端、w＝列の幅、step＝間かくの上限、size＝押す場所の幅、y＝上端、tilt＝傾き（度。手で置いたように、少しずつ変える） */
 interface Row { x: number; w: number; step: number; size: number; y: number; tilt: readonly number[] }
 const FAR: Row = { x: 92, w: 444, step: 74, size: 68, y: 162, tilt: [-6, 3, -2, 5] };
-const NEAR: Row = { x: 50, w: 504, step: 72, size: 66, y: 279, tilt: [-8, 5, 0, -4, 6, -5, 8] };
-const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 356, tilt: [] };
+const NEAR: Row = { x: 50, w: 504, step: 72, size: 66, y: 277, tilt: [-8, 5, 0, -4, 6, -5, 8] };
+const BAG: Row = { x: 138, w: 420, step: 82, size: 76, y: 357, tilt: [] };      // 手前の品との間は 6 以上（買う品と売る品が隣り合うので、押し間違えないように。変更前は NEAR 279・BAG 356 で、4.9 しか空いていなかった）
+/** 絵の大きさ。商人の品と、自分の荷物（飛んでいく絵も、同じ大きさから始まる） */
+export const ART = { good: 54, bag: 38 } as const;
 
 const leftOf = (r: Row, i: number, n: number): number => r.x + i * Math.min(r.step, Math.floor(r.w / Math.max(1, n)));
 const tiltOf = (r: Row, i: number): number => r.tilt[i % Math.max(1, r.tilt.length)] ?? 0;
@@ -36,7 +38,7 @@ export const MERCHANT_AT: Pt = [346, 142];
 export const PURSE_AT: Pt = [620, 344];
 /** 荷物の列の、左から k 番目の絵 */
 export const bagAt = (k: number): Pt => [leftOf(BAG, k, 1) + 23, BAG.y + 22];
-/** 上の欄の、その人の「持ち物（見る）」ボタン */
+/** 上の欄の、その人の「持ち物（見る）」ボタン。並びは app.ts の topbar と同じ */
 export const frameAt = (p: number): Pt => [163 + p * 196, 46];
 /** 商人の品が置いてある所と、傾き */
 export function goodAt(sid: string): { at: Pt; tilt: number }
@@ -57,7 +59,7 @@ function owned(m: Member): Own[]
 export function ghostArt(g: Good, m: Member): string
 {
     const f = faceOf(g, m);
-    return f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + f.art(54) + "</span>" : f.art(54);
+    return f.card ? miniCard(f) : g.kind === "relic" ? '<span class="halo">' + f.art(ART.good) + "</span>" : f.art(ART.good);
 }
 
 /** 商人の品1つ。売れた所は空けたままにする（詰めると、選ぼうとした品の場所がずれて、押し間違える） */
@@ -67,18 +69,18 @@ function goodHtml(s: ShopScene, sid: string, r: Row, i: number, n: number): stri
     if (!g) return '<span class="gd sold" data-spot="' + sid + '" style="' + at + '">売り切れ</span>';
     const f = faceOf(g, s.me), on = s.pick?.side === "buy" && s.pick.sid === sid;
     const cost = priceFor(s.me, g.price);
-    return '<button class="gd ' + (f.card ? "crd" : g.kind) + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price">' + coinHtml(cost, 13) + "</span></button>";
+    return '<button class="gd ' + (f.card ? "crd" : g.kind) + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price">' + coinHtml(cost, 15) + "</span></button>";
 }
 
 function bagHtml(s: ShopScene): string
 {
     const list = owned(s.me);
-    const label = '<div class="abs hd" style="left:42px;top:358px;font-size:14px;line-height:1.25;color:var(--gold)">' + (s.who ? "仲間の荷物" : "自分の荷物") + (s.who ? "" : '<br><span style="font-size:12px;color:var(--text)">押すと売れる</span>') + "</div>";
+    const label = '<div class="abs hd" style="left:42px;top:358px;font-size:14px;line-height:1.25;color:var(--gold)">' + (s.who ? "仲間の荷物" : "自分の荷物") + (s.who ? "" : '<br><span style="font:12px var(--font-body);color:var(--text)">選ぶと売れる</span>') + "</div>";
     if (!list.length) return label + '<div class="abs" style="left:146px;top:366px;font-size:13px">売れる荷物は、まだ無い。</div>';
     return label + list.map((o, k) =>
     {
         const on = s.pick?.side === "sell" && s.pick.slot === o.slot && s.pick.i === o.i;
-        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + "を売る　" + o.price + '" style="' + place(BAG, k, list.length) + '">' + o.face.art(38) + "<small>＋" + o.price + "</small></button>";
+        return '<button class="gd own' + (on ? " on" : "") + '" data-act="shopbag" data-slot="' + o.slot + '" data-i="' + o.i + '" aria-label="' + o.face.name + "を売る　" + o.price + '" style="' + place(BAG, k, list.length) + '">' + o.face.art(ART.bag) + "<small>＋" + o.price + "</small></button>";
     }).join("");
 }
 

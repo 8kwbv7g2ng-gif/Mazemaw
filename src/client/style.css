@@ -150,29 +150,31 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .gd.on .lay{transform:translateY(-6px)}
 .gd.relic{margin-top:30px}
 .gd .halo{display:block;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 42%,transparent),transparent)}
-.gd .price{position:relative;margin-top:-4px;padding:0 7px 1px 4px;background:color-mix(in srgb,var(--dark) 82%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:9px}
-.gd.on .lay>:is(img,.itemart),.gd.on .halo .itemart,.gd.own.on .itemart{filter:drop-shadow(0 0 5px var(--gold)) drop-shadow(0 0 2px var(--gold))}
-.gd.on .price{border-color:var(--gold);background:var(--goldBg2)}
+.gd .price{position:relative;margin-top:-5px;padding:0 6px 0 4px;background:color-mix(in srgb,var(--dark) 82%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:9px}
+/* 選んでいる印は、戦闘の「選んでいるカード」と同じシアン。色だけでなく、少し上げて位置でも示す */
+.gd.on .lay>:is(img,.itemart),.gd.on .halo .itemart,.gd.own.on .itemart{filter:drop-shadow(0 0 5px var(--cyan)) drop-shadow(0 0 2px var(--cyan))}
+.gd.own.on .itemart{transform:translateY(-3px)}
+.gd.on .price{border-color:var(--cyan)}
 /* お金が足りない品。押すと説明は見られるので、消えて見えない暗さにとどめる（透かすと、カードの下の布が見えて読みにくい） */
 .gd.poor .lay{filter:brightness(.55) saturate(.7)}.gd.poor .price b{color:var(--sub)}
 .gd.sold{height:72px;justify-content:center;font-size:12px;color:var(--sub);cursor:default;margin-top:14px}
 .gd.own{height:44px;flex-direction:row;justify-content:center;gap:2px;border-radius:7px}
-.gd.own small{font-size:14px;color:var(--gold)}
-.gd.own:hover,.gd.own.on{background:var(--goldBg2)}
+.gd.own small{font-size:15px;color:var(--gold)}
+.gd.own:hover{background:var(--goldBg2)}.gd.own.on{background:color-mix(in srgb,var(--cyan) 18%,transparent)}
 .gd:focus-visible,.deal:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 /* 店に並べる小さいカード */
-.mc{position:relative;width:66px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:var(--cardBg);border:2.5px solid;border-radius:8px;padding:5px 2px 3px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
+.mc{position:relative;width:66px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:var(--cardBg);border:2px solid;border-radius:8px;padding:4px 2px 7px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
 .mc b{padding-left:8px;font-weight:400;font-size:12px;line-height:1.1;letter-spacing:-.6px;white-space:nowrap}
 .mc b.long{padding-left:12px;white-space:normal;text-wrap:balance}
-.mc em{display:flex;gap:6px;font-style:normal;font-size:13px;line-height:1}
+.mc em{display:flex;gap:3px;font-style:normal;font-size:15px;line-height:1;letter-spacing:-.5px;white-space:nowrap}
 .mc u{text-decoration:none}
 .mc .cost{position:absolute;left:-7px;top:-7px;width:20px;height:20px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-size:12px;line-height:16px;font-style:normal}
-.gd.on .mc{box-shadow:0 0 12px var(--gold);outline:2px solid var(--gold)}
+.gd.on .mc{box-shadow:0 0 12px var(--cyan);outline:2px solid var(--cyan)}
 /* 品書き */
 .slip{position:absolute;display:flex;flex-direction:column;padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--gold);border-radius:6px;box-shadow:0 4px 10px color-mix(in srgb,var(--dark) 80%,transparent)}
 .slip .top{display:flex;gap:7px;align-items:center}
 .slip .pic{flex:none;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:6px;background:var(--dark)}
-.slip .nm{display:block;font-family:var(--font-head);font-weight:400;font-size:18px;line-height:1.2}
+.slip .nm{display:block;font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.2}
 .slip small{display:block;font-size:12px;line-height:1.35}
 .slip .top small{color:var(--gold)}
 .slip p{flex:1;margin:5px 0 0;font-size:13px;line-height:1.4}
@@ -186,7 +188,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 宝箱とご褒美（lootview.ts）。幕は、題の後ろを暗くし、宝箱を置いた床は見せる */
 #stage[data-place="loot"] .veil{background:linear-gradient(to bottom,var(--paper) 0 62px,color-mix(in srgb,var(--paper) 74%,transparent) 84px 118px,color-mix(in srgb,var(--paper) 36%,transparent) 190px 384px,var(--paper) 412px)}
 .glow.loot{background:radial-gradient(ellipse 330px 260px at 400px 250px,color-mix(in srgb,var(--fire) 52%,transparent),transparent)}
-.bc{position:absolute;height:190px;display:flex;flex-direction:column;align-items:center;background:var(--cardBg);color:var(--text);border:3px solid;border-radius:10px;padding:7px 8px 5px;font-family:var(--font-body);text-align:center;cursor:pointer;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent),0 0 16px color-mix(in srgb,var(--fire) 30%,transparent);transition:transform .12s}
+.bc{position:absolute;height:190px;display:flex;flex-direction:column;align-items:center;background:var(--cardBg);color:var(--text);border:2px solid;border-radius:8px;padding:8px 9px 6px;font-family:var(--font-body);text-align:center;cursor:pointer;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent);transition:transform .12s}
 .bc:hover{transform:translateY(-5px);box-shadow:0 8px 16px color-mix(in srgb,var(--dark) 75%,transparent),0 0 18px var(--gold)}
 .bc.still{cursor:default}.bc.still:hover{transform:none}
 .bc:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
@@ -194,9 +196,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bc .nm{font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.2;white-space:nowrap}
 .bc .nm.long{padding-left:14px;font-size:14px;line-height:1.45}
 .bc .mid{display:flex;align-items:center;justify-content:center;gap:10px;height:56px}
-.bc em{display:flex;flex-direction:column;font-family:var(--font-head);font-style:normal;font-size:22px;line-height:1.15}
-.bc.short .mid{height:88px;gap:4px}.bc.short em{font-size:26px}
-.bc.wordy .mid{height:40px}.bc.wordy em{font-size:18px}
+.bc em{display:flex;flex-direction:column;font-family:var(--font-head);font-style:normal;font-size:20px;line-height:1.15}
+.bc.short .mid{height:88px;gap:4px}.bc.wordy .mid{height:40px}.bc.wordy em{font-size:18px}
 .bc u{text-decoration:none}
 .bc .tx{flex:1;align-self:stretch;border-top:1px solid color-mix(in srgb,var(--ink) 50%,transparent);padding-top:4px;font-size:12.5px;line-height:1.32;text-align:left}
 .bc small{display:block;font-size:12px;line-height:1.25;color:var(--sub)}

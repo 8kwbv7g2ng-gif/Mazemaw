@@ -54,8 +54,12 @@ export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
 /** 筆で描く絵（inkart.ts：商人・宝箱・敷き布・カードの剣）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
-    light: "#f4ead2", leather: "#8d5c3a", leatherDark: "#54382b", wood: "#7d5533", rope: "#d2b98a", sack: "#8f7a5c", iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e", moss: "#5e7347",
-    cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマント・フード・えり巻き
+    light: "#f4ead2",                                             // つや・紙
+    leather: "#8d5c3a", leatherDark: "#54382b",                   // 荷物の革・剣の柄／その影と、革ひも
+    wood: "#7d5533",                                              // 宝箱の板（SKIN.wood より、くすんだ色）
+    rope: "#d2b98a", sack: "#8f7a5c", moss: "#5e7347",            // 袋の口の縄／袋と荷物の布／荷物の巻いた布
+    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱の錠／金貨の刻みと、金具の影
+    cloak: "#3f5570", hood: "#87403f", scarf: "#a88a3a",          // 商人のマントと敷き布の地／フードと敷き布のふち／えり巻き
 } as const;
 
 export const FONT = {

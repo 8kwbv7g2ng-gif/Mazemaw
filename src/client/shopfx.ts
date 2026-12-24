@@ -4,7 +4,7 @@
 import { Member } from "../core";
 import { calm } from "./backdrop";
 import { Pt } from "./mapshape";
-import { MERCHANT_AT, PURSE_AT, bagAt, frameAt, ghostArt, goodAt } from "./shopview";
+import { ART, MERCHANT_AT, PURSE_AT, bagAt, frameAt, ghostArt, goodAt } from "./shopview";
 import { coinImg } from "./inkart";
 import { Shelf, Trade, bagIndex, tradesSince } from "./trades";
 import { wareArt } from "./wares";
@@ -40,7 +40,7 @@ function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): voi
     if (t.t === "sell")
     {
         const k = bagIndex(a, t.slot, t.i);
-        fly(stage, start, { art: wareArt(t.slot, t.id, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 70, size: [1.1, 0.7], turn: [0, -25], gone: true });
+        fly(stage, start, { art: wareArt(t.slot, t.id, ART.bag), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 70, size: [1.1, 0.7], turn: [0, -25], gone: true });
         slide(stage, start, k, 1);
         nod(merchant, start, T.old);
         const n = coinsFor(b.coin - a.coin), at = T.old * 0.6;
@@ -53,13 +53,13 @@ function play(stage: HTMLElement, s: Show, t: Trade, m: Member | undefined): voi
     // カードとレリックは荷物の列に並ばないので、その人の「持ち物」のボタンへ。仲間が買ったものも、その人の欄へ飛ばす（だれに先を越されたかが分かる）
     const slot = mine && g.kind !== "card" && g.kind !== "relic" ? g.kind : null;
     const k = slot ? bagIndex(b, slot, b.items.length - 1) : -1, to = slot ? bagAt(k) : frameAt(t.who);
-    fly(stage, start, { art: ghostArt(g, m), from: src.at, to, at: 0, ms: land, lift: slot ? 46 : 26, size: [1, slot ? 38 / 54 : g.kind === "card" ? 0.3 : 0.45], turn: [src.tilt, 0], pick: T.lift / land });
+    fly(stage, start, { art: ghostArt(g, m), from: src.at, to, at: 0, ms: land, lift: slot ? 46 : 26, size: [1, slot ? ART.bag / ART.good : g.kind === "card" ? 0.3 : 0.45], turn: [src.tilt, 0], pick: T.lift / land });
     const dest = slot ? bag(slot, slot === "item" ? b.items.length - 1 : 0) : stage.querySelector('[data-act="inv"][data-i="' + t.who + '"]');
     if (slot) run(dest, [{ opacity: 0 }, { opacity: 0 }], start, 0, land);      // 飛んでいる間は、行き先の絵を隠す（2つに見えないように）
     run(dest, [{ scale: "1" }, { scale: "1.28" }, { scale: ".94" }, { scale: "1" }], start, land, T.pop);
     ping(stage, start, to, land);
     if (!mine) return;
-    if (t.old && slot) fly(stage, start, { art: wareArt(slot, t.old, 38), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 60, size: [1, 0.7], turn: [0, -25], gone: true });
+    if (t.old && slot) fly(stage, start, { art: wareArt(slot, t.old, ART.bag), from: bagAt(k), to: MERCHANT_AT, at: 0, ms: T.old, lift: 60, size: [1, 0.7], turn: [0, -25], gone: true });
     else if (slot && slot !== "item") slide(stage, start, k + 1, -1);
     const n = coinsFor(Math.max(0, a.coin - b.coin));
     coins(stage, start, n, PURSE_AT, MERCHANT_AT, 0);

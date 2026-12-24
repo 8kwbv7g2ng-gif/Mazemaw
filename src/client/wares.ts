@@ -30,7 +30,7 @@ export function cardFace(c: Card, m: Member): Face
         art: size => cardImg(c, size), card: c, name: cardName(c),
         tag: { attack: "攻撃", skill: "スキル", power: "強化" }[cardKind(c)] + "カード・" + RARITY_NAMES[rarityOf(c) - 1] + (def?.once ? "・" + whole("1戦1回") : ""),
         text: (c.a ? "敵に " + c.a + " ダメージ。" : "") + (c.g ? "守り " + c.g + "。" : "") + (def?.text ? def.text + "。" : ""),
-        note: "デッキに1枚入る（いま " + m.deck.length + " 枚）" + (def?.pair ? "<br>◇" + def.pair : ""),
+        note: def?.pair ? "◇" + def.pair : "デッキに1枚入る（いま " + m.deck.length + " 枚）",      // 両方書くと、説明の長いカードで「買う」が品書きの外へ出る。どのカードにも同じ「デッキに入る」より、組み合わせの相手を知らせる
         tone: mix || (!c.a && !c.g) ? SKIN.mix : c.a > 0 ? SKIN.atk : SKIN.def,
     };
 }
