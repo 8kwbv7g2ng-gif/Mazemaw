@@ -101,6 +101,9 @@ describe("run（報酬・イベント）", () =>
         const up = restUpgrade(r, 1)!;
         expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
         expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
+        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
+        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
+        expect(restUpgrade(r, 0)).toBeNull();
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {
@@ -164,17 +167,21 @@ describe("save（版つきのセーブ）", () =>
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
     });
-    it("版6（商人が1種類の形）のセーブ：開いている店に、重ならないように商人が付く。品物と値段は変わらない", () =>
+    it("版6・7（商人が1種類の形）のセーブ：開いている店に、重ならないように商人が付く。品物と値段は変わらない", () =>
     {
-        const r = newRun(5, 2), v6 = JSON.parse(serialize(r));
+        const r = newRun(5, 2), old = JSON.parse(serialize(r));
         const at: [number, number][] = [];
-        v6.floor.map.tiles.forEach((row: { type: string; stock?: unknown }[], y: number) => row.forEach((t, x) => { if (at.length < 2 && t.type !== "wall") { t.type = "shop"; t.stock = [{ sid: "i0", kind: "item", id: "i1", price: 10 }]; at.push([x, y]); } }));
-        const res = parseSave(JSON.stringify({ ...v6, v: 6 })); if (!res.ok) throw new Error(res.reason);
-        const got = at.map(([x, y]) => res.run.floor.map.tiles[y]![x]!);
-        expect(got.every(t => merchantDef(t.mer) !== undefined)).toBe(true); expect(got[0]!.mer).not.toBe(got[1]!.mer);
-        expect(got.map(t => t.stock)).toEqual(at.map(() => [{ sid: "i0", kind: "item", id: "i1", price: 10 }]));
-        expect(res.run.floor.map.tiles.flat().filter(t => t.mer).length).toBe(2);                   // まだ開いていない店は、入ったときに決まる
-        for (const floor of [undefined, null, {}, { map: null }, { map: { tiles: [null, [null]] } }]) expect(() => parseSave(JSON.stringify({ ...v6, v: 6, floor }))).not.toThrow();
+        old.floor.map.tiles.forEach((row: { type: string; stock?: unknown }[], y: number) => row.forEach((t, x) => { if (at.length < 2 && t.type !== "wall") { t.type = "shop"; t.stock = [{ sid: "i0", kind: "item", id: "i1", price: 10 }]; at.push([x, y]); } }));
+        for (const v of [6, 7])
+        {
+            const res = parseSave(JSON.stringify({ ...old, v })); if (!res.ok) throw new Error(res.reason);
+            expect(res.run.v).toBe(SAVE_VERSION);
+            const got = at.map(([x, y]) => res.run.floor.map.tiles[y]![x]!);
+            expect(got.every(t => merchantDef(t.mer) !== undefined)).toBe(true); expect(got[0]!.mer).not.toBe(got[1]!.mer);
+            expect(got.map(t => t.stock)).toEqual(at.map(() => [{ sid: "i0", kind: "item", id: "i1", price: 10 }]));
+            expect(res.run.floor.map.tiles.flat().filter(t => t.mer).length).toBe(2);                   // まだ開いていない店は、入ったときに決まる
+            for (const floor of [undefined, null, {}, { map: null }, { map: { tiles: [null, [null]] } }]) expect(() => parseSave(JSON.stringify({ ...old, v, floor }))).not.toThrow();
+        }
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

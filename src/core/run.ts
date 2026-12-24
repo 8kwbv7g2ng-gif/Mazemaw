@@ -2,11 +2,12 @@ import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, groupRule } from "./enemies";
 import { relicSum } from "./relic";
+import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { bonusOf } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
-import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
+import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 
@@ -24,16 +25,18 @@ import { Rng } from "./rng";
  *        （4 → 5 の変換：全員の relics を空にする）
  *  6 …… キャラを足した。各人に char（キャラの id）。宝箱・ご褒美・商人のカードは、そのキャラの役割で変わる。
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
- *  7 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
- *        （6 → 7 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
+ *  7 …… パッシブを足した。各人に passives（選んだパッシブの id の並び）。挑戦に picks（人ごとの、まだパッシブを選んでいない階の番号。1から）。
+ *        （6 → 7 の変換：passives を空にし、いまの階までの分を、まとめて選べるように picks に入れる。戦いの途中なら、その戦いが終わってから選ぶ）
+ *  8 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
+ *        （7 → 8 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; gl?: number; gx?: boolean }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
@@ -53,6 +56,7 @@ export interface Run
     boss: Battle | null;                    // みんなで戦っているボス戦
     ev: Record<number, PendingEvent>;       // 出来事を選んでいる最中（人ごと）
     ready: number[];                        // 階を倒したあと「次へ」と返事をした人
+    picks: Record<number, number[]>;        // まだパッシブを選んでいない階（人ごと。階は1から）。空になるまで、その人は歩けない
     status: RunStatus;
 }
 
@@ -63,9 +67,23 @@ export function newRun(seed: number, players: number): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p) };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p), passives: [] };
     const floor = newFloorState(rng, players);
-    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], status: "playing" };
+    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), status: "playing" };
+}
+
+/** その人が、いま選ぶパッシブの階（1から）。選び終わっていれば undefined */
+export const pendingFloor = (run: Run, p: number): number | undefined => run.picks[p]?.[0];
+
+/** パッシブを1つ選ぶ。いま選ぶ階の、そのキャラの3つのどれかだけ。選んだら変えられない。体力の上限が増えるものは、いまの体力も同じだけ増える */
+export function pickPassive(run: Run, p: number, id: string): boolean
+{
+    const m = run.members[p] as Member, floor = pendingFloor(run, p);
+    if (floor === undefined || !passiveOptions(m.char, floor).some(d => d.id === id)) return false;
+    m.passives.push(id);
+    if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + passiveSum([id], "hpMax"));
+    (run.picks[p] as number[]).shift();
+    return true;
 }
 
 /** 乱数を使う処理を、状態の保存つきで包む（呼ぶ側が rngState を戻し忘れないように） */
@@ -99,7 +117,7 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(([d, t]) => [(d as number) > 0 ? Math.floor(((d as number) * g.hitPercent + 50) / 100) : d as number, t as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
             b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
             b.mobs = more.map(mk);
@@ -137,7 +155,7 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
-        for (const p of ps) joinBattle(b, p, (run.members[p] as Member).deck, rng, (run.members[p] as Member).hp);
+        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); }
         beginRound(b, rng, {});
     });
     for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
@@ -157,7 +175,7 @@ export function joinRunBattle(run: Run, p: number): void
     if (!b) return;
     const m = run.members[p] as Member;
     setBonus(run, b, p);
-    withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp));
+    withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
@@ -199,27 +217,27 @@ export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as
 /** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
+/** 休憩で回復する量（レリックとパッシブを入れた数。画面にも、これを出す） */
+export const restAmount = (m: Member): number => P.heal + relicSum(m.relics, "restPlus") + passiveSum(m.passives, "restPlus");
+
+/** 投資（パッシブ）：休憩で、コインを払って回復できるか。できるなら、払う額と回復の量 */
+export function restPay(m: Member): { coin: number; heal: number } | null
+{
+    const coin = passiveSum(m.passives, "restPayCoin"), heal = passiveSum(m.passives, "restPayHeal");
+    return coin > 0 && m.coin >= coin && m.hp > 0 && m.hp < maxHpOf(m) ? { coin, heal } : null;
+}
+
 export function restHeal(run: Run, p: number): number
 {
     const m = run.members[p] as Member;
     if (m.hp <= 0 && (run.floor.noRevive ?? []).includes(p)) return 0;        // 命の献上をした人は、この階では蘇生できない
     const before = m.hp;
-    m.hp = Math.min(P.hp, m.hp + P.heal + relicSum(m.relics, "restPlus"));
+    m.hp = Math.min(maxHpOf(m), m.hp + restAmount(m));
     return m.hp - before;
 }
 
 /** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null */
-export function restUpgrade(run: Run, p: number): Card | null
-{
-    const d = (run.members[p] as Member).deck;
-    let k = -1;
-    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
-    if (k < 0) return null;
-    const c = d[k] as Card;
-    const up = { a: roundHalfUp(c.a * floors.player.mergeRate), g: 0, n: 1 };
-    d[k] = up;
-    return up;
-}
+export const restUpgrade = (run: Run, p: number): Card | null => upgradeCard((run.members[p] as Member).deck);
 
 /** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */
 export function trapHit(run: Run, p: number): number
@@ -239,7 +257,11 @@ export function nextFloor(run: Run): void
 {
     if (run.floorIndex + 1 >= MAX_FLOOR) { run.status = "won"; return; }
     run.floorIndex++;
-    for (const m of Object.values(run.members)) m.hp = Math.min(P.hp, m.hp + P.floorHeal);
+    for (const [p, m] of Object.entries(run.members))
+    {
+        m.hp = Math.min(maxHpOf(m), m.hp + P.floorHeal);
+        (run.picks[Number(p)] = run.picks[Number(p)] ?? []).push(run.floorIndex + 1);      // 新しい階のパッシブを選ぶ
+    }
     run.floor = withRng(run, rng => newFloorState(rng, run.players));
 }
 
@@ -264,11 +286,18 @@ export const MIGRATIONS: Record<number, Migration> = {
     },
     6: old =>
     {
+        const members: Record<string, unknown> = {}, picks: Record<string, number[]> = {};
+        const upTo = Math.min(MAX_FLOOR, (typeof old.floorIndex === "number" ? old.floorIndex : 0) + 1);
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) { members[k] = { ...m, passives: [] }; picks[k] = Array.from({ length: upTo }, (_, i) => i + 1); }
+        return { ...old, v: 7, members, picks };
+    },
+    7: old =>
+    {
         const floor = old.floor as { map?: { tiles?: Record<string, unknown>[][] } } | undefined;
-        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 7 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
+        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 8 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
         let k = 0;
         const tiles = floor.map.tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.stock ? { ...t, mer: (MERCHANTS[k++ % MERCHANTS.length] as { id: string }).id } : t));
-        return { ...old, v: 7, floor: { ...floor, map: { ...floor.map, tiles } } };
+        return { ...old, v: 8, floor: { ...floor, map: { ...floor.map, tiles } } };
     },
     5: old =>
     {
@@ -327,10 +356,11 @@ function validate(x: Record<string, unknown>): Run | null
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
-        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.deck)) return null;
+        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.passives) || !Array.isArray(m.deck)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;
+    if (!isObj(x.picks) || Object.values(x.picks).some(l => !Array.isArray(l) || l.some(n => !Number.isInteger(n)))) return null;
     if (x.boss !== null && !isObj(x.boss)) return null;
     return x as unknown as Run;
 }

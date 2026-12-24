@@ -52,6 +52,7 @@ async function bot0(u)
         if ((await screen(p)) === "battle") await p.click("[data-act=end]", F).catch(() => {});
     }
     else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
 
@@ -70,9 +71,16 @@ try
     ok("ホストの部屋に、ゲストが出る。ゲストの画面では自分に★", true);
 
     await host.page.click("[data-act=go]", F);
+    // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
+    for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });
+    ok("始めると、両方がパッシブを選ぶ画面になる（3つずつ）", (await host.page.$$("[data-act=pas]")).length === 3 && (await guest.page.$$("[data-act=pas]")).length === 3);
+    await bot(guest);
+    await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
+    ok("ゲストが選んでも、ホストはまだ自分の分を選べる", (await screen(host.page)) === "passive");
+    await bot(host);
     await host.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
-    ok("始めると、両方が地図の画面になる", true);
+    ok("選び終わると、両方が地図の画面になる", true);
     const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl b")].map(e => e.textContent));
     const hn = await names(host.page), gn = await names(guest.page);
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
@@ -120,8 +128,8 @@ try
         const g2 = await open("ゲスト"); await enterMenu(g2); await g2.page.fill("#cd", code2); await g2.page.click("[data-act=join]", F);
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
         await host.page.click("[data-act=go]", F);
-        await host.page.waitForFunction(() => ["map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
-        await g2.page.waitForFunction(() => ["map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await sleep(500);
         const [h2, g2b] = [await bar(host.page), await bar(g2.page)];
         ok("続きから再開すると、止まる前と同じ体力・状態で始まる", h2 === hpBefore, hpBefore + " → " + h2);

@@ -4,6 +4,7 @@ import { FAV_DISCOUNT, FAV_EXTRA, GOOD_GROUPS, MERCHANTS, groupOf } from "./merc
 import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
 import { RELICS, relicDef, relicSum } from "./relic";
+import { passiveSum } from "./passives";
 import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
@@ -67,11 +68,11 @@ export function makeStock(run: Run, fav?: GoodGroup): Good[]
     });
 }
 
-/** 商人の値段（レリックの値引きを入れる）。1つは必ず払う */
-export function priceFor(m: { relics: string[] }, price: number): number
+/** 商人の値段（レリックとパッシブの値引きを入れる）。1つは必ず払う */
+export function priceFor(m: { relics: string[]; passives?: string[] }, price: number): number
 {
-    const off = relicSum(m.relics, "shopDiscount");
-    return off > 0 ? Math.max(1, Math.round(price * (100 - off) / 100)) : price;
+    const off = relicSum(m.relics, "shopDiscount") + passiveSum(m.passives, "shopOff");
+    return off > 0 ? Math.min(price, Math.max(1, Math.round(price * (100 - off) / 100))) : price;      // 値引きで、もとの値段より高くなることはない
 }
 
 export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
