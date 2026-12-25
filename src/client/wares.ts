@@ -2,7 +2,7 @@
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
 import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, rarityOf, relicDef, sellPrice, tierOf } from "../core";
 import { cardArtUrl } from "./cardart";
-import { cardLines } from "./cardtext";
+import { cardLines, sayHtml } from "./cardtext";
 import { gearArt } from "./gearart";
 import { coinImg } from "./inkart";
 import { itemArt } from "./itemart";
@@ -42,11 +42,11 @@ export function gearFace(kind: GearKind, id: string, m: Member, own: boolean): F
 {
     const d = gearDef(kind, id), name = d?.name ?? "？", art = (size: number): string => wareArt(kind, id, size);
     if (kind === "item")
-        return { art, name, tag: "アイテム・" + (isBattleUse(d?.use) ? "戦闘で使う" : "地図で使う"), text: (d?.text ?? "") + "。", note: own ? "" : "アイテムは " + m.items.length + "／" + ITEM_MAX + " 個", tone: SKIN.mix };
+        return { art, name, tag: "アイテム・" + (isBattleUse(d?.use) ? "戦闘で使う" : "地図で使う"), text: sayHtml(d?.text), note: own ? "" : "アイテムは " + m.items.length + "／" + ITEM_MAX + " 個", tone: SKIN.mix };
     const weapon = kind === "weapon", now = gearDef(kind, weapon ? m.weapon : m.armor);
     return {
         art, name, tag: (weapon ? "武器" : "防具") + "・" + whole(TIER_NAMES[tierOf(d) - 1] ?? ""),
-        text: (weapon ? "攻撃のダメージ" : "守り") + whole("＋" + (d?.bonus ?? 0)) + "。" + (d?.effects ?? []).map(e => "<br>・" + effectText(e, "short").replace(/[＋－]\d+％?/g, whole)).join(""),      // 品書きは狭いので短い文。全文と手がかりは「くわしく見る」画面で読む
+        text: sayHtml((weapon ? "攻撃" : "守り") + "＋" + (d?.bonus ?? 0) + "。" + (d?.effects ?? []).map(e => effectText(e, "short")).join("")),      // 品書きは狭いので短い文。全文と手がかりは「くわしく見る」画面で読む
         note: own ? "いま身につけている" : now ? "いまの" + (weapon ? "武器" : "防具") + whole("（＋" + (now.bonus ?? 0) + "）") + "は、" + whole(sellPrice(now) + currencyName) + "で引き取る" : "買うと、すぐ身につける",
         tone: weapon ? SKIN.atk : SKIN.def,
     };
@@ -57,7 +57,7 @@ export function faceOf(g: Good, m: Member): Face
     if (g.kind === "card") return cardFace(g.card, m);
     if (g.kind !== "relic") return gearFace(g.kind, g.id, m, false);
     const d = relicDef(g.id);
-    return { art: size => wareArt("relic", g.id, size), name: d?.name ?? "？", tag: "レリック", text: (d?.text ?? "") + "。", note: "持っているだけで、" + whole("ずっと効く"), tone: SKIN.gold };
+    return { art: size => wareArt("relic", g.id, size), name: d?.name ?? "？", tag: "レリック", text: sayHtml(d?.text), note: "持っているだけで、" + whole("ずっと効く"), tone: SKIN.gold };
 }
 
 /** カードの絵（戦闘のカードと同じ。cardart.ts）。大きさは、並べる所の CSS か size で決める */
