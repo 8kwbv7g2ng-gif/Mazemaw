@@ -24,6 +24,15 @@ def under(name, v):
     return ideas.look(*v["look"]) if "look" in v else Image.open(OUT / "under" / f"{name}.webp").convert("RGB")
 
 
+def tone(im, gain):
+    """描き直した所の橙や茶だけに倍率（tone＝赤・緑・青）をかけて、まわりの服の色にそろえる（肌・白・紺は変えない）"""
+    if not gain:
+        return im
+    a = np.asarray(im).astype(np.float32)
+    w = (((a[..., 0] - a[..., 2]) / np.maximum(a.max(2), 1) - .35) / .3).clip(0, 1)[..., None]
+    return Image.fromarray((a * (1 - w + w * np.array(gain, np.float32))).clip(0, 255).round().astype(np.uint8))
+
+
 def draw(model, work, names, seed):
     import draw as flux                                       # 画像AIの部品は、描くときだけ読む
     jobs = {k: PICS[k] for k in names} | {p["name"]: p for k in names for p in PICS[k].get("parts", [])}
@@ -38,14 +47,14 @@ def draw(model, work, names, seed):
         if not seed:                                          # 番号を変えると絵が変わるので、一部だけの描き直しは、決めた番号のときだけ
             for p in PICS[k].get("parts", []):
                 if "box" in p:
-                    im = ideas.put(im, make(p["name"]), p["box"], p.get("only"), p.get("soft", 8))
+                    im = ideas.put(im, tone(make(p["name"]), p.get("tone")), p["box"], p.get("only"), p.get("soft", 8))
             if k == "tobi":                                   # トビは、手もとと人形を、糸でつないで重ねる
                 im = puppet.hang(im, make("tobibar"), make("puppet"), rim)
         im.save(work / f"{k}.png")
         print(k, im.size, flush=True)
 
 
-def rim(im, skip, wide=6, black=90, green=False):
+def rim(im, skip, wide=6, black=90, green=False, hold=(), haze=()):
     """黒い輪郭線の外がわに残った、背景と光のまざった細いふちを消す（輪郭線の無い太い所は残す）。skip の四角（髪など）の中は、背景の色がまざった所だけ消す"""
     a = np.asarray(im).copy()
     al = a[..., 3]
@@ -63,17 +72,21 @@ def rim(im, skip, wide=6, black=90, green=False):
     thin |= near & (far <= 12) & (g > .86 * r) & (g - b > .22 * hi) & (hi < 215)
     if green:                                                 # 緑の背景のときは、少しでも緑にかたよったふちを消す
         thin |= near & (far <= 4) & (g - np.maximum(r, b) >= 4)
+    for x0, y0, x1, y1 in hold:                               # 湯気のように、線の無い物は、そのまま残す
+        thin[y0:y1, x0:x1] = False
     # 輪郭線の切れ目から中へ入りこんだ所は残す（外に接する長さが、広さのわりに短い）
     lab, n = nd.label(thin, np.ones((3, 3)))
     ids = range(1, n + 1)
     size = nd.sum(thin, lab, ids)
     touch = nd.sum(thin & nd.binary_dilation(out, np.ones((3, 3))), lab, ids)
     thin &= np.isin(lab, [i for i, s, t in zip(ids, size, touch) if t > 1.2 / wide * s])
+    for x0, y0, x1, y1 in haze:                               # 広くにじんだ光に、背景の緑が残っている所
+        thin[y0:y1, x0:x1] |= (near & (hi < 190) & ((g >= np.maximum(r, b) - 6) | (g - r >= 4) & (g >= b - 24)))[y0:y1, x0:x1]
     a[..., 3] = np.where(thin, 0, al * (1 - nd.gaussian_filter(thin.astype(np.float32), .7) * .5)).astype(np.uint8)
     lab, n = nd.label(a[..., 3] > 90)
     size = nd.sum(lab > 0, lab, range(n + 1))
-    keep = np.isin(lab, [i for i in range(1, n + 1) if size[i] > max(150, .0008 * size[1:].max())])
-    a[..., 3] = np.where(nd.binary_dilation(keep, iterations=2), a[..., 3], 0)
+    keep = np.isin(lab, [i for i in range(1, n + 1) if size[i] > max(100, .0003 * size[1:].max())])
+    a[..., 3] = np.where(nd.binary_dilation(keep, iterations=2) & (keep | (lab == 0)), a[..., 3], 0)
     return Image.fromarray(a)
 
 
@@ -98,12 +111,37 @@ def glow(im, spots, stars):
     return back
 
 
+def fire(im, boxes):
+    """青い灯火（boxes の四角の中）：ふちに混ざった背景の緑を青に変え、暗い所ほどすかして、うしろに青い光を置く"""
+    a = np.asarray(im).astype(np.float32).copy()
+    spots = []
+    for x0, y0, x1, y1 in boxes:
+        p = a[y0:y1, x0:x1]
+        r, g, b, al = (p[..., i].copy() for i in range(4))
+        hi = p[..., :3].max(2)
+        w = ((np.maximum(g, b) - r) / np.maximum(hi, 1) * 2.5 - 1).clip(0, 1) * (hi > 40)     # 青緑の所だけ（骨と黒い線は変えない）
+        blue = np.maximum(b, g * 1.18)
+        dim = ((200 - hi) / 150).clip(0, 1)
+        for i, (old, new) in enumerate(((r, r), (g, np.minimum(g, blue * .86)), (b, blue))):
+            p[..., i] = old * (1 - w) + new * (1 + dim * .5) * w
+        p[..., 3] = al * (1 - w * dim * .9)
+        ys, xs = np.where((w > .5) & (al > 90) & (hi > 150))
+        if len(xs):
+            wide, tall = int(np.ptp(xs)), int(np.ptp(ys))
+            spots.append([x0 + float(xs.mean()), y0 + float(ys.mean()) + tall * .04, wide * .75 + 7, tall * .55 + 7, (36, 132, 255), .75])
+    return glow(Image.fromarray(a.clip(0, 255).round().astype(np.uint8)), spots, [])
+
+
 def finish(raw, fix):
-    """背景を消し、redraw.json の fix（書き方は ideas.json と同じ）で直す。足した物は、rim＝ふちのにじみを消す（中身は、残したい髪などの四角）と、glow・stars＝魔法の光"""
+    """背景を消し、redraw.json の fix（書き方は ideas.json と同じ）で直す。足した物は、rim＝ふちのにじみを消す（中身は、残したい髪などの四角。hold は、まったくさわらない四角、haze は、広くにじんだ緑も消す四角）、trim＝輪郭線ぎりぎりまで切る、fire＝青い灯火を光らせる、glow・stars＝魔法の光"""
     im = ideas.clear(raw)
     if "rim" in fix:
-        im = rim(ideas.patch(im, {"wipe": fix.get("wipe", [])}, raw), fix["rim"], green=int(np.argmax(raw.getpixel((5, 5)))) == 1)
+        im = rim(ideas.patch(im, {"wipe": fix.get("wipe", [])}, raw), fix["rim"] + fix.get("fire", []), green=int(np.argmax(raw.getpixel((5, 5)))) == 1, hold=fix.get("hold", []), haze=fix.get("haze", []))
     im = ideas.patch(im, fix, raw)
+    if "trim" in fix:                                         # 輪郭線ぎりぎりまで切る所。先に切ると、rim が線の内がわまで消してしまう
+        im = ideas.patch(im, {"wipe": fix["trim"]}, raw)
+    if "fire" in fix:
+        im = fire(im, fix["fire"])
     return glow(im, fix.get("glow", []), fix.get("stars", [])) if "glow" in fix or "stars" in fix else im
 
 
