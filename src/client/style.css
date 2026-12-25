@@ -121,20 +121,23 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .stone:active>*,.btn:active>*{transform:translateY(var(--sink))}      /* 薄くなった厚みの分だけ、表の面と文字を下げる */
 @media (hover:hover){.stone:hover canvas,.btn:hover:not(:disabled) canvas{filter:brightness(1.14)}}
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
-.card:hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
-.card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
+/* さわった・選んだカードは、となりの手札（1）より手前、戦闘のひとこと（8）と持ち物などの画面（9〜）より奥（変更前 30。持ち物や設定を開いても、上に残っていた） */
+.card:hover{transform:rotate(0deg) translateY(-18px);z-index:7!important}
+.card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:7!important}
 /* 合成：can＝合わせられる相手が手札にある（いつも、うすく光る）、mate＝選んだカードの相手、off＝合わない（押すと理由が出るので、押せなくはしない） */
-.card.mg-can{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent),0 3px 6px #0008}
+.card.mg-can{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent),0 3px 6px color-mix(in srgb,var(--dark) 50%,transparent)}
 #stage>.card.mg-mate:not(.sel){border-color:var(--cyan)!important;box-shadow:0 0 14px 2px var(--cyan)}
-.card.mg-off{filter:brightness(.42)}
+/* 手札は重なるので、透けさせずに暗くする。文は読める明るさを残す（変更前 .42。文が読みにくかった） */
+.card.mg-off{filter:brightness(.6)}
 .upbag .card.mg-can[data-act]{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent)}.upbag .card.mg-mate[data-act]:not(.sel){box-shadow:0 0 14px 2px var(--cyan)}.upbag .card.sel[data-act=potpick]{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 0 14px 2px var(--cyan)}
-.mgprev{position:absolute;left:276px;top:64px;width:248px;height:184px;z-index:31;border:2px solid var(--cyan);border-radius:8px;background:color-mix(in srgb,var(--dark) 94%,transparent)}
-.mgprev .hd{position:absolute;left:14px;top:5px;font-size:16px;line-height:22px;color:var(--gold)}
+/* できあがりの見本：自分の体力の棒（右はし294）と、いちばん左の敵の棒（516から）の間に入れる（変更前 left 276・幅248で、両方に少しかかった）。敵の説明（.tips は 5）と、持ち物などの画面より奥（変更前 31） */
+.mgprev{position:absolute;left:298px;top:60px;width:214px;height:186px;z-index:4;border:2px solid var(--cyan);border-radius:8px;background:color-mix(in srgb,var(--dark) 94%,transparent)}
+.mgprev .hd{position:absolute;left:10px;top:5px;font-size:16px;line-height:22px;color:var(--gold)}
 .mgprev .card,.mgprev .card:hover{transform:none;cursor:default;z-index:1!important}
-.mgprev .mgtx{position:absolute;left:128px;top:22px;width:114px;font-size:12px;line-height:1.5}
-.mgprev .mgtx b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:1.3;color:var(--gold);margin-bottom:4px}
-.mgprev .btn{left:128px;top:128px;width:110px;height:46px}
-.card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold);transform:rotate(0deg) translateY(-22px);z-index:30!important}   /* 「2回押す」の、1回めに選んだカード */
+.mgprev .mgtx{position:absolute;left:118px;top:7px;width:90px;font-size:12px;line-height:1.4}
+.mgprev .mgtx b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:1.3;color:var(--gold);margin-bottom:3px}
+.mgprev .btn{left:116px;top:132px;width:92px;height:46px}
+.card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold);transform:rotate(0deg) translateY(-22px);z-index:7!important}   /* 「2回押す」の、1回めに選んだカード */
 .card.t-atk{border-color:var(--atk)}.card.t-def{border-color:var(--def)}.card.t-mix{border-color:var(--mix)}
 .card .cost{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:14px;line-height:20px;color:var(--text)}
 .card .nm{font-family:var(--font-head);font-size:15px;display:block;margin:2px 0 0 10px}

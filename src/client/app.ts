@@ -267,14 +267,14 @@ function mergeNow(): void
     if (a !== undefined && b !== undefined) dispatch({ t: "merge", a, b });
 }
 
-/** 合成のできあがりの見本。敵と自分の間に、手札の上のはしまでの高さで出す（場所と大きさは仮） */
+/** 合成のできあがりの見本。敵と自分の間に、手札の上のはしまでの高さで出す（場所と大きさは仮。枠・文・ボタンの場所は style.css の .mgprev。カードの場所を変えたら、そちらも直す） */
 function mergePreview(b: Battle, pl: number): string
 {
     const hand = b.st[pl]?.hand ?? [], [i, j] = app.sel, x = hand[i ?? -1], y = hand[j ?? -1];
     if (!app.mergeMode || !x || !y || !canMerge(x, y)) return "";
     const made = mergeCard(x, y);
-    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 14, top: 38, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
-        '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの間だけ。<br>終わると、もとの<br>2枚に戻る。</div><button class="btn go" data-act="mergeok">合成する</button></div>';
+    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
+        '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの<br>間だけ。<br>終わると、<br>もとの2枚に<br>戻る。</div><button class="btn go" data-act="mergeok">合成する</button></div>';
 }
 
 // ---------- 表示 ----------
@@ -346,14 +346,14 @@ const SIDE_TOP = 58, SIDE_END = 396;
 const LOG_H = 294;
 const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["pot", "釜"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
 
-/** 凡例と、この階のこと。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
+/** 凡例と、この階のこと。ボスの一言は1行に収める（変更前「ボスは、どこかに隠れている」。2行になり、4人のとき枠からはみ出した）。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
 function legendHtml(run: Run): string
 {
     const mates = Object.keys(run.members).length - 1, top = mates ? matesBottom(run) : SIDE_TOP;
     const chip = (k: string): string => '<span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k === "pot" ? "mystery" : k] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k, 13, 0, k === "fog") + "</span>";
     const me = '<span><svg width="18" height="16" viewBox="-10 -23 20 25">' + pawnMark(SKIN.allies[ME] ?? SKIN.gold) + "</svg>自分</span>";
     return '<div class="panel key" style="left:' + HUD.mateLeft + "px;top:" + top + "px;width:" + HUD.mateW + "px;height:" + (SIDE_END - top) + 'px;padding:6px 8px;font-size:12px"><h4>凡例</h4><div class="legend' + (mates > 1 ? " two" : "") + '">' +
-        LEGEND.map(([k, n]) => "<span>" + chip(k) + n + "</span>").join("") + me + '</div><h4 style="margin-top:6px">' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て</h4><div style="line-height:1.25;color:' + SKIN.sub + '">ボスは、どこかに隠れている</div></div>';
+        LEGEND.map(([k, n]) => "<span>" + chip(k) + n + "</span>").join("") + me + '</div><h4 style="margin-top:6px">' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て</h4><div style="line-height:1.25;color:' + SKIN.sub + '">ボスは隠れている</div></div>';
 }
 
 /** いま描く地図の形。mapHtml が作り、画面に入れたあとに mountMap が絵にする */
@@ -480,9 +480,9 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
         (d?.hint ? '<div class="hint">' + esc(d.hint) + (own ? '<div class="own">よくなじむ。もとの持ち主なので、' + (kind === "weapon" ? "攻撃" : "守り") + "が、さらに＋" + own + "</div>" : "<div>もとの持ち主が身につけると、少し強くなる。</div>") + "</div>" : "") + '</div></div><div class="nt">' + esc(note) + '</div><div class="bt">' + buy + '<button class="btn flow" data-act="lookclose">もどる</button></div></div>';
 }
 
-/** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
 /** 手札の高さの位置（変更前 282）と、両はしのカードを下げる量の上限。下の帯のひとこと（top 420）に、かからないようにする */
 const HAND_TOP = 276, HAND_SINK = 6;
+/** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
 const HAND_MID = 384, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
 
 /** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */

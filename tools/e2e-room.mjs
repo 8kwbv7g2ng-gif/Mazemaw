@@ -1,6 +1,7 @@
 // 仲間と遊ぶ流れの確かめ：本物のブラウザ2つを、WebRTC でつなぎ、部屋→始める→同じ状態で遊ぶ→通信が切れて止まる→続きから再開、まで。
 // 受付係は、この PC の中に立てた PeerJS サーバー。使い方：npm run build && node tools/e2e-room.mjs   （CI の npm run check には含めない）
 import http from "node:http";
+import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { PeerServer } from "peer";
 import { createRequire } from "node:module";
@@ -23,6 +24,8 @@ const F = { force: true };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
+// 適当に遊ぶので、早く全滅すると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
+let wiped = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 
@@ -177,7 +180,7 @@ try
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     const sc = await screen(host.page);
-    if (sc === "end") { ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
+    if (sc === "end") { wiped = true; ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
     else
     {
         const hpBefore = await bar(host.page);
@@ -212,5 +215,11 @@ finally
 {
     await browser.close(); web.close();
     let bad = 0; for (const [n, c, x] of out) { console.log((c ? "OK  " : "NG  ") + n + (x ? "：" + x : "")); if (!c) bad++; }
+    if (bad && wiped && TRY < 3 && out.every(([n, c]) => c || LUCK.some(k => n.includes(k))))
+    {
+        console.log("--  見たい場面の前に全滅したので、最初から遊び直す（" + (TRY + 1) + "回目）");
+        const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, TRY: String(TRY + 1), PORT: String(WEB_PORT + 20), PEER_PORT: String(PEER_PORT + 20) } });      // この回の受付係はまだ動いているので、番号をずらす
+        process.exit(again.status ?? 1);
+    }
     process.exit(bad ? 1 : 0);
 }
