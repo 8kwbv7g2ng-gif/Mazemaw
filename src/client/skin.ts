@@ -16,6 +16,9 @@ export const SKIN = {
     atk: "#c0605a",        // 攻撃・敵の行動・危険／ロゴの歯ぐきのつや
     atkBg: "#3a2a2a",      // ボスのマスの中／あそびかたの「受けるのは」の枠の中
     hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
+    atkText: "#f0958c",    // 小さい攻撃の数字（atk のままだと、暗いカードの上で読みにくい）／買えない理由の文
+    sale: "#c0605a",       // 割引の札（ユーザーが選んだ見本 Tools/style-samples/shop-look/goods.webp と同じ赤。いまは atk と同じ色だが、意味が違うので分けておく）
+    defText: "#8fb8e6",    // 小さい守りの数字
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体／石板のこけ
@@ -65,6 +68,14 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
+/** 筆で描く絵（inkart.ts：宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
+export const WARES = {
+    light: "#f4ead2",                                             // つや・紙
+    leatherDark: "#54382b", wood: "#7d5533",                      // 宝箱の内側／宝箱の板（SKIN.wood より、くすんだ色）
+    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱のふち／金貨の刻みと、金具の影
+    cloak: "#3f5570", hood: "#87403f",                            // 敷き布の地／敷き布のふち
+} as const;
+
 /**
  * ユノの戦いの光の色（spells.ts）。つえの宝石の紫にそろえる。night＝盾の板の地、blue＝盾のまわりの広い光、deep→mid→soft→pale→white の順に、光の中心へ向かって明るくなる。core＝光の芯と、当たった瞬間のまっ白な光
  * spark＝当たった火花、heat＝体力が減った衝撃、dust＝足もとの土けむり
@@ -77,16 +88,10 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。lootArt は、戦いのご褒美で床に落ちているレリックの絵。wornArt・lookArt は、武器・防具の絵（持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, wornArt: 60, lookArt: 168 } as const;
 
-/**
- * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
- * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）、gearW・gearH＝武器・防具の横長カード（2列2段で、品物と買うの場所いっぱい。買うボタンは無く、押すと「くわしく見る」が開く）
- * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
- */
-export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44, gearW: 242, gearH: 88 } as const;
-/** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
+/** 「観戦をやめて地図にもどる」の高さの位置（焚き火・仕掛けなどの出来事の画面で共通。店と宝箱は、それぞれの並びに合わせて置く）（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;
 
 /**

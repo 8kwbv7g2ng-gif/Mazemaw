@@ -4,6 +4,7 @@ import { enemiesFor, enemyIds, groupRule } from "./enemies";
 import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { battlePerks, bonusOf, perkSum } from "./gear";
+import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
 import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
@@ -34,18 +35,20 @@ import type { EventStep } from "./events";
  *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
  *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
- *  10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ * 10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
  *        （9 → 10 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
- *  11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
+ * 11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
  *        （10 → 11 の変換：誰が踏んだかの記録が無いので、見えているマスは、全員が踏んだことにする）
- *  12 …… イベント（data/events.json・ties.json）の新しい効果のための項目を足した。各人に hpPlus（体力の上限の増減）・next（次の戦いだけの効果）。
+ * 12 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
+ *        （11 → 12 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
+ * 13 …… イベント（data/events.json・ties.json）の新しい効果のための項目を足した。各人に hpPlus（体力の上限の増減）・next（次の戦いだけの効果）。
  *        挑戦に used（もう起きたイベントの id）と after（人ごとの、このあと続けて起きる出来事）。
  *        無くてもよい項目として、マスに known（見えただけのマス）と met（同じ番に着いた人）、出来事に extra（ごほうびの画面に出す文）、戦いに prize・hpPlus が増えた。
- *        （11 → 12 の変換：hpPlus は 0、next・after は空の表、used は空の並びにする）
+ *        （12 → 13 の変換：hpPlus は 0、next・after は空の表、used は空の並びにする）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -339,6 +342,20 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
     },
+    12: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, hpPlus: 0, next: {} };
+        return { ...old, v: 13, members, used: [], after: {} };
+    },
+    11: old =>
+    {
+        const floor = old.floor as { map?: { tiles?: Record<string, unknown>[][] } } | undefined;
+        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 12 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
+        let k = 0;
+        const tiles = floor.map.tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.stock ? { ...t, mer: (MERCHANTS[k++ % MERCHANTS.length] as { id: string }).id } : t));
+        return { ...old, v: 12, floor: { ...floor, map: { ...floor.map, tiles } } };
+    },
     5: old =>
     {
         const members: Record<string, unknown> = {};
@@ -356,12 +373,6 @@ export const MIGRATIONS: Record<number, Migration> = {
         const members: Record<string, unknown> = {};
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
         return { ...old, v: 4, members };
-    },
-    11: old =>
-    {
-        const members: Record<string, unknown> = {};
-        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, hpPlus: 0, next: {} };
-        return { ...old, v: 12, members, used: [], after: {} };
     },
     9: old => ({ ...old, v: 10 }),
     10: old =>
