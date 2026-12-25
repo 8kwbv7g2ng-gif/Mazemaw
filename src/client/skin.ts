@@ -81,8 +81,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（装備のカード・持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。lootArt は、戦いのご褒美で床に落ちているレリックの絵 */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。lootArt は、戦いのご褒美で床に落ちているレリックの絵。wornArt・lookArt は、武器・防具の絵（持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, wornArt: 60, lookArt: 168 } as const;
 
 /** 「観戦をやめて地図にもどる」の高さの位置（焚き火・仕掛けなどの出来事の画面で共通。店と宝箱は、それぞれの並びに合わせて置く）（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;

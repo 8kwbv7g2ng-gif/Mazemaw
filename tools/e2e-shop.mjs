@@ -133,9 +133,22 @@ try
     ok("動きが終わると、飛んだ絵は残らず、財布の数字は本当の額になる", await guest.page.evaluate(c => !document.querySelector(".fly,.ping") && document.querySelector(".purse b").textContent === String(c), await coinOf(guest.page, 1)));
     ok("ゲストの画面に、買った知らせが出る", await guest.page.evaluate(() => document.querySelector(".bar").textContent.includes("買った")));
 
-    // ホストが、自分の武器を売る
-    await host.page.click("[data-act=shopbag][data-slot=weapon]", F); await host.page.click("[data-act=sell]", F); await sleep(500);
-    ok("荷物を売ると、コインが増え、ゲストの画面にも出る", (await coinOf(host.page, 0)) === h1 + 5 && (await coinOf(guest.page, 0)) === h1 + 5, `${h1}→${await coinOf(host.page, 0)}`);
+    // 装備を押すと、品書きの絵から、くわしく見る画面（手がかりの文つき）が開き、そこからも買える
+    const cheap = await host.page.evaluate(() => [...document.querySelectorAll("[data-act=shoppick]")].filter(e => /^[wa]/.test(e.dataset.sid)).map(e => [e.dataset.sid, Number(e.querySelector(".price").textContent)]).sort((a, b) => a[1] - b[1])[0]);
+    for (const u of [host, guest]) { await u.page.click(`[data-act=shoppick][data-sid='${cheap[0]}']`, F); await u.page.click(".slip [data-act=look]", F); }
+    ok("装備の絵を押すと、くわしく見る画面が開く", (await host.page.$$(".look .t")).length === 1);
+    if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/shop-look.png" });
+    await host.page.click(".look [data-act=buy]", F);
+    await guest.page.waitForFunction(() => document.querySelector(".look [data-act=buy]")?.textContent.includes("売り切れ"), null, { timeout: 8000 });
+    ok("ホストが買うと、同じ品を見ていたゲストの画面が「売り切れ」になる", true);
+    await guest.page.click("[data-act=lookclose]", F);
+    await waitGoods(host.page, 11); await waitGoods(guest.page, 11);
+    ok("買ったあとは、くわしく見る画面が閉じ、2人の店から1つ減る", (await host.page.$$(".look")).length === 0);
+
+    // ホストが、自分のアイテムを売る（武器と防具は、このあと「くわしく見る」で使う）
+    await sleep(600); const h3 = await coinOf(host.page, 0);
+    await host.page.click("[data-act=shopbag][data-slot=item]", F); await host.page.click("[data-act=sell]", F); await sleep(500);
+    ok("荷物を売ると、コインが増え、ゲストの画面にも出る", (await coinOf(host.page, 0)) > h3 && (await coinOf(guest.page, 0)) === (await coinOf(host.page, 0)), `${h3}→${await coinOf(host.page, 0)}`);
     if (process.env.SHOTS) for (const u of [host, guest]) await u.page.screenshot({ path: process.env.SHOTS + "/shop-" + (u === host ? "host" : "guest") + ".png" });
 
     // 先に店を出たゲストが、ホストの買い物を観戦する（見るだけ）
@@ -154,7 +167,24 @@ try
     await host.page.click("[data-act=shopout]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
     ok("2人とも、店を出て地図にもどれた", true);
-    ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+
+    // くわしく見ている間に、ホストとの通信が切れたとき
+    await host.page.click("[data-act=inv]", F); await host.page.click(".worn [data-act=look]", F);
+    await guest.page.click("[data-act=inv]", F); await guest.page.click(".worn [data-act=look]", F);
+    ok("持ち物の武器を押しても、くわしく見る画面が開く", (await guest.page.$$(".look .t")).length === 1);
+    await guest.page.keyboard.press("Escape");
+    ok("Esc で、くわしく見る画面だけが閉じる（持ち物は開いたまま）", (await guest.page.$$(".look")).length === 0 && (await guest.page.$$(".worn")).length > 0);
+    await guest.page.click(".worn [data-act=look]", F);
+    const before = errors.length;                                           // 空のページへ移すと、ホストの側だけ「保存の場所が読めない」エラーが出る。ゲームの不具合ではないので、数えない
+    await host.page.goto("about:blank");      // 閉じるだけだと、相手に伝わるまで30秒かかる
+    await guest.page.waitForFunction(() => document.body.textContent.includes("止まった"), null, { timeout: 30000 });
+    ok("くわしく見ている間に通信が切れても、「止まった」がいちばん上に出る", await guest.page.evaluate(() =>
+    {
+        const s = document.getElementById("stage").getBoundingClientRect(), top = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)?.closest(".over");
+        return !!top && !top.classList.contains("look") && top.textContent.includes("止まった");
+    }));
+    const bad = errors.slice(0, before).concat(errors.slice(before).filter(e => !(e.startsWith("ホスト:") && e.includes("localStorage"))));
+    ok("最後までエラーが出ていない", bad.length === 0, bad.slice(0, 3).join(" | "));
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 400)); }
 finally

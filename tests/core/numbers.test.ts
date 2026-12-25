@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
-import { CARD_DEFS, PASSIVES, bossHpPercent, enemyPercent, newRun, rarityOf, roundHalfUp, soloHpPercent, startSoloBattle } from "../../src/core/index";
+import {
+    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, bossHpPercent, costOf, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+} from "../../src/core/index";
 
 /*
  * いまの data/ の数字の確かめ。強さを調整したときに、説明文の直し忘れや、極端な数字に気づくためのもの。
@@ -70,5 +72,24 @@ describe("強さが、極端にならない", () =>
     it("レアリティは3段階。コストは0〜3", () =>
     {
         for (const d of CARD_DEFS) { expect([1, 2, 3]).toContain(rarityOf(d)); expect([0, 1, 2, 3]).toContain(d.cost ?? 1); }
+    });
+});
+
+describe("商人の値引き", () =>
+{
+    it("値引きを全部重ねても、買って半値で売るだけではコインが増えない", () =>
+    {
+        const off = (d: GearDef): number => (d.effects ?? []).filter(e => e.effect === "shopDiscount").reduce((n, e) => n + e.amount, 0);
+        const best = (kind: "weapon" | "armor"): string => [...gearList(kind)].sort((a, b) => off(b) - off(a))[0]!.id;
+        const m = { weapon: best("weapon"), armor: best("armor"), items: [], relics: RELICS.filter(r => r.effect === "shopDiscount").map(r => r.id), passives: PASSIVES.filter(p => (p.fx as { shopOff?: number }).shopOff).map(p => p.id) };
+        expect(priceFor(m, 100)).toBeLessThanOrEqual(60);                       // 本当に全部のせになっているかの確かめ（いまは55）
+        let floor = 0;
+        for (const kind of ["weapon", "armor", "item"] as const) for (const d of gearList(kind))
+        {
+            const price = roundHalfUp(d.price * (100 - FAV_DISCOUNT) / 100), cost = costOf(m, { sid: "x0", kind, id: d.id, price, was: d.price });
+            expect(cost, d.name).toBeGreaterThanOrEqual(sellPrice(d)); expect(cost, d.name).toBeLessThanOrEqual(price);
+            if (priceFor(m, price) < sellPrice(d)) floor++;
+        }
+        expect(floor).toBeGreaterThan(0);                                       // 止めないと、もうかる品がある（この止めが要る理由）
     });
 });

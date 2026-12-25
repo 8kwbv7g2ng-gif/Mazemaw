@@ -1,6 +1,6 @@
 // 品物（カード・武器・防具・アイテム・レリック）の、名前・種類・説明・絵をそろえて返す。店・宝箱・ご褒美の画面で使う。
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
-import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, cardKind, currencyName, effDef, gearDef, isBattleUse, rarityOf, relicDef, sellPrice } from "../core";
+import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, rarityOf, relicDef, sellPrice, tierOf } from "../core";
 import { cardArtUrl } from "./cardart";
 import { gearArt } from "./gearart";
 import { coinImg } from "./inkart";
@@ -44,8 +44,9 @@ export function gearFace(kind: GearKind, id: string, m: Member, own: boolean): F
         return { art, name, tag: "アイテム・" + (isBattleUse(d?.use) ? "戦闘で使う" : "地図で使う"), text: (d?.text ?? "") + "。", note: own ? "" : "アイテムは " + m.items.length + "／" + ITEM_MAX + " 個", tone: SKIN.mix };
     const weapon = kind === "weapon", now = gearDef(kind, weapon ? m.weapon : m.armor);
     return {
-        art, name, tag: weapon ? "武器" : "防具", text: (weapon ? "攻撃のダメージ" : "守り") + whole("＋" + (d?.bonus ?? 0)) + "。",
-        note: own ? "いま身につけている" : now ? "いまの" + now.name + whole("（＋" + (now.bonus ?? 0) + "）") + "は、" + whole(sellPrice(now) + currencyName) + "で引き取る" : "買うと、すぐ身につける",
+        art, name, tag: (weapon ? "武器" : "防具") + "・" + whole(TIER_NAMES[tierOf(d) - 1] ?? ""),
+        text: (weapon ? "攻撃のダメージ" : "守り") + whole("＋" + (d?.bonus ?? 0)) + "。" + (d?.effects ?? []).map(e => "<br>・" + effectText(e, "short").replace(/[＋－]\d+％?/g, whole)).join(""),      // 品書きは狭いので短い文。全文と手がかりは「くわしく見る」画面で読む
+        note: own ? "いま身につけている" : now ? "いまの" + (weapon ? "武器" : "防具") + whole("（＋" + (now.bonus ?? 0) + "）") + "は、" + whole(sellPrice(now) + currencyName) + "で引き取る" : "買うと、すぐ身につける",
         tone: weapon ? SKIN.atk : SKIN.def,
     };
 }

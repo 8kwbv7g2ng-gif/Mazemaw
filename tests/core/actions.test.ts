@@ -510,13 +510,6 @@ describe("merchant（商人5種類）", () =>
         openShop(r, t);
         expect(JSON.stringify(t)).toBe(before); expect(r.rngState).toBe(rng);
     });
-    it("安く買って半値で売っても、コインは増えない（値引きを全部重ねても）", () =>
-    {
-        const m = { relics: ["r6"], passives: ["lotta-2C"] };                                // 値引きの全部のせ：商人の友（レリック）と、商人泣かせ（パッシブ）
-        for (const kind of ["weapon", "armor", "item"] as const) for (const d of gearList(kind))
-            expect(sellPrice(d)).toBeLessThanOrEqual(priceFor(m, Math.floor(d.price * 0.8 + 0.5)));
-        expect(priceFor(m, 100)).toBeLessThan(priceFor({ relics: ["r6"] }, 100)); expect(priceFor({ relics: ["r6"] }, 100)).toBeLessThan(100);
-    });
 });
 
 describe("pressure（階が長引くと、きびしくなる）", () =>

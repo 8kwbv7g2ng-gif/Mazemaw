@@ -1,7 +1,7 @@
 // 商人の店の画面「迷宮の露店」（2026-12-24 ユーザーが5つの見本から選んだ。見本は Tools/style-samples/stall-look/ の2番）。
 // 床に広げた敷き布の奥に商人の品、手前に自分の荷物を並べ、押したものの説明を、右の品書きに出す。押しただけでは買わない（押し間違いで、お金が減らないように）。
 // 背景の床は、戦闘と同じ階の絵（backdrop.ts）。ここは表示だけで、売り買いのルールは src/core/shop.ts にある。
-import { FAV_DISCOUNT, FAV_EXTRA, GearKind, Good, GoodGroup, Member, MerchantDef, buyBlock, gearDef, priceFor, sellPrice, shopSlots } from "../core";
+import { FAV_DISCOUNT, FAV_EXTRA, GearKind, Good, GoodGroup, Member, MerchantDef, buyBlock, costOf, gearDef, priceFor, sellPrice, shopSlots } from "../core";
 import { Pen } from "./mappen";
 import { Pt, seeded } from "./mapshape";
 import { newCanvas } from "./mapsheet";
@@ -93,7 +93,7 @@ function goodHtml(s: ShopScene, { sid, far, i, n }: Spot, look: Layout): string
     const g = s.stock.find(x => x.sid === sid), at = place(far ? look.far : look.near, i, n);
     if (!g) return '<span class="gd sold" data-spot="' + sid + '" style="' + at + '">売り切れ</span>';
     const f = faceOf(g, s.me), on = s.pick?.side === "buy" && s.pick.sid === sid;
-    const cost = priceFor(s.me, g.price);
+    const cost = costOf(s.me, g);
     return '<button class="gd ' + (!f.card && far ? g.kind : "") + (on ? " on" : "") + (cost > s.me.coin ? " poor" : "") + '" data-act="shoppick" data-sid="' + sid + '" aria-label="' + f.name + "　" + cost + (g.was !== undefined ? "　" + OFF_WORD : "") + '" style="' + at + '"><span class="lay">' + ghostArt(g, s.me) + '</span><span class="price' + (g.was !== undefined ? " off" : "") + '">' + coinHtml(cost, 15) + "</span></button>";
 }
 
@@ -109,7 +109,7 @@ function bagHtml(s: ShopScene): string
     }).join("");
 }
 
-/** 品書き：選んだものの絵・名前・効果と、買う（売る）ボタン。買えないときは、理由を書く */
+/** 品書き：選んだものの絵・名前・効果と、買う（売る）ボタン。買えないときは、理由を書く。武器・防具は、絵を押すと「くわしく見る」画面（app.ts の lookHtml。効果の全文と、もとの持ち主を考える手がかり）が開く */
 function slipHtml(s: ShopScene): string
 {
     const pick = s.pick, open = '<div class="slip" style="' + SLIP + '">';
@@ -118,10 +118,12 @@ function slipHtml(s: ShopScene): string
     const f = good ? faceOf(good, s.me) : own?.face;
     if (!f) return open + '<div class="word"><span>' + markSvg("shop", 78) + "</span>" + (s.msg || "品物を押すと、<br>説明が見られる") + "</div></div>";
     const block = good ? buyBlock(s.me, good) : null;
+    const slot = good ? (good.kind === "weapon" || good.kind === "armor" ? good.kind : null) : own && own.slot !== "item" ? own.slot : null, id = good ? (good.kind === "card" ? "" : good.id) : own && own.slot !== "item" ? s.me[own.slot] : "";
+    const pic = slot ? '<button class="pic more" data-act="look" data-slot="' + slot + '" data-id="' + id + '"' + (good ? ' data-sid="' + good.sid + '"' : "") + ' aria-label="' + f.name + 'を、くわしく見る">' + f.art(58) + "<span>くわしく</span></button>" : '<span class="pic">' + f.art(72) + "</span>";
     const button = s.who ? "" : good
-        ? '<button class="btn go deal' + (block ? " dim" : "") + '" data-act="buy" data-sid="' + good.sid + '">買う　' + (good.was !== undefined ? "<s>" + priceFor(s.me, good.was) + "</s>" : "") + coinHtml(priceFor(s.me, good.price), 17) + "</button>"
+        ? '<button class="btn go deal' + (block ? " dim" : "") + '" data-act="buy" data-sid="' + good.sid + '">買う　' + (good.was !== undefined ? "<s>" + priceFor(s.me, good.was) + "</s>" : "") + coinHtml(costOf(s.me, good), 17) + "</button>"
         : own ? '<button class="btn go deal" data-act="sell" data-slot="' + own.slot + '" data-i="' + own.i + '">売る　' + coinHtml("＋" + own.price, 17) + "</button>" : "";
-    return open + '<div class="top"><span class="pic">' + f.art(72) + '</span><span><b class="nm">' + f.name + "</b><small>" + f.tag + "</small></span></div><p>" + f.text + (block && !s.who ? '<small class="no">' + block + "</small>" : f.note ? "<small>" + f.note + "</small>" : "") + "</p>" + button + "</div>";
+    return open + '<div class="top">' + pic + '<span><b class="nm">' + f.name + "</b><small>" + f.tag + "</small></span></div><p>" + f.text + (block && !s.who ? '<small class="no">' + block + "</small>" : f.note ? "<small>" + f.note + "</small>" : "") + "</p>" + button + "</div>";
 }
 
 export function shopHtml(s: ShopScene): string

@@ -234,7 +234,27 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
 /* 持ち物の左右に出す、装備中の武器・防具 */
 .worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */
-.worn .card{pointer-events:none}    /* 見るだけ。押しても何も起きないので、浮かせない */
+.worn .card{padding-top:4px;height:148px}   /* 変更前 136。絵と、2行の名前と「くわしく見る」を入れるため */
+.worn .card:hover{transform:none}   /* 押すと、くわしく見る画面が開く。手札とちがい、持ち上げない */
+.worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
+.worn .card .ds b{font-size:14px}
+.worn .card.none{pointer-events:none}
+/* 武器・防具の段（ノーマル・特殊効果・レア）の札 */
+.tier{display:inline-block;font-size:12px;line-height:1.25;white-space:nowrap;color:var(--sub)}
+.tier.rare{color:var(--gold)}
+/* 武器・防具を、くわしく見る画面 */
+.look{background:var(--dark);gap:12px}   /* 重なりの順は、足した順のまま（持ち物より上、通信の「止まった」より下）。z-index を上げると、「止まった」が隠れる */
+.look .in{display:flex;gap:24px;align-items:center;width:660px;text-align:left}
+.look .art{flex:none;border:2px solid var(--ink);border-radius:8px;background:var(--cardBg);padding:8px}
+.look .art.t-atk{border-color:var(--atk)}.look .art.t-def{border-color:var(--def)}
+.look .tx{flex:1;line-height:1.6}
+.look .tier,.look .kd{font-size:14px;margin-right:12px}
+.look .kd{color:var(--sub)}
+.look .t{font-family:var(--font-head);font-size:28px;line-height:1.3;margin-bottom:4px;color:var(--gold)}
+.look b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
+.look .hint{margin-top:10px;padding:8px 0 0 0;border-top:1px dashed var(--sub);font-size:14px}   /* もとの持ち主を考える手がかり */
+.look .nt{font-size:13px;color:var(--sub);min-height:20px}
+.look .bt{display:flex;gap:16px}
 .card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
 .card.none .nm{margin:0;font-size:14px;line-height:118px;color:var(--sub)}
 /* 持ち物のレリック：小さな絵と説明を、2列に並べる */
@@ -418,6 +438,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .slip{position:absolute;display:flex;flex-direction:column;padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--gold);border-radius:6px;box-shadow:0 4px 10px color-mix(in srgb,var(--dark) 80%,transparent)}
 .slip .top{display:flex;gap:7px;align-items:center}
 .slip .pic{flex:none;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:6px;background:var(--dark)}
+/* 武器・防具の絵は、押すと「くわしく見る」画面が開く。押せる印に、金の枠と文字を付ける */
+.slip .more{flex-direction:column;gap:1px;padding:0;border:1.5px solid var(--gold);color:var(--gold);cursor:pointer}
+.slip .more span{font-family:var(--font-head);font-size:14px;line-height:1.1}
 .slip .nm{display:block;font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.2}
 .slip small{display:block;font-size:12px;line-height:1.35}
 .slip .top small{color:var(--gold)}

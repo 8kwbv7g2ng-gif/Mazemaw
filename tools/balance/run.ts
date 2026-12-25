@@ -4,7 +4,7 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    priceFor, rarityOf, relicDef, restPay, sceneOf,
+    costOf, rarityOf, relicDef, restPay, sceneOf,
 } from "../../src/core/index";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
@@ -79,13 +79,13 @@ function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boole
         const stock = run.floor.map.tiles[at[1]]?.[at[0]]?.stock ?? [];
         const want = stock.map(g =>
         {
-            const price = Math.max(1, priceFor(m, g.price));
+            const price = Math.max(1, costOf(m, g));
             if (price > m.coin) return { g, v: -1 };
             if (g.kind === "weapon" || g.kind === "armor") { const now = gearDef(g.kind, g.kind === "weapon" ? m.weapon : m.armor)?.bonus ?? 0; return { g, v: ((gearDef(g.kind, g.id)?.bonus ?? 0) - now) * (g.kind === "weapon" ? 14 : 8) / price }; }
             if (g.kind === "relic") return { g, v: m.relics.includes(g.id) ? -1 : ({ atkPlus: 16, defPlus: 8, startBlock: 12, firstEnergy: 12, winHeal: 12, restPlus: 6 } as Record<string, number>)[relicDef(g.id)?.effect ?? ""] ?? 3 };
             if (g.kind === "item") return { g, v: m.items.length < 3 && ["healSelf", "hitEnemy", "buffAtk", "energy"].includes(gearDef("item", g.id)?.use ?? "") ? 6 / price : -1 };
             return { g, v: (rate("card" in g ? g.card : { a: 0, g: 0, n: 0 }, rating, scale) - 11) * 1.2 / price };
-        }).map(x => (x.g.kind === "relic" && x.v > 0 ? { g: x.g, v: x.v / Math.max(1, priceFor(m, x.g.price)) } : x)).sort((x, y) => y.v - x.v)[0];
+        }).map(x => (x.g.kind === "relic" && x.v > 0 ? { g: x.g, v: x.v / Math.max(1, costOf(m, x.g)) } : x)).sort((x, y) => y.v - x.v)[0];
         if (!want || want.v <= 0.05 || !act({ t: "buy", sid: want.g.sid })) break;
     }
     act({ t: "event", c: "leave" });
