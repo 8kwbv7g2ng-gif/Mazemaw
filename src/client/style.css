@@ -455,8 +455,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .slip p{flex:1;margin:5px 0 0;font-size:13px;line-height:1.4}
 .slip p small{margin-top:3px;color:var(--sub)}
 .slip p .no{color:var(--atkText)}
-.slip .word{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6px;font-size:14px;line-height:1.6;text-wrap:balance}
+.slip .word{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6px;font-size:14px;line-height:1.45;text-wrap:balance}   /* 変更前の行間 1.6。いちばん長い知らせ（6行）が、枠のふちに寄りすぎた */
 .slip .word span{opacity:.6}
+.slip .word em,.bar em{font-style:normal;color:var(--gold)}   /* 買った人が、もとの持ち主だったとき */
 .slip .deal{position:relative;flex:none;height:42px;font-size:17px}
 /* 得意な品の、安くなる前の値段。線が数字と同じ色だと小さい画面で見えないので、線だけ金にする */
 .slip .deal s{font-size:15px;margin-right:7px;color:var(--text);text-decoration-color:var(--gold);text-decoration-thickness:2px}

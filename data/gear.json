@@ -1,5 +1,5 @@
 {
-  "_note": "名前・数値・文は仮（docs/shared-decisions.md「通貨と商人」）。武器は攻撃のダメージに＋、防具は守りに＋。tier＝段（1 ノーマル・2 特殊効果・3 レア。書いていない物は 1）。effects＝特殊効果（説明の文は、下の effects の表から作る。{n} に amount、{bleedTurns}・{summonTurns} に battle の数が入る）。hint＝持ち主を考える手がかりの文（名前をそのまま書かない）。from＝もとの持ち主として考えたキャラの id（名前は画面に出さない。この人が装備すると、owner の分だけ強くなる）。一覧は docs/gear.md",
+  "_note": "名前・数値・文は仮（docs/shared-decisions.md「通貨と商人」）。武器は攻撃のダメージに＋、防具は守りに＋。tier＝段（1 ノーマル・2 特殊効果・3 レア。書いていない物は 1）。effects＝特殊効果（説明の文は、下の effects の表から作る。{n} に amount、{bleedTurns}・{summonTurns} に battle の数、{wagerAtk} に amount×wagerRate が入る）。hint＝持ち主を考える手がかりの文（名前をそのまま書かない）。from＝もとの持ち主として考えたキャラの id（名前は画面に出さない。この人が装備すると、owner の分だけ強くなる）。一覧は docs/gear.md",
   "itemMax": 3,
   "sellPercent": 50,
   "tiers": ["ノーマル", "特殊効果", "レア"],

@@ -18,7 +18,7 @@ export type ItemGroup = "solo" | "multi";
 export type GearEffectKind = RelicEffect | "firstDraw" | "charge" | "lowHpAtk" | "wager" | "bleed" | "splash" | "endAtk" | "assist" | "counter" | "cut" | "gAll" | "regen" | "last" | "startPoison" | "startSummon" | "healDmg" | "luck";
 export interface GearEffect { effect: GearEffectKind; amount: number }
 export type GearTier = 1 | 2 | 3;
-/** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明。tier・effects・hint（持ち主を考える手がかりの文）・from（もとの持ち主として考えたキャラ。画面には出さない）は、武器・防具だけ */
+/** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明。tier・effects・hint（持ち主を考える手がかりの文）・from（もとの持ち主として考えたキャラ。名前は画面に出さない。この人が装備すると、少し強くなる）は、武器・防具だけ */
 export interface GearDef { id: string; name: string; price: number; bonus?: number; use?: ItemUse; range?: number; amount?: number; group?: ItemGroup; text?: string; tier?: GearTier; effects?: GearEffect[]; hint?: string; from?: string[] }
 export interface Carry { weapon: string | null; armor: string | null; items: string[]; relics?: string[]; char?: string }
 

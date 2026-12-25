@@ -142,7 +142,7 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
         if (good.kind === "weapon") m.weapon = good.id; else m.armor = good.id;
         m.coin += refund;
         const own = ownerPlus(m, good.kind);                               // もとの持ち主だったら、ここで初めて分かる
-        msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (own ? "。よくなじむ！ " + (good.kind === "weapon" ? "攻撃" : "守り") + "が、さらに＋" + own : "") + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
+        msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (own ? "。よくなじむ！ " + (good.kind === "weapon" ? "攻撃" : "守り") + "＋" + own : "") + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
     }
     m.coin -= price;
     stock.splice(i, 1);

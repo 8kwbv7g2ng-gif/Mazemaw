@@ -417,7 +417,7 @@ const wearPlus = (kind: Wear, n: number): string => (kind === "weapon" ? "攻撃
 /** 段（ノーマル・特殊効果・レア）の札。レアだけ金色にする */
 const tierTag = (d: GearDef | undefined): string => '<span class="tier' + (tierOf(d) === 3 ? " rare" : "") + '">' + esc(TIER_NAMES[tierOf(d) - 1] ?? "") + "</span>";
 
-/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠。もとの持ち主が着けていれば、足された＋で出し、「なじむ」と書く */
+/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠。もとの持ち主が着けていれば、足された＋で出し、「よくなじむ」と書く */
 function wornHtml(m: Member, kind: Wear, left: number, top: number): string
 {
     const id = m[kind];
@@ -701,7 +701,7 @@ function shopScene(run: Run, ev: PendingEvent, pl: number): ShopScene
     if (app.shop?.key !== key) app.shop = { key, pick: null, msg: "" };
     const t = shopTile(run, ev);
     // 名前の分からない商人（新しい版の部屋に入ったときなど）は、1人目として出す
-    return { mer: merchantDef(t?.mer) ?? MERCHANTS[0] as MerchantDef, fav: t?.fav, floorIndex: run.floorIndex, stock: t?.stock ?? [], me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg), who: pl === ME ? null : esc(nameOf(pl)), mates: Object.keys(run.members).length - 1 };
+    return { mer: merchantDef(t?.mer) ?? MERCHANTS[0] as MerchantDef, fav: t?.fav, floorIndex: run.floorIndex, stock: t?.stock ?? [], me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg).replace("よくなじむ！", '<em class="whole">$&</em>'), who: pl === ME ? null : esc(nameOf(pl)), mates: Object.keys(run.members).length - 1 };
 }
 
 /** 出来事の画面に出す、その人の体力・デッキの枚数・お金 */
