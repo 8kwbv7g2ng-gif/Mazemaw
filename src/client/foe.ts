@@ -449,6 +449,24 @@ function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
     return wait + sec;
 }
 
+/** 体力が f.hp まで減った敵に、wait 秒後に、ダメージか倒れる動きをさせる */
+function ouch(f: OnStage, wait: number): void
+{
+    if (f.hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, wait * 1000);
+    else fell(f, wait, f.box.parentElement ?? f.box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
+}
+/** 敵のターンの間に、出血・毒・反撃などで減った体力を、画面を作り直さずに見せる。hps＝敵ごとの、減ったあとの体力。枠の数も直すのは、次に作り直したとき（mountFoes）に、もう1度痛がらないように */
+export function foesHurt(hps: readonly number[]): void
+{
+    for (const [slot, f] of foes)
+    {
+        const hp = hps[slot];
+        if (hp === undefined || hp >= f.hp) continue;
+        f.hp = hp; f.box.dataset.hp = String(hp);
+        if (!calm()) ouch(f, 0);
+    }
+}
+
 /** 画面を作り直したあとに呼ぶ。敵の枠に絵を入れる。体力が減った敵は、hitDelay 秒後（自分の攻撃が当たる瞬間）に、ダメージの動きを始める */
 export function mountFoes(hitDelay = 0): void
 {
@@ -464,11 +482,7 @@ export function mountFoes(hitDelay = 0): void
         if (c.parentElement !== box) { c.style.cssText = "left:" + l * k + "px;top:" + t * k + "px;width:" + (r - l) * k + "px;height:" + (b - t) * k + "px"; box.append(c); }
         if (!same && hp <= 0) f.actor.fall(true);
         f.actor.ready(f.skill !== "" && hp > 0);
-        if (same && hp < same.hp && !calm())
-        {
-            if (hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, hitDelay * 1000);
-            else fell(f, hitDelay, box.parentElement ?? box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
-        }
+        if (same && hp < same.hp && !calm()) ouch(f, hitDelay);
         paint(f);
     }
     hangSky();

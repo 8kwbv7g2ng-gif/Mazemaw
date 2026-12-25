@@ -1,6 +1,6 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, cardCost, foeCount, foeSt, mergeCard } from "../core";
+import { Battle, Card, canMerge, cardCost, foeCount, foeHp, foeSt, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 
@@ -72,4 +72,28 @@ export function energyGain(prev: Shot | null, now: Shot, p: number): number
 export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean }[]
 {
     return Object.entries(now.ails).filter(([k, n]) => n > (prev.ails[k] ?? 0)).map(([key]) => ({ key, fresh: prev.ails[key] === undefined }));
+}
+
+// ---------- ラウンドの区切り（見せ方は turnband.ts と app.ts の showFoeTurn） ----------
+// ルール（core）は、ターンを終えると、敵の行動と次のラウンドの始まりまで一度に進める。画面では分けて見せたいので、間に敵の番があったかを、ここで見つける。
+/** だれの番か。mates＝自分は動けないが、仲間が動ける番（倒れている・観戦している） */
+export type Side = "me" | "mates" | "foe";
+/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣） */
+export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean }
+
+export function drawnOf(b: Battle, who: number): Drawn
+{
+    const sick = Array.from({ length: foeCount(b) }, (_, i) => i).some(i => foeHp(b, i).hp > 0 && ((foeSt(b, i).bleed ?? []).length > 0 || (foeSt(b, i).poison ?? 0) > 0));
+    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0) };
+}
+
+/** 前に描いた戦いのあと、まだ見せていない敵の番があるか。now＝今の戦い（終わっていれば null）、lost＝見ている人が、その戦いで倒れて終わった */
+export const foeTurnUnseen = (prev: Drawn, now: Battle | null, lost: boolean): boolean => now ? now.turn > prev.foe : lost && prev.hp > 0 && prev.foe === prev.round;
+
+/** 今の戦いを描いたときに出す帯。ラウンドが変わっていなければ null。途中から見始めた観戦や、途中から戦いに入って待っている間は、出さない（区切りではないため） */
+export function bandFor(prev: Drawn | null, now: Battle, who: number, me: number): Side | null
+{
+    const mine = who === me && !(now.st[who]?.done ?? true), same = prev?.who === who;
+    if (same && prev.round === now.turn) return null;
+    return mine ? "me" : same ? "mates" : null;
 }
