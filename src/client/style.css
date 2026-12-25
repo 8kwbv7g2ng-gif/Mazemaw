@@ -125,8 +125,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
 /* 合成：can＝合わせられる相手が手札にある（いつも、うすく光る）、mate＝選んだカードの相手、off＝合わない（押すと理由が出るので、押せなくはしない） */
 .card.mg-can{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent),0 3px 6px #0008}
-.card.mg-mate:not(.sel){border-color:var(--cyan)!important;box-shadow:0 0 14px 2px var(--cyan)}
+#stage>.card.mg-mate:not(.sel){border-color:var(--cyan)!important;box-shadow:0 0 14px 2px var(--cyan)}
 .card.mg-off{filter:brightness(.42)}
+.upbag .card.mg-can[data-act]{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent)}.upbag .card.mg-mate[data-act]:not(.sel){box-shadow:0 0 14px 2px var(--cyan)}.upbag .card.sel[data-act=potpick]{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 0 14px 2px var(--cyan)}
 .mgprev{position:absolute;left:276px;top:64px;width:248px;height:184px;z-index:31;border:2px solid var(--cyan);border-radius:8px;background:color-mix(in srgb,var(--dark) 94%,transparent)}
 .mgprev .hd{position:absolute;left:14px;top:5px;font-size:16px;line-height:22px;color:var(--gold)}
 .mgprev .card,.mgprev .card:hover{transform:none;cursor:default;z-index:1!important}
@@ -529,6 +530,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .upbag .card,.upbag .card:hover{transform:none}.upbag .card[data-act=uppick]{box-shadow:0 0 8px color-mix(in srgb,var(--gold) 45%,transparent)}.upbag .card.sel[data-act=uppick]{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 0 14px 2px var(--cyan)}
 .upnum{z-index:4;font-family:var(--font-head);font-size:18px;line-height:24px;text-align:center;color:var(--gold);white-space:nowrap}
 .upnum.two{font-size:14px;line-height:13px}
+.pottx{z-index:4;font-size:12px;line-height:14px;text-align:center;color:var(--text)}.pottx span{white-space:nowrap}
 .uphint{font-size:14px;line-height:1.7;text-align:center;color:var(--sub)}
 .lootdim{position:absolute;left:0;top:62px;width:100%;height:388px;background:color-mix(in srgb,var(--dark) 62%,transparent)}
 /* 大きく開いたカード。拡大ではなく、文字と絵をそれぞれ大きくする（小さい字も読めるように） */

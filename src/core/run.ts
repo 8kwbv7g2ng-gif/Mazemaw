@@ -7,7 +7,7 @@ import { battlePerks, bonusOf, perkSum } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
-import { Card, chestCards, canUpgrade, rarityWeight, starterDeck, upgradeAt, weightedOrder } from "./cards";
+import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, starterDeck, upgradeAt, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -47,6 +47,8 @@ import type { EventStep } from "./events";
  *        （12 → 13 の変換：hpPlus は 0、next・after は空の表、used は空の並びにする）
  * 14 …… 強くするカードを、自分で選ぶようにした。イベントの続き（ev・after）に、種類 upgrade（選んでいるところ）が増えた。
  *        （13 → 14 の変換：版の番号だけ。前の版では、その場で自動で強くしていたので、選びかけは無い）
+ *        続きには、錬金の釜でカードを選んでいるところ（merge）も増えた。地図の？イベントのマスには、はじめから eid（錬金の釜）が入ることがある。
+ *        （前の版のセーブでは、いまの階に釜が無い。次の階から出る）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
@@ -54,7 +56,7 @@ export const SAVE_VERSION = 14;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
-export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery" | "upgrade";
+export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery" | "upgrade" | "merge";
 /** upgrade：イベントでもらった「カードを1枚強くする」を、選んでいるところ（マスではなく、イベントの続き）。1枚ごとに1つ */
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
@@ -292,6 +294,15 @@ export function queueUpgrades(run: Run, p: number, n: number): number
     const at = run.floor.pos[p] as [number, number];
     if (add) run.after[p] = [...Array.from({ length: add }, (): PendingEvent => ({ type: "upgrade", choices: [], back: [...at] })), ...list];      // 2人のイベントなどが続くときも、先に選ぶ
     return add;
+}
+
+/** 錬金の釜：いまの出来事のすぐあとに、合成する2枚を選ぶ画面を足す。合わせられる2枚が無ければ false */
+export function queueMerge(run: Run, p: number): boolean
+{
+    const d = (run.members[p] as Member).deck;
+    if (!d.some((_, i) => partnersOf(d, i).length)) return false;
+    run.after[p] = [{ type: "merge", choices: [], back: [...(run.floor.pos[p] as [number, number])] }, ...(run.after[p] ?? [])];
+    return true;
 }
 
 /** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */

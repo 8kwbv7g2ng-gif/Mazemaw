@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import { handAttack,
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, PassiveDef, MERGE_NO, activesOf, atkBonus, canMerge, canUpgrade, cardCost, mergeCard, partnersOf, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, MERGE_NO, POT_ID, activesOf, atkBonus, canMerge, canUpgrade, cardCost, mergeCard, partnersOf, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -29,6 +29,8 @@ import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
 import { chestHtml } from "./chestview";
 import { upgradeHtml } from "./upgradeview";
+import { potHtml } from "./potview";
+import { potPick } from "./cardlist";
 import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
@@ -94,6 +96,8 @@ interface App
     loot: Loot;
     /** 強くするカードを選ぶ画面。open＝休憩から開いている、pick＝選んでいるカード（デッキの何番目か） */
     up: { open: boolean; pick: number | null };
+    /** 錬金の釜で選んでいる2枚（デッキの何番目か）と、その案内 */
+    pot: { pick: number[]; msg: string };
     result: EventResult | null;   // ？イベントで選んだあとの結果（読み終わって押すまで出す。本人の画面だけで、ほかの人は待たせない）
     fx: string;
     tip: number | null;           // 説明を開いている敵（指でさわったとき）
@@ -107,7 +111,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { up: { open: false, pick: null }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -338,13 +342,13 @@ const PAWN = { right: 0.62, down: 0.86, step: 9 };
 const SIDE_TOP = 58, SIDE_END = 396;
 /** 「出来事」の文を出す高さ（ボタンが無いとき）。ボタン1つにつき、高さ40＋間6を引く。ボタンの裏に文がもぐらないように */
 const LOG_H = 294;
-const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
+const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["pot", "釜"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
 
 /** 凡例と、この階のこと。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
 function legendHtml(run: Run): string
 {
     const mates = Object.keys(run.members).length - 1, top = mates ? matesBottom(run) : SIDE_TOP;
-    const chip = (k: string): string => '<span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k, 13, 0, k === "fog") + "</span>";
+    const chip = (k: string): string => '<span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k === "pot" ? "mystery" : k] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k, 13, 0, k === "fog") + "</span>";
     const me = '<span><svg width="18" height="16" viewBox="-10 -23 20 25">' + pawnMark(SKIN.allies[ME] ?? SKIN.gold) + "</svg>自分</span>";
     return '<div class="panel key" style="left:' + HUD.mateLeft + "px;top:" + top + "px;width:" + HUD.mateW + "px;height:" + (SIDE_END - top) + 'px;padding:6px 8px;font-size:12px"><h4>凡例</h4><div class="legend' + (mates > 1 ? " two" : "") + '">' +
         LEGEND.map(([k, n]) => "<span>" + chip(k) + n + "</span>").join("") + me + '</div><h4 style="margin-top:6px">' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て</h4><div style="line-height:1.25;color:' + SKIN.sub + '">ボスは、どこかに隠れている</div></div>';
@@ -382,7 +386,7 @@ function mapHtml(): string
         const here = fs.pos[ME]?.[0] === x && fs.pos[ME]?.[1] === y;
         const hasMark = v === "fight" || v === "boss" || v === "chest" || v === "rest" || v === "trap" || v === "mystery";
         const doneHere = isDoneFor(fs, x, y, ME) && hasMark, bossHere = v === "boss" && !tile?.cleared;
-        const iconKey = doneHere ? "safe" : hasMark || v === "shop" ? v : "";
+        const iconKey = doneHere ? "safe" : v === "mystery" && tile?.eid === POT_ID ? "pot" : hasMark || v === "shop" ? v : "";      // 錬金の釜は、見つけたら釜の印にする（仲間も、あとから行けるように）
         const seed = x * 5 + y * 3, label = v === "fog" ? markSvg("mystery", Math.floor(ts * MARK.fog), seed, true) : v === "start" ? '<span class="note">入口</span>' : iconKey ? '<span style="opacity:' + (doneHere ? MARK.doneFade : 1) + '">' + markSvg(iconKey, Math.floor(ts * (doneHere ? MARK.done : MARK.room)), seed) + "</span>" : "";
         const bg = doneHere ? SKIN.tileDone : TILE_BG[v];
         if (bg) colors[x + "," + y] = bg;
@@ -845,6 +849,7 @@ function eventHtml(pl: number = ME): string
     if (ev.type === "reward") return rewardHtml(pl);
     if (ev.type === "mystery") return mysteryHtml(pl);
     if (ev.type === "chest") return hud() + chestHtml({ cards: chestLoot(run, ev), me: run.members[pl] as Member, who: ro ? esc(nameOf(pl)) : null, party }, statusHtml(run.members[pl], ro || !party));
+    if (ev.type === "merge") return hud() + potHtml({ deck: run.members[pl]?.deck ?? [], pick: ro ? [] : app.pot.pick, msg: app.pot.msg, who: ro ? esc(nameOf(pl)) : null, party });
     if (ev.type === "upgrade" || (ev.type === "rest" && !ro && app.up.open))
         return hud() + upgradeHtml({ deck: run.members[pl]?.deck ?? [], pick: ro ? null : app.up.pick, rest: ev.type === "rest", who: ro ? esc(nameOf(pl)) : null, party, more: (run.after[pl] ?? []).filter(e => e.type === "upgrade").length });
     const title = { rest: "休める場所だ", trap: "罠だ！" }[ev.type];
@@ -1053,6 +1058,7 @@ function render(): void
 {
     const rewardOf = (p: number): boolean => app.run?.ev[p]?.type === "reward";
     if (!rewardOf(ME)) app.loot = freshLoot();
+    if (app.run?.ev[ME]?.type !== "merge") app.pot = { pick: [], msg: "" };
     if (!["rest", "upgrade"].includes(app.run?.ev[ME]?.type ?? "")) app.up = { open: false, pick: null };
     if (falling) { if (app.paused || app.view !== "play") endFall(); return; }
     if (showFall()) return;
@@ -1298,6 +1304,8 @@ function onClick(ev: Event): void
     }
     else if (a === "look") { app.look = { kind: t.dataset.slot as "weapon" | "armor", id: String(t.dataset.id ?? ""), sid: t.dataset.sid ?? null }; render(); }
     else if (a === "lookclose") { app.look = null; render(); }
+    else if (a === "potpick") { app.pot = potPick(app.run?.members[ME]?.deck ?? [], app.pot.pick, i); render(); }
+    else if (a === "potok") { const [x, y] = app.pot.pick; app.pot = { pick: [], msg: "" }; if (x !== undefined && y !== undefined) dispatch({ t: "event", c: "merge", i: x, j: y }); }
     else if (a === "up") { app.up = { open: true, pick: null }; render(); }      // 選ぶ画面を開くだけ。決めるのは upok
     else if (a === "upclose") { app.up = { open: false, pick: null }; render(); }
     else if (a === "uppick") { app.up.pick = i; render(); }

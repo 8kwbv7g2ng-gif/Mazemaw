@@ -47,6 +47,16 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     return m;
 }
 
+/** デッキの i 番目（メイン）と j 番目を合成して、1枚にする（錬金の釜。戦いの中の合成と違って、ずっと残る）。できなければ null */
+export function mergeAt(d: Card[], i: number, j: number): Card | null
+{
+    const x = d[i], y = d[j];
+    if (!x || !y || i === j || !canMerge(x, y)) return null;
+    const made = mergeCard(x, y);
+    d[i] = made; d.splice(j, 1);
+    return made;
+}
+
 /** 最初のデッキの、攻撃と守りのカード1枚ずつ（あそびかたの説明で、本物と同じ数字を見せるため） */
 export function cardsStarter(): { atk: Card; def: Card }
 {

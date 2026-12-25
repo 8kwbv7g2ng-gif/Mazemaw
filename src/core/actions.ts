@@ -1,6 +1,6 @@
 import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { MERGE_NO, canMerge, effDef, mergeText, upgradeCard, upgradeText } from "./cards";
+import { MERGE_NO, canMerge, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
 import type { Card } from "./cards";
 import { bossHpAfterLoss } from "./enemies";
 import { allDown } from "./run";
@@ -11,6 +11,7 @@ import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { POT_ID } from "./map";
 import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
@@ -23,7 +24,7 @@ export type Action =
     | { t: "card"; i: number; e?: number }
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
-    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt" | "pay"; i?: number }      // i：up は、デッキの何番目を強くするか
+    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt" | "pay" | "merge"; i?: number; j?: number }      // i：up は、デッキの何番目を強くするか。merge は、i がメインで j が合わせるほう
     | { t: "passive"; id: string }  // 階の最初に、パッシブを1つ選ぶ
     | { t: "skill"; k: ActiveFx }   // 戦いの中で、使いどきを自分で決めるパッシブを使う（1戦に1回）
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
@@ -98,7 +99,7 @@ function applyInner(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "passive": return doPassive(run, p, a.id);
         case "skill": return doSkill(run, p, a.k);
-        case "event": return doEvent(run, p, a.c, a.i ?? (a.c === "up" ? -1 : 0));
+        case "event": return doEvent(run, p, a.c, a.i ?? (a.c === "up" || a.c === "merge" ? -1 : 0), a.j ?? -1);
         case "next": return doNext(run, p);
         case "use": return doUse(run, p, a);
         case "carry": return doCarry(run, p, a.to);
@@ -376,7 +377,7 @@ export function chestLoot(run: Run, ev: PendingEvent): Card[]
     return t?.loot ?? [];
 }
 
-const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick", "skip"], rest: ["heal", "up", "pay"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"], upgrade: ["up", "skip"] };
+const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick", "skip"], rest: ["heal", "up", "pay"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"], upgrade: ["up", "skip"], merge: ["merge", "skip"] };
 
 /** いまの出来事を閉じる。続けて起きる出来事（2人のイベントなど）があれば、それを開き、無ければ、全員が済んだかを見て次の一歩へ */
 function close(run: Run, p: number): void
@@ -388,7 +389,7 @@ function close(run: Run, p: number): void
     else advance(run);
 }
 
-function doEvent(run: Run, p: number, c: string, i: number): ActResult
+function doEvent(run: Run, p: number, c: string, i: number, j: number): ActResult
 {
     const ev = run.ev[p];
     if (!ev) return no("選ぶ出来事がない");
@@ -442,6 +443,15 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
         if (!was || !u) return no("そのカードは強くできない");
         return done("カードが「" + cardLabel(u) + "」になった（" + upgradeText(was, u) + "）。", ev.type === "rest" ? "rest" : undefined);
     }
+    if (c === "merge")                                               // 錬金の釜：デッキの i 番目と j 番目を、ずっと残る1枚にする
+    {
+        const d = (run.members[p] as Member).deck, x = d[i], y = d[j], made = mergeAt(d, i, j);
+        if (!x || !y || !made) return no(MERGE_NO);
+        close(run, p);
+        const text = "錬金の釜：" + (made.id === x.id ? "「" + cardLabel(made) + "」になった（" + mergeText(x, y, made) + "）。" : mergeText(x, y, made));
+        return yes({ msg: text, log: text, ev: { id: POT_ID, story: ["光がおさまると、釜の底に、カードが1枚だけ残っていた。"], gains: [...(made.id === x.id ? [mergeText(x, y, made)] : []), "「" + cardLabel(made) + "」が、デッキに入った"], fight: false } });
+    }
+    if (c === "skip" && ev.type === "merge") return done("合成はしなかった。");
     if (c === "skip" && ev.type === "upgrade") return done("カードは強くしなかった。");
     if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。", "trap"); }
     retreat(fs, p, ev.back); delete run.ev[p]; advance(run);       // skip（引き返す）

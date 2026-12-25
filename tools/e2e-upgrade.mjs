@@ -82,10 +82,16 @@ try
     ok("待っている人は、選んでいる所を観戦できる（押せない）", (await host.page.$("[data-act=uppick],[data-act=upok],[data-act=skip]")) === null);
 
     await guest.page.click(".upbag .t-atk", F); await guest.page.click("[data-act=upok]", F);
+    await has(guest, "[data-act=potpick]"); await sleep(300); const two = await plus();
+    ok("2枚目は、選んだ攻撃のカードが強くなる", two.length === 2 && two.some(c => c.a > 0), JSON.stringify(two));
+    const n0 = (await deck(host)).length;
+    for (let k = 0; k < 2; k++) await guest.page.click(".upbag .t-def.mg-can, .upbag .t-def.mg-mate", F);
+    await shot(guest, "guest-pot"); await guest.page.click("[data-act=potok]", F); await has(guest, "[data-act=evnext]"); await sleep(300);
+    const d = await deck(host); ok("釜の合成も、ゲストが選んだ2枚だけが、ホストの側で1枚になる", d.length === n0 - 1, JSON.stringify(d.filter(c => c.n > 0)));
+    await guest.page.click("[data-act=evnext]", F);
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map" && !document.querySelector(".upbag"), null, { timeout: 8000 });
     await sleep(300);
-    const two = await plus(), [a, b] = [await bar(host.page), await bar(guest.page)];
-    ok("2枚目は、選んだ攻撃のカードが強くなる", two.length === 2 && two.some(c => c.a > 0), JSON.stringify(two));
+    const [a, b] = [await bar(host.page), await bar(guest.page)];
     ok("2人とも地図にもどり、2人の画面の「体力と状態」が一致する", a === b, a);
     ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }

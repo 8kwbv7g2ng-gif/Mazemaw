@@ -1,9 +1,9 @@
 import data from "../../data/events.json";
 import tiesData from "../../data/ties.json";
-import { Card, cardDef } from "./cards";
+import { Card, cardDef, partnersOf } from "./cards";
 import { ITEM_MAX, gearDef, gearList } from "./gear";
 import type { Run, Member } from "./run";
-import { addCard, battleOf, gainRelic, queueUpgrades, rewardChoices, withRng } from "./run";
+import { addCard, battleOf, gainRelic, queueMerge, queueUpgrades, rewardChoices, withRng } from "./run";
 import { maxHpIn } from "./battle";
 import { maxHpOf, passiveSum } from "./passives";
 import { revealAround } from "./floor";
@@ -15,15 +15,15 @@ import { NextStep, addNext, nextText } from "./nextfx";
  * ひとつの出来事＝いくつかの選択肢。選択肢は、steps（効果の並び）を順に行う。種類は events.json の _steps を見る。
  */
 export type EventStep =
-    | { hp: number } | { hpAll: number } | { maxHp: number } | { coin: number } | { card: number } | { upgrade: number } | { relic: number } | { item: number | string }
+    | { hp: number } | { hpAll: number } | { maxHp: number } | { coin: number } | { card: number } | { upgrade: number } | { merge: number } | { relic: number } | { item: number | string }
     | { reveal: number } | { next: NextStep } | { fight: EventStep[] }
     | { chance: number; then: EventStep[]; else?: EventStep[] } | { msg: string };
 /** p のパッシブを選んでいると、さらに起きること。luck は、その選択肢の成功率の上乗せ（％） */
 export interface EventBoost { p: string; luck?: number; steps?: EventStep[] }
 /** who：そのキャラだけに出る選択肢 */
 export interface EventChoice { label: string; need?: { coin?: number }; steps: EventStep[]; who?: string; boost?: EventBoost }
-/** gamble：賭けのイベント（「ギャンブルマス」を強くするカードとパッシブが効く）。art：背景の絵の中身（無ければ、絵は無い）。chars・say：関係のある2人のイベントの、2人とせりふ */
-export interface EventDef { id: string; name: string; text: string; solo?: boolean; floors?: number[]; gamble?: boolean; art?: string; chars?: string[]; say?: [string, string][]; choices: EventChoice[] }
+/** gamble：賭けのイベント（「ギャンブルマス」を強くするカードとパッシブが効く）。art：背景の絵の中身（無ければ、絵は無い）。placed：くじでは出ず、地図を作るときに置く（錬金の釜）。chars・say：関係のある2人のイベントの、2人とせりふ */
+export interface EventDef { id: string; name: string; text: string; solo?: boolean; floors?: number[]; gamble?: boolean; placed?: boolean; art?: string; chars?: string[]; say?: [string, string][]; choices: EventChoice[] }
 
 export const CURSED_CHEST_PERCENT = (data as { cursedChestPercent?: number }).cursedChestPercent ?? 0;
 export const CURSED_CHEST_ID = "e4";
@@ -39,7 +39,7 @@ export const tieOf = (a: string, b: string): EventDef | undefined => TIES.find(e
 /** この階・この人数で出られるイベント。used（この挑戦でもう起きたもの）は除く。全部起きてしまったら、また出す */
 export function eventsFor(floorNo: number, players: number, used: readonly string[] = []): EventDef[]
 {
-    const all = EVENTS.filter(e => (players > 1 || e.solo !== false) && (!e.floors || e.floors.includes(floorNo)));
+    const all = EVENTS.filter(e => !e.placed && (players > 1 || e.solo !== false) && (!e.floors || e.floors.includes(floorNo)));
     const fresh = all.filter(e => !used.includes(e.id));
     return fresh.length ? fresh : all;
 }
@@ -51,6 +51,7 @@ export const choicesFor = (def: EventDef, m: Member): { c: EventChoice; i: numbe
 export function choiceBlock(m: Member, c: EventChoice): string | null
 {
     if (c.who !== undefined && c.who !== m.char) return "このキャラには選べない";
+    if (c.steps.some(s => "merge" in s) && !m.deck.some((_, i) => partnersOf(m.deck, i).length)) return "合わせられる2枚が、デッキに無い";
     const need = c.need?.coin ?? 0;
     return m.coin < need ? currencyName + "が足りない（あと " + (need - m.coin) + "）" : null;
 }
@@ -68,6 +69,7 @@ function stepText(s: EventStep, luck: number): string
     if ("coin" in s) return currencyName + sign(s.coin);
     if ("card" in s) return "カード" + s.card + "枚";
     if ("upgrade" in s) return "カードを" + s.upgrade + "枚、選んで強くする";
+    if ("merge" in s) return "2枚を選んで合成する。戦いのあとも残る";
     if ("relic" in s) return "レリック" + s.relic + "つ";
     if ("item" in s) return typeof s.item === "string" ? (gearDef("item", s.item)?.name ?? "アイテム") + "1つ" : "アイテム" + s.item + "つ";
     if ("reveal" in s) return s.reveal + "マス先まで見える";
@@ -114,6 +116,7 @@ export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck 
             }
             else if ("card" in s) { for (let k = 0; k < s.card; k++) { const c = rewardChoices(run, 1, p)[0]; if (c) { addCard(run, p, c); gain("カード「" + cardLabel(c) + "」を手に入れた"); } } }
             else if ("upgrade" in s) { const n = queueUpgrades(run, p, s.upgrade); gain(n ? "カードを" + n + "枚、強くできる（このあと選ぶ）" : "強くできるカードがなかった"); }
+            else if ("merge" in s) { for (let k = 0; k < s.merge; k++) if (!queueMerge(run, p)) { gain("合わせられる2枚がなかった"); break; } }
             else if ("relic" in s) { for (let k = 0; k < s.relic; k++) { const r = gainRelic(run, p); gain(r ? "レリック「" + r.name + "」を手に入れた" : "もらえるレリックが無かった"); } }
             else if ("item" in s) { for (let k = 0; k < (typeof s.item === "string" ? 1 : s.item); k++) giveItem(run, p, typeof s.item === "string" ? s.item : null, gain); }
             else if ("reveal" in s) { const n = revealAround(run.floor, p, s.reveal); gain(n ? "地図に " + n + " マス、新しく見えた" : "まわりは、もう全部見えている"); }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { atkBonus, handAttack } from "../../src/core/battle.js";
-import { MERGE_NO, canUpgrade, partnersOf } from "../../src/core/cards.js";
+import { MERGE_NO, canUpgrade, mergeCard, partnersOf } from "../../src/core/cards.js";
+import { POT_ID } from "../../src/core/map.js"; import { publicView } from "../../src/core/floor.js";
 import { outcomeText } from "../../src/core/events.js";
 import { parseAction } from "../../src/core/protocol.js";
 import floors from "../../data/floors.json";
@@ -920,7 +921,7 @@ describe("relic（レリック）", () =>
     {
         const { r, stock } = shopAt2();
         const rel = stock.filter(g => g.kind === "relic");
-        expect(rel.length).toBe(2);
+        expect(rel.length).toBeGreaterThanOrEqual(2);                                       // レリックが得意な商人なら、3つ並ぶ
         act(r, 0, { t: "buy", sid: rel[0]!.sid });
         expect(r.members[0]!.relics.length).toBe(1);
         expect(applyAction(r, 1, { t: "buy", sid: rel[0]!.sid }).ok).toBe(false);          // 売り切れ
@@ -1065,7 +1066,7 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     function enter(r: Run, p: number): void
     {
         let f: [number, number] | null = null;
-        for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "mystery") { f = [x, y]; break; }
+        for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "mystery" && r.floor.map.tiles[y]![x]!.eid !== POT_ID) { f = [x, y]; break; }      // 錬金の釜は、下で別に確かめる
         const [x, y] = f!;
         const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
         r.floor.pos[p] = nb; act(r, p, { t: "move", x, y });
@@ -1091,6 +1092,7 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
             expect(m.hp).toBeGreaterThanOrEqual(1); expect(m.coin).toBeGreaterThanOrEqual(0);
             if (res.ok) { expect(res.note.ev!.id).toBe(def.id); expect(res.note.ev!.fight).toBe(battleOf(r, 0) !== null); expect(res.note.ev!.story.length + res.note.ev!.gains.length, def.id + "/" + k).toBeGreaterThan(0); }
             while (r.ev[0]?.type === "upgrade") act(r, 0, { t: "event", c: "up", i: m.deck.findIndex(c => canUpgrade(c)) });      // カードを強くする選択肢は、続けて選ぶ
+            if (r.ev[0]?.type === "merge") act(r, 0, { t: "event", c: "merge", i: 0, j: partnersOf(m.deck, 0)[0]! });              // 錬金の釜も、続けて2枚を選ぶ
             expect(r.ev[0]).toBeUndefined(); expect(parseSave(serialize(r)).ok).toBe(true);
         }
     });
@@ -1119,10 +1121,10 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     function choose(r: Run, p: number, id: string, k: number, char?: string): void { r.ev[p]!.eid = id; if (char) r.members[p]!.char = char; act(r, p, { t: "event", c: "opt", i: k }); }
     const all = [...EVENTS, ...TIES], idx = (id: string, label: string): number => eventDef(id)!.choices.findIndex(c => c.label === label);
 
-    it("数：新しい50個（どの階でも14・各階12ずつ）と、前からの4つ。2人のイベント21個。id は重ならない", () =>
+    it("数：新しい50個（どの階でも14・各階12ずつ）と、前からの4つと、錬金の釜。2人のイベント21個。id は重ならない", () =>
     {
-        expect(all.length).toBe(54 + 21); expect(new Set(all.map(e => e.id)).size).toBe(75);
-        const fresh = EVENTS.filter(e => !/^e\d$/.test(e.id)), at = (f: number): number => fresh.filter(e => e.floors?.[0] === f).length;
+        expect(all.length).toBe(55 + 21); expect(new Set(all.map(e => e.id)).size).toBe(76);
+        const fresh = EVENTS.filter(e => !/^e\d$/.test(e.id) && !e.placed), at = (f: number): number => fresh.filter(e => e.floors?.[0] === f).length;
         expect([fresh.filter(e => !e.floors).length, at(1), at(2), at(3)]).toEqual([14, 12, 12, 12]);
         for (const f of [1, 2, 3]) expect(eventsFor(f, 1).length).toBe(14 + 12 + 4);
     });
@@ -1247,6 +1249,53 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     {
         expect(parseAction({ t: "event", c: "up", i: 3 })).toEqual({ t: "event", c: "up", i: 3 });
         for (const i of [undefined, -1, 1.5, "0"]) expect(parseAction({ t: "event", c: "up", i })).toBeNull();
+    });
+    /** 錬金の釜のマスを踏ませる */
+    function enterPot(r: Run, p: number): [number, number]
+    {
+        const ts = r.floor.map.tiles, y = ts.findIndex(l => l.some(t => t.eid === POT_ID)), x = ts[y]!.findIndex(t => t.eid === POT_ID);
+        r.floor.pos[p] = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => ts[b]?.[a] && ts[b]![a]!.type !== "wall")!;
+        r.floor.step[p] = "move"; act(r, p, { t: "move", x, y }); return [x, y];
+    }
+    it("錬金の釜は、どの階にも必ず1か所ある。くじの？イベントからは出ない", () =>
+    {
+        const pots = (r: Run): number => r.floor.map.tiles.flat().filter(t => t.type === "mystery" && t.eid === POT_ID).length, where = new Set<string>();
+        for (const n of [1, 2, 3, 4]) for (let s = 1; s <= 30; s++)
+        {
+            const r = newRun(s, n); expect(pots(r)).toBe(1); where.add(r.floor.map.tiles.flat().findIndex(t => t.eid === POT_ID) + "");
+            for (let f = 1; f < 3; f++) { nextFloor(r); expect(r.floorIndex).toBe(f); expect(pots(r)).toBe(1); }
+        }
+        expect(where.size).toBeGreaterThan(20);                                                              // いつも同じ場所にはならない
+        expect(eventDef(POT_ID)?.placed).toBe(true); for (const f of [1, 2, 3]) for (const n of [1, 2]) expect(eventsFor(f, n).some(e => e.id === POT_ID)).toBe(false);
+    });
+    it("釜の合成：選んだ2枚が1枚になって、デッキにずっと残る。選んでいる途中でも保存できる", () =>
+    {
+        const r = newRun(5, 1); enterPot(r, 0); expect(r.ev[0]!.eid).toBe(POT_ID); expect(r.used).toEqual([]);
+        act(r, 0, { t: "event", c: "opt", i: 0 }); expect(r.ev[0]!.type).toBe("merge"); expect(r.floor.step[0]).toBe("event");
+        const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
+        const q = back.run, m = q.members[0]!, n0 = m.deck.length, x = m.deck[1]!, y = m.deck[0]!, other = m.deck.findIndex(c => c.g > 0), rest = JSON.stringify(m.deck.slice(2));
+        m.deck.push({ a: 5, g: 0, n: 0, id: "k7" });
+        for (const [i, j] of [[0, 0], [0, n0], [0, 99], [-1, 0]] as const) expect(applyAction(q, 0, { t: "event", c: "merge", i, j }).ok, i + "/" + j).toBe(false);
+        expect(applyAction(q, 0, { t: "event", c: "merge" }).ok).toBe(false); expect(m.deck.length).toBe(n0 + 1); expect(other).toBeGreaterThan(1);
+        m.deck.pop(); const note = applyAction(q, 0, { t: "event", c: "merge", i: 1, j: 0 });
+        expect(m.deck.length).toBe(n0 - 1); expect(m.deck[0]).toEqual(mergeCard(x, y)); expect(JSON.stringify(m.deck.slice(1))).toBe(rest);
+        expect(note.ok && note.note.ev!.id).toBe(POT_ID); expect(q.ev[0]).toBeUndefined(); expect(sceneOf(q, 0)).toBe("map");
+        const b = startSoloBattle(q, 0); expect([...b.st[0]!.hand, ...b.st[0]!.draw].filter(c => c.n === 1).length).toBe(1);      // 次の戦いにも、合成したまま出る
+        b.enemy.hp = 1; b.st[0]!.hand = [{ a: 99, g: 0, n: 0 }]; b.st[0]!.energy = 1; act(q, 0, { t: "card", i: 0 }); expect(m.deck.filter(c => c.n === 1).length).toBe(1);
+    });
+    it("釜は1人1回ずつ。やめても、ほかの人は使える。合わせられる2枚が無ければ、入れられない", () =>
+    {
+        const r = newRun(5, 2), [x, y] = enterPot(r, 0), t = r.floor.map.tiles[y]![x]!;
+        act(r, 0, { t: "event", c: "opt", i: 0 }); const n = r.members[0]!.deck.length; act(r, 0, { t: "event", c: "skip" }); expect(r.members[0]!.deck.length).toBe(n); expect(t.done).toEqual([0]);
+        enterPot(r, 1); expect(r.ev[1]!.eid).toBe(POT_ID); r.members[1]!.deck = [{ a: 6, g: 0, n: 0 }, { a: 5, g: 0, n: 0, id: "k7" }];
+        const no = applyAction(r, 1, { t: "event", c: "opt", i: 0 }); expect(no.ok ? "" : no.reason).toContain("合わせられる2枚"); act(r, 1, { t: "event", c: "opt", i: 1 }); expect(t.done).toEqual([0, 1]);
+    });
+    it("釜の場所は、見つけるまで、通信で配る地図に入らない。操作は、2枚が決まっていなければ受け取らない", () =>
+    {
+        const r = newRun(5, 2), pots = (): number => publicView(r.floor).map.tiles.flat().filter(t => t.eid !== undefined).length;
+        expect(pots()).toBe(0); enterPot(r, 0); expect(pots()).toBe(1);
+        expect(parseAction({ t: "event", c: "merge", i: 3, j: 0 })).toEqual({ t: "event", c: "merge", i: 3, j: 0 });
+        for (const [i, j] of [[undefined, 1], [1, undefined], [-1, 0], [0, -1], [0, 1.5], ["0", 1]]) expect(parseAction({ t: "event", c: "merge", i, j })).toBeNull();
     });
     it("？イベントのマスの数：1〜2人は各階3個、3〜4人は4個", () =>
     {

@@ -1,6 +1,6 @@
 // 強くするカードを選ぶ画面（休憩と、イベントでもらった強化）。並びと大きさは仮（モックは無い）。左でカードを押すと、右に、強くした後の姿と数字が出る。
 import { canUpgrade, upgradeText, upgraded, type Card } from "../core";
-import { groupCards } from "./cardlist";
+import { groupCards, same } from "./cardlist";
 import { cardHtml } from "./cardview";
 import { SIZE, UNWATCH_TOP } from "./skin";
 
@@ -8,11 +8,9 @@ import { SIZE, UNWATCH_TOP } from "./skin";
 export interface UpgradeScene { deck: readonly Card[]; pick: number | null; rest: boolean; who: string | null; party: boolean; more: number }
 
 /** 一覧の左のはしと幅（スクロールの棒が出ても、列が減らない幅にする）。仲間がいるときは、左の仲間の行をよける */
-const LIST = { solo: { left: 14, w: 580 }, party: { left: 154, w: 462 } } as const;
+export const LIST = { solo: { left: 14, w: 580 }, party: { left: 154, w: 462 } } as const;
 /** 右の欄：左のはしと幅、大きなカードの場所、数字・ボタン・案内の高さの位置 */
-const SIDE = { left: 622, w: 166, cardLeft: 631, cardTop: 80, num: 290, ok: 318, no: 370, hint: 150 } as const;
-
-const same = (a: Card, b: Card): boolean => a.a === b.a && a.g === b.g && a.n === b.n && a.id === b.id;
+export const SIDE = { left: 622, w: 166, cardLeft: 631, cardTop: 80, num: 290, ok: 318, no: 370, hint: 150 } as const;
 
 export function upgradeHtml(s: UpgradeScene): string
 {

@@ -90,6 +90,12 @@ async function tab()
             {
                 await page.click("[data-act=uppick]", { force: true }); await page.click("[data-act=upok]", { force: true }); upped++;
             }
+            if (await page.$("[data-act=potpick]"))                        // 錬金の釜は、同じカードを2回押して、2枚を合成する（はじめのデッキには、同じカードがある）
+            {
+                for (let t = 0; t < 2; t++) await page.click("[data-act=potpick]", { force: true });
+                await page.click("[data-act=potok]", { force: true });
+                if ((await screen(page)) !== "result") bad.push(name + "/" + k + "：合成の結果が出ない"); else await page.click("[data-act=evnext]", { force: true });
+            }
             const s = await screen(page);
             if (s !== "map" && s !== "battle") bad.push(name + "/" + k + "：結果のあと " + s);
         }

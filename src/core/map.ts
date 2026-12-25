@@ -1,3 +1,4 @@
+import eventsData from "../../data/events.json";
 import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
@@ -22,6 +23,9 @@ export type Good =
 export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; trod?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; mer?: string; fav?: GoodGroup; eid?: string; known?: boolean; met?: { r: number; ps: number[] } }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
+
+/** 錬金の釜（デッキの2枚を合成できるイベント）。くじで選ばず、地図を作るときに、？イベントのマスから決めておく（毎回、必ず出会えるように。2026-12-25 ユーザー決定） */
+export const POT_ID = "a01";
 
 const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number>; mysteryByPlayers: Record<string, number> };
 const clampN = (players: number): string => String(Math.min(4, Math.max(2, players)));
@@ -101,5 +105,7 @@ export function genFloorMap(rng: Rng, players: number): FloorMap
     (tiles[start[1]] as Tile[])[start[0]] = { type: "start", seen: true, cleared: true };
     (tiles[boss[1]] as Tile[])[boss[0]] = { type: "boss", seen: false, cleared: false };
     for (const [x, y] of rest) (tiles[y] as Tile[])[x] = { type: shuffled.pop() ?? "empty", seen: false, cleared: false };
+    const spots = rest.map(([x, y]) => (tiles[y] as Tile[])[x] as Tile).filter(t => t.type === "mystery");
+    for (const t of rng.shuffle(spots).slice(0, eventsData.potsPerFloor)) t.eid = POT_ID;
     return { w, h, start, boss, tiles };
 }

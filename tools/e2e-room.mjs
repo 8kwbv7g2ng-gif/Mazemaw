@@ -153,7 +153,8 @@ try
         if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
         {
             await sleep(400); loots++;
-            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            let [x, y] = [await bar(host.page), await bar(guest.page)];
+            for (let k = 0; k < 13 && x !== y; k++) { await sleep(200); [x, y] = [await bar(host.page), await bar(guest.page)]; }      // 機械が重いと、届くのが 0.4 秒より遅れる。本物の食い違いは、受け取るまで残るので、3秒待っても消えない
             if (x !== y) lootBad ||= x + " ≠ " + y;
         }
         if (a === "end" || b === "end") break;
