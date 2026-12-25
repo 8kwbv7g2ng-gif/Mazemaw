@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>BGMの聞き比べ</title>
+<meta name="claude:search" content="ゲーム Mazemaw の BGM の候補を聞き比べるページ。タイトル・戦闘・地図・ショップの4つの場面に5曲ずつ、全部で20曲。曲を押すと繰り返し流れ、場面ごとに1曲選んで、選んだ内容をコピーできる。夜の迷宮の絵を背景にした暗い画面。サウンドトラックの試聴ページのような形。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#14111a;--panel:#2f2838;--ink:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--line:#4a4254;--go:#4a3a20}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:170px}
+h1,h2,b,button{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400}
+header,.head{position:relative;background-size:cover;background-position:center;display:flex;align-items:flex-end}
+header{min-height:min(52vw,400px);background-image:linear-gradient(transparent 45%,var(--bg)),url(img/title.webp);background-position:center top}
+.head{min-height:min(40vw,300px);margin-top:56px}
+.in{width:100%;max-width:980px;margin:auto;padding:0 max(16px,4vw)}
+header .in,.head .in{margin-bottom:0;padding-bottom:12px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:0;text-shadow:0 2px 12px var(--bg)}
+h2{font-size:clamp(30px,5vw,42px);line-height:1.1;margin:0;text-shadow:0 2px 12px var(--bg)}
+p{margin:6px 0;max-width:44em}
+.head p{text-shadow:0 1px 8px var(--bg),0 0 3px var(--bg)}
+ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--panel);border-radius:10px;overflow:hidden;border:2px solid transparent}
+li.now{border-color:var(--gold)}
+button{font-size:16px;color:var(--ink);background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid #7fe3ff;outline-offset:-3px}
+.play{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-items:center;text-align:start;padding:12px 8px 12px 12px}
+.play svg{width:44px;height:44px;grid-row:span 2}
+.play b{font-size:20px;line-height:1.25}
+.play small{display:inline-block;font:700 13px "Zen Maru Gothic",sans-serif;color:#1e1a24;background:var(--gold);border-radius:4px;padding:1px 7px;margin-inline-start:8px;vertical-align:3px}
+.play span{font:14px/1.5 "Zen Maru Gothic",sans-serif;color:var(--sub)}
+.wave{grid-column:1/-1;display:flex;align-items:center;gap:2px;height:34px;padding:0 12px 10px;cursor:pointer}
+.wave i{flex:1;background:#6b6078;border-radius:1px}
+.wave i.on{background:var(--gold)}
+.pick{align-self:center;margin:0 12px;padding:0 16px;border:2px solid var(--ink);border-radius:8px}
+.pick[aria-pressed=true]{background:var(--go);border-color:var(--gold);color:var(--gold)}
+footer{position:fixed;inset:auto 0 0;background:#1e1a24;border-top:2px solid var(--line);padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+footer .in{display:grid;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.row button{border:2px solid var(--ink);border-radius:8px;padding:0 14px}
+#copy{background:var(--go);border-color:var(--gold);color:var(--gold)}
+#copy{margin-inline-start:auto}
+label{display:flex;align-items:center;gap:8px;font-size:14px}
+input{accent-color:var(--gold);width:110px;height:44px}
+#name{font-size:16px}#sum{font-size:14px;color:var(--sub)}#sum em{font-style:normal;color:var(--gold)}
+.top .head{min-height:0;margin-top:20px;background:none!important}
+@media(max-width:520px){label{display:none}.row{gap:8px}.row button{padding:0 11px;font-size:15px}.pick{margin:0 10px 0 4px;padding:0 11px}.play b{font-size:18px}}
+</style></head><body>
+<header><div class="in"><h1>BGMの聞き比べ</h1></div></header>
+<div class="in"><p>4つの場面に、5曲ずつあります。曲を押すと流れ、終わりまで来ると頭へ戻って、ずっと続きます。気に入った曲の「選ぶ」を場面ごとに1つ押し、下の「選曲をコピー」を押して、チャットに貼ってください。</p></div>
+<main></main>
+<footer><div class="in">
+<div><span id="name">曲を押すと流れます</span><br><span id="sum"></span></div>
+<div class="row"><button id="stop">止める</button><button id="seam">つなぎ目を聞く</button><label for="vol">音量<input id="vol" type="range" min="0" max="100" value="70"></label><button id="copy">選曲をコピー</button></div>
+</div></footer>
+<script src="tracks.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), PAD=.25, KEY='mazemaw-bgm-pick';
+let picks={}; try{picks=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const all=SCENES.flatMap(s=>s.tracks.map((t,i)=>({...t,scene:s,no:i+1})));
+const tri='<path d="M17 13l15 9-15 9z"/>', bar='<path d="M15 13h5v18h-5zM24 13h5v18h-5z"/>';
+$('main').innerHTML=SCENES.map((s,k)=>`<section${k?'':' class="top"'}><div class="head" style="background-image:linear-gradient(transparent 25%,var(--bg)),url(img/${s.img}.webp)"><div class="in"><h2>${s.name}</h2><p>${s.about}</p></div></div><div class="in"><ul>${s.tracks.map((t,i)=>`<li data-id="${t.id}"><button class="play" aria-label="${s.name}${i+1} ${t.name}を流す"><svg viewBox="0 0 44 44" aria-hidden="true" fill="#1e1a24"><circle cx="22" cy="22" r="21" fill="#ffb85c"/><g>${tri}</g></svg><b>${i+1}　${t.name}${t.best?'<small>おすすめ</small>':''}</b><span>${t.about}</span></button><button class="pick" aria-pressed="false" aria-label="${s.name}は${i+1} ${t.name}を選ぶ">選ぶ</button><div class="wave" aria-hidden="true">${t.peaks.map(p=>`<i style="height:${Math.round(12+p*88)}%"></i>`).join('')}</div></li>`).join('')}</ul></div></section>`).join('');
+let ac,out,cur=null,token=0; const bufs={};
+const setVol=()=>{ if(out) out.gain.setTargetAtTime((+$('#vol').value/100)**1.6*1.4,ac.currentTime,.03) };
+function stop(){ if(cur){ const c=cur; c.g.gain.setTargetAtTime(0,ac.currentTime,.12); c.src.stop(ac.currentTime+.8); cur=null } token++; show() }
+async function play(t,at=0){
+  if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.connect(ac.destination); setVol() }
+  ac.resume(); stop(); const my=token; $('#name').textContent='読みこみ中：'+t.name;
+  try{ bufs[t.id]??=await ac.decodeAudioData(await (await fetch('audio/'+t.id+'.mp3')).arrayBuffer()) }
+  catch{ $('#name').textContent='曲を読みこめませんでした。もう一度押してください'; return }
+  if(my!==token) return;
+  const src=ac.createBufferSource(), g=ac.createGain(); src.buffer=bufs[t.id]; src.loop=true; src.loopStart=PAD; src.loopEnd=PAD+t.len;
+  g.gain.setValueAtTime(0,ac.currentTime); g.gain.linearRampToValueAtTime(1,ac.currentTime+.25); src.connect(g).connect(out); src.start(0,PAD+at);
+  cur={t,src,g,t0:ac.currentTime-at}; show();
+}
+function show(){
+  for(const li of document.querySelectorAll('li')){ const on=cur?.t.id===li.dataset.id; li.classList.toggle('now',on); li.querySelector('g').innerHTML=on?bar:tri; if(!on) li.querySelectorAll('.wave i.on').forEach(e=>e.classList.remove('on')) }
+  $('#name').textContent=cur?`${cur.t.scene.name}${cur.t.no}　${cur.t.name}`:'曲を押すと流れます';
+}
+function sum(){
+  for(const li of document.querySelectorAll('li')){ const t=all.find(t=>t.id===li.dataset.id), on=picks[t.scene.id]===t.id, b=li.querySelector('.pick'); b.setAttribute('aria-pressed',on); b.textContent=on?'選んだ':'選ぶ' }
+  $('#sum').innerHTML=SCENES.map(s=>{const t=all.find(t=>t.id===picks[s.id]); return s.name+' '+(t?`<em>${t.no}</em>`:'まだ')}).join('・');
+}
+$('main').addEventListener('click',e=>{
+  const li=e.target.closest('li'); if(!li) return; const t=all.find(t=>t.id===li.dataset.id);
+  if(e.target.closest('.pick')){ if(picks[t.scene.id]===t.id) delete picks[t.scene.id]; else picks[t.scene.id]=t.id; try{localStorage.setItem(KEY,JSON.stringify(picks))}catch{} sum(); return }
+  const w=e.target.closest('.wave'); if(w){ const r=w.getBoundingClientRect(); play(t,Math.max(0,Math.min(.98,(e.clientX-r.left-12)/(r.width-24)))*t.len); return }
+  if(cur?.t.id===t.id) stop(); else play(t);
+});
+$('#stop').onclick=()=>ac&&stop(); $('#vol').oninput=setVol;
+$('#seam').onclick=()=>{ if(cur) play(cur.t,Math.max(0,cur.t.len-4)); else $('#name').textContent='先に、聞きたい曲を流してください' };
+$('#copy').onclick=async()=>{ const txt='BGMは、'+SCENES.map(s=>{const t=all.find(t=>t.id===picks[s.id]); return s.name+'：'+(t?t.no+'「'+t.name+'」':'まだ決めていない')}).join('、'); try{ await navigator.clipboard.writeText(txt); $('#copy').textContent='コピーした' }catch{ $('#sum').textContent=txt; $('#copy').textContent='上の文を長押しでコピー' } setTimeout(()=>{$('#copy').textContent='選曲をコピー'},2500) };
+setInterval(()=>{ if(!cur) return; const p=((ac.currentTime-cur.t0)%cur.t.len)/cur.t.len; document.querySelectorAll(`li[data-id=${cur.t.id}] .wave i`).forEach((e,i,a)=>e.classList.toggle('on',i/a.length<=p)) },120);
+sum();
+}
+</script></body></html>

@@ -45,6 +45,8 @@ import { takeShelf } from "./trades";
 import { AFTER_BOSS, FOE_TURN, hideBand, showBand } from "./turnband";
 import { mountStones } from "./stone";
 import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
+import { musicChanged, playMusic, startMusic } from "./bgm";
+import { trackOf } from "./music";
 import { END, PLAY, prefs, TURN } from "./settings";
 import { closeSettings, escSettings, loadPrefs, openSettings, settingsOpen } from "./settingsview";
 import { esc } from "./text";
@@ -1114,6 +1116,7 @@ const settingsHost = {
     {
         if (key === "shake") tryShake();                      // 変えたらすぐ、どうなるかを見せる
         else if (key === "dust") wakeBackdrop();
+        else if (key === "master" || key === "bgm" || key === "mute") musicChanged();
         else if (key === "turn") { if (prefs.turn !== TURN.off) flashTurn(); }
         else if (key === "left" || key === "play" || key === "watch") { app.ready = null; app.noAuto = false; render(); }
     },
@@ -1197,6 +1200,7 @@ function render(): void
     const seen = app.watch !== null && sc === "map" ? app.watch : ME, found = sc === "event" || (sc === "map" && app.watch !== null) ? app.run?.ev[seen]?.type : undefined;
     const inShop = found === "shop", inChest = found === "chest", inLoot = found === "reward";      // 店・宝箱・ご褒美（戦った場所に落ちている）は、戦闘と同じ階の床に置く
     stageEl.toggleAttribute("data-loot", inLoot);
+    playMusic(trackOf(sc, inBattle, inShop));
     if (!inBattle) app.pile = null;
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
@@ -1442,6 +1446,7 @@ export function start(stage: HTMLElement, rot: HTMLElement): void
 {
     stageEl = stage; rotEl = rot;
     loadPrefs(stage);
+    startMusic();
     addEventListener("keydown", e => { if (e.key === "Escape" && !e.repeat) onEsc(); });
     initHand(stage, handHost);
     stage.addEventListener("click", onClick);
