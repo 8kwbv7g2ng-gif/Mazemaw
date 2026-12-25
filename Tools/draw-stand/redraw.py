@@ -25,13 +25,15 @@ def under(name, v):
 
 
 def tone(im, gains):
-    """描き直した所の、決めた色みだけに倍率（赤・緑・青）をかけて、まわりの服の色にそろえる（orange＝橙や茶、green＝服の緑、dark＝黒い布。肌・白・紺・目の色は変えない）"""
+    """描き直した所の、決めた色みだけに倍率（赤・緑・青）をかけて、まわりの服の色にそろえる（orange＝橙や茶、green＝服の緑、dark＝黒い布、skin＝白すぎる肌。書いていない色みと、白・紺・目の色は変えない）"""
     a = np.asarray(im).astype(np.float32)
     r, g, b = (a[..., i] for i in range(3))
     hi = np.maximum(a.max(2), 1)
     s = (g - np.maximum(r, b)) / hi
-    weight = {"orange": (((r - b) / hi - .35) / .3).clip(0, 1), "green": (s / .12).clip(0, 1) * ((.55 - s) / .1).clip(0, 1),
-              "dark": ((115 - hi) / 30).clip(0, 1) * ((34 - hi + a.min(2)) / 10).clip(0, 1)}
+    warm = (r - b) / hi
+    weight = {"orange": ((warm - .35) / .3).clip(0, 1), "green": (s / .12).clip(0, 1) * ((.55 - s) / .1).clip(0, 1),
+              "dark": ((115 - hi) / 30).clip(0, 1) * ((34 - hi + a.min(2)) / 10).clip(0, 1),
+              "skin": ((warm - .04) / .03).clip(0, 1) * ((.5 - warm) / .1).clip(0, 1) * ((hi - 90) / 40).clip(0, 1)}
     for k, v in gains.items():
         w = weight[k][..., None]
         a = a * (1 - w + w * np.array(v, np.float32))
