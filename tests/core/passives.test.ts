@@ -299,7 +299,7 @@ const T: Record<string, () => void> = {
     "lotta-1C": () => { expect(me(fight(["lotta-1C"], { coin: 35 })).block).toBe(3); const b = fight(["lotta-1C"], { coin: 100 }); expect(me(b).block).toBe(5); turn(b); expect(me(b).block).toBe(5); },
     "lotta-2A": () => { const w0 = gamble([]).win, w1 = gamble(["lotta-2A"]).win; expect(w1 - w0).toBeGreaterThan(400 * 0.08); expect(w1 - w0).toBeLessThan(400 * 0.22); },
     "lotta-2B": () => { expect(gamble(["lotta-2B"]).diffs).toEqual([-10, 20]); },
-    "lotta-2C": () => { expect(priceFor({ relics: [], passives: ["lotta-2C"] }, 100)).toBe(90); expect(priceFor({ relics: [], passives: ["lotta-2C"] }, 0)).toBe(0); },
+    "lotta-2C": () => { expect(priceFor({ weapon: null, armor: null, items: [], relics: [], passives: ["lotta-2C"] }, 100)).toBe(90); expect(priceFor({ weapon: null, armor: null, items: [], relics: [], passives: ["lotta-2C"] }, 0)).toBe(0); },
     "lotta-3A": () => { expect(hit(fight(["lotta-3A"], { coin: 35 }), A)).toBe(9); expect(hit(fight(["lotta-3A"], { coin: 500 }), A)).toBe(14); },
     "lotta-3B": () =>
     {

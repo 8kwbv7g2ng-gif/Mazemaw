@@ -53,7 +53,7 @@ async function bot0(u)
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
-    else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
@@ -72,6 +72,28 @@ try
     await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("★ゲスト"), null, { timeout: 15000 });
     ok("ホストの部屋に、ゲストが出る。ゲストの画面では自分に★", true);
 
+    // キャラ：ゲストがジャックを選ぶ。選んでいる間にホストが選んでも、ゲストの画面は切りかわらない
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=yuno]", F); await host.page.click("[data-act=charok]", F);
+    await guest.page.waitForFunction(() => document.querySelector("[data-act=char][data-id=yuno] em")?.textContent === "ホスト", null, { timeout: 15000 });
+    ok("選んでいる途中に、ほかの人が選んだキャラが分かり、自分の選びかけは残る", await guest.page.evaluate(() => document.querySelector(".chr.on")?.dataset.id === "jack"));
+    await guest.page.click("[data-act=char][data-id=yuno]", F);
+    ok("ほかの人が選んだキャラは、押しても選べない", await guest.page.evaluate(() => document.querySelector(".chr[data-id=yuno]").disabled && document.querySelector(".chr.on").dataset.id === "jack"));
+    // 選びかけていたジャックを、ホストに先に取られる → 決められない。ホストが手放すと、また選べる
+    const hostPick = async id => { await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=" + id + "]", F); await host.page.click("[data-act=charok]", F); };
+    await hostPick("jack"); await guest.page.waitForFunction(() => document.querySelector("[data-act=charok]").disabled, null, { timeout: 15000 });
+    if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/room-chars.png" });
+    // 画面に届く前に押したつもりで、ボタンの「押せない」を外して送る。ホストが断り、理由が出る
+    await guest.page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
+    await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ジャックは、ほかの人が先に選んだ"), null, { timeout: 15000 });
+    ok("同時に選んで先に取られたら、理由が出て、前のキャラのまま", (await guest.page.textContent(".over")).includes("★ゲスト（ノア）"));
+    await hostPick("yuno"); await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ホスト（ユノ）"), null, { timeout: 15000 });
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await guest.page.click("[data-act=charok]", F);
+    for (const u of [host, guest]) await u.page.waitForFunction(() => { const t = document.querySelector(".over")?.textContent ?? ""; return t.includes("ホスト（ユノ）") && t.includes("ゲスト（ジャック）"); }, null, { timeout: 15000 });
+    ok("選んだキャラが、両方の部屋の画面に出る", true);
+    if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/room-lobby.png" });
+
     await host.page.click("[data-act=go]", F);
     // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });
@@ -83,6 +105,8 @@ try
     await host.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     ok("選び終わると、両方が地図の画面になる", true);
+    const chars = await host.page.evaluate(() => { const r = JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run); return Object.values((r.run ?? r).members).map(m => m.char).join(); });
+    ok("選んだキャラで始まる", chars === "yuno,jack", chars);
     const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl .who b,.pl.mate>b")].map(e => e.textContent));
     const hn = await names(host.page), gn = await names(guest.page);
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
@@ -102,7 +126,7 @@ try
     let auto = false, lost = 0;
 
     // 両方がしばらく遊ぶ
-    let rounds = 0, watched = false, watchText = "";
+    let rounds = 0, watched = false, watchText = "", loots = 0, lootBad = "";
     for (let i = 0; i < 60 && (i < 30 || !watched || !auto); i++)      // 場面は運で決まるので、見たい場面が来ていなければ、少し長く遊ぶ
     {
         await bot(host); await bot(guest); await sleep(120);
@@ -123,10 +147,19 @@ try
                 if (watched) await u.page.click("[data-act=unwatch]", F).catch(() => {}); break; }
             }
         if (process.env.DBG) console.log(i, a, b, await bar(host.page));
+        // ご褒美の画面が出ている間も、2人の画面の数が同じか（押すまで足さずに見せると、ここで食い違う）
+        if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
+        {
+            await sleep(400); loots++;
+            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            if (x !== y) lootBad ||= x + " ≠ " + y;
+        }
         if (a === "end" || b === "end") break;
         rounds++;
     }
     ok("待っている間に、ほかの人の画面を観戦できた（見るだけの表示）", watched, watchText);
+    if (loots) ok("ご褒美の画面が出ている間も、2人の画面の「体力と状態」が一致する（" + loots + "回）", !lootBad, lootBad);
+    else console.log("--  ご褒美の画面は、今回は出なかった（未確認）");
     ok("待っている間、相手が戦っているか選んでいれば、観戦のボタンがいつもある", lost === 0, "無かった回数 " + lost);
     ok("「自動で観戦」をオンにしたゲストは、押さなくても観戦に入った", auto);
     const flashes = [await host.page.evaluate(() => window.flashes), await guest.page.evaluate(() => window.flashes)];
@@ -155,6 +188,7 @@ try
         const code2 = await host.page.evaluate(() => document.querySelector(".over .t").textContent);
         const g2 = await open("ゲスト"); await enterMenu(g2); await g2.page.fill("#cd", code2); await g2.page.click("[data-act=join]", F);
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
+        ok("続きからの部屋では、キャラは選べない（前のキャラのまま）", (await host.page.$("[data-act=chars]")) === null && (await g2.page.$("[data-act=chars]")) === null);
         await host.page.click("[data-act=go]", F);
         await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });

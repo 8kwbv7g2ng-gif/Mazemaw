@@ -1,11 +1,11 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, enemyIds, groupRule } from "./enemies";
-import { relicSum } from "./relic";
+import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
-import { bonusOf } from "./gear";
+import { battlePerks, bonusOf, perkSum } from "./gear";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
 import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -32,17 +32,22 @@ import { Rng } from "./rng";
  *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
  *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
+ *  10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ *        （9 → 10 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
+ *  11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
+ *        （10 → 11 の変換：誰が踏んだかの記録が無いので、見えているマスは、全員が踏んだことにする）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 11;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string }
+/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように） */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string }
 
 export interface Run
 {
@@ -64,11 +69,12 @@ export interface Run
 const P = floors.player;
 export const MAX_FLOOR = floors.floors.length;
 
-export function newRun(seed: number, players: number): Run
+/** chars：人ごとに選んだキャラ（番号順）。選んでいない人は、番号から決まるキャラになる */
+export function newRun(seed: number, players: number, chars: readonly (string | undefined)[] = []): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p), passives: [] };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: chars[p] ?? defaultChar(p), passives: [] };
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), status: "playing" };
 }
@@ -161,10 +167,9 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
-        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); }
+        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); equipPerks(b, p, battlePerks(m)); }
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
 }
 
 /** 武器・防具の＋を、戦いに入れる */
@@ -182,6 +187,7 @@ export function joinRunBattle(run: Run, p: number): void
     const m = run.members[p] as Member;
     setBonus(run, b, p);
     withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin));
+    equipPerks(b, p, battlePerks(m));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
@@ -219,11 +225,21 @@ export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }
 
+/** まだ持っていないレリックを、ランダムに1つ手に入れる（同じレリックは、1人1つまで）。全部持っていたら undefined */
+export function gainRelic(run: Run, p: number): RelicDef | undefined
+{
+    const m = run.members[p] as Member, left = RELICS.filter(r => !m.relics.includes(r.id));
+    if (!left.length) return undefined;
+    const r = withRng(run, rng => rng.shuffle(left))[0] as RelicDef;
+    m.relics.push(r.id);
+    return r;
+}
+
 /** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
 /** 休憩で回復する量（レリックとパッシブを入れた数。画面にも、これを出す） */
-export const restAmount = (m: Member): number => P.heal + relicSum(m.relics, "restPlus") + passiveSum(m.passives, "restPlus");
+export const restAmount = (m: Member): number => P.heal + perkSum(m, "restPlus") + passiveSum(m.passives, "restPlus");
 
 /** 投資（パッシブ）：休憩で、コインを払って回復できるか。できるなら、払う額と回復の量 */
 export function restPay(m: Member): { coin: number; heal: number } | null
@@ -250,7 +266,7 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    const dmg = Math.ceil(P.trap * Math.max(0, 100 - perkSum(m, "trapHalf")) / 100);      // 幸運の硬貨・地図裏地の藍外套で、減る
     m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }
@@ -322,6 +338,14 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
         return { ...old, v: 4, members };
     },
+    9: old => ({ ...old, v: 10 }),
+    10: old =>
+    {
+        const all = Array.from({ length: typeof old.players === "number" ? Math.min(4, old.players) : 0 }, (_, p) => p);      // 人数がおかしいセーブは、あとの validate が断る
+        const floor = old.floor as { map?: { tiles?: { type?: string; seen?: boolean }[][] } } | undefined, tiles = floor?.map?.tiles;
+        if (!Array.isArray(tiles)) return { ...old, v: 11 };
+        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
+    },
 };
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -358,6 +382,9 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const map = x.floor.map;      // 地図のマスが欠けていると、読めたあとに、地図の画面で止まる
+    if (!isObj(map) || !Array.isArray(map.tiles) || map.tiles.length !== map.h) return null;
+    for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
     const bh = x.floor.bossHp;
     if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)

@@ -21,6 +21,7 @@ const slab = (...n: number[]): Pt[] =>
 };
 const PILE = [slab(4, 3, 16.6, 2.7, 17, 18.4, 4.4, 18.6), slab(8, 6.2, 20.4, 5.9, 20.8, 21.4, 8.4, 21.6)] as const;      // 上の札・下の札
 const TOSS = [slab(10.6, 3.7, 21.1, 6.3, 17.3, 21.5, 6.9, 18.9), slab(1.9, 6.1, 12.3, 3.5, 16.1, 18.7, 5.6, 21.3)] as const;
+const LOCK = slab(5, 10.6, 19, 10.4, 19.2, 21, 4.8, 21.2);
 const CARD = L(5.4, 3.6, 18.6, 3.2, 19, 20.6, 5.8, 20.9);
 
 const ART: Record<string, Art> = {
@@ -64,6 +65,11 @@ const ART: Record<string, Art> = {
     disc: {
         fill: [{ c: SKIN.cardBg, p: TOSS[1], a: 1 }, { c: SKIN.cardBg, p: TOSS[0], a: 1 }, { c: SKIN.ink, p: L(12.4, 7.2, 18.4, 8.7, 17.2, 13.4, 11.2, 11.9), a: 0.45 }],
         line: [{ p: [...TOSS[0], TOSS[0][0] as Pt], w: 1.7 }, { p: [[9.8, 4.2] as const, TOSS[1][1] as Pt, TOSS[1][0] as Pt, TOSS[1][7] as Pt, TOSS[1][6] as Pt, [9.4, 20.3] as const], w: 1.5 }],
+    },
+    // 錠前（まだ使えないキャラ）
+    lock: {
+        fill: [{ c: SKIN.gold, p: LOCK, a: 0.45 }],
+        line: [{ p: [...LOCK, LOCK[0] as Pt], w: 1.8 }, { p: L(7.6, 10.4, 7.6, 6.6, 9.4, 3.6, 12, 2.8, 14.6, 3.6, 16.4, 6.6, 16.4, 10.4), w: 2 }, { p: L(12, 14, 12.1, 17.6), w: 2.4 }],
     },
     // 手札の1枚
     card: { fill: [{ c: SKIN.cardBg, p: CARD, a: 1 }, { c: SKIN.ink, p: L(8.4, 7, 15.8, 6.8, 16, 12, 8.6, 12.2), a: 0.45 }], line: [{ p: [...CARD, CARD[0] as Pt], w: 2 }, { p: L(8.6, 15.4, 12, 15.2, 15.8, 15.5), w: 1.5 }] },

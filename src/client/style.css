@@ -234,7 +234,38 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bag.mid{width:576px}               /* 左右に、装備中のカード（wornHtml）を置くとき */
 /* 持ち物の左右に出す、装備中の武器・防具 */
 .worn{display:contents}             /* 囲みの分のすき間を、縦の並びに足さない */
-.worn .card{pointer-events:none}    /* 見るだけ。押しても何も起きないので、浮かせない */
+.worn .card{padding-top:4px;height:148px}   /* 変更前 136。絵と、2行の名前と「くわしく見る」を入れるため */
+.worn .card:hover{transform:none}   /* 押すと、くわしく見る画面が開く。手札とちがい、持ち上げない */
+.worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
+.worn .card .ds b{font-size:14px}
+.worn .card.none{pointer-events:none}
+/* 店の品物（カード・アイテム・レリック）。見るだけで、買うのは下のボタン。押しても何も起きないので、浮かせない */
+.goods{display:contents}
+.goods .card{pointer-events:none}
+/* 店の武器・防具：横長のカード。絵と段の札が左、名前と効果が右。位置と大きさは skin.ts の SHOP */
+.card.gear{display:flex;align-items:center;gap:7px;padding:0 6px;text-align:left}
+.card.gear:hover{transform:none;background:var(--tile)}
+.card.gear>span:first-child{flex:none;width:52px;text-align:center}
+.card.gear .itemart{margin:0 auto}
+.card.gear .tx{flex:1;min-width:0}
+.card.gear .nm{margin:0;line-height:1.2;white-space:nowrap}
+.card.gear .ds{margin:0;border:0;padding:0;line-height:1.25;white-space:nowrap}
+.card.gear .ds b{font-size:15px;line-height:1}
+.tier{display:inline-block;font-size:12px;line-height:1.25;white-space:nowrap;color:var(--sub)}
+.tier.rare{color:var(--gold)}
+/* 武器・防具を、くわしく見る画面 */
+.look{background:var(--dark);gap:12px}   /* 重なりの順は、足した順のまま（持ち物より上、通信の「止まった」より下）。z-index を上げると、「止まった」が隠れる */
+.look .in{display:flex;gap:24px;align-items:center;width:660px;text-align:left}
+.look .art{flex:none;border:2px solid var(--ink);border-radius:8px;background:var(--cardBg);padding:8px}
+.look .art.t-atk{border-color:var(--atk)}.look .art.t-def{border-color:var(--def)}
+.look .tx{flex:1;line-height:1.6}
+.look .tier,.look .kd{font-size:14px;margin-right:12px}
+.look .kd{color:var(--sub)}
+.look .t{font-family:var(--font-head);font-size:28px;line-height:1.3;margin-bottom:4px;color:var(--gold)}
+.look b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
+.look .hint{margin-top:10px;padding:8px 0 0 0;border-top:1px dashed var(--sub);font-size:14px}   /* もとの持ち主を考える手がかり */
+.look .nt{font-size:13px;color:var(--sub);min-height:20px}
+.look .bt{display:flex;gap:16px}
 .card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
 .card.none .nm{margin:0;font-size:14px;line-height:118px;color:var(--sub)}
 /* 店のレリック：横長のカード。絵が左、名前と説明が右 */
@@ -366,3 +397,90 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
 .bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
 .bfx>.plus{font-family:var(--font-head);font-size:24px;color:var(--gold);text-shadow:0 0 4px var(--dark),0 0 4px var(--dark),0 2px 2px var(--dark)}
+/* 戦いのご褒美：戦った場所の床に、手に入れた物が落ちている（絵は loot.ts）。床に物があるので、戦闘より下のほうまで床を見せる */
+#stage[data-loot] .veil{background:radial-gradient(ellipse 66% 78% at 50% 55%,transparent 45%,color-mix(in srgb,var(--dark) 70%,transparent)),linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 240px,color-mix(in srgb,var(--paper) 72%,transparent) 400px,var(--paper) 440px)}
+/* キャラは、戦闘と同じ絵を大きくして、手前に立たせる（足もとを軸に広げる） */
+.lootme{position:absolute;left:0;top:0;width:0;height:0;transform-origin:221px 222px;transform:translate(-114px,172px) scale(var(--big));pointer-events:none}
+.lootart{position:absolute;pointer-events:none;z-index:1}
+.lootart canvas{display:block}
+.lootart.dim{opacity:.7}   /* 「もらわない」を選んだあと。えらび直せるので、押せない印（.4）より濃くし、金の光も残す */
+.lootart.gone,.lootrelic.gone{animation:lootgone .45s ease-in forwards}
+.lootrelic{position:absolute;z-index:1;pointer-events:none}
+:is(.lootart,.lootrelic):has(+.lootdrop:hover){filter:brightness(1.18)}
+.lootdrop{position:absolute;z-index:3;text-wrap:balance;background:none;border:0;margin:0;padding:0;font-family:var(--font-body);font-size:12px;line-height:1.35;color:var(--text);cursor:pointer;text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark)}
+.lootdrop .hd,.loottx .hd{font-size:16px;white-space:nowrap}
+.lootdrop .hd b{font-weight:400;font-size:23px;color:var(--gold)}
+.lootdrop .rare{display:block;font-size:17px;color:var(--gold)}
+.lootdrop .rare small{font-size:12px;border:1px solid var(--gold);border-radius:4px;padding:0 5px;margin-left:6px}
+.loottx{width:190px;text-align:center;font-size:12px;line-height:1.35;z-index:3}
+.loottt{left:200px;width:400px;text-align:center;color:var(--gold);z-index:3}
+/* 押せる物は、後ろが金に光る。レリックは大きく光る */
+.lootglow{position:absolute;top:212px;width:176px;height:176px;margin-left:-88px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 34%,transparent),color-mix(in srgb,var(--gold) 13%,transparent) 45%,transparent);animation:lootglow 2.4s ease-in-out infinite alternate}
+.lootglow.rare{top:170px;width:260px;height:260px;margin-left:-130px;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 62%,transparent),color-mix(in srgb,var(--gold) 24%,transparent) 45%,transparent);animation-duration:1.4s}
+.lootdim{position:absolute;left:0;top:62px;width:100%;height:388px;background:color-mix(in srgb,var(--dark) 62%,transparent)}
+/* 大きく開いたカード。拡大ではなく、文字と絵をそれぞれ大きくする（小さい字も読めるように） */
+.bigs .card{width:148px;height:206px;border-radius:12px;transform:none;transform-origin:50% 50%;z-index:3;box-shadow:0 0 22px color-mix(in srgb,var(--gold) 30%,transparent),0 8px 14px var(--dark)}
+.bigs .card:hover{transform:translateY(-6px)}
+/* いま選んでいるカードは、色だけでなく、上がった位置でも分かるようにする */
+.bigs .card.sel{transform:translateY(-14px);box-shadow:0 0 22px var(--cyan),0 8px 14px var(--dark)}
+/* 観戦中は、見るだけ。押せる印（金の光・浮き・指の形）を出さない */
+.bigs .card[data-act=noop]{box-shadow:0 8px 14px var(--dark);cursor:default;transform:none}
+.bigs .play .art{border-radius:9px}
+.bigs .play .art img{top:9px;width:142px;height:122px}
+.bigs .play .art::after{height:42px}
+.bigs .play .cost{left:-10px;top:-10px;width:32px;height:32px;font-size:19px;line-height:28px}
+.bigs .play .up{left:-10px;top:24px;min-width:32px;font-size:17px;line-height:20px}
+.bigs .play .nm{left:18px;top:6px;font-size:19px;line-height:24px}
+.bigs .play .nm.s{font-size:18px}.bigs .play .nm.xs{font-size:16px}.bigs .play .nm.tight{font-size:15px;letter-spacing:0}
+.bigs .play .tx{min-height:78px;padding:12px 6px 23px;border-radius:0 0 9px 9px;font-size:15px}
+.bigs .play .tx b{font-size:22px}
+.bigs .play .t,.bigs .play .p{font-size:13px;line-height:1.25}
+.bigs .play .kd,.bigs .play .kd.s{bottom:4px;font-size:12px;line-height:16px;letter-spacing:0}
+@keyframes lootgone{to{transform:translateY(-46px) scale(.8);opacity:0}}
+@keyframes lootglow{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lootglow{animation:none}.lootart.gone,.lootrelic.gone{display:none}}
+/* キャラ選択（charselect.ts。仮）。置き方は、中央に大きなキャラ・下に役割ごとの顔・左にチーム・右に名前と説明 */
+/* 背景は戦闘の1階と同じ絵。キャラを大きく出すので、床が足もとに来るように、絵も大きくする */
+#stage[data-screen="chars"] .backdrop>i:not(.veil){transform:scale(1.4);transform-origin:50% 12%}
+#stage[data-screen="chars"] .veil{background:linear-gradient(to right,color-mix(in srgb,var(--paper) 80%,transparent),transparent 40% 60%,color-mix(in srgb,var(--paper) 86%,transparent)),linear-gradient(to bottom,transparent 270px,color-mix(in srgb,var(--paper) 92%,transparent) 306px)}
+/* 戦闘の .hero を、まるごと大きくして中央へ移す（足もと 221,212 → 400,290） */
+.chrstage{position:absolute;inset:0;pointer-events:none;transform-origin:221px 212px;transform:translate(179px,78px) scale(1.65)}
+.chrnone{left:340px;top:120px;opacity:.75}
+.chrtitle{left:22px;top:12px;font-size:18px;color:var(--sub)}
+.chrabout{left:566px;top:60px;width:220px;font-size:14px;line-height:1.6;word-break:auto-phrase}
+.chrabout .role{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--gold)}
+.chrabout .name{font-size:38px;line-height:1.25;transform:skewX(-6deg);transform-origin:0 100%;margin:2px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--gold)}
+.chrabout .skill{font-size:15px;color:var(--gold)}
+.btn.chrok{font-size:17px;z-index:3}
+.chrplate{border-radius:6px;background:var(--dark)}   /* 押せないボタンは透けるので、背景の絵に文字が埋もれないように、後ろへ敷く */
+/* チームの行 */
+.chrteam{left:22px;width:210px;height:40px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-left:3px solid var(--ink);border-radius:4px}
+.chrteam>*{position:absolute;left:48px}.chrteam .face{left:7px;top:3px}
+.chrteam b{top:2px;width:156px;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrteam small{top:20px;font-size:12px;line-height:16px;color:var(--sub)}
+.chrstatus{left:22px;top:242px;width:236px;font-size:13px;line-height:18px;text-align:left}   /* 部屋の知らせ。長い文は折り返す */
+/* ひとり用の左：物語と、そのキャラのカード2枚 */
+.chrstory{left:16px;top:42px;width:228px;padding:4px 6px;font-size:12px;line-height:17px;word-break:auto-phrase;background:color-mix(in srgb,var(--dark) 62%,transparent);border-radius:6px}
+.chrstory b,.chrcardname{display:block;font-weight:400;font-size:13px;line-height:16px;color:var(--gold)}
+.chrcardname{left:22px;top:138px}
+.chrcards{left:28px;top:162px;width:220px;padding:0;justify-content:flex-start}
+/* パッシブの一覧 */
+.over.chrpasview{background:var(--dark)}
+.chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
+.chrfloor{left:14px;width:42px;display:grid;place-items:center;font-size:17px;color:var(--gold)}
+.chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;word-break:auto-phrase;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
+.chrpas b{font-weight:400;font-size:16px;line-height:22px}.chrpas small{float:right;font-size:12px;line-height:22px;color:var(--cyan)}
+.chrteam.empty{opacity:.7}.chrteam.empty small{left:14px;top:12px}
+/* 役割ごとの、顔の札。斜めの札にし、中の絵と文字は、まっすぐに戻す */
+.chrrole{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;line-height:18px}
+.chrt{position:absolute;z-index:2;padding:0;overflow:hidden;transform:skewX(-6deg);background:var(--tile);border:2px solid var(--ink);border-radius:5px;color:var(--text);cursor:pointer}
+.chrt>*{transform:skewX(6deg)}
+.chrt>i{position:absolute;left:-7px;top:-25px;width:74px;height:74px}   /* 大きさは charselect.ts の TILE.w ＋ bleed×2。名前に隠れない所へ目が来るように、上へずらす */
+.chrt>b{position:absolute;left:-4px;right:-4px;bottom:0;padding:5px 0 2px;font-family:var(--font-head);font-weight:400;font-size:12px;line-height:14px;background:linear-gradient(to top,var(--dark) 55%,transparent)}
+.chrt>em{position:absolute;left:0;right:0;top:0;font-family:var(--font-body);font-style:normal;font-size:12px;line-height:15px;background:var(--dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 選んでいる札は、色だけでなく、少し上げて見せる */
+.chrt.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan);translate:0 -4px;z-index:3}
+.chrt.taken{cursor:default}.chrt.taken>i{opacity:.35}   /* ほかの人が選んだ札。だれが選んだかは読めるように、名前は薄くしない */
+/* まだ使えないキャラ。押すと説明が出るので、opacity .4 までは薄くせず、破線の枠と錠前で見分ける */
+.chrlock{background:var(--dark);border:1.5px dashed var(--sub);color:var(--sub)}
+.chrlock>b{background:none}.chrlock .uiicon{position:absolute;left:50%;top:6px;margin-left:-10px}
