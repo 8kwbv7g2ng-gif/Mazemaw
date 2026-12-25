@@ -1326,9 +1326,9 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは330種、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは335種（最初のデッキだけの5種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(330); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(330);
+        expect(CARD_DEFS.length).toBe(335); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(335);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
         expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);

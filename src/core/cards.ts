@@ -7,7 +7,7 @@ import type { Rng } from "./rng";
 export interface Card { a: number; g: number; n: number; id?: string }
 
 /** 効果つきカードの定義（data/cards.json の cards）。a・g は基本の数値。効果は、出したときに battle.ts が行う */
-export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number; endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; counter?: number; rage?: boolean; cut?: number; gAll?: number; assist?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; luckEach?: number; coinEach?: number }; by?: string; lowPct?: number; onHit?: { draw?: number; charge?: number; coin?: number; nextMult?: number }; onMiss?: { g?: number; energy?: number }; hpMax?: number; hurtAll?: number; hurtOther?: number; gl?: number; gx?: boolean; summon?: { name: string; a?: number; g?: number; h?: number; turns: number }; ghost?: { name: string; a: number; turns: number; n?: number }; summonAtk?: number; summonTurns?: number; perSummon?: number; summonEnergy?: number; revHeal?: number; healIfHurt?: number; reviveIf?: number; perDown?: number; ifDown?: number; ifDownG?: number; healGuard?: number; assist?: number; nextAtkAll?: number; nextAtkOthers?: number; chargeMult?: number; poisonDmg?: number; usePoison?: boolean; ifPoison?: number; afterAlly?: number; bothAtk?: number; blockAtk?: number; useBlock?: boolean; gate?: { min: number; a: number }; nextAtk?: number; perHandGuard?: number; selfG?: number; othersG?: number; counterMult?: number; parryAll?: boolean; parryRet?: boolean; lowGuard?: number; growG?: number; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: boolean; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[] }
+export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number; endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; counter?: number; rage?: boolean; cut?: number; gAll?: number; assist?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; luckEach?: number; coinEach?: number }; by?: string; lowPct?: number; onHit?: { draw?: number; charge?: number; coin?: number; nextMult?: number }; onMiss?: { g?: number; energy?: number }; hpMax?: number; hurtAll?: number; hurtOther?: number; gl?: number; gx?: boolean; summon?: { name: string; a?: number; g?: number; h?: number; turns: number }; ghost?: { name: string; a: number; turns: number; n?: number }; summonAtk?: number; summonTurns?: number; perSummon?: number; summonEnergy?: number; revHeal?: number; healIfHurt?: number; reviveIf?: number; perDown?: number; ifDown?: number; ifDownG?: number; healGuard?: number; assist?: number; nextAtkAll?: number; nextAtkOthers?: number; chargeMult?: number; poisonDmg?: number; usePoison?: boolean; ifPoison?: number; afterAlly?: number; bothAtk?: number; blockAtk?: number; useBlock?: boolean; gate?: { min: number; a: number }; nextAtk?: number; perHandGuard?: number; selfG?: number; othersG?: number; counterMult?: number; parryAll?: boolean; parryRet?: boolean; lowGuard?: number; growG?: number; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: boolean; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; starter?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[] }
 export const CARD_DEFS: readonly CardDef[] = (cardsData as unknown as { cards: CardDef[] }).cards;
 const DEF_BY_ID: ReadonlyMap<string, CardDef> = new Map(CARD_DEFS.map(c => [c.id, c]));          // 戦いの計算で何度も引くので、はじめに表にしておく
 export const cardDef = (id: string | undefined): CardDef | undefined => (id === undefined ? undefined : DEF_BY_ID.get(id));
@@ -78,10 +78,15 @@ export function upgradeCard(d: Card[], rate: number = floors.player.mergeRate): 
     return up;
 }
 
-export function starterDeck(): Card[]
+/** 最初のデッキの1行。id があれば、その役割の専用カード */
+interface StarterRow { a: number; g: number; count: number; id?: string }
+const STARTER_BY_ROLE: Readonly<Record<string, readonly StarterRow[]>> = cardsData.starterByRole;
+
+/** 最初のデッキ。役割ごとに、得意な数字と専用カードが違う（data/cards.json の starterByRole）。役割が決まっていないとき（あそびかたの見本・照合データ）は、みんな共通の数字 */
+export function starterDeck(role?: string): Card[]
 {
-    const d: Card[] = [];
-    for (const s of cardsData.starter) for (let i = 0; i < s.count; i++) d.push({ a: s.a, g: s.g, n: 0 });
+    const d: Card[] = [], rows: readonly StarterRow[] = STARTER_BY_ROLE[role ?? ""] ?? cardsData.starter;
+    for (const s of rows) for (let i = 0; i < s.count; i++) d.push(s.id === undefined ? { a: s.a, g: s.g, n: 0 } : { a: s.a, g: s.g, n: 0, id: s.id });
     return d;
 }
 
@@ -89,7 +94,7 @@ export function starterDeck(): Card[]
 export function chestCards(scale: number, pick3: (a: Card[]) => Card[]): Card[]
 {
     const pool = cardsData.chestPool.map(([a, g]) => ({ a: roundHalfUp((a as number) * scale), g: roundHalfUp((g as number) * scale), n: 0 }));
-    const fx = CARD_DEFS.filter(d => !d.mergeOnly).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card));   // 効果つきのカードも混ざる（数値だけ階の強さで増える）
+    const fx = CARD_DEFS.filter(d => !d.mergeOnly && !d.starter).map(d => ({ a: roundHalfUp(d.a * scale), g: roundHalfUp(d.g * scale), n: 0, id: d.id } as Card));   // 効果つきのカードも混ざる（数値だけ階の強さで増える）
     return pick3([...pool, ...fx]);
 }
 
@@ -108,7 +113,7 @@ export const cardKind = (c: Card): "attack" | "skill" | "power" => (effDef(c)?.p
 export function rarityOf(c: Card | CardDef | undefined): 1 | 2 | 3
 {
     const d = c && "name" in c ? c : cardDef(c?.id);
-    if (!d) return 1;
+    if (!d || d.starter) return 1;                                              // 最初から持っていて報酬に出ないカードに「レア」と出すと、値打ちを勘違いさせる
     const cost = d.cost ?? 1;
     return cost >= 3 ? 3 : cost === 2 || d.once ? 2 : 1;
 }
