@@ -130,11 +130,21 @@ try
     ok("出せるカードが残っていると、聞き返す", (await page.$("[data-act=endyes]")) !== null && (await energy()) === 2);
     await tap("[data-act=endno]");
     ok("「まだ続ける」で、番は続く", (await page.$("[data-act=endyes]")) === null && (await energy()) === 2);
+    // ラウンドの区切り：「敵のターン」→「ラウンド 2　自分のターン」
+    const foeTurn = () => ev(() => document.getElementById("stage").classList.contains("foeturn")), band = () => ev(() => document.querySelector(".turnband")?.textContent ?? ""), endBtn = () => ev(() => document.querySelector("[data-act=end]").textContent);
+    ok("ターン終了のボタンに、ラウンドの番号が出る", (await endBtn()).includes("ラウンド 1"), await endBtn());
     await tap("[data-act=end]"); await tap("[data-act=endyes]");
+    ok("ターンを終えると、「敵のターン」の帯が出る", (await foeTurn()) && (await band()) === "敵のターン" && (await endBtn()) === "敵のターン", await band());
+    await tap(".bar"); ok("押してすぐ（2度押し）では、とばない", await foeTurn());
+    await page.waitForTimeout(350);
+    ok("敵のターンの間は、手札が消えている", await ev(() => [...document.querySelectorAll(".card[data-act=card]")].every(c => getComputedStyle(c).opacity === "0")));
+    await tap(".bar");
+    ok("画面を押すと、とばして「ラウンド 2　自分のターン」になる", !(await foeTurn()) && (await band()) === "ラウンド 2自分のターン" && (await endBtn()).includes("ラウンド 2"), await band());
     ok("「終える」で、次の番になる", (await energy()) === 3);
     const p2 = await piles();
     ok("次の番でも、合計はデッキの枚数のまま", p2[0] + p2[1] + p2[2] === deck, p2.join("＋"));
     await set("control", "end", 0); await tap(".card"); await tap(".card.rdy"); await tap("[data-act=end]");
+    ok("押さなければ、敵の番を見せてから、ひとりでに次のラウンドになる", (await foeTurn()) && await page.waitForFunction(() => document.querySelector(".turnband")?.textContent === "ラウンド 3自分のターン", null, { timeout: 6000 }).then(() => true, () => false));
     ok("「なし」では、聞き返さずに終わる", (await page.$("[data-act=endyes]")) === null && (await energy()) === 3);
 
     const x = s => ev(`document.querySelector("${s}").getBoundingClientRect().left / innerWidth`);

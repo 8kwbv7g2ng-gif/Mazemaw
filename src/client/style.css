@@ -143,6 +143,22 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}
 .over>.t{font-family:var(--font-head);font-size:38px;color:var(--gold)}
+/* 戦闘の区切り（turnband.ts。仮の見た目）：だれの番かを、まん中に短く出す帯。自分は金で左から、敵は赤で右から、仲間は青。持ち物などの画面（.over は 9）よりは後ろ */
+.turnband{--c:var(--gold);--from:-70px;--to:26px;--bg:var(--dark);position:absolute;left:0;right:0;top:112px;height:88px;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;opacity:0;font-family:var(--font-head);text-shadow:0 0 6px var(--dark),0 2px 2px var(--dark);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--bg) 90%,transparent) 26% 74%,transparent);animation:band 1.25s}
+.turnband::before,.turnband::after{content:"";position:absolute;left:90px;right:90px;height:2px;background:linear-gradient(90deg,transparent,var(--c) 28% 72%,transparent)}
+.turnband::before{top:0}.turnband::after{bottom:0}
+.turnband b{font-weight:400;font-size:38px;line-height:1.1;color:var(--c)}
+.turnband small{font-size:18px;line-height:1.2;color:var(--text)}
+.turnband.foe{--c:var(--hurt);--from:70px;--to:-26px;--bg:color-mix(in srgb,var(--atk) 45%,var(--dark));animation-duration:.85s}
+.turnband.foe b{color:var(--text)}
+.turnband.mates{--c:var(--defText)}
+@keyframes band{0%{opacity:0;transform:translateX(var(--from))}16%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(var(--to))}}
+@media (prefers-reduced-motion:reduce){.turnband{--from:0;--to:0}}
+/* 敵のターンの間（app.ts の showFoeTurn）：手札とボタンを消し、画面のふちを赤くする */
+.foeturn .card,.foeturn .btn:not(.top,[data-act=end],[data-act=unwatch]),.foeturn .aim,.foeturn .tips{opacity:0!important;transition:opacity .2s;pointer-events:none}
+.foeturn [data-act=end]{color:var(--hurt)}
+.foeturn::after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 44px 2px color-mix(in srgb,var(--atk) 72%,transparent);animation:foeedge .3s}
+@keyframes foeedge{from{opacity:0}}
 /* 敵の次の行動（intent.ts）：頭の上に浮かぶ印と数字。攻撃の動きの間は消す（前の番の動きと、次の番の印が重なって見えないように） */
 .intent{position:absolute;transform:translateX(-50%);z-index:3;pointer-events:none;transition:opacity .2s}
 .intent>div{display:flex;align-items:center;white-space:nowrap;filter:drop-shadow(0 2px 3px var(--dark));animation:bob 2.6s ease-in-out infinite alternate}
