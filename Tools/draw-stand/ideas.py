@@ -34,8 +34,8 @@ def look(name, bg):
     return c
 
 
-def put(im, new, box, only=None, soft=10):
-    """一部だけを描き直した絵 new を、im の box に戻す。まわりはなめらかにつなぐ（絵のはしに接する辺は、そのまま）。only は、戻す所の多角形（new の画素）"""
+def put(im, new, box, only=None, soft=10, blur=0):
+    """一部だけを描き直した絵 new を、im の box に戻す。まわりはなめらかにつなぐ（絵のはしに接する辺は、そのまま）。only は、戻す所の多角形（new の画素）、blur は、その多角形のふちのぼかし"""
     le, to, ri, bo = box
     w, h = ri - le, bo - to
     k = Image.new("L", new.size, 0 if only else 255)
@@ -45,7 +45,7 @@ def put(im, new, box, only=None, soft=10):
     x, y = np.arange(w) + .5, np.arange(h) + .5
     x = np.minimum(x if le > 0 else far[0], w - x if ri < im.width else far[1])
     y = np.minimum(y if to > 0 else far[2], h - y if bo < im.height else far[3])
-    m = (np.minimum(x[None], y[:, None]) / soft).clip(0, 1) * (np.asarray(k.resize((w, h), Image.BOX)) / 255)
+    m = (np.minimum(x[None], y[:, None]) / soft).clip(0, 1) * (np.asarray(k.resize((w, h), Image.BOX).filter(ImageFilter.GaussianBlur(blur))) / 255)
     im = im.copy()
     im.paste(new.convert("RGB").resize((w, h), Image.LANCZOS), (le, to), Image.fromarray((m * 255).round().astype(np.uint8)))
     return im
