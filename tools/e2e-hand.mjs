@@ -56,7 +56,7 @@ async function mouse(p)
 {
     const move = (x, y, steps = 5) => p.mouse.move(...at(x, y), { steps }), drag = async (from, to) => { await move(...from); await p.mouse.down(); await move(...to, 8); await wait(p, 60); };
     const s0 = await look(p), d = await find(p, ".t-def"), a = await find(p, ".t-atk");
-    ok("戦いの始まりに、手札が山札から飛んでくる", await p.evaluate(() => document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8)));
+    ok("戦いの始まりに、手札が山札から飛んでくる", await p.evaluate(() => window.dealt));
     await wait(p, 1300);
     ok("飛び終わると、全部のカードが手札に見えている", await p.evaluate(() => [...document.querySelectorAll(".card.hand")].every(e => getComputedStyle(e).opacity === "1") && !document.getAnimations().some(x => x.effect.target.matches(".card.hand"))));
     ok("ふだんのカードは、画面の高さの4分の1より低い", await p.evaluate(() => { const r = document.querySelectorAll(".card.hand")[2].getBoundingClientRect(); return r.height / document.getElementById("stage").getBoundingClientRect().height < 0.25; }));
@@ -127,7 +127,10 @@ async function solo(p)
         m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));      // 手札に、攻撃と守りがほぼ必ず来るように
         localStorage.setItem("mazemaw-save", JSON.stringify(s));
     });
-    await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F); await p.click(".tile.near", F);
+    await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F);
+    // 引く動きは1秒ほどで終わるので、画面が変わった瞬間に、動いているかを記録する（あとから見に行くと、同時に走らせて遅いとき、終わっていることがある）
+    await p.evaluate(() => { window.dealt = false; new MutationObserver(() => { window.dealt ||= document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8); }).observe(document.getElementById("stage"), { childList: true, subtree: true }); });
+    await p.click(".tile.near", F);
     await p.waitForFunction(() => document.getElementById("stage").dataset.screen === "battle");
 }
 
