@@ -74,6 +74,9 @@ export function faceHtml(id: string, size: number): string
     return '<i style="background:url(' + h.url + ") " + (-(f[0] - f[2]) * k).toFixed(1) + "px " + (-(f[1] - f[2]) * k).toFixed(1) + "px/" + (W * k).toFixed(1) + 'px auto no-repeat"></i>';
 }
 
+/** 立ち絵（止まった絵）。大きさは、置く側の CSS で決める。絵がまだ無いキャラは、空の文字を返す */
+export const standHtml = (id: string): string => HEROES[id] ? '<img src="' + HEROES[id].url + '" alt="">' : "";
+
 const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 varying vec2 v;uniform sampler2D tex;uniform float t;
@@ -110,6 +113,7 @@ const RIGS: Record<string, ActorDef> = {
     jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
+const made: Record<string, Actor> = {};            // 作った物は、使い回す。キャラ選択で切り替えるたびに作ると、ブラウザが持てる描画の数（16くらい）を超えて、古い物から止められる
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
 const rigReady: Record<string, HTMLImageElement[]> = {};
 const rigFailed = new Set<string>();
@@ -145,14 +149,15 @@ function mountRig(box: HTMLElement, id: string): boolean
     if (!r || rigFailed.has(id)) return false;
     const ims = rigReady[id] ?? [];
     if (ims.length < r.urls.length || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
-    if (!rig || rigId !== id)
+    if (made[id]) { rig = made[id]; rigId = id; }
+    else
     {
         const cv = document.createElement("canvas");
         cv.width = r.view[2] * r.px; cv.height = r.view[3] * r.px;
-        try { rig = r.make(cv, ims, r.view); }
+        try { rig = made[id] = r.make(cv, ims, r.view); }
         catch { rig = null; rigFailed.add(id); return false; }
         rigId = id;
-        cv.addEventListener("webglcontextlost", () => { rig = null; rigFailed.add(id); mountHero(); });
+        cv.addEventListener("webglcontextlost", () => { delete made[id]; if (rigId === id) rig = null; rigFailed.add(id); mountHero(); });
     }
     box.classList.add("rig");
     box.replaceChildren(rig.canvas);
@@ -305,7 +310,7 @@ export function mountHero(): void
         gl.uniform3fv(gl.getUniformLocation(prog, "move"), pad.flatMap(s => s ? [...s.m, s.s] : [0, 0, 0]));
         shown = id;
     }
-    box.appendChild(canvas);
+    box.replaceChildren(canvas);
     addShade(box, [0, 0, W, H]); moveShade(h.feet);
     draw(performance.now());
     if (!raf) raf = requestAnimationFrame(loop);

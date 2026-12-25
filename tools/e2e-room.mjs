@@ -72,6 +72,28 @@ try
     await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("★ゲスト"), null, { timeout: 15000 });
     ok("ホストの部屋に、ゲストが出る。ゲストの画面では自分に★", true);
 
+    // キャラ：ゲストがジャックを選ぶ。選んでいる間にホストが選んでも、ゲストの画面は切りかわらない
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=yuno]", F); await host.page.click("[data-act=charok]", F);
+    await guest.page.waitForFunction(() => document.querySelector("[data-act=char][data-id=yuno] em")?.textContent === "ホスト", null, { timeout: 15000 });
+    ok("選んでいる途中に、ほかの人が選んだキャラが分かり、自分の選びかけは残る", await guest.page.evaluate(() => document.querySelector(".chr.on")?.dataset.id === "jack"));
+    await guest.page.click("[data-act=char][data-id=yuno]", F);
+    ok("ほかの人が選んだキャラは、押しても選べない", await guest.page.evaluate(() => document.querySelector(".chr[data-id=yuno]").disabled && document.querySelector(".chr.on").dataset.id === "jack"));
+    // 選びかけていたジャックを、ホストに先に取られる → 決められない。ホストが手放すと、また選べる
+    const hostPick = async id => { await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=" + id + "]", F); await host.page.click("[data-act=charok]", F); };
+    await hostPick("jack"); await guest.page.waitForFunction(() => document.querySelector("[data-act=charok]").disabled, null, { timeout: 15000 });
+    if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/room-chars.png" });
+    // 画面に届く前に押したつもりで、ボタンの「押せない」を外して送る。ホストが断り、理由が出る
+    await guest.page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
+    await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ジャックは、ほかの人が先に選んだ"), null, { timeout: 15000 });
+    ok("同時に選んで先に取られたら、理由が出て、前のキャラのまま", (await guest.page.textContent(".over")).includes("★ゲスト（ノア）"));
+    await hostPick("yuno"); await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ホスト（ユノ）"), null, { timeout: 15000 });
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await guest.page.click("[data-act=charok]", F);
+    for (const u of [host, guest]) await u.page.waitForFunction(() => { const t = document.querySelector(".over")?.textContent ?? ""; return t.includes("ホスト（ユノ）") && t.includes("ゲスト（ジャック）"); }, null, { timeout: 15000 });
+    ok("選んだキャラが、両方の部屋の画面に出る", true);
+    if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/room-lobby.png" });
+
     await host.page.click("[data-act=go]", F);
     // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });
@@ -83,6 +105,8 @@ try
     await host.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     ok("選び終わると、両方が地図の画面になる", true);
+    const chars = await host.page.evaluate(() => { const r = JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run); return Object.values((r.run ?? r).members).map(m => m.char).join(); });
+    ok("選んだキャラで始まる", chars === "yuno,jack", chars);
     const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl .who b,.pl.mate>b")].map(e => e.textContent));
     const hn = await names(host.page), gn = await names(guest.page);
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
@@ -164,6 +188,7 @@ try
         const code2 = await host.page.evaluate(() => document.querySelector(".over .t").textContent);
         const g2 = await open("ゲスト"); await enterMenu(g2); await g2.page.fill("#cd", code2); await g2.page.click("[data-act=join]", F);
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
+        ok("続きからの部屋では、キャラは選べない（前のキャラのまま）", (await host.page.$("[data-act=chars]")) === null && (await g2.page.$("[data-act=chars]")) === null);
         await host.page.click("[data-act=go]", F);
         await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });

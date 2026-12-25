@@ -46,7 +46,9 @@ try
     ok("版の番号が出ている", /版 \d+\.\d+/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")));
 
     // 続きがあるときの「はじめから」：聞いてから消す。みんなの続きは、ひとりで始めなおしても残る
-    await page.click("[data-act=new]", F); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);      // はじめに、パッシブを1つ選ぶ
+    // 「ひとりで遊ぶ」→（前の続きがあれば「消して、はじめから」）→ キャラを選ぶ画面
+    const toChars = async () => { await page.click("[data-act=new]", F); const y = await page.$("[data-act=newyes]"); if (y) await y.click(F); };
+    await toChars(); await page.click("[data-act=charok]", F); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F);      // はじめに、パッシブを1つ選ぶ
     const saved = k => page.evaluate(k => localStorage.getItem(k), k);
     const solo = await saved("mazemaw-save");
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", JSON.stringify({ names: ["A", "B"], run: localStorage.getItem("mazemaw-save") })));
@@ -63,6 +65,8 @@ try
     await page.click("[data-act=menu]", F); await page.click("[data-act=create]", F); ok("部屋を作る：みんなの続きが消える前に確認が出る", (await page.$("[data-act=createyes]")) !== null);
     await page.click("[data-act=askno]", F); await page.click("[data-act=back]", F);
     await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
+    ok("「消して、はじめから」のあと、キャラを決めるまでは、続きが残っている", (await screen()) === "chars" && (await saved("mazemaw-save")) === solo);
+    await page.click("[data-act=charok]", F);
     ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "passive" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
     ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
     ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
@@ -77,6 +81,7 @@ try
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
+        const chars = await page.$$(".chr"); await chars[game % chars.length].click(F); await page.click("[data-act=charok]", F);      // キャラを順に変えて遊ぶ
         let steps = 0, last = "";
         while (steps++ < 600)
         {
@@ -125,6 +130,55 @@ try
     // 保存と続き
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
     await page.click("[data-act=new]", F);
+    ok("「ひとりで遊ぶ」を押すと、キャラを選ぶ画面になる（5人）", (await screen()) === "chars" && (await page.$$(".chr")).length === 5);
+    await page.click(".chrlock[data-id=zakuro]", F); if (shots) await page.screenshot({ path: shots + "/2-chars-locked.png" });
+    ok("ほかの15人は「まだ使えない」札で並び、押すと説明だけが出る", await page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); return document.querySelectorAll(".chrlock").length === 15 && document.querySelector(".chrabout").textContent.includes("出血") && b.disabled && b.textContent.includes("まだ使えない"); }));
+    await page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
+    ok("「押せない」を外して押しても、始まらない", (await screen()) === "chars");
+    ok("札とボタンが、舞台からはみ出さず、重ならない", await page.evaluate(() =>
+    {
+        const s = document.getElementById("stage").getBoundingClientRect(), r = [...document.querySelectorAll(".chr,.chrlock,.chrrole,.chrabout,.chrtitle,[data-act=charback],[data-act=charok]")].map(e => e.getBoundingClientRect());
+        return r.every((a, i) => a.top >= s.top && a.bottom <= s.bottom && r.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    }));
+    // 説明の長さはキャラで違うので、20人とも、決定ボタンにかからないことを見る
+    ok("20人とも、右の説明が、決定ボタンや「もどる」に重ならない", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click();
+        const r = s => document.querySelector(s).getBoundingClientRect(), a = r(".chrabout");
+        return a.bottom <= r("[data-act=charok]").top && a.top >= r("[data-act=charback]").bottom;
+    })));
+    ok("20人とも、左に物語とカード2枚が、重ならずに収まる", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click();
+        const r = s => document.querySelector(s).getBoundingClientRect(), cards = [...document.querySelectorAll(".chrcards .card")].map(e => e.getBoundingClientRect());
+        return cards.length === 2 && r(".chrtitle").bottom <= r(".chrstory").top && r(".chrstory").bottom <= r(".chrcardname").top && cards.every(c => c.bottom <= r(".chrrole").top);
+    })));
+    ok("20人とも、「パッシブ」で9つの力が見られ、文が札からはみ出さない", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
+    {
+        document.querySelector(".chrt[data-id=" + id + "]").click(); document.querySelector("[data-act=chrpas]").click();
+        const p = [...document.querySelectorAll(".chrpas")], fine = p.length === 9 && p.every(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth);
+        document.querySelector("[data-act=chrpasclose]").click();
+        return fine && !document.querySelector(".chrpasview");
+    })));
+    await page.click("[data-act=chrpas]", F); await page.keyboard.press("Escape");
+    ok("パッシブの一覧は、Esc でも閉じる", (await page.$(".chrpasview")) === null && (await screen()) === "chars");
+    // 何度も切り替えても、描画の部品が増えすぎて止まることがない（ブラウザが持てる数は16くらい）
+    const lostGl = []; page.on("console", m => /WebGL/i.test(m.text()) && lostGl.push(m.text()));
+    for (let k = 0; k < 40; k++) { await page.evaluate(k => document.querySelectorAll(".chr")[k % 5].click(), k); await page.waitForTimeout(15); }
+    await page.click(".chr[data-id=kiri]", F); await page.waitForTimeout(100);
+    ok("キャラを40回切り替えても、中央のキャラが動く絵のまま", lostGl.length === 0 && await page.evaluate(() => document.querySelector("#hero.rig canvas") !== null), lostGl[0] ?? "");
+    for (const id of ["kiri", "noa", "vio", "yuno", "jack"])
+    {
+        if ((await screen()) !== "chars") { await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await toChars(); }
+        await page.click("[data-act=char][data-id=" + id + "]", F); await page.waitForTimeout(150); if (shots) await page.screenshot({ path: shots + "/2-chars-" + id + ".png" });
+        await page.click("[data-act=charok]", F);
+        const got = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("mazemaw-save")); return (s.run ?? s).members[0].char; });
+        ok("選んだキャラで始まる：" + id, got === id, got);
+    }
+    const kept = await page.evaluate(() => localStorage.getItem("mazemaw-save"));
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await toChars(); await page.click("[data-act=charback]", F);
+    ok("キャラを選ぶ画面で「もどる」を押すと、前の続きは消えずに残る", (await screen()) === "title" && kept !== null && (await page.evaluate(() => localStorage.getItem("mazemaw-save"))) === kept);
+    await toChars(); await page.click("[data-act=charok]", F);
     ok("新しく始めると、まずパッシブを選ぶ画面になる", (await screen()) === "passive");
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await page.click("[data-act=resume]", F);
     ok("選ぶ前にページを開き直しても、選ぶ画面から続けられる", (await screen()) === "passive");

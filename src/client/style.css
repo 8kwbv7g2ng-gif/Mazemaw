@@ -502,3 +502,48 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes lootgone{to{transform:translateY(-46px) scale(.8);opacity:0}}
 @keyframes lootglow{from{opacity:.55}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.lootglow{animation:none}.lootart.gone,.lootrelic.gone{display:none}}
+/* キャラ選択（charselect.ts。仮）。置き方は、中央に大きなキャラ・下に役割ごとの顔・左にチーム・右に名前と説明 */
+/* 背景は戦闘の1階と同じ絵。キャラを大きく出すので、床が足もとに来るように、絵も大きくする */
+#stage[data-screen="chars"] .backdrop>i:not(.veil){transform:scale(1.4);transform-origin:50% 12%}
+#stage[data-screen="chars"] .veil{background:linear-gradient(to right,color-mix(in srgb,var(--paper) 80%,transparent),transparent 40% 60%,color-mix(in srgb,var(--paper) 86%,transparent)),linear-gradient(to bottom,transparent 270px,color-mix(in srgb,var(--paper) 92%,transparent) 306px)}
+/* 戦闘の .hero を、まるごと大きくして中央へ移す（足もと 221,212 → 400,290） */
+.chrstage{position:absolute;inset:0;pointer-events:none;transform-origin:221px 212px;transform:translate(179px,78px) scale(1.65)}
+.chrnone{left:340px;top:120px;opacity:.75}
+.chrtitle{left:22px;top:12px;font-size:18px;color:var(--sub)}
+.chrabout{left:566px;top:60px;width:220px;font-size:14px;line-height:1.6;word-break:auto-phrase}
+.chrabout .role{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--gold)}
+.chrabout .name{font-size:38px;line-height:1.25;transform:skewX(-6deg);transform-origin:0 100%;margin:2px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--gold)}
+.chrabout .skill{font-size:15px;color:var(--gold)}
+.btn.chrok{font-size:17px;z-index:3}
+.chrplate{border-radius:6px;background:var(--dark)}   /* 押せないボタンは透けるので、背景の絵に文字が埋もれないように、後ろへ敷く */
+/* チームの行 */
+.chrteam{left:22px;width:210px;height:40px;background:color-mix(in srgb,var(--panel) 88%,transparent);border-left:3px solid var(--ink);border-radius:4px}
+.chrteam>*{position:absolute;left:48px}.chrteam .face{left:7px;top:3px}
+.chrteam b{top:2px;width:156px;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrteam small{top:20px;font-size:12px;line-height:16px;color:var(--sub)}
+.chrstatus{left:22px;top:242px;width:236px;font-size:13px;line-height:18px;text-align:left}   /* 部屋の知らせ。長い文は折り返す */
+/* ひとり用の左：物語と、そのキャラのカード2枚 */
+.chrstory{left:16px;top:42px;width:228px;padding:4px 6px;font-size:12px;line-height:17px;word-break:auto-phrase;background:color-mix(in srgb,var(--dark) 62%,transparent);border-radius:6px}
+.chrstory b,.chrcardname{display:block;font-weight:400;font-size:13px;line-height:16px;color:var(--gold)}
+.chrcardname{left:22px;top:138px}
+.chrcards{left:28px;top:162px;width:220px;padding:0;justify-content:flex-start}
+/* パッシブの一覧 */
+.over.chrpasview{background:var(--dark)}
+.chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
+.chrfloor{left:14px;width:42px;display:grid;place-items:center;font-size:17px;color:var(--gold)}
+.chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;word-break:auto-phrase;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
+.chrpas b{font-weight:400;font-size:16px;line-height:22px}.chrpas small{float:right;font-size:12px;line-height:22px;color:var(--cyan)}
+.chrteam.empty{opacity:.7}.chrteam.empty small{left:14px;top:12px}
+/* 役割ごとの、顔の札。斜めの札にし、中の絵と文字は、まっすぐに戻す */
+.chrrole{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;line-height:18px}
+.chrt{position:absolute;z-index:2;padding:0;overflow:hidden;transform:skewX(-6deg);background:var(--tile);border:2px solid var(--ink);border-radius:5px;color:var(--text);cursor:pointer}
+.chrt>*{transform:skewX(6deg)}
+.chrt>i{position:absolute;left:-7px;top:-25px;width:74px;height:74px}   /* 大きさは charselect.ts の TILE.w ＋ bleed×2。名前に隠れない所へ目が来るように、上へずらす */
+.chrt>b{position:absolute;left:-4px;right:-4px;bottom:0;padding:5px 0 2px;font-family:var(--font-head);font-weight:400;font-size:12px;line-height:14px;background:linear-gradient(to top,var(--dark) 55%,transparent)}
+.chrt>em{position:absolute;left:0;right:0;top:0;font-family:var(--font-body);font-style:normal;font-size:12px;line-height:15px;background:var(--dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 選んでいる札は、色だけでなく、少し上げて見せる */
+.chrt.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan);translate:0 -4px;z-index:3}
+.chrt.taken{cursor:default}.chrt.taken>i{opacity:.35}   /* ほかの人が選んだ札。だれが選んだかは読めるように、名前は薄くしない */
+/* まだ使えないキャラ。押すと説明が出るので、opacity .4 までは薄くせず、破線の枠と錠前で見分ける */
+.chrlock{background:var(--dark);border:1.5px dashed var(--sub);color:var(--sub)}
+.chrlock>b{background:none}.chrlock .uiicon{position:absolute;left:50%;top:6px;margin-left:-10px}
