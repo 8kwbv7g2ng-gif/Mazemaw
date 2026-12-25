@@ -11,6 +11,8 @@ npm ci            # 最初に1回
 npm run check     # 型・テスト・ビルド（これが通ればよい）
 npm run fixtures  # ルールや数値を変えたあと、照合データを作り直す
 npm run e2e:net   # 4つのブラウザを WebRTC でつないで、部屋と同期を確かめる（Playwright が要る）
+npm run e2e:events   # ？イベントを1つずつ開き、絵が出るか・文がはみ出さないか・選んで先へ進めるかを確かめる（先に npm run build）
+npm run e2e:tie   # ブラウザ2つで、関係のある2人のイベントが、2人それぞれに起きるかを確かめる（先に npm run build）
 ```
 
 - `src/core/`：ルール（画面にも Node にも頼らない。移しやすい形）
