@@ -1,12 +1,14 @@
 /**
  * 強さの試算（カード・パッシブ・敵）。本物のルールで、機械にたくさん遊ばせる。
- *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ）
+ *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ。--wear w5,a6 で、全員がはじめから武器 w5・防具 a6 を着け、買い替えない。無しは -）
  *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
+ *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
  * どれも --patch ファイル で「数値を変えたら」を試せる（data/ は変えない）。--out ファイル で、細かい結果を JSON に書く。
  * 種が決まっているので、同じ指定なら、いつも同じ結果になる。
  */
+import floors from "../../data/floors.json";
 import { fork } from "node:child_process";
 import { cpus } from "node:os";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +18,7 @@ import { Rating, RunLog, playRun, rate } from "./run";
 import { applyPatch, readPatch } from "./patch";
 import {
     Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
-    playCard, recipeFor, roleCardIds, roundHalfUp, starterDeck, upgradeCard,
+    GearDef, battlePerks, bonusOf, effectText, newRun, startSoloBattle, equipPerks, gearDef, gearList, tierOf, playCard, recipeFor, roleCardIds, roundHalfUp, starterDeck, upgradeCard,
 } from "../../src/core/index";
 
 const argv = process.argv.slice(2), cmd = argv[0] ?? "runs";
@@ -28,10 +30,12 @@ const rating: Rating = existsSync(RATING_FILE) ? JSON.parse(readFileSync(RATING_
 const mean = (l: number[]): number => l.reduce((n, x) => n + x, 0) / Math.max(1, l.length);
 
 // ---- 挑戦を最初から最後まで ----
-interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[] }
+interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[]; wear?: (string | null)[] }
 // ---- 1つの戦いだけで比べる ----
 /** 比べるための戦いの条件。階・役割・相手・種が同じなら、足すカード／パッシブ以外は、すべて同じになる */
-interface FightJob { t: "fight"; key: string; floor: number; char: string; mate: string; boss: boolean; seed: number; add: Card[]; pas?: string; bare?: boolean; patch?: { id: string; set: Record<string, unknown> } }
+interface FightJob { t: "fight"; key: string; floor: number; char: string; mate: string; boss: boolean; seed: number; add: Card[]; pas?: string; bare?: boolean; patch?: { id: string; set: Record<string, unknown> }; wear?: Wear }
+/** 測る武器・防具。id が無ければ、効果のない「＋plus」の物（ものさし） */
+interface Wear { slot: "weapon" | "armor"; id?: string; plus?: number }
 type Job = RunJob | FightJob;
 
 const PICKS = [3, 8, 13], WEAPON = [0, 2, 3], ARMOR = [0, 1, 2], UPS = [1, 3, 5], HP = [34, 32, 32];   // その階に来たころの、おおよその持ち物（通しの試算の平均から）
@@ -57,16 +61,33 @@ function oneFight(j: FightJob): number
 {
     const rng = new Rng(j.seed * 7919 + j.floor * 101 + (j.boss ? 13 : 0)), ps = j.boss ? [0, 1] : [0], list = enemiesFor(j.floor);
     const b = j.boss ? newBossBattle(j.floor, 2, ps) : newSoloBattle(j.floor, 0, list.length ? rng.pick(list) : floorEnemy(j.floor, "solo"));
+    if (j.wear && !j.boss)                                                     // 装備は、敵の群れで効きが変わる（ほかの敵にも・みんなに毒）ので、本物の出方（1〜3体）に合わせる
+    {
+        const r = newRun(j.seed * 31 + j.floor, 1); r.floorIndex = j.floor;
+        const g = startSoloBattle(r, 0, true); b.enemy = g.enemy; if (g.mobs) b.mobs = g.mobs;
+    }
     b.bonus = {};
     for (const p of ps)
     {
         const c = p === 0 ? j.char : j.mate, deck = deckFor(c, j.floor, rng), pas: string[] = [];
         for (let f = 1; f <= j.floor + 1; f++) { const id = rng.pick(passiveOptions(c, f)).id; if (p !== 0 || (!j.bare && (f <= j.floor || j.pas === undefined))) pas.push(id); }
         if (p === 0) { deck.push(...j.add); if (j.pas) pas.push(j.pas); }
-        b.bonus[p] = { a: WEAPON[j.floor] as number, g: ARMOR[j.floor] as number };
+        const w = p === 0 ? j.wear : undefined, on = { weapon: w?.slot === "weapon" ? w.id ?? null : null, armor: w?.slot === "armor" ? w.id ?? null : null, items: [] }, bo = bonusOf(on);
+        b.bonus[p] = { a: (w?.slot === "weapon" ? w.plus ?? 0 : WEAPON[j.floor] as number) + bo.a, g: (w?.slot === "armor" ? w.plus ?? 0 : ARMOR[j.floor] as number) + bo.g };
         joinBattle(b, p, deck, new Rng(j.seed + p * 77), Math.max(HP[j.floor] as number, 0), pas.filter(x => x), 30);
+        if (w?.id) equipPerks(b, p, battlePerks(on));
     }
-    return score(b, fight(b, SKILLS.test!, j.seed));
+    const r = fight(b, SKILLS.test!, j.seed);
+    return score(b, r) + (j.wear?.id && r.win ? outside(gearDef(j.wear.slot, j.wear.id), j) : 0);
+}
+/** 1回の挑戦で、1人が戦う・宝箱を開ける・休む・罠を踏む・コインを使う回数（通しの試算の平均から） */
+const PER = { solo: 8.7, boss: 3.2, chest: 5.8, heal: 4.1, trap: 3, coin: 121 }, COIN = 0.15;      // COIN＝コイン1枚を、体力いくつ分とみるか
+/** 戦いの外で効く効果を、1戦あたりの体力に直す */
+function outside(d: GearDef | undefined, j: FightJob): number
+{
+    const trap = floors.player.trap, fights = PER.solo + PER.boss;
+    return (d?.effects ?? []).reduce((n, { effect: e, amount: a }) => n + (e === "winHeal" ? (j.boss ? 0 : a) : e === "winCoin" ? (j.boss ? 0 : a * COIN) : e === "chestCoin" ? a * COIN * PER.chest / fights
+        : e === "restPlus" ? a * 0.7 * PER.heal / fights : e === "trapHalf" ? trap * a / 100 * PER.trap / fights : e === "shopDiscount" ? PER.coin * a / 100 * COIN / fights : 0), 0);      // 休憩は、満タンで切れる分を3割とみる
 }
 
 /** その1戦の間だけ、カードの数字を変える */
@@ -89,7 +110,7 @@ if (PART)
     if (foe !== 100) applyPatch({ soloHp: [foe, foe, foe], soloHit: [foe, foe, foe], bossHp: [foe, foe, foe], bossHit: [foe, foe, foe] });
     process.on("message", (jobs: Job[]) =>
     {
-        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
+        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
         process.send!(out);
     });
 }
@@ -113,12 +134,13 @@ const save = (x: unknown): void => { const f = opt("out", ""); if (f) writeFileS
 async function runs(): Promise<void>
 {
     const only = opt("only", "").split(",").filter(Boolean), n = num("n", only.length ? 200 : 400), all: { players: number; skill: string; r: RunLog }[] = [], jobs: RunJob[] = [];
+    const worn = argv.includes("--wear") ? { wear: opt("wear", "").split(",").map(x => (x === "-" ? null : x)) } : {};
     for (const players of opt("players", "1,2,3,4").split(",").map(Number)) for (const skill of opt("skill", "mid,good").split(",")) for (let s = 1; s <= n; s++)
     {
         // --only kiri,jack：そのキャラだけを、1人あたり n 回測る（仲間は、種ごとに変わる）
         const seed = s + num("seed", 0), mate = (i: number): string => CHARACTERS[(seed * (5 + 2 * i) + 3 * i) % CHARACTERS.length]!.id;
-        if (only.length) for (const c of only) jobs.push({ t: "run", players, skill, seed, chars: [c, ...Array.from({ length: players - 1 }, (_, i) => mate(i + 1))] });
-        else jobs.push({ t: "run", players, skill, seed });
+        if (only.length) for (const c of only) jobs.push({ t: "run", players, skill, seed, chars: [c, ...Array.from({ length: players - 1 }, (_, i) => mate(i + 1))], ...worn });
+        else jobs.push({ t: "run", players, skill, seed, ...worn });
     }
     const res = await pool<RunLog>(jobs);
     jobs.forEach((j, i) => all.push({ players: j.players, skill: j.skill, r: res[i] as RunLog }));
@@ -221,6 +243,56 @@ async function passives(): Promise<void>
     save(rows);
 }
 
+/** 武器・防具を1つずつ、同じ相手・同じ山札で戦わせて比べる。強さは「攻撃＋いくつ分か」（防具も、同じ体力の得になる「攻撃＋」に直す）。運まかせ（luck）は、運まかせのカードを持つ役割と、全員の平均の両方を出す */
+async function gearAll(): Promise<void>
+{
+    applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));      // 一覧に出す数値も、変えたあとの物にする（戦いは、子のほうで変える）
+    const n = num("n", 120), only = opt("only", "").split(",").filter(x => x), jobs: FightJob[] = [], PLUS = [0, 1, 2, 3, 4, 6, 8];
+    const push = (key: string, wear: Wear): void =>
+    {
+        for (let f = 0; f < 3; f++) for (let s = 0; s < n; s++) for (const boss of [false, true])
+        {
+            if (boss && s % 2) continue;                                       // ボスは、挑戦の中で戦う回数が少ないので、半分の数
+            jobs.push({ t: "fight", key, floor: f, char: CHARACTERS[s % CHARACTERS.length]!.id, mate: CHARACTERS[(s * 7 + 3) % CHARACTERS.length]!.id, boss, seed: s + 1, add: [], wear });
+        }
+    };
+    const list = (["weapon", "armor"] as const).flatMap(slot => gearList(slot).filter(d => !only.length || only.includes(d.id)).map(d => ({ slot, d })));
+    for (const { slot, d } of list) push(d.id, { slot, id: d.id });
+    for (const slot of ["weapon", "armor"] as const) for (const plus of PLUS) push(slot + plus, { slot, plus });
+    const res = await pool<number>(jobs), at = new Map<string, number[]>(), who = jobs.filter(j => j.key === "weapon0").map(j => j.char);
+    jobs.forEach((j, i) => { const x = at.get(j.key) ?? []; x.push(res[i] as number); at.set(j.key, x); });
+    const get = (k: string): number[] => at.get(k) as number[], gainOf = (k: string, slot: string): number[] => get(k).map((x, i) => x - (get(slot + 0)[i] as number));
+    /** 体力の得を、効果のない「攻撃＋」に直す（原点を通る直線。＋を増やすほど効きが落ちる分は、ならす） */
+    const ys = PLUS.map(p => mean(gainOf("weapon" + p, "weapon")));
+    const slope = PLUS.reduce((t, p, i) => t + p * (ys[i] as number), 0) / PLUS.reduce((t, p) => t + p * p, 0);
+    const line = (slot: string): string => PLUS.map(p => "＋" + p + "＝" + mean(gainOf(slot + p, slot)).toFixed(1)).join("　");
+    console.log("攻撃＋の得（1戦あたりの体力）" + line("weapon") + "\n守り＋の得　　　　　　　　　" + line("armor") + "\n攻撃＋1＝体力" + slope.toFixed(2));
+    const rows = list.map(({ slot, d }) =>
+    {
+        const g = gainOf(d.id, slot), m = mean(g), by: Record<string, number> = {};
+        for (const c of CHARACTERS) by[c.id] = mean(g.filter((_, i) => who[i] === c.id)) / slope;
+        return { id: d.id, name: d.name, tier: tierOf(d), price: d.price, bonus: d.bonus ?? 0, gain: m, eq: m / slope, se: Math.sqrt(mean(g.map(x => (x - m) ** 2)) / g.length) / slope, by, text: (slot === "weapon" ? "攻撃＋" : "守り＋") + (d.bonus ?? 0) + (d.effects ?? []).map(e => "・" + effectText(e, "short")).join("") };
+    }).sort((x, y) => x.tier - y.tier || y.eq - x.eq);
+    for (const r of rows) console.log(r.id.padEnd(4) + "段" + r.tier + " " + r.eq.toFixed(1).padStart(5) + " ±" + r.se.toFixed(1) + "　値段" + String(r.price).padStart(3) + "（1つ分 " + (r.price / Math.max(0.1, r.eq)).toFixed(0) + "）　" + r.name + "：" + r.text);
+    save({ slope, weapon: ys, armor: PLUS.map(p => mean(gainOf("armor" + p, "armor"))), rows });
+}
+
+/**
+ * 武器・防具を1つだけ着けて（ほかの装備は買わない）、1人で最初から最後まで遊ばせたときのクリア率。
+ * 「1度だけ倒れない」のように、1戦の体力では測れない効果があるので、値段と強さは、こちらの数字で決める。＋と効果が同じ物は、1回だけ測る
+ */
+async function gearRuns(n: number): Promise<void>
+{
+    applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
+    const only = opt("only", "").split(",").filter(x => x), same = new Map<string, GearDef[]>();
+    for (const slot of ["weapon", "armor"] as const) for (const d of gearList(slot).filter(g => !only.length || only.includes(g.id))) { const k = slot + "/" + d.bonus + JSON.stringify(d.effects ?? []); same.set(k, [...(same.get(k) ?? []), d]); }
+    const keys = ["none/", ...same.keys()], jobs: RunJob[] = [];
+    for (const k of keys) for (let s = 1; s <= n; s++) { const id = same.get(k)?.[0]?.id ?? null; jobs.push({ t: "run", players: 1, skill: "mid", seed: s + num("seed", 0), wear: k.startsWith("weapon") ? [id, null] : [null, id] }); }
+    const res = await pool<RunLog>(jobs), rows = keys.map((k, i) => { const l = same.get(k) ?? [], d = l[0]; return { ids: l.map(x => x.id), price: d?.price ?? 0, tier: tierOf(d), win: Math.round(100 * mean(res.slice(i * n, i * n + n).map(r => +r.won))), text: d ? (k.startsWith("weapon") ? "攻撃＋" : "守り＋") + (d.bonus ?? 0) + (d.effects ?? []).map(e => "・" + effectText(e, "short")).join("") : "何も着けない" }; });
+    for (const r of rows.sort((x, y) => x.tier - y.tier || y.win - x.win)) console.log("段" + r.tier + " " + String(r.win).padStart(3) + "%　値段" + r.price + "　" + r.text + "　（" + r.ids.join("・") + "）");
+    save(rows);
+}
+
 /** 引く・エネルギーのカードだけを狙って集め、1つの番が終わらなくならないか・1番の最大ダメージを見る */
 function engine(): void
 {
@@ -257,4 +329,4 @@ function engine(): void
     console.log(worst ? "★ 終わらない番がある" : "終わらない番は、無かった");
 }
 
-if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }
+if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }

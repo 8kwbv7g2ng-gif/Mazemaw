@@ -581,10 +581,11 @@ describe("gear（持ち物と装備）", () =>
         expect(b0.bonus).toBeUndefined();
         const r = newRun(3, 1); r.members[0]!.weapon = "w2"; r.members[0]!.armor = "a1";
         const b = startSoloBattle(r, 0);
-        expect(b.bonus![0]).toEqual({ a: 4, g: 2 });
+        const a = gearDef("weapon", "w2")!.bonus!, g = gearDef("armor", "a1")!.bonus!;      // 数値は調整で変わるので、データから読む
+        expect(b.bonus![0]).toEqual({ a, g });
         const s = b.st[0]!; s.hand = [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; s.energy = 3; b.enemy.hp = 100; s.block = 0;
-        playCard(b, 0, 0); expect(b.enemy.hp).toBe(90);                 // 6 + 4
-        playCard(b, 0, 0); expect(s.block).toBe(7);                      // 5 + 2
+        playCard(b, 0, 0); expect(b.enemy.hp).toBe(100 - 6 - a);
+        playCard(b, 0, 0); expect(s.block).toBe(5 + g);
     });
     it("店の置き場所は、並ぶ品物の sid と同じ（売れた所を、画面で空けて見せるため）", () =>
     {

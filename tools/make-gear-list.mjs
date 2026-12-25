@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const read = f => JSON.parse(readFileSync(new URL("../data/" + f, import.meta.url), "utf-8"));
 const gear = read("gear.json"), chars = new Map(read("characters.json").characters.map(c => [c.id, c.name]));
-const fill = (t, n) => t.replaceAll("{n}", n).replaceAll("{bleedTurns}", gear.battle.bleedTurns).replaceAll("{summonTurns}", gear.battle.summon.turns);
+const fill = (t, n) => t.replaceAll("{n}", n).replaceAll("{wagerAtk}", n * gear.battle.wagerRate).replaceAll("{bleedTurns}", gear.battle.bleedTurns).replaceAll("{summonTurns}", gear.battle.summon.turns);
 const all = [...gear.weapons.map(g => ({ ...g, kind: "武器", plus: "攻撃" })), ...gear.armors.map(g => ({ ...g, kind: "防具", plus: "守り" }))];
 const order = [...chars.keys()];
 const out = [
@@ -11,6 +11,7 @@ const out = [
     "この表は `node tools/make-gear-list.mjs` で作る。直すときは `data/gear.json` を直して、作り直す。名前・数値・文は仮。", "",
     "- だれでも装備できる。武器は攻撃カードのダメージに＋、防具は守りカードの守りに＋",
     "- 「手がかり」はゲームの中で読める。「もとの持ち主」は**ゲームには出さない**（考える楽しみのため）",
+    "- もとの持ち主が装備すると、武器なら攻撃＋" + gear.owner.weapon + "、防具なら守り＋" + gear.owner.armor + " が、さらに付く。持ち主だったことは、装備したときに分かる（「よくなじむ」と出る）",
     "- 商人に並ぶ割合（" + gear.tiers.join("・") + "）：" + gear.tierPercent.map((p, i) => i + 1 + "階＝" + p.join("・") + "％").join("／"),
 ];
 gear.tiers.forEach((name, t) =>
