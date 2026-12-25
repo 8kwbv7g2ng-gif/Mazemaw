@@ -3,7 +3,7 @@
  *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ。--wear w5,a6 で、全員がはじめから武器 w5・防具 a6 を着け、買い替えない。無しは -）
  *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
- *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）
+ *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
  * どれも --patch ファイル で「数値を変えたら」を試せる（data/ は変えない）。--out ファイル で、細かい結果を JSON に書く。
  * 種が決まっているので、同じ指定なら、いつも同じ結果になる。
@@ -277,6 +277,22 @@ async function gearAll(): Promise<void>
     save({ slope, weapon: ys, armor: PLUS.map(p => mean(gainOf("armor" + p, "armor"))), rows });
 }
 
+/**
+ * 武器・防具を1つだけ着けて（ほかの装備は買わない）、1人で最初から最後まで遊ばせたときのクリア率。
+ * 「1度だけ倒れない」のように、1戦の体力では測れない効果があるので、値段と強さは、こちらの数字で決める。＋と効果が同じ物は、1回だけ測る
+ */
+async function gearRuns(n: number): Promise<void>
+{
+    applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
+    const only = opt("only", "").split(",").filter(x => x), same = new Map<string, GearDef[]>();
+    for (const slot of ["weapon", "armor"] as const) for (const d of gearList(slot).filter(g => !only.length || only.includes(g.id))) { const k = slot + "/" + d.bonus + JSON.stringify(d.effects ?? []); same.set(k, [...(same.get(k) ?? []), d]); }
+    const keys = ["none/", ...same.keys()], jobs: RunJob[] = [];
+    for (const k of keys) for (let s = 1; s <= n; s++) { const id = same.get(k)?.[0]?.id ?? null; jobs.push({ t: "run", players: 1, skill: "mid", seed: s + num("seed", 0), wear: k.startsWith("weapon") ? [id, null] : [null, id] }); }
+    const res = await pool<RunLog>(jobs), rows = keys.map((k, i) => { const l = same.get(k) ?? [], d = l[0]; return { ids: l.map(x => x.id), price: d?.price ?? 0, tier: tierOf(d), win: Math.round(100 * mean(res.slice(i * n, i * n + n).map(r => +r.won))), text: d ? (k.startsWith("weapon") ? "攻撃＋" : "守り＋") + (d.bonus ?? 0) + (d.effects ?? []).map(e => "・" + effectText(e, "short")).join("") : "何も着けない" }; });
+    for (const r of rows.sort((x, y) => x.tier - y.tier || y.win - x.win)) console.log("段" + r.tier + " " + String(r.win).padStart(3) + "%　値段" + r.price + "　" + r.text + "　（" + r.ids.join("・") + "）");
+    save(rows);
+}
+
 /** 引く・エネルギーのカードだけを狙って集め、1つの番が終わらなくならないか・1番の最大ダメージを見る */
 function engine(): void
 {
@@ -313,4 +329,4 @@ function engine(): void
     console.log(worst ? "★ 終わらない番がある" : "終わらない番は、無かった");
 }
 
-if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") await gearAll(); else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }
+if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }
