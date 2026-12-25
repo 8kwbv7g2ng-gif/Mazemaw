@@ -13,10 +13,12 @@ import { HAND, SIZE, SKIN } from "./skin";
 /** 手札の操作が、ゲームに聞くこと・頼むこと */
 export interface HandHost
 {
-    /** 手札の i 枚目。手札を動かしてよくないとき（合成する2枚を選んでいる・上に別の画面が開いている）は undefined */
+    /** 手札の i 枚目。上に別の画面が開いているときは undefined */
     card(i: number): Card | undefined;
-    /** エネルギーが足りるか */
-    affordable(i: number): boolean;
+    /** 持ち上げて出してよいか。合成する2枚を選んでいる間は false（大きくして読むのは、いつでもできる） */
+    movable(): boolean;
+    /** 出せないなら、その理由。出せるなら空 */
+    refusal(i: number): string;
     /** 敵を選んでいないときに、ねらう敵 */
     target(): number;
     /** 手札を並べる、まん中 */
@@ -29,10 +31,12 @@ export interface HandHost
     tell(text: string | null): void;
 }
 
-/** SLOP＝これより動いたら、押したのではなく動かした（舞台の値）。READ＝これより長く押したら、読むために押した（ミリ秒）。BACK＝手札へ戻る時間。WAIT＝ホストの返事を待つ上限 */
-const SLOP = 6, READ = 320, BACK = 170, WAIT = 1500;
+/** SLOP・SLIDE＝マウスと指で、これより動いたら、押したのではなく動かした（舞台の値。指は、押すだけでも少しずれるので、大きくする）。READ＝これより長く押したら、読むために押した（ミリ秒）。BACK＝手札へ戻る時間。WAIT＝ホストの返事を待つ上限 */
+const SLOP = 6, SLIDE = 12, READ = 320, BACK = 170, WAIT = 1500;
 const FOLLOW = 26;                      // 指やマウスに付いてくる速さ（1秒あたり。大きいほど、ぴったり付いてくる）
-const FEW = "エネルギーが足りない";
+const LEAN = { max: 16, per: 1.1, ease: 0.7 };      // 動かした向きへの傾き（度）：上限・1コマに動いた長さあたり・なじむ速さ
+const FOE_PAD = 10;                     // 敵の枠の上に足す、ねらえる所（頭の上の印のあたりで離しても、当たるように）
+const ARROW = { head: 24, wing: 15, root: 2, grow: 4.5, shake: 0.7, bow: 0.12, up: 12 };      // 矢印：先の長さと半分の幅・根元の太さ・先へ行くほど太くなる量・線のゆれ・曲がり具合・上へふくらむ量
 
 /** 持っているカード。x・y はカードのまん中（舞台の値）で、行き先（tx・ty・size）へなめらかに近づく。foe＝ねらっている敵、stamp＝出そうとしたときの、手札の印 */
 interface Held { box: HTMLElement; body: HTMLElement; x: number; y: number; tx: number; ty: number; size: number; to: number; rot: number; armed: boolean; aims: boolean; foe: number | null; state: "held" | "sent" | "back"; stamp: string }
@@ -102,9 +106,9 @@ function onMove(e: PointerEvent): void
     if (!p.touch && e.buttons === 0) { if (!cancelHand()) press = null; return; }      // 画面の外でボタンを離したとき（離したことが届かない）
     [p.x, p.y] = toStage(e);
     if (held) { aim(held); return; }
-    if (!p.moved && Math.hypot(p.x - p.x0, p.y - p.y0) < SLOP) return;
+    if (!p.moved && Math.hypot(p.x - p.x0, p.y - p.y0) < (p.touch ? SLIDE : SLOP)) return;
     p.moved = true;
-    if (p.own && (!p.touch || p.y < Math.min(HAND.pick, p.y0 - SLOP * 2))) { pickUp(p, e.pointerId); return; }
+    if (p.own && host.movable() && (!p.touch || p.y < Math.min(HAND.pick, p.y0 - SLIDE))) { pickUp(p, e.pointerId); return; }
     if (p.touch) slideTo(p);
 }
 
@@ -124,12 +128,12 @@ function pickUp(p: Press, id: number): void
     try { stage.setPointerCapture(id); } catch { /* もう離れていれば、次の pointerup か cancel で終わる */ }
     const box = document.createElement("div"), body = el.cloneNode(true) as HTMLElement;
     box.className = "holding"; box.dataset.keep = "1"; box.inert = true;
-    body.classList.remove("lift", "hand", "rdy"); body.removeAttribute("data-act"); body.removeAttribute("style");
+    body.classList.remove("lift", "hand", "rdy", "sel"); body.removeAttribute("data-act"); body.removeAttribute("style");
     box.innerHTML = '<svg width="' + SIZE.stageW + '" height="' + SIZE.stageH + '" viewBox="0 0 ' + SIZE.stageW + " " + SIZE.stageH + '"></svg><div class="aim" hidden></div>';
     box.append(body); stage.append(box); stage.classList.add("holding-on");
     unlift(); el.classList.add("out");
     const y = HAND.foot - HAND.h * HAND.big / 2;      // 大きく見えていた所から始める
-    held = { box, body, x: el.offsetLeft + HAND.w / 2, y, tx: p.x, ty: p.y, size: HAND.big, to: HAND.held, rot: 0, armed: false, aims: aimsOne(c), foe: null, state: "held", stamp: "" };
+    held = { box, body, x: el.offsetLeft + HAND.w / 2 + (parseFloat(el.style.getPropertyValue("--in")) || 0), y, tx: p.x, ty: p.y, size: HAND.big, to: HAND.held, rot: 0, armed: false, aims: aimsOne(c), foe: null, state: "held", stamp: "" };
     aim(held); hint(held);
     before = performance.now(); raf = requestAnimationFrame(follow);
 }
@@ -142,24 +146,24 @@ function aim(h: Held): void
     h.foe = dock ? foeAt(p.x, p.y) ?? host.target() : null;
     h.tx = dock ? host.mid() : p.x;
     h.ty = dock ? HAND.dock : p.y - (p.touch ? HAND.thumb : 0);
-    h.to = dock ? 1 : HAND.held;
+    h.to = dock ? HAND.aimed : HAND.held;
     if (was !== armed || foe !== h.foe) hint(h);
 }
 
 /** その場所にいる、生きている敵の番号 */
 function foeAt(x: number, y: number): number | null
 {
-    for (const el of Array.from(stage.querySelectorAll<HTMLElement>(".foebtn"))) if (x >= el.offsetLeft && x <= el.offsetLeft + el.offsetWidth && y >= el.offsetTop - 10 && y <= el.offsetTop + el.offsetHeight) return Number(el.dataset.i);
+    for (const el of Array.from(stage.querySelectorAll<HTMLElement>(".foebtn"))) if (x >= el.offsetLeft && x <= el.offsetLeft + el.offsetWidth && y >= el.offsetTop - FOE_PAD && y <= el.offsetTop + el.offsetHeight) return Number(el.dataset.i);
     return null;
 }
 
 /** いま離すとどうなるかを、光・敵の四すみのかぎ・下の帯で見せる */
 function hint(h: Held): void
 {
-    const can = host.affordable((press as Press).i), mark = h.box.querySelector<HTMLElement>(".aim"), foe = h.foe === null ? null : stage.querySelector<HTMLElement>('.foebtn[data-i="' + h.foe + '"]');
+    const why = host.refusal((press as Press).i), can = !why, mark = h.box.querySelector<HTMLElement>(".aim"), foe = h.foe === null ? null : stage.querySelector<HTMLElement>('.foebtn[data-i="' + h.foe + '"]');
     h.body.classList.toggle("armed", h.armed && can); h.body.classList.toggle("cant", !can);
     if (mark) { mark.hidden = !foe || !can; if (foe) { mark.style.left = foe.offsetLeft + "px"; mark.style.width = foe.offsetWidth + "px"; } }
-    host.tell(!can ? FEW : !h.armed ? "上へ持ち上げて離すと、出す。手札に戻すと、やめる" : h.aims ? "ねらう敵の上で離すと、出す" : "ここで離すと、出す");
+    host.tell(why ? why : !h.armed ? "上へ持ち上げて離すと、出す。手札に戻すと、やめる" : h.aims ? "ねらう敵の上で離すと、出す" : "ここで離すと、出す");
 }
 
 function follow(t: number): void
@@ -170,7 +174,7 @@ function follow(t: number): void
     const k = calm() ? 1 : 1 - Math.exp(-Math.min(0.05, (t - before) / 1000) * FOLLOW), vx = (h.tx - h.x) * k;
     before = t;
     h.x += vx; h.y += (h.ty - h.y) * k; h.size += (h.to - h.size) * k;
-    h.rot += (Math.max(-16, Math.min(16, vx * 1.1)) - h.rot) * Math.min(1, k * 0.7);      // 動かした向きへ、紙のようにしなって傾く
+    if (!calm()) h.rot += (Math.max(-LEAN.max, Math.min(LEAN.max, vx * LEAN.per)) - h.rot) * Math.min(1, k * LEAN.ease);      // 動かした向きへ、紙のようにしなって傾く
     place(h);
     raf = requestAnimationFrame(follow);
 }
@@ -185,15 +189,15 @@ function place(h: Held): void
 /** カードの上から、指まで伸びる矢印。根元は細く、先ほど太い1本の筆の線 */
 function arrow(x0: number, y0: number, x1: number, y1: number): string
 {
-    const cx = x0 + (x1 - x0) * 0.12, cy = Math.min(y0, y1) - Math.abs(y1 - y0) * 0.12 - 12, n = 16, left: string[] = [], right: string[] = [], at = (t: number): [number, number] => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y1];
-    const [ex, ey] = [x1 - cx, y1 - cy], el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = 24, end = Math.max(0.2, 1 - head * 0.8 / (Math.hypot(x1 - x0, y1 - y0) || 1));
+    const cx = x0 + (x1 - x0) * ARROW.bow, cy = Math.min(y0, y1) - Math.abs(y1 - y0) * ARROW.bow - ARROW.up, n = 16, left: string[] = [], right: string[] = [], at = (t: number): [number, number] => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y1];
+    const [ex, ey] = [x1 - cx, y1 - cy], el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, { head, wing } = ARROW, end = Math.max(0.2, 1 - head * 0.8 / (Math.hypot(x1 - x0, y1 - y0) || 1));
     for (let i = 0; i <= n; i++)
     {
-        const t = i / n * end, [x, y] = at(t), [a, b] = at(Math.min(1, t + 0.01)), d = Math.hypot(a - x, b - y) || 1, w = 2 + 4.5 * i / n + 0.7 * Math.sin(i * 2.4);
+        const t = i / n * end, [x, y] = at(t), [a, b] = at(Math.min(1, t + 0.01)), d = Math.hypot(a - x, b - y) || 1, w = ARROW.root + ARROW.grow * i / n + ARROW.shake * Math.sin(i * 2.4);
         left.push((x - (b - y) / d * w).toFixed(1) + " " + (y + (a - x) / d * w).toFixed(1));
         right.unshift((x + (b - y) / d * w).toFixed(1) + " " + (y - (a - x) / d * w).toFixed(1));
     }
-    const tip = [[x1, y1], [x1 - ux * head - uy * 15, y1 - uy * head + ux * 15], [x1 - ux * head * 0.7, y1 - uy * head * 0.7], [x1 - ux * head + uy * 15, y1 - uy * head - ux * 15]].map(([x, y]) => (x as number).toFixed(1) + " " + (y as number).toFixed(1));
+    const tip = [[x1, y1], [x1 - ux * head - uy * wing, y1 - uy * head + ux * wing], [x1 - ux * head * 0.7, y1 - uy * head * 0.7], [x1 - ux * head + uy * wing, y1 - uy * head - ux * wing]].map(([x, y]) => (x as number).toFixed(1) + " " + (y as number).toFixed(1));
     const d = "M" + [...left, ...right].join("L") + "ZM" + tip.join("L") + "Z";
     return '<path d="' + d + '" fill="' + SKIN.dark + '" stroke="' + SKIN.dark + '" stroke-width="5" stroke-linejoin="round"/><path d="' + d + '" fill="' + SKIN.gold + '"/>';
 }

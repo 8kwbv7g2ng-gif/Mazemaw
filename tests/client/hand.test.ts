@@ -98,6 +98,24 @@ describe("手札の並べ方", () =>
             for (let i = 1; i < n; i++) expect((p[i]?.left ?? 0) - (p[i - 1]?.left ?? 0)).toBeGreaterThanOrEqual(SIZE.minTap);
         }
     });
+    it("11枚でも 40 以上ずれる。12枚でも、ボタンには重ならない", () =>
+    {
+        const gap = (n: number): number => { const p = fan(n, HAND.mid); return (p[1]?.left ?? 0) - (p[0]?.left ?? 0); };
+        expect(gap(11)).toBeGreaterThanOrEqual(SIZE.minTap);
+        expect(gap(12)).toBeGreaterThanOrEqual(38);
+        expect(ends(12)[1]).toBeLessThan(652);
+    });
+    it("どれを持ち上げても、大きくなったカードも、よけた隣も、右のボタンから 6 以上離れる", () =>
+    {
+        for (let n = 1; n <= 12; n++)
+            for (const p of fan(n, HAND.mid))
+            {
+                const mid = p.left + HAND.w / 2, a = Math.abs(p.rot) * Math.PI / 180, half = (HAND.w * Math.cos(a) + HAND.h * Math.sin(a)) * HAND.rest / 2;
+                expect(mid + p.inward + HAND.w * HAND.big / 2).toBeLessThanOrEqual(647);      // 1 は、丸めの分
+                expect(mid + p.away + half).toBeLessThanOrEqual(647);
+            }
+        expect(fan(5, HAND.mid)[0]).toMatchObject({ away: HAND.push, inward: 0 });             // ふだんの5枚では、いつもどおりよける
+    });
     it("左右で同じ形になり、まん中がいちばん高い", () =>
     {
         const p = fan(5, HAND.mid);

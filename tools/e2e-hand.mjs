@@ -100,6 +100,12 @@ async function touch(p, who)
     ok(who + "指で押すと大きく見え、横へすべらせると、その下のカードに移る", s1.lift === "1" && s1.big > 130 && s2.lift === "3", s1.lift + " → " + s2.lift);
     await send("touchEnd"); await wait(p, 200); await send("touchStart", await x(2), 370); await wait(p, 450); await send("touchEnd"); await wait(p, 300);
     const s3 = await look(p); ok(who + "すべらせたり、長く押したりしただけでは、出ない", s3.hand === s0.hand && s3.lift === "", s3.hand + "枚");
+    // 合成する2枚を選ぶ間も、押すと大きく読める。上へ動かしても、持ち上がらない
+    await p.click("[data-act=merge]", F); await send("touchStart", await x(1), 370); await grown(p); const m1 = await look(p); await send("touchMove", await x(1), 250); await wait(p, 60); const m2 = await look(p); await send("touchEnd"); await wait(p, 200);
+    ok(who + "合成を選ぶ間も、押すと大きく見える。持ち上がらない", m1.lift === "1" && m1.big > 130 && m2.held === 0, JSON.stringify([m1, m2]));
+    await p.touchscreen.tap(...at(await x(1), 370)); await wait(p, 250);
+    ok(who + "合成で選んだカードは、大きくならずに上がる（隣をふさがない）", await p.evaluate(() => { const e = document.querySelector(".card.hand.sel"), t = new DOMMatrix(getComputedStyle(e).transform), n = document.querySelectorAll(".card.hand")[2]; return Math.hypot(t.a, t.b) < 0.85 && t.f < -10 && Number(getComputedStyle(e).zIndex) <= Number(getComputedStyle(n).zIndex); }));
+    await p.click("[data-act=merge]", F); await wait(p, 200);
     await go(a, [400, 370]); await send("touchEnd"); await go(a, [500, 290]); await send("touchEnd"); await wait(p, 300);
     ok(who + "途中で離すと、手札へ戻る", (await look(p)).hand === s0.hand && (await look(p)).held === 0);
     await go(a, await foeSpot(p)); await shot(p, "touch"); await send("touchEnd");

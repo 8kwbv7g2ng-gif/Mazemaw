@@ -16,6 +16,10 @@ import { HAND } from "./skin";
 const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200 } as const;
 const PASS: Pt = [400, 176];        // 出したカードが通る所（自分と敵の間）
 const SMALL = 0.2;                  // 束の中にあるときの大きさ（もとの大きさに対する倍率）
+const BOW = { deal: 86, out: 24, toss: 56 } as const;          // 道が上へふくらむ量
+const TURN = { deal: -58, out: 74, toss: 80 } as const;        // 束にあるときの傾き（度）。飛びながら、まっすぐになる・傾いていく
+const SHOW = 0.92, FLASH = 1.12, RISE = 26;                    // 出したカードがまん中で止まるときの倍率と、「1戦1回」のカードが光って消えるときの倍率・上がる量
+const HEAPS = { draw: [58, 400], disc: [720, 400] } as const;  // 束の枠が無い画面での、束の場所
 
 /** 持ち上げて出したカードの、離した所（カードのまん中・倍率・傾き） */
 export interface Origin { x: number; y: number; size: number; rot: number }
@@ -29,7 +33,7 @@ let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [],
 export function leaveFrom(o: Origin | null): void { origin = o; }
 
 const middle = (s: Slot): Pt => [s.x + HAND.w / 2, s.y + HAND.h / 2];
-const pileOf = (stage: HTMLElement, pile: "draw" | "disc"): Pt => { const el = stage.querySelector('[data-pile="' + pile + '"]'); return el ? spot(stage, el) : [pile === "draw" ? 58 : 720, 400]; };
+const pileOf = (stage: HTMLElement, pile: "draw" | "disc"): Pt => { const el = stage.querySelector('[data-pile="' + pile + '"]'); return el ? spot(stage, el) : [...HEAPS[pile]]; };
 /** 2点の間を、上へふくらんで通る道 */
 const curve = (a: Pt, b: Pt, bow: number, t: number): Pt =>
 {
@@ -85,8 +89,8 @@ function apply(p: Place, m: Move, deck: Pt): void
     const to = middle(p), away: Pt = [deck[0] - to[0], deck[1] - to[1]];
     const frames = sample(t =>
     {
-        const e = 1 - (1 - t) ** 2.2, at = curve(away, [0, 0], 86, e);      // はじめに勢いよく飛び出して、手札にそっと入る
-        return { opacity: Math.min(1, t * 9), translate: px(at), rotate: mix(-58, 0, e).toFixed(1) + "deg", scale: (mix(SMALL / HAND.rest, 1, e) + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.05))).toFixed(3) };
+        const e = 1 - (1 - t) ** 2.2, at = curve(away, [0, 0], BOW.deal, e);      // はじめに勢いよく飛び出して、手札にそっと入る
+        return { opacity: Math.min(1, t * 9), translate: px(at), rotate: mix(TURN.deal, 0, e).toFixed(1) + "deg", scale: (mix(SMALL / HAND.rest, 1, e) + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.05))).toFixed(3) };
     });
     run(p.el, frames, m.start, m.at, T.fly, "linear", "backwards");
 }
@@ -105,9 +109,9 @@ const pose = (p: Slot, at: Pt, rot: number, size: number): string => { const c =
 function out(p: Place, from: Origin | null, heap: Pt | null, start: number): void
 {
     const g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3, stay = 0.5;
-    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], PASS, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, 0.92, t)) }));
-    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, PASS, 0, 0.92), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [PASS[0], PASS[1] - 26], 0, 1.12), filter: "brightness(2.4)" }], start, 0, T.out); return; }
-    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(PASS, heap, 24, t ** 1.7), mix(0, 74, t), mix(0.92, SMALL, t ** 0.8)) }));
+    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], PASS, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, SHOW, t)) }));
+    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, PASS, 0, SHOW), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [PASS[0], PASS[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, 0, T.out); return; }
+    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(PASS, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(SHOW, SMALL, t ** 0.8)) }));
     play(g, [...up, ...down], start, 0, T.out);
 }
 
@@ -116,7 +120,7 @@ function toss(p: Place, heap: Pt, start: number, at: number): void
 {
     const g = plain(p), c = middle(p), a: Pt = [c[0], c[1] + p.down];
     if (at > 0) run(g, [{ opacity: 1, transform: pose(p, a, p.rot, HAND.rest) }, { opacity: 1, transform: pose(p, a, p.rot, HAND.rest) }], start, 0, at, "linear");      // 自分の番が来るまでは、手札にあるまま
-    play(g, sample(t => ({ opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(a, heap, 56, t ** 1.6), mix(p.rot, 80, t), mix(HAND.rest, SMALL, t ** 0.9)) })), start, at, T.toss);
+    play(g, sample(t => ({ opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(a, heap, BOW.toss, t ** 1.6), mix(p.rot, TURN.toss, t), mix(HAND.rest, SMALL, t ** 0.9)) })), start, at, T.toss);
 }
 
 /** 束の枠が、カードの出入りに合わせてはねる。数字が変わったことに気づけるように */

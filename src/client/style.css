@@ -122,8 +122,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @media (hover:hover){.stone:hover canvas,.btn:hover:not(:disabled) canvas{filter:brightness(1.14)}}
 .card{position:absolute;width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;cursor:pointer;padding:6px 4px 0;transform:rotate(var(--r,0deg)) translateY(var(--y,0px));transform-origin:50% 130%;transition:transform .12s;color:var(--text);font-family:inherit;box-shadow:0 3px 6px #0008}
 .card:where(:not(.hand)):hover{transform:rotate(0deg) translateY(-18px);z-index:30!important}
-.card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px);z-index:30!important}
-.card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold);transform:rotate(0deg) translateY(-22px);z-index:30!important}   /* 「2回押す」の、1回めに選んだカード */
+.card.sel{border-color:var(--cyan);box-shadow:0 0 12px var(--cyan);transform:rotate(0deg) translateY(-22px)}.card.sel:not(.hand){z-index:30!important}
+.card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold)}   /* 「2回押す」の、1回めに選んだカード */
 .card.t-atk{border-color:var(--atk)}.card.t-def{border-color:var(--def)}.card.t-mix{border-color:var(--mix)}
 .card .cost{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:14px;line-height:20px;color:var(--text)}
 .card .nm{font-family:var(--font-head);font-size:15px;display:block;margin:2px 0 0 10px}
@@ -195,12 +195,13 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .play .kd.attack{color:var(--atk)}.play .kd.skill{color:var(--def)}.play .kd.power{color:var(--cyan)}
 /* 戦闘の手札（.hand）。ふだんは小さく並べ、乗せる・押す（.lift）と、まっすぐになって大きく見え、隣が左右によける。倍率と高さは skin.ts の HAND（変更前は、もとの大きさで並べ、乗せると 18 上がるだけ） */
 .card.hand{transform-origin:50% 50%;transform:translate(var(--push,0px),var(--y,0px)) rotate(var(--r,0deg)) scale(var(--hand-rest));transition:transform .14s cubic-bezier(.2,.8,.3,1),box-shadow .14s;touch-action:none;-webkit-touch-callout:none}
-.card.hand.lift,.card.hand.rdy{transform:translate(0,var(--hand-up)) scale(var(--hand-big));z-index:30!important}
-.card.hand.sel{transform:translate(0,-18px) scale(.9)}
-.card.hand.lift~.card.hand{--push:30px}.card.hand:has(~.card.hand.lift){--push:-30px}
+/* 選んだカード（.rdy＝「2回押す」の1回め、.sel＝合成の1枚め）は、大きさも重なり順も変えず、上げる位置と光だけで示す。指を離しても残る形なので、大きくすると、隣のカードが隠れて押せなくなる（変更前は 1.3 倍・.9 倍で手前に出していた） */
+.card.hand.rdy,.card.hand.sel{transform:translate(var(--push,0px),calc(var(--y,0px) + var(--hand-pick))) rotate(var(--r,0deg)) scale(var(--hand-rest))}
+.card.hand.lift{transform:translate(var(--in,0px),var(--hand-up)) scale(var(--hand-big));z-index:30!important}
+.card.hand.lift~.card.hand{--push:var(--away)}.card.hand:has(~.card.hand.lift){--push:calc(-1*var(--away))}
 @media (hover:hover){
-.card.hand:hover{transform:translate(0,var(--hand-up)) scale(var(--hand-big));z-index:30!important}
-.card.hand:hover~.card.hand{--push:30px}.card.hand:has(~.card.hand:hover){--push:-30px}
+.card.hand:hover{transform:translate(var(--in,0px),var(--hand-up)) scale(var(--hand-big));z-index:30!important}
+.card.hand:hover~.card.hand{--push:var(--away)}.card.hand:has(~.card.hand:hover){--push:calc(-1*var(--away))}
 }
 /* 持ち上がると下のはしが上がるので、カードの下にさわる所を足す（無いと、下のほうに乗せたとき、上がる・下がるをくり返す） */
 .card.hand::after{content:"";position:absolute;left:0;right:0;top:100%;height:16px}
@@ -209,6 +210,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .holding{position:absolute;inset:0;z-index:32;pointer-events:none}
 .holding>svg{position:absolute;left:0;top:0;overflow:visible}
 .holding>.card{left:0;top:0;z-index:1;transform-origin:50% 50%;transition:box-shadow .12s;box-shadow:0 14px 22px color-mix(in srgb,var(--dark) 75%,transparent)}
+@media (prefers-reduced-motion:reduce){.card.hand,.holding>.card{transition:none}}
 .holding>.card.armed{border-color:var(--gold);box-shadow:0 0 22px var(--gold),0 14px 22px color-mix(in srgb,var(--dark) 75%,transparent)}
 .holding>.card.cant{filter:saturate(.35) brightness(.75)}
 .holding-on .card.hand{pointer-events:none}

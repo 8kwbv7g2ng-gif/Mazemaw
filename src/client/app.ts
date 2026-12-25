@@ -238,8 +238,14 @@ function onCard(i: number): void
 }
 /** 手札を持ち上げて出す操作（handdrag.ts）が、ゲームに聞くこと・頼むこと */
 const handHost: HandHost = {
-    card: i => stageEl.dataset.screen === "battle" && !app.mergeMode && !stageEl.querySelector(".over,.settings,.ask") ? battleOf(app.run as Run, ME)?.st[ME]?.hand[i] : undefined,
-    affordable: i => { const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i]; return !!b && !!s && !!c && !s.done && cardCost(b, ME, c) <= s.energy; },
+    card: i => stageEl.dataset.screen === "battle" && !stageEl.querySelector(".over,.settings,.ask") ? battleOf(app.run as Run, ME)?.st[ME]?.hand[i] : undefined,
+    movable: () => !app.mergeMode,
+    refusal: i =>
+    {
+        const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i];
+        if (!b || !s || s.done) return "この番は、もう終えている";      // 仲間を待っている間。actions.ts と同じ言い方にする
+        return c && cardCost(b, ME, c) <= s.energy ? "" : "エネルギーが足りない";
+    },
     target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
     mid: () => handMid(),
     stamp: () => { const b = battleOf(app.run as Run, ME), s = b?.st[ME]; return JSON.stringify([b?.turn, s?.played, s?.hand]); },
