@@ -108,26 +108,25 @@ describe("run（報酬・イベント）", () =>
         expect(a.rngState).not.toBe(start);
         expect(rewardChoices(a)).toEqual(rewardChoices(b));   // 2回目も同じ
     });
-    it("休憩：回復は40まで。強化は、弱い攻撃カードを1枚25%強くする", () =>
+    it("休憩：回復は40まで。強化は、自分で選んだカードの、攻撃も守りも25%増える", () =>
     {
         const r = newRun(6, 2); r.members[0]!.hp = 35;
         expect(restHeal(r, 0)).toBe(5); expect(r.members[0]!.hp).toBe(40);
-        const up = restUpgrade(r, 1)!;
-        expect(up).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
-        expect(r.members[1]!.deck.filter(c => c.n === 1).length).toBe(1);
-        r.members[0]!.deck = [{ a: 1, g: 0, n: 0, id: "k55" }, { a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 5, n: 0 }];
-        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });   // 効果つきのカードは、効果（id）を残したまま強くなる。1 → 1.25 のように増えないものは選ばない
-        expect(restUpgrade(r, 0)).toBeNull();
+        const d = r.members[1]!.deck, atk = d.findIndex(c => c.a === 6), def = d.findIndex(c => c.g > 0), g = d[def]!.g;
+        expect(restUpgrade(r, 1, atk)).toEqual({ a: 8, g: 0, n: 1 });       // 6 × 1.25 = 7.5 → 8（.5 は切り上げ）
+        expect(restUpgrade(r, 1, def)).toEqual({ a: 0, g: Math.floor(g * 1.25 + 0.5), n: 1 });
+        expect(d.filter(c => c.n === 1).length).toBe(2);                     // 選んだ2枚だけ
+        r.members[0]!.deck = [{ a: 4, g: 6, n: 0 }];
+        expect(restUpgrade(r, 0, 0)).toEqual({ a: 5, g: 8, n: 1 });          // 両方あるカードは、両方増える
     });
-    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。数字が増えないカードは選ばない", () =>
+    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。もう強いカード・数字が増えないカード・無い番号は選べない", () =>
     {
         const r = newRun(6, 1), m = r.members[0]!;
-        m.deck.push({ a: 4, g: 0, n: 0, id: "k1" });      // 連斬（2回攻撃）。最初の攻撃（6）より弱いので、これが選ばれる
-        expect(restUpgrade(r, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
-        expect(m.deck[m.deck.length - 1]).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
-        const one = CARD_DEFS.find(d => d.a === 1 && d.g === 0)!;
-        m.deck = [{ a: 1, g: 0, n: 0, id: one.id }];
-        expect(restUpgrade(r, 0)).toBeNull(); expect(m.deck[0]!.n).toBe(0);
+        m.deck = [{ a: 4, g: 0, n: 0, id: "k1" }, { a: 1, g: 0, n: 0, id: "k55" }, { a: 0, g: 0, n: 0, id: "k2" }, { a: 15, g: 0, n: 1 }];
+        expect(restUpgrade(r, 0, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
+        const before = JSON.stringify(m.deck);
+        for (const i of [0, 1, 2, 3, 4, -1, 0.5]) expect(restUpgrade(r, 0, i), "番号" + i).toBeNull();
+        expect(JSON.stringify(m.deck)).toBe(before);
     });
     it("罠：体力を失うが、倒れはしない", () =>
     {

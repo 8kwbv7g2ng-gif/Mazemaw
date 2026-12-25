@@ -57,19 +57,35 @@ export function mergeText(x: Card, y: Card, made: Card): string
     return made.id !== x.id || (made.a === 0 && made.g === 0) ? "「" + (cardDef(made.id)?.name ?? "") + "＋".repeat(made.n) + "」になった！" : v(x) + " ＋ " + v(y) + " → " + v(made);
 }
 
-/**
- * デッキの攻撃カードを1枚、強くする（休憩・泉）。まだ合成していないもののうち、いちばん弱いものから。強くできたら強くしたカード、無ければ null。
- * 効果つきのカードは、効果を残したまま数値だけが増える（前は効果が消えて、ただの攻撃カードになっていた）。数値が小さすぎて増えないカードは選ばない
- */
+/** 強くしたカード。攻撃も守りも、同じ割合で増える（変更前は攻撃だけ。2026-12-25 ユーザー決定）。効果つきのカードは、効果（id）を残したまま数字だけが増える */
+export const upgraded = (c: Card, rate: number = floors.player.mergeRate): Card => ({ ...c, a: roundHalfUp(c.a * rate), g: roundHalfUp(c.g * rate), n: 1 });
+
+/** 強くできるカードか：まだ合成も強化もしていなくて、数字が増えるもの（1 → 1.25 のように増えないものや、数字の無いカードは選べない） */
+export function canUpgrade(c: Card, rate: number = floors.player.mergeRate): boolean
+{
+    const u = upgraded(c, rate);
+    return c.n === 0 && (u.a > c.a || u.g > c.g);
+}
+
+/** デッキの i 番目のカードを強くする（休憩・イベントで、本人が選んだもの）。強くできなければ null */
+export function upgradeAt(d: Card[], i: number): Card | null
+{
+    const c = d[i];
+    if (!c || !canUpgrade(c)) return null;
+    return d[i] = upgraded(c);
+}
+
+/** 自動で1枚強くする：いちばん弱い攻撃カード。本人が選べないとき（選ぶ前に、仲間がボスを倒して階が終わった）と、試算の見本のデッキに使う。無ければ null */
 export function upgradeCard(d: Card[], rate: number = floors.player.mergeRate): Card | null
 {
     let k = -1;
-    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && roundHalfUp(c.a * rate) > c.a && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
+    d.forEach((c, i) => { if (c.a > 0 && c.g === 0 && canUpgrade(c, rate) && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
     if (k < 0) return null;
-    const c = d[k] as Card, up: Card = { ...c, a: roundHalfUp(c.a * rate), n: 1 };
-    d[k] = up;
-    return up;
+    return d[k] = upgraded(d[k] as Card, rate);
 }
+
+/** 強くする前と後の数字（「攻撃 6→8」）。画面と知らせの文で、同じものを使う */
+export const upgradeText = (b: Card, a: Card): string => [b.a ? "攻撃 " + b.a + "→" + a.a : "", b.g ? "守り " + b.g + "→" + a.g : ""].filter(t => t).join("、");
 
 export function starterDeck(): Card[]
 {

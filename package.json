@@ -17,6 +17,7 @@
     "e2e:shop": "node tools/e2e-shop.mjs",
     "e2e:events": "node tools/e2e-events.mjs",
     "e2e:tie": "node tools/e2e-tie.mjs",
+    "e2e:upgrade": "node tools/e2e-upgrade.mjs",
     "e2e:settings": "node tools/e2e-settings.mjs",
     "check:cards": "node tools/card-check.mjs"
   },

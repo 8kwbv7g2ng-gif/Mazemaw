@@ -26,7 +26,7 @@ await build({ entryPoints: ["tools/event-save.ts"], bundle: true, platform: "nod
 const jobs = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8", maxBuffer: 1 << 28 })).filter((j, k) => (!process.env.ID || j.id === process.env.ID) && (!process.env.PART || k % Number(process.env.PART.split("/")[1]) === Number(process.env.PART.split("/")[0]) - 1));
 const events = new Set(jobs.map(j => j.id));
 const bad = [], errors = [];
-let picked = 0;
+let picked = 0, upped = 0;
 const browser = await chromium.launch();
 
 const screen = page => page.evaluate(() => document.getElementById("stage").dataset.screen);
@@ -86,6 +86,10 @@ async function tab()
             for (const t of await spill(page)) bad.push(name + "/" + k + "（結果）：" + t);
             if (shots && k === n - 1) await page.screenshot({ path: `${shots}/${id}-${who}-result.png` });
             await page.click("[data-act=evnext]", { force: true });
+            while (await page.$("[data-act=uppick]"))                     // カードを強くする選択肢は、続けて、強くするカードを選ぶ
+            {
+                await page.click("[data-act=uppick]", { force: true }); await page.click("[data-act=upok]", { force: true }); upped++;
+            }
             const s = await screen(page);
             if (s !== "map" && s !== "battle") bad.push(name + "/" + k + "：結果のあと " + s);
         }
@@ -94,5 +98,5 @@ async function tab()
 await Promise.all(Array.from({ length: TABS }, tab)).catch(e => bad.push("途中で止まった：" + String(e).slice(0, 200)));
 await browser.close(); web.close();
 if (errors.length) bad.push("エラー：" + [...new Set(errors)].slice(0, 3).join(" | "));
-console.log(bad.length ? "NG\n" + bad.join("\n") : "OK  " + events.size + " 個のイベントを開き、" + picked + " 通り選んだ。はみ出し・エラーは無し");
+console.log(bad.length ? "NG\n" + bad.join("\n") : "OK  " + events.size + " 個のイベントを開き、" + picked + " 通り選んだ（カードを " + upped + " 枚強くした）。はみ出し・エラーは無し");
 process.exit(bad.length ? 1 : 0);

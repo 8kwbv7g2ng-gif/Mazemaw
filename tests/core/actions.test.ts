@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { atkBonus, handAttack } from "../../src/core/battle.js";
+import { canUpgrade } from "../../src/core/cards.js";
+import { outcomeText } from "../../src/core/events.js";
+import { parseAction } from "../../src/core/protocol.js";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
@@ -550,7 +553,7 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
         const hp0 = r.members[0]!.hp;
         // 全員が済むと次の一歩へ（move の続きで advance が呼ばれる）
         r.floor.step[0] = "event"; r.floor.step[1] = "event"; r.ev[0] = { type: "rest", choices: [], back: [0, 0] }; r.ev[1] = { type: "rest", choices: [], back: [0, 0] };
-        act(r, 0, { t: "event", c: "up" }); act(r, 1, { t: "event", c: "up" });
+        act(r, 0, { t: "event", c: "up", i: 0 }); act(r, 1, { t: "event", c: "up", i: 0 });
         expect(r.floor.round).toBe(17);
         expect(r.members[0]!.hp).toBe(hp0 - 2); expect(r.members[1]!.hp).toBe(0);
     });
@@ -1044,7 +1047,7 @@ describe("relic（追加の7つ）", () =>
         const q = newRun(3, 2); q.floor.round = 20; q.members[0]!.relics = ["r11"];
         const hp0 = q.members[0]!.hp, hp1 = q.members[1]!.hp;
         q.floor.step[0] = "event"; q.floor.step[1] = "event"; q.ev[0] = { type: "rest", choices: [], back: [0, 0] }; q.ev[1] = { type: "rest", choices: [], back: [0, 0] };
-        act(q, 0, { t: "event", c: "up" }); act(q, 1, { t: "event", c: "up" });
+        act(q, 0, { t: "event", c: "up", i: 0 }); act(q, 1, { t: "event", c: "up", i: 0 });
         expect(q.members[0]!.hp).toBe(hp0); expect(q.members[1]!.hp).toBe(hp1 - 2);
     });
     it("拾い屋の袋：宝箱でコイン。商人の友：1割安い（足りなければ買えない・払うのは安くなった値段）", () =>
@@ -1087,6 +1090,7 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
             expect(res.ok, def.id + "/" + k).toBe(true);
             expect(m.hp).toBeGreaterThanOrEqual(1); expect(m.coin).toBeGreaterThanOrEqual(0);
             if (res.ok) { expect(res.note.ev!.id).toBe(def.id); expect(res.note.ev!.fight).toBe(battleOf(r, 0) !== null); expect(res.note.ev!.story.length + res.note.ev!.gains.length, def.id + "/" + k).toBeGreaterThan(0); }
+            while (r.ev[0]?.type === "upgrade") act(r, 0, { t: "event", c: "up", i: m.deck.findIndex(c => canUpgrade(c)) });      // カードを強くする選択肢は、続けて選ぶ
             expect(r.ev[0]).toBeUndefined(); expect(parseSave(serialize(r)).ok).toBe(true);
         }
     });
@@ -1207,7 +1211,42 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     it("効果つきのカードを強くしても、効果は消えない", () =>
     {
         const r = newRun(5, 1), d = CARD_DEFS.find(c => c.a > 0 && c.g === 0)!; r.members[0]!.deck = [{ a: d.a, g: 0, n: 0, id: d.id }];
-        runSteps(r, 0, [{ upgrade: 1 }]); expect(r.members[0]!.deck[0]!.id).toBe(d.id); expect(r.members[0]!.deck[0]!.a).toBeGreaterThan(d.a);
+        r.ev[0] = { type: "rest", choices: [], back: [0, 0] }; r.floor.step[0] = "event"; act(r, 0, { t: "event", c: "up", i: 0 }); expect(r.members[0]!.deck[0]!.id).toBe(d.id); expect(r.members[0]!.deck[0]!.a).toBeGreaterThan(d.a);
+    });
+    it("カードを強くするイベント：結果のあとに、1枚ずつ自分で選ぶ。選ぶ途中で保存しても続く", () =>
+    {
+        const r = newRun(5, 1), m = r.members[0]!, at = r.floor.pos[0]!, e = EVENTS.find(x => x.choices.some(c => !c.who && c.steps.some(s => "upgrade" in s && s.upgrade === 2)))!;
+        const k = e.choices.findIndex(c => !c.who && c.steps.some(s => "upgrade" in s && s.upgrade === 2)), def = m.deck.findIndex(c => c.g > 0), before = JSON.stringify(m.deck);
+        r.ev[0] = { type: "mystery", choices: [], back: at, at, eid: e.id }; r.floor.step[0] = "event";
+        act(r, 0, { t: "event", c: "opt", i: k }); expect(JSON.stringify(m.deck)).toBe(before);              // まだ、何も強くなっていない
+        expect(r.ev[0]!.type).toBe("upgrade"); expect(r.after[0]!.length).toBe(1); expect(r.floor.step[0]).toBe("event");
+        const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
+        const q = back.run, d = q.members[0]!.deck, coin = q.members[0]!.coin;
+        expect(applyAction(q, 0, { t: "event", c: "up" }).ok).toBe(false);                                   // どのカードかが無い
+        expect(applyAction(q, 0, { t: "event", c: "heal" }).ok).toBe(false);
+        act(q, 0, { t: "event", c: "up", i: def }); expect(d[def]!.n).toBe(1); expect(q.ev[0]!.type).toBe("upgrade");
+        expect(applyAction(q, 0, { t: "event", c: "up", i: def }).ok).toBe(false);                           // 同じカードは2回強くできない
+        act(q, 0, { t: "event", c: "skip" }); expect(q.ev[0]).toBeUndefined(); expect(q.after).toEqual({}); expect(d.filter(c => c.n).length).toBe(1);
+        expect(q.members[0]!.coin).toBe(coin);                                                               // 休憩のコインは、もらえない
+    });
+    it("強くできるカードが足りなければ、その分だけ選ぶ。1枚も無ければ、選ぶ画面は出ない", () =>
+    {
+        const r = newRun(5, 1); r.members[0]!.deck = [{ a: 6, g: 0, n: 0 }, { a: 15, g: 0, n: 1 }];
+        expect(outcomeText(runSteps(r, 0, [{ upgrade: 2 }]))).toContain("1枚"); expect(r.after[0]!.length).toBe(1);
+        expect(outcomeText(runSteps(r, 0, [{ upgrade: 1 }]))).toContain("なかった"); expect(r.after[0]!.length).toBe(1);
+    });
+    it("選ぶ前に、仲間がボスを倒して階が終わったら、自動で強くなる（もらった分は、なくならない）", () =>
+    {
+        const r = newRun(5, 2), at = r.floor.pos[0]!, up = { type: "upgrade" as const, choices: [], back: at }, b = startBossBattle(r, 1);
+        r.ev[0] = up; r.after[0] = [up]; r.floor.step[0] = "event"; r.floor.step[1] = "event";
+        b.enemy.hp = 1; b.st[1]!.hand = [{ a: 9, g: 0, n: 0 }]; b.st[1]!.energy = 1;
+        act(r, 1, { t: "card", i: 0 }); expect(r.floor.cleared).toBe(true);
+        expect(r.members[0]!.deck.filter(c => c.n === 1).length).toBe(2); expect(r.ev).toEqual({}); expect(r.after).toEqual({});
+    });
+    it("通信：強くする操作は、どのカードかが無ければ受け取らない", () =>
+    {
+        expect(parseAction({ t: "event", c: "up", i: 3 })).toEqual({ t: "event", c: "up", i: 3 });
+        for (const i of [undefined, -1, 1.5, "0"]) expect(parseAction({ t: "event", c: "up", i })).toBeNull();
     });
     it("？イベントのマスの数：1〜2人は各階3個、3〜4人は4個", () =>
     {

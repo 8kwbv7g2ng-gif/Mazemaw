@@ -4,7 +4,7 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    costOf, rarityOf, relicDef, restPay, sceneOf,
+    costOf, rarityOf, relicDef, restPay, sceneOf, canUpgrade, upgraded,
 } from "../../src/core/index";
 import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
 
@@ -114,6 +114,13 @@ function stepsWorth(steps: readonly EventStep[], m: Member): number
     return list(steps);
 }
 
+/** 強くするカードの選び方：数字がいちばん増えるもの（攻撃と守りの増えた分の合計。同じなら前のほう）。無ければ -1 */
+function bestUpgrade(m: Member): number
+{
+    const gain = (c: Card): number => { const u = upgraded(c); return u.a + u.g - c.a - c.g; };
+    return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
+}
+
 function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) => boolean): void
 {
     const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
@@ -126,8 +133,10 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     if (ev.type === "rest")
     {
         while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
-        act({ t: "event", c: m.hp < maxHpOf(m) * 0.75 ? "heal" : "up" }); return;
+        const up = bestUpgrade(m);
+        act(m.hp < maxHpOf(m) * 0.75 || up < 0 ? { t: "event", c: "heal" } : { t: "event", c: "up", i: up }); return;
     }
+    if (ev.type === "upgrade") { const up = bestUpgrade(m); act(up < 0 ? { t: "event", c: "skip" } : { t: "event", c: "up", i: up }); return; }
     const def = eventDef(ev.eid);
     if (!def) return;
     // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）

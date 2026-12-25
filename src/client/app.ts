@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import { handAttack,
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, canUpgrade, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -28,6 +28,7 @@ import { MapScene, mountMap, pawn, roomRing } from "./mapview";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
 import { chestHtml } from "./chestview";
+import { upgradeHtml } from "./upgradeview";
 import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
@@ -91,6 +92,8 @@ interface App
     invTab: number;               // 持ち物の画面の段（0 持ち物／1 パッシブ／2 デッキ）
     pas: string | null;           // パッシブを選ぶ画面で、いま選びかけているもの（「これにする」を押すと決まる）
     loot: Loot;
+    /** 強くするカードを選ぶ画面。open＝休憩から開いている、pick＝選んでいるカード（デッキの何番目か） */
+    up: { open: boolean; pick: number | null };
     result: EventResult | null;   // ？イベントで選んだあとの結果（読み終わって押すまで出す。本人の画面だけで、ほかの人は待たせない）
     fx: string;
     tip: number | null;           // 説明を開いている敵（指でさわったとき）
@@ -104,7 +107,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { up: { open: false, pick: null }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -817,12 +820,14 @@ function eventHtml(pl: number = ME): string
     if (ev.type === "reward") return rewardHtml(pl);
     if (ev.type === "mystery") return mysteryHtml(pl);
     if (ev.type === "chest") return hud() + chestHtml({ cards: chestLoot(run, ev), me: run.members[pl] as Member, who: ro ? esc(nameOf(pl)) : null, party }, statusHtml(run.members[pl], ro || !party));
+    if (ev.type === "upgrade" || (ev.type === "rest" && !ro && app.up.open))
+        return hud() + upgradeHtml({ deck: run.members[pl]?.deck ?? [], pick: ro ? null : app.up.pick, rest: ev.type === "rest", who: ro ? esc(nameOf(pl)) : null, party, more: (run.after[pl] ?? []).filter(e => e.type === "upgrade").length });
     const title = { rest: "休める場所だ", trap: "罠だ！" }[ev.type];
     let body = "", btns = "";
     if (ev.type === "rest")
     {
         body = (run.members[pl]?.hp ?? 0) <= 0 ? "たき火の暖かさで、倒れていた体が動く。" : "たき火の暖かさに、少し気持ちが落ち着く。どうする？";
-        btns = '<button class="btn" data-act="heal" style="left:300px;top:220px;width:250px;height:48px">体力を ' + restAmount(run.members[pl] as Run["members"][number]) + ' 回復する</button><button class="btn" data-act="up" style="left:300px;top:278px;width:250px;height:48px">カードを1枚、強くする（＋25％）</button>' + payHtml(run, pl);
+        btns = '<button class="btn" data-act="heal" style="left:300px;top:220px;width:250px;height:48px">体力を ' + restAmount(run.members[pl] as Run["members"][number]) + ' 回復する</button><button class="btn" ' + (run.members[pl]?.deck.some(c => canUpgrade(c)) ? "" : "disabled ") + 'data-act="up" style="left:300px;top:278px;width:250px;height:48px">' + (run.members[pl]?.deck.some(c => canUpgrade(c)) ? "カードを1枚えらんで、強くする" : "強くできるカードがない") + '</button>' + payHtml(run, pl);
     }
     else
     {
@@ -1023,6 +1028,7 @@ function render(): void
 {
     const rewardOf = (p: number): boolean => app.run?.ev[p]?.type === "reward";
     if (!rewardOf(ME)) app.loot = freshLoot();
+    if (!["rest", "upgrade"].includes(app.run?.ev[ME]?.type ?? "")) app.up = { open: false, pick: null };
     if (falling) { if (app.paused || app.view !== "play") endFall(); return; }
     if (showFall()) return;
     const sc = currentScene();
@@ -1266,7 +1272,11 @@ function onClick(ev: Event): void
     }
     else if (a === "look") { app.look = { kind: t.dataset.slot as "weapon" | "armor", id: String(t.dataset.id ?? ""), sid: t.dataset.sid ?? null }; render(); }
     else if (a === "lookclose") { app.look = null; render(); }
-    else if (a === "heal" || a === "up" || a === "hit" || a === "skip") dispatch({ t: "event", c: a });
+    else if (a === "up") { app.up = { open: true, pick: null }; render(); }      // 選ぶ画面を開くだけ。決めるのは upok
+    else if (a === "upclose") { app.up = { open: false, pick: null }; render(); }
+    else if (a === "uppick") { app.up.pick = i; render(); }
+    else if (a === "upok") { app.up = { open: false, pick: null }; dispatch({ t: "event", c: "up", i }); }
+    else if (a === "heal" || a === "hit" || a === "skip") dispatch({ t: "event", c: a });
 }
 
 function fit(): void

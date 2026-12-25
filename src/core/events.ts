@@ -3,7 +3,7 @@ import tiesData from "../../data/ties.json";
 import { Card, cardDef } from "./cards";
 import { ITEM_MAX, gearDef, gearList } from "./gear";
 import type { Run, Member } from "./run";
-import { addCard, battleOf, gainRelic, rewardChoices, restUpgrade, withRng } from "./run";
+import { addCard, battleOf, gainRelic, queueUpgrades, rewardChoices, withRng } from "./run";
 import { maxHpIn } from "./battle";
 import { maxHpOf, passiveSum } from "./passives";
 import { revealAround } from "./floor";
@@ -67,7 +67,7 @@ function stepText(s: EventStep, luck: number): string
     if ("maxHp" in s) return "体力の上限" + sign(s.maxHp);
     if ("coin" in s) return currencyName + sign(s.coin);
     if ("card" in s) return "カード" + s.card + "枚";
-    if ("upgrade" in s) return "カード" + s.upgrade + "枚が強くなる";
+    if ("upgrade" in s) return "カードを" + s.upgrade + "枚、選んで強くする";
     if ("relic" in s) return "レリック" + s.relic + "つ";
     if ("item" in s) return typeof s.item === "string" ? (gearDef("item", s.item)?.name ?? "アイテム") + "1つ" : "アイテム" + s.item + "つ";
     if ("reveal" in s) return s.reveal + "マス先まで見える";
@@ -91,7 +91,7 @@ export const outcomeText = (o: Outcome): string => [...o.gains, ...o.story].map(
 
 
 /** 結果の文に出すカードの名前。画面のカード（client の cardview.ts）に書いてある名前と、同じにする（core の cardName の「打・守」は、画面のどこにも出てこないため） */
-const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
+export const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
 
 /** 効果を順に行う（乱数は、保存される乱数から。入れ子にしない） */
 export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck = 0, gamble = false): Outcome
@@ -113,7 +113,7 @@ export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck 
                 if (ret > 0) { gainCoin(run, p, ret); gain(ret + " " + currencyName + "は戻ってきた"); }
             }
             else if ("card" in s) { for (let k = 0; k < s.card; k++) { const c = rewardChoices(run, 1, p)[0]; if (c) { addCard(run, p, c); gain("カード「" + cardLabel(c) + "」を手に入れた"); } } }
-            else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) { const c = restUpgrade(run, p); gain(c ? "カードが「" + cardLabel(c) + "」になった（" + (c.a || c.g) + "）" : "強くできるカードがなかった"); } }
+            else if ("upgrade" in s) { const n = queueUpgrades(run, p, s.upgrade); gain(n ? "カードを" + n + "枚、強くできる（このあと選ぶ）" : "強くできるカードがなかった"); }
             else if ("relic" in s) { for (let k = 0; k < s.relic; k++) { const r = gainRelic(run, p); gain(r ? "レリック「" + r.name + "」を手に入れた" : "もらえるレリックが無かった"); } }
             else if ("item" in s) { for (let k = 0; k < (typeof s.item === "string" ? 1 : s.item); k++) giveItem(run, p, typeof s.item === "string" ? s.item : null, gain); }
             else if ("reveal" in s) { const n = revealAround(run.floor, p, s.reveal); gain(n ? "地図に " + n + " マス、新しく見えた" : "まわりは、もう全部見えている"); }

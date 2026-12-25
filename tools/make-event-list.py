@@ -24,7 +24,7 @@ def one(s):
     if "maxHp" in s: return "体力の上限" + sign(s["maxHp"])
     if "coin" in s: return "コイン" + sign(s["coin"])
     if "card" in s: return f'カード{s["card"]}枚'
-    if "upgrade" in s: return f'カード{s["upgrade"]}枚が強くなる'
+    if "upgrade" in s: return f'カードを{s["upgrade"]}枚、選んで強くする'
     if "relic" in s: return "レリック1つ"
     if "item" in s: return items[s["item"]] + "1つ" if isinstance(s["item"], str) else "アイテム1つ"
     if "reveal" in s: return f'{s["reveal"]}マス先まで見える'
