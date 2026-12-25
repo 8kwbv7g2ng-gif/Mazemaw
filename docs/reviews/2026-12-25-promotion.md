@@ -18,12 +18,15 @@
 | すぐ試せるか | ◎ | ブラウザで動き、5文字のコードで集まれる。買う前にダウンロードが要るゲームより、友達を誘いやすい |
 | 店のページ | × | まだ無い。名前・紹介文・画像・動画が要る |
 | 届く人の数 | × | 調べた範囲では、日本語だけ。Steam で世界に売るなら、英語が要る |
-| 売ってよい状態か | × | キャラの絵（AI の Muse）を売り物に使ってよいかが未確認。だめなら、宣伝の絵も全部作り直しになる |
+| 売ってよい状態か | △ | キャラの絵（AI の Muse）は、ユーザーが規約を見て、商用利用の禁止は特に無かったと確認した（2026-12-25。変更前は ×・未確認）。残りは、見た規約の控えと、Steam の AI の表示の準備 |
 
 ## すること（この順番がおすすめ）
 
 ### 1. 売る前の確認を済ませる（お金はかからない）
-Muse の利用規約で、売り物に使えるかを確かめる。Steam の AI の表示に書く文も用意する。**宣伝の絵を作る前に必ず**。作った後にだめだと分かると、全部むだになる。
+- Muse の規約：**商用利用の禁止は特に無かった**（ユーザーが確認。2026-12-25）。宣伝の絵づくりを、これ以上止める理由は無い
+- 残り①：見た規約のページを、日付つきで保存しておく。規約はあとで変わることがあるため
+- 残り②：Steam の AI の表示に書く文を用意する
+- 検索で見た解説の記事も、「商用について、はっきりした文は無い」という内容だった [11]。Meta の規約の本文は、Claude は確かめていない
 
 ### 2. 友達2〜4人で遊び、録画する
 笑った所・叫んだ所が、そのまま宣伝の動画になる。3回遊んで1つも無ければ、宣伝より先に協力の遊びを直す。確かめる紙は `docs/playtest-sheet.md`。
@@ -92,3 +95,4 @@ Muse の利用規約で、売り物に使えるかを確かめる。Steam の AI
 8. [AppMagic：協力ゲームの売れ方](https://appmagic.rocks/blog/friendslop-steam-games-2025)
 9. [SteamPageAnalyzer：買う人の割合](https://www.steampageanalyzer.com/blog/steam-wishlist-conversion-rates)
 10. [GamesRadar：載るための人数](https://www.gamesradar.com/games/valve-made-it-roughly-15-times-harder-for-indie-games-to-reach-a-coveted-steam-ranking-but-one-expert-says-an-understated-new-steam-feature-is-doing-gods-work/)
+11. [SmartScope：Muse の画像生成](https://smartscope.blog/en/blog/muse-image-generation-capabilities-japanese-text-face-consistency-2026/)・[note：Muse の教科書](https://note.com/yami2ki/n/ndd34e051e203?hl=en)
