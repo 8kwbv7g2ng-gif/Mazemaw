@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const read = f => JSON.parse(readFileSync(new URL("../data/" + f, import.meta.url), "utf-8"));
 const gear = read("gear.json"), chars = new Map(read("characters.json").characters.map(c => [c.id, c.name]));
-const fill = (t, n) => t.replaceAll("{n}", n).replaceAll("{bleedTurns}", gear.battle.bleedTurns).replaceAll("{summonTurns}", gear.battle.summon.turns);
+const fill = (t, n) => t.replaceAll("{n}", n).replaceAll("{wagerAtk}", n * gear.battle.wagerRate).replaceAll("{bleedTurns}", gear.battle.bleedTurns).replaceAll("{summonTurns}", gear.battle.summon.turns);
 const all = [...gear.weapons.map(g => ({ ...g, kind: "武器", plus: "攻撃" })), ...gear.armors.map(g => ({ ...g, kind: "防具", plus: "守り" }))];
 const order = [...chars.keys()];
 const out = [

@@ -40,7 +40,7 @@ export const TIER_NAMES: readonly string[] = gear.tiers;
 export function effectText(e: GearEffect, form: "short" | "text"): string
 {
     const t = (gear.effects as Record<string, { short: string; text: string } | undefined>)[e.effect];
-    return (t?.[form] ?? "").split("{n}").join(String(e.amount)).split("{bleedTurns}").join(String(gear.battle.bleedTurns)).split("{summonTurns}").join(String(gear.battle.summon.turns));
+    return (t?.[form] ?? "").split("{n}").join(String(e.amount)).split("{wagerAtk}").join(String(e.amount * gear.battle.wagerRate)).split("{bleedTurns}").join(String(gear.battle.bleedTurns)).split("{summonTurns}").join(String(gear.battle.summon.turns));
 }
 
 /** 装備中の武器・防具と、持っているレリックの、その効果の合計 */
@@ -63,7 +63,7 @@ export const wornPlus = (m: Carry, kind: "weapon" | "armor"): number => (gearDef
 /** 戦闘に入る＋の値。a = 攻撃カードのダメージに足す分、g = 守りカードの守りに足す分 */
 export function bonusOf(m: Carry): { a: number; g: number }
 {
-    return { a: wornPlus(m, "weapon") + perkSum(m, "atkPlus") + perkSum(m, "wager"), g: wornPlus(m, "armor") + perkSum(m, "defPlus") };
+    return { a: wornPlus(m, "weapon") + perkSum(m, "atkPlus") + perkSum(m, "wager") * gear.battle.wagerRate, g: wornPlus(m, "armor") + perkSum(m, "defPlus") };
 }
 
 /** 戦いに入るときに渡す、効果の合計（battle.ts の equipPerks が使う） */
