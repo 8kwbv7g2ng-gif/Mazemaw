@@ -1,5 +1,5 @@
 // e2e-merge.mjs 用：合成の画面と、残すカードを選ぶ画面を開いた状態のセーブを作って、JSON で出す
-import { type Battle, type Card, type Run, cardDef, mergeInHand, newRun, offerKeep, serialize, startBossBattle, startSoloBattle } from "../src/core/index";
+import { type Battle, type Card, type Run, cardDef, mergeInHand, newRun, offerKeep, serialize, startBossBattle, startSoloBattle, starterDeck } from "../src/core/index";
 import recipes from "../data/recipes.json";
 
 const pair = (recipes as { recipes: { a: string; b: string; result: string }[] }).recipes[0]!;
@@ -10,6 +10,7 @@ function fight(boss: boolean, hand: Card[]): { r: Run; b: Battle }
 {
     const r = newRun(7, 1);
     r.picks = {};
+    r.members[0]!.deck = starterDeck();      // 役割ごとのデッキの数字に左右されないように、みんな共通のデッキにする
     const b = boss ? startBossBattle(r, 0) : startSoloBattle(r, 0);
     b.st[0]!.hand = hand.map(c => ({ ...c }));
     r.floor.step[0] = "event";

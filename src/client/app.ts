@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
+    merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, canMerge, keepsMerged, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -432,34 +432,36 @@ function itemCardHtml(id: string, left: number, top: number): string
 
 type Wear = "weapon" | "armor";
 const wearClass = (kind: Wear): string => (kind === "weapon" ? "t-atk" : "t-def");
-const wearPlus = (kind: Wear, d: GearDef | undefined): string => (kind === "weapon" ? "攻撃" : "守り") + "＋" + (d?.bonus ?? 0);
+const wearPlus = (kind: Wear, n: number): string => (kind === "weapon" ? "攻撃" : "守り") + "＋" + n;
 /** 段（ノーマル・特殊効果・レア）の札。レアだけ金色にする */
 const tierTag = (d: GearDef | undefined): string => '<span class="tier' + (tierOf(d) === 3 ? " rare" : "") + '">' + esc(TIER_NAMES[tierOf(d) - 1] ?? "") + "</span>";
 
-/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠 */
-function wornHtml(kind: Wear, id: string | null, left: number, top: number): string
+/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠。もとの持ち主が着けていれば、足された＋で出し、「よくなじむ」と書く */
+function wornHtml(m: Member, kind: Wear, left: number, top: number): string
 {
+    const id = m[kind];
     if (id === null) return '<div class="worn"><div class="card none" style="left:' + left + "px;top:" + top + 'px"><span class="nm">' + (kind === "weapon" ? "武器なし" : "防具なし") + "</span></div></div>";
     const d = gearDef(kind, id);
     return '<div class="worn"><button class="card pic ' + wearClass(kind) + '" data-act="look" data-slot="' + kind + '" data-id="' + id + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm">' + esc(d?.name ?? "？") + "</span>" + gearArt(kind, id, SIZE.wornArt) +
-        '<span class="ds"><b>' + wearPlus(kind, d) + "</b><br>くわしく見る</span></button></div>";
+        '<span class="ds"><b>' + wearPlus(kind, wornPlus(m, kind)) + "</b><br>" + (ownerPlus(m, kind) ? "<i>よくなじむ</i>" : "くわしく見る") + "</span></button></div>";
 }
 
-/** 武器・防具を、くわしく見る画面（仮の見た目）。効果の全文と、もとの持ち主を考える手がかりを読める。店の品物なら、ここで買う */
+/** 武器・防具を、くわしく見る画面（仮の見た目）。効果の全文と、もとの持ち主を考える手がかりを読める。店の品物なら、ここで買う。だれが持ち主かは、店では教えず、持ち主が身につけたときに分かる */
 function lookHtml(kind: Wear, id: string, sid: string | null): string
 {
     const run = app.run as Run, d = gearDef(kind, id), pl = sid !== null && app.watch !== null ? app.watch : ME, ev = run.ev[pl], me = run.members[ME];
     const good = sid !== null && ev?.at ? run.floor.map.tiles[ev.at[1]]?.[ev.at[0]]?.stock?.find(g => g.sid === sid) : undefined;
     let buy = "", note = good?.was !== undefined ? "この商人の得意な品なので、" + FAV_DISCOUNT / 10 + "割引。" : "";
+    const by = sid === null ? run.members[app.inv ? app.invFor : app.watch ?? ME] : undefined, own = by && by[kind] === id ? ownerPlus(by, kind) : 0;      // 持ち物や、店の荷物から開いたとき：着けている人が、もとの持ち主か
     if (sid !== null && pl === ME && me)
     {
         const price = good ? costOf(me, good) : 0, old = gearDef(kind, me[kind]), block = good ? buyBlock(me, good) : null;
-        note = !good ? "ほかの人が、先に買った。" : block ?? (note + (old ? "買うと、いまの「" + old.name + "」（" + wearPlus(kind, old) + "）は " + sellPrice(old) + currencyName + "で売れる" : ""));
+        note = !good ? "ほかの人が、先に買った。" : block ?? (note + (old ? "買うと、いまの「" + old.name + "」（" + wearPlus(kind, wornPlus(me, kind)) + "）は " + sellPrice(old) + currencyName + "で売れる" : ""));
         buy = '<button class="btn flow go' + (good && !block ? "" : " dim") + '" data-act="buy" data-sid="' + sid + '">' + (good ? price + currencyName + "で買う" : "売り切れ") + "</button>";
     }
     return '<div class="over look"><div class="in"><span class="art ' + wearClass(kind) + '">' + gearArt(kind, id, SIZE.lookArt) + '</span><div class="tx">' + tierTag(d) + '<span class="kd">' + (kind === "weapon" ? "武器" : "防具") + '</span><div class="t">' + esc(d?.name ?? "？") + "</div>" +
         "<div>" + (kind === "weapon" ? "攻撃カードのダメージ" : "守りカードの守り") + "<b>＋" + (d?.bonus ?? 0) + "</b>。</div>" + (d?.effects ?? []).map(e => '<div class="ef">' + sayHtml(effectText(e, "text")) + "</div>").join("") +
-        (d?.hint ? '<div class="hint">' + esc(d.hint) + "</div>" : "") + '</div></div><div class="nt">' + esc(note) + '</div><div class="bt">' + buy + '<button class="btn flow" data-act="lookclose">もどる</button></div></div>';
+        (d?.hint ? '<div class="hint">' + esc(d.hint) + (own ? '<div class="own">よくなじむ。もとの持ち主なので、' + (kind === "weapon" ? "攻撃" : "守り") + "が、さらに＋" + own + "</div>" : "<div>もとの持ち主が身につけると、少し強くなる。</div>") + "</div>" : "") + '</div></div><div class="nt">' + esc(note) + '</div><div class="bt">' + buy + '<button class="btn flow" data-act="lookclose">もどる</button></div></div>';
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
@@ -719,7 +721,7 @@ function shopScene(run: Run, ev: PendingEvent, pl: number): ShopScene
     if (app.shop?.key !== key) app.shop = { key, pick: null, msg: "" };
     const t = shopTile(run, ev);
     // 名前の分からない商人（新しい版の部屋に入ったときなど）は、1人目として出す
-    return { mer: merchantDef(t?.mer) ?? MERCHANTS[0] as MerchantDef, fav: t?.fav, floorIndex: run.floorIndex, stock: t?.stock ?? [], me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg), who: pl === ME ? null : esc(nameOf(pl)), mates: Object.keys(run.members).length - 1 };
+    return { mer: merchantDef(t?.mer) ?? MERCHANTS[0] as MerchantDef, fav: t?.fav, floorIndex: run.floorIndex, stock: t?.stock ?? [], me: run.members[pl] as Member, pick: app.shop.pick, msg: esc(app.shop.msg).replace("よくなじむ！", '<em class="whole">$&</em>'), who: pl === ME ? null : esc(nameOf(pl)), mates: Object.keys(run.members).length - 1 };
 }
 
 /** 出来事の画面に出す、その人の体力・デッキの枚数・お金 */
@@ -890,7 +892,7 @@ function inventoryHtml(): string
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:center">' + itemArt(id, SIZE.bagArt) + '<span style="width:300px;text-align:left;line-height:1.3"><b>' + esc(d?.name ?? "？") + '</b><small>' + sayHtml(d?.text) + "</small></span>" +
             (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
-        worn = wornHtml("weapon", m.weapon, 8, 157) + wornHtml("armor", m.armor, 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
+        worn = wornHtml(m, "weapon", 8, 157) + wornHtml(m, "armor", 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
         body = "<div>体力 " + m.hp + "／" + maxHpOf(m) + "　" + currencyName + " " + (m.coin - left.coin) + "</div>" + (nextFxText(m.next) ? "<div>次の戦いで：" + esc(nextFxText(m.next)) + "</div>" : "") +
             "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）" + (relics.length ? "　レリック " + relics.length + "個は、この下に続く" : "") + "</div>" + rows +       // 使うボタンのあるアイテムを、レリックより先に置く（レリックが増えても隠れないように）
             (relics.length ? '<div class="relics">' + relics.map(id => "<div>" + itemArt(id, SIZE.relicBagArt) + "<span><b>" + esc(relicDef(id)?.name ?? "？") + "</b><small>" + sayHtml(relicDef(id)?.text) + "</small></span></div>").join("") + "</div>" : "<div>レリック：まだ無い</div>");
