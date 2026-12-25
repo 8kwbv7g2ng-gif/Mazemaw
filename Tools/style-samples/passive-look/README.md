@@ -2,7 +2,23 @@
 
 階のはじめに、パッシブを3つから1つ選ぶ画面（`src/client/app.ts` の `passiveHtml`）は、文字だけの石板3枚の「仮」だった。「文字だけじゃ寂しい」というユーザーの希望を受けて作った5案。**まだ選ばれていない**（選ばれたら、ここと `docs/shared-decisions.md` に書く）。
 
-どの案も、上の帯・決めるボタン・下のひとことは本物の画面のまま。中身は、キリの1階の3つ（手数の達人・先手の連撃・軽業）。並べた絵は `five.webp`。
+1回目の5案は、2026-12-25 にユーザーが「ださい」とし、2回目の5案を作り直した。どの案も、上の帯・決めるボタン・下のひとことは本物の画面のまま。中身は、キリの1階の3つ（手数の達人・先手の連撃・軽業）。
+
+## 2回目：黒を広く使い、主役を1つにしぼった5案
+
+飾りや小物を減らし、名前を大きくし、金の光は「選んだ物」だけに使う。並べた絵は `five2.webp`。
+
+| 案 | 画像 | 考え方 | 弱いところ |
+|---|---|---|---|
+| 1 焼けた紋章 | `b1.webp` | 闇に、鉄の紋章が3つ。選ぶと、火の色に焼けて光る | キャラが出ない |
+| 2 背中の紋章 | `b2.webp` | キャラの背に、選んだ力の紋章が大きく燃え上がる。右に3つの名前 | 選んでいない2つの紋章は小さい |
+| 3 刃に刻む | `b3.webp` | 大きな刃に3つの紋章が彫ってあり、選ぶと灯る | 刃はキリの物なので、キャラごとに別の物（盾・杖など）が要る |
+| 4 月と影 | `b4.webp` | 大きな月の前に、キャラの影。名前は縦書き。選ぶと月が明るく広がる | 影なので細かい違いは見えない。みんなで遊ぶときは細くなる |
+| 5 一枚絵 | `b5.webp` | 選んだ技をキャラが画面いっぱいに出す。名前も大きくなる | キャラの姿がパッシブの数だけ要る（一番手間がかかる） |
+
+## 1回目：迷宮の物で見せる5案
+
+並べた絵は `five.webp`。
 
 | 案 | 画像 | 考え方 | 弱いところ |
 |---|---|---|---|
@@ -42,3 +58,19 @@ node Tools/style-samples/passive-look/src/run.cjs <絵> <出す場所>
 - `src/make-poses.mjs`：キリの姿（`src/client/rig.ts` の骨組みを使う）
 - `src/make-scenes.mjs` と `src/scenes/`：背景（`tools/make-event-art.mjs` の道具を使う）
 - `src/samples.ts`：5案の画面の組み立て。`src/run.cjs`：本物の画面に重ねて撮る
+
+### 2回目の5案
+
+`<絵2>` も素材を置く空のフォルダ。紋章の形は `src2/crests.mjs`、金属の質感・刃・煙・筆あとは `src2/relief.py`（numpy と Pillow が要る）、画面の組み立ては `src2/samples2.ts`。キャラは `make-poses.mjs` の絵と、ゲームの `src/client/art/kiri.webp`（`front.png` に変える）。
+
+```bash
+node Tools/style-samples/passive-look/src/make-poses.mjs <絵2> && python3 -c "from PIL import Image; Image.open('src/client/art/kiri.webp').save('<絵2>/front.png')"
+```
+
+```bash
+node Tools/style-samples/passive-look/src2/crests.mjs <絵2> && python3 Tools/style-samples/passive-look/src2/relief.py <絵2> crest blade smoke brush
+```
+
+```bash
+SRC=../src2/samples2.ts node Tools/style-samples/passive-look/src/run.cjs <絵2> <出す場所>
+```
