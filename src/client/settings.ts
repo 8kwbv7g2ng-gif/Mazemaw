@@ -56,7 +56,7 @@ export const CATEGORIES: readonly Category[] = [
         { key: "bright", kind: "range", label: "明るさ", help: "暗くて見えにくいときに、上げる" },
         { key: "size", kind: "pick", label: "文字の大きさ", options: ["ふつう", "大きい"], help: "説明の文と、カードの文字を大きくする", wait: "まだ使えない：大きい文字でも、はみ出さない並びを作ってから" },
         { key: "shake", kind: "pick", label: "画面の揺れ", options: ["なし", "弱い", "ふつう"], help: "攻撃が当たったときの揺れ。酔いやすい人は「なし」" },
-        { key: "dust", kind: "toggle", label: "背景の動き", help: "戦いの、灯りのゆれと舞うチリ。オフにすると軽くなる" },
+        { key: "dust", kind: "toggle", label: "背景の動き", help: "灯りのゆれと、舞うチリや火の粉。オフにすると軽くなる" },
         { kind: "full", label: "全画面", help: "ブラウザの枠を隠す。この端末で使えないときは、薄くなる" }] },
     { id: "control", name: "操作", icon: "hand", hint: "押し間違えを減らす設定", rows: [
         { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す。どちらでも、上へ持ち上げて離せば出る" },
