@@ -6,7 +6,7 @@ import {
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -21,6 +21,9 @@ import { sayHtml } from "./cardtext";
 import { cardGrid, cardHtml } from "./cardview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, foesHurt, groupLimit, mountFoes, preloadFoes } from "./foe";
+import { cancelHand, initHand, mountHand, type HandHost } from "./handdrag";
+import { fan } from "./handfan";
+import { mountHandFx, sweepHand } from "./handfx";
 import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
@@ -235,6 +238,31 @@ function onCard(i: number): void
     app.struck = targetFoe(b);
     dispatch({ t: "card", i, e: app.struck });
 }
+/** 手札を持ち上げて出す操作（handdrag.ts）が、ゲームに聞くこと・頼むこと */
+const handHost: HandHost = {
+    card: i => stageEl.dataset.screen === "battle" && !stageEl.querySelector(".over,.settings,.ask") ? battleOf(app.run as Run, ME)?.st[ME]?.hand[i] : undefined,
+    movable: () => !app.mergeMode,
+    refusal: i =>
+    {
+        const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i];
+        if (!b || !s || s.done) return "この番は、もう終えている";      // 仲間を待っている間。actions.ts と同じ言い方にする
+        return c && cardCost(b, ME, c) <= s.energy ? "" : "エネルギーが足りない";
+    },
+    target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
+    mid: () => handMid(),
+    stamp: () => { const b = battleOf(app.run as Run, ME), s = b?.st[ME]; return JSON.stringify([b?.turn, s?.played, s?.hand]); },
+    play: (i, foe) =>
+    {
+        const b = battleOf(app.run as Run, ME);
+        if (!b) return true;
+        if (foe !== null) app.target = foe;      // ねらって出した敵を、そのまま「狙う敵」にする（次に短く押して出すときも、同じ敵に当たる）
+        app.struck = targetFoe(b); app.bmsg = "";
+        dispatch({ t: "card", i, e: app.struck });
+        return !app.room || app.room.isHost;
+    },
+    tell: text => { const bar = stageEl.querySelector<HTMLElement>("#stage>.bar"); if (!bar) return; if (text !== null) { bar.dataset.was ??= bar.textContent ?? ""; bar.textContent = text; } else if (bar.dataset.was !== undefined) { bar.textContent = bar.dataset.was; delete bar.dataset.was; } },
+};
+
 /** ターンを終える前に、聞き返すか（設定の「終了の確認」）。出せるカードが無いのに聞くと、うるさいだけなので聞かない */
 function asksBeforeEnd(): boolean
 {
@@ -449,18 +477,13 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
-const HAND_MID = 384, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
+const handMid = (): number => prefs.left ? SIZE.stageW - HAND.mid : HAND.mid, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
 
-/** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
+/** 手札を、扇のように並べる（並べ方は handfan.ts）。数とコストは、いまの強化・パッシブを入れたものを出す */
 function handHtml(b: Battle, pl: number, ro = false): string
 {
-    const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
-    const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
-    return hand.map((c, i) =>
-    {
-        const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak });
-    }).join("");
+    const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl), places = fan(hand.length, handMid());
+    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak })).join("");
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -590,7 +613,8 @@ function battleHtml(pl: number = ME): string
         '<button class="btn ' + (s?.done ? "dim" : "go") + '" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px;font-size:15px;line-height:.9">' + (s?.done ? "待っている" : "ターン終了") + '<br><span style="font-size:12px;font-family:var(--font-body)">ラウンド ' + b.turn + "</span></button>" + (app.askEnd ? askEndHtml(b) : "")      // 何ラウンドめかを、いつでも見られるように（変更前は「ターン終了」だけの 16px・行の間 1.1 で、終えて仲間を待つ間も光っていた）
         )) +
         '<div class="fx" id="fx" style="width:170px"></div><div class="call" id="call"></div>' +
-        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (s?.done ? "ほかの人を待っている" : (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い"))) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
+        // 帯は、カードの足もとより手前に出す。文字だけなので、押す操作は通す（ふさぐと、40に広げてある山札・捨て札の押せる所の、下の端が押せなくなる）
+        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px;z-index:2;pointer-events:none">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (s?.done ? "ほかの人を待っている" : (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い"))) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
 
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
@@ -982,6 +1006,8 @@ function showFoeTurn(): boolean
     const hurtFoes = (): void => { foesHurt(foes); stageEl.querySelectorAll(".hp.foe").forEach((e, i) => { const n = foes[i]; if (n !== undefined) setBar(e, n); }); };
     const later = (ms: number, f: () => void): void => void foeTurn.push(window.setTimeout(f, ms));
     foeTurnAt = performance.now();
+    cancelHand();                                         // 終えたあとに持ち上げていたカードは、離す（画面を作り直さないので、残ってしまう）
+    sweepHand(stageEl);                                   // 手札が捨て札へ飛ぶのは、敵が動く前（変更前は、次のラウンドの画面になってから、敵の攻撃のあとに飛んでいた）
     stageEl.querySelector(".ask")?.remove();              // 「ターンを終える？」の聞き返し
     stageEl.classList.add("foeturn");                     // 手札とボタンを消し、ふちを赤くする（style.css）
     const btn = stageEl.querySelector<HTMLElement>("[data-act=end]"), bar = stageEl.querySelector(".bar");
@@ -1163,6 +1189,8 @@ function render(): void
     const fight = inBattle ? battleOf(app.run as Run, seen) : null;
     followRound(fight, seen);
     if (mountBattleFx(stageEl, fight, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
+    mountHandFx(stageEl, fight, seen);
+    mountHand();
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------
@@ -1356,6 +1384,7 @@ function fit(): void
 /** Esc：いちばん手前に開いている物を閉じる。何も開いていなければ、設定を開く */
 function onEsc(): void
 {
+    if (cancelHand()) return;                                               // 持ち上げているカードを、手札に戻す
     if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
     if (settingsOpen()) escSettings();
@@ -1371,6 +1400,7 @@ export function start(stage: HTMLElement, rot: HTMLElement): void
     stageEl = stage; rotEl = rot;
     loadPrefs(stage);
     addEventListener("keydown", e => { if (e.key === "Escape" && !e.repeat) onEsc(); });
+    initHand(stage, handHost);
     stage.addEventListener("click", onClick);
     stage.addEventListener("input", e =>
     {

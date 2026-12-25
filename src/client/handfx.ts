@@ -1,0 +1,146 @@
+// 手札の動き（仮の見た目。Slay the Spire 2 の動き方を参考に、2026-12-25 ユーザーの指示で足した）。
+//   引く：（番の始まりは、「敵のターン」を見せ終わってから）山札から1枚ずつ、弧をえがいて飛んできて、大きくなりながら手札に入る。出す：画面のまん中を通って、捨て札へ飛ぶ。番の終わり：残った手札が、捨て札へまとめて飛ぶ（「敵のターン」の始まり。sweepHand）。
+// 何が起きたかは battlediff.ts が状態の差から見つける（仲間の画面や観戦でも、同じように見せられる）。動いている間も、カードは押せる。
+// 手札に残る物は、作り直されたカードそのものを、始まった時刻から続けて動かす。無くなる物は、写しを battlefx.ts の重ねに置いて動かす。
+import type { Battle } from "../core";
+import { calm } from "./backdrop";
+import { DRAWN, MADE, handMoves, snap, type Shot } from "./battlediff";
+import { ghost, play, run, showLayer, spot, type Slot } from "./battlefx";
+import type { Pt } from "./mapshape";
+import { HAND } from "./skin";
+
+/**
+ * 時間（ミリ秒）。引く：fly＝1枚が飛ぶ時間、gap＝次の1枚までの間、始めるまでの待ちは start＝戦いの始まり、turn＝番の始まり（前の手札が捨て札へ行ってから）、more＝番の途中（出したカードが離れてから）。
+ * 出す：out。捨てる：toss と、次の1枚までの間 tossGap。詰める：slide
+ */
+const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200 } as const;
+const PASS: Pt = [400, 176];        // 出したカードが通る所（自分と敵の間）
+const SMALL = 0.2;                  // 束の中にあるときの大きさ（もとの大きさに対する倍率）
+const BOW = { deal: 86, out: 24, toss: 56 } as const;          // 道が上へふくらむ量
+const TURN = { deal: -58, out: 74, toss: 80 } as const;        // 束にあるときの傾き（度）。飛びながら、まっすぐになる・傾いていく
+const SHOW = 0.92, FLASH = 1.12, RISE = 26;                    // 出したカードがまん中で止まるときの倍率と、「1戦1回」のカードが光って消えるときの倍率・上がる量
+const HEAPS = { draw: [58, 400], disc: [720, 400] } as const;  // 束の枠が無い画面での、束の場所
+
+/** 持ち上げて出したカードの、離した所（カードのまん中・倍率・傾き） */
+export interface Origin { x: number; y: number; size: number; rot: number }
+interface Place extends Slot { rot: number; down: number }
+/** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす */
+interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide" }
+
+let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null, swept = false;      // swept＝手札は、もう捨て札へ飛ばした
+
+/** 次に無くなるカードは、手札の場所ではなく、ここから飛ばす（handdrag.ts が、離した直後に呼ぶ）。null で取り消す */
+export function leaveFrom(o: Origin | null): void { origin = o; }
+
+const middle = (s: Slot): Pt => [s.x + HAND.w / 2, s.y + HAND.h / 2];
+const pileOf = (stage: HTMLElement, pile: "draw" | "disc"): Pt => { const el = stage.querySelector('[data-pile="' + pile + '"]'); return el ? spot(stage, el) : [...HEAPS[pile]]; };
+/** 2点の間を、上へふくらんで通る道 */
+const curve = (a: Pt, b: Pt, bow: number, t: number): Pt =>
+{
+    const c: Pt = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - bow], u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+};
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const px = (p: Pt): string => p[0].toFixed(1) + "px " + p[1].toFixed(1) + "px";
+const STEPS = 12;
+const sample = <X>(make: (t: number) => X): X[] => Array.from({ length: STEPS + 1 }, (_, i) => make(i / STEPS));
+
+/** 戦闘の画面を作り直したあと、battlefx.ts の mountBattleFx の次に、毎回呼ぶ。戦闘の外では b を渡さない */
+export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, who: number): void
+{
+    const prev = last?.who === who ? last : null, old = places, before = moves, from = origin, gone = swept;
+    swept = false;
+    last = b ? snap(b, who) : null;
+    places = b ? Array.from(stage.querySelectorAll<HTMLElement>("#stage>.card.hand"), el => ({ el, x: el.offsetLeft, y: el.offsetTop, rot: parseFloat(el.style.getPropertyValue("--r")), down: parseFloat(el.style.getPropertyValue("--y")) })) : [];
+    moves = [];
+    if (!last || calm()) return;
+    const now = last, start = performance.now(), m = handMoves(prev, now, who), fresh = prev === null || prev.turn !== now.turn, merged = m.from.includes(MADE);
+    let order = 0;
+    m.from.forEach((k, i) =>
+    {
+        const was = old[k], to = places[i], kept = before[k];
+        if (k === DRAWN) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal" };
+        else if (kept && start < kept.start + kept.at + spanOf(kept)) moves[i] = kept;
+        else moves[i] = was && to && !merged && was.x !== to.x ? { start, at: 0, dx: was.x - to.x, turn: was.rot - to.rot, kind: "slide" } : null;      // 合成のあとに詰まる動きは、battlefx.ts が見せる
+    });
+    if (order) bump(stage, "draw", T.gap * order, start, moves.find(x => x?.kind === "deal")?.at ?? 0);
+    const deck = pileOf(stage, "draw");
+    places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, deck); });
+    if (merged || !prev || (fresh && gone)) return;
+    const heap = pileOf(stage, "disc"), kept = (now.people[who]?.spent.length ?? 0) > (prev.people[who]?.spent.length ?? 0);
+    let k = 0;
+    for (const i of m.gone)
+    {
+        const p = old[i];
+        if (!p) continue;
+        if (i === m.played) out(p, from, kept ? heap : null, start);
+        else toss(p, heap, start, (m.played >= 0 ? T.out / 2 : 0) + k++ * T.tossGap);
+    }
+    if (m.played >= 0) origin = null;
+    if (k) bump(stage, "disc", k * T.tossGap, start, T.toss * 0.8);
+    else if (m.played >= 0 && kept) bump(stage, "disc", 0, start, T.out * 0.94);
+}
+
+/**
+ * 「敵のターン」を見せ始めるときに呼ぶ（app.ts の showFoeTurn）。いま描いてある手札を、捨て札へ飛ばす。
+ * 画面は、敵のターンが終わるまで前のラウンドのままなので、手札は隠し、捨て札の枚数も、飛んだ分だけ先に増やす
+ */
+export function sweepHand(stage: HTMLElement): void
+{
+    if (calm() || !places.length) return;
+    const start = performance.now(), heap = pileOf(stage, "disc"), count = stage.querySelector('[data-pile="disc"] b');
+    showLayer();
+    places.forEach((p, k) => { toss(p, heap, start, k * T.tossGap); p.el.style.visibility = "hidden"; });
+    bump(stage, "disc", places.length * T.tossGap, start, T.toss * 0.8);
+    if (count) count.textContent = String(Number(count.textContent) + places.length);
+    swept = true;
+}
+
+const spanOf = (m: Move): number => m.kind === "deal" ? T.fly : T.slide;
+
+/** 手札に残るカードを動かす。傾きや大きさは style.css の transform が受け持つので、ここでは、それに重ねる分だけを動かす */
+function apply(p: Place, m: Move, deck: Pt): void
+{
+    if (m.kind === "slide") { run(p.el, [{ translate: m.dx + "px 0", rotate: m.turn + "deg" }, { translate: "0 0", rotate: "0deg" }], m.start, m.at, T.slide, "cubic-bezier(.2,.8,.3,1)"); return; }
+    const to = middle(p), away: Pt = [deck[0] - to[0], deck[1] - to[1]];
+    const frames = sample(t =>
+    {
+        const e = 1 - (1 - t) ** 2.2, at = curve(away, [0, 0], BOW.deal, e);      // はじめに勢いよく飛び出して、手札にそっと入る
+        return { opacity: Math.min(1, t * 9), translate: px(at), rotate: mix(TURN.deal, 0, e).toFixed(1) + "deg", scale: (mix(SMALL / HAND.rest, 1, e) + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.05))).toFixed(3) };
+    });
+    run(p.el, frames, m.start, m.at, T.fly, "linear", "backwards");
+}
+
+/** 写しの、中のカードの傾きと大きさを外す。写し全体を動かして、大きさも一緒に決めるため */
+function plain(p: Slot): HTMLElement
+{
+    const g = ghost(p, "hand");
+    (g.firstElementChild as HTMLElement).classList.remove("hand", "sel", "rdy");
+    (g.firstElementChild as HTMLElement).style.transform = "none";
+    return g;
+}
+const pose = (p: Slot, at: Pt, rot: number, size: number): string => { const c = middle(p); return "translate(" + (at[0] - c[0]).toFixed(1) + "px," + (at[1] - c[1]).toFixed(1) + "px) rotate(" + rot.toFixed(1) + "deg) scale(" + size.toFixed(3) + ")"; };
+
+/** 出したカード：まん中へ上がって一瞬止まり、捨て札へ飛ぶ。「1戦1回」のカードは、捨て札へ行かない（heap が null）ので、その場で光って消える */
+function out(p: Place, from: Origin | null, heap: Pt | null, start: number): void
+{
+    const g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3, stay = 0.5;
+    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], PASS, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, SHOW, t)) }));
+    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, PASS, 0, SHOW), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [PASS[0], PASS[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, 0, T.out); return; }
+    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(PASS, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(SHOW, SMALL, t ** 0.8)) }));
+    play(g, [...up, ...down], start, 0, T.out);
+}
+
+/** 捨てるカード：手札の場所から、捨て札へ、小さくなりながら飛ぶ */
+function toss(p: Place, heap: Pt, start: number, at: number): void
+{
+    const g = plain(p), c = middle(p), a: Pt = [c[0], c[1] + p.down];
+    if (at > 0) run(g, [{ opacity: 1, transform: pose(p, a, p.rot, HAND.rest) }, { opacity: 1, transform: pose(p, a, p.rot, HAND.rest) }], start, 0, at, "linear");      // 自分の番が来るまでは、手札にあるまま
+    play(g, sample(t => ({ opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(a, heap, BOW.toss, t ** 1.6), mix(p.rot, TURN.toss, t), mix(HAND.rest, SMALL, t ** 0.9)) })), start, at, T.toss);
+}
+
+/** 束の枠が、カードの出入りに合わせてはねる。数字が変わったことに気づけるように */
+function bump(stage: HTMLElement, pile: "draw" | "disc", ms: number, start: number, at: number): void
+{
+    run(stage.querySelector('[data-pile="' + pile + '"]'), [{ scale: "1" }, { scale: "1.12", offset: 0.25 }, { scale: "1.06", offset: 0.75 }, { scale: "1" }], start, at, ms + 220, "ease-out");
+}
