@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
+import { PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -1472,6 +1472,18 @@ describe("キャラごとのカード", () =>
     expect(mine / total).toBeGreaterThan(0.4);      // 回復役（ユノ）には、回復の専用カードが約6割
     const q = newRun(5, 3); expect(q.floor.players.flatMap(p => rewardChoices(q, 1, p)).length).toBe(3);
     expect(parseSave(serialize(r)).ok).toBe(true);
+  });
+  it("戦いのご褒美の3枚：ふつうのカードは最大1枚。同じ名前で数字だけ違うカードは、並ばない（どのキャラでも、どの階でも）", () =>
+  {
+    let plain = 0, total = 0;
+    for (const ch of CHARACTERS) for (let s = 1; s <= 40; s++)
+    {
+        const q = newRun(s, 1); q.members[0]!.char = ch.id; q.floorIndex = s % 3;
+        const l = rewardChoices(q, 3, 0), names = l.map(cardName), few = l.filter(c => c.id === undefined).length;
+        expect(l.length).toBe(3); expect(few).toBeLessThanOrEqual(PLAIN_MAX); expect(new Set(names).size, names.join("、")).toBe(3);
+        plain += few; total++;
+    }
+    expect(PLAIN_MAX).toBe(1); expect(plain / total).toBeGreaterThan(0.5);                 // ふつうのカードも、合成の材料として、ちゃんと出る
   });
 });
 
