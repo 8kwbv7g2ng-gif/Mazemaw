@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapShape, ringKind } from "../../src/client/mapshape";
+import { arc, mapShape, ringKind } from "../../src/client/mapshape";
 import { move, moves, newFloorState, publicView, shown } from "../../src/core/floor";
 import { Rng } from "../../src/core/rng";
 
@@ -58,5 +58,23 @@ describe("マスの囲み線", () =>
         expect(ringKind(true, false, false, true)).toBe("far");
         expect(ringKind(false, false, true)).toBe("cur");
         expect(ringKind(false, false, false)).toBe("");
+    });
+});
+
+describe("地図の下絵", () =>
+{
+    // 1階の門の上の牙は、弧の上の1点から下げる。0 で割って場所が数でなくなり、牙が全部消えていたことがある
+    it("弧の上の1点だけを求めても、場所が数で返る", () =>
+    {
+        const p = arc(100, 50, 20, 10, 270, 270, 0);
+        expect(p.length).toBe(1);
+        expect(p[0]?.[0]).toBeCloseTo(100); expect(p[0]?.[1]).toBeCloseTo(40);
+    });
+
+    it("弧に並べる点は、始まりから終わりまで、決めた数＋1個", () =>
+    {
+        const p = arc(0, 0, 10, 10, 0, 180, 4);
+        expect(p.length).toBe(5);
+        expect(p[0]?.[0]).toBeCloseTo(10); expect(p[4]?.[0]).toBeCloseTo(-10);
     });
 });

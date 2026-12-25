@@ -77,7 +77,7 @@ try
     ok("2人とも、同じ商人に会う（名前・絵・得意な品）", wh === wg && /^(荷運びのボッカ bokka|鍛冶屋のホムラ homura|骨董屋のカラン karan|糸つりのイト ito|迷宮の口のアギト agito)_1 (カード|装備|アイテム|レリック)が2割引$/.test(wh), wh + " / " + wg);
     const off = await host.page.evaluate(() => [...document.querySelectorAll(".gd:has(.price.off)")].map(e => e.dataset.sid));
     ok("得意な品だけ、赤い値札が付く", off.includes("x0") && off.length >= 3 && off.length < 14, off.join(" "));
-    // ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、品書きの長い文も枠に収まる。商人の品14個と、荷物5個を1つずつ選んで見る
+    // ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、品書きの長い文も枠に収まる（文が長いと、ボタンが枠の下へ押し出される）。商人の品14個と、荷物5個を1つずつ選んで見る
     const tight = await host.page.evaluate(async () =>
     {
         const st = document.getElementById("stage"), bad = new Set(), rest = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -96,6 +96,7 @@ try
             // 石板の絵はボタンの外まであるので、文字そのものの場所で見る
             const text = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
             if (text(st.querySelector(".slip p")).bottom > st.querySelector(".slip .btn").getBoundingClientRect().top + 1) bad.add(q + " 説明がボタンにかかる");
+            if (st.querySelector(".slip .btn").getBoundingClientRect().bottom > st.querySelector(".slip").getBoundingClientRect().bottom - 2 * k) bad.add(q + " ボタンが品書きの外へ出る");
         }
         // 傾けた絵は、枠の外にはみ出すので、押しても反応しない（隣の品を選んでしまわないように）
         for (const e of st.querySelectorAll(".gd .lay")) if (getComputedStyle(e).pointerEvents !== "none") bad.add("傾けた絵が、押すと反応する");
@@ -144,6 +145,20 @@ try
     await guest.page.click("[data-act=lookclose]", F);
     await waitGoods(host.page, 11); await waitGoods(guest.page, 11);
     ok("買ったあとは、くわしく見る画面が閉じ、2人の店から1つ減る", (await host.page.$$(".look")).length === 0);
+
+    // もとの持ち主が装備を買うと、品書きに「よくなじむ」と出る（ゲストは、買えた知らせが通信で届いてから）。買う前は、だれが持ち主かを教えない
+    await guest.page.click(`[data-act=shoppick][data-sid='${made.own}']`, F); await guest.page.click(".slip [data-act=look]", F);
+    const told = await guest.page.evaluate(() => document.querySelector(".look")?.textContent ?? "");
+    await guest.page.click(".look [data-act=buy]", F);
+    const fits = await guest.page.waitForFunction(() => document.querySelector(".slip .word")?.textContent.includes("よくなじむ"), null, { timeout: 8000 }).then(() => true, () => false);
+    ok("もとの持ち主が買うと「よくなじむ」と出る。買う前は、教えない", fits && !told.includes("なじむ") && told.includes("もとの持ち主が身につけると"), told.slice(0, 80));
+    if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/shop-own.png" });
+    ok("持ち主でない人（ホスト）が買った装備では、出ない", !(await host.page.evaluate(() => document.querySelector(".slip").textContent)).includes("なじむ"));
+    await guest.page.click(`[data-act=shopbag][data-slot='${made.kind}']`, F);
+    ok("自分の荷物を選んでも、なじんでいると分かる", (await guest.page.evaluate(() => document.querySelector(".slip p").textContent)).includes("よくなじむ"));
+    await guest.page.click("[data-act=inv]:not(.mate)", F);
+    ok("持ち物でも、なじんでいると分かる", await guest.page.evaluate(() => [...document.querySelectorAll(".worn")].some(e => e.textContent.includes("よくなじむ"))));
+    await guest.page.click("[data-act=invclose]", F);
 
     // ホストが、自分のアイテムを売る（武器と防具は、このあと「くわしく見る」で使う）
     await sleep(600); const h3 = await coinOf(host.page, 0);

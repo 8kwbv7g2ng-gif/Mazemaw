@@ -50,6 +50,13 @@ export function cardsStarter(): { atk: Card; def: Card }
     return { atk: d.find(c => c.a > 0) ?? none, def: d.find(c => c.g > 0) ?? none };
 }
 
+/**
+ * ダメージも守りも出なかったカードの、下の帯に出す文。{a}・{g} は、数を入れるのが画面の仕事なので、core の文にそのまま出すと記号が見えてしまう。
+ * しかも、その文の効果は出ていない（「守りを得られない」の番に守りカードを出した など）ので、出なかったと伝える
+ */
+export const doneText = (text: string): string => text.split("。").filter(s => s !== "")
+    .map(s => (s.includes("{g}") ? "守りは得られなかった" : s.includes("{a}") ? "ダメージは与えられなかった" : s) + "。").join("");
+
 /** 合成の結果のひとこと（x＝メイン、y＝サブ、made＝できたカード）。別のカードになったときと、数字の無いカードは「0 ＋ 0 → 0」では分からないので、名前で言う */
 export function mergeText(x: Card, y: Card, made: Card): string
 {

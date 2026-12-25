@@ -1,6 +1,6 @@
 // 地図の紙と、階ごとの下絵（1階＝口の形の石の門・2階＝あばら骨・3階＝心臓）。戦闘の背景（backdrop.ts）と同じ場所を、上から写した地図に見せる。
 // 絵はコードで描く（素材は使わない）。1階分を1回だけ描いて、とっておく。下絵は地図の部屋の並びとは関係なく、いつも同じ（隠れた部屋の場所を漏らさない）。
-import { Pt, Rand, closedPath, seeded } from "./mapshape";
+import { Pt, Rand, arc, closedPath, seeded } from "./mapshape";
 import { Pen } from "./mappen";
 import { MAP, MAP_TINT, SIZE, SKIN } from "./skin";
 
@@ -74,10 +74,6 @@ function paper(ctx: CanvasRenderingContext2D, tint: string, rand: Rand): void
     }
     ctx.globalAlpha = 1;
 }
-
-/** 点を、弧の上に並べる（角度は度。0 が右、時計回り） */
-const arc = (cx: number, cy: number, rx: number, ry: number, from: number, to: number, n = 14): Pt[] =>
-    Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as const; });
 
 /** 角を残した多角形。角の間を細かい点で埋めて、なめらかにする処理で角が丸まりすぎないようにする */
 const poly = (corners: readonly Pt[]): Pt[] => corners.flatMap((p, i) =>

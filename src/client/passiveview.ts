@@ -2,6 +2,7 @@
 // 闇の中に鉄の紋章が3つ。選ぶと、火の色に焼けて光る。強い金の光は、選んだ物にだけ使う。
 // 選んだら変えられないので、押して選びかけにして、下のボタンで決める（押しまちがいを防ぐ）
 import { activesOf, PassiveDef } from "../core";
+import { sayHtml } from "./cardtext";
 import { crestUrl } from "./crest";
 import { seeded } from "./mapshape";
 import { HUD, SIZE } from "./skin";
@@ -51,7 +52,7 @@ export function passivePickHtml(s: PassiveScene): string
         const on = i === cur, size = PICK.crest, at = "left:" + ((btn - size) / 2) + "px;top:" + (PICK.crestY - PICK.top - size / 2) + "px;width:" + size + "px;height:" + size + "px";
         return '<button class="paspick' + (on ? " on" : cur >= 0 ? " off" : "") + '" data-act="pas" data-id="' + d.id + '" aria-pressed="' + on + '" style="left:' + (x0 + i * w + PICK.gap / 2) + "px;top:" + PICK.top + "px;width:" + btn + "px;height:" + PICK.h + "px;padding-top:" + PICK.name + 'px">' +
             '<img class="iron" alt="" draggable="false" src="' + crestUrl(d.id, "iron") + '" style="' + at + '">' + (on ? '<img class="hot" alt="" draggable="false" src="' + crestUrl(d.id, "hot") + '" style="' + at + ";--grow:" + PICK.grow + '">' : "") +
-            '<b class="hd' + (d.name.length > 7 ? " long" : "") + '">' + esc(d.name) + '</b><span class="tx">' + esc(d.text).replace(/[＋－]\d+％?/g, '<i class="nb">$&</i>') + "</span>" +      // 「＋」と数字の間で、行が分かれないようにする
+            '<b class="hd' + (d.name.length > 7 ? " long" : "") + '">' + esc(d.name) + '</b><span class="tx">' + sayHtml(d.text) + "</span>" +
             (activesOf([d.id]).length ? '<span class="use">戦闘中に、ボタンで使う</span>' : "") + "</button>";
     };
     const chosen = s.opts[cur], notes = [s.owned.length ? "いまの力：" + s.owned.map(n => "<b>" + esc(n) + "</b>").join("・") : "", "選んだら変えられず、最後まで残ります。", s.room ? "仲間も、それぞれ選びます。" : s.owned.length ? "" : "選び終わったら、地図に出ます。"];
