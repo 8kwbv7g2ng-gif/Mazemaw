@@ -2,7 +2,7 @@
 // 使い方：npm run gallery -- attack   （役割：attack・defense・support・heal・luck。all で全部）→ .tmp/gallery/index.html
 // 画面側（src/client）を読むので、画面なしで型を調べる tools の .ts ではなく .mjs にしている
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
-import { CARD_DEFS, mergeCard } from "../src/core";
+import { CARD_DEFS, mergeCard, starterDeck } from "../src/core";
 import { cardHtml } from "../src/client/cardview";
 import { cardArtId } from "../src/client/cardart";
 import { SKIN, FONT } from "../src/client/skin";
@@ -14,9 +14,11 @@ const ids = role === "all" ? Object.values(roles).flatMap(r => r.cards) : (roles
 const made = recipes.recipes.filter(r => ids.includes(r.a)).map(r => r.result);
 const of = list => CARD_DEFS.filter(d => list.includes(d.id)).map(d => ({ id: d.id, a: d.a, g: d.g, n: 0 }));
 const who = role === "all" ? "全部" : roles[role]?.name + "（" + roles[role]?.ja + "）";
-const atk = { a: 6, g: 0, n: 0 }, def = { a: 0, g: 5, n: 0 };      // 最初のデッキと同じ数値
+const first = (role === "all" ? Object.keys(roles) : [role]).flatMap(r => starterDeck(r).filter(c => c.id).slice(0, 1));
+const atk = { a: 6, g: 0, n: 0 }, def = { a: 0, g: 5, n: 0 };      // 共通のデッキと同じ数値（役割ごとの数値は data/cards.json の starterByRole）
 const groups = [
     [who + "のカード", "ご褒美・宝箱・商人で手に入る" + ids.length + "枚です。", of(ids)],
+    ["最初から持っている専用カード", "最初のデッキにだけ2枚入っています。ご褒美・宝箱・商人には出ません。", first],
     ["合成でだけ手に入るカード", "2枚を合成したときにだけ現れる" + made.length + "枚です。", of(made)],
     ["ふつうのカード", "斬撃と防御は、どの役割も最初から持っているカードです。反撃は、その2枚を合成したカードです。", [atk, def, mergeCard(atk, def)]],
 ];

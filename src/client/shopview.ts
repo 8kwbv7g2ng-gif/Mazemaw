@@ -116,7 +116,7 @@ function slipHtml(s: ShopScene): string
     const good = pick?.side === "buy" ? s.stock.find(g => g.sid === pick.sid) : undefined;
     const own = pick?.side === "sell" ? owned(s.me).find(o => o.slot === pick.slot && o.i === pick.i) : undefined;
     const f = good ? faceOf(good, s.me) : own?.face;
-    if (!f) return open + '<div class="word"><span>' + markSvg("shop", 78) + "</span>" + (s.msg || "品物を押すと、<br>説明が見られる") + "</div></div>";
+    if (!f) return open + '<div class="word"><span>' + markSvg("shop", 78) + "</span><div>" + (s.msg || "品物を押すと、<br>説明が見られる") + "</div></div></div>";
     const block = good ? buyBlock(s.me, good) : null;
     const slot = good ? (good.kind === "weapon" || good.kind === "armor" ? good.kind : null) : own && own.slot !== "item" ? own.slot : null, id = good ? (good.kind === "card" ? "" : good.id) : own && own.slot !== "item" ? s.me[own.slot] : "";
     const pic = slot ? '<button class="pic more" data-act="look" data-slot="' + slot + '" data-id="' + id + '"' + (good ? ' data-sid="' + good.sid + '"' : "") + ' aria-label="' + f.name + 'を、くわしく見る">' + f.art(58) + "<span>くわしく</span></button>" : '<span class="pic">' + f.art(72) + "</span>";
