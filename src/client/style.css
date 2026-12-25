@@ -211,7 +211,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.skill{left:8px;width:112px;height:44px;min-height:0;padding:0;font-size:14px;line-height:.95;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
-/* パッシブを選ぶ画面（passiveview.ts。見本は Tools/style-samples/passive-look/ の2回目の1番「焼けた紋章」）。--s＝選びかけにしてからの時間（マイナス）。画面を作り直しても、焼ける動きを続きから見せる */
+/* パッシブを選ぶ画面（passiveview.ts。見本は Tools/style-samples/passive-look/ の2回目の1番「焼けた紋章」）。--s＝選びかけにしてからの時間（マイナス）。画面を作り直しても、焼ける動きを続きから見せる。
+   文字の大きさ：見出し 18（変更前 26）・名前 25（変更前 22）・説明 13（変更前 15。紋章を大きく見せるため） */
 #stage[data-screen="passive"] .veil{background:radial-gradient(ellipse 460px 250px at 50% 42%,color-mix(in srgb,var(--dark) 76%,transparent),color-mix(in srgb,var(--dark) 96%,transparent))}
 .pashead{font-size:18px;line-height:24px;letter-spacing:.1em;text-align:center;color:var(--ink);opacity:.88;pointer-events:none}
 .paspick{position:absolute;border:0;background:none;color:var(--text);cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:8px}
@@ -225,7 +226,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .paspick .tx{position:relative;align-self:stretch;font-family:var(--font-body);font-size:13px;line-height:18px;padding:0 1px;text-wrap:balance}
 .paspick .use{position:relative;font-family:var(--font-body);font-size:12px;line-height:18px;color:var(--cyan)}
 .paspick.off b{opacity:.72}.paspick.off .tx,.paspick.off .use{opacity:.82}.paspick.on b{color:var(--gold);text-shadow:0 0 14px color-mix(in srgb,var(--fire) 75%,transparent)}
-.pasglow{width:420px;height:420px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--fire) 42%,transparent),color-mix(in srgb,var(--fire) 13%,transparent) 48%,transparent);mix-blend-mode:screen;pointer-events:none;animation:setin .45s ease-out var(--s) both}
+.pasglow{border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--fire) 42%,transparent),color-mix(in srgb,var(--fire) 13%,transparent) 48%,transparent);mix-blend-mode:screen;pointer-events:none;animation:setin .45s ease-out var(--s) both}
 .pasember{position:absolute;border-radius:50%;background:var(--gold);box-shadow:0 0 4px 1px var(--fire);pointer-events:none;opacity:var(--o);animation:pasember var(--t) linear var(--d) infinite}
 @keyframes pasember{0%{opacity:0;transform:translateY(16px)}25%{opacity:var(--o)}70%{opacity:var(--o)}100%{opacity:0;transform:translateY(-30px)}}
 #stage.still .pasember{animation:none}   /* 設定の「背景の動き」がオフ */

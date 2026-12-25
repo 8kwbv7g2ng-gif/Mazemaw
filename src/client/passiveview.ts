@@ -18,8 +18,12 @@ export interface PassiveScene
     room: boolean;                   // みんなで遊んでいるか
 }
 
-/** 大きさと置き場所（舞台 800×450）。説明は長いと3行になるので、名前から決めるボタンまでに、その分を空けてある */
-const PICK = { head: 56, top: 80, crestY: 172, crest: 198, grow: 1.06, name: 186, h: 274, ok: 358, okW: 260, okH: 46, embers: 34, gap: 6 } as const;
+/**
+ * 大きさと置き場所（舞台 800×450）。説明は長いと3行になるので、名前から決めるボタンまでに、その分を空けてある。
+ * まだ使えないキャラの zanku-2A・carlo-2B・nero-3A は、仲間がいるときに4行になり、ボタンに重なる（使えるようにするときに、文を短くするか、置き場所を直す）。
+ * 押す場所の高さ h は（変更前 176）、決めるボタンの上 ok は（変更前 346）
+ */
+const PICK = { head: 56, top: 80, crestY: 172, crest: 198, grow: 1.06, name: 186, h: 274, ok: 360, okW: 260, okH: 46, gap: 6, glow: 420, embers: 34, emberX: 104, emberY: 84 } as const;
 
 const loaded = new Map<string, HTMLImageElement>();
 /** 押した瞬間に、焼けた絵が遅れて出ないように、先に読んでおく */
@@ -39,7 +43,7 @@ function embers(x: number, seed: number, now: number): string
     return Array.from({ length: PICK.embers }, () =>
     {
         const a = r() * Math.PI * 2, q = 0.45 + r() * 0.7, size = 1 + r() * r() * 2.6, time = 2.4 + r() * 2.6;
-        return '<i class="pasember" style="left:' + (x + Math.cos(a) * 104 * q).toFixed(1) + "px;top:" + (PICK.crestY + 6 + Math.sin(a) * 84 * q).toFixed(1) + "px;width:" + size.toFixed(1) + "px;height:" + (size * (1 + r())).toFixed(1) + "px;--o:" + (0.35 + r() * 0.65).toFixed(2) + ";--t:" + time.toFixed(2) + "s;--d:-" + (now / 1000 % time + r() * time).toFixed(2) + 's"></i>';
+        return '<i class="pasember" style="left:' + (x + Math.cos(a) * PICK.emberX * q).toFixed(1) + "px;top:" + (PICK.crestY + 6 + Math.sin(a) * PICK.emberY * q).toFixed(1) + "px;width:" + size.toFixed(1) + "px;height:" + (size * (1 + r())).toFixed(1) + "px;--o:" + (0.35 + r() * 0.65).toFixed(2) + ";--t:" + time.toFixed(2) + "s;--d:-" + (now / 1000 % time + r() * time).toFixed(2) + 's"></i>';
     }).join("");
 }
 
@@ -56,7 +60,7 @@ export function passivePickHtml(s: PassiveScene): string
             (activesOf([d.id]).length ? '<span class="use">戦闘中に、ボタンで使う</span>' : "") + "</button>";
     };
     const chosen = s.opts[cur], notes = [s.owned.length ? "いまの力：" + s.owned.map(n => "<b>" + esc(n) + "</b>").join("・") : "", "選んだら変えられず、最後まで残ります。", s.room ? "仲間も、それぞれ選びます。" : s.owned.length ? "" : "選び終わったら、地図に出ます。"];
-    return (chosen ? '<i class="abs pasglow" style="--s:-' + Math.round(s.since) + "ms;left:" + (mid(cur) - 210) + "px;top:" + (PICK.crestY - 210) + 'px"></i>' : "") +
+    return (chosen ? '<i class="abs pasglow" style="--s:-' + Math.round(s.since) + "ms;left:" + (mid(cur) - PICK.glow / 2) + "px;top:" + (PICK.crestY - PICK.glow / 2) + "px;width:" + PICK.glow + "px;height:" + PICK.glow + 'px"></i>' : "") +
         '<div class="abs hd pashead" style="left:' + x0 + "px;width:" + all + "px;top:" + PICK.head + 'px">パッシブを1つ選ぼう</div>' +
         '<div style="--s:-' + Math.round(s.since) + 'ms">' + s.opts.map(pick).join("") + "</div>" + (chosen ? embers(mid(cur), cur, performance.now()) : "") +
         '<button class="btn go' + (chosen ? "" : " dim") + '" data-act="pasok" style="left:' + (x0 + Math.floor((all - PICK.okW) / 2)) + "px;top:" + PICK.ok + "px;width:" + PICK.okW + "px;height:" + PICK.okH + 'px">' + (chosen ? "「" + esc(chosen.name) + "」にする" : "どれかを押して選ぶ") + "</button>" +
