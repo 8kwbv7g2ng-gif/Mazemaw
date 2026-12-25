@@ -28,6 +28,7 @@ mkdirSync(OUT, { recursive: true });
 // 場面の設定を、描く工程へ渡す数に直す。書かなかった物は、ふつうの値にする
 //   cam＝目の高さ・拡大・地平線（px）・主役の横の位置（px）。key＝主な光の場所と弱まり方。keyCol＝主な光の色。fog＝もやの中心（px）と濃さ
 //   lamps＝[x,y,z,強さ,色,にじみ]。beams＝[上の点, 下の点（px）, 上の太さ, 下の太さ, 強さ, 色]。mist＝[色,高さ,こさ,むらの細かさ]
+//   crop＝[左,上,幅,高さ]（px。一部だけを切り出して出す）。out＝置き場所（イベントの背景ではない絵）
 //   motes＝[色,量,大きさ,ぼけ]。mark＝[落書きの色,光る強さ]。water＝[色,水面の高さ]。pal＝階の色の上書き。look＝絵の感じの上書き
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), pad = (a, n) => [...a, ...Array(n).fill(0)].slice(0, n);
 function uniforms(s)
@@ -49,7 +50,7 @@ let failed = 0;
 async function draw(page, id)
 {
     const t0 = Date.now(), src = read("scenes/" + id + ".glsl"), s = JSON.parse(src.slice(4, src.indexOf("\n")));
-    const urls = await page.evaluate(async ({ shape, paint, u, w, h, ss, q, looks }) =>
+    const urls = await page.evaluate(async ({ shape, paint, u, w, h, crop: [cx, cy, cw, ch], ss, q, looks }) =>
     {
         const W = w * ss, H = h * ss, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
         const gl = cv.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
@@ -84,16 +85,16 @@ async function draw(page, id)
         for (const k of looks)
         {
             gl.uniform3fv(gl.getUniformLocation(v, "uLook"), k); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
-            const out = document.createElement("canvas"); out.width = w; out.height = h;
-            const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(cv, 0, 0, w, h);
+            const out = document.createElement("canvas"); out.width = cw; out.height = ch;
+            const c2 = out.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(cv, cx * ss, cy * ss, cw * ss, ch * ss, 0, 0, cw, ch);
             res.push(out.toDataURL("image/webp", q));
         }
         gl.getExtension("WEBGL_lose_context")?.loseContext();
         return res;
-    }, { shape: lib + src + main, paint, u: uniforms(s), w: 800 * SCALE, h: 450 * SCALE, ss: SS, q: QUALITY, looks: s.look && !process.env.LOOKS ? [s.look] : looks });
+    }, { shape: lib + src + main, paint, u: uniforms(s), w: 800 * SCALE, h: 450 * SCALE, crop: (s.crop ?? [0, 0, 800, 450]).map(n => n * SCALE), ss: SS, q: QUALITY, looks: s.look && !process.env.LOOKS ? [s.look] : looks });
     urls.forEach((url, i) =>
     {
-        const data = Buffer.from(url.split(",")[1], "base64"), path = OUT + "/" + id + (i ? "-look" + (i + 1) : "") + ".webp";
+        const data = Buffer.from(url.split(",")[1], "base64"), path = (process.env.OUT || s.out || OUT) + "/" + id + (i ? "-look" + (i + 1) : "") + ".webp";
         writeFileSync(path, data);
         console.log(path, s.name, Math.round(data.length / 1024) + "KB", ((Date.now() - t0) / 1000).toFixed(1) + "秒");
     });

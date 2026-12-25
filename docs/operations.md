@@ -46,7 +46,7 @@
 
 | 種類 | 名前 |
 |---|---|
-| コマンド | `/start-issue`・`/finish-issue`・`/merge-pr`（ユーザー専用）・`/pr-check`・`/issue-triage`・`/mock-shots` |
+| コマンド | `/start-issue`・`/finish-issue`・`/merge-pr`（ユーザー専用）・`/pr-check`・`/issue-triage`・`/mock-shots`・`/game-review`（遊ぶ人の目線の評価・要望・売れるかの判定。報告は `docs/reviews/`） |
 | 始める前 | `pre-production`（`docs/preproduction.md`・`preproduction-status.md`） |
 | 統括用 | `orchestrate`・`setup-orchestra`・`auto-merge`・`design-request` |
 | 参照 | `docs/issue-order.md`・`docs/autonomy-policy.md`・`docs/shared-decisions.md` |

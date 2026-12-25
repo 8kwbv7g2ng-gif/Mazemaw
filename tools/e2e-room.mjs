@@ -1,6 +1,7 @@
 // 仲間と遊ぶ流れの確かめ：本物のブラウザ2つを、WebRTC でつなぎ、部屋→始める→同じ状態で遊ぶ→通信が切れて止まる→続きから再開、まで。
 // 受付係は、この PC の中に立てた PeerJS サーバー。使い方：npm run build && node tools/e2e-room.mjs   （CI の npm run check には含めない）
 import http from "node:http";
+import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { PeerServer } from "peer";
 import { createRequire } from "node:module";
@@ -23,6 +24,8 @@ const F = { force: true };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
+// 適当に遊ぶので、早く全滅すると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
+let wiped = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = async p => { await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); return bar0(p); };      // 「敵のターン」を見せている間は、前のラウンドの画面なので、終わるまで待つ
 const bar0 = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
@@ -54,7 +57,13 @@ async function bot0(u)
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
-    else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "event" && await p.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
+    {
+        const l = await p.$$(".mg-can[data-act=potpick]"); await l[Math.floor(Math.random() * l.length)].click(F);
+        await p.click(".mg-mate[data-act=potpick]", F); await p.click("[data-act=potok]", F);
+    }
+    else if (s === "event" && await p.$("[data-act=uppick]")) { const l = await p.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await p.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
+    else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await p.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); return; } const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
     else if (s === "result") await p.click("[data-act=evnext]", F);
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
@@ -153,7 +162,8 @@ try
         if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
         {
             await sleep(400); loots++;
-            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            let [x, y] = [await bar(host.page), await bar(guest.page)];
+            for (let k = 0; k < 13 && x !== y; k++) { await sleep(200); [x, y] = [await bar(host.page), await bar(guest.page)]; }      // 機械が重いと、届くのが 0.4 秒より遅れる。本物の食い違いは、受け取るまで残るので、3秒待っても消えない
             if (x !== y) lootBad ||= x + " ≠ " + y;
         }
         if (a === "end" || b === "end") break;
@@ -171,7 +181,7 @@ try
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     const sc = await screen(host.page);
-    if (sc === "end") { ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
+    if (sc === "end") { wiped = true; ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
     else
     {
         const hpBefore = await bar(host.page);
@@ -206,5 +216,11 @@ finally
 {
     await browser.close(); web.close();
     let bad = 0; for (const [n, c, x] of out) { console.log((c ? "OK  " : "NG  ") + n + (x ? "：" + x : "")); if (!c) bad++; }
+    if (bad && wiped && TRY < 3 && out.every(([n, c]) => c || LUCK.some(k => n.includes(k))))
+    {
+        console.log("--  見たい場面の前に全滅したので、最初から遊び直す（" + (TRY + 1) + "回目）");
+        const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, TRY: String(TRY + 1), PORT: String(WEB_PORT + 20), PEER_PORT: String(PEER_PORT + 20) } });      // この回の受付係はまだ動いているので、番号をずらす
+        process.exit(again.status ?? 1);
+    }
     process.exit(bad ? 1 : 0);
 }

@@ -216,7 +216,7 @@ export function shown(fs: FloorState, x: number, y: number): boolean
 export function publicView(fs: FloorState): FloorState
 {
     const copy: FloorState = JSON.parse(JSON.stringify(fs));
-    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && !t.known && t.type !== "wall" && t.type !== "rest") t.type = "empty";
+    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && !t.known && t.type !== "wall" && t.type !== "rest") { t.type = "empty"; delete t.eid; }      // eid も消す（残すと、錬金の釜の場所が分かってしまう）
     // ボスは、誰かが見つけたら、全員の地図に出る（見つけるまでは隠す）
     if (fs.bossFinder === null) copy.map.boss = [-1, -1];
     return copy;
