@@ -4,7 +4,7 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf,
+    ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
 } from "../../src/core/index";
 import gearRating from "./gear-rating.json";
 import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
@@ -112,6 +112,7 @@ function stepsWorth(steps: readonly EventStep[], m: Member): number
         if ("coin" in st) return st.coin * 0.3;
         if ("card" in st) return st.card * 5;
         if ("upgrade" in st) return st.upgrade * 4;
+        if ("merge" in st) return st.merge * 6;
         if ("relic" in st) return st.relic * 8;
         if ("item" in st) return 3;
         if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
@@ -120,6 +121,21 @@ function stepsWorth(steps: readonly EventStep[], m: Member): number
         return 0;
     };
     return list(steps);
+}
+
+/** 強くするカードの選び方：数字がいちばん増えるもの（攻撃と守りの増えた分の合計。同じなら前のほう）。無ければ -1 */
+function bestUpgrade(m: Member): number
+{
+    const gain = (c: Card): number => { const u = upgraded(c); return u.a + u.g - c.a - c.g; };
+    return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
+}
+
+/** 錬金の釜で合成する2枚の選び方：できあがりの点数から、入れた2枚の点数の弱いほうを引いて、いちばん得な組（デッキが1枚へるので、弱い札が消えるのも得に数える） */
+function bestMerge(m: Member, o: RunOpt, scale: number): [number, number] | null
+{
+    let top: [number, number] | null = null, v = -Infinity;
+    m.deck.forEach((x, i) => { for (const j of partnersOf(m.deck, i)) { const y = m.deck[j] as Card, made = mergeCard(x, y), w = rate(made, o.rating, scale) - Math.max(rate(x, o.rating, scale), rate(y, o.rating, scale)); if (w > v) { v = w; top = [i, j]; } } });
+    return top;
 }
 
 function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) => boolean): void
@@ -134,8 +150,11 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     if (ev.type === "rest")
     {
         while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
-        act({ t: "event", c: m.hp < maxHpOf(m) * 0.75 ? "heal" : "up" }); return;
+        const up = bestUpgrade(m);
+        act(m.hp < maxHpOf(m) * 0.75 || up < 0 ? { t: "event", c: "heal" } : { t: "event", c: "up", i: up }); return;
     }
+    if (ev.type === "upgrade") { const up = bestUpgrade(m); act(up < 0 ? { t: "event", c: "skip" } : { t: "event", c: "up", i: up }); return; }
+    if (ev.type === "merge") { const two = bestMerge(m, o, scale); act(two ? { t: "event", c: "merge", i: two[0], j: two[1] } : { t: "event", c: "skip" }); return; }
     const def = eventDef(ev.eid);
     if (!def) return;
     // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
