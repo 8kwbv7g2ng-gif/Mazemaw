@@ -19,6 +19,7 @@
     "e2e:tie": "node tools/e2e-tie.mjs",
     "e2e:merge": "node tools/e2e-merge.mjs",
     "e2e:settings": "node tools/e2e-settings.mjs",
+    "e2e:hand": "node tools/e2e-hand.mjs",
     "check:cards": "node tools/card-check.mjs"
   },
   "devDependencies": {

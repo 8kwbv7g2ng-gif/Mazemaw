@@ -5,8 +5,8 @@ import { groupCards } from "./cardlist";
 import { cardLines } from "./cardtext";
 import { esc } from "./text";
 
-/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、いまのコスト（cost。もとより下がっていれば色を変える）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。mix＝合成の間の見せ方の class、tag＝カードの上に出す札（合成のできあがり） */
-export interface CardPos { tag?: string; ready?: boolean; weak?: boolean; ba?: number; bg?: number; cost?: number; mix?: string; left: number; top: number; rot?: number; y?: number; z?: number; act?: string }
+/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、いまのコスト（cost。もとより下がっていれば色を変える）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mix＝合成の間の見せ方の class、tag＝カードの上に出す札（合成のできあがり） */
+export interface CardPos { tag?: string; mix?: string; hand?: boolean; ready?: boolean; weak?: boolean; ba?: number; bg?: number; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
 
 /** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金） */
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
@@ -19,9 +19,9 @@ export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
     const base = def?.cost ?? 1, cost = pos.cost ?? base;
     // 数は文の中に入れ、効果ごとに行を分ける（変更前は、大きな数の行と、短い文を別々に出していた）
     const rows = cardLines(c, pos).map(s => '<div class="ln">' + s + "</div>").join("") + (def?.pair ? '<div class="p">◇' + esc(def.pair) + "</div>" : "");
-    const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;z-index:" + (pos.z ?? 1);
+    const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;" + (pos.hand ? "--away:" + (pos.away ?? 0) + "px;--in:" + (pos.inward ?? 0) + "px;" : "") + "z-index:" + (pos.z ?? 1);
     const kd = { attack: "攻撃", skill: "スキル", power: "強化" }[kind] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "");
-    return '<button class="card play ' + (mix || fxOnly ? "t-mix" : atk ? "t-atk" : "t-def") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + (pos.mix ? " " + pos.mix : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="art"><img src="' + cardArtUrl(c) + '" alt="" draggable="false" decoding="sync"></span>' + (pos.tag ? '<span class="mixto">' + esc(pos.tag) + "</span>" : "") + '<span class="cost' + (cost < base ? " less" : "") + '">' + cost + "</span>" + up + '<span class="nm' + (name.length > 7 ? " xs tight" : name.length > 6 ? " xs" : name.length > 5 ? " s" : "") + '">' + name + '</span><span class="tx">' + rows + '</span><span class="kd ' + kind + (kd.length > 10 ? " s" : "") + '">' + kd + "</span></button>";
+    return '<button class="card play ' + (mix || fxOnly ? "t-mix" : atk ? "t-atk" : "t-def") + (pos.hand ? " hand" : "") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + (pos.mix ? " " + pos.mix : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="art"><img src="' + cardArtUrl(c) + '" alt="" draggable="false" decoding="sync"></span>' + (pos.tag ? '<span class="mixto">' + esc(pos.tag) + "</span>" : "") + '<span class="cost' + (cost < base ? " less" : "") + '">' + cost + "</span>" + up + '<span class="nm' + (name.length > 7 ? " xs tight" : name.length > 6 ? " xs" : name.length > 5 ? " s" : "") + '">' + name + '</span><span class="tx">' + rows + '</span><span class="kd ' + kind + (kd.length > 10 ? " s" : "") + '">' + kd + "</span></button>";
 }
 
 /** カードの一覧の画面で、動かさずに見える種類の数（7枚×2段） */

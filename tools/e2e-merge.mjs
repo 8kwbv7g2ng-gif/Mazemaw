@@ -11,7 +11,7 @@ mkdirSync(".tmp", { recursive: true });
 execFileSync("npx", ["esbuild", "tools/merge-save.ts", "--bundle", "--platform=node", "--format=esm", "--outfile=.tmp/merge-save.mjs", "--log-level=error"]);
 const S = JSON.parse(execFileSync("node", [".tmp/merge-save.mjs"], { encoding: "utf8" }));
 
-const PORT = Number(process.env.PORT || 8186), shots = process.env.SHOTS || "";
+const PORT = Number(process.env.PORT || 8188), shots = process.env.SHOTS || "";
 if (shots) mkdirSync(shots, { recursive: true });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
@@ -90,7 +90,9 @@ try
     ok("もう一度押すと、1枚目を選び直せる", (await b.hand("sel")) === "");
     await b.card(1); await b.tap("[data-act=end]");
     if (await b.page.$("[data-act=endyes]")) await b.tap("[data-act=endyes]");
-    ok("番を終えると、選びかけの合成はやめる", (await b.page.$(".mix")) === null);
+    ok("敵のターンの間は、合成の案内が消える。飛んでいくカードにも、札が残らない", !(await b.page.isVisible(".mix")) && (await b.page.$$(".ghost .mixto,.ghost .mate,.ghost .off")).length === 0 && (await b.page.$$(".ghost")).length > 0);
+    await b.page.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
+    ok("番を終えると、選びかけの合成はやめる", (await b.page.$(".mix")) === null && (await b.hand("sel")) === "");
 
     // ボスに勝ったあと：残すカードを選ぶ
     const c = await open(S.keep3, true);
