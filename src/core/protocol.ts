@@ -3,10 +3,12 @@
 // 版1：最初の形
 // 版2：キャラを選べるようにした（hello と lobby に char を足した）。版1の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版1の人は自分のキャラを選べず、理由も分からないため。ページを開き直せば、いつも新しい版になる）
-export const PROTOCOL_VERSION = 2;
+// 版3：知らせ（Note.fx）に act・foes（何が起きたか・当たった敵）を足した。版2の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版2のホストが act を送ってこないので、魔法やガードの動きだけが出ず、理由も分からないため）
+export const PROTOCOL_VERSION = 3;
 
-import type { Action } from "./actions";
-import type { Note } from "./actions";
+import { ACTS } from "./actions";
+import type { Action, Note } from "./actions";
 import { ACTIVES } from "./passives";
 
 /** char＝選んでいるキャラ。前の挑戦の続きでは、セーブのキャラを使うので付けない（付いていなければ、選べない） */
@@ -76,7 +78,12 @@ function parseNote(x: unknown): Note | undefined
     if (!isObj(x) || typeof x.msg !== "string") return undefined;
     const n: Note = { msg: x.msg.slice(0, 200) };
     if (typeof x.log === "string") n.log = x.log.slice(0, 200);
-    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}) };
+    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy"))
+    {
+        const fx = x.fx, act = ACTS.find(a => a === fx.act);
+        n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}), ...(act ? { act } : {}) };      // 動きの無い知らせ（毒だけ・文字だけ）には、act が付かない
+        if (act && Array.isArray(fx.foes)) n.fx.foes = fx.foes.filter(i => int(i) && (i as number) >= 0 && (i as number) < 10).slice(0, 10) as number[];
+    }
     return n;
 }
 
