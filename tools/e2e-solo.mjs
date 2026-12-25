@@ -41,6 +41,8 @@ try
     {
         await page.click("[data-act=" + v + "]", F); ok("タイトルから開ける：" + v, (await screen()) === v);
         if (shots) await page.screenshot({ path: shots + "/0-" + v + ".png" });
+        // あそびかたの見本のカード：見出しの大きい字の決まりが、カードの文にかかると、カードから文があふれる
+        if (v === "guide") ok("あそびかたのカードの文が、カードの中に収まっている", await page.evaluate(() => { const cards = [...document.querySelectorAll(".card.play")]; return cards.length > 0 && cards.every(c => { const o = c.getBoundingClientRect(); return [...c.querySelectorAll(".tx>div")].every(d => { const r = d.getBoundingClientRect(); return r.height < o.height / 3 && r.top >= o.top && r.bottom <= o.bottom; }); }); }));
         await page.click("[data-act=back]", F);
     }
     ok("版の番号が出ている", /版 \d+\.\d+/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")));

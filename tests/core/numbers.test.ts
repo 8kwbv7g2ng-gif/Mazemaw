@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
+import gear from "../../data/gear.json";
 import {
-    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, bossHpPercent, costOf, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
 } from "../../src/core/index";
 
 /*
@@ -26,9 +27,16 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         });
         expect(bad.join("\n")).toBe("");
     });
+    it("カード：文には、攻撃のあるカードだけ {a}、守りのあるカードだけ {g} が1つずつある（数が抜けたり、無い効果が出たりしない）。どの文も「。」で終わる", () =>
+    {
+        const count = (t: string, k: string): number => t.split(k).length - 1;
+        const bad = CARD_DEFS.flatMap(d => [d, ...(d.evolve ?? []).map(s => ({ ...d, ...s.set, text: s.text }))])
+            .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
+        expect(bad.join("\n")).toBe("");
+    });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
-        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|全部戻る|1\.5倍/, 100]];
+        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|すべて戻る|1\.5倍/, 100]];
         const bad = PASSIVES.flatMap(d =>
         {
             const fx = numbers(d.fx), text = d.text.replace(/1\.5倍|4分の1|[34]割/g, ""), have = new Set([...fx, 0, 1, ...(/2回以上|2倍|2体|3番/.test(text) ? [2, 3] : []), 95, 100]);
@@ -37,6 +45,30 @@ describe("説明文の数字と、効果の数字が合っている", () =>
             return miss;
         });
         expect(bad.join("\n")).toBe("");
+    });
+    it("カード以外（パッシブ・道具・レリック・装備の特殊効果）の説明も、カードと同じく「。」で終わる文。かっこの中では、文を切らない", () =>
+    {
+        const texts = [...PASSIVES, ...RELICS, ...gearList("item")].map(d => [d.name, d.text ?? ""]).concat(Object.entries(gear.effects).flatMap(([k, e]) => [[k, e.short], [k, e.text]]));
+        expect(texts.length).toBeGreaterThan(200);
+        expect(texts.filter(([, t]) => !/^[^。]+。([^。]+。)*$/.test(t as string) || /（[^）]*。[^）]*）/.test(t as string)).map(x => x.join("："))).toEqual([]);
+    });
+    it("守りを得られない番に守りカードを出しても、下の帯に {g} などの記号が出ない。どのカードの文でも同じ", () =>
+    {
+        expect(CARD_DEFS.map(d => doneText(d.text)).filter(t => /[{}]/.test(t) || !t.endsWith("。"))).toEqual([]);
+        const run = newRun(5, 1), k8 = CARD_DEFS.find(d => d.id === "k8")!; run.picks = {};
+        const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
+        const res = applyAction(run, 0, { t: "card", i: 0 });
+        expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
+    });
+    it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
+    {
+        const bad = [...RELICS, ...gearList("item")].flatMap(d =>
+        {
+            const text = d.text ?? "", said = inText(text.replace(/仲間1人|ちょうど2マス/g, "")), have = [d.amount, (d as { range?: number }).range].filter((n): n is number => n !== undefined);
+            const miss = said.filter(n => !have.includes(n)).map(n => d.name + "：文の " + n + " が効果に無い「" + text + "」");
+            return miss.concat(have.filter(n => n >= 2 && !inText(text).includes(n) && !(n === 50 && /半分/.test(text))).map(n => d.name + "：効果の " + n + " が文に無い「" + text + "」"));
+        });
+        expect(bad).toEqual([]);
     });
 });
 

@@ -38,19 +38,34 @@ try
             stage.style.cssText += ";overflow:visible;transform:none;position:absolute;left:0;top:0";      // 舞台の枠で切れないように（この点検の間だけ）
             await document.fonts.ready;
             const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+            // 説明の文の、見える字の範囲。「、」「。」「）」（.cm）の右側は何も描かれない空きで、行をつめるために外へ出してあるので、左の6割だけを数える
+            const ink = e =>
+            {
+                const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+                for (let n = walk.nextNode(); n; n = walk.nextNode())
+                {
+                    const r = document.createRange(); r.selectNodeContents(n);
+                    for (const q of r.getClientRects())
+                    {
+                        out.left = Math.min(out.left, q.left); out.top = Math.min(out.top, q.top); out.bottom = Math.max(out.bottom, q.bottom);
+                        out.right = Math.max(out.right, n.parentElement.closest(".cm") ? q.left + q.width * 0.6 : q.right);
+                    }
+                }
+                return { ...out, width: out.right - out.left };
+            };
             const bad = [], sizes = {};
             document.querySelectorAll(".card.play").forEach(e =>
             {
-                const k = e.getBoundingClientRect().width / 104, at = s => e.querySelector(s), card = e.getBoundingClientRect(), say = [], rows = [...e.querySelectorAll(".tx>div")].map(box);
+                const k = e.getBoundingClientRect().width / 104, at = s => e.querySelector(s), card = e.getBoundingClientRect(), say = [], rows = [...e.querySelectorAll(".tx>div")].map(ink);
                 const name = box(at(".nm")), kind = box(at(".kd")), cost = at(".cost").getBoundingClientRect(), top = Math.min(...rows.map(r => r.top)), bottom = Math.max(...rows.map(r => r.bottom));
-                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、4までは重なりと数えない（数字の行は字が大きいので、余白も大きい）
+                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、4までは重なりと数えない
                 const inner = { l: card.left + 3 * k, r: card.right - 3 * k, b: card.bottom - 3 * k };
                 if (bottom > kind.top + 4 * k) say.push("説明と種類が重なる " + ((bottom - kind.top) / k).toFixed(1));
                 if (top < name.bottom - 4 * k) say.push("説明が名前に重なる " + ((name.bottom - top) / k).toFixed(1));
                 if (kind.bottom > inner.b + 2 * k) say.push("種類が下にはみ出す " + ((kind.bottom - inner.b) / k).toFixed(1));
                 for (const [w, r] of [["名前", name], ["種類", kind], ...rows.map(r => ["説明", r])]) if (r.left < inner.l - 0.5 * k || r.right > inner.r + 0.5 * k) say.push(w + "が横にはみ出す " + (r.width / k).toFixed(0));
                 if (name.left < cost.right - 2 * k && name.top + 4 * k < cost.bottom) say.push("名前と費用が重なる " + ((cost.right - name.left) / k).toFixed(1));
-                const t = at(".tx .t"), px = t ? getComputedStyle(t).fontSize : ""; if (px) sizes[px] = (sizes[px] ?? 0) + 1;
+                const t = at(".tx .ln"), px = t ? getComputedStyle(t).fontSize : ""; if (px) sizes[px] = (sizes[px] ?? 0) + 1;
                 if (say.length) bad.push(at(".nm").textContent + "（" + (t?.textContent ?? "") + "）：" + say.join("／"));
             });
             return { bad, sizes, count: list.length };
