@@ -4,6 +4,7 @@ import { Card, CardDef, canMerge, effDef, mergeCard, roundHalfUp } from "./cards
 import { ActiveFx, PUP, PassiveFx, isBetCard, isBuffCard, isCounterCard, isDefBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, passiveMax, passiveSum } from "./passives";
 import { Rng } from "./rng";
 import { Skill, SkillFx, skillById, weaken } from "./skills";
+import type { EventStep } from "./events";
 
 /** 出血・毒・弱体・しびれは、敵ごとに持つ（1体目の分は、昔どおり Battle に持つ） */
 export interface Bleed { dmg: number; turns: number; by?: number; leech?: boolean }
@@ -60,7 +61,9 @@ export interface Pst
  * あとの4つは「次の番だけ」：付いた次の番に効き、その番の終わりに消える。daze＝減るエネルギー、snare＝減る手札、burn＝カード1枚ごとのダメージ
  */
 export interface Ail { bleed?: { dmg: number; turns: number }[]; poison?: number; daze?: number; snare?: number; weak?: boolean; burn?: number }
-export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: { g: number; draw: number; e: number } }
+/** その人の最初の番だけの効果（装備・レリック・イベントでもらった分の合計）。g＝守り／draw＝引く枚数／e＝エネルギー／c＝反撃（無ければ 0） */
+export interface FirstTurn { g: number; draw: number; e: number; c?: number }
+export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: FirstTurn }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -75,6 +78,8 @@ export interface Battle
     turn: number;                       // 1から。敵の次の行動は pat[(turn-1-late) % 長さ]（stepOf）
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
+    hpPlus?: Record<number, number>;    // イベントで増減した、体力の上限の分（人ごと。無ければ 0）
+    prize?: EventStep[];                // 勝ったときに、いつものごほうびに足すもの（イベントから始まった戦い）
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: Bleed[];   // 敵の出血（番の終わりごとにダメージ。重なる）
     luck?: Record<number, number>;      // 運まかせの成功率の上乗せ（％。人ごと）
@@ -190,8 +195,8 @@ function onceTurn(b: Battle, p: number, k: PassiveFx): boolean
     t.tu.push(k);
     return true;
 }
-/** 戦いの中での体力の上限（パッシブで増える） */
-export const maxHpIn = (b: Battle, p: number): number => P.hp + pv(b, p, "hpMax");
+/** 戦いの中での体力の上限（パッシブとイベントで変わる） */
+export const maxHpIn = (b: Battle, p: number): number => P.hp + (b.hpPlus?.[p] ?? 0) + pv(b, p, "hpMax");
 const healHp = (b: Battle, p: number, n: number): void => { b.hp[p] = Math.min(maxHpIn(b, p), (b.hp[p] ?? 0) + n); };
 /** 体力が半分以下か */
 const isLow = (b: Battle, p: number): boolean => (b.hp[p] ?? 0) * 2 <= maxHpIn(b, p);
@@ -205,7 +210,7 @@ function gainBlock(b: Battle, p: number, n: number): void
     if (h && onceTurn(b, p, "blockHeal")) healHp(b, p, h);                    // 1つの番に1回だけ（何度も回復できると、弱い敵を残して体力を満タンにできてしまう）
 }
 /** この戦いの間の、攻撃・守りの＋を増やす */
-function addBonus(b: Battle, p: number, a: number, g = 0): void
+export function addBonus(b: Battle, p: number, a: number, g = 0): void
 {
     b.bonus = b.bonus ?? {};
     const x = b.bonus[p] ?? { a: 0, g: 0 };
@@ -227,19 +232,19 @@ function fall(b: Battle, p: number): void
     delete b.st[p]?.ail;                                                     // 大技の効果は、倒れたら消える
     for (const q of alive(b)) { const n = pv(b, q, "allyDownAtk"); if (n) addBonus(b, q, n); }
 }
-function addBleed(b: Battle, p: number, i: number, x: Bleed): void
+export function addBleed(b: Battle, p: number, i: number, x: Bleed): void
 {
     const st = foeSt(b, i);
     st.bleed = st.bleed ?? [];
     st.bleed.push({ ...x, dmg: x.dmg + pv(b, p, "bleedDmg"), turns: x.turns + pv(b, p, "bleedTurns") });
 }
-function addPoison(b: Battle, p: number, i: number, n: number): void
+export function addPoison(b: Battle, p: number, i: number, n: number): void
 {
     const st = foeSt(b, i);
     st.poison = (st.poison ?? 0) + n + pv(b, p, "poisonPlus");
 }
 /** 召喚獣を呼ぶ（全部で3体まで。超えたら、いちばん古いものが去る） */
-function addSummon(b: Battle, p: number, x: { name: string; a?: number; g?: number; h?: number; turns: number }): void
+export function addSummon(b: Battle, p: number, x: { name: string; a?: number; g?: number; h?: number; turns: number }): void
 {
     const turns = x.turns >= 99 ? x.turns : x.turns + pv(b, p, "summonLong");
     b.summons = b.summons ?? [];
@@ -390,7 +395,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (!isUp(b, p)) { s.done = true; if (s.pst) s.energy = 0; continue; }
         const t = pstOf(s), v = (k: PassiveFx): number => passiveSum(s.pas, k);
         t.turn++;
-        const first = t.turn === 1, eq = s.first ?? { g: 0, draw: 0, e: 0 };                                // eq＝その人の最初の番だけの効果（装備・レリック）
+        const first = t.turn === 1, eq: FirstTurn = s.first ?? { g: 0, draw: 0, e: 0 };                     // eq＝その人の最初の番だけの効果（装備・レリック・イベント）
         delete s.first;
         const carry = first ? 0 : Math.min(passiveMax(s.pas, "carryEnergy"), Math.max(0, s.energy));     // 余ったエネルギー（貯め上手）
         const left = Math.floor(Math.max(0, s.block - t.soak) * v("carryBlock") / 100);                    // 余った守り（受け継ぐ盾）
@@ -401,6 +406,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (first) openPassives(b, p, rng);
         if (v("freeFirstPct") && rng.int(100) < v("freeFirstPct")) t.free1 = true;
         if (!first && !b.parry?.includes(p) && sameHitOn(b, p) && onceFight(b, p, "readParry")) (b.parry ??= []).push(p);   // 見切り：番の始まりに受け流しになる（守りの代わりに攻撃を選べるように、先に見せる）
+        if (eq.c) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + eq.c; }
         if (v("turnCounter")) { b.counter = b.counter ?? {}; b.counter[p] = (b.counter[p] ?? 0) + v("turnCounter"); }
         if (v("regen")) healHp(b, p, v("regen"));
         gainBlock(b, p, (b.gAll ?? 0) + eq.g + left + (first ? v("startBlock") : 0) + (v("bigHitBlock") && bigHitNow(b) ? v("bigHitBlock") : 0) + t.nextBlock

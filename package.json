@@ -15,6 +15,8 @@
     "e2e:solo": "node tools/e2e-solo.mjs",
     "e2e:room": "node tools/e2e-room.mjs",
     "e2e:shop": "node tools/e2e-shop.mjs",
+    "e2e:events": "node tools/e2e-events.mjs",
+    "e2e:tie": "node tools/e2e-tie.mjs",
     "e2e:settings": "node tools/e2e-settings.mjs",
     "check:cards": "node tools/card-check.mjs"
   },

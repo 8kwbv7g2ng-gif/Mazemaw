@@ -15,6 +15,7 @@ export * from "./pressure";
 export * from "./gear";
 export * from "./relic";
 export * from "./events";
+export * from "./nextfx";
 export * from "./enemies";
 export * from "./skills";
 export * from "./characters";

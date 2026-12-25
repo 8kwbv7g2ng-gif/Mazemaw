@@ -88,6 +88,9 @@ describe("protocol（操作と状態のメッセージ）", () =>
     {
         expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: { t: "move", x: 2, y: 3 } })).toEqual({ v: PROTOCOL_VERSION, t: "act", a: { t: "move", x: 2, y: 3 } });
         expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: { t: "event", c: "heal" } })).toEqual({ v: PROTOCOL_VERSION, t: "act", a: { t: "event", c: "heal", i: 0 } });
+        const ev = { id: "c01", story: ["あ"], gains: ["体力 ＋8"], fight: false };
+        expect(parseMsg({ v: PROTOCOL_VERSION, t: "state", run: {}, note: { msg: "x", ev } })).toMatchObject({ note: { msg: "x", ev } });                       // イベントの結果も届く
+        expect(parseMsg({ v: PROTOCOL_VERSION, t: "state", run: {}, note: { msg: "x", ev: { id: 1 } } })).toMatchObject({ note: { msg: "x" } });              // 形が違えば、結果だけ捨てる
         for (const bad of [{ t: "move", x: "1", y: 2 }, { t: "move", x: 1.5, y: 2 }, { t: "event", c: "なぞ" }, { t: "card" }, { t: "ぜんぶ消す" }, null, 5])
             expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: bad })).toBeNull();
         expect(parseMsg({ v: PROTOCOL_VERSION + 1, t: "act", a: { t: "end" } })).toBeNull();
