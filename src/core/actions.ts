@@ -155,7 +155,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
         return yes({ msg: msg + "次のマスへ進もう。", log: msg });
     }
-    const name = ({ fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス", mystery: "？イベント" } as Record<string, string>)[e.tile] ?? e.tile;
+    const name = ({ fight: "戦闘", chest: "宝箱", rest: "休憩", trap: "罠", boss: "ボス", mystery: "？イベント", shop: "商人" } as Record<string, string>)[e.tile] ?? e.tile;
     const log = "「" + name + "」のマスに入った。";
     if (e.tile === "fight" || e.tile === "boss")
     {

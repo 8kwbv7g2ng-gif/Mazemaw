@@ -1,6 +1,6 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
-import {
+import { handAttack,
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
@@ -37,6 +37,7 @@ import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
 import { END, PLAY, prefs, TURN } from "./settings";
 import { closeSettings, escSettings, loadPrefs, openSettings, settingsOpen } from "./settingsview";
 import { esc } from "./text";
+import restArt from "./art/rest.webp";      // たき火（tools/make-event-art.mjs で描いた）
 
 /** ご褒美の画面で、どこまで拾ったか。自分の画面だけのもの（ルールへ送るのは、最後の「カードを選ぶ・もらわない」だけ） */
 interface Loot
@@ -310,6 +311,8 @@ const PAWN = { right: 0.62, down: 0.86, step: 9 };
 
 /** 左右の枠の、上と下の高さ。上は、上の帯のすぐ下（変更前 70。上の枠が細い帯になった分、上げた） */
 const SIDE_TOP = 58, SIDE_END = 396;
+/** 「出来事」の文を出す高さ（ボタンが無いとき）。ボタン1つにつき、高さ40＋間6を引く。ボタンの裏に文がもぐらないように */
+const LOG_H = 294;
 const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
 
 /** 凡例と、この階のこと。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
@@ -392,11 +395,12 @@ function mapHtml(): string
         crowd.set(pos.join(), k + 1);
         pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * PAWN.right - k * PAWN.step, s.cy + s.r * PAWN.down);
     }
-    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + ';font-size:12px;line-height:1.5">・' + esc(l) + "</div>").join("");
+    const buttons = actionButtons(run), taps = (buttons.match(/data-act=/g) ?? []).length;
+    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + '">・' + esc(l) + "</div>").join("");
     return '<div id="mapart" class="abs"></div>' + hud() +
         legendHtml(run) +
         t + pawns + arrow +
-        '<div class="panel" style="left:652px;top:' + SIDE_TOP + "px;width:136px;height:" + (SIDE_END - SIDE_TOP) + 'px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : "<h4>出来事</h4>" + logs) + "</div>" + actionButtons(run) +
+        '<div class="panel" style="left:652px;top:' + SIDE_TOP + "px;width:136px;height:" + (SIDE_END - SIDE_TOP) + 'px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : '<h4>出来事</h4><div class="logs" style="height:' + (LOG_H - taps * (SIZE.minTap + 6)) + 'px">' + logs + "</div>") + "</div>" + buttons +
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || bossLead + (pressureNote(run.floor.round) || app.msg)) + "</div>";
 }
 
@@ -444,17 +448,20 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
+/** 手札の高さの位置（変更前 282）と、両はしのカードを下げる量の上限。下の帯のひとこと（top 420）に、かからないようにする */
+const HAND_TOP = 276, HAND_SINK = 6;
 const HAND_MID = 384, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
 
 /** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
 function handHtml(b: Battle, pl: number, ro = false): string
 {
     const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
+    const arc = Math.min(3, HAND_SINK / Math.max(1, ((hand.length - 1) / 2) ** 2));      // 両はしのカードが下の帯に入りこまないよう、枚数が多いほど弓なりをゆるくする（変更前は、いつも 3）
     const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
     return hand.map((c, i) =>
     {
         const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak });
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: HAND_TOP, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * arc), z: 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak, a: handAttack(b, pl, i) });
     }).join("");
 }
 
@@ -584,8 +591,8 @@ function battleHtml(pl: number = ME): string
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
-        '<div class="fx" id="fx" style="width:170px"></div><div class="call" id="call"></div>' +
-        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
+        '<div class="fx" id="fx" style="width:' + FX_W + 'px"></div><div class="call" id="call"></div>' +
+        '<div class="bar front" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
 
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
@@ -676,7 +683,7 @@ function passiveHtml(): string
 function pic(type: "rest" | "trap"): string
 {
     const ink = SKIN.ink;
-    if (type === "rest") return '<path d="M120 50 C90 100 80 140 120 170 C160 140 150 100 120 50Z" fill="' + SKIN.fire + '" stroke="' + SKIN.gold + '" stroke-width="3"/><rect x="85" y="170" width="70" height="10" rx="3" fill="' + SKIN.wood + '"/>';
+    if (type === "rest") return '<image href="' + restArt + '" x="3" y="3" width="234" height="234"/>';
     return '<path d="M40 150 L70 100 L100 150 L130 100 L160 150 L190 100 L200 150Z" fill="' + SKIN.stone + '" stroke="' + ink + '" stroke-width="3"/><rect x="30" y="150" width="180" height="14" fill="' + SKIN.stoneDark + '"/>';
 }
 
@@ -947,6 +954,8 @@ function showFall(): boolean
     return true;
 }
 
+/** 浮かぶ数字の枠の幅 */
+const FX_W = 170;
 let hurtTimer = 0;                                     // 敵の攻撃が当たるまでに、次のカードを出したら、痛がる動きはやめる
 /** 数字（ダメージ・守りなど）を浮かべ、それを起こした攻撃の動きを始める。返すのは、自分の攻撃が当たるまでの秒数 */
 function showFx(): number
@@ -961,7 +970,8 @@ function showFx(): number
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
     window.clearTimeout(hurtTimer);
     if (foe && took) hurtTimer = window.setTimeout(() => playHero(took), Math.max(0, foe.hit - take.sec) * 1000);      // 防ぎきったときは「防いだ！」なので、痛がらない。敵の攻撃が当たる瞬間に合わせる
-    const at = mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
+    const marks = mine ? app.fxFoes.map(markOf).filter(m => m !== null) : [], mid = marks.reduce((n, m) => n + m.x, 0) / marks.length;      // 当たった敵の上に出す（何体にも当たったときは、そのまん中）
+    const at = marks.length ? { x: Math.min(SIZE.stageW - FX_W, mid - FX_W / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
     e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (foe ? Math.max(foe.hit, take.sec) : hit) + "s";
     if (call) call.textContent = foe?.skills.join("・") ?? "";      // 出した大技の名前
     for (const x of [e, ...(call?.textContent ? [call] : [])]) { x.classList.remove("on"); void x.offsetWidth; x.classList.add("on"); }      // 同じ画面で続けて出すときも、始めから動かす

@@ -167,6 +167,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.t-mix .ds b{font-size:14px}
 .card.t-mix .ds{line-height:1.2}
 .inp{font-family:var(--font-body);font-size:16px;background:var(--dark);color:var(--text);border:2px solid var(--ink);border-radius:6px;padding:8px 10px;width:170px;user-select:text;-webkit-user-select:text}
+.bar.front{z-index:8;pointer-events:none}   /* 戦闘のひとこと：手札より手前（文が隠れないように）、持ち物などの画面（.over は 9）より奥。押すと、下のカードに届く */
+.logs{display:flex;flex-flow:column wrap;overflow:hidden;font-size:12px;line-height:1.5}.logs>div{flex:none;width:100%}   /* 入りきらない出来事は、途中で切らずに、丸ごと次の列（枠の外）へ送って隠す */
 .bar.alert{border-color:var(--atk);color:var(--gold)}
 .bossflash{position:absolute;inset:0;background:var(--atk);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;animation:bflash 1.6s forwards}
 .bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}

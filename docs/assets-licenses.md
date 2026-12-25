@@ -38,7 +38,7 @@
 | 15 | 絵（画像ファイルは無く、遊んでいるときにコードで描く：`src/client/logo.ts`・`stone.ts`） | タイトルのロゴ（仮）と、石板のボタン（全部の画面）。文字は Yusei Magic（4番） | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | |
 | 16 | 絵（2026-12-24 からゲームで使用中：`src/client/art/shop_*.webp`） | 商人5人（ボッカ・ホムラ・カラン・イト・アギト）の店の絵。後ろの景色ちがいで、1人に3枚（1〜3階）、全部で15枚（名前と見た目は仮。清書したら差し替える） | 自作。Claude Code がコードで描いた（`Tools/style-samples/shop-look/src/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | 描き直し方は `Tools/style-samples/shop-look/README.md` |
 | 17 | 絵（画像ファイルは無く、コードで描く：`src/client/inkart.ts`・`shopview.ts`・`chestview.ts`） | 敷き布・宝箱・金貨（2026-12-24 からゲームで使用中）。見本だけで使う品物33種と商人1人の絵は `Tools/style-samples/stall-look/` の `goods.ts`・`merchant.ts` | 自作。Claude Code がコードで描いた。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude | 薬の印は、赤十字の印（法律で使えない）を避けてハートにした |
-| 18 | 絵（`src/client/art/events/`。？イベントの画面で使用中。見本は `Tools/style-samples/event-look/`） | イベントの背景71枚（50個のイベント＋関係のある2人のイベント21個。1つのイベントに1枚） | 自作。Claude Code がコードで描いた（`tools/make-event-art.mjs`・`tools/event-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | 描き直すときは `node tools/make-event-art.mjs`（1枚だけなら `ID=f105` を付ける） |
+| 18 | 絵（`src/client/art/events/`。？イベントの画面で使用中。見本は `Tools/style-samples/event-look/`） | イベントの背景71枚（50個のイベント＋関係のある2人のイベント21個。1つのイベントに1枚）と、休憩の画面のたき火1枚（`src/client/art/rest.webp`。2026-12-25 に追加） | 自作。Claude Code がコードで描いた（`tools/make-event-art.mjs`・`tools/event-art/`）。外の素材・AI の画像は使っていない | 自作 | 可 | 可 | 不要 | 2026-12-24 Claude Code が作成 | 描き直すときは `node tools/make-event-art.mjs`（1枚だけなら `ID=f105` を付ける） |
 
 ## クレジット表記（公開版に載せる文）
 

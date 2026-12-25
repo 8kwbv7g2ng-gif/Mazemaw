@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { atkBonus, handAttack } from "../../src/core/battle.js";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
@@ -1649,6 +1650,18 @@ describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
         t = fresh(); t.b.hp[0] = 20; hand(t.b, { id: "k65", a: 12 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(200 - 36);
         t = fresh(); hand(t.b, { id: "k67", a: 6 }, { a: 4 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(180);
         t = fresh(); hand(t.b, { id: "k67", a: 6 }, { a: 0 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(194);
+    });
+    it("剣の山：画面のカードに出す攻撃（handAttack）は、実際のダメージと同じ。武器と、強くした分も合う", () =>
+    {
+        for (const [mine, other] of [[6, 4], [6, 0], [9, 4], [9, 0]] as const)
+        {
+            const t = fresh(); hand(t.b, { id: "k67", a: mine }, { a: other });
+            t.b.bonus = { ...t.b.bonus, 0: { a: 2, g: 0 } };
+            const shown = handAttack(t.b, 0, 0) + atkBonus(t.b, 0), before = t.b.enemy.hp;
+            act(t.r, 0, { t: "card", i: 0 });
+            expect(before - t.b.enemy.hp).toBe(shown);
+        }
+        const t = fresh(); hand(t.b, { a: 5 }, { a: 4 }); expect(handAttack(t.b, 0, 0)).toBe(5);      // ふつうのカードは、そのまま
     });
     it("出血爆発・傷口をえぐる・止まらぬ出血・血を吸う刃", () =>
     {
