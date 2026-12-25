@@ -55,6 +55,7 @@ export interface Pst
     last?: "a" | "g";                   // この番、直前に出したのが攻撃か守りか（交互に出したかを見るため）
     dice?: boolean;                     // 直前の番の終わりに振ったさいころが、当たったか。画面で知らせるため
     crit?: boolean;                     // いま出した攻撃カードが、2倍の大当たりだったか。画面で知らせるため
+    full?: boolean;                     // 手札がいっぱいで、引くはずのカードを引けなかったか（カードを出すたびに消す）。画面で知らせるため
 }
 /**
  * 敵の大技で、人に付いた効果（戦いが終わると消える）。bleed・poison は番の終わりのダメージ。
@@ -164,10 +165,21 @@ export const totalFoeHp = (b: Battle): number => foeHps(b).reduce((n, x) => n + 
 /** 戦える人（入っていて、倒れていない） */
 export const alive = (b: Battle): number[] => b.ps.filter(p => isUp(b, p));
 
+/**
+ * 手札が上限（floors.json の handMax）か。いっぱいなら、それ以上は引かず、カードは山札に残る（2026-12-25 ユーザー決定。変更前は上限なし）。
+ * 引けるカードがあるのに引けなかったら、覚えておく。黙っていると、効果が出ない不具合に見えるので、doCard がひとことで知らせる
+ */
+function stopFull(s: PlayerBattle, can: (c: Card) => boolean): boolean
+{
+    if (s.hand.length < P.handMax) return false;
+    if (s.draw.some(can) || s.disc.some(can)) pstOf(s).full = true;
+    return true;
+}
 function drawN(s: PlayerBattle, n: number, rng: Rng): void
 {
     for (let i = 0; i < n; i++)
     {
+        if (stopFull(s, () => true)) break;                                       // 捨て札を混ぜる前に止まる
         if (s.draw.length === 0) { s.draw = rng.shuffle(s.disc); s.disc = []; }
         const c = s.draw.pop();
         if (!c) break;
@@ -603,7 +615,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     if (s.energy < cost) return false;
     if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, def)) return false;   // 蘇生する仲間がいない（1人なら、代わりに亡霊を呼ぶ）
     const armed = takeArms(b, p, c, def, cardCost(b, p, c, true));
-    if (s.pst) { delete s.pst.free1; delete s.pst.crit; }
+    if (s.pst) { delete s.pst.free1; delete s.pst.crit; delete s.pst.full; }
     s.hand.splice(idx, 1);
     s.energy -= cost;
     if (s.ail?.burn) loseHp(b, p, s.ail.burn);                               // やけど：カードを使うたびに（体力は1で止まる）
@@ -936,11 +948,12 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.parry) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
 }
 
-/** 山札から、攻撃カードだけを n 枚引く（無くなったら、捨て札を混ぜる） */
+/** 山札から、攻撃カードだけを n 枚引く（無くなったら、捨て札を混ぜる）。手札の上限は drawN と同じ */
 function drawAttacks(s: PlayerBattle, n: number, rng: Rng): void
 {
     for (let k = 0; k < n; k++)
     {
+        if (stopFull(s, x => x.a > 0)) break;
         if (!s.draw.some(x => x.a > 0) && s.disc.length) { s.draw = rng.shuffle(s.draw.concat(s.disc)); s.disc = []; }
         const i = s.draw.findIndex(x => x.a > 0);
         if (i >= 0) s.hand.push(...s.draw.splice(i, 1));

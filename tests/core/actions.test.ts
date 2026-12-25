@@ -2138,6 +2138,44 @@ describe("引くカード（キャラごとに2枚）", () =>
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);
     });
+    it("手札がいっぱいで引けなかったときは、ひとことで知らせる。全部引けたときは出さない", () =>
+    {
+        const c = CARD_DEFS.find(x => x.name === "戦況分析")!, max = floors.player.handMax;
+        const say = (others: number): string =>
+        {
+            const r = newRun(3, 1), s = startSoloBattle(r, 0).st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
+            s.energy = 5; s.hand = [{ a: 0, g: 0, n: 0, id: c.id }, ...plain(others)]; s.draw = plain(9);
+            const res = applyAction(r, 0, { t: "card", i: 0 });
+            if (!res.ok) throw new Error(res.reason);
+            expect(s.hand).toHaveLength(Math.min(max, others + (c.draw ?? 0)));
+            return res.note.msg;
+        };
+        expect(c.draw).toBe(3);
+        expect(say(max - 1)).toMatch(/^手札がいっぱい（10枚まで）　戦況分析：/);       // 頭に出す（長い説明の後ろだと、帯からはみ出す）
+        expect(say(max - 2)).toContain("手札がいっぱい");
+        expect(say(max - 3)).not.toContain("手札がいっぱい");                          // ちょうど10枚。全部引けた
+    });
+    it("パッシブで引く分や、2回出したときの2回目が、いっぱいで引けなかったときも知らせる", () =>
+    {
+        const max = floors.player.handMax;
+        /** others 枚のほかに1枚持って、それを出す。返すのは、ひとことに出たか */
+        const say = (pas: string, name: string, others: number, arm = false, draw = 9): boolean =>
+        {
+            const d = CARD_DEFS.find(x => x.name === name)!, r = newRun(3, 1); r.members[0]!.passives = [pas];
+            const b = startSoloBattle(r, 0), s = b.st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
+            b.enemy.hp = b.enemy.max = 5000; s.energy = 9; s.hand = [{ a: d.a, g: d.g, n: 0, id: d.id }, ...plain(others)]; s.draw = plain(draw); s.disc = [];
+            if (arm) { const a = applyAction(r, 0, { t: "skill", k: "actDouble" }); if (!a.ok) throw new Error(a.reason); }
+            const res = applyAction(r, 0, { t: "card", i: 0 });
+            if (!res.ok) throw new Error(res.reason);
+            return res.note.msg.includes("手札がいっぱい");
+        };
+        const hurt = CARD_DEFS.find(x => (x.hurt ?? 0) > 0 && x.draw === 2 && !x.gamble)!, twice = CARD_DEFS.find(x => x.a > 0 && x.draw === 2 && !x.gamble && !x.hurt && !x.hpHits && !x.mergeOnly)!;
+        expect(say("zanku-3C", hurt.name, max - 2)).toBe(true);                      // 狂戦士の血：先にパッシブで2枚引き、カードの2枚が引けない
+        expect(say("zanku-3C", hurt.name, max - 4)).toBe(false);                     // 4枚とも引けた
+        expect(say("zanku-2B", twice.name, max - 2, true)).toBe(true);               // 狂気の連打：2回目の2枚が引けない
+        expect(say("zanku-2B", twice.name, max - 2)).toBe(false);
+        expect(say("zanku-2B", twice.name, max - 1, false, 1)).toBe(false);          // 山札も捨て札も無くなって引けないのは、手札のせいではない
+    });
 });
 
 describe("ボスに勝つと、合成したカードが1枚残る（#76）", () =>
