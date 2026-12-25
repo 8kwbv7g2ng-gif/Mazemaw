@@ -74,7 +74,7 @@ try
 
     // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
-    const seen = new Set(); const endings = []; let picked = 0, used = 0;
+    const seen = new Set(); const endings = []; let picked = 0, used = 0, pots = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, result: 0, floorclear: 0, end: 0 };
@@ -114,6 +114,11 @@ try
                 }
                 if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }
+            else if (s === "event" && await page.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
+            {
+                const l = await page.$$(".mg-can[data-act=potpick]"); await l[Math.floor(Math.random() * l.length)].click(F);
+                await page.click(".mg-mate[data-act=potpick]", F); await page.click("[data-act=potok]", F); pots++;
+            }
             else if (s === "event" && await page.$("[data-act=uppick]")) { const l = await page.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await page.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
             else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await page.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); continue; } const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
             else if (s === "result") await page.click("[data-act=evnext]", F);
@@ -122,6 +127,7 @@ try
             last = s;
         }
         if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
+        if (game === 0 || pots) console.log("錬金の釜で合成した回数（ここまで）：" + pots);      // 運で出会わないこともあるので、数だけ出す
     }
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
     ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));

@@ -42,17 +42,18 @@ describe("説明文の数字と、効果の数字が合っている", () =>
 
 describe("強さが、極端にならない", () =>
 {
-    it("人数が多いほど、敵の体力は減らない。1人・2人のふつうの敵は、元の数字のまま", () =>
+    it("人数が多いほど、敵の体力は減らない", () =>
     {
-        expect([soloHpPercent(1), soloHpPercent(2)]).toEqual([100, 100]);
         for (const f of [soloHpPercent, bossHpPercent]) for (const n of [2, 3, 4]) expect(f(n)).toBeGreaterThanOrEqual(f(n - 1));
     });
-    it("3人・4人では、ふつうの敵の体力だけが人数の表どおりに増え、攻撃は変わらない（1体でも、群れでも）", () =>
+    it("ふつうの敵は、体力だけが人数の表どおりに増え、攻撃は変わらない（1体でも、群れでも）", () =>
     {
-        for (const n of [3, 4]) for (const group of [false, true]) for (let seed = 1; seed <= 20; seed++)
+        const table = floors.hpPercentByPlayers.solo as Record<string, number>, two = table["2"]!;
+        for (const n of [1, 3, 4]) for (const group of [false, true]) for (let seed = 1; seed <= 20; seed++)
         {
             const small = newRun(seed, 2), big = newRun(seed, n); big.rngState = small.rngState;                         // 同じ乱数から始めて、同じ敵を出す
-            const a = startSoloBattle(small, 0, group), b = startSoloBattle(big, 0, group), foesA = [a.enemy, ...(a.mobs ?? [])], foesB = [b.enemy, ...(b.mobs ?? [])];
+            table["2"] = 100; const a = startSoloBattle(small, 0, group); table["2"] = two;                         // 2人の分を一時だけ100％にして、増やす前の体力を知る
+            const b = startSoloBattle(big, 0, group), foesA = [a.enemy, ...(a.mobs ?? [])], foesB = [b.enemy, ...(b.mobs ?? [])];
             expect(foesB.map(f => f.name)).toEqual(foesA.map(f => f.name));
             expect(foesB.map(f => f.max)).toEqual(foesA.map(f => roundHalfUp(f.max * soloHpPercent(n) / 100)));
             expect(foesB.map(f => f.hp)).toEqual(foesB.map(f => f.max)); expect(foesB.map(f => f.pat)).toEqual(foesA.map(f => f.pat));

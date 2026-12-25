@@ -149,7 +149,7 @@ export function startSoloBattle(run: Run, p: number, group = false, prize: Event
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
         }
     }
-    const byParty = soloHpPercent(run.players);                 // 3人・4人は分かれて動けて有利なので、ふつうの敵も体力だけ増やす（攻撃は変えない。戦うのは1人なので、一撃で倒れやすくなる）
+    const byParty = soloHpPercent(run.players);                 // 人数が多いほど分かれて動けて有利なので、ふつうの敵も、人数に合わせて体力だけ増やす（攻撃は変えない。戦うのは1人なので、一撃で倒れやすくなる）
     if (byParty !== 100)
         for (let i = 0; i < foeCount(b); i++) { const f = foeHp(b, i); f.max = Math.floor((f.max * byParty + 50) / 100); f.hp = f.max; }
     const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）

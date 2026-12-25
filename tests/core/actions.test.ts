@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atkBonus, handAttack } from "../../src/core/battle.js";
+import { atkBonus, handAttack, soloHpPercent } from "../../src/core/battle.js";
 import { MERGE_NO, canUpgrade, mergeCard, partnersOf } from "../../src/core/cards.js";
 import { POT_ID } from "../../src/core/map.js"; import { publicView } from "../../src/core/floor.js";
 import { outcomeText } from "../../src/core/events.js";
@@ -1884,7 +1884,7 @@ describe("敵が複数の戦闘・全体攻撃", () =>
     it("敵が複数になる戦闘は、ふつうの戦闘で出る（1〜3体）。ボスは1体", () =>
     {
         const sizes = new Set<number>();
-        for (let s = 1; s <= 60; s++) { const r = newRun(s, 1); const b = startSoloBattle(r, 0, true); sizes.add(1 + (b.mobs?.length ?? 0)); if (b.mobs) expect(b.enemy.max).toBeLessThan(40); }
+        for (let s = 1; s <= 60; s++) { const r = newRun(s, 1); const b = startSoloBattle(r, 0, true); sizes.add(1 + (b.mobs?.length ?? 0)); if (b.mobs) expect(b.enemy.max).toBeLessThan(40 * soloHpPercent(1) / 100); }
         expect([...sizes].sort()).toEqual([1, 2, 3]);
         expect(newBossBattle(0, 2, [0]).mobs).toBeUndefined();
     });

@@ -53,6 +53,11 @@ async function bot0(u)
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
+    else if (s === "event" && await p.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
+    {
+        const l = await p.$$(".mg-can[data-act=potpick]"); await l[Math.floor(Math.random() * l.length)].click(F);
+        await p.click(".mg-mate[data-act=potpick]", F); await p.click("[data-act=potok]", F);
+    }
     else if (s === "event" && await p.$("[data-act=uppick]")) { const l = await p.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await p.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
     else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await p.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); return; } const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
