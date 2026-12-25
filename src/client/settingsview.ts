@@ -98,6 +98,7 @@ const current = (): Category => CATEGORIES.find(c => c.id === open) ?? CATEGORIE
 function gist(c: Category): string
 {
     if (c.rows.every(r => r.wait)) return "これから";
+    if (c.id === "sound") return "音楽 " + prefs.bgm;
     if (c.id === "view") return "明るさ " + prefs.bright;
     if (c.id === "control") { const r = c.rows.find(x => x.kind === "pick" && x.key === "play"); return r?.kind === "pick" ? r.options[prefs.play] ?? "" : ""; }
     const n = host?.party().length ?? 1;
@@ -149,7 +150,7 @@ function onPaneClick(ev: MouseEvent): void
         const i = Number(t?.dataset.i ?? -1);
         if (i >= 0 && !waitOf(r))
         {
-            if (r.kind === "pick" && r.soon?.includes(i)) tip = "まだ選べない：ゲームに音が入ったら、使えるようになる";
+            if (r.kind === "pick" && r.soon?.includes(i)) tip = "まだ選べない：合図の音ができたら、使えるようになる";
             else if (r.kind === "pick") change(r.key, i);
             else if (r.kind === "toggle") change(r.key, i === 1);
             else if (r.kind === "full" && (i === 1) !== isFull()) void toggleFull();

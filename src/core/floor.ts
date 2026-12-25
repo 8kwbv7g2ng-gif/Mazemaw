@@ -81,7 +81,7 @@ export function markTrod(fs: FloorState): void
     }
 }
 
-/** 飛ばして通れるマスか。商人は初めて来たときだけ店が開き、あとで寄れるので、宝箱と休憩所は得をするだけなので、中身が残っていても素通りしてよい。罠・戦闘・イベントは、済むまで通れない */
+/** 飛ばして通れるマスか。商人はあとからでも寄れて、宝箱と休憩所は得をするだけなので、中身が残っていても素通りしてよい。罠・戦闘・イベントは、済むまで通れない */
 const passable = (fs: FloorState, p: number, x: number, y: number): boolean =>
     ["shop", "chest", "rest"].includes(tileAt(fs, x, y)?.type ?? "wall") || isDoneFor(fs, x, y, p);
 
