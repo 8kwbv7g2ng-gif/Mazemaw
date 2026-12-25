@@ -9,7 +9,7 @@
   .tmp/bgm-venv/bin/mrt checkpoints download mrt2_base       （本番用）
 使い方（.tmp/bgm-venv/bin/python で動かす）：
   tools/make-bgm.py half                                     本番用のモデルを半分の大きさにする（1回だけ。そのままだと、メモリ 15 GB の機械に入らない）
-  tools/make-bgm.py compose <名前> [--ids title1,map2] [--seconds 40] [--seed 7] [--model mrt2_base]
+  tools/make-bgm.py compose <名前> [--ids title1,map2] [--seconds 40] [--seed 7] [--model mrt2_base] [--after <前の名前> --tries 2]
   tools/make-bgm.py wav <名前>
   tools/make-bgm.py loop <名前> <mp3 を出す所> [--fade 0.9]               つなぎ目の目立たない繰り返しにし、音の大きさをそろえる。長さは info.json に書く
 途中の物は .tmp/bgm/ に置く。同じ種・同じ曲の並び・同じ機械なら、同じ曲になる見込み（別の機械では確かめていない）。
@@ -98,6 +98,14 @@ def compose(a):
     with open(os.path.join(HERE, "bgm", "tracks.json"), encoding="utf-8") as f:
         tracks = [t for t in json.load(f) if not a.ids or t["id"] in a.ids.split(",")]
     model, part = parts(a.model, jnp.bfloat16, slice(0, 2))
+    names, old, taught = [t["id"] for t in tracks], None, 0
+    if a.after:      # 前に作った曲の続き。曲の頭から決まった音をなぞらせると、そのあとに続きを考える。覚えているのは直前の20秒だけなので、なぞるのも20秒
+        with open(f"{WORK}/{a.after}.json", encoding="utf-8") as f:
+            had = json.load(f)
+        old = np.repeat(np.load(f"{WORK}/{a.after}.npy")[[had.index(n) for n in names]], a.tries, 0)
+        taught = min(20 * 25, old.shape[1])
+    names = [f"{n}.{i + 1}" if a.tries > 1 else n for n in names for i in range(a.tries)]
+    tracks = [t for t in tracks for _ in range(a.tries)]
     small = checkpoint(a.model + "_bf16")
     params = system._load_jax_weights(small if small.exists() else checkpoint(a.model))
     if not small.exists():
@@ -122,15 +130,24 @@ def compose(a):
     start, step = stepper(part, params, len(tracks), jax.ShapeDtypeStruct([len(rows[0])], jnp.int32), part.step_with_emits, a.seed)
     os.makedirs(WORK, exist_ok=True)
     with open(f"{WORK}/{a.name}.json", "w", encoding="utf-8") as f:
-        json.dump([t["id"] for t in tracks], f)
+        json.dump(names, f)
     state, out, t0 = start(), [], time.time()
-    frames = a.seconds * 25
+    frames = taught + a.seconds * 25
+    free = part.cfg.depthformer.decoder.forced_output_use_sample_id
     for i in range(frames):
+        if old is not None:
+            codes = old[:, old.shape[1] - taught + i] if i < taught else None
+            n = old.shape[2]
+            const["forced_output"] = jnp.array(codes + system.NUM_RESERVED_TOKENS + np.arange(n) * 1024 if codes is not None else np.full((len(names), n), free), jnp.int32)
         got, state, _ = step(x, const, state)
         out.append(np.asarray(got.values))
-        if i % 50 == 49:
+        if i % 50 == 49 or i == 2:
             print(f"{i + 1}/{frames}　{time.time() - t0:.0f}秒", flush=True)
-    np.save(f"{WORK}/{a.name}.npy", np.concatenate(out, 1))
+    out = np.concatenate(out, 1)
+    if old is not None:
+        assert (out[:, :taught] == old[:, -taught:]).all(), "なぞった所が、元の曲と違う"
+        out = np.concatenate([old, out[:, taught:]], 1)
+    np.save(f"{WORK}/{a.name}.npy", out)
 
 
 def wav(a):
@@ -224,6 +241,8 @@ c.add_argument("--ids", default="")
 c.add_argument("--seconds", type=int, default=40)
 c.add_argument("--seed", type=int, default=7)
 c.add_argument("--model", default="mrt2_base")
+c.add_argument("--after", default="", help="この名前で前に作った曲の、続きを作る（前の曲はそのまま残る）")
+c.add_argument("--tries", type=int, default=1, help="1曲につき何通り作るか。名前に .1 .2 が付く")
 c.set_defaults(run=compose)
 c = sub.add_parser("wav")
 c.add_argument("name")
