@@ -147,8 +147,10 @@ export const foeSt = (b: Battle, i: number): { bleed?: Bleed[]; poison?: number;
 export const liveFoes = (b: Battle): number[] => Array.from({ length: foeCount(b) }, (_, i) => i).filter(i => foeHp(b, i).hp > 0);
 /** 狙う敵：指定があって生きていればその敵、でなければ生きている最初の敵 */
 export const pickFoe = (b: Battle, e?: number): number => (e !== undefined && e >= 0 && e < foeCount(b) && foeHp(b, e).hp > 0 ? e : (liveFoes(b)[0] ?? 0));
+/** 敵ごとの残り体力（倒れた敵は0）。前後を比べて、当たった敵を調べるのに使う */
+export const foeHps = (b: Battle): number[] => Array.from({ length: foeCount(b) }, (_, i) => Math.max(0, foeHp(b, i).hp));
 /** 敵全員の残り体力の合計 */
-export const totalFoeHp = (b: Battle): number => Array.from({ length: foeCount(b) }, (_, i) => Math.max(0, foeHp(b, i).hp)).reduce((n, x) => n + x, 0);
+export const totalFoeHp = (b: Battle): number => foeHps(b).reduce((n, x) => n + x, 0);
 
 /** 戦える人（入っていて、倒れていない） */
 export const alive = (b: Battle): number[] => b.ps.filter(p => isUp(b, p));
@@ -940,8 +942,8 @@ export const defeated = (b: Battle): boolean => liveFoes(b).length === 0;
 /** 全員が倒れた（負け） */
 export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).length === 0;
 
-/** damage＝敵の攻撃で受けたダメージ、bled＝敵が出血・毒で受けたダメージ、hurt＝人が出血・毒で受けたダメージ、got＝大技で付いた効果、drained＝敵が吸い取って回復した体力の合計 */
-export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean; bled?: number; hurt?: Record<number, number>; got?: Record<number, SkillFx[]>; drained?: number }
+/** damage＝敵の攻撃で受けたダメージ、bled＝敵が出血・毒で受けたダメージ、hurt＝人が出血・毒で受けたダメージ、got＝大技で付いた効果、drained＝敵が吸い取って回復した体力の合計、attacked＝敵の攻撃を受けた人（守りで防ぎきった人も） */
+export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean; bled?: number; hurt?: Record<number, number>; got?: Record<number, SkillFx[]>; drained?: number; attacked?: number[] }
 
 /**
  * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
@@ -993,7 +995,7 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
     const hurt: Record<number, number> = {}, got: Record<number, SkillFx[]> = {};
     let drained = 0;
     for (const p of alive(b)) { const n = sufferAil(b, p); if (n > 0) hurt[p] = n; }                       // 人の出血・毒。敵が先に倒れていたら、受けない
-    const damage: Record<number, number> = {};
+    const damage: Record<number, number> = {}, attacked: number[] = [];
     const fallen: number[] = [];
     for (const i of liveFoes(b))
     {
@@ -1005,6 +1007,7 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
             if (!isUp(b, p)) continue;
             const d = enemyHit(b, p, i, dmg, target, sick, fx);
             damage[p] = (damage[p] ?? 0) + d;
+            if (dmg > 0 && !attacked.includes(p)) attacked.push(p);
             if (b.hp[p] === 0) { fall(b, p); fallen.push(p); }
             if (!fx || d <= 0) continue;                                                                     // 大技の効果は、守りきれなかったときだけ
             const foe = foeHp(b, i);
@@ -1015,7 +1018,7 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
     }
     for (const p of alive(b)) { const t = pstOf(b.st[p] as PlayerBattle); if (damage[p] === 0 && t.soak > 0) t.nextDraw += pv(b, p, "fullBlockDraw"); }   // 休まぬ体：全部を守りで防いだ
     dropHands();
-    return { damage, fallen, lost: partyDown(b), ...(bled > 0 ? { bled } : {}), ...(Object.keys(hurt).length ? { hurt } : {}), ...(Object.keys(got).length ? { got } : {}), ...(drained ? { drained } : {}) };
+    return { damage, fallen, lost: partyDown(b), attacked, ...(bled > 0 ? { bled } : {}), ...(Object.keys(hurt).length ? { hurt } : {}), ...(Object.keys(got).length ? { got } : {}), ...(drained ? { drained } : {}) };
 }
 
 /** いま番を終えたら、p が敵ごとに受けるダメージ（敵の番号の順。守り・受け流し・パッシブを入れた数。画面に出す）。戦いの状態は変えない */

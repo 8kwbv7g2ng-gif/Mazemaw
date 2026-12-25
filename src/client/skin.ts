@@ -76,6 +76,13 @@ export const WARES = {
     cloak: "#3f5570", hood: "#87403f",                            // 敷き布の地／敷き布のふち
 } as const;
 
+/**
+ * ユノの戦いの光の色（spells.ts）。つえの宝石の紫にそろえる。night＝盾の板の地、blue＝盾のまわりの広い光、deep→mid→soft→pale→white の順に、光の中心へ向かって明るくなる。core＝光の芯と、当たった瞬間のまっ白な光
+ * spark＝当たった火花、heat＝体力が減った衝撃、dust＝足もとの土けむり
+ * 待機の宝石（cels.ts）：gem＝宝石の中を流れる光、glow＝宝石のまわりの光、star＝キラッと光る星
+ */
+export const SPELL = { night: "#3a10a8", blue: "#5a1fff", deep: "#7a3cff", mid: "#a570ff", soft: "#c9a4ff", pale: "#e2d0ff", white: "#f8eeff", core: "#ffffff", spark: "#ffe0ac", heat: "#ff7a66", dust: "#cbbfd6", gem: "#bf99ff", glow: "#854dff", star: "#e0ebff" } as const;
+
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
@@ -105,13 +112,13 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, 
  * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
  * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
  * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
- * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）／
+ * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）、bossFoot＝足もとの幅の半分（絵の幅に対する割合。ユノの光の柱の太さ）／
  * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
  * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12 },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
     fxFoe: { x: 530, y: 112 }, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */

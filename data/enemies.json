@@ -48,5 +48,7 @@
     "drain": {"name": "吸い取り", "text": "くらった半分、敵が回復"},
     "burn": {"name": "やけど", "text": "次の番、カードごとに{n}ダメージ"}
   },
-  "group": {"twoPercent": 35, "threePercent": 10, "hpPercent": 70, "twoAttackPercent": 75, "threeAttackPercent": 60}
+  "group": {"twoPercent": 35, "threePercent": 10, "hpPercent": 70, "twoAttackPercent": 75, "threeAttackPercent": 60},
+  "_boss": "recoverPercent＝ボスに負けたとき、減らした体力のうち、ボスが取り戻す割合（％）。0 なら戻らない（変更前）、100 なら満タンに戻る。仮",
+  "boss": {"recoverPercent": 50}
 }
