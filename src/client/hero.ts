@@ -1,5 +1,5 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
+// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ユノは1秒に約60枚の、全部のこまの絵（cels.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import kiri from "./art/kiri.webp";
 import noa from "./art/noa.webp";
@@ -13,12 +13,20 @@ import noaFrames from "./art/noa_frames.webp";
 import noaSheet from "./art/noa_frames.json";
 import jackFrames from "./art/jack_frames.webp";
 import jackSheet from "./art/jack_frames.json";
+import yunoIdle from "./art/yuno_idle.webp";
+import yunoStrike from "./art/yuno_strike.webp";
+import yunoMagic from "./art/yuno_magic.webp";
+import yunoGuard from "./art/yuno_guard.webp";
+import yunoHurt from "./art/yuno_hurt.webp";
+import yunoSheet from "./art/yuno_cels.json";
+import { CEL_VIEW, celHits, CelHero, celShield, preloadCels } from "./cels";
 import { FlipHero, JACK } from "./flip";
 import { FrameHero, NOA, type Quake } from "./frames";
 import { Relight } from "./relight";
 import { Rig } from "./rig";
 import { KIRI } from "./rigs";
 import { prefs, SHAKE } from "./settings";
+import type { Mark } from "./spells";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
 interface Sway
@@ -50,9 +58,9 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
         { c: [92, 285], r: [30, 60], a: [92, 225], b: [92, 315], m: [8, 0], s: 3.0 },         // コートのすそ（左）
         { c: [180, 285], r: [22, 60], a: [180, 225], b: [180, 315], m: [8, 0], s: 3.0 },      // コートのすそ（右）
     ] },
-    yuno: { url: yuno, feet: [[82, 350, 0], [150, 350, 0]], sway: [
-        { c: [205, 80], r: [20, 34], a: [205, 60], b: [205, 98], m: [5, 0], s: 2.2 },         // つえのしずく
-        { c: [105, 325], r: [85, 75], a: [105, 250], b: [105, 350], m: [7, 0], s: 3.4 },      // 服のすそ
+    yuno: { url: yuno, feet: [[80, 350, 0], [146, 350, 0]], sway: [                               // 横向きの立ち絵（変更前は正面向きで、足 82・150、つえのしずく 205, 80、すそ 105, 325）
+        { c: [193, 82], r: [20, 34], a: [193, 58], b: [193, 100], m: [5, 0], s: 2.2 },         // つえのしずく
+        { c: [110, 325], r: [85, 75], a: [110, 250], b: [110, 350], m: [7, 0], s: 3.4 },      // 服のすそ
     ] },
     jack: { url: jack, feet: [[112, 346, 0], [182, 350, 0]], sway: [
         { c: [75, 262], r: [50, 55], a: [118, 235], b: [45, 275], m: [5, 11], s: 2.6 },       // コートのすそ（左）
@@ -63,7 +71,7 @@ const HEROES: Record<string, { url: string; feet: [number, number, number][]; sw
 };
 
 /** 顔の場所（260×380 の絵の中の、中心と半径）。仲間の行や上の帯に、丸く切り抜いて出す */
-const FACES: Record<string, [number, number, number]> = { kiri: [154, 66, 34], noa: [151, 62, 34], vio: [140, 66, 38], yuno: [130, 80, 36], jack: [134, 60, 38] };
+const FACES: Record<string, [number, number, number]> = { kiri: [154, 66, 34], noa: [151, 62, 34], vio: [140, 66, 38], yuno: [102, 80, 36], jack: [134, 60, 38] };      // ユノは横向きの絵に合わせた（変更前 130, 80, 36。正面向きの絵）
 
 /** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
 export function faceHtml(id: string, size: number): string
@@ -103,14 +111,26 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 
 export const hasHero = (id: string): boolean => id in HEROES;
 
-/** 動きのあるキャラ（骨組みか、コマ送り）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
-interface Actor { readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean; play(name: string, aim?: [number, number]): void; step(dt: number): void; draw(): void }
-interface ActorDef { urls: string[]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
+/** 動きのあるキャラ（骨組みか、コマ送りか、全部のこまの絵）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
+interface Actor
+{
+    readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean;
+    play(name: string, aim?: [number, number], foes?: readonly Mark[]): void; step(dt: number): void; draw(): void;
+    prepare?(): Promise<void>;          // 動きの大きい絵を読みこむ（このキャラで遊ぶときだけ）
+    has?(name: string): boolean;        // その動きの絵を、もう読みこんだか
+    mounted?(box: HTMLElement): void;   // 画面を作り直して、枠に入れたとき
+    reset?(): void;                     // 別の戦いが始まったとき
+    quake?: Quake[];                    // いま始めた動きの、画面の揺れ
+}
+/** hit＝動きの名前ごとの、当たるまでの秒数。later＝あとから読む、動きの大きい絵、shield＝盾の表の場所（画面の中の位置） */
+interface ActorDef { urls: string[]; later?: string[]; shield?: readonly [number, number]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
+const YUNO = { attack: yunoStrike, cast: yunoMagic, guard: yunoGuard, damage: yunoHurt };
 const RIGS: Record<string, ActorDef> = {
     kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
     jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
+    yuno: { urls: [yunoIdle], later: Object.values(YUNO), shield: celShield(yunoSheet), view: CEL_VIEW, px: 1, hit: celHits(yunoSheet), make: (cv, ims) => new CelHero(cv, yunoSheet, ims[0] as HTMLImageElement, YUNO) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
 const made: Record<string, Actor> = {};            // 作った物は、使い回す。キャラ選択で切り替えるたびに作ると、ブラウザが持てる描画の数（16くらい）を超えて、古い物から止められる
@@ -142,25 +162,33 @@ function rigLoop(now: number): void
     rigRaf = requestAnimationFrame(rigLoop);
 }
 
+/** 動くキャラを用意する。絵がまだか、作れなければ null */
+function makeRig(id: string): Actor | null
+{
+    const r = RIGS[id], ims = rigReady[id] ?? [], old = made[id];
+    if (old || !r || rigFailed.has(id) || !loaded(r, ims)) return old ?? null;
+    const cv = document.createElement("canvas");
+    cv.width = r.view[2] * r.px; cv.height = r.view[3] * r.px;
+    try { made[id] = r.make(cv, ims, r.view); }
+    catch { rigFailed.add(id); return null; }
+    cv.addEventListener("webglcontextlost", () => { made[id]?.reset?.(); delete made[id]; if (rigId === id) rig = null; rigFailed.add(id); mountHero(); });
+    return made[id] ?? null;
+}
+const loaded = (r: ActorDef, ims: readonly HTMLImageElement[]): boolean => ims.length >= r.urls.length && ims.every(im => im.complete && im.naturalWidth > 0);
+
 /** 骨組みの絵を枠に入れる。使えないときは false（1枚の絵に切りかえる） */
 function mountRig(box: HTMLElement, id: string): boolean
 {
     const r = RIGS[id];
     if (!r || rigFailed.has(id)) return false;
-    const ims = rigReady[id] ?? [];
-    if (ims.length < r.urls.length || ims.some(im => !im.complete || !im.naturalWidth)) return true;      // 読み込み中。終わったら、もう一度呼ばれる
-    if (made[id]) { rig = made[id]; rigId = id; }
-    else
-    {
-        const cv = document.createElement("canvas");
-        cv.width = r.view[2] * r.px; cv.height = r.view[3] * r.px;
-        try { rig = made[id] = r.make(cv, ims, r.view); }
-        catch { rig = null; rigFailed.add(id); return false; }
-        rigId = id;
-        cv.addEventListener("webglcontextlost", () => { delete made[id]; if (rigId === id) rig = null; rigFailed.add(id); mountHero(); });
-    }
+    if (!loaded(r, rigReady[id] ?? [])) return true;      // 読み込み中。終わったら、もう一度呼ばれる
+    const next = makeRig(id);
+    if (!next) { rig = null; return false; }
+    if (!rigRaf || rig !== next) next.reset?.();          // 止まっていた＝前の戦いから離れていた
+    rig = next; rigId = id;
     box.classList.add("rig");
     box.replaceChildren(rig.canvas);
+    rig.mounted?.(box);
     rig.draw();
     addShade(box, r.view);
     moveShade(rig.feet);
@@ -182,23 +210,33 @@ function shake(q: Quake): void
 /** 設定で強さを選んだとき、その強さで1回揺らして見せる */
 export function tryShake(): void { if (!calm()) shake({ t: 0, px: 7, sec: 0.4 }); }
 
-/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
-export function playHero(name: string, at?: [number, number]): number
+/** いま出ているキャラが、その動きをできるか（動きが無い・絵を読みこみ中・「動きを減らす」設定なら false） */
+export const canPlay = (name: string): boolean => !!rig?.canvas.isConnected && !calm() && RIGS[rigId]?.hit[name] !== undefined && (rig.has?.(name) ?? true);
+/** 敵の攻撃を受ける動き（guard・damage）の用意。sec＝始めてから当たるまでの秒数（動かないキャラは 0）、at＝盾で受ける場所（画面の中の位置。体で受けるなら無し） */
+export const heroTake = (name: string): { sec: number; at?: readonly [number, number] } => canPlay(name) ? { sec: RIGS[rigId]?.hit[name] ?? 0, at: name === "guard" ? RIGS[rigId]?.shield : undefined } : { sec: 0 };
+
+/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string, at?: [number, number], foes: readonly Mark[] = []): number
 {
-    if (!rig?.canvas.isConnected || calm()) return 0;
+    if (!rig || !canPlay(name)) return 0;
     const box = rig.canvas.parentElement, [vx, vy, vw, vh] = (RIGS[rigId] as ActorDef).view;
-    rig.play(name, at && box ? [(at[0] - box.offsetLeft) / box.offsetWidth * vw + vx, (at[1] - box.offsetTop) / box.offsetHeight * vh + vy] : undefined);
+    rig.play(name, at && box ? [(at[0] - box.offsetLeft) / box.offsetWidth * vw + vx, (at[1] - box.offsetTop) / box.offsetHeight * vh + vy] : undefined, foes);
     shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
-    for (const q of RIGS[rigId]?.quake?.[name] ?? []) shake(q);
+    for (const q of rig.quake ?? RIGS[rigId]?.quake?.[name] ?? []) shake(q);
     return RIGS[rigId]?.hit[name] ?? 0;
 }
 
-/** 絵を先に読んでおく（最初の戦闘で待たせない） */
-export function preloadHero(id: string): void
+const playing = new Set<string>();                 // 自分が遊んでいるキャラ
+/** 動きの大きい絵を用意する。待機の絵がまだなら、読めたときにもう一度呼ばれる */
+function warm(id: string): void { if (playing.has(id) && !calm()) void makeRig(id)?.prepare?.(); }
+
+/** 絵を先に読んでおく（最初の戦闘で待たせない）。mine＝自分が遊んでいるキャラ。動きの大きい絵は、このときだけ読む（選ぶ画面で、全員の分を読まないように） */
+export function preloadHero(id: string, mine = false): void
 {
     const h = HEROES[id];
     const r = RIGS[id];
-    if (r && !rigReady[id]) rigReady[id] = r.urls.map(u => { const im = new Image(); im.onload = mountHero; im.onerror = () => { rigFailed.add(id); mountHero(); }; im.src = u; return im; });
+    if (r && !rigReady[id]) rigReady[id] = r.urls.map(u => { const im = new Image(); im.onload = () => { warm(id); mountHero(); }; im.onerror = () => { rigFailed.add(id); mountHero(); }; im.src = u; return im; });
+    if (mine && r?.later && !calm()) { playing.add(id); preloadCels(r.later); warm(id); }
     if (!h || images[id]) return;
     const im = new Image();
     im.src = h.url;
