@@ -67,7 +67,7 @@ try
     await page.click("[data-act=new]", F); await page.click("[data-act=newyes]", F);
     ok("「消して、はじめから」のあと、キャラを決めるまでは、続きが残っている", (await screen()) === "chars" && (await saved("mazemaw-save")) === solo);
     await page.click("[data-act=charok]", F);
-    ok("消して始めると、新しい迷宮になる（タイトルの背景は消える）", (await screen()) === "passive" && (await backdrop()) === "" && (await saved("mazemaw-save")) !== solo);
+    ok("消して始めると、新しい迷宮になる（背景は、タイトルから1階の絵に変わる）", (await screen()) === "passive" && (await backdrop()) === "1" && (await saved("mazemaw-save")) !== solo);
     ok("ひとりで始めなおしても、みんなの続きは残る", (await saved("mazemaw-save-mp")) !== null);
     ok("ここまでエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     await page.evaluate(() => localStorage.clear()); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300);
