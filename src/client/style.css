@@ -268,13 +268,26 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.skill{left:8px;width:112px;height:44px;min-height:0;padding:0;font-size:14px;line-height:.95;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
-/* パッシブを選ぶ画面の札（仮） */
-.btn.pas{padding:10px 12px}      /* 横は、変更前 16px。仲間がいて札がせまいときに、いちばん長い文が収まるように */
-.btn.pas .cap{display:flex;flex-direction:column;align-items:center;gap:6px}      /* 中身は .cap が包むので、たて並びは .cap に付ける。すき間は、変更前 10px */
-.btn.pas .pn{font-size:22px;color:var(--gold)}
-/* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
-.btn.pas .pt{align-self:stretch;/* 幅を札いっぱいに取る。文の幅に合わせると、「。」をつめた分だけ足りず、1行の文が2行に割れる */color:var(--text);/* 選んだとき（.on）のシアンを、説明文には移さない */font-family:var(--font-body);font-size:15px;line-height:1.5;/* 変更前 1.6。効果ごとに行を分けて、行が増えたので */text-wrap:balance}
-.btn.pas .pk{font-family:var(--font-body);font-size:12px;color:var(--cyan)}
+/* パッシブを選ぶ画面（passiveview.ts。見本は Tools/style-samples/passive-look/ の2回目の1番「焼けた紋章」）。--s＝選びかけにしてからの時間（マイナス）。画面を作り直しても、焼ける動きを続きから見せる。
+   文字の大きさ：見出し 18（変更前 26）・名前 25（変更前 22）・説明 13（変更前 15。紋章を大きく見せるため） */
+#stage[data-screen="passive"] .veil{background:radial-gradient(ellipse 460px 250px at 50% 42%,color-mix(in srgb,var(--dark) 76%,transparent),color-mix(in srgb,var(--dark) 96%,transparent))}
+.pashead{font-size:18px;line-height:24px;letter-spacing:.1em;text-align:center;color:var(--ink);opacity:.88;pointer-events:none}
+.paspick{position:absolute;border:0;background:none;color:var(--text);cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:8px}
+.paspick:focus-visible{outline:2px solid var(--gold);outline-offset:-6px}
+.paspick img{position:absolute;pointer-events:none}
+.paspick .iron{filter:drop-shadow(0 5px 6px var(--dark))}.paspick:hover .iron{filter:brightness(1.3) drop-shadow(0 5px 6px var(--dark))}
+.paspick .hot{transform:scale(var(--grow));filter:brightness(1.05) drop-shadow(0 0 1.5px var(--fire)) drop-shadow(0 0 7px color-mix(in srgb,var(--fire) 75%,transparent)) drop-shadow(0 0 22px color-mix(in srgb,var(--fire) 60%,transparent));animation:pasburn .45s ease-out var(--s) both}
+@keyframes pasburn{0%{opacity:0;transform:scale(.93)}45%{opacity:1;transform:scale(calc(var(--grow) + .05))}100%{opacity:1;transform:scale(var(--grow))}}
+.paspick b{position:relative;font-weight:400;font-size:25px;line-height:32px;letter-spacing:.06em;color:var(--ink);white-space:nowrap}.paspick b.long{font-size:20px}
+/* 説明（cardtext.ts の sayHtml）。幅は列いっぱいに取る：文の幅に合わせると、「。」をつめた分だけ足りず、1行の文が2行に割れる */
+.paspick .tx{position:relative;align-self:stretch;font-family:var(--font-body);font-size:13px;line-height:18px;padding:0 1px;text-wrap:balance}
+.paspick .use{position:relative;font-family:var(--font-body);font-size:12px;line-height:18px;color:var(--cyan)}
+.paspick.off b{opacity:.72}.paspick.off .tx,.paspick.off .use{opacity:.82}.paspick.on b{color:var(--gold);text-shadow:0 0 14px color-mix(in srgb,var(--fire) 75%,transparent)}
+.pasglow{border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--fire) 42%,transparent),color-mix(in srgb,var(--fire) 13%,transparent) 48%,transparent);mix-blend-mode:screen;pointer-events:none;animation:setin .45s ease-out var(--s) both}
+.pasember{position:absolute;border-radius:50%;background:var(--gold);box-shadow:0 0 4px 1px var(--fire);pointer-events:none;opacity:var(--o);animation:pasember var(--t) linear var(--d) infinite}
+@keyframes pasember{0%{opacity:0;transform:translateY(16px)}25%{opacity:var(--o)}70%{opacity:var(--o)}100%{opacity:0;transform:translateY(-30px)}}
+#stage.still .pasember{animation:none}   /* 設定の「背景の動き」がオフ */
+@media (prefers-reduced-motion:reduce){.paspick .hot,.pasglow,.pasember{animation:none}}
 /* アイテムの絵（itemart.ts）と、武器・防具の絵（gearart.ts）。絵のあるカードは、名前・絵・効果を縦に並べる */
 .itemart{display:block;flex:none;pointer-events:none}
 .card.pic .nm{margin:0;font-size:14px;white-space:nowrap}
@@ -641,7 +654,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
 .chrfloor{left:14px;width:42px;display:grid;place-items:center;font-size:17px;color:var(--gold)}
 .chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
-.chrpas .ln{letter-spacing:-.4px}.chrpas .cm,.btn.pas .cm{margin-right:-.4em}
+.chrpas .ln{letter-spacing:-.4px}.chrpas .cm,.paspick .cm{margin-right:-.4em}
 .chrpas b{font-weight:400;font-size:16px;line-height:22px}.chrpas small{float:right;font-size:12px;line-height:22px;color:var(--cyan)}
 .chrteam.empty{opacity:.7}.chrteam.empty small{left:14px;top:12px}
 /* 役割ごとの、顔の札。斜めの札にし、中の絵と文字は、まっすぐに戻す */

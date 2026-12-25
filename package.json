@@ -21,6 +21,7 @@
     "e2e:upgrade": "node tools/e2e-upgrade.mjs",
     "e2e:keep": "node tools/e2e-keep.mjs",
     "e2e:settings": "node tools/e2e-settings.mjs",
+    "e2e:music": "node tools/e2e-music.mjs",
     "e2e:hand": "node tools/e2e-hand.mjs",
     "check:cards": "node tools/card-check.mjs"
   },
