@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, passiveSum, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { bossHpAfterLoss, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, passiveSum, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -188,11 +188,18 @@ describe("actions（仲間といっしょ）", () =>
         expect(viewFor(r, 2).floor.map.boss).toEqual([bx, by]);
         act(r, 2, { t: "move", x: bx, y: by });
         expect(r.boss!.ps).toEqual([2]); expect(r.boss!.enemy.max).toBeGreaterThan(40); expect(r.boss!.poison ?? 0).toBe(0);
-        expect(r.boss!.enemy.hp).toBe(40 - 3);                                              // 負けた番の終わりに、毒の3が入った分まで残る。毒そのものは残らない
+        expect(r.boss!.enemy.hp).toBe(bossHpAfterLoss(r.boss!.enemy.max, 40 - 3));          // 負けた番の終わりに、毒の3が入った分まで数える。減らした分の一部は戻る。毒そのものは残らない
+        expect(r.boss!.enemy.hp).toBeGreaterThan(40 - 3); expect(r.boss!.enemy.hp).toBeLessThan(r.boss!.enemy.max);
         r.boss!.enemy.hp = 1; act(r, 2, { t: "card", i: r.boss!.st[2]!.hand.findIndex(c => c.a > 0) });
         for (const p of [0, 1, 2]) { expect(sceneOf(r, p)).toBe("floorclear"); act(r, p, { t: "next" }); }
         expect(r.floorIndex).toBe(1); expect(r.members[0]!.hp).toBe(floors.player.floorHeal);   // 倒れていた人も、次の階で起きる
         expect(r.floor.bossHp).toBeUndefined();                                             // 次の階のボスは、満タンから
+    });
+    it("ボスに負けると、減らした体力の一部が戻る。たくさん削ったほうが必ず得で、満タンは超えない", () =>
+    {
+        expect(bossHpAfterLoss(100, 100)).toBe(100); expect(bossHpAfterLoss(100, 99)).toBe(100);   // 削れなかったとき、1だけのとき（四捨五入で戻る）は、満タン
+        for (const hp of [1, 30, 73, 98]) { const left = bossHpAfterLoss(100, hp); expect(left).toBeGreaterThanOrEqual(hp); expect(left).toBeLessThan(100); }
+        for (let hp = 2; hp <= 100; hp++) expect(bossHpAfterLoss(100, hp)).toBeGreaterThanOrEqual(bossHpAfterLoss(100, hp - 1));   // たくさん削ったほうが、必ず得
     });
     it("ボスを倒すと階が終わり、全員が「次へ」と返事をしたら次の階へ進む", () =>
     {
