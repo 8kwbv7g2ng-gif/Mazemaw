@@ -57,6 +57,6 @@ Do only the request whose address the user gave you. If there is no address, ask
 - 1回目の結果を見て、2026-12-23 に依頼文を強くした（頭を小さく・服を細く・色を濃く・閉じた目を「＞＜」にしない・つえを左右逆にしない）。1回目に渡した文は、コミット 1cda7fe にある
 - 依頼書は `Tools/pose-guides/yuno/sheets.js` から作る（`node Tools/pose-guides/yuno/src/requests.mjs`）
 - 依頼や見本を直すときは、番号とファイル名も新しくする（GitHub の配信や Muse に、古い内容が残ることがある）
-- 1枚目に渡すユノの絵は `Tools/pose-guides/yuno/0_yuno_side.png`（横向き。つえは直してある）。ゲームの立ち絵（`src/client/art/yuno.webp`）は、まだ前の正面寄りの絵
+- 1枚目に渡すユノの絵は `Tools/pose-guides/yuno/0_yuno_side.png`（横向き。つえは直してある）。ゲームの立ち絵も、同じ横向きの絵になった
 - URL はブランチ名を含む。ブランチが変わったら、`requests.mjs` の `BRANCH` とこのファイルの URL を直す
 - 絵が届いたら：付属情報に個人情報が無いかを見る → 依頼書と同じ名前で `Tools/character-src/yuno/` に入れる → 見本と見比べる → `src/fix_sheet.py` で立ち絵にそろえ、ページで動かす → 「届いた絵」と「状態」を直す → `docs/assets-licenses.md` に足す

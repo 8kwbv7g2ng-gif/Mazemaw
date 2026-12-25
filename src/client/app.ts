@@ -3,12 +3,13 @@
 import {
     skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
     ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    type Ail, type SkillKind,
+    type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
 import { FIELD, HUD, INTENT, SHOP, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
-import { hasHero, mountHero, playHero, preloadHero, tryShake } from "./hero";
+import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
@@ -16,7 +17,7 @@ import { mountBattleFx } from "./battlefx";
 import { preloadCardArt } from "./cardart";
 import { cardGrid, cardHtml } from "./cardview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
-import { type FoeSpot, foeHit, foeHtml, foesAttack, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
+import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
 import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
@@ -87,13 +88,15 @@ interface App
     tip: number | null;           // 説明を開いている敵（指でさわったとき）
     fxSub: string;                // 数字の下に小さく出す文字（大技で付いた効果）
     fxSide: "me" | "enemy";
+    fxAct: Act | null;            // 何が起きたか（キャラの動きを選ぶ）
+    fxFoes: number[];             // こちらの攻撃が当たった敵の番号
 }
 
 const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), tip: null, fx: "", fxSub: "", fxSide: "enemy", shopTab: 0, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shopTab: 0, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -178,7 +181,7 @@ function afterAction(before: Scene, n: Note): void
     const after = sceneOf(run, ME);
     if (after === "battle") app.bmsg = n.msg || app.bmsg;
     else if (n.msg) app.msg = n.msg;
-    if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; }
+    if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
     if (!app.room)
@@ -496,6 +499,13 @@ function aimAt(b: Battle, i: number): [number, number]
 {
     const [x, y, w, h] = FIELD.boss;
     return b.kind === "boss" ? [x + w * FIELD.bossHit[0], y + h * FIELD.bossHit[1]] : foeHit(foeHp(b, i).name, foeSpot(b, i));
+}
+
+/** こちらの攻撃が当たった敵の場所（光を出す所） */
+function markOf(i: number): Mark | null
+{
+    const [x, y, w, h] = FIELD.boss;
+    return foeMark(i) ?? (app.run && battleOf(app.run, ME)?.kind === "boss" ? { x: x + w / 2, edge: x + w * FIELD.bossHit[0], foot: y + h, half: w * FIELD.bossFoot } : null);
 }
 
 /** 敵が複数のとき：横に並べる。押すと狙う敵になる。名前・体力・状態と、頭の上に次の行動の印を、敵ごとに出す */
@@ -961,13 +971,14 @@ function showFx(): number
     app.fx = "";
     if (!e || !text) return 0;
     const fight = app.run ? battleOf(app.run, ME) : null;
-    const hit = mine ? playHero("attack", fight ? aimAt(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined) : 0, struck = !mine && (text.startsWith("－") || text === "防いだ！");      // struck＝敵の攻撃を受けた
-    const foe = struck ? foesAttack() : null, call = document.getElementById("call");
+    const own = app.fxAct === "cast" && canPlay("cast") ? "cast" : "attack", took = app.fxAct === "guard" && canPlay("guard") ? "guard" : text.startsWith("－") ? "damage" : "";      // 名前の付いた攻撃カード・ガードの動きは、持っているキャラだけ。毒や出血だけで減ったときも（act は無い）、前からどおり痛がる
+    const hit = mine ? playHero(own, fight ? aimAt(fight, Math.min(app.struck, foeCount(fight) - 1)) : undefined, app.fxFoes.map(markOf).filter(m => m !== null)) : 0, struck = !mine && (text.startsWith("－") || text === "防いだ！");      // struck＝敵の攻撃を受けた
+    const take = heroTake(took), foe = struck ? foesAttack(take.sec, take.at) : null, call = document.getElementById("call");
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
     window.clearTimeout(hurtTimer);
-    if (foe && text.startsWith("－")) hurtTimer = window.setTimeout(() => playHero("damage"), foe.hit * 1000);      // 防ぎきったときは「防いだ！」なので、痛がらない。敵の攻撃が当たる瞬間に合わせる
+    if (foe && took) hurtTimer = window.setTimeout(() => playHero(took), Math.max(0, foe.hit - take.sec) * 1000);      // 防ぎきったときは「防いだ！」なので、痛がらない。敵の攻撃が当たる瞬間に合わせる
     const at = mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
-    e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (foe?.hit ?? hit) + "s";
+    e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (foe ? Math.max(foe.hit, take.sec) : hit) + "s";
     if (call) call.textContent = foe?.skills.join("・") ?? "";      // 出した大技の名前
     for (const x of [e, ...(call?.textContent ? [call] : [])]) { x.classList.remove("on"); void x.offsetWidth; x.classList.add("on"); }      // 同じ画面で続けて出すときも、始めから動かす
     return hit;
@@ -1070,7 +1081,7 @@ function render(): void
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); }
     const mine = app.run?.members[ME];
-    if (mine) { preloadHero(mine.char); preloadCardArt(mine.deck); }
+    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); }
     const loot = app.run?.ev[ME];
     if (loot?.type === "reward") preloadCardArt(loot.choices);      // ご褒美のカードは、開いた瞬間に絵が抜けて見えないように、床を見ている間に読んでおく
     mountHero();
