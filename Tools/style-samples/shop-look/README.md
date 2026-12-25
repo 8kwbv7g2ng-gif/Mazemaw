@@ -2,7 +2,7 @@
 
 Issue #28（商人の画面）の見た目の案。商人は全部で5種類にする（2026-12-24 ユーザー決定。`docs/shared-decisions.md`）。**5種（1・5・6・7・8）とも決定。** 出方は「毎回おたのしみ」（どの階でも5人のだれか。同じ階で同じ商人は2回出ない）に決定。得意な品は「1つ多く並び、しかも2割安い」（`goods.webp` のAとBの両方）に決定。名前・せりふ・設定・どの品が得意かは、すべて仮。
 
-**2026-12-24 からゲームで使用中**：`data/merchants.json`（名前・せりふ・得意な品）、`src/core/merchant.ts`・`shop.ts`（ルール）、`src/client/shopart.ts` と `src/client/art/shop_<商人>_<階>.webp`（絵。5人×3階）。店の画面の並べ方は、別に選んだ「迷宮の露店」（`../stall-look/`、`src/client/shopview.ts`）で、この絵はその布の奥に置く。絵を描き直すときは、`FLOOR=<階> SCALE=2 OUT=<場所> node Tools/style-samples/shop-look/src/render.mjs <番号>` で描き、同じ名前で置きかえる。
+**2026-12-24 からゲームで使用中**：`data/merchants.json`（名前・せりふ・得意な品）、`src/core/merchant.ts`・`shop.ts`（ルール）、`src/client/shopart.ts` と `src/client/art/shop_<商人>_<階>.webp`（絵。5人×3階）。店の画面の並べ方は、別に選んだ「迷宮の露店」（`../stall-look/`、`src/client/shopview.ts`）で、この絵はその布の奥に置く。**人物は 2026-12-25 に描き直した**（キャラと同じ絵柄にするため。`python3 tools/shop-people/make.py` で15枚とも作れる）。このフォルダの絵は、前の姿の記録と、店の景色のもと。景色を描き直すときは、`FLOOR=<階> SCALE=2 OUT=<場所> node Tools/style-samples/shop-look/src/render.mjs <番号>` で描き、`make.py` の `SCENERY` の読み元を新しい絵に変える。
 
 - `scenes.webp`：店と商人の絵だけ／`screens.webp`：ゲームの画面に入れた形（露店と合わせる前の案）／`index.html`：そのもとのページ（`?view=screen`・`?view=floors`・`?view=goods`・`?view=all`）
 - `floors.webp`：どの商人がどの階に出るかの5案（Bに決定）
