@@ -32,6 +32,9 @@ export class Lobby
 
     count(): number { return this.slots.filter(Boolean).length; }
 
+    /** 始める直前に呼ぶ：途中の人が抜けて空いた番号をつめる。迷宮は「0番から人数分」の席で作るので、番号がとぶと、最後の人の席が無くなる。前の挑戦の続きでは、席がセーブと対なのでつめない */
+    closeGaps(): void { if (!this.reserved) this.slots = this.slots.filter(Boolean); }
+
     players(): LobbyPlayer[]
     {
         const out: LobbyPlayer[] = [];
