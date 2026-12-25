@@ -9,9 +9,11 @@
 //      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
 // 版5：強くするカードを自分で選ぶようにした（up の i＝デッキの何番目）。錬金の釜で合成する2枚（merge の i・j）も送る。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版4の人は選ぶ画面が無く、どのカードかを送れずに、休憩で止まるため）
-// 版6：来たことのある店に、自分で入る操作（shop）を足した。通っただけでは店が開かなくなった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
-//      （混ぜると、版5の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版5と同じ
-export const PROTOCOL_VERSION = 6;
+// 版6：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版15の形になった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版5の人は残すカードを選べず、全員が次の階へ進めなくなるため）
+// 版7：来たことのある店に、自分で入る操作（shop）を足した。通っただけでは店が開かなくなった。版6の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版6の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版6と同じ
+export const PROTOCOL_VERSION = 7;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -56,6 +58,7 @@ export function parseAction(x: unknown): Action | null
         case "card": return int(x.i) ? { t: "card", i: x.i, ...(int(x.e) && x.e >= 0 ? { e: x.e } : {}) } : null;
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
+        case "keep": return x.i === null || int(x.i) ? { t: "keep", i: x.i as number | null } : null;
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
         case "event":

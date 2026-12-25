@@ -128,6 +128,7 @@ try
             else if (s === "event" && await page.$("[data-act=uppick]")) { const l = await page.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await page.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
             else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await page.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); continue; } const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
             else if (s === "result") await page.click("[data-act=evnext]", F);
+            else if (s === "keep") { const c = await page.$("[data-act=keeppick]"); if (c && Math.random() < 0.7) { await c.click(F); await page.click("[data-act=keepok]", F); } else await page.click("[data-act=keepno]", F); }      // ボスに勝ったあと、合成したカードを1枚残す
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;

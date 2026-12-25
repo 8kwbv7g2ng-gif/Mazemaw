@@ -2,7 +2,8 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk, handAttack, MERGE_NO, POT_ID, canMerge, canUpgrade, mergeCard, partnersOf, canEnterShop,
+    ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -19,6 +20,7 @@ import { mountEventArt, preloadEventArt } from "./eventart";
 import { preloadCardArt } from "./cardart";
 import { sayHtml } from "./cardtext";
 import { CardPos, cardGrid, cardHtml } from "./cardview";
+import { keepHtml } from "./keepview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, foesHurt, groupLimit, mountFoes, preloadFoes } from "./foe";
 import { cancelHand, initHand, mountHand, type HandHost } from "./handdrag";
@@ -65,6 +67,7 @@ const freshLoot = (): Loot => ({ coin: false, relic: false, open: false, pick: n
 type View = "title" | "guide" | "credits" | "menu" | "lobby" | "chars" | "play";
 interface App
 {
+    keep: number | null;          // ボスに勝ったあと、デッキに残すカードの選びかけ
     run: Run | null;
     view: View;
     ask: Ask | null;              // 前の続きが消えるときの確認（出ていなければ null）
@@ -121,7 +124,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
+const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -213,9 +216,10 @@ function afterAction(before: Scene, n: Note): void
     if (n.ev) app.result = n.ev;
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
+    app.keep = null;
     if (!app.room)
     {
-        if (after === "map" || after === "floorclear" || after === "passive") save();
+        if (after === "map" || after === "keep" || after === "floorclear" || after === "passive") save();
         if (after === "end") clearSave();
     }
     render();
@@ -307,7 +311,7 @@ function mergePreview(b: Battle, pl: number): string
     if (!app.mergeMode || !x || !y || !canMerge(x, y)) return "";
     const made = mergeCard(x, y);
     return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
-        '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの<br>間だけ。<br>終わると、<br>もとの2枚に<br>戻る。</div><button class="btn go" data-act="mergeok">合成する</button></div>';
+        '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの<br>間だけ。<br>' + (keepsMerged(app.run as Run, b) ? "ボスに勝つと<br>1枚だけ、<br>残せる。" : "終わると、<br>もとの2枚に<br>戻る。") + '</div><button class="btn go" data-act="mergeok">合成する</button></div>';
 }
 
 // ---------- 表示 ----------
@@ -1110,7 +1114,7 @@ const settingsHost = {
     party: (): { name: string; color: string }[] => Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
     myName: (): string => nameOf(ME),
     quitText: (): string => app.room ? "あなたが抜けると、全員の遊びが止まる。\nここまでは保存されるので、" + (app.room.isHost ? "" : "ホストの") + "「みんなでつづきから」で再開できる。"
-        : ["map", "floorclear", "passive"].includes(sceneOf(app.run as Run, ME)) ? "ここまで保存してある。\nタイトルの「つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\nタイトルの「つづきから」で、このマスの手前から始まる。",
+        : ["map", "keep", "floorclear", "passive"].includes(sceneOf(app.run as Run, ME)) ? "ここまで保存してある。\nタイトルの「つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\nタイトルの「つづきから」で、このマスの手前から始まる。",
     quit: (): void => leaveRoom(),
     changed: (key: string): void =>
     {
@@ -1178,6 +1182,7 @@ function render(): void
     else if (sc === "battle") h = battleHtml();
     else if (sc === "event") { h = eventHtml(); art = (app.run as Run).ev[ME]?.eid ?? null; }
     else if (sc === "passive") h = passiveHtml();
+    else if (sc === "keep") { const run = app.run as Run; h = hud() + keepHtml(run.keep[ME] ?? [], app.keep, Object.keys(run.members).length > 1); }
     else if (sc === "floorclear")
     {
         const run = app.run as Run, waiting = run.ready.includes(ME);
@@ -1203,7 +1208,7 @@ function render(): void
     playMusic(trackOf(sc, inBattle, inShop));
     if (!inBattle) app.pile = null;
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
-    setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
+    setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" || sc === "keep" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
     mountEventArt(stageEl, art, app.run?.floorIndex ?? 0);
     if (sc === "chars") PLAYABLE.forEach(c => { preloadHero(c.id); preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
@@ -1414,6 +1419,9 @@ function onClick(ev: Event): void
     else if (a === "look") { app.look = { kind: t.dataset.slot as "weapon" | "armor", id: String(t.dataset.id ?? ""), sid: t.dataset.sid ?? null }; render(); }
     else if (a === "lookclose") { app.look = null; render(); }
     else if (a === "potpick") { app.pot = potPick(app.run?.members[ME]?.deck ?? [], app.pot.pick, i); render(); }
+    else if (a === "keeppick") { app.keep = app.keep === i ? null : i; render(); }
+    else if (a === "keepok") { if (app.keep !== null) dispatch({ t: "keep", i: app.keep }); }
+    else if (a === "keepno") dispatch({ t: "keep", i: null });
     else if (a === "potok") { const [x, y] = app.pot.pick; app.pot = { pick: [], msg: "" }; if (x !== undefined && y !== undefined) dispatch({ t: "event", c: "merge", i: x, j: y }); }
     else if (a === "up") { app.up = { open: true, pick: null }; render(); }      // 選ぶ画面を開くだけ。決めるのは upok
     else if (a === "upclose") { app.up = { open: false, pick: null }; render(); }
