@@ -2,6 +2,7 @@
 // 置き方は、オーバーウォッチのキャラ選択にならった（2026-12-24 ユーザーの指示）：中央に大きなキャラ、下に役割ごとの顔。左にチーム、右に名前と説明（左右は、ユーザーの指示で入れ替えた）。絵・印・枠・文字は自前の物を使う。
 // ひとり用（はじめる前）と、部屋（仲間がそろうのを待つ間）の、両方で使う。
 import { activesOf, CHARACTERS, charDef, isPlayable, LobbyPlayer, MAX_FLOOR, ownCards, passiveOptions, PLAYABLE, roleName } from "../core";
+import { sayHtml } from "./cardtext";
 import { cardHtml } from "./cardview";
 import { faceHtml, standHtml } from "./hero";
 import { face } from "./hud";
@@ -74,7 +75,7 @@ export function charPassivesHtml(sel: string): string
     {
         const y = PASSIVE.top + f * (PASSIVE.h + PASSIVE.gap);
         return '<div class="abs hd chrfloor" style="top:' + y + "px;height:" + PASSIVE.h + 'px">' + (f + 1) + "階</div>" + passiveOptions(sel, f + 1).map((d, i) =>
-            '<div class="abs chrpas" style="left:' + (PASSIVE.x + i * (PASSIVE.w + PASSIVE.gap)) + "px;top:" + y + "px;width:" + PASSIVE.w + "px;height:" + PASSIVE.h + 'px"><b class="hd">' + esc(d.name) + "</b>" + (activesOf([d.id]).length ? "<small>ボタンで使う</small>" : "") + "<div>" + esc(d.text).replace(/[＋－]\d+％?/g, '<span class="nb">$&</span>') + "</div></div>").join("");      // 「＋」と数字の間で、行が分かれないようにする
+            '<div class="abs chrpas" style="left:' + (PASSIVE.x + i * (PASSIVE.w + PASSIVE.gap)) + "px;top:" + y + "px;width:" + PASSIVE.w + "px;height:" + PASSIVE.h + 'px"><b class="hd">' + esc(d.name) + "</b>" + (activesOf([d.id]).length ? "<small>ボタンで使う</small>" : "") + "<div>" + sayHtml(d.text) + "</div></div>").join("");
     }).join("");
     return '<div class="over chrpasview"><div class="abs hd chrpastitle">' + esc(charDef(sel)?.name ?? "") + 'のパッシブ<small>階のはじめに、3つから1つ選ぶ。選んだものは、最後まで残る</small></div>' + rows +
         '<button class="btn go" data-act="chrpasclose" style="left:300px;top:394px;width:200px;height:44px">閉じる</button></div>';
