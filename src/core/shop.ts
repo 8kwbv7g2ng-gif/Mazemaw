@@ -2,9 +2,9 @@ import economy from "../../data/economy.json";
 import { Good } from "./map";
 import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
-import { RELICS, relicDef, relicSum } from "./relic";
+import { RELICS, relicDef } from "./relic";
 import { passiveSum } from "./passives";
-import { GearKind, ITEM_MAX, gearDef, gearList, sellPrice } from "./gear";
+import { Carry, GearDef, GearKind, ITEM_MAX, gearDef, gearList, perkSum, pickGear, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
 /**
@@ -31,7 +31,7 @@ export function cardPrice(c: Card): number
     return Math.max(roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate), economy.shop.cardPriceMin[rarityOf(c) - 1] ?? 0);
 }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードが並ぶ） */
+/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードと、段の高い武器・防具が並ぶ） */
 export function makeStock(run: Run): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
@@ -41,18 +41,19 @@ export function makeStock(run: Run): Good[]
         const party = run.floor.players;
         const cards = Array.from({ length: n }, (_, i) => cardsForChar((run.members[party[i % party.length] as number] as { char: string }).char, 1, scale, rng)[0]).filter((c): c is NonNullable<typeof c> => c !== undefined);   // 人ごとの役割を順に回して並べる
         const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: cardPrice(c) }));
-        const per = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop };
-        for (const kind of ["weapon", "armor", "item"] as GearKind[])
-            rng.shuffle(gearList(kind).filter(d => run.players > 1 || d.group !== "multi")).slice(0, per[kind]).forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
+        const put = (kind: GearKind, list: readonly GearDef[]): void => list.forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
+        put("weapon", pickGear("weapon", economy.shop.weaponsPerShop, run.floorIndex, rng));
+        put("armor", pickGear("armor", economy.shop.armorsPerShop, run.floorIndex, rng));
+        put("item", rng.shuffle(gearList("item").filter(d => run.players > 1 || d.group !== "multi")).slice(0, economy.shop.itemsPerShop));
         rng.shuffle([...RELICS]).slice(0, economy.shop.relicsPerShop).forEach((d, i) => goods.push({ sid: "r" + i, kind: "relic", id: d.id, price: d.price }));
         return goods;
     });
 }
 
-/** 商人の値段（レリックとパッシブの値引きを入れる）。1つは必ず払う */
-export function priceFor(m: { relics: string[]; passives?: string[] }, price: number): number
+/** 商人の値段（レリック・装備・パッシブの値引きを入れる）。1つは必ず払う */
+export function priceFor(m: Carry & { passives?: string[] }, price: number): number
 {
-    const off = relicSum(m.relics, "shopDiscount") + passiveSum(m.passives, "shopOff");
+    const off = perkSum(m, "shopDiscount") + passiveSum(m.passives, "shopOff");
     return off > 0 ? Math.min(price, Math.max(1, Math.round(price * (100 - off) / 100))) : price;      // 値引きで、もとの値段より高くなることはない
 }
 

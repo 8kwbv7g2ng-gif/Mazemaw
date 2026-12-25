@@ -70,15 +70,15 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵 */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
 
 /**
  * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
- * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）
+ * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）、gearW・gearH＝武器・防具の横長カード（2列2段で、品物と買うの場所いっぱい。買うボタンは無く、押すと「くわしく見る」が開く）
  * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
  */
-export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44 } as const;
+export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44, gearW: 242, gearH: 88 } as const;
 /** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;
 
