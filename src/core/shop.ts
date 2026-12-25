@@ -1,5 +1,6 @@
 import economy from "../../data/economy.json";
-import { Good } from "./map";
+import { Good, GoodGroup, Tile } from "./map";
+import { FAV_DISCOUNT, FAV_EXTRA, GOOD_GROUPS, MERCHANTS, groupOf } from "./merchant";
 import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
 import { RELICS, relicDef } from "./relic";
@@ -31,21 +32,44 @@ export function cardPrice(c: Card): number
     return Math.max(roundHalfUp((c.a + c.g) * economy.shop.cardPriceRate), economy.shop.cardPriceMin[rarityOf(c) - 1] ?? 0);
 }
 
-/** 商人の在庫を作る（最初に店に入った人が決める。カード4枚・武器2・防具2・アイテム3・レリック2（段ごとに分けて見せる）。階が深いほど、強いカードと、段の高い武器・防具が並ぶ） */
-export function makeStock(run: Run): Good[]
+/**
+ * 店を開く（最初に入った人のときに、1回だけ）。どの商人かと、並ぶ品物が決まる。
+ * 地図を作るときに決めないのは、ほかの画面から見えない「まだ行っていない店」の中身を、状態に入れないため（在庫と同じ）。
+ */
+export function openShop(run: Run, t: Tile): void
+{
+    if (t.stock) return;
+    const met = run.floor.map.tiles.flat().map(k => k.mer);
+    const rest = MERCHANTS.filter(m => !met.includes(m.id));             // 同じ階で、同じ商人には会わない（店は最大3か所、商人は5種類）
+    const def = withRng(run, rng => rng.pick(rest.length ? rest : MERCHANTS));
+    t.mer = def.id;
+    t.fav = def.good === "any" ? withRng(run, rng => rng.pick(GOOD_GROUPS)) : def.good;
+    t.stock = makeStock(run, t.fav);
+}
+
+/** 得意な品の、増えた分の番号の頭文字（x0・x1…） */
+const EXTRA_SID = "x";
+
+/** 商人の在庫を作る（カード4枚・武器2・防具2・アイテム3・レリック2）。階が深いほど、強いカードと、段の高い武器・防具が並ぶ。fav は得意な品の段で、1つ多く、安い */
+export function makeStock(run: Run, fav?: GoodGroup): Good[]
 {
     const scale = (run.floorIndex === 0 ? 1.0 : run.floorIndex === 1 ? 1.4 : 1.8);
-    const n = economy.shop.cardsPerShop;
+    const more = (g: GoodGroup): number => g === fav ? FAV_EXTRA : 0;
+    const n = economy.shop.cardsPerShop + more("card");
+    const sidOf = (id: string, i: number, usual: number): string => i < usual ? id + i : EXTRA_SID + (i - usual);
     return withRng(run, rng =>
     {
         const party = run.floor.players;
         const cards = Array.from({ length: n }, (_, i) => cardsForChar((run.members[party[i % party.length] as number] as { char: string }).char, 1, scale, rng)[0]).filter((c): c is NonNullable<typeof c> => c !== undefined);   // 人ごとの役割を順に回して並べる
-        const goods: Good[] = cards.map((c, i) => ({ sid: "c" + i, kind: "card" as const, card: { ...c }, price: cardPrice(c) }));
-        const put = (kind: GearKind, list: readonly GearDef[]): void => list.forEach((d, i) => goods.push({ sid: kind.charAt(0) + i, kind, id: d.id, price: d.price }));
-        put("weapon", pickGear("weapon", economy.shop.weaponsPerShop, run.floorIndex, rng));
-        put("armor", pickGear("armor", economy.shop.armorsPerShop, run.floorIndex, rng));
-        put("item", rng.shuffle(gearList("item").filter(d => run.players > 1 || d.group !== "multi")).slice(0, economy.shop.itemsPerShop));
-        rng.shuffle([...RELICS]).slice(0, economy.shop.relicsPerShop).forEach((d, i) => goods.push({ sid: "r" + i, kind: "relic", id: d.id, price: d.price }));
+        const goods: Good[] = cards.map((c, i) => ({ sid: sidOf("c", i, economy.shop.cardsPerShop), kind: "card" as const, card: { ...c }, price: cardPrice(c) }));
+        const base = { weapon: economy.shop.weaponsPerShop, armor: economy.shop.armorsPerShop, item: economy.shop.itemsPerShop }, per = { ...base, item: base.item + more("item") };
+        for (let i = 0; i < more("gear"); i++) per[rng.pick(["weapon", "armor"] as const)]++;      // 装備が得意なら、武器か防具のどちらかが増える
+        const put = (kind: GearKind, list: readonly GearDef[]): void => list.forEach((d, i) => goods.push({ sid: sidOf(kind.charAt(0), i, base[kind]), kind, id: d.id, price: d.price }));
+        put("weapon", pickGear("weapon", per.weapon, run.floorIndex, rng));
+        put("armor", pickGear("armor", per.armor, run.floorIndex, rng));
+        put("item", rng.shuffle(gearList("item").filter(d => run.players > 1 || d.group !== "multi")).slice(0, per.item));
+        rng.shuffle([...RELICS]).slice(0, economy.shop.relicsPerShop + more("relic")).forEach((d, i) => goods.push({ sid: sidOf("r", i, economy.shop.relicsPerShop), kind: "relic", id: d.id, price: d.price }));
+        for (const g of goods) if (groupOf(g.kind) === fav) { g.was = g.price; g.price = Math.max(1, roundHalfUp(g.price * (100 - FAV_DISCOUNT) / 100)); }
         return goods;
     });
 }
@@ -57,6 +81,37 @@ export function priceFor(m: Carry & { passives?: string[] }, price: number): num
     return off > 0 ? Math.min(price, Math.max(1, Math.round(price * (100 - off) / 100))) : price;      // 値引きで、もとの値段より高くなることはない
 }
 
+/**
+ * その人が払う額。値引きを重ねても、売値よりは安くしない。
+ * 得意な品の2割引に、商人の友（10％）・羽根のない緑の帽子（15％）・商人泣かせ（20％）が全部重なると、もとの値段の44％で買えて50％で売れ、買って売るだけでコインが増えてしまうため。
+ */
+export function costOf(m: Carry & { passives?: string[] }, good: Good): number
+{
+    const d = good.kind === "card" || good.kind === "relic" ? undefined : gearDef(good.kind, good.id);
+    return Math.max(priceFor(m, good.price), d ? sellPrice(d) : 0);
+}
+
+/**
+ * 店の置き場所（makeStock が付ける sid と同じ並び）。売れた所を空けたまま見せるために、画面が使う。
+ * 得意な品の増えた分は、x0 のように別の番号にする（装備は、武器と防具のどちらが増えるか決まっていないので、売れたあとは、番号だけでは場所が分からなくなるため）。
+ */
+export function shopSlots(fav?: GoodGroup): { sid: string; group: GoodGroup }[]
+{
+    const n = economy.shop, row = (id: string, group: GoodGroup, count: number): { sid: string; group: GoodGroup }[] => Array.from({ length: count }, (_, i) => ({ sid: id + i, group }));
+    const more = (g: GoodGroup): { sid: string; group: GoodGroup }[] => g === fav ? row(EXTRA_SID, g, FAV_EXTRA) : [];
+    return [...row("c", "card", n.cardsPerShop), ...more("card"), ...row("w", "gear", n.weaponsPerShop), ...row("a", "gear", n.armorsPerShop), ...more("gear"), ...row("i", "item", n.itemsPerShop), ...more("item"), ...row("r", "relic", n.relicsPerShop), ...more("relic")];
+}
+
+/** 買えない理由（買えるなら null）。画面が、押す前に理由を見せるのにも使う */
+export function buyBlock(m: Member, good: Good): string | null
+{
+    const price = costOf(m, good);
+    if (m.coin < price) return currencyName + "が足りない（あと " + (price - m.coin) + "）";
+    if (good.kind === "item" && m.items.length >= ITEM_MAX) return "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう";
+    if (good.kind === "relic" && m.relics.includes(good.id)) return "そのレリックは、もう持っている";
+    return null;
+}
+
 export type BuyResult = { ok: true; good: Good; msg: string } | { ok: false; reason: string };
 
 /** 買う。通貨が足りない・もう売り切れ・持ちきれない、のときは断る。買えたら、在庫から無くなる（ほかの人も、もう買えない） */
@@ -65,8 +120,8 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     const i = stock.findIndex(g => g.sid === sid);
     if (i < 0) return { ok: false, reason: "その商品は、もう売り切れ" };
     const good = stock[i] as Good, m = run.members[p] as Member;
-    const price = priceFor(m, good.price);
-    if (m.coin < price) return { ok: false, reason: currencyName + "が足りない（あと " + (price - m.coin) + "）" };
+    const price = costOf(m, good), block = buyBlock(m, good);
+    if (block) return { ok: false, reason: block };
     let msg: string;
     if (good.kind === "card")
     {
@@ -74,12 +129,10 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
     }
     else if (good.kind === "item")
     {
-        if (m.items.length >= ITEM_MAX) return { ok: false, reason: "アイテムは " + ITEM_MAX + " 個まで。先に1つ売ろう" };
         m.items.push(good.id); msg = (gearDef("item", good.id)?.name ?? "アイテム") + "を買った";
     }
     else if (good.kind === "relic")
     {
-        if (m.relics.includes(good.id)) return { ok: false, reason: "そのレリックは、もう持っている" };
         m.relics.push(good.id); msg = (relicDef(good.id)?.name ?? "レリック") + "を買った";
     }
     else

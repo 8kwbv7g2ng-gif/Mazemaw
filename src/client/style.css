@@ -3,7 +3,7 @@
 html,body{margin:0;height:100%;background:var(--dark);overflow:hidden}
 body{display:flex;align-items:center;justify-content:center;font-family:var(--font-body);color:var(--text)}
 #stage{position:relative;width:800px;height:450px;background:var(--paper);flex:none;transform-origin:center center;overflow:hidden;user-select:none;-webkit-user-select:none}
-/* 戦闘の背景（backdrop.ts が階の絵を入れる）。重ねる順：弱い光の絵・強い光の絵・チリ・幕 */
+/* 戦闘と店の背景（backdrop.ts が階の絵を入れる）。重ねる順：弱い光の絵・強い光の絵・チリ・幕 */
 .backdrop,.backdrop>*{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .backdrop>i{background-position:center;background-size:cover}
 /* 光のゆれ：強い光の絵の濃さだけを変える。ろうそくのように、間かくも強さもそろえない */
@@ -244,18 +244,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
 .worn .card .ds b{font-size:14px}
 .worn .card.none{pointer-events:none}
-/* 店の品物（カード・アイテム・レリック）。見るだけで、買うのは下のボタン。押しても何も起きないので、浮かせない */
-.goods{display:contents}
-.goods .card{pointer-events:none}
-/* 店の武器・防具：横長のカード。絵と段の札が左、名前と効果が右。位置と大きさは skin.ts の SHOP */
-.card.gear{display:flex;align-items:center;gap:7px;padding:0 6px;text-align:left}
-.card.gear:hover{transform:none;background:var(--tile)}
-.card.gear>span:first-child{flex:none;width:52px;text-align:center}
-.card.gear .itemart{margin:0 auto}
-.card.gear .tx{flex:1;min-width:0}
-.card.gear .nm{margin:0;line-height:1.2;white-space:nowrap}
-.card.gear .ds{margin:0;border:0;padding:0;line-height:1.25;white-space:nowrap}
-.card.gear .ds b{font-size:15px;line-height:1}
+/* 武器・防具の段（ノーマル・特殊効果・レア）の札 */
 .tier{display:inline-block;font-size:12px;line-height:1.25;white-space:nowrap;color:var(--sub)}
 .tier.rare{color:var(--gold)}
 /* 武器・防具を、くわしく見る画面 */
@@ -273,11 +262,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .look .bt{display:flex;gap:16px}
 .card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}
 .card.none .nm{margin:0;font-size:14px;line-height:118px;color:var(--sub)}
-/* 店のレリック：横長のカード。絵が左、名前と説明が右 */
-.card.relic{display:flex;align-items:center;gap:6px;padding:4px 8px 8px 4px;border-color:var(--gold)}
-.card.relic>div{flex:1;min-width:0}
-.card.relic .nm{margin:0 0 4px;font-size:15px;white-space:nowrap}
-.card.relic .ds{margin:0;line-height:1.4;text-align:left}
 /* 持ち物のレリック：小さな絵と説明を、2列に並べる */
 .relics{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;width:560px;text-align:left;line-height:1.3}
 .relics>div{display:flex;gap:8px;align-items:center}
@@ -402,6 +386,108 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bfx>.spark::before{width:46px;height:13px;margin-left:-26px;border-radius:0 13px 13px 0/0 7px 7px 0;background:radial-gradient(circle at 39px 50%,var(--onColor) 3px,var(--gold) 6px,transparent 7px),linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 75%,transparent) 85%);clip-path:polygon(0 50%,84% 0,100% 0,100% 100%,84% 100%)}
 .bfx>.ring2::before{width:34px;height:34px;border:3px solid;border-color:inherit;border-radius:47% 53% 50% 50%/52% 48% 54% 46%}
 .bfx>.plus{font-family:var(--font-head);font-size:24px;color:var(--gold);text-shadow:0 0 4px var(--dark),0 0 4px var(--dark),0 2px 2px var(--dark)}
+/* ---------- 商人の店（shopview.ts） ---------- */
+/* 床が布の下に来るように、階の絵を少し下げる。手前のチリは、品物の上にかかって読みにくいので出さない */
+#stage:is([data-place="shop"],[data-place="chest"]) .backdrop>i:not(.veil){transform:translateY(28px)}
+#stage:is([data-place="shop"],[data-place="chest"])>.dust{display:none}
+/* 幕：上の帯・右の品書き・下の帯の後ろを暗くし、まん中（商人と布）は見せる */
+#stage[data-place="shop"] .veil{background:linear-gradient(to bottom,var(--paper) 0 62px,color-mix(in srgb,var(--paper) 45%,transparent) 84px 380px,var(--paper) 412px),linear-gradient(to right,transparent 560px,color-mix(in srgb,var(--paper) 78%,transparent) 640px)}
+/* 商人の絵（800×450 の絵を8割に縮め、商人が布の奥のまん中に来るように置く）。ふちをぼかして、後ろの広間とつなげる */
+.stall{left:175px;top:10px;width:640px;height:360px;pointer-events:none;-webkit-mask:linear-gradient(to right,transparent,#000 90px),linear-gradient(#000 60%,transparent 95%);-webkit-mask-composite:source-in;mask:linear-gradient(to right,transparent,#000 90px),linear-gradient(#000 60%,transparent 95%);mask-composite:intersect}
+/* 商人の吹き出し。名前（金）とあいさつ、下のふちに、得意な品の札 */
+.talk{position:absolute;background:var(--dark);border:2px solid var(--ink);border-radius:12px 12px 12px 3px;padding:6px 10px 12px;font-size:13px;line-height:1.4;word-break:auto-phrase}
+.talk b{display:block;font-family:var(--font-head);font-weight:400;font-size:15px;color:var(--gold)}
+/* 割引の印は、赤い札にそろえる（吹き出しの札と、品物の値札） */
+.bargain{position:absolute;right:8px;bottom:-11px;background:var(--sale);color:var(--onColor);border:1.5px solid var(--ink);border-radius:5px;padding:0 7px;font-size:13px;line-height:18px;white-space:nowrap}
+.gd .price.off{background:var(--sale);border-color:var(--ink)}.gd .price.off b{color:var(--onColor)}
+.whole{white-space:nowrap}
+.coin{display:inline-flex;align-items:center;gap:2px;color:var(--gold);font-family:var(--font-head);vertical-align:middle}
+.coin b{font-weight:400;line-height:1.1}
+/* 布に置いた品物。--r は置いた傾き */
+.gd{position:absolute;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:var(--text);font-family:var(--font-head);text-align:center;cursor:pointer}
+.gd :is(img,.itemart){display:block;filter:drop-shadow(0 3px 3px color-mix(in srgb,var(--dark) 80%,transparent))}
+.gd .coin img{filter:none}
+/* 押して反応するのは、傾けた絵やコストの丸ではなく、まっすぐな枠だけ。はみ出した角が隣の枠にかかると、押し間違える */
+.gd .lay,.bc .cost{pointer-events:none}
+.gd .lay{transform:rotate(var(--r,0deg));transition:transform .12s}
+.gd:hover .lay{transform:rotate(var(--r,0deg)) translateY(-3px)}
+.gd.on .lay{transform:translateY(-6px)}
+.gd.relic{margin-top:30px}
+.gd .halo{display:block;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 42%,transparent),transparent)}
+.gd .price{position:relative;margin-top:-5px;padding:0 6px 0 4px;background:color-mix(in srgb,var(--dark) 82%,transparent);border:1.5px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:9px}
+/* 選んでいる印は、戦闘の「選んでいるカード」と同じシアン。色だけでなく、少し上げて位置でも示す */
+.gd.on .lay>:is(img,.itemart),.gd.on .halo .itemart,.gd.own.on .itemart{filter:drop-shadow(0 0 5px var(--cyan)) drop-shadow(0 0 2px var(--cyan))}
+.gd.own.on .itemart{transform:translateY(-6px)}
+.gd.on .price{border-color:var(--cyan)}
+/* お金が足りない品。押すと説明は見られるので、消えて見えない暗さにとどめる（透かすと、カードの下の布が見えて読みにくい） */
+.gd.poor .lay{filter:brightness(.55) saturate(.7)}.gd.poor .price b{color:var(--sub)}
+/* 割引の赤い札は、足りないときも白い数字のまま、札の地を暗くする（灰色の数字は、赤の上で読めない） */
+.gd.poor .price.off{background:color-mix(in srgb,var(--sale) 55%,var(--dark))}.gd.poor .price.off b{color:var(--onColor)}
+.gd.sold{height:72px;justify-content:center;font-size:12px;color:var(--sub);cursor:default;margin-top:14px}
+.gd.own{height:44px;flex-direction:row;justify-content:center;gap:2px;border-radius:7px}
+.gd.own small{font-size:15px;color:var(--gold)}
+.gd.own:hover{background:var(--goldBg2)}.gd.own.on{background:color-mix(in srgb,var(--cyan) 18%,transparent)}
+.gd:focus-visible,.deal:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+/* 店に並べる小さいカード。戦闘のカードと同じ絵を上いっぱいに置き、名前と数字を下から重ねる */
+.mc{position:relative;width:var(--card,66px);height:90px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--cardBg);border:2px solid;border-radius:8px;box-shadow:0 3px 6px color-mix(in srgb,var(--dark) 70%,transparent)}
+.mc img{position:absolute;left:0;top:0;width:100%;height:53px;object-fit:cover;border-radius:6px 6px 0 0}
+.gd .mc img,.fly .mc img{filter:none}
+.mc .in{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 7px;border-radius:0 0 6px 6px;background:linear-gradient(transparent,var(--cardBg) 9px)}
+.mc b{font-weight:400;font-size:12px;line-height:1.05;letter-spacing:-.6px;white-space:nowrap}
+.mc b.long{white-space:normal;text-wrap:balance}
+.mc em{display:flex;gap:3px;font-style:normal;font-size:15px;line-height:1;letter-spacing:-.5px;white-space:nowrap}
+.mc u{text-decoration:none}
+.mc .cost{position:absolute;z-index:1;left:-7px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-size:15px;line-height:17px;font-style:normal}
+.gd.on .mc{box-shadow:0 0 12px var(--cyan);outline:2px solid var(--cyan)}
+/* 品書き */
+.slip{position:absolute;display:flex;flex-direction:column;padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:2px solid var(--gold);border-radius:6px;box-shadow:0 4px 10px color-mix(in srgb,var(--dark) 80%,transparent)}
+.slip .top{display:flex;gap:7px;align-items:center}
+.slip .pic{flex:none;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:6px;background:var(--dark)}
+/* 武器・防具の絵は、押すと「くわしく見る」画面が開く。押せる印に、金の枠と文字を付ける */
+.slip .more{flex-direction:column;gap:1px;padding:0;border:1.5px solid var(--gold);color:var(--gold);cursor:pointer}
+.slip .more span{font-family:var(--font-head);font-size:14px;line-height:1.1}
+.slip .nm{display:block;font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.2}
+.slip small{display:block;font-size:12px;line-height:1.35}
+.slip .top small{color:var(--gold)}
+.slip p{flex:1;margin:5px 0 0;font-size:13px;line-height:1.4}
+.slip p small{margin-top:3px;color:var(--sub)}
+.slip p .no{color:var(--atkText)}
+.slip .word{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:6px;font-size:14px;line-height:1.6;text-wrap:balance}
+.slip .word span{opacity:.6}
+.slip .deal{position:relative;flex:none;height:42px;font-size:17px}
+/* 得意な品の、安くなる前の値段。線が数字と同じ色だと小さい画面で見えないので、線だけ金にする */
+.slip .deal s{font-size:15px;margin-right:7px;color:var(--text);text-decoration-color:var(--gold);text-decoration-thickness:2px}
+.purse{position:absolute;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;font-family:var(--font-head)}
+.purse small{font-family:var(--font-body);font-size:12px}
+/* 宝箱（chestview.ts）。幕は、題の後ろを暗くし、宝箱を置いた床は見せる */
+#stage[data-place="chest"] .veil{background:linear-gradient(to bottom,var(--paper) 0 62px,color-mix(in srgb,var(--paper) 74%,transparent) 84px 118px,color-mix(in srgb,var(--paper) 36%,transparent) 190px 384px,var(--paper) 412px)}
+.lamp{left:0;top:62px;width:800px;height:350px;pointer-events:none;background:radial-gradient(ellipse 330px 260px at var(--mid) 250px,color-mix(in srgb,var(--fire) 52%,transparent),transparent)}
+/* 大きいカード。戦闘のカードと同じ並べ方（絵は上いっぱい、説明は下から）。説明が長いほど、下から伸びて絵をおおう */
+.bc{position:absolute;height:190px;background:var(--cardBg);color:var(--text);border:2px solid;border-radius:8px;padding:0;font-family:var(--font-body);text-align:center;cursor:pointer;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent);transition:transform .12s}
+.bc:hover{transform:translateY(-5px);box-shadow:0 8px 16px color-mix(in srgb,var(--dark) 75%,transparent),0 0 18px var(--gold)}
+.bc.still{cursor:default}.bc.still:hover{transform:none;box-shadow:0 6px 14px color-mix(in srgb,var(--dark) 75%,transparent)}
+.bc:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.bc .cost{position:absolute;left:-8px;top:-8px;width:28px;height:28px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:16px;line-height:23px;font-style:normal}
+.bc .art{position:absolute;inset:0;overflow:hidden;border-radius:6px;background:var(--dark)}
+.bc .art img{position:absolute;left:0;top:8px;width:100%;aspect-ratio:7/6;display:block;pointer-events:none}
+.bc .art::after{content:"";position:absolute;left:0;right:0;top:0;height:42px;background:linear-gradient(var(--dark) 40%,color-mix(in srgb,var(--dark) 70%,transparent) 68%,transparent)}
+.bc .nm{position:absolute;left:16px;right:6px;top:5px;font-family:var(--font-head);font-weight:400;font-size:17px;line-height:1.2;white-space:nowrap;text-shadow:0 0 3px var(--dark)}
+.bc .nm.long{font-size:14px;line-height:20px}
+.bc .in{position:absolute;left:0;right:0;bottom:0;min-height:62px;display:flex;flex-direction:column;padding:12px 9px 5px;border-radius:0 0 6px 6px;background:linear-gradient(transparent,color-mix(in srgb,var(--cardBg) 95%,transparent) 11px,var(--cardBg))}
+/* 攻撃・守りの数字。見くらべるときの目印なので、説明の上に、絵に重ねて大きく出す */
+.bc em{position:absolute;right:5px;bottom:calc(100% - 9px);display:flex;gap:8px;padding:1px 8px 2px;border-radius:8px;background:color-mix(in srgb,var(--dark) 84%,transparent);font-family:var(--font-head);font-style:normal;font-size:20px;line-height:1.15}
+.bc u{text-decoration:none}
+.bc .tx{flex:1;font-size:12.5px;line-height:1.32;text-align:left}
+.bc small{display:block;font-size:12px;line-height:1.25;color:var(--sub)}
+.bc .tag{margin-top:2px}
+.bc.rare .tag{color:var(--gold)}
+.bc .pr{color:var(--cyan)}
+/* 売り買いの動き（shopfx.ts）。left・top が、絵のまん中になる。動いている間だけ見える。持ち物の画面（.over は 9）よりは後ろ */
+.fly,.ping{position:absolute;width:0;height:0;z-index:8;opacity:0;pointer-events:none}
+.fly>span{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-family:var(--font-head);text-align:center}
+.fly :is(img,.itemart){display:block;filter:drop-shadow(0 4px 4px color-mix(in srgb,var(--dark) 70%,transparent))}
+.ping::before{content:"";position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:radial-gradient(closest-side,transparent 45%,var(--gold) 70%,transparent)}
+@media (prefers-reduced-motion:reduce){.gd .lay,.bc{transition:none}}
 /* 戦いのご褒美：戦った場所の床に、手に入れた物が落ちている（絵は loot.ts）。床に物があるので、戦闘より下のほうまで床を見せる */
 #stage[data-loot] .veil{background:radial-gradient(ellipse 66% 78% at 50% 55%,transparent 45%,color-mix(in srgb,var(--dark) 70%,transparent)),linear-gradient(to bottom,color-mix(in srgb,var(--paper) 72%,transparent) 0 56px,transparent 84px 240px,color-mix(in srgb,var(--paper) 72%,transparent) 400px,var(--paper) 440px)}
 /* キャラは、戦闘と同じ絵を大きくして、手前に立たせる（足もとを軸に広げる） */
