@@ -136,6 +136,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .mgprev .mgtx{position:absolute;left:118px;top:7px;width:90px;font-size:12px;line-height:1.4}
 .mgprev .mgtx b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:1.3;color:var(--gold);margin-bottom:3px}
 .mgprev .btn{left:116px;top:132px;width:92px;height:46px}
+/* ボスに勝ったあと、残すカードを選ぶ画面（keepview.ts）。5枚からは手札の大きさで、7枚からは2段に縮めて並べる（--k） */
+.keept{width:600px;text-align:center;font-size:22px;color:var(--gold);z-index:3}
+.keeps .card{transform:scale(var(--k));transform-origin:50% 50%;z-index:3}
+.keeps .card:hover{transform:translateY(-4px) scale(var(--k))}.keeps .card.sel{box-shadow:0 0 18px var(--cyan);transform:translateY(-6px) scale(var(--k));z-index:4!important}
 .card.rdy{border-color:var(--gold)!important;box-shadow:0 0 14px var(--gold)}   /* 「2回押す」の、1回めに選んだカード */
 .card.t-atk{border-color:var(--atk)}.card.t-def{border-color:var(--def)}.card.t-mix{border-color:var(--mix)}
 .card .cost{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font-family:var(--font-head);font-size:14px;line-height:20px;color:var(--text)}
