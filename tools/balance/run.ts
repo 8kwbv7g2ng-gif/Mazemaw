@@ -146,9 +146,10 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
 
 export function playRun(seed: number, o: RunOpt): RunLog
 {
-    const run = newRun(seed, o.players), brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], wear: [], did: {} };
+    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], wear: [], did: {} };
     const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
-    chars.forEach((c, p) => { const m = run.members[p] as Member; m.char = c; if (o.wear) { m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; } });
+    const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
+    if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
     log.chars = chars;
     const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
     const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
