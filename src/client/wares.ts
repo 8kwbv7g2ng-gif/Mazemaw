@@ -1,6 +1,6 @@
 // 品物（カード・武器・防具・アイテム・レリック）の、名前・種類・説明・絵をそろえて返す。店・宝箱・ご褒美の画面で使う。
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
-import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, rarityOf, relicDef, sellPrice, tierOf } from "../core";
+import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
 import { cardArtUrl } from "./cardart";
 import { cardLines, sayHtml } from "./cardtext";
 import { gearArt } from "./gearart";
@@ -37,7 +37,7 @@ export function cardFace(c: Card, m: Member): Face
     };
 }
 
-/** 武器・防具・アイテム。own＝自分の荷物（買い替えの補足の代わりに、身につけていることを書く） */
+/** 武器・防具・アイテム。own＝自分の荷物（買い替えの補足の代わりに、身につけていることを書く。もとの持ち主なら、足された＋で出し、「よくなじむ」と書く） */
 export function gearFace(kind: GearKind, id: string, m: Member, own: boolean): Face
 {
     const d = gearDef(kind, id), name = d?.name ?? "？", art = (size: number): string => wareArt(kind, id, size);
@@ -46,8 +46,8 @@ export function gearFace(kind: GearKind, id: string, m: Member, own: boolean): F
     const weapon = kind === "weapon", now = gearDef(kind, weapon ? m.weapon : m.armor);
     return {
         art, name, tag: (weapon ? "武器" : "防具") + "・" + whole(TIER_NAMES[tierOf(d) - 1] ?? ""),
-        text: sayHtml((weapon ? "攻撃" : "守り") + "＋" + (d?.bonus ?? 0) + "。" + (d?.effects ?? []).map(e => effectText(e, "short")).join("")),      // 品書きは狭いので短い文。全文と手がかりは「くわしく見る」画面で読む
-        note: own ? "いま身につけている" : now ? "いまの" + (weapon ? "武器" : "防具") + whole("（＋" + (now.bonus ?? 0) + "）") + "は、" + whole(sellPrice(now) + currencyName) + "で引き取る" : "買うと、すぐ身につける",
+        text: sayHtml((weapon ? "攻撃" : "守り") + "＋" + (own ? wornPlus(m, kind) : d?.bonus ?? 0) + "。" + (d?.effects ?? []).map(e => effectText(e, "short")).join("")),      // 品書きは狭いので短い文。全文と手がかりは「くわしく見る」画面で読む
+        note: own ? "いま身につけている" + (ownerPlus(m, kind) ? "。" + whole("よくなじむ") : "") : now ? "いまの" + (weapon ? "武器" : "防具") + whole("（＋" + wornPlus(m, kind) + "）") + "は、" + whole(sellPrice(now) + currencyName) + "で引き取る" : "買うと、すぐ身につける",
         tone: weapon ? SKIN.atk : SKIN.def,
     };
 }

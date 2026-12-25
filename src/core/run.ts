@@ -1,5 +1,5 @@
 import floors from "../../data/floors.json";
-import { cardsForChar, defaultChar } from "./characters";
+import { cardsForChar, charDef, defaultChar } from "./characters";
 import { enemiesFor, enemyIds, groupRule } from "./enemies";
 import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
@@ -90,7 +90,11 @@ export function newRun(seed: number, players: number, chars: readonly (string | 
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: chars[p] ?? defaultChar(p), passives: [], hpPlus: 0, next: {} };
+    for (let p = 0; p < players; p++)
+    {
+        const char = chars[p] ?? defaultChar(p);
+        members[p] = { deck: starterDeck(charDef(char)?.role), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char, passives: [], hpPlus: 0, next: {} };
+    }
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), used: [], after: {}, status: "playing" };
 }
