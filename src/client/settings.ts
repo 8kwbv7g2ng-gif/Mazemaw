@@ -59,7 +59,7 @@ export const CATEGORIES: readonly Category[] = [
         { key: "dust", kind: "toggle", label: "背景の動き", help: "戦いの、灯りのゆれと舞うチリ。オフにすると軽くなる" },
         { kind: "full", label: "全画面", help: "ブラウザの枠を隠す。この端末で使えないときは、薄くなる" }] },
     { id: "control", name: "操作", icon: "hand", hint: "押し間違えを減らす設定", rows: [
-        { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す" },
+        { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す。どちらでも、上へ持ち上げて離せば出る" },
         { key: "end", kind: "pick", label: "終了の確認", options: ["なし", "残りあり", "いつも"], help: "残りあり：まだ出せるカードがあるのに、ターンを終えるときだけ聞き返す" },
         { key: "left", kind: "toggle", label: "左きき用の並び", help: "戦いの、合成とターン終了のボタンを、左に置く" },
         { id: "keys", kind: "open", label: "キーの一覧", text: "見る", help: "パソコンのキーボードで使えるキー", wait: "まだ使えない：いま使えるキーは、設定を開く・閉じる Esc だけ" }] },
