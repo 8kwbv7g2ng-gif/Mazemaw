@@ -32,6 +32,8 @@ try
     await page.waitForTimeout(500);
     const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
     const F = { force: true };
+    /** 引いた直後のカードは、山札から飛んでくる途中なので、場所ではなくカードそのものを押す（場所を押す・持ち上げる操作は e2e-hand.mjs で確かめる） */
+    const press = card => card.evaluate(e => e.click());
     const backdrop = () => page.evaluate(() => document.getElementById("stage").dataset.backdrop ?? "");
     ok("最初はタイトルの画面", (await screen()) === "title" && (await backdrop()) === "title");
     if (shots) await page.screenshot({ path: shots + "/0-title.png" });
@@ -102,17 +104,17 @@ try
             {
                 const sk = await page.$("[data-act=skill].go"); if (sk && Math.random() < 0.5) { await sk.click(F); used++; }      // ボタンで使うパッシブ
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
-                const cards = await page.$$(".card");
+                const cards = await page.$$(".card.hand");
                 if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
-                    const c2 = await page.$$(".card"); await c2[0].click(F); const c3 = await page.$$(".card"); await c3[1].click(F);
+                    const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]);
                 }
                 for (let k = 0; k < 4; k++)
                 {
-                    const c4 = await page.$$(".card");
+                    const c4 = await page.$$(".card.hand");
                     if (!c4.length || (await screen()) !== "battle") break;
-                    await c4[0].click(F);
+                    await press(c4[0]);
                 }
                 if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }

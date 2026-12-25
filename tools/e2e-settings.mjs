@@ -26,6 +26,8 @@ try
     const ev = f => page.evaluate(f), screen = () => ev(() => document.getElementById("stage").dataset.screen);
     const tap = s => page.click(s, F), tip = () => ev(() => document.querySelector(".settip").textContent);
     const set = async (card, key, i) => { await tap("[data-act=set]"); await tap(`[data-card=${card}]`); await tap(`[data-set=${key}][data-i='${i}']`); await tap("[data-do=close]"); };
+    /** 引いたカードが手札に着き、山札の枠のはねも終わるまで待つ（動いている間は、押したい場所にまだ無い） */
+    const dealt = () => page.waitForFunction(() => !document.getAnimations().some(a => a.effect.target.matches(".card.hand,.pile")));
     const hand = () => ev(() => document.querySelectorAll(".card[data-act=card]").length);
     const block = () => ev(() => Number(document.querySelector(".hp.big em b")?.textContent ?? 0));
     const energy = () => ev(() => Number(document.querySelector(".orb b").textContent.split("／")[0]));
@@ -87,7 +89,7 @@ try
     ok("ページを開き直しても、設定が残る", await ev(() => document.getElementById("stage").style.filter === "brightness(1.27)" && document.getElementById("stage").classList.contains("still")));
 
     // 戦い
-    await tap(".tile.near"); await page.waitForTimeout(500);
+    await tap(".tile.near"); await page.waitForTimeout(500); await dealt();
     ok("戦いに入った。エネルギーの玉に 3", (await screen()) === "battle" && (await energy()) === 3);
     const piles = async () => [...await ev(() => ["draw", "disc"].map(k => Number(document.querySelector(`[data-pile=${k}] b`).textContent))), await hand()];
     const deck = await ev(() => Number(document.querySelector("[data-act=deck]").textContent.replace(/\D/g, ""))), p0 = await piles();
@@ -115,7 +117,7 @@ try
     ok("オンに戻すと、また動く", (await dots()) !== d1);
 
     await set("control", "play", 1);
-    const n0 = await hand(); await tap(".card.t-def");
+    const n0 = await hand(); await tap(".card.hand.t-def");
     ok("2回押す：1回めは、上がるだけで出ない", (await hand()) === n0 && (await page.$(".card.rdy")) !== null);
     await tap(".card.rdy");
     ok("2回押す：もう1回で出る。守りが、棒の左の盾に出る", (await hand()) === n0 - 1 && (await block()) > 0, "守り " + await block());
@@ -130,11 +132,11 @@ try
     ok("出せるカードが残っていると、聞き返す", (await page.$("[data-act=endyes]")) !== null && (await energy()) === 2);
     await tap("[data-act=endno]");
     ok("「まだ続ける」で、番は続く", (await page.$("[data-act=endyes]")) === null && (await energy()) === 2);
-    await tap("[data-act=end]"); await tap("[data-act=endyes]");
+    await tap("[data-act=end]"); await tap("[data-act=endyes]"); await dealt();
     ok("「終える」で、次の番になる", (await energy()) === 3);
     const p2 = await piles();
     ok("次の番でも、合計はデッキの枚数のまま", p2[0] + p2[1] + p2[2] === deck, p2.join("＋"));
-    await set("control", "end", 0); await tap(".card"); await tap(".card.rdy"); await tap("[data-act=end]");
+    await set("control", "end", 0); await tap(".card.hand"); await tap(".card.rdy"); await tap("[data-act=end]");
     ok("「なし」では、聞き返さずに終わる", (await page.$("[data-act=endyes]")) === null && (await energy()) === 3);
 
     const x = s => ev(`document.querySelector("${s}").getBoundingClientRect().left / innerWidth`);

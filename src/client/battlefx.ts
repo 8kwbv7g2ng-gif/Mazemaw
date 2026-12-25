@@ -32,7 +32,7 @@ const DROPS = 6, BUBBLES = 9;           // 1枚から落ちるしずくの数、
 interface Hold { tag: "merge" | "energy" | "mark"; find: () => Element | null | undefined; frames: Keyframe[]; start: number; at: number; ms: number; easing: string }
 
 /** 手札のカードと、その場所。場所は画面にあるうちに測る（作り直されて外れた要素からは、測れない） */
-interface Slot { el: HTMLElement; x: number; y: number }
+export interface Slot { el: HTMLElement; x: number; y: number }
 
 let last: Shot | null = null, cards: Slot[] = [], layer: HTMLElement | null = null, holds: Hold[] = [];
 
@@ -302,9 +302,9 @@ function showMarks(stage: HTMLElement, prev: Shot, now: Shot, start: number, hit
     }
 }
 
-// ---------- 動きの部品 ----------
+// ---------- 動きの部品（手札の動き handfx.ts も使う） ----------
 /** 舞台（800×450）の上での、要素のまん中。舞台は画面に合わせて拡大されているので、その分を戻す */
-function spot(stage: HTMLElement, el: Element): Pt
+export function spot(stage: HTMLElement, el: Element): Pt
 {
     const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = s.width / SIZE.stageW;
     return [(r.left + r.width / 2 - s.left) / k, (r.top + r.height / 2 - s.top) / k];
@@ -320,11 +320,11 @@ function put(cls: string, p: Pt, html = ""): HTMLElement
 }
 
 /** 手札のカードの写しを、同じ場所に置く */
-function ghost(card: Slot, tag: Hold["tag"]): HTMLElement
+export function ghost(card: Slot, tag: Hold["tag"] | "hand"): HTMLElement
 {
     const w = document.createElement("div"), c = card.el.cloneNode(true) as HTMLElement;
     w.className = "ghost " + tag; w.style.left = card.x + "px"; w.style.top = card.y + "px";
-    c.removeAttribute("data-act"); c.style.left = c.style.top = "0";
+    c.removeAttribute("data-act"); c.classList.remove("out", "lift"); c.style.left = c.style.top = "0";
     w.append(c); layer?.append(w);
     return w;
 }
@@ -339,7 +339,7 @@ function ring(p: Pt, start: number, at: number, color: string, tag: Hold["tag"])
 const hold = (tag: Hold["tag"], find: Hold["find"], frames: Keyframe[], start: number, at: number, ms: number, easing = "ease-out"): void => void holds.push({ tag, find, frames, start, at, ms, easing });
 
 /** 要素を動かす。「いまから」ではなく時刻で決めるので、途中で画面を作り直しても、同じ所から続く */
-function run(el: Element | null | undefined, frames: Keyframe[], start: number, at: number, ms: number, easing: string, fill: FillMode = "none"): Animation | null
+export function run(el: Element | null | undefined, frames: Keyframe[], start: number, at: number, ms: number, easing: string, fill: FillMode = "none"): Animation | null
 {
     if (!el) return null;
     const a = el.animate(frames, { delay: at, duration: ms, easing, fill });
@@ -348,7 +348,7 @@ function run(el: Element | null | undefined, frames: Keyframe[], start: number, 
 }
 
 /** 重ねの上の絵を動かし、終わったら消す。出番が来るまでは見せない（.bfx の子は、はじめは透明） */
-function play(el: HTMLElement, frames: Keyframe[], start: number, at: number, ms: number, easing = "linear"): void
+export function play(el: HTMLElement, frames: Keyframe[], start: number, at: number, ms: number, easing = "linear"): void
 {
     const shown = frames.map(f => ({ opacity: 1, ...f })), a = run(el, shown, start, at, ms, easing);
     if (a) a.onfinish = () => el.remove();

@@ -103,6 +103,14 @@ export const UNWATCH_TOP = 368;
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /**
+ * 戦闘の手札（handfan.ts・handfx.ts・handdrag.ts）。2026-12-25 ユーザーの指示で、ふだんは小さく並べ、持ち上げたときに大きく見せる形にした（Slay the Spire 2 を参考に。細かい数字は Code の案で、調整中）。
+ * w・h＝カードのもとの大きさ（style.css の .card と同じ）／rest＝並んでいるときの倍率（変更前 1。画面の幅の 13％・高さの 30％を占めていた）／big＝持ち上げたときの倍率（変更前 1。説明の文字は 10→13 になる）／
+ * mid・y＝手札のまん中（変更前 y 350）／foot＝持ち上げたカードの下のはし（下の帯のすぐ上）／step・room＝隣との間と、両はしの間の上限（変更前 96・384。幅が小さくなったので、10枚でも40以上ずれて押せる）／tilt・tiltAll＝1枚ごとの傾きと、両はしの傾きの差の上限（変更前 4・上限なし。枚数が多いと、はしが画面の外へ落ちていた）／
+ * line＝これより上で離すと出る高さ／pick＝指で、これより上へ動かすと持ち上がる高さ／held＝持っている間の倍率／dock＝敵をねらう間、カードを置いておく高さ／thumb＝指でカードが隠れないように、上へずらす量
+ */
+export const HAND = { w: 104, h: 136, rest: 0.8, big: 1.3, mid: 384, y: 355, foot: 418, step: 78, room: 392, tilt: 3.5, tiltAll: 20, line: 262, pick: 318, held: 1.12, dock: 338, thumb: 46 } as const;
+
+/**
  * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
  * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
  */
@@ -128,6 +136,9 @@ export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
+    root.style.setProperty("--hand-rest", String(HAND.rest));
+    root.style.setProperty("--hand-big", String(HAND.big));
+    root.style.setProperty("--hand-up", HAND.foot - HAND.h * HAND.big / 2 - HAND.y + "px");
     root.style.setProperty("--font-head", FONT.head);
     root.style.setProperty("--font-body", FONT.body);
 }

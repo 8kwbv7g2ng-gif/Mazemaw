@@ -6,7 +6,7 @@ import {
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -19,6 +19,9 @@ import { preloadCardArt } from "./cardart";
 import { cardGrid, cardHtml } from "./cardview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
+import { cancelHand, initHand, mountHand, type HandHost } from "./handdrag";
+import { fan } from "./handfan";
+import { mountHandFx } from "./handfx";
 import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
 import { gearArt, preloadGear } from "./gearart";
 import { itemArt, preloadItems } from "./itemart";
@@ -232,6 +235,25 @@ function onCard(i: number): void
     app.struck = targetFoe(b);
     dispatch({ t: "card", i, e: app.struck });
 }
+/** 手札を持ち上げて出す操作（handdrag.ts）が、ゲームに聞くこと・頼むこと */
+const handHost: HandHost = {
+    card: i => stageEl.dataset.screen === "battle" && !app.mergeMode && !stageEl.querySelector(".over,.settings,.ask") ? battleOf(app.run as Run, ME)?.st[ME]?.hand[i] : undefined,
+    affordable: i => { const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i]; return !!b && !!s && !!c && !s.done && cardCost(b, ME, c) <= s.energy; },
+    target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
+    mid: () => handMid(),
+    stamp: () => { const b = battleOf(app.run as Run, ME), s = b?.st[ME]; return JSON.stringify([b?.turn, s?.played, s?.hand]); },
+    play: (i, foe) =>
+    {
+        const b = battleOf(app.run as Run, ME);
+        if (!b) return true;
+        if (foe !== null) app.target = foe;      // ねらって出した敵を、そのまま「狙う敵」にする（次に短く押して出すときも、同じ敵に当たる）
+        app.struck = targetFoe(b); app.bmsg = "";
+        dispatch({ t: "card", i, e: app.struck });
+        return !app.room || app.room.isHost;
+    },
+    tell: text => { const bar = stageEl.querySelector<HTMLElement>("#stage>.bar"); if (!bar) return; bar.dataset.was ??= bar.textContent ?? ""; bar.textContent = text ?? bar.dataset.was; },
+};
+
 /** ターンを終える前に、聞き返すか（設定の「終了の確認」）。出せるカードが無いのに聞くと、うるさいだけなので聞かない */
 function asksBeforeEnd(): boolean
 {
@@ -444,18 +466,13 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
-const HAND_MID = 384, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
+const handMid = (): number => prefs.left ? SIZE.stageW - HAND.mid : HAND.mid, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
 
-/** 手札を、扇のように並べる。数とコストは、いまの強化・パッシブを入れたものを出す */
+/** 手札を、扇のように並べる（並べ方は handfan.ts）。数とコストは、いまの強化・パッシブを入れたものを出す */
 function handHtml(b: Battle, pl: number, ro = false): string
 {
-    const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
-    const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
-    return hand.map((c, i) =>
-    {
-        const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak });
-    }).join("");
+    const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl), places = fan(hand.length, handMid());
+    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak })).join("");
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -585,7 +602,8 @@ function battleHtml(pl: number = ME): string
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
         '<div class="fx" id="fx" style="width:170px"></div><div class="call" id="call"></div>' +
-        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
+        // 帯は、カードの足もとより手前に出す。文字だけなので、押す操作は通す（ふさぐと、40に広げてある山札・捨て札の押せる所の、下の端が押せなくなる）
+        '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px;z-index:2;pointer-events:none">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い")) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
 
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
@@ -1082,7 +1100,10 @@ function render(): void
     app.loot.fx = null;
     const hit = showFx();      // hit＝自分の攻撃が当たるまで（数字とダメージの動きは、当たる瞬間に出す）
     mountFoes(hit);
-    if (mountBattleFx(stageEl, inBattle ? battleOf(app.run as Run, seen) : null, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
+    const fighting = inBattle ? battleOf(app.run as Run, seen) : null;
+    if (mountBattleFx(stageEl, fighting, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
+    mountHandFx(stageEl, fighting, seen);
+    mountHand();
 }
 
 // ---------- 部屋（仲間と遊ぶ） ----------
@@ -1269,6 +1290,7 @@ function fit(): void
 /** Esc：いちばん手前に開いている物を閉じる。何も開いていなければ、設定を開く */
 function onEsc(): void
 {
+    if (cancelHand()) return;                                               // 持ち上げているカードを、手札に戻す
     if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
     if (settingsOpen()) escSettings();
@@ -1284,6 +1306,7 @@ export function start(stage: HTMLElement, rot: HTMLElement): void
     stageEl = stage; rotEl = rot;
     loadPrefs(stage);
     addEventListener("keydown", e => { if (e.key === "Escape" && !e.repeat) onEsc(); });
+    initHand(stage, handHost);
     stage.addEventListener("click", onClick);
     stage.addEventListener("input", e =>
     {

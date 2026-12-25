@@ -48,8 +48,8 @@ async function bot0(u)
         for (let k = 0; k < 3; k++)
         {
             if ((await screen(p)) !== "battle") return;
-            const c = (await p.$(".card.t-atk")) || (await p.$(".card"));
-            if (!c) break; await c.click(F); await sleep(40);
+            const c = (await p.$(".card.hand.t-atk")) || (await p.$(".card.hand"));
+            if (!c) break; await c.evaluate(e => e.click()); await sleep(40);      // 引いた直後のカードは、山札から飛んでくる途中なので、場所ではなくカードそのものを押す（場所を押す・持ち上げる操作は e2e-hand.mjs で確かめる）
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
