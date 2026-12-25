@@ -11,6 +11,8 @@ export interface CharDef { id: string; name: string; role: string; start: boolea
 export const CHARACTERS: readonly CharDef[] = data.characters as CharDef[];
 export const charDef = (id: string | undefined): CharDef | undefined => CHARACTERS.find(c => c.id === id);
 export const EXCLUSIVE_PERCENT = data.exclusivePercent;
+/** まとめて出す n 枚のうち、ふつうのカードの最大の枚数。1枚ずつ引く宝箱と商人には、効かない */
+export const PLAIN_MAX = data.plainMax;
 
 /** キャラ選択の画面で選べるキャラ。いまは、はじめから使える5体だけ（ほかの15体は、絵と、解放条件を数える仕組みがまだ無い） */
 export const PLAYABLE: readonly CharDef[] = CHARACTERS.filter(c => c.start);
@@ -30,6 +32,7 @@ export const roleCardIds = (role: string): string[] => ((data.roles as Record<st
 /**
  * そのキャラ向けに、カードを n 枚選ぶ（重ならない）。専用カードは exclusivePercent の確率。
  * 専用が尽きたら共通から、共通が尽きたら専用から。scale は階の強さ。
+ * ふつうのカードは PLAIN_MAX 枚まで。同じ名前で数字だけ違うカードが並ぶと、大きいほうを取るだけで、迷わないため
  */
 export function cardsForChar(charId: string | undefined, n: number, scale: number, rng: Rng): Card[]
 {
@@ -41,7 +44,8 @@ export function cardsForChar(charId: string | undefined, n: number, scale: numbe
     const out: Card[] = [];
     for (let k = 0; k < n; k++)
     {
-        const wantEx = def !== undefined && rng.int(100) < EXCLUSIVE_PERCENT;
+        const full = out.filter(c => c.id === undefined).length >= PLAIN_MAX;
+        const wantEx = def !== undefined && (rng.int(100) < EXCLUSIVE_PERCENT || full);     // くじは、いつも引く（枚数の決まりを変えても、乱数の進み方が変わらないように）
         const c = (wantEx ? ex.shift() ?? common.pop() : common.pop() ?? ex.shift());
         if (c) out.push(c);
     }
