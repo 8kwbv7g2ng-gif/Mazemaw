@@ -27,9 +27,9 @@ const PICK = { head: 56, top: 80, crestY: 172, crest: 198, grow: 1.06, name: 186
 
 const loaded = new Map<string, HTMLImageElement>();
 /** 押した瞬間に、焼けた絵が遅れて出ないように、先に読んでおく */
-export function preloadCrests(ids: readonly string[]): void
+export function preloadCrests(ids: readonly string[], looks: readonly ("iron" | "hot")[] = ["iron", "hot"]): void
 {
-    for (const url of ids.flatMap(id => [crestUrl(id, "iron"), crestUrl(id, "hot")]))
+    for (const url of ids.flatMap(id => looks.map(k => crestUrl(id, k))))
     {
         if (loaded.has(url)) continue;
         const im = new Image(); im.src = url; loaded.set(url, im);

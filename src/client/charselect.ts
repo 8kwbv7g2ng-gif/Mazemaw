@@ -4,6 +4,7 @@
 import { activesOf, CHARACTERS, charDef, isPlayable, LobbyPlayer, MAX_FLOOR, ownCards, passiveOptions, PLAYABLE, roleName } from "../core";
 import { sayHtml } from "./cardtext";
 import { cardHtml } from "./cardview";
+import { crestUrl, hasCrest } from "./crest";
 import { faceHtml, standHtml } from "./hero";
 import { face } from "./hud";
 import { SIZE } from "./skin";
@@ -16,8 +17,11 @@ const TILE = { w: 64, h: 52, gap: 6, gapY: 10, group: 18, label: 302, top: 324, 
 const TEAM = { top: 58, step: 45, face: 34 } as const;
 /** 決定ボタンの場所。押せないときに後ろへ敷く板（.chrplate）も、同じ場所に置く */
 const OK_AT = "left:566px;top:244px;width:220px;height:48px";
-/** パッシブの一覧。3階×3つ。x＝札の左端（その左に階の名前）、w・h＝札の大きさ、gap＝札の間 */
-const PASSIVE = { x: 62, top: 72, w: 236, h: 96, gap: 8 } as const;
+/**
+ * パッシブの一覧。3階×3つ。x＝札の左端（その左に階の名前）、w・h＝札の大きさ、gap＝札の間、crest＝左に置く紋章の大きさ。
+ * 紋章の分だけ文の幅がせまくなって行が増えるので、札を広く・高くした（変更前 x 62・top 72・w 236・h 96・gap 8）
+ */
+const PASSIVE = { x: 52, top: 58, w: 241, h: 104, gap: 6, crest: 62 } as const;
 /** 役割の印。ほかの画面で使っている絵から、意味の近い物を選んだ（仮） */
 const ROLE_ICON: Record<string, string> = { attack: "fight", defense: "shield", support: "horn", heal: "heart", luck: "coin" };
 
@@ -75,7 +79,10 @@ export function charPassivesHtml(sel: string): string
     {
         const y = PASSIVE.top + f * (PASSIVE.h + PASSIVE.gap);
         return '<div class="abs hd chrfloor" style="top:' + y + "px;height:" + PASSIVE.h + 'px">' + (f + 1) + "階</div>" + passiveOptions(sel, f + 1).map((d, i) =>
-            '<div class="abs chrpas" style="left:' + (PASSIVE.x + i * (PASSIVE.w + PASSIVE.gap)) + "px;top:" + y + "px;width:" + PASSIVE.w + "px;height:" + PASSIVE.h + 'px"><b class="hd">' + esc(d.name) + "</b>" + (activesOf([d.id]).length ? "<small>ボタンで使う</small>" : "") + "<div>" + sayHtml(d.text) + "</div></div>").join("");
+        {
+            const pic = hasCrest(d.id), use = activesOf([d.id]).length ? "<small>ボタンで使う</small>" : "";      // 紋章の無いキャラ（まだ使えない）は、同じ絵が9つ並ぶだけなので、文字だけにする
+            return '<div class="abs chrpas' + (pic ? " pic" : "") + '" style="left:' + (PASSIVE.x + i * (PASSIVE.w + PASSIVE.gap)) + "px;top:" + y + "px;width:" + PASSIVE.w + "px;height:" + PASSIVE.h + 'px">' + (pic ? '<img alt="" draggable="false" src="' + crestUrl(d.id, "hot") + '" width="' + PASSIVE.crest + '" height="' + PASSIVE.crest + '">' : "") + '<div class="tx"><b class="hd">' + esc(d.name) + "</b>" + (pic ? "" : use) + "<div>" + sayHtml(d.text) + "</div>" + (pic ? use : "") + "</div></div>";
+        }).join("");
     }).join("");
     return '<div class="over chrpasview"><div class="abs hd chrpastitle">' + esc(charDef(sel)?.name ?? "") + 'のパッシブ<small>階のはじめに、3つから1つ選ぶ。選んだものは、最後まで残る</small></div>' + rows +
         '<button class="btn go" data-act="chrpasclose" style="left:300px;top:394px;width:200px;height:44px">閉じる</button></div>';
