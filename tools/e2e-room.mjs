@@ -24,7 +24,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
+const bar = async p => { await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); return bar0(p); };      // 「敵のターン」を見せている間は、前のラウンドの画面なので、終わるまで待つ
+const bar0 = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 
 async function open(name)
 {

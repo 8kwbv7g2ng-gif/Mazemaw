@@ -1,11 +1,11 @@
 // 手札の動き（仮の見た目。Slay the Spire 2 の動き方を参考に、2026-12-25 ユーザーの指示で足した）。
-//   引く：山札から1枚ずつ、弧をえがいて飛んできて、大きくなりながら手札に入る。出す：画面のまん中を通って、捨て札へ飛ぶ。番の終わり：残った手札が、捨て札へまとめて飛ぶ。
+//   引く：（番の始まりは、「敵のターン」を見せ終わってから）山札から1枚ずつ、弧をえがいて飛んできて、大きくなりながら手札に入る。出す：画面のまん中を通って、捨て札へ飛ぶ。番の終わり：残った手札が、捨て札へまとめて飛ぶ（「敵のターン」の始まり。sweepHand）。
 // 何が起きたかは battlediff.ts が状態の差から見つける（仲間の画面や観戦でも、同じように見せられる）。動いている間も、カードは押せる。
 // 手札に残る物は、作り直されたカードそのものを、始まった時刻から続けて動かす。無くなる物は、写しを battlefx.ts の重ねに置いて動かす。
 import type { Battle } from "../core";
 import { calm } from "./backdrop";
 import { DRAWN, MADE, handMoves, snap, type Shot } from "./battlediff";
-import { ghost, play, run, spot, type Slot } from "./battlefx";
+import { ghost, play, run, showLayer, spot, type Slot } from "./battlefx";
 import type { Pt } from "./mapshape";
 import { HAND } from "./skin";
 
@@ -27,7 +27,7 @@ interface Place extends Slot { rot: number; down: number }
 /** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす */
 interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide" }
 
-let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null;
+let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null, swept = false;      // swept＝手札は、もう捨て札へ飛ばした
 
 /** 次に無くなるカードは、手札の場所ではなく、ここから飛ばす（handdrag.ts が、離した直後に呼ぶ）。null で取り消す */
 export function leaveFrom(o: Origin | null): void { origin = o; }
@@ -48,7 +48,8 @@ const sample = <X>(make: (t: number) => X): X[] => Array.from({ length: STEPS + 
 /** 戦闘の画面を作り直したあと、battlefx.ts の mountBattleFx の次に、毎回呼ぶ。戦闘の外では b を渡さない */
 export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, who: number): void
 {
-    const prev = last?.who === who ? last : null, old = places, before = moves, from = origin;
+    const prev = last?.who === who ? last : null, old = places, before = moves, from = origin, gone = swept;
+    swept = false;
     last = b ? snap(b, who) : null;
     places = b ? Array.from(stage.querySelectorAll<HTMLElement>("#stage>.card.hand"), el => ({ el, x: el.offsetLeft, y: el.offsetTop, rot: parseFloat(el.style.getPropertyValue("--r")), down: parseFloat(el.style.getPropertyValue("--y")) })) : [];
     moves = [];
@@ -58,14 +59,14 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     m.from.forEach((k, i) =>
     {
         const was = old[k], to = places[i], kept = before[k];
-        if (k === DRAWN) moves[i] = { start, at: (prev === null ? T.start : fresh ? T.turn : T.more) + order++ * T.gap, dx: 0, turn: 0, kind: "deal" };
+        if (k === DRAWN) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal" };
         else if (kept && start < kept.start + kept.at + spanOf(kept)) moves[i] = kept;
         else moves[i] = was && to && !merged && was.x !== to.x ? { start, at: 0, dx: was.x - to.x, turn: was.rot - to.rot, kind: "slide" } : null;      // 合成のあとに詰まる動きは、battlefx.ts が見せる
     });
     if (order) bump(stage, "draw", T.gap * order, start, moves.find(x => x?.kind === "deal")?.at ?? 0);
     const deck = pileOf(stage, "draw");
     places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, deck); });
-    if (merged || !prev) return;
+    if (merged || !prev || (fresh && gone)) return;
     const heap = pileOf(stage, "disc"), kept = (now.people[who]?.spent.length ?? 0) > (prev.people[who]?.spent.length ?? 0);
     let k = 0;
     for (const i of m.gone)
@@ -78,6 +79,21 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     if (m.played >= 0) origin = null;
     if (k) bump(stage, "disc", k * T.tossGap, start, T.toss * 0.8);
     else if (m.played >= 0 && kept) bump(stage, "disc", 0, start, T.out * 0.94);
+}
+
+/**
+ * 「敵のターン」を見せ始めるときに呼ぶ（app.ts の showFoeTurn）。いま描いてある手札を、捨て札へ飛ばす。
+ * 画面は、敵のターンが終わるまで前のラウンドのままなので、手札は隠し、捨て札の枚数も、飛んだ分だけ先に増やす
+ */
+export function sweepHand(stage: HTMLElement): void
+{
+    if (calm() || !places.length) return;
+    const start = performance.now(), heap = pileOf(stage, "disc"), count = stage.querySelector('[data-pile="disc"] b');
+    showLayer();
+    places.forEach((p, k) => { toss(p, heap, start, k * T.tossGap); p.el.style.visibility = "hidden"; });
+    bump(stage, "disc", places.length * T.tossGap, start, T.toss * 0.8);
+    if (count) count.textContent = String(Number(count.textContent) + places.length);
+    swept = true;
 }
 
 const spanOf = (m: Move): number => m.kind === "deal" ? T.fly : T.slide;

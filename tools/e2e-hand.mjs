@@ -85,8 +85,11 @@ async function mouse(p)
     await drag(await find(p, ""), [400, 180]); const s7 = await look(p); await p.mouse.up(); await wait(p, 350); const s8 = await look(p);
     ok("エネルギーが足りないと、理由が出て、手札へ戻る", s7.bar.includes("エネルギーが足りない") && s8.hand === s6.hand && s8.held === 0 && s8.hidden === 0, s7.bar);
     await p.click("[data-act=end]", F); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F);
-    const s9 = await look(p), left = await p.evaluate(() => document.querySelectorAll(".ghost.hand").length);
-    ok("番が終わると、残った手札が捨て札へ飛び、新しい5枚を引く", s9.hand === 5 && left === s6.hand, s9.hand + "枚・飛んだ " + left);
+    const s9 = await p.evaluate(() => ({ foe: document.getElementById("stage").classList.contains("foeturn"), fly: document.querySelectorAll(".ghost.hand .card").length, seen: [...document.querySelectorAll(".ghost.hand .card")].every(e => getComputedStyle(e).opacity === "1" && e.getBoundingClientRect().width > 5) }));      // 濃さだけでは、重ねごと隠れていても気づけない
+    ok("番が終わると、敵のターンの始まりに、残った手札が捨て札へ飛ぶ", s9.foe && s9.fly === s6.hand && s9.seen, JSON.stringify(s9) + " 残り " + s6.hand);
+    await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
+    const s10 = await look(p), again = await p.evaluate(() => document.querySelectorAll(".ghost.hand").length), deal = await p.evaluate(() => document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8));
+    ok("自分のターンになると、新しい5枚を引く（前の手札が、もう1度飛ばない）", s10.hand === 5 && again === 0 && deal, s10.hand + "枚・飛んだ " + again + "・引く動き " + deal);
 }
 
 /** 指：スマホ */

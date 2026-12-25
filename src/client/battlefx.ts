@@ -319,6 +319,9 @@ function put(cls: string, p: Pt, html = ""): HTMLElement
     return el;
 }
 
+/** 重ねを見せる。「ターンを終える？」の聞き返しの間は隠してある（mountBattleFx）が、敵のターンに入るときは画面を作り直さないので、隠れたままになる */
+export function showLayer(): void { if (layer) layer.hidden = false; }
+
 /** 手札のカードの写しを、同じ場所に置く */
 export function ghost(card: Slot, tag: Hold["tag"] | "hand"): HTMLElement
 {
