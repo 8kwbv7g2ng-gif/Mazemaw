@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>効果音の聞き比べ</title>
+<meta name="claude:search" content="ゲーム Mazemaw の効果音の候補を聞き比べるページ。5つの案があり、それぞれにボタン・カード・攻撃・守り・コインなど12の音が入っている。案ごとに、戦いのまねを音楽つきで通して聞ける。場面ごとに別の案の音へ替えられて、選んだ内容をコピーできる。夜の迷宮の絵を使った暗い画面で、音の見本帳のような形。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#14111a;--panel:#2f2838;--ink:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--line:#4a4254;--go:#4a3a20}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:210px}
+h1,h2,b,button{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400}
+.in{width:100%;max-width:980px;margin:auto;padding:0 max(16px,4vw)}
+header{min-height:min(50vw,380px);display:flex;align-items:flex-end;background:linear-gradient(transparent 45%,var(--bg)),url(img/battle.webp) center/cover}
+header .in{margin-bottom:0;padding-bottom:10px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:0;text-shadow:0 2px 12px var(--bg)}
+h2{font-size:clamp(26px,4.4vw,34px);line-height:1.15;margin:44px 0 4px}
+p{margin:6px 0;max-width:44em}
+button{font-size:16px;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:8px;cursor:pointer;min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible{outline:3px solid #7fe3ff;outline-offset:2px}
+.gold,button[aria-pressed=true]{background:var(--go);border-color:var(--gold);color:var(--gold)}
+#sets{display:grid;gap:10px;margin-top:12px}
+#sets>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;background:var(--panel);border-radius:10px;padding:12px 14px;border:2px solid transparent}
+#sets>.now{border-color:var(--gold)}
+#sets b{font-size:21px;line-height:1.25}
+#sets small{display:inline-block;font:700 13px "Zen Maru Gothic",sans-serif;color:#1e1a24;background:var(--gold);border-radius:4px;padding:1px 7px;margin-inline-start:8px;vertical-align:3px}
+#sets span{display:block;font-size:14px;line-height:1.5;color:var(--sub)}
+#rows{margin-top:10px}
+#rows>div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#rows>.now{background:linear-gradient(90deg,#3a2f22,transparent)}
+#rows b{font-size:18px;line-height:1.3}
+.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.five button{padding:0;font-size:18px}
+footer{position:fixed;inset:auto 0 0;background:#1e1a24;border-top:2px solid var(--line);padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+footer .in{display:grid;gap:8px}
+#say{font-size:17px;line-height:1.4;min-height:1.4em;color:var(--gold)}
+#sum{font-size:14px;line-height:1.45;color:var(--sub);max-height:4.4em;overflow-y:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.row label{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}
+input{accent-color:var(--gold)}input[type=range]{width:110px;height:44px}input[type=checkbox]{width:22px;height:22px}
+#copy{margin-inline-start:auto}
+@media(max-width:560px){#sets>div{grid-template-columns:1fr 1fr}#sets>div>div{grid-column:1/-1}#rows>div{grid-template-columns:minmax(0,1fr)}.vol{display:none!important}.row button{padding:0 11px;font-size:15px}.row{gap:6px 8px}}
+</style></head><body>
+<header><div class="in"><h1>効果音の聞き比べ</h1></div></header>
+<div class="in">
+<p>音のそろえ方を、5つ作りました。まず「通しで聞く」を押して、戦いのまね（約20秒）を聞き比べてください。気に入った案の「この案にする」を押し、合わない音だけ、下の表で別の番号に替えられます。決まったら「内容をコピー」を押して、チャットに貼ってください。音が出ないときは、スマホの消音（マナーモード）を切ってみてください。</p>
+<h2>5つの案</h2><div id="sets"></div>
+<h2>場面ごとの音</h2><p>番号は、上の案の番号です。押すと鳴り、その音に替わります。</p><div id="rows"></div>
+</div>
+<footer><div class="in"><div id="say" role="status">「通しで聞く」を押すと、始まります</div><div id="sum"></div>
+<div class="row"><button id="mine">選んだ音を通しで聞く</button><button id="stop">止める</button><label><input id="bgm" type="checkbox" checked>音楽も流す</label><label class="vol">音量<input id="vol" type="range" min="0" max="100" value="70"></label><button id="copy" class="gold">内容をコピー</button></div></div></footer>
+<script src="sounds.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), KEY='mazemaw-se-pick', PAD=.25;
+let sel=Object.fromEntries(SLOTS.map(s=>[s.id,'1']));
+try{ const o=JSON.parse(localStorage.getItem(KEY)); for(const s of SLOTS) if(SETS.some(t=>t.id===o?.[s.id])) sel[s.id]=o[s.id] }catch{}
+$('#sets').innerHTML=SETS.map(s=>`<div data-set="${s.id}"><div><b>${s.id}　${s.name}${s.best?'<small>おすすめ</small>':''}</b><span>${s.about}</span></div><button data-do="play" aria-label="案${s.id} ${s.name}を通しで聞く">通しで聞く</button><button data-do="take" aria-label="案${s.id} ${s.name}にする">この案にする</button></div>`).join('');
+$('#rows').innerHTML=SLOTS.map(s=>`<div data-slot="${s.id}"><b>${s.name}</b><div class="five">${SETS.map(t=>`<button data-k="${t.id}" aria-label="${s.name}：案${t.id} ${t.name}">${t.id}</button>`).join('')}</div></div>`).join('');
+// 戦いのまね：[始まる秒, 音, 画面に出す言葉]。言葉の無い行は、前の言葉のまま
+const DEMO=[[.6,'turn','自分の番'],[1.5,'draw','カードを引く'],[1.63,'draw'],[1.76,'draw'],[1.89,'draw'],[2.02,'draw'],[3.1,'play','攻撃のカードを出す'],[3.35,'hit','攻撃が当たる'],[4.6,'play','守りのカードを出す'],[4.8,'guard','守る'],[5.9,'button','ターン終了を押す'],[6.9,'hurt','敵の攻撃を受ける'],[8.1,'turn','自分の番'],[9.1,'merge','カードを合成する'],[10.9,'play','できたカードを出す'],[11.15,'hit','攻撃が当たる'],[12.2,'win','戦いに勝つ'],[14.6,'coin','コインをもらう'],[16,'step','地図を進む'],[16.45,'step'],[16.9,'step'],[17.35,'step'],[18.3,'chest','宝箱を開ける']], END=20.6;
+let ac,out,run=null; const bufs={};
+const file=async p=>bufs[p]??=await ac.decodeAudioData(await (await fetch(p)).arrayBuffer());
+const setVol=()=>{ if(out) out.gain.setTargetAtTime((+$('#vol').value/100)**1.6*1.77,ac.currentTime,.03) };
+function wake(){ if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.connect(ac.destination); setVol() } return ac.resume() }
+function sound(b,at,gain,rate=1){ const s=ac.createBufferSource(), g=ac.createGain(); s.buffer=b; s.playbackRate.value=rate; g.gain.value=gain; s.connect(g).connect(out); s.start(at); return {s,g} }
+// 大きさは、ゲームのはじめの設定（全体8・音楽6・効果音8）と同じ比
+const SE=.64, BGM=.48;
+function stop(msg='止めました'){ if(run){ run.t.forEach(clearTimeout); for(const {s,g} of run.on){ g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0,ac.currentTime,.05); try{s.stop(ac.currentTime+.4)}catch{} } run=null } mark(); if(msg) $('#say').textContent=msg }
+function mark(slot,set){ document.querySelectorAll('.now').forEach(e=>e.classList.remove('now')); if(slot) $(`[data-slot=${slot}]`).classList.add('now'); if(set) $(`[data-set="${set}"]`)?.classList.add('now') }
+async function demo(pick,title,set){
+  await wake(); stop(''); const my=run={t:[],on:[]}; $('#say').textContent='読みこみ中…';
+  let fight,walk; try{ await Promise.all(SLOTS.map(s=>file(`se/${s.id}${pick[s.id]}.mp3`))); if($('#bgm').checked) [fight,walk]=await Promise.all(['bgm/battle.mp3','bgm/map.mp3'].map(file)) }catch{ if(run===my){ run=null; $('#say').textContent='読みこめませんでした。もう一度押してください' } return }
+  if(run!==my) return; const t0=ac.currentTime+.1;
+  if(fight) for(const [b,a,z] of [[fight,0,13.2],[walk,13.6,END]]){ const p=sound(b,t0+a,0); p.g.gain.setValueAtTime(0,t0+a); p.g.gain.linearRampToValueAtTime(BGM,t0+a+.5); p.g.gain.setValueAtTime(BGM,t0+z-1); p.g.gain.linearRampToValueAtTime(0,t0+z); p.s.stop(t0+z+.1); my.on.push(p) }
+  let n=0; for(const [t,id,text] of DEMO){ const rep=!text||id==='draw'||id==='step'; my.on.push(sound(bufs[`se/${id}${pick[id]}.mp3`],t0+t,SE,rep?[1,1.05,.96,1.03,.98][n++%5]:1)); if(text) my.t.push(setTimeout(()=>{ mark(id,set); $('#say').textContent=title+'　'+text },(t+.1)*1000)) }
+  my.t.push(setTimeout(()=>{ if(run===my) stop(title+'　おわり') },END*1000));
+}
+async function one(id,k){ await wake(); stop(''); const my=run={t:[],on:[]}; try{ const b=await file(`se/${id}${k}.mp3`); if(run!==my) return; my.on.push(sound(b,ac.currentTime,SE)); mark(id); $('#say').textContent=SLOTS.find(s=>s.id===id).name+'　'+k+' '+SETS.find(s=>s.id===k).name; my.t.push(setTimeout(()=>{ if(run===my){ run=null; mark() } },b.duration*1000+300)) }catch{ $('#say').textContent='音を読みこめませんでした。もう一度押してください' } }
+const main=()=>{ const c={}; for(const s of SLOTS) c[sel[s.id]]=(c[sel[s.id]]||0)+1; const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; return {k,diff:SLOTS.filter(s=>sel[s.id]!==k)} };
+function text(){ const {k,diff}=main(); return `案${k}「${SETS.find(s=>s.id===k).name}」`+(diff.length?'。ただし、'+diff.map(s=>s.name+'＝'+sel[s.id]).join('、'):'') }
+function show(){
+  for(const r of document.querySelectorAll('[data-slot]')) r.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',sel[r.dataset.slot]===b.dataset.k));
+  for(const r of document.querySelectorAll('[data-set]')){ const all=SLOTS.every(s=>sel[s.id]===r.dataset.set), b=r.querySelector('[data-do=take]'); b.setAttribute('aria-pressed',all); b.textContent=all?'この案にした':'この案にする' }
+  $('#sum').textContent='選んだ音：'+text();
+}
+function keep(){ try{localStorage.setItem(KEY,JSON.stringify(sel))}catch{} show() }
+$('#sets').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const k=b.closest('[data-set]').dataset.set; if(b.dataset.do==='take'){ for(const s of SLOTS) sel[s.id]=k; keep() } else demo(Object.fromEntries(SLOTS.map(s=>[s.id,k])),`${k} ${SETS.find(s=>s.id===k).name}`,k) };
+$('#rows').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const id=b.closest('[data-slot]').dataset.slot; sel[id]=b.dataset.k; keep(); one(id,b.dataset.k) };
+$('#mine').onclick=()=>demo({...sel},'選んだ音'); $('#stop').onclick=()=>{ if(ac) stop() }; $('#vol').oninput=setVol;
+$('#copy').onclick=async()=>{ const t='効果音は、'+text(); try{ await navigator.clipboard.writeText(t); $('#copy').textContent='コピーした' }catch{ $('#sum').textContent=t; $('#copy').textContent='上の文を長押し' } setTimeout(()=>{ $('#copy').textContent='内容をコピー' },2500) };
+show();
+}
+</script></body></html>
