@@ -70,8 +70,8 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
 
 /**
  * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。

@@ -23,7 +23,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 
 ## Code → Design（デザインへの質問・依頼）
 
-- 2026-12-23 #37：「階の最初にパッシブを3つから1つ選ぶ画面」を、モックなしの仮の見た目で入れた（`src/client/app.ts` の `passiveHtml`）。戦闘の「1戦に1回」ボタン（`skillHtml`）も仮（2026-12-24 左下にエネルギーの玉が入ったので、仲間の行の下へ移した）。モックをもらえたら差し替える
+- 2026-12-23 #37：「階の最初にパッシブを3つから1つ選ぶ画面」を、モックなしの仮の見た目で入れた（`src/client/app.ts` の `passiveHtml`）。戦闘の「1戦に1回」ボタン（`skillHtml`）も仮（2026-12-24 左下にエネルギーの玉が入ったので、仲間の行の下へ移した）。モックをもらえたら差し替える。2026-12-24 キャラを選ぶ画面（`src/client/charselect.ts`）も、同じくモックなしの仮で入れた
 - 2026-12-23 #40〜#44：最初の5人の絵をゲームに入れた。AI の絵は完成品にも使うと、ユーザーが決めた。待機の動きは Code の形（`src/client/hero.ts`）を使用中。部品と見本は受け取った
 - 2026-12-23 #11 階ごとの戦闘の背景を、Code がコードで描いて入れた（仮：`src/client/art/bg_floor*.webp`。光のゆれと舞うチリは `src/client/backdrop.ts`）。世界観はユーザーがOK。キャラには背景の光を当てている（`src/client/relight.ts`）。ふつうの敵30体の絵も、Code がコードで描いて入れた（仮：`src/client/art/foe/`。待機・攻撃・ダメージは共通、大技と倒れ方は1体ずつの動き付き。技の光・技の名前の帯・大技の効果の表示（主人公の左の札）・敵の頭の上の印（次の行動。`src/client/intent.ts`）も Code の仮。ボスは元の仮の絵）。Design への依頼はまだ無い
 - 2026-12-23 #11 カードの絵を、Code がコードで描いて入れた（案A「道具」とユーザーが決めた。全役割の各66枚。カードの形は `src/client/cardview.ts` と `style.css` の `.play`）。Design への依頼は無し
@@ -33,6 +33,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
 - 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い。ゲーム中の設定画面を、5つの見本からユーザーが選んだ「手札」の形で、Code が入れた（`src/client/settingsview.ts`。見本は `Tools/style-samples/settings-look/`）。プレイヤーの表記も、上の帯＝自分・左＝仲間に変えた（`src/client/hud.ts`）。敵の体力も同じ形の棒にし、山札と捨て札の枚数を足した。古いモックの「上に4つの枠」は、使わない
 - 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。Design への依頼はまだ無い
+- 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、#28 のイラストを使う
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shown, isDoneFor } from "../../src/core";
-import { Rng, allWaiting, canJoinBoss, canMove, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
+import type { Tile, TileType } from "../../src/core";
+import { Rng, allWaiting, canJoinBoss, canMove, farMoves, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
 
 const fresh = (players = 2, seed = 3): FloorState => newFloorState(new Rng(seed), players);
 
@@ -22,7 +23,7 @@ describe("floor（1マスずつ進む）", () =>
         for (const p of fs.players) { expect(fs.step[p]).toBe("move"); expect(fs.pos[p]).toEqual(fs.map.start); }
         expect(fs.round).toBe(1);
     });
-    it("動けるのは、上下左右の隣の通路だけ（斜め・2マス先・壁・地図の外は不可）", () =>
+    it("動けるのは、上下左右の隣の通路だけ（斜め・踏んでいない2マス先・壁・地図の外は不可）", () =>
     {
         const fs = fresh(); const [sx, sy] = fs.map.start;
         const t = (x: number, y: number) => fs.map.tiles[y]?.[x];
@@ -52,6 +53,81 @@ describe("floor（1マスずつ進む）", () =>
         expect(visible(fs, sx + 1, sy)).toBe(e.tile);
         expect(visible(fs, sx + 3, sy)).toBe("fog");
         expect(e.first).toBe(true);
+    });
+});
+
+/** 横1列の道（左はしがスタート）に、指定の種類のマスを並べる。全部、もう踏んで片づいた所にする（テスト用） */
+function corridor(types: TileType[]): FloorState
+{
+    const fs = fresh(2), n = types.length;
+    const row = types.map(type => ({ type, seen: true, cleared: type !== "shop", trod: [0, 1] }));
+    const wall = (): Tile[] => types.map(() => ({ type: "wall" as const, seen: false, cleared: false }));
+    fs.map = { w: n, h: 3, start: [0, 1], boss: [-1, -1], tiles: [wall(), row, wall()] };
+    fs.pos = { 0: [0, 1], 1: [0, 1] };
+    return fs;
+}
+
+describe("floor（踏んだマスへ、飛ばして行く）", () =>
+{
+    const xs = (fs: FloorState): number[] => farMoves(fs, 0).map(m => m.at[0]);
+    it("離れた踏んだマスへ、一度に行ける。続けて進める", () =>
+    {
+        const fs = corridor(["start", "empty", "fight", "shop", "empty"]);
+        expect(xs(fs)).toEqual([2, 3, 4]);                                                  // 隣（1）は moves の分。商人は飛ばしてよい
+        expect(move(fs, 0, 4, 1)!.event).toBe(false);
+        expect(fs.pos[0]).toEqual([4, 1]); expect(fs.step[0]).toBe("move");
+        expect(canMove(fs, 0, 0, 1)).toBe(true);
+    });
+    it("自分が踏んでいないマスと壁は、行き先にも、通り道にもできない（仲間だけが踏んだマスも同じ）", () =>
+    {
+        const fs = corridor(["start", "empty", "empty", "empty", "empty"]);
+        fs.map.tiles[1]![3]!.trod = [1]; expect(xs(fs)).toEqual([2]); expect(farMoves(fs, 1).map(m => m.at[0])).toEqual([2, 3, 4]);
+        delete fs.map.tiles[1]![1]!.trod; expect(xs(fs)).toEqual([]);
+        fs.map.tiles[1]![1]!.trod = [0]; fs.map.tiles[1]![2]!.type = "wall"; expect(xs(fs)).toEqual([]);
+    });
+    it("曲がった先へも行ける。道がつながっていない踏んだマスへは行けない。1つ手前のマスも分かる", () =>
+    {
+        const fs = corridor(["start", "empty", "empty", "wall", "empty"]);
+        fs.map.tiles[0]![2] = { type: "empty", seen: true, cleared: true, trod: [0, 1] };
+        expect(farMoves(fs, 0)).toEqual([{ at: [2, 1], prev: [1, 1] }, { at: [2, 0], prev: [2, 1] }]);
+        expect(canMove(fs, 0, 2, 0)).toBe(true); expect(canMove(fs, 0, 4, 1)).toBe(false);
+    });
+    it("片づいていないマスがふさいでいても、回り道があれば行ける", () =>
+    {
+        const fs = corridor(["start", "fight", "empty"]);
+        fs.map.tiles[1]![1]!.cleared = false; expect(xs(fs)).toEqual([]);
+        for (let x = 0; x < 3; x++) fs.map.tiles[0]![x] = { type: "empty", seen: true, cleared: true, trod: [0, 1] };
+        expect(canMove(fs, 0, 2, 1)).toBe(true);
+    });
+    it("取っていない宝箱と、使っていない休憩所は飛び越えられる（仲間を運んでいるときも）。着いたときは、ふつうに入る", () =>
+    {
+        for (const type of ["chest", "rest"] as const)
+        {
+            const fs = corridor(["start", type, "empty", type]);
+            for (const x of [1, 3]) fs.map.tiles[1]![x]!.cleared = false;
+            expect(xs(fs)).toEqual([2, 3]);
+            fs.carrying = { 0: 1 }; expect(xs(fs)).toEqual([2, 3]);
+            expect(move(fs, 0, 3, 1)!.event).toBe(true); expect(farMoves(fs, 0)).toEqual([]);
+        }
+    });
+    it("罠とイベントは、済むまで飛び越えられない（行き先にはできる）", () =>
+    {
+        for (const type of ["trap", "mystery"] as const)
+        {
+            const fs = corridor(["start", "empty", type, "empty"]), t = fs.map.tiles[1]![2]!;
+            t.cleared = false; t.done = [1];
+            expect(xs(fs)).toEqual([2]); expect(farMoves(fs, 1).map(m => m.at[0])).toEqual([2, 3]);
+        }
+    });
+    it("戦闘とボスが残っているマスへは、離れた所からは入れない。隣からなら入れる", () =>
+    {
+        for (const type of ["fight", "boss"] as const)
+        {
+            const fs = corridor(["start", "empty", type, "empty"]);
+            fs.map.tiles[1]![2]!.cleared = false;
+            expect(xs(fs)).toEqual([]); expect(canMove(fs, 0, 2, 1)).toBe(false);
+            move(fs, 0, 1, 1); expect(canMove(fs, 0, 2, 1)).toBe(true);
+        }
     });
 });
 
