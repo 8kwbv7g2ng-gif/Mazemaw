@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS, defaultChar, isPlayable, Lobby, MAX_PLAYERS, newRun, parseMsg, PLAYABLE, PROTOCOL_VERSION } from "../../src/core";
+import { CHARACTERS, defaultChar, isPlayable, Lobby, MAX_PLAYERS, newRun, parseMsg, PLAYABLE, PROTOCOL_VERSION, roleName } from "../../src/core";
 
 describe("lobby（部屋の顔ぶれ）", () =>
 {
@@ -111,6 +111,8 @@ describe("キャラを選ぶ", () =>
         expect(new Set(PLAYABLE.map(c => c.role)).size).toBe(5);
         expect(CHARACTERS.filter(c => isPlayable(c.id)).length).toBe(5); expect(isPlayable(undefined)).toBe(false);
     });
+    it("役割の名前は、決めた英語で出る（2026-12-22 ユーザーの決定）", () =>
+        expect(PLAYABLE.map(c => roleName(c.role))).toEqual(["Slayer", "Guardian", "Tactician", "Cleric", "Wildcard"]));
     it("選んだキャラで始まる。選んでいない人は、番号から決まるキャラ", () =>
     {
         expect(newRun(5, 1, ["jack"]).members[0]!.char).toBe("jack");
