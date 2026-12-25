@@ -42,14 +42,14 @@ output{flex:1 1 240px;font-size:15px;overflow-wrap:anywhere}
 <body>
 <header>
 <h1>効果音の聞きくらべ</h1>
-<p>名前を押すと鳴ります。気に入ったら「これ」を押してください。鳴らないときは、端末の音量を上げてください。</p>
+<p>ゲーム用に配られている音の素材を使った、25の案です。名前を押すと鳴ります。気に入ったら「これ」を押してください。鳴らないときは、端末の音量を上げてください。</p>
 </header>
 <main id="list"></main>
 <footer><div><output id="answer"></output><button id="copy">返事をコピー</button></div></footer>
 <script>
 {
 const SOUNDS = /*SOUNDS*/[];
-const $ = id => document.getElementById(id), KEY = "mazemaw-sound-pick";
+const $ = id => document.getElementById(id), KEY = "mazemaw-sound-pick-2";
 let picked = {}, now = null, run = 0;
 try { picked = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 覚えられない端末では、選び直してもらう */ }
 
@@ -98,7 +98,7 @@ document.addEventListener("click", async e =>
     }
     else if (b.id === "copy" && reply())
     {
-        try { await navigator.clipboard.writeText("効果音：" + reply()); b.textContent = "コピーしました"; }
+        try { await navigator.clipboard.writeText("効果音（素材版）：" + reply()); b.textContent = "コピーしました"; }
         catch { b.textContent = "左の文を書き写してください"; }
     }
 });

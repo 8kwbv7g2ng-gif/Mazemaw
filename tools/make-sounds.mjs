@@ -1,9 +1,9 @@
 // 効果音の案を作り、聞きくらべのページ（Tools/style-samples/sound-look/index.html）に埋め込む。
-// 音の中身は tools/sound/list.mjs、作る部品は tools/sound/synth.mjs。素材も AI も使わず、計算だけで作る。
+// 音の中身は tools/sound/list.mjs、重ねる部品は tools/sound/mix.mjs、素材は tools/sound/src/（出どころは docs/assets-licenses.md）。
 // 使い方：node tools/make-sounds.mjs   （ffmpeg が要る。WAV も見たいときは WAV=出す場所）
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { loudness, render, SR, wav } from "./sound/synth.mjs";
+import { loudness, mix, SR, wav } from "./sound/mix.mjs";
 import { SOUNDS } from "./sound/list.mjs";
 
 const OUT = "Tools/style-samples/sound-look", BARS = 40;
@@ -14,9 +14,9 @@ const page = SOUNDS.map(s => ({
     id: s.id, name: s.name, when: s.when,
     takes: s.takes.map((t, i) =>
     {
-        const buf = render(t, s.level), peak = buf.reduce((m, v) => Math.max(m, Math.abs(v)), 0), step = buf.length / BARS;
+        const buf = mix(t.layers, s.level), peak = buf.reduce((m, v) => Math.max(m, Math.abs(v)), 0), step = buf.length / BARS;
         const start = Math.abs(buf[0]), db = v => (20 * Math.log10(v)).toFixed(1).padStart(6);
-        const wrong = !Number.isFinite(peak) || peak > 0.96 || start > 0.2 || buf.length / SR > 1.4;
+        const wrong = !Number.isFinite(peak) || peak > 0.96 || start > 0.2 || buf.length / SR > 1.4 || loudness(buf) < s.level * 0.6;
         if (wrong) bad++;
         console.log((s.id + (i + 1)).padEnd(9), (buf.length / SR).toFixed(2) + "秒", "最大" + db(peak) + "dB", "大きさ" + db(loudness(buf)) + "dB", wrong ? "← 要確認" : "");
         if (process.env.WAV) { mkdirSync(process.env.WAV, { recursive: true }); writeFileSync(process.env.WAV + "/" + s.id + (i + 1) + ".wav", wav(buf)); }
