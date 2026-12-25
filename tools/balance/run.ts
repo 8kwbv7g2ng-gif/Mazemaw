@@ -170,6 +170,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
             }
             else if (sc === "map") { if (moves(run.floor, p).length) walk(run, p, act(p)); }
             else if (sc === "event") eventTurn(run, p, o, brain, act(p));
+            else if (sc === "keep") { act(p)({ t: "keep", i: 0 }); moved = true; }      // いちばん強いものを残す（候補は強い順）
             else if (sc === "floorclear") { if (!run.ready.includes(p)) { if (!run.ready.length) log.rounds.push(run.floor.round); act(p)({ t: "next" }); moved = true; } }
             else if (sc === "battle")
             {

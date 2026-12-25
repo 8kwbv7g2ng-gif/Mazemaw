@@ -25,10 +25,17 @@ function decorate(text: string, put?: (k: "a" | "g") => string): string[]
             .replace(/、(?=.)/g, '<span class="cm">、</span><wbr>').replace(/(）?)。$/, (_, p: string) => (p ? '<span class="cm">）</span>' : "") + '<span class="cm">。</span>'));   // 「、」「。」の右の空きをつめる（行に入る字が増え、絵が広く残る）
 }
 
+/** 武器などの分と弱体を入れた、いまの数 */
+export function cardNums(c: Card, x: CardNums = {}): { a: number; g: number }
+{
+    const a = c.a + (x.ba ?? 0);
+    return { a: x.weak ? weaken(a) : a, g: c.g + (x.bg ?? 0) };
+}
+
 /** カードの文（HTML）。攻撃・守りの数は <b>、大事な言葉は <i> で囲む */
 export function cardLines(c: Card, x: CardNums = {}): string[]
 {
-    const a = c.a + (x.ba ?? 0), num = { a: x.weak ? weaken(a) : a, g: c.g + (x.bg ?? 0) };
+    const num = cardNums(c, x);
     return decorate(effDef(c)?.text ?? plain(c), k => "<b" + (k === "a" && x.weak ? ' class="low"' : "") + ">" + num[k] + "</b>");
 }
 

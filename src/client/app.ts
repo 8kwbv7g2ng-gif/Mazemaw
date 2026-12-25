@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, canMerge, keepsMerged, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -17,6 +17,8 @@ import { mountBattleFx } from "./battlefx";
 import { mountEventArt, preloadEventArt } from "./eventart";
 import { preloadCardArt } from "./cardart";
 import { sayHtml } from "./cardtext";
+import { keepHtml, mixPanel, tellMixHtml } from "./mergeview";
+import { madeLabel, mixesOf, whyNot } from "./mix";
 import { cardGrid, cardHtml } from "./cardview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
@@ -79,6 +81,9 @@ interface App
     target: number;               // 戦闘で狙う敵（敵が複数のとき）
     struck: number;               // 今の攻撃を当てた敵。倒すと target は別の敵に移るので、動きのために別に覚える
     sel: number[];
+    mixWhy: string;               // 合成で、合わない2枚を選んだ理由（次に何か押すまで出す）
+    tellMix: boolean;             // はじめて「合成」を押して、説明を出しているところ
+    keep: number | null;          // ボスに勝ったあと、デッキに残すカードの選びかけ
     bmsg: string;
     shop: { key: string; pick: ShopPick | null; msg: string } | null;   // 商人の店で選んでいるものと、直前の売り買いの結果。key は、どの店か（別の店に入ったら、選び直しにする）
     look: { kind: "weapon" | "armor"; id: string; sid: string | null } | null;   // くわしく見ている武器・防具（sid は店の品物のとき。null は装備中の物）
@@ -103,8 +108,9 @@ interface App
 const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
+const TOLD_KEY = "mazemaw-told-merge";      // 合成の説明を、この端末でもう読んだか
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { mixWhy: "", tellMix: false, keep: null, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -170,7 +176,7 @@ function resume(run: Run): void
 function dispatch(a: Action): void
 {
     const run = app.run as Run;
-    app.ready = null; app.askEnd = false;
+    app.ready = null; app.askEnd = false; app.mergeMode = false; app.sel = []; app.mixWhy = "";      // 手札の並びが変わるので、選びかけの合成はやめる
     if (app.paused) return;
     if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
@@ -195,10 +201,11 @@ function afterAction(before: Scene, n: Note): void
     if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
     if (n.ev) app.result = n.ev;
     if (after === "battle" && before !== "battle") app.bmsg = "";
-    if (after !== "battle") { app.mergeMode = false; app.sel = []; }
+    if (after !== "battle") { app.mergeMode = false; app.sel = []; app.tellMix = false; }
+    app.keep = null;
     if (!app.room)
     {
-        if (after === "map" || after === "floorclear" || after === "passive") save();
+        if (after === "map" || after === "keep" || after === "floorclear" || after === "passive") save();
         if (after === "end") clearSave();
     }
     render();
@@ -220,12 +227,15 @@ function onState(raw: unknown, note?: Note): void
 // ---------- 操作 ----------
 function onCard(i: number): void
 {
-    const b = battleOf(app.run as Run, ME); if (!b) return;
+    const b = battleOf(app.run as Run, ME); if (!b || app.tellMix) return;      // 説明を読んでいる間は、後ろのカードを押させない
     if (app.mergeMode)
     {
-        const k = app.sel.indexOf(i);
-        if (k >= 0) app.sel.splice(k, 1); else if (app.sel.length < 2) app.sel.push(i);
-        if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
+        const main = app.sel[0], hand = b.st[ME]?.hand ?? [], x = hand[main ?? -1], y = hand[i];
+        app.mixWhy = "";
+        if (main === undefined || !x) app.sel = [i];
+        else if (main === i) app.sel = [];                                    // もう一度押すと、選び直せる
+        else if (y && !canMerge(x, y)) app.mixWhy = whyNot(x, y);             // 1枚目は選んだまま、理由を出して、選び直してもらう（変更前は、合成モードごと終わっていた）
+        else { dispatch({ t: "merge", a: main, b: i }); return; }
         render(); return;
     }
     if (prefs.play === PLAY.twice && app.ready !== i) { app.ready = i; app.bmsg = "もう一度押すと、出す"; render(); return; }
@@ -242,8 +252,16 @@ function asksBeforeEnd(): boolean
 }
 function onMerge(): void
 {
-    const b = battleOf(app.run as Run, ME); if (!b || (b.st[ME]?.energy ?? 0) < 1) return;
-    app.mergeMode = !app.mergeMode; app.sel = []; app.ready = null; app.bmsg = app.mergeMode ? "合成する2枚を選ぼう（最初に選んだほうがメインで強くなる。◇のある組み合わせは新しいカードに）" : ""; render();
+    const b = battleOf(app.run as Run, ME), s = b?.st[ME]; if (!s || s.done || s.energy < 1) return;
+    app.mergeMode = !app.mergeMode; app.sel = []; app.mixWhy = ""; app.ready = null; app.bmsg = "";
+    app.tellMix = app.mergeMode && !toldMix(); render();
+}
+/** 合成の説明を、もう読んだか。覚えられない端末では、開くたびに出る */
+function toldMix(): boolean { try { return localStorage.getItem(TOLD_KEY) !== null; } catch { return false; } }
+function closeTell(): void
+{
+    try { localStorage.setItem(TOLD_KEY, "1"); } catch { /* 覚えられなくても遊べる */ }
+    app.tellMix = false; render();
 }
 
 // ---------- 表示 ----------
@@ -452,11 +470,12 @@ function handHtml(b: Battle, pl: number, ro = false): string
 {
     const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
     const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
+    const on = !ro && app.mergeMode, mixes = on ? mixesOf(hand, app.sel[0] ?? null) : [], main = hand[app.sel[0] ?? -1], weak = !!b.st[pl]?.ail?.weak;
     return hand.map((c, i) =>
     {
-        const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak });
-    }).join("");
+        const m = i - (n - 1) / 2, x = mixes[i], made = x?.k === "mate" ? x.made : undefined;
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: 282, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * 3), z: i + 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak, mix: x?.k, tag: x?.k === "main" ? "1枚目" : main && made ? "→" + madeLabel(main, made, { ba, bg, weak }) : undefined });
+    }).join("") + (on ? mixPanel(hand, app.sel[0] ?? null, app.mixWhy, keepsMerged(app.run as Run, b), c => ({ ba, bg, weak, cost: cardCost(b, pl, c) })) : "") + (on && app.tellMix ? tellMixHtml() : "");
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -974,7 +993,7 @@ const settingsHost = {
     party: (): { name: string; color: string }[] => Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
     myName: (): string => nameOf(ME),
     quitText: (): string => app.room ? "あなたが抜けると、全員の遊びが止まる。\nここまでは保存されるので、" + (app.room.isHost ? "" : "ホストの") + "「みんなでつづきから」で再開できる。"
-        : ["map", "floorclear", "passive"].includes(sceneOf(app.run as Run, ME)) ? "ここまで保存してある。\nタイトルの「つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\nタイトルの「つづきから」で、このマスの手前から始まる。",
+        : ["map", "keep", "floorclear", "passive"].includes(sceneOf(app.run as Run, ME)) ? "ここまで保存してある。\nタイトルの「つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\nタイトルの「つづきから」で、このマスの手前から始まる。",
     quit: (): void => leaveRoom(),
     changed: (key: string): void =>
     {
@@ -1038,6 +1057,7 @@ function render(): void
     else if (sc === "battle") h = battleHtml();
     else if (sc === "event") { h = eventHtml(); art = (app.run as Run).ev[ME]?.eid ?? null; }
     else if (sc === "passive") h = passiveHtml();
+    else if (sc === "keep") { const run = app.run as Run, mates = Object.keys(run.members).length > 1; h = hud() + keepHtml(run.keep[ME] ?? [], app.keep, mates ? 36 : 0); }      // 仲間がいるときは、左の仲間の行をよける（ご褒美の画面と同じ）
     else if (sc === "floorclear")
     {
         const run = app.run as Run, waiting = run.ready.includes(ME);
@@ -1062,7 +1082,7 @@ function render(): void
     stageEl.toggleAttribute("data-loot", inLoot);
     if (!inBattle) app.pile = null;
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
-    setStage(stageEl, h, inBattle || inShop || inChest || inLoot ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
+    setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "keep" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
     mountEventArt(stageEl, art, app.run?.floorIndex ?? 0);
     if (sc === "chars") PLAYABLE.forEach(c => { preloadHero(c.id); preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
@@ -1213,6 +1233,10 @@ function onClick(ev: Event): void
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
     else if (a === "charok") { if (!isPlayable(app.char)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
+    else if (a === "mixok") closeTell();
+    else if (a === "keeppick") { app.keep = app.keep === i ? null : i; render(); }
+    else if (a === "keepok") { if (app.keep !== null) dispatch({ t: "keep", i: app.keep }); }
+    else if (a === "keepno") dispatch({ t: "keep", i: null });
     else if (a === "next") dispatch({ t: "next" });
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
@@ -1274,6 +1298,7 @@ function onEsc(): void
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
     if (settingsOpen()) escSettings();
     else if (app.askEnd) { app.askEnd = false; render(); }
+    else if (app.tellMix) closeTell();
     else if (app.look) { app.look = null; render(); }                       // 持ち物や店の上に重なっているので、先に閉じる
     else if (app.inv) { app.inv = false; app.useSel = null; render(); }
     else if (app.pile !== null) { app.pile = null; render(); }

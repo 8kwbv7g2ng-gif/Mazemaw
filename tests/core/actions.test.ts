@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
+import { MAX_FLOOR, parseAction, PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -61,6 +61,7 @@ function play(run: Run, p: number): boolean
         act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : ev.type === "mystery" ? "opt" : "pick", i: ev.type === "mystery" ? choicesFor(eventDef(ev.eid)!, run.members[p]!).filter(x => !choiceBlock(run.members[p]!, x.c)).at(-1)!.i : 0 });
         return true;
     }
+    if (sc === "keep") { act(run, p, { t: "keep", i: 0 }); return true; }
     if (sc === "floorclear") { if (run.ready.includes(p)) return false; act(run, p, { t: "next" }); return true; }
     return false;
 }
@@ -2024,5 +2025,72 @@ describe("引くカード（キャラごとに2枚）", () =>
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);
+    });
+});
+
+describe("ボスに勝つと、合成したカードが1枚残る（#76）", () =>
+{
+    const A = { a: 6, g: 0, n: 0 }, D = { a: 0, g: 5, n: 0 }, same = (x: { a: number; g: number; n: number }, y: { a: number; g: number; n: number }): boolean => x.a === y.a && x.g === y.g && x.n === y.n;
+    /** ボス戦を始め、手札を決めて、エネルギーを足す */
+    const boss = (players: number, floor = 0): Run =>
+    {
+        const r = newRun(7, players); r.picks = {}; r.floorIndex = floor;
+        const b = startBossBattle(r, 0); for (let p = 1; p < players; p++) joinRunBattle(r, p);
+        for (let p = 0; p < players; p++) { b.st[p]!.hand = [A, A, A, A, D].map(c => ({ ...c })); b.st[p]!.energy = 9; b.st[p]!.done = false; r.floor.step[p] = "event"; }
+        return r;
+    };
+    const kill = (r: Run): void => { const b = r.boss!; b.enemy.hp = 1; b.st[0]!.hand.push({ a: 50, g: 0, n: 0 }); act(r, 0, { t: "card", i: b.st[0]!.hand.length - 1 }); };
+    it("選んだ1枚がデッキに入り、もとの2枚は無くなる。選ぶまで、次の階へ進めない", () =>
+    {
+        const r = boss(1), before = r.members[0]!.deck.length, atk = r.members[0]!.deck.filter(c => same(c, A)).length;
+        act(r, 0, { t: "merge", a: 0, b: 1 }); act(r, 0, { t: "merge", a: 0, b: 2 });      // 6＋6→15、6＋5（守り）→反撃
+        kill(r);
+        expect(sceneOf(r, 0)).toBe("keep"); expect(r.keep[0]!.length).toBe(2);
+        expect(applyAction(r, 0, { t: "next" }).ok).toBe(false); expect(applyAction(r, 0, { t: "keep", i: 9 }).ok).toBe(false);
+        const i = r.keep[0]!.findIndex(m => m.made.a === 15); expect(i).toBeGreaterThanOrEqual(0);
+        const back = parseSave(serialize(r)); expect(back.ok && sceneOf(back.run, 0)).toBe("keep");      // 選んでいる途中で保存しても、続きから選べる
+        act(r, 0, { t: "keep", i });
+        const deck = r.members[0]!.deck;
+        expect(deck.length).toBe(before - 1); expect(deck.filter(c => same(c, A)).length).toBe(atk - 2); expect(deck.filter(c => same(c, { a: 15, g: 0, n: 1 })).length).toBe(1);
+        expect(sceneOf(r, 0)).toBe("floorclear"); expect(applyAction(r, 0, { t: "keep", i: 0 }).ok).toBe(false);
+        act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(1);
+    });
+    it("重ねて合成したカードは、もとの4枚と引きかえに残る。途中のカードは、候補に出ない", () =>
+    {
+        const r = boss(1), before = r.members[0]!.deck.length;
+        act(r, 0, { t: "merge", a: 0, b: 1 }); act(r, 0, { t: "merge", a: 0, b: 1 });      // 15 と 15
+        const h = r.boss!.st[0]!.hand, two = h.map((c, k) => (c.a === 15 ? k : -1)).filter(k => k >= 0); expect(two.length).toBe(2);
+        act(r, 0, { t: "merge", a: two[0]!, b: two[1]! }); kill(r);
+        expect(r.keep[0]!.length).toBe(1); expect(r.keep[0]![0]!.from).toEqual([A, A, A, A]);
+        const made = r.keep[0]![0]!.made; act(r, 0, { t: "keep", i: 0 });
+        expect(r.members[0]!.deck.length).toBe(before - 3); expect(r.members[0]!.deck.some(c => same(c, made))).toBe(true);
+    });
+    it("残さないことも選べる。合成しなかった人には、聞かない。仲間は、それぞれ選ぶ", () =>
+    {
+        const r = boss(3), deck = JSON.stringify(r.members[0]!.deck);
+        act(r, 0, { t: "merge", a: 0, b: 1 }); act(r, 1, { t: "merge", a: 0, b: 1 }); kill(r);
+        expect([0, 1, 2].map(p => sceneOf(r, p))).toEqual(["keep", "keep", "floorclear"]);
+        act(r, 0, { t: "keep", i: null }); expect(JSON.stringify(r.members[0]!.deck)).toBe(deck); expect(sceneOf(r, 1)).toBe("keep");
+        act(r, 1, { t: "keep", i: 0 }); for (const p of [0, 1, 2]) act(r, p, { t: "next" });
+        expect(r.floorIndex).toBe(1);
+    });
+    it("ふつうの戦いと、最後の階のボスでは残らない。続く長さは、合成したときのひとことにも出る", () =>
+    {
+        const last = boss(1, MAX_FLOOR - 1), n = applyAction(last, 0, { t: "merge", a: 0, b: 1 }); expect(n.ok && n.note.msg).toContain("この戦いの間だけ");
+        kill(last); expect(sceneOf(last, 0)).toBe("floorclear");
+        const b1 = boss(1), m = applyAction(b1, 0, { t: "merge", a: 0, b: 1 }); expect(m.ok && m.note.msg).toContain("1枚だけデッキに残せる");
+        const s = newRun(7, 1); s.picks = {}; const b = startSoloBattle(s, 0); b.st[0]!.hand = [{ ...A }, { ...A }]; b.st[0]!.energy = 3; s.floor.step[0] = "event";
+        act(s, 0, { t: "merge", a: 0, b: 1 }); expect(b.merged).toBeUndefined();
+    });
+    it("通信：残す操作を読める。形の違うものは読まない", () =>
+    {
+        expect(parseAction({ t: "keep", i: 2 })).toEqual({ t: "keep", i: 2 }); expect(parseAction({ t: "keep", i: null })).toEqual({ t: "keep", i: null });
+        expect(parseAction({ t: "keep" })).toBeNull(); expect(parseAction({ t: "keep", i: "0" })).toBeNull();
+    });
+    it("版13のセーブを読むと、選びかけは無い。壊れた候補は、読まない", () =>
+    {
+        const old = JSON.parse(serialize(newRun(3, 2))) as Record<string, unknown>; delete old.keep; old.v = 13;
+        const res = parseSave(JSON.stringify(old)); expect(res.ok && res.run.keep).toEqual({});
+        expect(parseSave(JSON.stringify({ ...JSON.parse(serialize(newRun(3, 2))), keep: { 0: [{ made: 1 }] } })).ok).toBe(false);
     });
 });

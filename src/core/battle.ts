@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import cardsData from "../../data/cards.json";
-import { Card, CardDef, canMerge, effDef, mergeCard, roundHalfUp } from "./cards";
+import { Card, CardDef, canMerge, effDef, mergeCard, roundHalfUp, sameCard } from "./cards";
 import { ActiveFx, PUP, PassiveFx, isBetCard, isBuffCard, isCounterCard, isDefBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, passiveMax, passiveSum } from "./passives";
 import { Rng } from "./rng";
 import { Skill, SkillFx, skillById, weaken } from "./skills";
@@ -65,6 +65,9 @@ export interface Ail { bleed?: { dmg: number; turns: number }[]; poison?: number
 export interface FirstTurn { g: number; draw: number; e: number; c?: number }
 export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: FirstTurn }
 
+/** 戦いの中で合成したカード。from＝もとになった、デッキのカード（重ねて合成したら、その全部） */
+export interface Merged { from: Card[]; made: Card }
+
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
  * 戦いの中の体力は hp に持ち、戦いが終わったら呼ぶ側が挑戦の状態へ書き戻す（#4）。
@@ -79,6 +82,7 @@ export interface Battle
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     hpPlus?: Record<number, number>;    // イベントで増減した、体力の上限の分（人ごと。無ければ 0）
+    merged?: Record<number, Merged[]>;  // ボス戦で合成したカード（人ごと）。勝つと、1枚だけデッキに残せる。ふつうの戦いでは残せないので、記録しない
     prize?: EventStep[];                // 勝ったときに、いつものごほうびに足すもの（イベントから始まった戦い）
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: Bleed[];   // 敵の出血（番の終わりごとにダメージ。重なる）
@@ -928,7 +932,15 @@ function drawAttacks(s: PlayerBattle, n: number, rng: Rng): void
     }
 }
 
-/** 手札の2枚を合成する（エネルギーを使う。その戦いの間だけ）。できたら true */
+/** ボス戦の合成を記録する。合成したカードをもう一度合成したら、もとのカードを引きつぐ。先読み（tools/balance）が戦いを写して使うので、並びは書き換えずに作り直す */
+function noteMerge(b: Battle, p: number, x: Card, y: Card, made: Card): void
+{
+    const list = (b.merged?.[p] ?? []).slice();
+    const from = [x, y].flatMap(c => { const k = list.findIndex(m => sameCard(m.made, c)); return k < 0 ? [{ ...c }] : (list.splice(k, 1)[0] as Merged).from; });
+    b.merged = { ...b.merged, [p]: [...list, { from, made: { ...made } }] };
+}
+
+/** 手札の2枚を合成する（エネルギーを使う。その戦いの間だけ。ボス戦の分は、勝つと1枚だけ残せる）。できたら true */
 export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
 {
     const s = usable(b, p);
@@ -936,8 +948,10 @@ export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y || !canMerge(x, y)) return false;
     s.hand = s.hand.filter((_, k) => k !== i && k !== j);
-    s.hand.push(mergeCard(x, y));
+    const made = mergeCard(x, y);
+    s.hand.push(made);
     s.energy -= P.mergeCost;
+    if (b.kind === "boss") noteMerge(b, p, x, y, made);
     return true;
 }
 

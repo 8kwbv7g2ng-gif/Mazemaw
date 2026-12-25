@@ -56,6 +56,7 @@ async function bot0(u)
     else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
     else if (s === "result") await p.click("[data-act=evnext]", F);
+    else if (s === "keep") { const c = await p.$("[data-act=keeppick]"); if (c) { await c.click(F).catch(() => {}); await p.click("[data-act=keepok]", F).catch(() => {}); } }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
 
@@ -191,8 +192,8 @@ try
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
         ok("続きからの部屋では、キャラは選べない（前のキャラのまま）", (await host.page.$("[data-act=chars]")) === null && (await g2.page.$("[data-act=chars]")) === null);
         await host.page.click("[data-act=go]", F);
-        await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
-        await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "keep", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "keep", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await sleep(500);
         const [h2, g2b] = [await bar(host.page), await bar(g2.page)];
         ok("続きから再開すると、止まる前と同じ体力・状態で始まる", h2 === hpBefore, hpBefore + " → " + h2);

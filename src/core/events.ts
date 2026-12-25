@@ -91,7 +91,7 @@ export const outcomeText = (o: Outcome): string => [...o.gains, ...o.story].map(
 
 
 /** 結果の文に出すカードの名前。画面のカード（client の cardview.ts）に書いてある名前と、同じにする（core の cardName の「打・守」は、画面のどこにも出てこないため） */
-const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
+export const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
 
 /** 効果を順に行う（乱数は、保存される乱数から。入れ子にしない） */
 export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck = 0, gamble = false): Outcome

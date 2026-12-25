@@ -28,6 +28,26 @@ export const recipeFor = (x: Card, y: Card): string | undefined =>
 /** 2枚が合成できるか：同じカードどうし（ふつうのカードどうしも）か、レシピのある組み合わせ */
 export const canMerge = (x: Card, y: Card): boolean => x.id === y.id || recipeFor(x, y) !== undefined;
 
+/** そのカードと、特別な合成ができる相手の名前（レシピ）。合わない2枚を選んだとき、「相手は誰か」を伝えるため */
+export const recipeMates = (x: Card): string[] => x.id === undefined ? []
+    : (recipesData as { recipes: { a: string; b: string; result: string }[] }).recipes.flatMap(r => (r.a === x.id ? [r.b] : r.b === x.id ? [r.a] : [])).map(id => cardDef(id)?.name ?? "").filter(n => n);
+
+/** 同じカードか（種類・数値・合成した回数） */
+export const sameCard = (x: Card, y: Card): boolean => x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
+
+/** 並びから、指定のカードを1枚ずつ抜いた残り。足りなければ null（元の並びは変えない） */
+export function without(deck: readonly Card[], cards: readonly Card[]): Card[] | null
+{
+    const rest = deck.slice();
+    for (const c of cards)
+    {
+        const k = rest.findIndex(d => sameCard(d, c));
+        if (k < 0) return null;
+        rest.splice(k, 1);
+    }
+    return rest;
+}
+
 /** 四捨五入（.5 は切り上げ）。他の言語の丸めの違いで結果がずれないように自前で書く */
 export const roundHalfUp = (x: number): number => Math.floor(x + 0.5);
 

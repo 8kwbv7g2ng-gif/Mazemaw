@@ -7,7 +7,9 @@
 //      （混ぜると、版2のホストが act を送ってこないので、魔法やガードの動きだけが出ず、理由も分からないため）
 // 版4：？イベントで選んだ結果（note.ev）を送るようにした。配る状態も、セーブの版13の形になった。版3の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
-export const PROTOCOL_VERSION = 4;
+// 版5：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版4の人は残すカードを選べず、全員が次の階へ進めなくなるため）
+export const PROTOCOL_VERSION = 5;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -52,6 +54,7 @@ export function parseAction(x: unknown): Action | null
         case "card": return int(x.i) ? { t: "card", i: x.i, ...(int(x.e) && x.e >= 0 ? { e: x.e } : {}) } : null;
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
+        case "keep": return x.i === null || int(x.i) ? { t: "keep", i: x.i as number | null } : null;
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
         case "event":
