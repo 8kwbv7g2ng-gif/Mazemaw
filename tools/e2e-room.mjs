@@ -27,7 +27,8 @@ const errors = [];
 // 適当に遊ぶので、早く全滅すると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
 let wiped = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
+const bar = async p => { await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); return bar0(p); };      // 「敵のターン」を見せている間は、前のラウンドの画面なので、終わるまで待つ
+const bar0 = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 
 async function open(name)
 {
@@ -51,8 +52,8 @@ async function bot0(u)
         for (let k = 0; k < 3; k++)
         {
             if ((await screen(p)) !== "battle") return;
-            const c = (await p.$(".card.t-atk")) || (await p.$(".card"));
-            if (!c) break; await c.click(F); await sleep(40);
+            const c = (await p.$(".card.hand.t-atk")) || (await p.$(".card.hand"));
+            if (!c) break; await c.evaluate(e => e.click()); await sleep(40);      // 引いた直後のカードは、山札から飛んでくる途中なので、場所ではなくカードそのものを押す（場所を押す・持ち上げる操作は e2e-hand.mjs で確かめる）
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }

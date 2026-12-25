@@ -31,7 +31,7 @@ const tap = q => page.evaluate(q => document.querySelector(q).click(), q);
 const card = i => `#stage>.card[data-i="${i}"]`;
 /** 手札の印（can・mate・off・sel）を、左から順に。無いものは - */
 const marks = () => page.evaluate(() => [...document.querySelectorAll("#stage>.card")].map(e => e.classList.contains("sel") ? "sel" : ["can", "mate", "off"].find(k => e.classList.contains("mg-" + k)) ?? "-").join(","));
-const bar = () => page.evaluate(() => document.querySelector(".bar.front").textContent);
+const bar = () => page.evaluate(() => document.querySelector("#stage>.bar").textContent);
 const state = () => page.evaluate(() => document.querySelectorAll("#stage>.card").length + "枚・エネルギー" + document.querySelector(".orb").textContent.trim());
 
 try

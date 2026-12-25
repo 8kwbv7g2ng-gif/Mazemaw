@@ -32,6 +32,8 @@ try
     await page.waitForTimeout(500);
     const screen = () => page.evaluate(() => document.getElementById("stage").dataset.screen);
     const F = { force: true };
+    /** 引いた直後のカードは、山札から飛んでくる途中なので、場所ではなくカードそのものを押す（場所を押す・持ち上げる操作は e2e-hand.mjs で確かめる） */
+    const press = card => card.evaluate(e => e.click());
     const backdrop = () => page.evaluate(() => document.getElementById("stage").dataset.backdrop ?? "");
     ok("最初はタイトルの画面", (await screen()) === "title" && (await backdrop()) === "title");
     if (shots) await page.screenshot({ path: shots + "/0-title.png" });
@@ -79,6 +81,8 @@ try
     const seen = new Set(); const endings = []; let picked = 0, used = 0, pots = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
+    // 「敵のターン」の間は、次のラウンドの画面になるまで待つ。5回に1回は最後まで見て、ほかは画面を押してとばす（押してすぐの0.3秒は、とばさない決まり）
+    const foeTurn = async () => { if (Math.random() < 0.8) { await page.waitForTimeout(320); if (await page.$("#stage.foeturn")) await page.click("#stage .bar", F); } await page.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, result: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
@@ -102,19 +106,19 @@ try
             {
                 const sk = await page.$("[data-act=skill].go"); if (sk && Math.random() < 0.5) { await sk.click(F); used++; }      // ボタンで使うパッシブ
                 // 敵の次の行動の守りを足し、残りを攻撃に使う。2枚の攻撃があれば1回合成する
-                const cards = await page.$$(".card");
+                const cards = await page.$$(".card.hand");
                 if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
-                    const c2 = await page.$$(".card"); await c2[0].click(F); const c3 = await page.$$(".card"); await c3[1].click(F); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F);      // 合わない2枚なら、合成をやめる
+                    const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F);      // 合わない2枚なら、合成をやめる
                 }
                 for (let k = 0; k < 4; k++)
                 {
-                    const c4 = await page.$$(".card");
+                    const c4 = await page.$$(".card.hand");
                     if (!c4.length || (await screen()) !== "battle") break;
-                    await c4[0].click(F);
+                    await press(c4[0]);
                 }
-                if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
+                if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); await foeTurn(); }      // 出せるカードが残っていると、聞き返される
             }
             else if (s === "event" && await page.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
             {
