@@ -26,6 +26,13 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         });
         expect(bad.join("\n")).toBe("");
     });
+    it("カード：文には、攻撃のあるカードだけ {a}、守りのあるカードだけ {g} が1つずつある（数が抜けたり、無い効果が出たりしない）。どの文も「。」で終わる", () =>
+    {
+        const count = (t: string, k: string): number => t.split(k).length - 1;
+        const bad = CARD_DEFS.flatMap(d => [d, ...(d.evolve ?? []).map(s => ({ ...d, ...s.set, text: s.text }))])
+            .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
+        expect(bad.join("\n")).toBe("");
+    });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
         const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|全部戻る|1\.5倍/, 100]];
