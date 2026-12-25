@@ -42,6 +42,9 @@ let box: HTMLElement | null = null, layers: Layer[] = [], dot: HTMLCanvasElement
 let shown = -1, drawn = -1, raf = 0, last = 0;      // drawn＝チリを最後に描いた階
 const loaded = new Map<string, HTMLImageElement>();
 
+/** その階の絵（動きなしの1枚）。背景の絵が無いイベントで使う */
+export const floorArt = (floorIndex: number): string => (LOOKS[lookOf(floorIndex)] as Look).lit;
+
 /** 先に読んでおく（戦闘に入った瞬間に、絵が遅れて出ないように） */
 export function preloadBackdrop(floorIndex: number): void
 {

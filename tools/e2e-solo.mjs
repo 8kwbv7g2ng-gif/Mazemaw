@@ -79,7 +79,7 @@ try
     const seen = new Set(); const endings = []; let picked = 0, used = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
-    let shot = { passive: 0, map: 0, battle: 0, event: 0, floorclear: 0, end: 0 };
+    let shot = { passive: 0, map: 0, battle: 0, event: 0, result: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
         await page.click("[data-act=new],[data-act=again]", F);
@@ -117,6 +117,7 @@ try
                 if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
             }
             else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
+            else if (s === "result") await page.click("[data-act=evnext]", F);
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;

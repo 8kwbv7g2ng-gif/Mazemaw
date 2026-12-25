@@ -502,6 +502,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 :is(.lootart,.lootrelic):has(+.lootdrop:hover){filter:brightness(1.18)}
 .lootdrop{position:absolute;z-index:3;text-wrap:balance;background:none;border:0;margin:0;padding:0;font-family:var(--font-body);font-size:12px;line-height:1.35;color:var(--text);cursor:pointer;text-shadow:0 0 5px var(--dark),0 0 3px var(--dark),0 2px 2px var(--dark)}
 .lootdrop .hd,.loottx .hd{font-size:16px;white-space:nowrap}
+.loottt.lootex{left:140px;width:500px;top:120px;font-size:14px;line-height:1.35;text-wrap:balance;text-shadow:0 1px 3px var(--dark)}      /* イベントで約束された物。長いと2行（下は、レリックの絵の上まで） */
 .lootdrop .hd b{font-weight:400;font-size:23px;color:var(--gold)}
 .lootdrop .rare{display:block;font-size:17px;color:var(--gold)}
 .lootdrop .rare small{font-size:12px;border:1px solid var(--gold);border-radius:4px;padding:0 5px;margin-left:6px}
@@ -577,3 +578,21 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* まだ使えないキャラ。押すと説明が出るので、opacity .4 までは薄くせず、破線の枠と錠前で見分ける */
 .chrlock{background:var(--dark);border:1.5px dashed var(--sub);color:var(--sub)}
 .chrlock>b{background:none}.chrlock .uiicon{position:absolute;left:50%;top:6px;margin-left:-10px}
+
+/* ？イベント：絵を画面いっぱいに出し、右の板に文と選択肢を重ねる（eventart.ts・app.ts の evPanel） */
+.evart{position:absolute;inset:0;background:var(--paper) center/cover no-repeat;pointer-events:none}
+.evp{position:absolute;left:420px;top:60px;width:368px;height:348px;padding:6px 12px 10px;border-radius:8px;background:color-mix(in srgb,var(--dark) 83%,transparent);display:flex;flex-direction:column;overflow:hidden}
+.evt{font-family:var(--font-head);font-size:27px;line-height:1.3;color:var(--gold);padding:0 4px;flex:none}
+.evx{font-size:15px;line-height:1.6;padding:4px 4px 0}
+.evs{font-size:14px;line-height:1.5;padding:4px 4px 0}
+.evs b{font-family:var(--font-head);font-weight:400;color:var(--gold);margin-right:4px}
+.evg{margin:10px 4px 0;border-top:1px solid var(--sub);padding-top:8px;font-family:var(--font-head);font-size:16px;line-height:1.6;color:var(--gold)}
+.evc{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:8px;flex:none}
+/* 選択肢は、石板の溝の中に2〜3行が収まるようにする。効果の文は、金に光っていても読みやすい、ふつうの文字の色のまま */
+.btn.evb{position:relative;width:100%;min-height:58px;padding:12px 18px 8px;line-height:1.25;text-align:left}
+.evb b{font-weight:400;font-size:16px}
+.evb i{font-style:normal;font-size:12px;color:var(--dark);background:var(--gold);border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:1px;line-height:1.1;text-shadow:none}
+.evb small span{display:inline-block}
+.evb small{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;color:var(--text);text-shadow:0 1px 2px var(--dark)}
+.btn.evb[data-act=evnext]{min-height:48px;text-align:center}
+.evbar{height:30px;bottom:6px;padding:4px 12px;font-size:12px}

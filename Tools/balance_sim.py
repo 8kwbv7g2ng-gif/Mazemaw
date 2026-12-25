@@ -31,6 +31,7 @@ P["SIZE_BY_PLAYERS"] = {2: 24, 3: 30, 4: 30}                 # 通れるマス�
 P["BOX_BY_PLAYERS"] = {2: (8, 6), 3: (9, 7), 4: (9, 7)}   # 地図を作る箱の大きさ（横, 縦）
 P["SHOPS"] = (1, 3)                                         # 商人マスの数（各階、1〜3か所からランダム）。商人の効果は、この試算にはまだ入れていない
 P["GROW"] = dict(newestBias=60, loopPercent=15)               # 通路の伸ばし方：直前のマスから伸ばす割合(%)、輪になる分かれ道を許す割合(%)
+P["MYSTERY_BY_PLAYERS"] = {2: 3, 3: 4, 4: 4}                # ？イベントのマスの数（各階。1人は2人と同じ）。TILE_RATIO で出した数を、空きのマスと入れ替えてこの数にそろえる。イベントの効果は、この試算にはまだ入れていない
 MIN_PER_STEP = 1.0  # 1歩あたりの分（試作2を遊んだ感覚：12歩で10〜15分。仮）
 # ==============================
 
@@ -95,6 +96,8 @@ def set_size(N):
     area = P["CELLS"] - 2; tot = sum(P["TILE_RATIO"].values())
     P["TILES"] = {k: rnd(v * area / tot) for k, v in P["TILE_RATIO"].items()}
     P["TILES"]["empty"] += area - sum(P["TILES"].values())
+    more = min(P["MYSTERY_BY_PLAYERS"][N], P["TILES"]["mystery"] + P["TILES"]["empty"]) - P["TILES"]["mystery"]
+    P["TILES"]["mystery"] += more; P["TILES"]["empty"] -= more
 
 def gen_tiles(rng):
     """枝分かれした通路の地図（src/core/map.ts の鏡写し。乱数の並びは違うが、作り方は同じ）"""
@@ -201,7 +204,7 @@ def dump():
     fl = [dict(name=f["name"], cardScale=f["card_scale"], solo=dict(name=f["solo"].get("name", ""), max=f["solo"]["max"], pat=[list(x) for x in f["solo"]["pat"]]),
                boss=dict(name=f["boss"].get("name", ""), max=f["boss"]["max"], pat=[list(x) for x in f["boss"]["pat"]])) for f in P["FLOORS"]]
     print(json.dumps(dict(player=dict(hp=P["HP"], energy=P["ENERGY"], hand=P["HAND"], mergeCost=P["MERGE_COST"], mergeRate=P["MERGE_RATE"], trap=P["TRAP"], heal=P["HEAL"], floorHeal=P["FLOOR_HEAL"]),
-        map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}, boxByPlayers={str(k): list(v) for k, v in P["BOX_BY_PLAYERS"].items()}, grow=P["GROW"], shopMin=P["SHOPS"][0], shopMax=P["SHOPS"][1]),
+        map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}, boxByPlayers={str(k): list(v) for k, v in P["BOX_BY_PLAYERS"].items()}, grow=P["GROW"], shopMin=P["SHOPS"][0], shopMax=P["SHOPS"][1], mysteryByPlayers={str(k): v for k, v in P["MYSTERY_BY_PLAYERS"].items()}),
         hpPercentByPlayers={k: {str(n): x for n, x in v.items()} for k, v in P["HP_PERCENT"].items()}, floors=fl), ensure_ascii=False, indent=1, sort_keys=True))
 
 def main():

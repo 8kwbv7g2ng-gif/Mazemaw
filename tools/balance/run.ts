@@ -6,6 +6,7 @@ import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
     costOf, rarityOf, relicDef, restPay, sceneOf,
 } from "../../src/core/index";
+import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
 export type Rating = Record<string, number>;
@@ -91,6 +92,28 @@ function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boole
     act({ t: "event", c: "leave" });
 }
 
+/** イベントの効果の、おおよその値打ち（体力1＝1点）。体力が少ないときは、減る選択肢と戦いを避ける */
+function stepsWorth(steps: readonly EventStep[], m: Member): number
+{
+    const hurt = m.hp < 18, list = (l: readonly EventStep[]): number => l.reduce((n, st) => n + one(st), 0), next: Record<string, number> = { atk: 1.5, def: 1, block: 0.6, draw: 2, energy: 3, counter: 0.5, luck: 0.1, poison: 1, weak: 2, foeAtk: -3 };
+    const one = (st: EventStep): number =>
+    {
+        if ("hp" in st) return st.hp > 0 ? Math.min(st.hp, maxHpOf(m) - m.hp) : hurt ? -99 : st.hp * 0.7;
+        if ("hpAll" in st) return st.hpAll > 0 ? st.hpAll * 0.6 : st.hpAll;
+        if ("maxHp" in st) return st.maxHp * 1.5;
+        if ("coin" in st) return st.coin * 0.3;
+        if ("card" in st) return st.card * 5;
+        if ("upgrade" in st) return st.upgrade * 4;
+        if ("relic" in st) return st.relic * 8;
+        if ("item" in st) return 3;
+        if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
+        if ("chance" in st) return (list(st.then) * st.chance + list(st.else ?? []) * (100 - st.chance)) / 100;
+        if ("next" in st) return Object.entries(st.next).reduce((n, [k, v]) => n + (typeof v === "number" && next[k] !== undefined ? next[k] * v : 4), 0);
+        return 0;
+    };
+    return list(steps);
+}
+
 function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) => boolean): void
 {
     const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
@@ -105,9 +128,12 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
         while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
         act({ t: "event", c: m.hp < maxHpOf(m) * 0.75 ? "heal" : "up" }); return;
     }
-    const ch = eventDef(ev.eid)?.choices ?? [], hurt = m.hp < 18;
-    const good = ch.map((x, i) => ({ i, v: x.steps.reduce((n, st) => n + ("hp" in st ? (st.hp > 0 ? Math.min(st.hp, maxHpOf(m) - m.hp) : hurt ? -99 : st.hp * 0.7) : "card" in st ? 5 : "coin" in st ? st.coin * 0.3 : "upgrade" in st ? 4 : "chance" in st ? 0.5 : 0), 0), ok: (x.need?.coin ?? 0) <= m.coin })).filter(x => x.ok).sort((x, y) => y.v - x.v)[0];
-    act({ t: "event", c: "opt", i: good?.i ?? ch.length - 1 });
+    const def = eventDef(ev.eid);
+    if (!def) return;
+    // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
+    const good = choicesFor(def, m).filter(x => !choiceBlock(m, x.c))
+        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m) })).sort((x, y) => y.v - x.v)[0];
+    act({ t: "event", c: "opt", i: good?.i ?? 0 });
 }
 
 export function playRun(seed: number, o: RunOpt): RunLog
