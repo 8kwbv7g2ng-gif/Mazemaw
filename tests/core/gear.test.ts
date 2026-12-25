@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     Battle, CHARACTERS, Carry, GearDef, atkBonus, maxHpOf, restAmount, summonAtk, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
-    newRun, nextBattleRound, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
+    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
 } from "../../src/core";
 import gear from "../../data/gear.json";
 
@@ -19,6 +19,8 @@ function fight(id: string, hp = 40): { r: Run; b: Battle }
 }
 const hand = (b: Battle, ...c: { a: number; g: number; id?: string }[]): void => { const s = b.st[0]!; s.hand = c.map(x => ({ n: 0, ...x })); s.energy = 9; };
 const bonus = (id: string): number => (gearDef("weapon", id) ?? gearDef("armor", id))!.bonus!;
+/** その装備の、効果の数値。数値は調整で変わるので、テストには直接書かず、データから読む */
+const amt = (id: string, effect: GearEffectKind): number => (gearDef("weapon", id) ?? gearDef("armor", id))!.effects!.find(e => e.effect === effect)!.amount;
 
 describe("武器・防具50種（data/gear.json）", () =>
 {
@@ -50,12 +52,12 @@ describe("武器・防具50種（data/gear.json）", () =>
             for (const n of names) expect(g.name + g.hint, g.name).not.toContain(n);
         }
     });
-    it("段と中身がそろっている：ノーマルは＋だけ、特殊効果は1つ、レアは2つ。値段は、段が上なら高い", () =>
+    it("段と中身がそろっている：ノーマルは＋だけ、特殊効果は1つ、レアは2つ。レアは、ほかのどれより高い。ノーマルのいちばん高い物も、特殊効果のいちばん高い物を超えない", () =>
     {
         for (const g of WEAR) expect(g.effects?.length ?? 0, g.name).toBe(tierOf(g) - 1);
         const price = (t: number): number[] => STORY.filter(g => tierOf(g) === t).map(g => g.price);
         expect(Math.min(...price(3))).toBeGreaterThan(Math.max(...price(2)));
-        expect(Math.max(...price(1))).toBeLessThan(Math.max(...price(2)));
+        expect(Math.max(...price(1))).toBeLessThanOrEqual(Math.max(...price(2)));
     });
     it("どの効果にも、短い文とくわしい文がある。数値の入れ忘れ（{ }）が残っていない", () =>
     {
@@ -73,59 +75,61 @@ describe("装備の特殊効果（戦い）", () =>
 {
     it("最初の番だけ：1枚多く引く・エネルギー・守り。2番目の番には残らない", () =>
     {
-        const { r, b } = fight("w24"); expect(b.st[0]!.hand.length).toBe(6);
+        const { r, b } = fight("w24"); expect(b.st[0]!.hand.length).toBe(5 + amt("w24", "firstDraw"));
         endTurn(b, 0); endRound(b); nextBattleRound(r, b); expect(b.st[0]!.hand.length).toBe(5);
-        expect(fight("w26").b.st[0]!.energy).toBe(4);
-        const c = fight("a25"); expect(c.b.st[0]!.block).toBe(6);
+        expect(fight("w26").b.st[0]!.energy).toBe(3 + amt("w26", "firstEnergy"));
+        const c = fight("a25"); expect(c.b.st[0]!.block).toBe(amt("a25", "startBlock"));
         endTurn(c.b, 0); endRound(c.b); nextBattleRound(c.r, c.b); expect(c.b.st[0]!.block).toBe(0);
     });
     it("最初の攻撃だけ強い（ひび入りの水晶玉）", () =>
     {
         const { b } = fight("w18"); hand(b, { a: 5, g: 0 }, { a: 5, g: 0 });
-        playCard(b, 0, 0); expect(b.enemy.hp).toBe(200 - 5 - bonus("w18") - 6);
-        playCard(b, 0, 0); expect(b.enemy.hp).toBe(200 - 10 - 2 * bonus("w18") - 6);
+        playCard(b, 0, 0); expect(b.enemy.hp).toBe(200 - 5 - bonus("w18") - amt("w18", "charge"));
+        playCard(b, 0, 0); expect(b.enemy.hp).toBe(200 - 10 - 2 * bonus("w18") - amt("w18", "charge"));
     });
     it("体力が半分以下のときだけ、攻撃が強い（巻きなおした包帯）", () =>
     {
         const a = fight("a14", 21).b; hand(a, { a: 5, g: 0 }); playCard(a, 0, 0); expect(a.enemy.hp).toBe(195);
-        const c = fight("a14", 20).b; hand(c, { a: 5, g: 0 }); playCard(c, 0, 0); expect(c.enemy.hp).toBe(192);
+        const c = fight("a14", 20).b; hand(c, { a: 5, g: 0 }); playCard(c, 0, 0); expect(c.enemy.hp).toBe(195 - amt("a14", "lowHpAtk"));
     });
-    it("体力を賭けて攻撃＋（長すぎるマフラー）。体力は1より減らない", () =>
+    it("体力を賭けて攻撃＋（長すぎるマフラー）。増える攻撃は、失う体力より大きい。体力は1より減らない", () =>
     {
-        const { b } = fight("a23"); expect(b.hp[0]).toBe(37); expect(b.bonus![0]!.a).toBe(3);
+        const { b } = fight("a23"), n = amt("a23", "wager"); expect(b.hp[0]).toBe(40 - n); expect(b.bonus![0]!.a).toBe(n * gear.battle.wagerRate);
+        expect(gear.battle.wagerRate).toBeGreaterThan(1);
+        for (const form of ["short", "text"] as const) expect(effectText({ effect: "wager", amount: n }, form)).toContain("攻撃＋" + n * gear.battle.wagerRate + "。");
         expect(fight("a23", 2).b.hp[0]).toBe(1);
     });
     it("出血・ほかの敵にも・毒", () =>
     {
-        const a = fight("w15").b; hand(a, { a: 5, g: 0 }); playCard(a, 0, 0); expect(a.bleed).toEqual([{ dmg: 1, turns: 2 }]);
+        const a = fight("w15").b; hand(a, { a: 5, g: 0 }); playCard(a, 0, 0); expect(a.bleed).toEqual([{ dmg: amt("w15", "bleed"), turns: gear.battle.bleedTurns }]);
         const c = fight("w16").b; c.mobs = [{ name: "小鬼", max: 50, hp: 50, pat: [[1, "self"]] }]; hand(c, { a: 8, g: 0 });
-        playCard(c, 0, 0, undefined, 0); expect(c.enemy.hp).toBe(190); expect(c.mobs[0]!.hp).toBe(47);                // 10 ダメージの 30％
-        expect(fight("w19").b.poison).toBe(3);
+        const hit = 8 + bonus("w16"); playCard(c, 0, 0, undefined, 0); expect(c.enemy.hp).toBe(200 - hit); expect(c.mobs[0]!.hp).toBe(50 - hit * amt("w16", "splash") / 100);
+        expect(fight("w19").b.poison).toBe(amt("w19", "startPoison"));
     });
     it("攻められたとき：反撃・番の最初の攻撃を減らす・1度だけ倒れない", () =>
     {
-        const a = fight("a15").b; endTurn(a, 0); endRound(a); expect(a.enemy.hp).toBe(198);
-        const c = fight("a17").b; endTurn(c, 0); expect(endRound(c).damage[0]).toBe(7);
+        const a = fight("a15").b; endTurn(a, 0); endRound(a); expect(a.enemy.hp).toBe(200 - amt("a15", "counter"));
+        const c = fight("a17").b; endTurn(c, 0); expect(endRound(c).damage[0]).toBe(10 - amt("a17", "cut"));
         const { r, b } = fight("w25", 5); endTurn(b, 0); expect(endRound(b).lost).toBe(false); expect(b.hp[0]).toBe(1);
         nextBattleRound(r, b); endTurn(b, 0); expect(endRound(b).lost).toBe(true);                                       // 2度目は倒れる
     });
     it("守りと回復：残った守りで殴る・毎番の全員の守りと回復・回復すると敵にダメージ", () =>
     {
-        const a = fight("w17").b; a.st[0]!.block = 20; endTurn(a, 0); endRound(a); expect(a.enemy.hp).toBe(194);
-        const { r, b } = fight("a26", 30); expect(b.st[0]!.block).toBe(2); expect(b.hp[0]).toBe(31);
-        nextBattleRound(r, b); expect(b.st[0]!.block).toBe(2); expect(b.hp[0]).toBe(32);
-        const c = fight("w22", 20).b; hand(c, { a: 0, g: 0, id: "k5" }); playCard(c, 0, 0); expect(c.enemy.hp).toBe(196);
+        const a = fight("w17").b; a.st[0]!.block = 20; endTurn(a, 0); endRound(a); expect(a.enemy.hp).toBe(200 - 20 * amt("w17", "endAtk") / 100);
+        const { r, b } = fight("a26", 30), g = amt("a26", "gAll"), h = amt("a26", "regen"); expect(b.st[0]!.block).toBe(g); expect(b.hp[0]).toBe(30 + h);
+        nextBattleRound(r, b); expect(b.st[0]!.block).toBe(g); expect(b.hp[0]).toBe(30 + 2 * h);
+        const c = fight("w22", 20).b; hand(c, { a: 0, g: 0, id: "k5" }); playCard(c, 0, 0); expect(c.enemy.hp).toBe(200 - amt("w22", "healDmg"));
     });
     it("仲間の攻撃に追撃（1人のときは自分の攻撃）・獣が来る・運まかせ", () =>
     {
-        const a = fight("a19").b; hand(a, { a: 5, g: 0 }); playCard(a, 0, 0); expect(a.enemy.hp).toBe(193);
-        const c = fight("w21").b; expect(c.summons!.length).toBe(1); endTurn(c, 0); endRound(c); expect(c.enemy.hp).toBe(197);
-        expect(fight("a22").b.luck![0]).toBe(8);
+        const a = fight("a19").b; hand(a, { a: 5, g: 0 }); playCard(a, 0, 0); expect(a.enemy.hp).toBe(195 - amt("a19", "assist"));
+        const c = fight("w21").b; expect(c.summons!.length).toBe(1); endTurn(c, 0); endRound(c); expect(c.enemy.hp).toBe(200 - amt("w21", "startSummon"));
+        expect(fight("a22").b.luck![0]).toBe(amt("a22", "luck"));
     });
     it("武器と防具の同じ効果は、足し合わさる。レリックとも足し合わさる", () =>
     {
         const m: Carry = { weapon: "w18", armor: "a25", items: [], relics: ["r1"] };
-        expect(perkSum(m, "startBlock")).toBe(5 + 6); expect(perkSum(m, "charge")).toBe(6); expect(perkSum(m, "luck")).toBe(0);
+        expect(perkSum(m, "startBlock")).toBe(5 + amt("a25", "startBlock")); expect(perkSum(m, "charge")).toBe(amt("w18", "charge")); expect(perkSum(m, "luck")).toBe(0);
     });
     it("何も着けていなければ、戦いの形は前と同じ（余計な項目が増えない）", () =>
     {
@@ -137,9 +141,47 @@ describe("装備の特殊効果（戦い）", () =>
         const r = newRun(3, 2); r.members[1]!.weapon = "w26"; r.members[1]!.armor = "a25";
         const b = startBossBattle(r, 0); b.enemy.pat = [[0, "one"]]; joinRunBattle(r, 1);
         endTurn(b, 0); endRound(b); nextBattleRound(r, b);
-        expect(b.st[1]!.energy).toBe(4); expect(b.st[1]!.block).toBe(6); expect(b.st[0]!.energy).toBe(3); expect(b.st[0]!.block).toBe(0);
+        expect(b.st[1]!.energy).toBe(3 + amt("w26", "firstEnergy")); expect(b.st[1]!.block).toBe(amt("a25", "startBlock")); expect(b.st[0]!.energy).toBe(3); expect(b.st[0]!.block).toBe(0);
         endTurn(b, 0); endTurn(b, 1); endRound(b); nextBattleRound(r, b);
         expect(b.st[1]!.energy).toBe(3); expect(b.st[1]!.block).toBe(0);
+    });
+});
+
+describe("もとの持ち主が装備したとき", () =>
+{
+    const as = (char: string, weapon: string | null, armor: string | null): Carry => ({ weapon, armor, items: [], char });
+    it("持ち主なら、武器・防具の＋がさらに増える。ほかの人が着けても、増えない。だれでも装備はできる", () =>
+    {
+        expect(gear.owner.weapon).toBeGreaterThan(0); expect(gear.owner.armor).toBeGreaterThan(0);
+        for (const kind of ["weapon", "armor"] as const) for (const g of gearList(kind)) for (const c of CHARACTERS)
+        {
+            const m = kind === "weapon" ? as(c.id, g.id, null) : as(c.id, null, g.id), own = g.from?.includes(c.id) ? gear.owner[kind] : 0;
+            expect(ownerPlus(m, kind), g.name + "・" + c.name).toBe(own);
+            expect(wornPlus(m, kind), g.name + "・" + c.name).toBe(g.bonus! + own);
+        }
+        expect(ownerPlus(as("kiri", null, null), "weapon")).toBe(0);
+        expect(ownerPlus({ weapon: "w4", armor: null, items: [] }, "weapon")).toBe(0);          // キャラが分からないときは、足さない
+    });
+    it("レアは、名前の出てくる人ならだれでも持ち主になる", () =>
+    {
+        for (const c of ["marin", "nero", "yuno"]) expect(ownerPlus(as(c, "w27", null), "weapon"), c).toBe(gear.owner.weapon);
+        expect(ownerPlus(as("kiri", "w27", null), "weapon")).toBe(0);
+    });
+    it("戦いのダメージと守りに、本当に入る", () =>
+    {
+        const hit = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.weapon = "w4"; const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; hand(b, { a: 5, g: 0 }); playCard(b, 0, 0); return 200 - b.enemy.hp; };
+        expect(hit("kiri")).toBe(5 + bonus("w4") + gear.owner.weapon); expect(hit("noa")).toBe(5 + bonus("w4"));
+        const wall = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.armor = "a6"; const b = startSoloBattle(r, 0); hand(b, { a: 0, g: 5 }); playCard(b, 0, 0); return b.st[0]!.block; };
+        expect(wall("noa")).toBe(5 + bonus("a6") + gear.owner.armor); expect(wall("kiri")).toBe(5 + bonus("a6"));
+    });
+    it("買ったときの知らせで、持ち主だと分かる。ほかの人には、何も言わない", () =>
+    {
+        const say = (char: string): string =>
+        {
+            const r = newRun(3, 1, [char]); r.members[0]!.coin = 99;
+            const got = buy(r, 0, [{ sid: "w0", kind: "weapon", id: "w4", price: 20 }], "w0"); return got.ok ? got.msg : got.reason;
+        };
+        expect(say("kiri")).toContain("なじむ"); expect(say("noa")).toContain("装備した"); expect(say("noa")).not.toContain("なじむ");
     });
 });
 
@@ -148,14 +190,14 @@ describe("装備の特殊効果（地図・店）", () =>
     it("休憩・罠・買い物・勝ったとき", () =>
     {
         const r = newRun(3, 1), m = r.members[0]!;
-        m.armor = "a20"; m.hp = 10; expect(restHeal(r, 0)).toBe(12 + 6);
+        m.armor = "a20"; m.hp = 10; expect(restHeal(r, 0)).toBe(12 + amt("a20", "restPlus"));
         m.armor = "a18"; m.hp = 30; expect(trapHit(r, 0)).toBe(3);
         m.relics = ["r10"]; expect(trapHit(r, 0)).toBe(0); m.relics = [];                          // 幸運の硬貨と合わせて100％。マイナスにはならない
         m.armor = "a28"; expect(priceFor(m, 40)).toBe(34);
         m.armor = "a27"; m.weapon = "w28"; m.hp = 20; m.coin = 0;
         const b = startSoloBattle(r, 0); b.enemy.hp = 1; hand(b, { a: 5, g: 0 });
         expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true);
-        expect(m.hp).toBe(24); expect(m.coin).toBe(10 + 6);
+        expect(m.hp).toBe(20 + amt("a27", "winHeal")); expect(m.coin).toBe(10 + amt("w28", "winCoin"));
     });
     it("商人に並ぶ段の割合：決めた割合に近く、深い階ほどレアが多い。同じ店に同じ物は並ばない", () =>
     {
@@ -176,13 +218,13 @@ describe("装備の特殊効果（地図・店）", () =>
         for (let s = 0; s < 1500; s++) { const r = newRun(s, 1); r.floorIndex = s % 3; for (const g of makeStock(r)) if (g.kind === "weapon" || g.kind === "armor") seen.add(g.id); if (seen.size === WEAR.length) break; }
         expect(WEAR.filter(g => !seen.has(g.id)).map(g => g.name)).toEqual([]);
     });
-    it("前からあった6種はそのまま。戦いの途中のセーブも、読んで続けられる", () =>
+    it("前からあった6種の id は、そのまま残っている（古いセーブが指している）。戦いの途中のセーブも、読んで続けられる", () =>
     {
-        expect(["w1", "w2", "w3", "a1", "a2", "a3"].map(id => (gearDef("weapon", id) ?? gearDef("armor", id))!.bonus)).toEqual([2, 4, 1, 2, 4, 1]);
+        expect(["w1", "w2", "w3", "a1", "a2", "a3"].map(id => (gearDef("weapon", id) ?? gearDef("armor", id))!.name)).toEqual(["鉄の剣", "鋼の剣", "古びた短剣", "革の鎧", "鋼の鎧", "木の盾"]);
         const r = newRun(3, 1); r.members[0]!.armor = "a15"; startSoloBattle(r, 0);
         const l = parseSave(serialize(r)); expect(l.ok).toBe(true); if (!l.ok) return;
-        const b = battleOf(l.run, 0)!, hp = b.enemy.hp; b.enemy.pat = [[5, "self"]]; endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(hp - 2);
-        beginRound(b, new Rng(1), {}); expect(b.counter![0]).toBe(2);
+        const b = battleOf(l.run, 0)!, hp = b.enemy.hp; b.enemy.pat = [[5, "self"]]; endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(hp - amt("a15", "counter"));
+        beginRound(b, new Rng(1), {}); expect(b.counter![0]).toBe(amt("a15", "counter"));
     });
 });
 
