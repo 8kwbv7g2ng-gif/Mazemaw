@@ -1,11 +1,11 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
 import { enemiesFor, enemyIds, groupRule } from "./enemies";
-import { RELICS, RelicDef, relicSum } from "./relic";
+import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
-import { bonusOf } from "./gear";
+import { battlePerks, bonusOf, perkSum } from "./gear";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
 import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -167,10 +167,9 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
-        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); }
+        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); equipPerks(b, p, battlePerks(m)); }
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
 }
 
 /** 武器・防具の＋を、戦いに入れる */
@@ -188,6 +187,7 @@ export function joinRunBattle(run: Run, p: number): void
     const m = run.members[p] as Member;
     setBonus(run, b, p);
     withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin));
+    equipPerks(b, p, battlePerks(m));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
@@ -239,7 +239,7 @@ export function gainRelic(run: Run, p: number): RelicDef | undefined
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
 /** 休憩で回復する量（レリックとパッシブを入れた数。画面にも、これを出す） */
-export const restAmount = (m: Member): number => P.heal + relicSum(m.relics, "restPlus") + passiveSum(m.passives, "restPlus");
+export const restAmount = (m: Member): number => P.heal + perkSum(m, "restPlus") + passiveSum(m.passives, "restPlus");
 
 /** 投資（パッシブ）：休憩で、コインを払って回復できるか。できるなら、払う額と回復の量 */
 export function restPay(m: Member): { coin: number; heal: number } | null
@@ -266,7 +266,7 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    const dmg = Math.ceil(P.trap * Math.max(0, 100 - perkSum(m, "trapHalf")) / 100);      // 幸運の硬貨・地図裏地の藍外套で、減る
     m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }

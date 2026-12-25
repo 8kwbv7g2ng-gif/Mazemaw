@@ -13,6 +13,10 @@ layout(location = 2) out vec4 oLoc;    // 物の上での場所 xyz（もよう�
 const float EYE = 5.2, PI = 3.14159265;
 // 材質。番号は paint.glsl（アイテムの絵と同じ番号）に合わせる。RUST は、さびを強く出すだけの鉄
 const float IRON = 5.0, STEEL = 24.0, RUST = 5.0, BRASS = 4.0, LEATHER = 1.0, WOOD = 6.0, CLOTH = 3.0, WRAP = 22.0, CORD = 12.0, INSIDE = 15.0, PAPER = 7.0, STRAP = 2.0;
+// 41 から先は、武器・防具だけの色（アイテムの絵には無い）。持ち主の服の色に合わせてある
+const float SILVER = 24.0, POWDER = 14.0, TRIM = 47.0, LEAF = 17.0, TEAL = 18.0, BONE = 19.0, COIN = 20.0, NAVY = 22.0, FAWN = 28.0, GAUZE = 32.0,
+    BLACK = 41.0, ASH = 42.0, VIOLET = 43.0, PLUM = 44.0, ORANGE = 45.0, VERMILION = 46.0, RED = 48.0, PINK = 49.0, FELT = 50.0, FELT2 = 51.0, RUSSET = 52.0, BIRCH = 53.0, GEMV = 54.0, INK = 55.0, TEARS = 56.0,
+    CRYSTAL = 57.0, GLOW = 58.0, POISON = 59.0, SEA = 60.0, SLATE = 61.0, STAIN = 62.0, CHAR = 63.0, DIRT = 64.0;
 
 float gGroove, gMark;    // いま調べている所の、溝の深さと、明るい印（色づけに使う）
 vec3 gLoc;
@@ -378,6 +382,10 @@ vec2 hiddenArmor(vec3 p)
     return r;
 }
 
+//@rare.glsl
+//@special.glsl
+//@normal.glsl
+
 vec2 map(vec3 p)
 {
     gGroove = 0.0; gMark = 0.0;
@@ -395,8 +403,108 @@ vec2 map(vec3 p)
     return woodShield(p);
 #elif ITEM == 6
     return hiddenWeapon(p);
-#else
+#elif ITEM == 7
     return hiddenArmor(p);
+#elif ITEM == 8
+    return halfKodachi(p);
+#elif ITEM == 9
+    return twoGripSword(p);
+#elif ITEM == 10
+    return twoHandQuill(p);
+#elif ITEM == 11
+    return threeCordStaff(p);
+#elif ITEM == 12
+    return trickCane(p);
+#elif ITEM == 13
+    return backToBackCoat(p);
+#elif ITEM == 14
+    return masterShield(p);
+#elif ITEM == 15
+    return twoStitchDoublet(p);
+#elif ITEM == 16
+    return oddCloak(p);
+#elif ITEM == 17
+    return featherlessHat(p);
+#elif ITEM == 18
+    return sawSickle(p);
+#elif ITEM == 19
+    return chargeSword(p);
+#elif ITEM == 20
+    return bashedTower(p);
+#elif ITEM == 21
+    return crackedOrb(p);
+#elif ITEM == 22
+    return poisonNeedles(p);
+#elif ITEM == 23
+    return tearStaff(p);
+#elif ITEM == 24
+    return bittenFlute(p);
+#elif ITEM == 25
+    return reversedBook(p);
+#elif ITEM == 26
+    return heavyPurse(p);
+#elif ITEM == 27
+    return softShoes(p);
+#elif ITEM == 28
+    return rewoundBandage(p);
+#elif ITEM == 29
+    return spikedCuirass(p);
+#elif ITEM == 30
+    return caringHelm(p);
+#elif ITEM == 31
+    return duskHaori(p);
+#elif ITEM == 32
+    return mapCoat(p);
+#elif ITEM == 33
+    return gripHaori(p);
+#elif ITEM == 34
+    return nightCloak(p);
+#elif ITEM == 35
+    return pocketCoat(p);
+#elif ITEM == 36
+    return jesterHat(p);
+#elif ITEM == 37
+    return longMuffler(p);
+#elif ITEM == 38
+    return inkedKnife(p);
+#elif ITEM == 39
+    return draggedBlade(p);
+#elif ITEM == 40
+    return ironFist(p);
+#elif ITEM == 41
+    return kettleSpear(p);
+#elif ITEM == 42
+    return flawlessSword(p);
+#elif ITEM == 43
+    return wornPointer(p);
+#elif ITEM == 44
+    return veiledRapier(p);
+#elif ITEM == 45
+    return graveShovel(p);
+#elif ITEM == 46
+    return featherKnife(p);
+#elif ITEM == 47
+    return stageSword(p);
+#elif ITEM == 48
+    return loserDagger(p);
+#elif ITEM == 49
+    return mercVest(p);
+#elif ITEM == 50
+    return squareCutCloak(p);
+#elif ITEM == 51
+    return bluePauldrons(p);
+#elif ITEM == 52
+    return starRobe(p);
+#elif ITEM == 53
+    return vialApron(p);
+#elif ITEM == 54
+    return healerCoat(p);
+#elif ITEM == 55
+    return seaweedCloth(p);
+#elif ITEM == 56
+    return dyedTunic(p);
+#elif ITEM == 57
+    return patchworkJacket(p);
 #endif
 }
 
