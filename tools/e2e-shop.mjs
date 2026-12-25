@@ -132,6 +132,19 @@ try
     await guest.page.click("[data-act=lookclose]", F);
     ok("装備の数が、2人とも1つ減る", (await tab(host.page, 1)).includes("3") && (await tab(guest.page, 1)).includes("3"));
 
+    // もとの持ち主が装備を買うと、買えたすぐあとに「よくなじむ」と出る（ゲストは、買えた知らせが通信で届いてから）。店で見ているだけのときは、だれが持ち主かを教えない
+    await guest.page.click(`[data-act=look][data-id='${made.own}']`, F);
+    const told = await guest.page.evaluate(() => document.querySelector(".look")?.textContent ?? "");
+    await guest.page.click(".look [data-act=buy]", F);
+    await guest.page.waitForSelector(".look .own", { timeout: 8000 });
+    ok("もとの持ち主が買うと「よくなじむ」と出る。買う前は、教えない", !told.includes("なじむ") && told.includes("もとの持ち主が身につけると") && (await guest.page.$$(".look [data-act=buy]")).length === 0);
+    await guest.page.click("[data-act=lookclose]", F);
+    await guest.page.click("[data-act=inv]:not(.mate)", F);
+    ok("持ち物でも、なじんでいると分かる", await guest.page.evaluate(() => [...document.querySelectorAll(".worn")].some(e => e.textContent.includes("よくなじむ"))));
+    await guest.page.click("[data-act=invclose]", F);
+    // ほかの人（ホスト）が買った装備では、出なかった
+    ok("持ち主でない人には、何も出ない", (await host.page.$$(".look")).length === 0);
+
     // 店を出る。先に出たゲストは、ホストの店を観戦できる
     const map = u => u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
     await guest.page.click("[data-act=shopout]", F); await map(guest);

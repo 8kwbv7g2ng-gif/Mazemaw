@@ -243,6 +243,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .worn .card:hover{transform:none}   /* 押すと、くわしく見る画面が開く。手札とちがい、持ち上げない */
 .worn .card .nm{white-space:normal;line-height:1.15;text-wrap:balance;line-break:strict}   /* 長い名前は、2行の長さをそろえる（「ー」だけが次の行に落ちないように） */
 .worn .card .ds b{font-size:14px}
+.worn .card .ds i{font-style:normal;color:var(--gold)}   /* もとの持ち主が着けている */
 .worn .card.none{pointer-events:none}
 /* 店の品物（カード・アイテム・レリック）。見るだけで、買うのは下のボタン。押しても何も起きないので、浮かせない */
 .goods{display:contents}
@@ -269,6 +270,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .look .t{font-family:var(--font-head);font-size:28px;line-height:1.3;margin-bottom:4px;color:var(--gold)}
 .look b{font-family:var(--font-head);font-weight:400;font-size:19px;color:var(--gold)}
 .look .hint{margin-top:10px;padding:8px 0 0 0;border-top:1px dashed var(--sub);font-size:14px}   /* もとの持ち主を考える手がかり */
+.look .hint div{margin-top:4px;font-size:13px;color:var(--sub)}
+.look .hint .own{font-size:14px;color:var(--gold)}   /* 持ち主が身につけたときだけ出る */
 .look .nt{font-size:13px;color:var(--sub);min-height:20px}
 .look .bt{display:flex;gap:16px}
 .card.none{border-style:dashed;border-color:var(--sub);background:none;box-shadow:none}

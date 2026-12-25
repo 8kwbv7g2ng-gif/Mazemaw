@@ -1,8 +1,8 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, priceFor, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, shown, isDoneFor,
+    ActiveFx, LobbyPlayer, PassiveDef, Member, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -74,6 +74,7 @@ interface App
     sel: number[];
     bmsg: string;
     shopTab: number;              // 商人の画面の段（0 カード／1 武器・防具／2 アイテム）
+    wish: { kind: "weapon" | "armor"; id: string } | null;                    // 「買う」を押した武器・防具（買えたら、もとの持ち主かを見せる）
     look: { kind: "weapon" | "armor"; id: string; sid: string | null } | null;   // くわしく見ている武器・防具（sid は店の品物のとき。null は装備中の物）
     inv: boolean;                 // 持ち物の画面を開いているか
     invFor: number;               // 持ち物の画面で見ている人（自分か、仲間）
@@ -96,7 +97,7 @@ const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shopTab: 0, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
+const app: App = { run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shopTab: 0, look: null, wish: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -402,7 +403,7 @@ function itemCardHtml(id: string, left: number, top: number): string
 
 type Wear = "weapon" | "armor";
 const wearClass = (kind: Wear): string => (kind === "weapon" ? "t-atk" : "t-def");
-const wearPlus = (kind: Wear, d: GearDef | undefined): string => (kind === "weapon" ? "攻撃" : "守り") + "＋" + (d?.bonus ?? 0);
+const wearPlus = (kind: Wear, n: number): string => (kind === "weapon" ? "攻撃" : "守り") + "＋" + n;
 /** 段（ノーマル・特殊効果・レア）の札。レアだけ金色にする */
 const tierTag = (d: GearDef | undefined): string => '<span class="tier' + (tierOf(d) === 3 ? " rare" : "") + '">' + esc(TIER_NAMES[tierOf(d) - 1] ?? "") + "</span>";
 
@@ -411,34 +412,46 @@ function gearGoodHtml(kind: Wear, id: string, sid: string, price: number, i: num
 {
     const d = gearDef(kind, id);
     return '<button class="card gear ' + wearClass(kind) + '" data-act="look" data-slot="' + kind + '" data-id="' + id + '" data-sid="' + sid + '" style="left:' + (SHOP.left + i % 2 * (SHOP.gearW + SHOP.gap)) + "px;top:" + (SHOP.goods + Math.floor(i / 2) * (SHOP.gearH + SHOP.gap)) + "px;width:" + SHOP.gearW + "px;height:" + SHOP.gearH + 'px">' +
-        "<span>" + gearArt(kind, id, SIZE.gearArt) + tierTag(d) + '</span><span class="tx"><span class="nm">' + esc(d?.name ?? "？") + '</span><span class="ds"><b>' + wearPlus(kind, d) + "</b>　<b>" + price + "</b>" + currencyName +
+        "<span>" + gearArt(kind, id, SIZE.gearArt) + tierTag(d) + '</span><span class="tx"><span class="nm">' + esc(d?.name ?? "？") + '</span><span class="ds"><b>' + wearPlus(kind, d?.bonus ?? 0) + "</b>　<b>" + price + "</b>" + currencyName +
         (d?.effects ?? []).map(e => "<br>・" + esc(effectText(e, "short"))).join("") + "</span></span></button>";
 }
 
-/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠 */
-function wornHtml(kind: Wear, id: string | null, left: number, top: number): string
+/** 持ち物の画面で、いま装備している物を左右に見せる。押すと、くわしく見られる。何も無ければ、空の枠。もとの持ち主が着けていれば、足された＋で出し、「なじむ」と書く */
+function wornHtml(m: Member, kind: Wear, left: number, top: number): string
 {
+    const id = m[kind];
     if (id === null) return '<div class="worn"><div class="card none" style="left:' + left + "px;top:" + top + 'px"><span class="nm">' + (kind === "weapon" ? "武器なし" : "防具なし") + "</span></div></div>";
     const d = gearDef(kind, id);
     return '<div class="worn"><button class="card pic ' + wearClass(kind) + '" data-act="look" data-slot="' + kind + '" data-id="' + id + '" style="left:' + left + "px;top:" + top + 'px"><span class="nm">' + esc(d?.name ?? "？") + "</span>" + gearArt(kind, id, SIZE.wornArt) +
-        '<span class="ds"><b>' + wearPlus(kind, d) + "</b><br>くわしく見る</span></button></div>";
+        '<span class="ds"><b>' + wearPlus(kind, wornPlus(m, kind)) + "</b><br>" + (ownerPlus(m, kind) ? "<i>よくなじむ</i>" : "くわしく見る") + "</span></button></div>";
 }
 
-/** 武器・防具を、くわしく見る画面（仮の見た目）。効果の全文と、もとの持ち主を考える手がかりを読める。店の品物なら、ここで買う */
+/** 武器・防具を、くわしく見る画面（仮の見た目）。効果の全文と、もとの持ち主を考える手がかりを読める。店の品物なら、ここで買う。だれが持ち主かは、店では教えず、持ち主が身につけたときに分かる */
 function lookHtml(kind: Wear, id: string, sid: string | null): string
 {
     const run = app.run as Run, d = gearDef(kind, id), pl = sid !== null && app.watch !== null ? app.watch : ME, ev = run.ev[pl], me = run.members[ME];
     const good = sid !== null && ev?.at ? run.floor.map.tiles[ev.at[1]]?.[ev.at[0]]?.stock?.find(g => g.sid === sid) : undefined;
     let buy = "", note = "";
+    const by = sid === null ? run.members[app.inv ? app.invFor : ME] : undefined, own = by && by[kind] === id ? ownerPlus(by, kind) : 0;      // 持ち物から開いたとき：着けている人が、もとの持ち主か
     if (sid !== null && pl === ME && me)
     {
         const price = good ? priceFor(me, good.price) : 0, old = gearDef(kind, me[kind]);
-        note = !good ? "ほかの人が、先に買った。" : me.coin < price ? currencyName + "が足りない（あと " + (price - me.coin) + "）" : old ? "買うと、いまの「" + old.name + "」（" + wearPlus(kind, old) + "）は " + sellPrice(old) + currencyName + "で売れる" : "";
+        note = !good ? "ほかの人が、先に買った。" : me.coin < price ? currencyName + "が足りない（あと " + (price - me.coin) + "）" : old ? "買うと、いまの「" + old.name + "」（" + wearPlus(kind, wornPlus(me, kind)) + "）は " + sellPrice(old) + currencyName + "で売れる" : "";
         buy = '<button class="btn flow go' + (good && me.coin >= price ? "" : " dim") + '" data-act="buy" data-sid="' + sid + '">' + (good ? price + currencyName + "で買う" : "売り切れ") + "</button>";
     }
     return '<div class="over look"><div class="in"><span class="art ' + wearClass(kind) + '">' + gearArt(kind, id, SIZE.lookArt) + '</span><div class="tx">' + tierTag(d) + '<span class="kd">' + (kind === "weapon" ? "武器" : "防具") + '</span><div class="t">' + esc(d?.name ?? "？") + "</div>" +
         "<div>" + (kind === "weapon" ? "攻撃カードのダメージに" : "守りカードの守りに") + ' <b>＋' + (d?.bonus ?? 0) + "</b></div>" + (d?.effects ?? []).map(e => "<div>・" + esc(effectText(e, "text")) + "</div>").join("") +
-        (d?.hint ? '<div class="hint">' + esc(d.hint) + "</div>" : "") + '</div></div><div class="nt">' + esc(note) + '</div><div class="bt">' + buy + '<button class="btn flow" data-act="lookclose">もどる</button></div></div>';
+        (d?.hint ? '<div class="hint">' + esc(d.hint) + (own ? '<div class="own">よくなじむ。もとの持ち主なので、' + (kind === "weapon" ? "攻撃" : "守り") + "が、さらに＋" + own + "</div>" : "<div>もとの持ち主が身につけると、少し強くなる。</div>") + "</div>" : "") + '</div></div><div class="nt">' + esc(note) + '</div><div class="bt">' + buy + '<button class="btn flow" data-act="lookclose">もどる</button></div></div>';
+}
+
+/** 買った武器・防具のもとの持ち主が自分だったら、すぐに「よくなじむ」と見せる（部屋に入った側は、買えた知らせがあとから届くので、描くたびに確かめる） */
+function showOwn(sc: ReturnType<typeof currentScene>): void
+{
+    const w = app.wish, m = app.run?.members[ME];
+    if (!w || !m || sc !== "event") { app.wish = null; return; }
+    if (m[w.kind] !== w.id) return;
+    app.wish = null;
+    if (ownerPlus(m, w.kind)) app.look = { kind: w.kind, id: w.id, sid: null };
 }
 
 /** レリックの見た目。説明が長いので、横長のカードにして、絵を左、名前と説明を右に置く（買う前に全部読めるように） */
@@ -887,7 +900,7 @@ function inventoryHtml(): string
             return '<div style="display:flex;gap:10px;align-items:center;justify-content:center">' + itemArt(id, SIZE.bagArt) + '<span style="width:300px;text-align:left;line-height:1.3"><b>' + esc(d?.name ?? "？") + '</b><br><small>' + esc(d?.text ?? "") + "</small></span>" +
             (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
-        worn = wornHtml("weapon", m.weapon, 8, 157) + wornHtml("armor", m.armor, 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
+        worn = wornHtml(m, "weapon", 8, 157) + wornHtml(m, "armor", 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
         body = "<div>体力 " + m.hp + "／" + maxHpOf(m) + "　" + currencyName + " " + (m.coin - left.coin) + "</div>" +
             "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）" + (relics.length ? "　レリック " + relics.length + "個は、この下に続く" : "") + "</div>" + rows +       // 使うボタンのあるアイテムを、レリックより先に置く（レリックが増えても隠れないように）
             (relics.length ? '<div class="relics">' + relics.map(id => "<div>" + itemArt(id, SIZE.relicBagArt) + "<span><b>" + esc(relicDef(id)?.name ?? "？") + "</b><br><small>" + esc(relicDef(id)?.text ?? "") + "</small></span></div>").join("") + "</div>" : "<div>レリック：まだ無い</div>");
@@ -1066,6 +1079,7 @@ function render(): void
     if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
     if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
+    showOwn(sc);
     if (app.look && app.run && app.view === "play" && (app.inv || sc === "event" || app.watch !== null)) h += lookHtml(app.look.kind, app.look.id, app.look.sid);
     else app.look = null;                       // 開いていた画面が閉じたら、いっしょに閉じる
     if (app.ask) h = askHtml(app.ask, readSave(), readMp());      // 重ねずに入れ替える（後ろの文字が透けると、大事な文が読みにくい）
@@ -1256,7 +1270,7 @@ function onClick(ev: Event): void
     else if (a === "sell") dispatch({ t: "sell", slot: t.dataset.slot as "weapon" | "armor" | "item", i });
     else if (a === "look") { app.look = { kind: t.dataset.slot as "weapon" | "armor", id: String(t.dataset.id ?? ""), sid: t.dataset.sid ?? null }; render(); }
     else if (a === "lookclose") { app.look = null; render(); }
-    else if (a === "buy") { app.look = null; dispatch({ t: "buy", sid: String(t.dataset.sid ?? "") }); }
+    else if (a === "buy") { app.wish = app.look && { kind: app.look.kind, id: app.look.id }; app.look = null; dispatch({ t: "buy", sid: String(t.dataset.sid ?? "") }); }
     else if (a === "shopout") dispatch({ t: "event", c: "leave" });
     else if (a === "heal" || a === "up" || a === "hit" || a === "skip") dispatch({ t: "event", c: a });
 }

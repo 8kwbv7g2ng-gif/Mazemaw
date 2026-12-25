@@ -6,7 +6,7 @@ import type { Rng } from "./rng";
 /**
  * 持ち物と装備。アイテムは3個まで。武器と防具は1つずつ装備する（買い替えると、前のは半値で売れる）。
  * 武器は攻撃カードのダメージに＋、防具は守りカードの守りに＋（戦闘の計算に入る）。
- * 武器・防具には段がある（tier：1 ノーマル＝＋だけ／2 特殊効果＝＋と効果1つ／3 レア＝大きい＋と効果2つ）。だれでも装備できる。
+ * 武器・防具には段がある（tier：1 ノーマル＝＋だけ／2 特殊効果＝＋と効果1つ／3 レア＝大きい＋と効果2つ）。だれでも装備できる。もとの持ち主（from）が装備すると、さらに少し強い。
  * 数値・名前は仮の見本（data/gear.json）。種類と効果は、カードと一緒に決める。
  */
 export type GearKind = "weapon" | "armor" | "item";
@@ -20,7 +20,7 @@ export interface GearEffect { effect: GearEffectKind; amount: number }
 export type GearTier = 1 | 2 | 3;
 /** use：マップで使うアイテムの種類（無ければ、まだ使い道がない／戦闘用）。range：移動できるマス数。text：画面に出す説明。tier・effects・hint（持ち主を考える手がかりの文）・from（もとの持ち主として考えたキャラ。画面には出さない）は、武器・防具だけ */
 export interface GearDef { id: string; name: string; price: number; bonus?: number; use?: ItemUse; range?: number; amount?: number; group?: ItemGroup; text?: string; tier?: GearTier; effects?: GearEffect[]; hint?: string; from?: string[] }
-export interface Carry { weapon: string | null; armor: string | null; items: string[]; relics?: string[] }
+export interface Carry { weapon: string | null; armor: string | null; items: string[]; relics?: string[]; char?: string }
 
 /** 戦闘で使うアイテムか */
 export const isBattleUse = (u: ItemUse | undefined): boolean => u === "healSelf" || u === "buffAtk" || u === "buffDef" || u === "hitEnemy" || u === "energy";
@@ -51,10 +51,19 @@ export function perkSum(m: Carry, effect: GearEffectKind): number
     return n;
 }
 
+/** もとの持ち主が装備しているときだけ、さらに足す＋（持ち主でなければ 0）。手がかりの文から持ち主を考えて選んだ人への、ごほうび */
+export function ownerPlus(m: Carry, kind: "weapon" | "armor"): number
+{
+    return m.char !== undefined && gearDef(kind, m[kind])?.from?.includes(m.char) ? gear.owner[kind] : 0;
+}
+
+/** いま着けている武器・防具の＋（もとの持ち主の分を入れる）。効果とレリックの分は入らない */
+export const wornPlus = (m: Carry, kind: "weapon" | "armor"): number => (gearDef(kind, m[kind])?.bonus ?? 0) + ownerPlus(m, kind);
+
 /** 戦闘に入る＋の値。a = 攻撃カードのダメージに足す分、g = 守りカードの守りに足す分 */
 export function bonusOf(m: Carry): { a: number; g: number }
 {
-    return { a: (gearDef("weapon", m.weapon)?.bonus ?? 0) + perkSum(m, "atkPlus") + perkSum(m, "wager"), g: (gearDef("armor", m.armor)?.bonus ?? 0) + perkSum(m, "defPlus") };
+    return { a: wornPlus(m, "weapon") + perkSum(m, "atkPlus") + perkSum(m, "wager"), g: wornPlus(m, "armor") + perkSum(m, "defPlus") };
 }
 
 /** 戦いに入るときに渡す、効果の合計（battle.ts の equipPerks が使う） */

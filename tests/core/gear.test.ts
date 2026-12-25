@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     Battle, CHARACTERS, Carry, GearDef, atkBonus, maxHpOf, restAmount, summonAtk, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
-    newRun, nextBattleRound, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
+    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
 } from "../../src/core";
 import gear from "../../data/gear.json";
 
@@ -140,6 +140,44 @@ describe("装備の特殊効果（戦い）", () =>
         expect(b.st[1]!.energy).toBe(4); expect(b.st[1]!.block).toBe(6); expect(b.st[0]!.energy).toBe(3); expect(b.st[0]!.block).toBe(0);
         endTurn(b, 0); endTurn(b, 1); endRound(b); nextBattleRound(r, b);
         expect(b.st[1]!.energy).toBe(3); expect(b.st[1]!.block).toBe(0);
+    });
+});
+
+describe("もとの持ち主が装備したとき", () =>
+{
+    const as = (char: string, weapon: string | null, armor: string | null): Carry => ({ weapon, armor, items: [], char });
+    it("持ち主なら、武器・防具の＋がさらに増える。ほかの人が着けても、増えない。だれでも装備はできる", () =>
+    {
+        expect(gear.owner.weapon).toBeGreaterThan(0); expect(gear.owner.armor).toBeGreaterThan(0);
+        for (const kind of ["weapon", "armor"] as const) for (const g of gearList(kind)) for (const c of CHARACTERS)
+        {
+            const m = kind === "weapon" ? as(c.id, g.id, null) : as(c.id, null, g.id), own = g.from?.includes(c.id) ? gear.owner[kind] : 0;
+            expect(ownerPlus(m, kind), g.name + "・" + c.name).toBe(own);
+            expect(wornPlus(m, kind), g.name + "・" + c.name).toBe(g.bonus! + own);
+        }
+        expect(ownerPlus(as("kiri", null, null), "weapon")).toBe(0);
+        expect(ownerPlus({ weapon: "w4", armor: null, items: [] }, "weapon")).toBe(0);          // キャラが分からないときは、足さない
+    });
+    it("レアは、名前の出てくる人ならだれでも持ち主になる", () =>
+    {
+        for (const c of ["marin", "nero", "yuno"]) expect(ownerPlus(as(c, "w27", null), "weapon"), c).toBe(gear.owner.weapon);
+        expect(ownerPlus(as("kiri", "w27", null), "weapon")).toBe(0);
+    });
+    it("戦いのダメージと守りに、本当に入る", () =>
+    {
+        const hit = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.weapon = "w4"; const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; hand(b, { a: 5, g: 0 }); playCard(b, 0, 0); return 200 - b.enemy.hp; };
+        expect(hit("kiri")).toBe(5 + bonus("w4") + gear.owner.weapon); expect(hit("noa")).toBe(5 + bonus("w4"));
+        const wall = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.armor = "a6"; const b = startSoloBattle(r, 0); hand(b, { a: 0, g: 5 }); playCard(b, 0, 0); return b.st[0]!.block; };
+        expect(wall("noa")).toBe(5 + bonus("a6") + gear.owner.armor); expect(wall("kiri")).toBe(5 + bonus("a6"));
+    });
+    it("買ったときの知らせで、持ち主だと分かる。ほかの人には、何も言わない", () =>
+    {
+        const say = (char: string): string =>
+        {
+            const r = newRun(3, 1, [char]); r.members[0]!.coin = 99;
+            const got = buy(r, 0, [{ sid: "w0", kind: "weapon", id: "w4", price: 20 }], "w0"); return got.ok ? got.msg : got.reason;
+        };
+        expect(say("kiri")).toContain("なじむ"); expect(say("noa")).toContain("装備した"); expect(say("noa")).not.toContain("なじむ");
     });
 });
 

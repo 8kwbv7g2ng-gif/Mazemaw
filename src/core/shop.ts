@@ -4,7 +4,7 @@ import { Card, rarityOf, roundHalfUp } from "./cards";
 import { cardsForChar } from "./characters";
 import { RELICS, relicDef } from "./relic";
 import { passiveSum } from "./passives";
-import { Carry, GearDef, GearKind, ITEM_MAX, gearDef, gearList, perkSum, pickGear, sellPrice } from "./gear";
+import { Carry, GearDef, GearKind, ITEM_MAX, gearDef, gearList, ownerPlus, perkSum, pickGear, sellPrice } from "./gear";
 import { Member, Run, withRng } from "./run";
 
 /**
@@ -88,7 +88,8 @@ export function buy(run: Run, p: number, stock: Good[], sid: string): BuyResult
         const refund = old ? sellPrice(old) : 0;                           // 買い替えると、前のは半値で売れる
         if (good.kind === "weapon") m.weapon = good.id; else m.armor = good.id;
         m.coin += refund;
-        msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
+        const own = ownerPlus(m, good.kind);                               // もとの持ち主だったら、ここで初めて分かる
+        msg = (gearDef(good.kind, good.id)?.name ?? "") + "を装備した" + (own ? "。よくなじむ！ " + (good.kind === "weapon" ? "攻撃" : "守り") + "が、さらに＋" + own : "") + (old ? "（前の" + old.name + "は、" + refund + " " + currencyName + "で売れた）" : "");
     }
     m.coin -= price;
     stock.splice(i, 1);

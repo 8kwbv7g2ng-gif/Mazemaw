@@ -1,8 +1,10 @@
 {
-  "_note": "名前・数値・文は仮（docs/shared-decisions.md「通貨と商人」）。武器は攻撃のダメージに＋、防具は守りに＋。tier＝段（1 ノーマル・2 特殊効果・3 レア。書いていない物は 1）。effects＝特殊効果（説明の文は、下の effects の表から作る。{n} に amount、{bleedTurns}・{summonTurns} に battle の数が入る）。hint＝持ち主を考える手がかりの文（名前をそのまま書かない）。from＝もとの持ち主として考えたキャラの id（画面には出さない）。一覧は docs/gear.md",
+  "_note": "名前・数値・文は仮（docs/shared-decisions.md「通貨と商人」）。武器は攻撃のダメージに＋、防具は守りに＋。tier＝段（1 ノーマル・2 特殊効果・3 レア。書いていない物は 1）。effects＝特殊効果（説明の文は、下の effects の表から作る。{n} に amount、{bleedTurns}・{summonTurns} に battle の数が入る）。hint＝持ち主を考える手がかりの文（名前をそのまま書かない）。from＝もとの持ち主として考えたキャラの id（名前は画面に出さない。この人が装備すると、owner の分だけ強くなる）。一覧は docs/gear.md",
   "itemMax": 3,
   "sellPercent": 50,
   "tiers": ["ノーマル", "特殊効果", "レア"],
+  "_owner": "もとの持ち主（from のキャラ）が装備したときだけ、さらに足す＋。守り＋1は、攻撃＋1の数倍の得になる（docs/balance.md）ので、防具は小さくしてある。だれが持ち主かは、装備するまで画面に出さない",
+  "owner": { "weapon": 2, "armor": 1 },
   "_tierPercent": "商人に並ぶ武器・防具の段の割合（％）。階ごとに、ノーマル・特殊効果・レアの順。深い階ほど、レアが出やすい",
   "tierPercent": [[60, 34, 6], [45, 42, 13], [30, 48, 22]],
   "_battle": "特殊効果のうち、amount だけでは足りない数値。bleedTurns＝出血が続く回数、summon＝獣の名前と、いる番の数",
