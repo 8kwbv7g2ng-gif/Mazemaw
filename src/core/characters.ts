@@ -15,8 +15,8 @@ export const EXCLUSIVE_PERCENT = data.exclusivePercent;
 /** キャラ選択の画面で選べるキャラ。いまは、はじめから使える5体だけ（ほかの15体は、絵と、解放条件を数える仕組みがまだ無い） */
 export const PLAYABLE: readonly CharDef[] = CHARACTERS.filter(c => c.start);
 export const isPlayable = (id: string | undefined): id is string => PLAYABLE.some(c => c.id === id);
-/** 役割の日本語の名前（攻め・守り など） */
-export const roleName = (role: string): string => (data.roles as Record<string, { ja: string }>)[role]?.ja ?? "";
+/** 画面に出す役割の名前（Slayer・Guardian など）。画面では英語だけで出す（2026-12-22 ユーザーの決定。変更前は、日本語の ja を出していた） */
+export const roleName = (role: string): string => (data.roles as Record<string, { name: string }>)[role]?.name ?? "";
 
 /** 人の番号から決める割り当て（はじめから使えるキャラの次に、ほかのキャラ）。まだ選んでいない人と、キャラが入る前の古いセーブに使う */
 export const defaultChar = (p: number): string => (CHARACTERS.filter(c => c.start).concat(CHARACTERS.filter(c => !c.start))[p % CHARACTERS.length] as CharDef).id;
