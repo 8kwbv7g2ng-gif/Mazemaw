@@ -82,12 +82,11 @@ describe("battle（1人）", () =>
 
 describe("battle（複数人・ボス）", () =>
 {
-    it("ボスの体力は人数で増える（1人=0.7倍、2人=1.0倍、3人・4人はもっと多い。小数は四捨五入）", () =>
+    it("ボスの体力は、人数ごとの表のとおりに増える（1人=0.7倍。人数が多いほど多い。小数は四捨五入）", () =>
     {
-        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBe(100);
-        expect(bossHpPercent(3)).toBeGreaterThan(100); expect(bossHpPercent(4)).toBeGreaterThan(bossHpPercent(3));
-        expect(newBossBattle(0, 2, [0]).enemy.max).toBe(floorEnemy(0, "boss").max);
-        expect(newBossBattle(0, 3, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * bossHpPercent(3) / 100));
+        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBeGreaterThan(100);
+        expect(bossHpPercent(3)).toBeGreaterThan(bossHpPercent(2)); expect(bossHpPercent(4)).toBeGreaterThan(bossHpPercent(3));
+        for (const n of [1, 2, 3, 4]) expect(newBossBattle(0, n, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * bossHpPercent(n) / 100));
     });
     it("それぞれが自分の手札・エネルギー・守りを持つ", () =>
     {
