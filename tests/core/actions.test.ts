@@ -63,7 +63,7 @@ function play(run: Run, p: number): boolean
     if (sc === "event")
     {
         const ev = run.ev[p]!;
-        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : ev.type === "mystery" ? "opt" : "pick", i: ev.type === "mystery" ? choicesFor(eventDef(ev.eid)!, run.members[p]!).filter(x => !choiceBlock(run.members[p]!, x.c)).at(-1)!.i : 0 });
+        act(run, p, { t: "event", c: ev.type === "rest" ? "heal" : ev.type === "trap" ? "hit" : ev.type === "shop" ? "leave" : ev.type === "mystery" ? "opt" : ev.type === "upgrade" || ev.type === "merge" ? "skip" : "pick", i: ev.type === "mystery" ? choicesFor(eventDef(ev.eid)!, run.members[p]!).filter(x => !choiceBlock(run.members[p]!, x.c)).at(-1)!.i : 0 });
         return true;
     }
     if (sc === "floorclear") { if (run.ready.includes(p)) return false; act(run, p, { t: "next" }); return true; }
@@ -447,8 +447,22 @@ describe("shop（通貨と商人）", () =>
         act(r, 0, { t: "event", c: "leave" });
         expect(sceneOf(r, 0)).toBe("map");
         r.floor.step[0] = "move"; r.floor.pos[0] = r.floor.pos[1]!;
-        act(r, 0, { t: "move", x, y });                                                    // もう一度入れる
-        expect(sceneOf(r, 0)).toBe("event");
+        act(r, 0, { t: "move", x, y });                                                    // 2回目は、通っただけでは開かず、番も終わらない（#80）
+        expect(sceneOf(r, 0)).toBe("map"); expect(r.floor.step[0]).toBe("move");
+        act(r, 0, { t: "shop" });                                                          // 自分で入る
+        expect(sceneOf(r, 0)).toBe("event"); expect(r.ev[0]!.type).toBe("shop"); expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(14);
+        r.members[0]!.coin = g.price; act(r, 0, { t: "buy", sid: g.sid });                 // 中では、いつもどおり買える
+        act(r, 0, { t: "event", c: "leave" }); expect(r.floor.step[0]).toBe("wait");       // 出ると、番が終わる
+    });
+    it("店に入る操作は、店のマスにいて、歩く番のときだけ。仲間だけが行った店は、初めてなので開く", () =>
+    {
+        const { r, x, y } = nearShop(2);
+        expect(applyAction(r, 0, { t: "shop" }).ok).toBe(false);                            // 店の隣
+        act(r, 0, { t: "move", x, y }); expect(applyAction(r, 0, { t: "shop" }).ok).toBe(false);      // もう中にいる
+        act(r, 0, { t: "event", c: "leave" }); expect(applyAction(r, 0, { t: "shop" }).ok).toBe(false);      // 番が終わって、待っている
+        r.floor.step[1] = "move"; act(r, 1, { t: "move", x, y }); expect(r.ev[1]!.type).toBe("shop");
+        act(r, 1, { t: "event", c: "leave" }); r.members[0]!.hp = 0; r.floor.step[0] = "move";
+        expect(applyAction(r, 0, { t: "shop" }).ok).toBe(false);                            // 倒れている
     });
     it("店の外では、買えない。宝箱・休憩・罠・戦闘に勝ったときに、通貨が増える", () =>
     {

@@ -12,7 +12,7 @@ import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { POT_ID } from "./map";
-import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { MEMO_MARKS, MemoMark, enterShop, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -31,6 +31,7 @@ export type Action =
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
     | { t: "memo"; x: number; y: number; m: string | null }   // 地図のメモ（m が null なら消す）。いつでも書ける・全員に見える
+    | { t: "shop" }                 // いるマスの店に入る（来たことのある店は、通っただけでは開かない）
     | { t: "putdown" }              // 運んでいる仲間を、そのマスに降ろす
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
@@ -103,6 +104,7 @@ function applyInner(run: Run, p: number, a: Action): ActResult
         case "next": return doNext(run, p);
         case "use": return doUse(run, p, a);
         case "carry": return doCarry(run, p, a.to);
+        case "shop": return doShop(run, p);
         case "putdown": return doPutdown(run, p);
         case "memo": return doMemo(run, p, a.x, a.y, a.m);
         case "drop": return doDrop(run, p, a.i);
@@ -153,6 +155,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     }
     if (!e.event)
     {
+        if (e.tile === "shop") return yes({ msg: "来たことのある店。寄るなら「店に入る」、通るなら次のマスへ。", log: "来たことのある店に着いた。" });
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
         return yes({ msg: msg + "次のマスへ進もう。", log: msg });
     }
@@ -204,6 +207,18 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     run.ev[p] = ev;
     if (e.tile === "mystery") meet(run, p, x, y);
     return yes({ msg: "", log });
+}
+
+/** いるマスの店に、自分で入る */
+function doShop(run: Run, p: number): ActResult
+{
+    const fs = run.floor, [x, y] = fs.pos[p] as [number, number];
+    if ((run.members[p] as Member).hp <= 0) return no("倒れているので、店に入れない");
+    if (run.ev[p] || battleOf(run, p)) return no("いまは店に入れない");
+    if (!enterShop(fs, p)) return no("ここには店が無い");
+    openShop(run, fs.map.tiles[y]![x]!);
+    run.ev[p] = { type: "shop", choices: [], back: [x, y], at: [x, y] };
+    return yes({ msg: "", log: "店に入った。" });
 }
 
 /**

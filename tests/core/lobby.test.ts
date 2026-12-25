@@ -87,6 +87,7 @@ describe("protocol（操作と状態のメッセージ）", () =>
     it("正しい操作は読め、おかしな操作は断る", () =>
     {
         expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: { t: "move", x: 2, y: 3 } })).toEqual({ v: PROTOCOL_VERSION, t: "act", a: { t: "move", x: 2, y: 3 } });
+        expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: { t: "shop", x: 1 } })).toEqual({ v: PROTOCOL_VERSION, t: "act", a: { t: "shop" } });
         expect(parseMsg({ v: PROTOCOL_VERSION, t: "act", a: { t: "event", c: "heal" } })).toEqual({ v: PROTOCOL_VERSION, t: "act", a: { t: "event", c: "heal", i: 0 } });
         const ev = { id: "c01", story: ["あ"], gains: ["体力 ＋8"], fight: false };
         expect(parseMsg({ v: PROTOCOL_VERSION, t: "state", run: {}, note: { msg: "x", ev } })).toMatchObject({ note: { msg: "x", ev } });                       // イベントの結果も届く

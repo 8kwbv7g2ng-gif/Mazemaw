@@ -9,7 +9,9 @@
 //      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
 // 版5：強くするカードを自分で選ぶようにした（up の i＝デッキの何番目）。錬金の釜で合成する2枚（merge の i・j）も送る。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版4の人は選ぶ画面が無く、どのカードかを送れずに、休憩で止まるため）
-export const PROTOCOL_VERSION = 5;
+// 版6：来たことのある店に、自分で入る操作（shop）を足した。通っただけでは店が開かなくなった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版5の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版5と同じ
+export const PROTOCOL_VERSION = 6;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -71,6 +73,7 @@ export function parseAction(x: unknown): Action | null
             return out;
         }
         case "carry": return Number.isInteger(x.to) && (x.to as number) >= 0 && (x.to as number) <= 3 ? { t: "carry", to: x.to as number } : null;
+        case "shop": return { t: "shop" };
         case "putdown": return { t: "putdown" };
         case "memo": return int(x.x) && int(x.y) && (x.m === null || typeof x.m === "string") ? { t: "memo", x: x.x, y: x.y, m: x.m } : null;
         case "drop": return Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10 ? { t: "drop", i: x.i as number } : null;
