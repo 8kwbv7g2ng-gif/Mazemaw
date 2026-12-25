@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CARD_DEFS } from "../../src/core";
-import { cardLines } from "../../src/client/cardtext";
+import { cardLines, sayHtml } from "../../src/client/cardtext";
 
 /** 印（<b> など）を外した、画面に見える文 */
 const seen = (lines: string[]): string[] => lines.map(s => s.replace(/<[^>]*>/g, ""));
@@ -34,5 +34,11 @@ describe("カードの文", () =>
         expect(cardLines({ a: 0, g: 5, n: 0 })[0]).toContain('<i class="kw">守り</i>');
         const d = CARD_DEFS.find(x => x.text.includes("守りカード"));
         expect(d).toBeDefined(); expect(cardLines({ id: d!.id, a: d!.a, g: d!.g, n: 0 }).join("")).toMatch(/守りカード/);
+    });
+    it("カード以外の説明も、1つの文が1行になり、同じ言葉に色が付く。文が無ければ空", () =>
+    {
+        expect(sayHtml("戦いのはじめに、体力を2失う。守り5を得る。").match(/<span class="ln">/g)).toHaveLength(2);
+        expect(sayHtml("守り5を得る。")).toContain('<i class="kw">守り</i>'); expect(sayHtml(undefined)).toBe("");
+        expect(sayHtml("<b>。")).toContain("&lt;b&gt;");
     });
 });

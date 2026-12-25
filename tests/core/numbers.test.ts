@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
+import gear from "../../data/gear.json";
 import {
     CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, bossHpPercent, costOf, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
 } from "../../src/core/index";
@@ -35,7 +36,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
-        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|全部戻る|1\.5倍/, 100]];
+        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|すべて戻る|1\.5倍/, 100]];
         const bad = PASSIVES.flatMap(d =>
         {
             const fx = numbers(d.fx), text = d.text.replace(/1\.5倍|4分の1|[34]割/g, ""), have = new Set([...fx, 0, 1, ...(/2回以上|2倍|2体|3番/.test(text) ? [2, 3] : []), 95, 100]);
@@ -44,6 +45,22 @@ describe("説明文の数字と、効果の数字が合っている", () =>
             return miss;
         });
         expect(bad.join("\n")).toBe("");
+    });
+    it("カード以外（パッシブ・道具・レリック・装備の特殊効果）の説明も、カードと同じく「。」で終わる文。かっこの中では、文を切らない", () =>
+    {
+        const texts = [...PASSIVES, ...RELICS, ...gearList("item")].map(d => [d.name, d.text ?? ""]).concat(Object.entries(gear.effects).flatMap(([k, e]) => [[k, e.short], [k, e.text]]));
+        expect(texts.length).toBeGreaterThan(200);
+        expect(texts.filter(([, t]) => !/^[^。]+。([^。]+。)*$/.test(t as string) || /（[^）]*。[^）]*）/.test(t as string)).map(x => x.join("："))).toEqual([]);
+    });
+    it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
+    {
+        const bad = [...RELICS, ...gearList("item")].flatMap(d =>
+        {
+            const text = d.text ?? "", said = inText(text), have = [d.amount, (d as { range?: number }).range].filter((n): n is number => n !== undefined);
+            const miss = said.filter(n => !have.includes(n) && !/仲間1人|ちょうど2マス/.test(text)).map(n => d.name + "：文の " + n + " が効果に無い「" + text + "」");
+            return miss.concat(have.filter(n => n >= 2 && !said.includes(n) && !(n === 50 && /半分/.test(text))).map(n => d.name + "：効果の " + n + " が文に無い「" + text + "」"));
+        });
+        expect(bad).toEqual([]);
     });
 });
 
