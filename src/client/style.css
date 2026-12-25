@@ -151,9 +151,9 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .turnband small{font-size:18px;line-height:1.2;color:var(--text)}
 .turnband.foe{--c:var(--hurt);--from:70px;--to:-26px;--bg:color-mix(in srgb,var(--atk) 45%,var(--dark));animation-duration:.85s}
 .turnband.foe b{color:var(--text)}
-.turnband.mates{--c:var(--defText)}
+.turnband.mates{--c:var(--def)}
 @keyframes band{0%{opacity:0;transform:translateX(var(--from))}16%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(var(--to))}}
-@media (prefers-reduced-motion:reduce){.turnband{--from:0;--to:0}}
+@media (prefers-reduced-motion:reduce){.turnband,.turnband.foe{--from:0;--to:0}}
 /* 敵のターンの間（app.ts の showFoeTurn）：手札とボタンを消し、画面のふちを赤くする */
 .foeturn .card,.foeturn .btn:not(.top,[data-act=end],[data-act=unwatch]),.foeturn .aim,.foeturn .tips{opacity:0!important;transition:opacity .2s;pointer-events:none}
 .foeturn [data-act=end]{color:var(--hurt)}
