@@ -1,8 +1,8 @@
 // カードの一覧（デッキ・山札・捨て札）の、まとめ方と並べる順。画面の部品には頼らない（テストから読めるように）。見た目は cardview.ts の cardGrid。
-import { MERGE_NO, partnersOf, type Card } from "../core";
+import { MERGE_NO, partnersOf, sameCard, type Card } from "../core";
 
 /** 見分けのつかない、同じカードか */
-export const same = (a: Card, b: Card): boolean => a.a === b.a && a.g === b.g && a.n === b.n && a.id === b.id;
+export const same = sameCard;
 
 /** 並べる順：攻撃・反撃・守り・効果だけ */
 const kindOf = (c: Card): number => c.a > 0 ? (c.g > 0 ? 1 : 0) : c.g > 0 ? 2 : 3;

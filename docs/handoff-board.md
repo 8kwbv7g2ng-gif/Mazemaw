@@ -32,7 +32,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-24 タイトル画面を「迷宮の口」にした（ユーザーが5案から決定。`src/client/title.ts`、ボタンはゲーム全体で「石板」になり `stone.ts`、ロゴは `logo.ts` で仮）。Design への依頼はまだ無い。ゲーム中の設定画面を、5つの見本からユーザーが選んだ「手札」の形で、Code が入れた（`src/client/settingsview.ts`。見本は `Tools/style-samples/settings-look/`）。プレイヤーの表記も、上の帯＝自分・左＝仲間に変えた（`src/client/hud.ts`）。敵の体力も同じ形の棒にし、山札と捨て札の枚数を足した。古いモックの「上に4つの枠」は、使わない
 - 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。2026-12-25 ラウンドと、敵・自分のターンの区切りの帯も、仮の見た目で入れた（`turnband.ts`）。2026-12-25 #11 戦闘の手札を、ふだんは小さく、持ち上げると大きく見える形にした（ユーザーの指示。並べ方 `src/client/handfan.ts`、引く・出る動き `handfx.ts`、持ち上げる操作と矢印 `handdrag.ts`、数字は `skin.ts` の `HAND`）。見た目は仮。Design への依頼はまだ無い
 - 2026-12-24 #28 商人の店を「迷宮の露店」にし（`src/client/shopview.ts`）、布の奥に、商人5人のだれかが立つようにした（どちらもユーザーが見本から決定）。宝箱の画面も、同じ作りにそろえた（`chestview.ts`）。品物の絵は上の決まりのもの。敷き布・宝箱は Code がコードで描いた（`inkart.ts`）。商人の絵は仮：清書したら `src/client/art/shop_<商人>_<階>.webp`（1600×900。商人は左から3分の1の所）を同じ名前で差し替える
-- 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、#28 のイラストを使う
+- 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、#28 のイラストを使う。2026-12-25 #76 ボスに勝ったあと、合成したカードを1枚残す画面も、モックなしの仮の見た目で足した（`src/client/keepview.ts`）
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

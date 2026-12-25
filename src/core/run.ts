@@ -6,8 +6,8 @@ import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { battlePerks, bonusOf, perkSum } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
-import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, starterDeck, upgradeAt, weightedOrder } from "./cards";
+import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -49,10 +49,13 @@ import type { EventStep } from "./events";
  *        （13 → 14 の変換：版の番号だけ。前の版では、その場で自動で強くしていたので、選びかけは無い）
  *        続きには、錬金の釜でカードを選んでいるところ（merge）も増えた。地図の？イベントのマスには、はじめから eid（錬金の釜）が入ることがある。
  *        （前の版のセーブでは、いまの階に釜が無い。次の階から出る）
+ * 15 …… ボスに勝つと、その戦いで合成したカードを1枚だけデッキに残せるようにした（2026-12-25 ユーザー決定）。挑戦に keep（人ごとの、残すカードの候補。選んだら消える）、
+ *        戦いに merged（ボス戦で合成したカードの記録。無くてもよい項目）が増えた。
+ *        （14 → 15 の変換：keep を空の表にする。ボス戦の途中のセーブは、読んだあとに合成した分から記録する）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -78,6 +81,7 @@ export interface Run
     ready: number[];                        // 階を倒したあと「次へ」と返事をした人
     picks: Record<number, number[]>;        // まだパッシブを選んでいない階（人ごと。階は1から）。空になるまで、その人は歩けない
     used: string[];                         // この挑戦で、もう起きたイベントの id（同じイベントは1度だけ）
+    keep: Record<number, Merged[]>;         // ボスに勝ったあと、デッキに残すカードを選んでいる人の候補（人ごと。選ぶまで、次の階へ進めない）
     after: Record<number, PendingEvent[]>;  // いまの出来事が済んだら、続けて起きる出来事（人ごと。2人のイベントが重なったとき）
     status: RunStatus;
 }
@@ -96,7 +100,7 @@ export function newRun(seed: number, players: number, chars: readonly (string | 
         members[p] = { deck: starterDeck(charDef(char)?.role), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char, passives: [], hpPlus: 0, next: {} };
     }
     const floor = newFloorState(rng, players);
-    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), used: [], after: {}, status: "playing" };
+    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), used: [], keep: {}, after: {}, status: "playing" };
 }
 
 /** その人が、いま選ぶパッシブの階（1から）。選び終わっていれば undefined */
@@ -240,6 +244,38 @@ export function settleBattle(run: Run, b: Battle, won: boolean): void
     if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
 }
 
+/** その戦いに勝つと、合成したカードを1枚残せるか。ボス戦だけ。最後の階では、残しても使う所が無い */
+export const keepsMerged = (run: Run, b: Battle): boolean => b.kind === "boss" && run.floorIndex + 1 < MAX_FLOOR;
+
+/**
+ * ボスに勝った：その戦いで合成したカードから、残せるものを人ごとに並べる（強い順。同じカードは1つにまとめる）。
+ * もとのカードが、いまのデッキに全部あるものだけ
+ */
+export function offerKeep(run: Run, b: Battle): void
+{
+    run.keep = {};
+    if (!keepsMerged(run, b)) return;
+    for (const p of b.ps)
+    {
+        const deck = run.members[p]?.deck ?? [];
+        const list = (b.merged?.[p] ?? []).filter((m, i, all) => without(deck, m.from) !== null && all.findIndex(x => sameCard(x.made, m.made)) === i);
+        if (list.length) run.keep[p] = list.sort((x, y) => y.made.a + y.made.g - x.made.a - x.made.g);
+    }
+}
+
+/** 候補の i 番を、デッキに残す（もとのカードは、デッキから無くなる）。null なら、何も残さない。残したカードを返す。できなければ false */
+export function keepMerged(run: Run, p: number, i: number | null): Card | null | false
+{
+    const list = run.keep[p], m = run.members[p];
+    if (!list || !m) return false;
+    if (i === null) { delete run.keep[p]; return null; }
+    const pick = list[i], rest = pick && without(m.deck, pick.from);
+    if (!pick || !rest) return false;
+    m.deck = [...rest, pick.made];
+    delete run.keep[p];
+    return pick.made;
+}
+
 /** 全員が倒れた（体力0）か */
 export const allDown = (run: Run): boolean => run.floor.players.every(p => ((run.members[p] as Member | undefined)?.hp ?? 0) <= 0);
 
@@ -370,6 +406,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
     },
+    14: old => ({ ...old, v: 15, keep: {} }),
     13: old => ({ ...old, v: 14 }),
     12: old =>
     {
@@ -452,14 +489,16 @@ function validate(x: Record<string, unknown>): Run | null
     for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
     const bh = x.floor.bossHp;
     if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
+    const card = (c: unknown): boolean => isObj(c) && typeof c.a === "number" && typeof c.g === "number" && typeof c.n === "number";
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
         if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.passives) || !Array.isArray(m.deck)) return null;
         if (typeof m.hpPlus !== "number" || !isObj(m.next)) return null;
-        for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
+        if (!m.deck.every(card)) return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready) || !Array.isArray(x.used) || !isObj(x.after)) return null;
+    if (!isObj(x.keep) || Object.values(x.keep).some(l => !Array.isArray(l) || l.some(k => !isObj(k) || !card(k.made) || !Array.isArray(k.from) || !k.from.every(card)))) return null;
     if (!isObj(x.picks) || Object.values(x.picks).some(l => !Array.isArray(l) || l.some(n => !Number.isInteger(n)))) return null;
     if (x.boss !== null && !isObj(x.boss)) return null;
     return x as unknown as Run;
