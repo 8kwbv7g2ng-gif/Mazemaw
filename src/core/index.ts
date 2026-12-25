@@ -9,6 +9,7 @@ export * from "./lobby";
 export * from "./floor";
 export * from "./run";
 export * from "./actions";
+export * from "./merchant";
 export * from "./shop";
 export * from "./pressure";
 export * from "./gear";
