@@ -15,7 +15,7 @@ import { SKILLS, fight } from "./bot";
 import { Rating, RunLog, playRun, rate } from "./run";
 import { applyPatch, readPatch } from "./patch";
 import {
-    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, cardCost, cardDef, cardsForChar, effDef, endRound, endTurn, enemiesFor, floorEnemy, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
+    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
     playCard, recipeFor, roleCardIds, roundHalfUp, starterDeck, upgradeCard,
 } from "../../src/core/index";
 
@@ -37,7 +37,7 @@ type Job = RunJob | FightJob;
 const PICKS = [3, 8, 13], WEAPON = [0, 2, 3], ARMOR = [0, 1, 2], UPS = [1, 3, 5], HP = [34, 32, 32];   // その階に来たころの、おおよその持ち物（通しの試算の平均から）
 function deckFor(char: string, floor: number, rng: Rng): Card[]
 {
-    const d = starterDeck();
+    const d = starterDeck(charDef(char)?.role);
     for (let k = 0; k < (PICKS[floor] as number); k++)
     {
         const f = k < 3 ? 0 : k < 8 ? Math.min(1, floor) : floor, sc = SCALE[f] as number;
@@ -143,7 +143,7 @@ function ownersOf(d: CardDef): string[]
 {
     if (d.by) return [d.by];
     const roles = [...new Set(CHARACTERS.map(c => c.role))];
-    let r = roles.filter(x => roleCardIds(x).includes(d.id));
+    let r = roles.filter(x => roleCardIds(x).includes(d.id) || starterDeck(x).some(c => c.id === d.id));
     if (!r.length) r = roles.filter(x => { const ids = roleCardIds(x); return ids.some(a => ids.some(b => recipeFor({ a: 0, g: 0, n: 0, id: a }, { a: 0, g: 0, n: 0, id: b }) === d.id)); });
     return CHARACTERS.filter(c => r.includes(c.role)).map(c => c.id);
 }
@@ -232,7 +232,7 @@ function engine(): void
         let inf = 0, most = 0;
         for (let s = 0; s < n; s++)
         {
-            const rng = new Rng(s * 31 + 7), deck = starterDeck();
+            const rng = new Rng(s * 31 + 7), deck = starterDeck(ch.role);
             for (let k = 0; k < num("picks", 20); k++) deck.push(cardsForChar(ch.id, 3, 1.4, rng).sort((x, y) => want(y) - want(x))[0] as Card);
             const b = newBattle("boss", { name: "的", max: 1e7, pat: [[1, "one"]] }, [0]);
             joinBattle(b, 0, deck, rng, 40, [1, 2, 3].map(f => rng.pick(passiveOptions(ch.id, f)).id)); beginRound(b, rng, {});
