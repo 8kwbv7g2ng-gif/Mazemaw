@@ -78,7 +78,7 @@ try
 
     // みんなで遊ぶ保存の目印。ひとりで何回遊んでも（はじめから・全滅・もう一度）、消えてはいけない
     await page.evaluate(() => localStorage.setItem("mazemaw-save-mp", "keep"));
-    const seen = new Set(); const endings = []; let picked = 0, used = 0, tells = 0, previews = 0, keeps = 0;
+    const seen = new Set(); const endings = []; let picked = 0, used = 0, pots = 0;
     // ボタンは全部「石板」：通ったどの画面でも、石の絵（ふだん・押したとき）が1組ずつ付いているか
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     // 「敵のターン」の間は、次のラウンドの画面になるまで待つ。5回に1回は最後まで見て、ほかは画面を押してとばす（押してすぐの0.3秒は、とばさない決まり）
@@ -110,10 +110,7 @@ try
                 if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
-                    const told = await page.$("[data-act=mixok]"); if (told) { await told.click(F); tells++; }      // はじめての合成の前に、いつまで続くかの説明が出る
-                    const c2 = await page.$(".card.hand.mate");      // 光っている（相手のいる）カードを押す。専用カードは、手札に相手がいないことがある
-                    if (c2) { await press(c2); if (await page.$(".mixr .card")) previews++; await press(await page.$(".card.hand.mate")); }      // 1枚目を選ぶと、できあがりが見える
-                    else await page.click("[data-act=merge]", F);
+                    const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F);      // 合わない2枚なら、合成をやめる
                 }
                 for (let k = 0; k < 4; k++)
                 {
@@ -123,19 +120,25 @@ try
                 }
                 if ((await screen()) === "battle") { await page.click("[data-act=end]", F); const y = await page.$("[data-act=endyes]"); if (y) await y.click(F); await foeTurn(); }      // 出せるカードが残っていると、聞き返される
             }
-            else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
+            else if (s === "event" && await page.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
+            {
+                const l = await page.$$(".mg-can[data-act=potpick]"); await l[Math.floor(Math.random() * l.length)].click(F);
+                await page.click(".mg-mate[data-act=potpick]", F); await page.click("[data-act=potok]", F); pots++;
+            }
+            else if (s === "event" && await page.$("[data-act=uppick]")) { const l = await page.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await page.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
+            else if (s === "event") { const g = await page.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await page.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await page.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); continue; } const a = await page.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); else await page.click("[data-act]:not([data-act=inv]):not(.top)", F); }
             else if (s === "result") await page.click("[data-act=evnext]", F);
-            else if (s === "keep") { const c = await page.$("[data-act=keeppick]"); if (c && Math.random() < 0.7) { await c.click(F); await page.click("[data-act=keepok]", F); } else await page.click("[data-act=keepno]", F); keeps++; }
+            else if (s === "keep") { const c = await page.$("[data-act=keeppick]"); if (c && Math.random() < 0.7) { await c.click(F); await page.click("[data-act=keepok]", F); } else await page.click("[data-act=keepno]", F); }      // ボスに勝ったあと、合成したカードを1枚残す
             else if (s === "floorclear") await page.click("[data-act=next]", F);
             if (shots && s === "map" && steps === 40 && shot.map < 2) { await page.screenshot({ path: shots + "/1-map-later.png" }); shot.map++; }
             last = s;
         }
         if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
+        if (game === 0 || pots) console.log("錬金の釜で合成した回数（ここまで）：" + pots);      // 運で出会わないこともあるので、数だけ出す
     }
     ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
     ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
-    ok("合成の説明は、この端末で1度だけ出る。1枚目を選ぶと、できあがりが見える", tells === 1 && previews > 0, "説明 " + tells + "回・見本 " + previews + "回・残すカードを選んだ " + keeps + "回");
     ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     ok("ひとりで遊んでも、みんなで遊ぶ保存は消えない", (await page.evaluate(() => localStorage.getItem("mazemaw-save-mp"))) === "keep");

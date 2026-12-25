@@ -6,7 +6,9 @@ import base64, collections, html, io, json, pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 load = lambda p: json.load(open(root / p, encoding="utf-8"))
 # 前からある4つ（e1・e3〜e5）は、案の50個に入っていないので、一覧と点検から除く
-events, ties = [e for e in load("data/events.json")["events"] if not re.fullmatch(r"e\d", e["id"])], load("data/ties.json")
+every = load("data/events.json")
+pots = [e for e in every["events"] if e.get("placed")]      # くじで選ばず、地図に置くイベント（錬金の釜）。50個には数えない
+events, ties = [e for e in every["events"] if not re.fullmatch(r"e\d", e["id"]) and e not in pots], load("data/ties.json")
 chars = {c["id"]: c for c in load("data/characters.json")["characters"]}
 passives = {p["id"]: p for p in load("data/passives.json")["passives"]}
 items = {i["id"]: i["name"] for i in load("data/gear.json")["items"]}
@@ -24,7 +26,8 @@ def one(s):
     if "maxHp" in s: return "体力の上限" + sign(s["maxHp"])
     if "coin" in s: return "コイン" + sign(s["coin"])
     if "card" in s: return f'カード{s["card"]}枚'
-    if "upgrade" in s: return f'カード{s["upgrade"]}枚が強くなる'
+    if "upgrade" in s: return f'カードを{s["upgrade"]}枚、選んで強くする'
+    if "merge" in s: return "2枚を選んで合成する。戦いのあとも残る"
     if "relic" in s: return "レリック1つ"
     if "item" in s: return items[s["item"]] + "1つ" if isinstance(s["item"], str) else "アイテム1つ"
     if "reveal" in s: return f'{s["reveal"]}マス先まで見える'
@@ -67,10 +70,11 @@ def check_choices(e):
 
 check(collections.Counter((e.get("floors") or [0])[0] for e in events) == {0: 14, 1: 12, 2: 12, 3: 12}, "階の数")
 check(collections.Counter(e["kind"] for e in events) == {"good": 15, "mixed": 25, "bad": 10}, "割合")
-allev = events + ties["events"]
+allev = pots + events + ties["events"]
 for key in ("id", "name", "art"): check(len({e[key] for e in allev}) == len(allev), key, "が重なっている")
 ART = root / "src/client/art/events"
 check({p.stem for p in ART.glob("*.webp")} == {e["id"] for e in allev}, "背景の絵が足りない・多い：", {e["id"] for e in allev} ^ {p.stem for p in ART.glob("*.webp")})
+for e in pots: check_text(e["id"], "文章", e["text"], 62); check_choices(e)
 used, floors_of = collections.defaultdict(list), collections.defaultdict(set)
 for e in events:
     fl = (e.get("floors") or [0])[0]
@@ -120,20 +124,20 @@ def choice(c):
 def card(e, no):
     pair = e.get("chars")
     who = pair or [c["who"] for c in e["choices"] if "who" in c]
-    fl = "tie" if pair else str((e.get("floors") or [0])[0])
+    fl = "tie" if pair else "pot" if e.get("placed") else str((e.get("floors") or [0])[0])
     tags = (f'<span class="tag">{"と".join(chars[c]["name"] for c in pair)}</span>' if pair else f'<span class="tag {e["kind"]}">{KIND[e["kind"]]}</span>') + ('<span class="tag">賭け</span>' if e.get("gamble") else "")
     say = "".join(f'<p class="say"><b>{chars[w]["name"]}</b>「{esc(t)}」</p>' for w, t in e.get("say", []))
     return (f'<article data-f="{fl}" data-c="{" ".join(who)}">{picture(e)}<h3><i>{no}</i>{esc(e["name"])}</h3><p class="tags">{tags}</p>'
             f'<p class="text">{esc(e["text"])}</p>{say}<ul>{"".join(choice(c) for c in e["choices"])}</ul></article>')
 
-GROUPS = [("0", "どの階でも出る", "14個"), ("1", "1階　石の回廊", "12個"), ("2", "2階　あばらの通路", "12個"), ("3", "3階　心臓の間", "12個"), ("tie", "関係のある2人のイベント", f'21個・{ties["percent"]}％')]
+GROUPS = [("pot", "必ず置く", f'各階に{every["potsPerFloor"]}か所'), ("0", "どの階でも出る", "14個"), ("1", "1階　石の回廊", "12個"), ("2", "2階　あばらの通路", "12個"), ("3", "3階　心臓の間", "12個"), ("tie", "関係のある2人のイベント", f'21個・{ties["percent"]}％')]
 body, no = "", 0
 for f, name, n in GROUPS:
-    es = ties["events"] if f == "tie" else [e for e in events if str((e.get("floors") or [0])[0]) == f]
+    es = ties["events"] if f == "tie" else pots if f == "pot" else [e for e in events if str((e.get("floors") or [0])[0]) == f]
     cards = ""
     for i, e in enumerate(es):
-        no += 0 if f == "tie" else 1
-        cards += card(e, f"縁{i + 1}" if f == "tie" else no)
+        no += 0 if f in ("tie", "pot") else 1
+        cards += card(e, f"縁{i + 1}" if f == "tie" else "釜" if f == "pot" else no)
     body += f'<section data-f="{f}"><h2>{name}<small>{n}</small></h2><div class="grid">{cards}</div></section>'
 opts = "".join(f'<option value="{c["id"]}">{c["name"]}</option>' for c in chars.values())
 page = f"""<!DOCTYPE html>
@@ -153,7 +157,7 @@ p{{margin:0}}.tags{{margin:4px 0 8px;display:flex;gap:6px}}.tag{{font-size:12px;
 [hidden]{{display:none!important}}
 </style></head><body><main>
 <h1>イベントの一覧</h1>
-<p class="lead">新しい50個と、関係のある2人の21個です。背景の絵は、71枚すべて違います。ゲームに入っています（前からある4つと合わせて、？イベントのマスで起きます）。文章と数字は、遊んでから直します。</p>
+<p class="lead">新しい50個と、関係のある2人の21個です。ほかに、カードを合成できる「錬金の釜」を、各階に置きます。背景の絵は、72枚すべて違います。ゲームに入っています（前からある4つと合わせて、？イベントのマスで起きます）。文章と数字は、遊んでから直します。</p>
 <p class="lead">「〇〇だけ」は、そのキャラにだけ出る選択肢です。どのキャラも、50個のうち5個に出番があります。灰色の文は、選んだあとに出る文です。</p>
 <nav><select id="f" aria-label="階でしぼる"><option value="">すべての階</option>{"".join(f'<option value="{f}">{n}</option>' for f, n, _ in GROUPS)}</select><select id="c" aria-label="キャラでしぼる"><option value="">すべてのキャラ</option>{opts}</select></nav>
 {body}

@@ -7,9 +7,11 @@
 //      （混ぜると、版2のホストが act を送ってこないので、魔法やガードの動きだけが出ず、理由も分からないため）
 // 版4：？イベントで選んだ結果（note.ev）を送るようにした。配る状態も、セーブの版13の形になった。版3の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
-// 版5：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
-//      （混ぜると、版4の人は残すカードを選べず、全員が次の階へ進めなくなるため）
-export const PROTOCOL_VERSION = 5;
+// 版5：強くするカードを自分で選ぶようにした（up の i＝デッキの何番目）。錬金の釜で合成する2枚（merge の i・j）も送る。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版4の人は選ぶ画面が無く、どのカードかを送れずに、休憩で止まるため）
+// 版6：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版15の形になった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版5の人は残すカードを選べず、全員が次の階へ進めなくなるため）
+export const PROTOCOL_VERSION = 6;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -58,7 +60,9 @@ export function parseAction(x: unknown): Action | null
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
         case "event":
-            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt" || x.c === "pay") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+            if (x.c === "up") return int(x.i) && x.i >= 0 ? { t: "event", c: "up", i: x.i } : null;      // どのカードかが無い操作は、受け取らない
+            if (x.c === "merge") return int(x.i) && int(x.j) && x.i >= 0 && x.j >= 0 ? { t: "event", c: "merge", i: x.i, j: x.j } : null;
+            return (x.c === "pick" || x.c === "heal" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt" || x.c === "pay") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
         case "sell": return (x.slot === "weapon" || x.slot === "armor" || x.slot === "item") && (x.i === undefined || (Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10)) ? { t: "sell", slot: x.slot, ...(x.i === undefined ? {} : { i: x.i as number }) } : null;
         case "use":

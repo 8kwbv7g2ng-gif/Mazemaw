@@ -34,7 +34,6 @@ async function open(name, touch, seed)
 {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: touch, isMobile: touch }), page = await ctx.newPage();
     page.setDefaultTimeout(15000); page.on("pageerror", e => errors.push(name + ":" + e.message));
-    await page.addInitScript(() => localStorage.setItem("mazemaw-told-merge", "1"));      // はじめての合成の説明は、もう読んだ端末にする（説明そのものは e2e-merge.mjs で確かめる）
     if (seed) await page.addInitScript(s => localStorage.setItem("mazemaw-save-mp", s), seed);
     await page.goto(url, { waitUntil: "load" });
     return page;

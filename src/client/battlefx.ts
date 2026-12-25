@@ -327,7 +327,7 @@ export function ghost(card: Slot, tag: Hold["tag"] | "hand"): HTMLElement
 {
     const w = document.createElement("div"), c = card.el.cloneNode(true) as HTMLElement;
     w.className = "ghost " + tag; w.style.left = card.x + "px"; w.style.top = card.y + "px";
-    c.removeAttribute("data-act"); c.classList.remove("out", "lift", "mate", "off", "main"); c.querySelector(".mixto")?.remove(); c.style.left = c.style.top = "0";
+    c.removeAttribute("data-act"); c.classList.remove("out", "lift"); c.style.left = c.style.top = "0";
     w.append(c); layer?.append(w);
     return w;
 }

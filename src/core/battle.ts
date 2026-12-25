@@ -262,6 +262,21 @@ export const summonAtk = (b: Battle, m: Summon): number => (m.a > 0 ? (m.a + pv(
 /** 同じ戦いにいる人みんなの攻撃の＋（作戦会議）。あとから入った仲間にも効くように、そのつど数える */
 const auraAtk = (b: Battle): number => b.ps.reduce((n, q) => n + pv(b, q, "auraAtk"), 0);
 
+/** 「手札が全部攻撃なら」のカード（剣の山）が、そのときに出す攻撃。強くした分も同じ割合で増える。ほかのカードは undefined */
+export function allAttackOf(c: Card): number | undefined
+{
+    const def = effDef(c);
+    return def?.allAttackA && (def.a ?? 0) > 0 ? Math.floor(c.a * def.allAttackA / (def.a as number)) : undefined;
+}
+
+/** 手札の i 枚目の、いま出したときの攻撃（武器などの＋は入れない）。画面のカードに出す数を、実際のダメージとそろえるため */
+export function handAttack(b: Battle, p: number, i: number): number
+{
+    const hand = b.st[p]?.hand ?? [], c = hand[i];
+    if (!c) return 0;
+    return hand.every(h => h.a > 0) ? allAttackOf(c) ?? c.a : c.a;
+}
+
 /** 攻撃カードに、いつも足される数（武器・強化・パッシブ）。カードの絵にも、この数を足して出す */
 export function atkBonus(b: Battle, p: number): number
 {
@@ -640,7 +655,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         + (def.perSummon ?? 0) * (b.summons?.length ?? 0) + (def.perDown ?? 0) * dnCount + (def.ifDown && dnCount > 0 ? def.ifDown : 0)
         + ((def.afterAlly && (atkdOthers || (alone && atkdMe))) ? def.afterAlly : 0) + ((def.bothAtk && atkdMe && (atkdOthers || alone)) ? def.bothAtk : 0);
     let baseA = c.a + ((def.noBlockBonus ?? 0) > 0 && s.block === 0 ? def.noBlockBonus! : 0);
-    if (def.allAttackA && (def.a ?? 0) > 0 && s.hand.every(h => h.a > 0)) baseA = Math.floor(c.a * def.allAttackA / (def.a as number));    // 手札が全部攻撃カード
+    if (s.hand.every(h => h.a > 0)) baseA = allAttackOf(c) ?? baseA;         // 手札が全部攻撃カード
     // 攻撃の回数
     let hits = def.hpHits ? Math.max(0, hp0 - 1) : (def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n;
     if (c.a > 0) { if (c.n > 0 || def.mergeOnly) hits += v("mergedHits"); if (hits >= 2) hits += v("multiHits"); }
