@@ -332,9 +332,9 @@ function memoPalette(): string
     const cell = (act: string, k: string, inner: string): string => '<button class="btn flow' + (app.memo === k ? " go" : "") + '" data-act="' + act + '" data-m="' + k + '" title="' + (MEMO_NAME[k] ?? "") + '" style="height:' + SIZE.minTap + 'px;padding:0;font-size:14px;display:flex;align-items:center;justify-content:center">' + inner + "</button>";
     return '<div style="' + SIDE_BTNS + ';display:grid;grid-template-columns:1fr 1fr">' +
         MEMO_MARKS.map(k => cell("memomark", k, markSvg(k, 26, 0, true))).join("") + cell("memomark", "clear", "消す") + cell("memomode", "", "やめる") + "</div>";
-/** 右の列のボタン：運ぶ・降ろす、店に入る、メモ、ほかの人の画面を観戦する */
+}
 
-/** 待っている間にできること：ほかの人の画面を観戦する */
+/** 右の列のボタン：運ぶ・降ろす、店に入る、メモ、ほかの人の画面を観戦する */
 function actionButtons(run: Run): string
 {
     if (memoOpen(run)) return memoPalette();
