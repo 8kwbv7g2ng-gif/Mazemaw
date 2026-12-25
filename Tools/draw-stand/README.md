@@ -153,6 +153,8 @@ python3 Tools/draw-stand/ideas.py cut <作業の場所> kiri1,kiri2             
 python3 Tools/draw-stand/ideas.py line --out 見る絵.png                         # 20人を、身長どおりに同じものさしで並べる。人や案を選ぶときは line kiri2,zanku1,noa
 ```
 
+同じ番号なら、同じ絵になる（2026-12-25 にトビの案1で、1画素も違わないことを確認）。
+
 描き直したら、`ideas.json` のその案の `crown`（頭のてっぺん）・`chin`（あご）・`sole`（足の裏）を、できた絵の y で書き直す。`post` は、ひざを曲げたり背中を丸めたりして低くなった割合（まっすぐ立っていれば1）。
 
 くずれた所だけを直すときは、全部を描き直さずに、次の2つを `ideas.json` に書く。場所は、どちらも描いた絵の画素。
