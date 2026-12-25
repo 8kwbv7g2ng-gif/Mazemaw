@@ -1,5 +1,5 @@
 {
-  "_note": "仮の見本。種類・効果・値段は、カードと一緒に決める。owner が null のものは共通。キャラ専用は、キャラができてから足す（Issue #36 #37）。",
+  "_note": "仮の見本。種類・効果・値段は、カードと一緒に決める。owner が null のものは共通。キャラ専用は、キャラができてから足す（Issue #36 #37）。text の書き方は、カード（data/cards.json）と同じ：効果を1つずつ、「。」で終わる文にする",
   "_dropPercent": "戦いに勝ったとき（ボスを除く）、まだ持っていないレリックが1つ落ちる確率（％）。2026-12-24 ユーザーが決めた。1回の挑戦で1人が勝つのは8〜9回なので、10％だと平均で約0.9個",
   "dropPercent": 10,
   "relics": [
@@ -10,7 +10,7 @@
       "owner": null,
       "effect": "startBlock",
       "amount": 5,
-      "text": "戦闘のはじめに、守りが5ある"
+      "text": "戦いのはじめに、守り5を得る。"
     },
     {
       "id": "r2",
@@ -19,7 +19,7 @@
       "owner": null,
       "effect": "atkPlus",
       "amount": 1,
-      "text": "攻撃のダメージが、いつも＋1される"
+      "text": "攻撃＋1。"
     },
     {
       "id": "r3",
@@ -28,7 +28,7 @@
       "owner": null,
       "effect": "winCoin",
       "amount": 5,
-      "text": "戦いに勝つたび、コインが5多くもらえる"
+      "text": "戦いに勝つたび、コイン＋5。"
     },
     {
       "id": "r4",
@@ -37,7 +37,7 @@
       "owner": null,
       "effect": "restPlus",
       "amount": 6,
-      "text": "休憩での回復が、6多くなる"
+      "text": "休憩での回復＋6。"
     },
     {
       "id": "r5",
@@ -46,7 +46,7 @@
       "owner": null,
       "effect": "chestCoin",
       "amount": 6,
-      "text": "宝箱を開けるたび、コインが6もらえる"
+      "text": "宝箱を開けるたび、コイン＋6。"
     },
     {
       "id": "r6",
@@ -55,7 +55,7 @@
       "owner": null,
       "effect": "shopDiscount",
       "amount": 10,
-      "text": "商人での買い物が、1割安くなる"
+      "text": "商人での買い物が10％安くなる。"
     },
     {
       "id": "r7",
@@ -64,7 +64,7 @@
       "owner": null,
       "effect": "defPlus",
       "amount": 1,
-      "text": "守りが、いつも＋1される"
+      "text": "守り＋1。"
     },
     {
       "id": "r8",
@@ -73,7 +73,7 @@
       "owner": null,
       "effect": "firstEnergy",
       "amount": 1,
-      "text": "戦闘の最初の番だけ、エネルギーが＋1"
+      "text": "戦いの最初の番、エネルギー1を得る。"
     },
     {
       "id": "r9",
@@ -82,7 +82,7 @@
       "owner": null,
       "effect": "winHeal",
       "amount": 3,
-      "text": "戦いに勝つたび、体力が3回復する"
+      "text": "戦いに勝つたび、体力を3回復する。"
     },
     {
       "id": "r10",
@@ -91,7 +91,7 @@
       "owner": null,
       "effect": "trapHalf",
       "amount": 50,
-      "text": "罠で受けるダメージが、半分になる"
+      "text": "罠で受けるダメージが半分になる。"
     },
     {
       "id": "r11",
@@ -100,7 +100,7 @@
       "owner": null,
       "effect": "noDot",
       "amount": 1,
-      "text": "階が長引いても、継続ダメージを受けない（敵は強くなる）"
+      "text": "階が長引いても、継続ダメージを受けない（敵は強くなる）。"
     }
   ]
 }

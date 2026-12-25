@@ -96,7 +96,7 @@ describe("装備の特殊効果（戦い）", () =>
     {
         const { b } = fight("a23"), n = amt("a23", "wager"); expect(b.hp[0]).toBe(40 - n); expect(b.bonus![0]!.a).toBe(n * gear.battle.wagerRate);
         expect(gear.battle.wagerRate).toBeGreaterThan(1);
-        for (const form of ["short", "text"] as const) expect(effectText({ effect: "wager", amount: n }, form)).toContain("攻撃" + (form === "text" ? "のダメージが" : "") + "＋" + n * gear.battle.wagerRate);
+        for (const form of ["short", "text"] as const) expect(effectText({ effect: "wager", amount: n }, form)).toContain("攻撃＋" + n * gear.battle.wagerRate + "。");
         expect(fight("a23", 2).b.hp[0]).toBe(1);
     });
     it("出血・ほかの敵にも・毒", () =>
