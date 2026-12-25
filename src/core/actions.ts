@@ -1,14 +1,16 @@
-import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem } from "./battle";
-import { cardDef, effDef } from "./cards";
+import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, totalFoeHp, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
+import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
+import { cardName, effDef, mergeText } from "./cards";
 import type { Card } from "./cards";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, TIE_PERCENT, choiceBlock, eventDef, eventsFor, outcomeText, runChoice, runSteps, tieOf } from "./events";
-import { relicSum } from "./relic";
-import { gearDef, isBattleUse } from "./gear";
+import { RELIC_DROP_PERCENT } from "./relic";
+import { fxName, fxText } from "./skills";
+import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, makeStock, buy, sell, currencyName } from "./shop";
-import { Member, PendingEvent, Run, addCard, battleOf, canFight, joinRunBattle, maxHpOf, nextBattleRound, nextFloor, restHeal, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
-import { MEMO_MARKS, MemoMark, finishBoss, finishEvent, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -20,7 +22,9 @@ export type Action =
     | { t: "card"; i: number; e?: number }
     | { t: "merge"; a: number; b: number }
     | { t: "end" }
-    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt"; i?: number }
+    | { t: "event"; c: "pick" | "heal" | "up" | "hit" | "skip" | "leave" | "opt" | "pay"; i?: number }
+    | { t: "passive"; id: string }  // 階の最初に、パッシブを1つ選ぶ
+    | { t: "skill"; k: ActiveFx }   // 戦いの中で、使いどきを自分で決めるパッシブを使う（1戦に1回）
     | { t: "sell"; slot: "weapon" | "armor" | "item"; i?: number }   // 店の中で、持ち物を半値で売る
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
@@ -31,7 +35,8 @@ export type Action =
     | { t: "next" };
 
 /** 操作した本人に見せる知らせ（状態には入らない。画面のひとことと、ふわっと出る文字） */
-export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy" }; ev?: EventResult }
+/** fx＝浮かぶ数字。sub＝数字の下に小さく出す文字（大技で付いた効果） */
+export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy"; sub?: string }; ev?: EventResult }
 /** ？イベントで選んだあとに見せる結果。id＝イベント、story＝結果の文、gains＝増えたり減ったりしたもの、fight＝このあと戦いになる。見せるのは本人の画面だけで、ほかの人は待たせない */
 export interface EventResult { id: string; story: string[]; gains: string[]; fight: boolean }
 export type ActResult = { ok: true; note: Note } | { ok: false; reason: string };
@@ -49,7 +54,7 @@ const advance = (run: Run): void =>
     if (dot > 0) for (const p of run.floor.players)
     {
         const m = run.members[p] as Member;
-        if (run.boss?.ps.includes(p) || relicSum(m.relics, "noDot") > 0) continue;       // 砂時計の欠片は、継続ダメージを受けない
+        if (run.boss?.ps.includes(p) || perkSum(m, "noDot") > 0) continue;       // 砂時計の欠片は、継続ダメージを受けない
         m.hp = Math.max(0, m.hp - dot);
     }
     if (allDown(run)) { run.status = "lost"; return; }
@@ -72,7 +77,7 @@ function syncCarried(run: Run): void
 export function applyAction(run: Run, p: number, a: Action): ActResult
 {
     const r = applyInner(run, p, a);
-    if (r.ok) syncCarried(run);
+    if (r.ok) { syncCarried(run); markTrod(run.floor); }
     return r;
 }
 
@@ -80,12 +85,15 @@ function applyInner(run: Run, p: number, a: Action): ActResult
 {
     if (run.status !== "playing") return no("挑戦は終わっている");
     if (!run.members[p]) return no("その人はいない");
+    if (picking(run, p) && a.t !== "passive" && a.t !== "memo" && a.t !== "drop") return no("先に、この階のパッシブを選ぼう");
     switch (a.t)
     {
         case "move": return doMove(run, p, a.x, a.y);
         case "card": return doCard(run, p, a.i, a.e);
         case "merge": return doMerge(run, p, a.a, a.b);
         case "end": return doEnd(run, p);
+        case "passive": return doPassive(run, p, a.id);
+        case "skill": return doSkill(run, p, a.k);
         case "event": return doEvent(run, p, a.c, a.i ?? 0);
         case "next": return doNext(run, p);
         case "use": return doUse(run, p, a);
@@ -99,13 +107,35 @@ function applyInner(run: Run, p: number, a: Action): ActResult
     }
 }
 
+/** その人は、いまパッシブを選んでいる最中か（戦いや出来事の途中で古いセーブを読んだときは、それが終わってから選ぶ） */
+export const picking = (run: Run, p: number): boolean => pendingFloor(run, p) !== undefined && !battleOf(run, p) && !run.ev[p] && !run.floor.cleared;
+
+function doPassive(run: Run, p: number, id: string): ActResult
+{
+    if (!picking(run, p)) return no("いまは、パッシブを選ぶときではない");
+    if (!pickPassive(run, p, id)) return no("そのパッシブは選べない");
+    const msg = "パッシブ「" + (passiveDef(id)?.name ?? "") + "」を選んだ。";
+    return yes({ msg: msg + (picking(run, p) ? "" : "進みたいマスを押そう。"), log: msg });
+}
+
+/** 使いどきを自分で決めるパッシブ（ボタン）。構えるものは、もう一度押すとやめられる */
+function doSkill(run: Run, p: number, k: ActiveFx): ActResult
+{
+    const b = battleOf(run, p);
+    if (!b || defeated(b)) return no("戦っていない");
+    const name = activesOf(b.st[p]?.pas).find(x => x.k === k)?.def.name;
+    if (!ACTIVES.includes(k) || !name || !withRng(run, rng => usePassive(b, p, k, rng))) return no("いまは使えない（自分の番のあいだ、1戦に1回だけ）");
+    const armed = b.st[p]?.pst?.arm.includes(k), used = b.st[p]?.pst?.used.includes(k);
+    return yes({ msg: used ? name + "を使った。" : armed ? name + "を構えた。次に出すカードに効く。" : name + "を、やめた。" });
+}
+
 function doMove(run: Run, p: number, x: number, y: number): ActResult
 {
     const fs = run.floor;
     if (!Number.isInteger(x) || !Number.isInteger(y)) return no("場所が正しくない");
     if ((run.members[p] as Member).hp <= 0) return no("倒れているので歩けない。仲間に運んでもらおう");
     if (run.ev[p] || battleOf(run, p)) return no("いまは動けない");
-    const back = [...(fs.pos[p] as [number, number])] as [number, number];
+    const back = farMoves(fs, p).find(m => m.at[0] === x && m.at[1] === y)?.prev ?? ([...(fs.pos[p] as [number, number])] as [number, number]);      // 引き返す先は、着いたマスの1つ手前（何マスか飛ばしても、1マスずつ歩いたときと同じ所）
     const e = move(fs, p, x, y);
     if (!e) return no("そこへは動けない");
     if (e.tile === "rest" && fs.carrying?.[p] !== undefined)           // 倒れた仲間を連れて、休憩所に着いた：運ばれた人だけが回復する。運んだ人は、何も起きない（休憩はそのまま残る）
@@ -216,8 +246,8 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const s = b.st[p];
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
-    if (s.energy < (s.free ? 0 : (effDef(c)?.cost ?? 1))) return no("エネルギーが足りない。ターン終了を押そう。");
-    const hp0 = totalFoeHp(b), g0 = s.block;
+    if (c && s.energy < cardCost(b, p, c)) return no("エネルギーが足りない。ターン終了を押そう。");
+    const hp0 = totalFoeHp(b), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
     const dealt = hp0 - totalFoeHp(b), def = effDef(c);
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
@@ -225,9 +255,10 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
         const fs = run.floor; fs.noRevive = [...(fs.noRevive ?? []), p];
         if (!defeated(b) && allDone(b)) return resolveRound(run, b, p);
     }
-    const text = dealt > 0 ? "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
-    const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : def?.text ?? ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
-    if (defeated(b)) { const t = win(run, b); if (t) note.log = "戦いに勝った！ " + t; }
+    const crit = dealt > 0 && s.pst?.crit ? "大当たり！ " : "";           // 強運：ダメージが2倍になった
+    const text = dealt > 0 ? crit + "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
+    const note: Note = { msg: (def ? def.name + "：" : "") + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : def?.text ?? "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: { text, side: dealt > 0 || (def?.gamble && c.a) ? "enemy" : "me" } };
+    if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + got; }
     return yes(note);
 }
 
@@ -239,8 +270,7 @@ function doMerge(run: Run, p: number, i: number, j: number): ActResult
     if (!s || s.done) return no("この番は、もう終えている");
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y || !mergeInHand(b, p, i, j)) return no("その2枚は合成できない");
-    const n = s.hand[s.hand.length - 1] as { a: number; g: number };
-    const text = (x.a || x.g) + " ＋ " + (y.a || y.g) + " → " + (n.a || n.g);
+    const text = mergeText(x, y, s.hand[s.hand.length - 1] as Card);
     return yes({ msg: "合成！ " + text, fx: { text, side: "me" } });
 }
 
@@ -258,23 +288,31 @@ function doEnd(run: Run, p: number): ActResult
 /** 全員が番を終えた：敵が行動して、次の番へ（または、勝ち・負け） */
 function resolveRound(run: Run, b: Battle, p: number): ActResult
 {
-    const r = endRound(b);
+    const r = withRng(run, rng => endRound(b, rng)), dice = b.st[p]?.pst?.dice;
+    const rolled = dice === undefined ? "" : dice ? "さいころは当たり！ " : "さいころは外れ。次の番に1枚多く引く。";   // 勝負勘
     if (defeated(b))                                                 // 出血や反撃で、敵が倒れた
     {
         const got = win(run, b);
-        const t = "敵が倒れた！" + (got ? " " + got : "");
+        const t = rolled + "敵が倒れた！" + (got ? " " + got : "");
         return yes({ msg: t, log: t });
     }
-    const d = r.damage[p] ?? 0;
-    const note: Note = { msg: d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！", fx: { text: d ? "－" + d : "防いだ！", side: "me" } };
+    const d = r.damage[p] ?? 0, hurt = r.hurt?.[p] ?? 0, got = r.got?.[p] ?? [], names = Array.from(new Set(got.map(f => fxName(f.k))));
+    const tell = [rolled + (d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"), ...(hurt ? ["出血・毒で " + hurt + " ダメージ"] : []), ...(r.drained ? ["敵の体力が " + r.drained + " 回復した"] : []),
+        ...got.filter((f, i) => f.k !== "drain" && got.findIndex(x => x.k === f.k) === i).map(f => fxName(f.k) + "：" + fxText(f))];      // くらった効果は、何が起きるかまで書く
+    const note: Note = { msg: tell.join("　"), fx: { text: d + hurt ? "－" + (d + hurt) : "防いだ！", side: "me", ...(names.length ? { sub: names.join("・") } : {}) } };
     if (r.lost)
     {
         settleBattle(run, b, false);
-        if (run.status === "playing")                                // 仲間がいる：この人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
+        if (run.status === "playing")                                // 仲間がいる：戦っていた人だけが倒れる。戦った場所に、倒れたまま残る（運んでもらう）
         {
             const fs = run.floor;
-            if (fs.step[p] === "event") fs.step[p] = "wait";
-            delete run.after[p];                                      // 倒れたので、続きの出来事は起きない
+            for (const q of b.ps) delete run.after[q];                  // 倒れたので、続きの出来事は起きない
+            for (const q of b.ps) if (fs.step[q] === "event") fs.step[q] = "wait";      // ボス戦は、途中から入った人も全員
+            if (b.kind === "boss")                                   // ボスは残る。次に着いた人が、減らした体力の続きから戦う（引き継ぐのは体力だけ。毒や出血は消える）
+            {
+                fs.bossJoined = []; fs.bossHp = b.enemy.hp;
+                note.log = "ボスに負けて、倒れた。ボスの残り体力は " + b.enemy.hp + "。";
+            }
             advance(run);
         }
         return yes(note);
@@ -283,7 +321,7 @@ function resolveRound(run: Run, b: Battle, p: number): ActResult
     return yes(note);
 }
 
-/** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり。手に入れた物の文を返す（無ければ空） */
+/** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり。返すのは、手に入れた物の文（ボス戦は空） */
 function win(run: Run, b: Battle): string
 {
     for (const q of b.ps) { const n = b.coinGain?.[q] ?? 0; if (n > 0) gainCoin(run, q, n); const m = run.members[q]; if (m && b.gl?.[q]) m.gl = Math.min(30, (m.gl ?? 0) + (b.gl[q] as number)); if (m && b.gx?.[q]) m.gx = true; }        // カードで増えたコイン（金のさいころ・福の神）
@@ -291,18 +329,36 @@ function win(run: Run, b: Battle): string
     if (b.kind === "boss")
     {
         settleBattle(run, b, true);
+        winPassives(run, b);
         finishBoss(fs);
         run.solo = {}; run.ev = {}; run.after = {};    // 階が終わった。途中だった出来事は、そのまま閉じる
         return "";
     }
-    const p = b.ps[0] as number;
+    const p = b.ps[0] as number, m = run.members[p] as Member;
     settleBattle(run, b, true);
-    run.ev[p] = { type: "reward", choices: rewardChoices(run, 3, p), back: [...(fs.pos[p] as [number, number])] as [number, number] };
-    const coin = income(run, "fightWin") + relicSum((run.members[p] as Member).relics, "winCoin"); gainCoin(run, p, coin);
-    { const mw = run.members[p] as Member; if (mw.hp > 0) mw.hp = Math.min(maxHpOf(mw), mw.hp + relicSum(mw.relics, "winHeal")); }   // 傷薬の瓶
-    const prize = b.prize ? outcomeText(runSteps(run, p, b.prize)) : "";                                  // イベントの戦いの分
+    winPassives(run, b);
+    const choices = rewardChoices(run, 3, p), base = income(run, "fightWin") + perkSum(m, "winCoin");
+    gainCoin(run, p, base);
+    if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + perkSum(m, "winHeal"));   // 傷薬の瓶・涙じみの杖など
+    // レリックは最後に引く。いま落ちた金の指輪などが、この勝ちから効いてしまわないように
+    const relic = withRng(run, rng => rng.int(100)) < RELIC_DROP_PERCENT ? gainRelic(run, p) : undefined;
+    const coin = base + Math.max(0, b.coinGain?.[p] ?? 0) + passiveSum(m.passives, "winCoin");      // カードとパッシブで増えた分（上でもう渡した）も入れた、この戦いの合計
+    run.ev[p] = { type: "reward", choices, back: [...(fs.pos[p] as [number, number])] as [number, number], coin, ...(relic ? { relic: relic.id } : {}) };
+    const prize = b.prize ? outcomeText(runSteps(run, p, b.prize)) : "";                            // イベントの戦いの分
     if (prize) (run.ev[p] as PendingEvent).extra = prize;
-    return (coin ? coin + " " + currencyName + "を手に入れた。" : "") + prize;
+    return coin + " " + currencyName + "を手に入れた。" + (relic ? "レリック「" + relic.name + "」を見つけた！" : "") + prize;
+}
+
+/** 戦いに勝つたびのパッシブ（コイン・回復）。ボス戦でも、入っていた全員に効く */
+function winPassives(run: Run, b: Battle): void
+{
+    for (const q of b.ps)
+    {
+        const m = run.members[q];
+        if (!m) continue;
+        gainCoin(run, q, passiveSum(m.passives, "winCoin"));
+        if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + passiveSum(m.passives, "winHeal") + ((b.st[q]?.block ?? 0) > 0 ? passiveSum(m.passives, "winGuardHeal") : 0));
+    }
 }
 
 /** 宝箱の、いま残っている中身（取るたびに減る） */
@@ -312,7 +368,7 @@ export function chestLoot(run: Run, ev: PendingEvent): Card[]
     return t?.loot ?? [];
 }
 
-const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick"], rest: ["heal", "up"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"] };
+const ALLOWED: Record<PendingEvent["type"], string[]> = { chest: ["pick"], reward: ["pick", "skip"], rest: ["heal", "up", "pay"], trap: ["hit", "skip"], shop: ["leave"], mystery: ["opt"] };
 
 /** いまの出来事を閉じる。続けて起きる出来事（2人のイベントなど）があれば、それを開き、無ければ、全員が済んだかを見て次の一歩へ */
 function close(run: Run, p: number): void
@@ -333,7 +389,7 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
     const done = (msg: string, kind?: "chest" | "rest" | "trap"): ActResult =>
     {
         let text = msg;
-        if (kind) { const coin = income(run, kind) + (kind === "chest" ? relicSum((run.members[p] as Member).relics, "chestCoin") : 0); if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
+        if (kind) { const m = run.members[p] as Member, base = income(run, kind) + (kind === "chest" ? perkSum(m, "chestCoin") : 0), coin = kind === "chest" ? Math.floor((base * (100 + passiveSum(m.passives, "chestCoinPct")) + 50) / 100) : base; if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
         close(run, p); return yes({ msg: text, log: text });
     };
     if (c === "opt")                                                // ？イベントの選択肢（data/events.json）
@@ -360,9 +416,19 @@ function doEvent(run: Run, p: number, c: string, i: number): ActResult
         addCard(run, p, card);
         return done("カードを手に入れた（デッキ " + (run.members[p] as Member).deck.length + " 枚）", ev.type === "chest" ? "chest" : undefined);
     }
+    if (c === "skip" && ev.type === "reward") return done("カードはもらわなかった。");      // 罠の skip（引き返す）と違い、元のマスへは戻らない
     if (c === "leave") return done("店を出た。");
+    if (c === "pay")                                                 // 投資：コインを払って回復する。休憩は、そのまま続けて選べる
+    {
+        const m = run.members[p] as Member, r = restPay(m);
+        if (!r) return no("いまは払えない（コインが足りないか、体力が満タン）");
+        const before = m.hp;
+        m.coin -= r.coin; m.hp = Math.min(maxHpOf(m), m.hp + r.heal);
+        const msg = r.coin + " " + currencyName + "を払って、体力が " + (m.hp - before) + " 回復した。";
+        return yes({ msg, log: msg });
+    }
     if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
-    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「強斬＋」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
+    if (c === "up") { const u = restUpgrade(run, p); return done(u ? "カードが「" + (u.id === undefined ? "強斬＋" : cardName(u)) + "」になった（" + u.a + "）。" : "強くできるカードがなかった。", "rest"); }
     if (c === "hit") { const n = trapHit(run, p); return done(n ? "罠で " + n + " ダメージ。先へ進もう。" : "罠を抜けた。", "trap"); }
     retreat(fs, p, ev.back); delete run.ev[p]; advance(run);       // skip（引き返す）
     return yes({ msg: "引き返した。このマスは、あとで。", log: "引き返した。" });
@@ -389,8 +455,8 @@ function doUse(run: Run, p: number, a: Extract<Action, { t: "use" }>): ActResult
     if (!d.use) return no("これは、いまは使えない");
     if (isBattleUse(d.use)) return doBattleItem(run, p, a.i, d.use, d.amount ?? 0, d.name);
     if (fs.step[p] !== "move" || run.ev[p] || battleOf(run, p) || fs.cleared) return no("いまは使えない（自分が歩く番のときだけ）");
-    /** 呼ばれる・入れ替わる相手：戦闘や出来事の最中でない仲間 */
-    const free = (q: number): boolean => q !== p && !!run.members[q] && fs.players.includes(q) && !run.ev[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q));
+    /** 呼ばれる・入れ替わる相手：戦闘や出来事の最中でなく、パッシブも選び終わっている仲間 */
+    const free = (q: number): boolean => q !== p && !!run.members[q] && fs.players.includes(q) && !run.ev[q] && !battleOf(run, q) && !(run.boss?.ps.includes(q)) && !picking(run, q);
     const here = fs.pos[p] as [number, number];
     let msg: string;
     if (d.use === "gatherAll")
@@ -499,7 +565,7 @@ function doBattleItem(run: Run, p: number, i: number, use: string, amount: numbe
     m.items.splice(i, 1);
     const note: Note = { msg: name + "を使った。" + ({ healSelf: "体力が回復した。", buffAtk: "攻撃が強くなった。", buffDef: "守りが強くなった。", hitEnemy: amount + " ダメージ！", energy: "エネルギーが増えた。" } as Record<string, string>)[use], fx: use === "hitEnemy" ? { text: "－" + amount, side: "enemy" } : use === "healSelf" ? { text: "＋" + amount, side: "me" } : undefined };
     note.log = note.msg;
-    if (defeated(b)) { const t = win(run, b); if (t) note.log = "戦いに勝った！ " + t; }
+    if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + got; }
     return yes(note);
 }
 
@@ -546,13 +612,14 @@ export function watchable(run: Run, p: number): number[]
 }
 
 /** 画面が見る場面。状態から決まる（保存・通信で状態を渡せば、画面も同じになる） */
-export type Scene = "end" | "floorclear" | "battle" | "event" | "map";
+export type Scene = "end" | "floorclear" | "battle" | "event" | "passive" | "map";
 export function sceneOf(run: Run, p: number): Scene
 {
     if (run.status !== "playing") return "end";
     if (run.floor.cleared) return "floorclear";
     if (battleOf(run, p)) return "battle";
     if (run.ev[p]) return "event";
+    if (picking(run, p)) return "passive";
     return "map";
 }
 

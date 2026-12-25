@@ -2,7 +2,7 @@
 import { applyAction, newRun, parseSave, serialize } from "../src/core/index";
 for (let seed = 1; seed < 400; seed++)
 {
-    const r = newRun(seed, 2);
+    const r = newRun(seed, 2, ["kiri", "noa"]); r.picks = {};      // 1階のパッシブは選び終わったことにして、すぐ歩ける状態にする
     let f: [number, number] | null = null;
     for (let y = 0; y < r.floor.map.h && !f; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "mystery") { f = [x, y]; break; }
     const [x, y] = f!;

@@ -13,20 +13,21 @@ export const SKIN = {
     gold: "#ffb85c",       // 自分・押せる・いまの番・合図
     goldBg: "#3a3020",     // 自分の枠の中
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
-    atk: "#c0605a",        // 攻撃・敵の行動・危険
-    atkBg: "#3a2a2a",      // 敵の行動の枠の中
+    atk: "#c0605a",        // 攻撃・敵の行動・危険／ロゴの歯ぐきのつや
+    atkBg: "#3a2a2a",      // ボスのマスの中／あそびかたの「受けるのは」の枠の中
+    hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
-    enemy: "#5f8a70",      // 小鬼の体
-    boss: "#8a4a6a",       // ボスの体
+    enemy: "#5f8a70",      // 小鬼の体／石板のこけ
+    boss: "#8a4a6a",       // ボスの体／ロゴの歯ぐき
     cyan: "#7fe3ff",       // 選んでいるカード・合成モード
     eyeWhite: "#ffffff",   // 敵の目
     eyeDark: "#222222",    // 敵の瞳
     onColor: "#ffffff",    // 色つきの丸の中の文字
-    fire: "#ff9d4d",       // たき火
+    fire: "#ff9d4d",       // たき火／石板の溝の灯り
     wood: "#8a5a2a",       // 宝箱の木
     woodLight: "#a8742f",  // 宝箱のふた
-    stone: "#8a8a96",      // 罠の石
+    stone: "#8a8a96",      // 罠の石／ボタンの石板の地
     stoneDark: "#4a4452",  // 罠の土台
     heroFace: "#e8c9a0",   // 自分のキャラの顔
     steel: "#c8ccd8",      // 剣・盾のふち
@@ -37,7 +38,21 @@ export const SKIN = {
     tileMystery: "#45324f", // 地図：？イベントのマス（紫）
     tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
+    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
+    foeFx: {                // 敵の大技の光やほこり（仮）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
+        steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
+        ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
+        dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
+    },
+    mark: {                 // 敵の頭の上の印（intent.ts。仮）。出血・毒・弱体の色は、状態異常のマーク（ail）と同じにする（変更前は別の色で、印の「弱体」とマークの「毒」が同じ紫に見えた）
+        blade: "#d9d4e2",       // 武器の刃
+        bladeDark: "#8f889e",   // 刃の影・柄
+        flask: "#3a2b4c",       // 毒のびんのガラス
+        moon: "#cfc6b4",        // 休み・しびれの月
+        flame: "#ffe08a",       // やけどの炎の芯
+    },
+    rare: ["#ff9db4", "#ffd685", "#a9e8b4", "#8fdcff", "#cba8ff"],      // 特別な合成（レシピ）で新しいカードができるときの、虹の光。紙の色になじむ淡い5色
     allies: ["#ffb85c", "#5a88b8", "#5f8a70", "#c0605a"], // 地図の上の人の印（自分が金）
 } as const;
 
@@ -55,11 +70,50 @@ export const FONT = {
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた） */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵。gearArt・wornArt・lookArt は、武器・防具の絵（店のカード・持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, gearArt: 50, wornArt: 60, lookArt: 168 } as const;
 
-/** CSS から使えるように、変数にして <html> に付ける */
-export function applySkin(root: HTMLElement): void
+/**
+ * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
+ * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）、gearW・gearH＝武器・防具の横長カード（2列2段で、品物と買うの場所いっぱい。買うボタンは無く、押すと「くわしく見る」が開く）
+ * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
+ */
+export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44, gearW: 242, gearH: 88 } as const;
+/** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
+export const UNWATCH_TOP = 368;
+
+/**
+ * プレイヤーの表記（hud.ts）の大きさ。face〜＝顔、stat＝体力とコインの印、item・relic＝上の帯の小さな絵、relics＝帯に並べるレリックの数（多いときは「＋2」のように省く）、
+ * shield〜＝守りの盾、orb〜＝エネルギーの玉（変更前 296。下に山札の枚数を入れた）、mate〜＝左の仲間の行（高さ46＋間6。間は ui-rules の「6以上」）、
+ * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、skillTop＝ボタンで使うパッシブの高さの位置、foeMid＝敵のまん中、
+ * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
+ */
+export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
+
+/**
+ * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
+ * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
+ */
+export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+
+/**
+ * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
+ * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
+ * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
+ * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）／
+ * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
+ */
+export const FIELD = {
+    left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    fxFoe: { x: 530, y: 112 }, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
+} as const;
+/** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
+export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
+
+/** CSS から使えるように、変数にして <html> に付ける。型を HTMLElement にしないのは、色の表をテスト（画面なし）からも読むため */
+export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
     root.style.setProperty("--font-head", FONT.head);

@@ -2,7 +2,7 @@
 // 71枚で約10MB あるので、はじめには読まず、そのイベントが起きたときに1枚だけ読む。
 // 画面の中身は操作のたびに作り直すので、絵の要素だけは残して使い回す（ほかの人の操作で、絵がちらつかないように）。
 import { eventDef } from "../core";
-import { floorArt } from "./backdrop";
+import { calm, floorArt } from "./backdrop";
 
 const FADE_MS = 260;
 const urls = new Map<string, string>();
@@ -40,6 +40,6 @@ export function mountEventArt(stage: HTMLElement, id: string | null, floorIndex:
     {
         if (shown !== key) return;                  // 読んでいる間に、別の画面へ進んだ
         box.style.backgroundImage = 'url("' + url + '")';
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) box.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS);
+        if (!calm()) box.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS);
     }).catch(() => { if (shown === key) shown = ""; });
 }

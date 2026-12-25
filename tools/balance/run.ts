@@ -1,0 +1,206 @@
+// 強さの試算：挑戦を最初から最後まで、本物の操作（applyAction）だけで遊ぶ。地図の歩き方・ご褒美・店・休憩の選び方も、ここで決める。
+import {
+    Act, Skill, makeCtx, playTurn,
+} from "./bot";
+import {
+    Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
+    priceFor, rarityOf, relicDef, restPay, sceneOf,
+} from "../../src/core/index";
+import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
+
+/** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
+export type Rating = Record<string, number>;
+export const rate = (c: Card, r: Rating, scale: number): number => (c.id === undefined ? (c.a + c.g * (r["守り"] ?? 1)) / scale : r[c.id] ?? 8 + rarityOf(c) * 2);
+
+export interface FightLog { floor: number; kind: "solo" | "boss"; p: number; n: number; foes: string; pct: number; lost: number; win: boolean; turns: number }
+export interface RunLog
+{
+    won: boolean; floor: number; bossSeen: number; rounds: number[]; fights: FightLog[]; plays: number; loop: string | null; stuck: boolean;
+    chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
+}
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void }
+
+const key = (x: number, y: number): string => x + "," + y;
+/** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
+function toward(run: Run, p: number, goal: (x: number, y: number) => boolean, avoid: (x: number, y: number) => boolean = () => false): { to: [number, number]; d: number } | null
+{
+    const fs = run.floor, start = fs.pos[p] as [number, number], seen = new Set([key(...start)]);
+    let q = moves(fs, p).map(m => ({ at: m, first: m }));
+    for (const x of q) seen.add(key(...x.at));
+    for (let d = 1; q.length; d++)
+    {
+        const hit = q.find(x => goal(...x.at));
+        if (hit) return { to: hit.first, d };
+        const next: typeof q = [];
+        for (const x of q)
+        {
+            if (avoid(...x.at)) continue;
+            for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][])
+            {
+                const u = x.at[0] + a, v = x.at[1] + b, t = fs.map.tiles[v]?.[u];
+                if (!t || t.type === "wall" || seen.has(key(u, v))) continue;
+                seen.add(key(u, v)); next.push({ at: [u, v], first: x.first });
+            }
+        }
+        q = next;
+    }
+    return null;
+}
+
+/** 地図の1歩：倒れた仲間を休憩所へ運ぶ → 体力が減っていたら休憩所 → ボスが見つかっていたら合流 → まだ見ていない近いマス */
+function walk(run: Run, p: number, act: (a: Action) => boolean): void
+{
+    const fs = run.floor, m = run.members[p] as Member, tile = (x: number, y: number) => fs.map.tiles[y]?.[x];
+    const go = (g: { to: [number, number] } | null): boolean => !!g && act({ t: "move", x: g.to[0], y: g.to[1] });
+    const restFor = (q: number) => (x: number, y: number): boolean => { const t = tile(x, y); return t?.type === "rest" && !(t.done ?? []).includes(q); };
+    const boss = (x: number, y: number): boolean => { const t = tile(x, y); return t?.type === "boss" && t.seen; };
+    if (run.boss) { if (go(toward(run, p, (x, y) => tile(x, y)?.type === "boss"))) return; }
+    const c = fs.carrying?.[p];
+    if (c !== undefined && go(toward(run, p, restFor(c)))) return;
+    const lying = fs.players.find(q => q !== p && (run.members[q] as Member).hp <= 0 && !(fs.noRevive ?? []).includes(q) && !Object.values(fs.carrying ?? {}).includes(q));
+    if (c === undefined && lying !== undefined && toward(run, p, restFor(p)))
+    {
+        const at = fs.pos[lying] as [number, number], me = fs.pos[p] as [number, number];
+        if (at[0] === me[0] && at[1] === me[1]) { if (act({ t: "carry", to: lying })) return; }
+        else if (go(toward(run, p, (x, y) => x === at[0] && y === at[1]))) return;
+    }
+    if (m.hp < maxHpOf(m) * 0.55) { const r = toward(run, p, restFor(p), boss); if (r && r.d <= 7 && go(r)) return; }
+    if (go(toward(run, p, (x, y) => { const t = tile(x, y); return !!t && !t.seen; }, boss))) return;
+    if (go(toward(run, p, (x, y) => { const t = tile(x, y); return !!t && !t.seen; }))) return;
+    if (go(toward(run, p, boss))) return;
+    const any = moves(fs, p)[0];
+    if (any) act({ t: "move", x: any[0], y: any[1] });
+}
+
+function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boolean): void
+{
+    const m = run.members[p] as Member, at = run.ev[p]?.at as [number, number], scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
+    for (let k = 0; k < 8; k++)
+    {
+        const stock = run.floor.map.tiles[at[1]]?.[at[0]]?.stock ?? [];
+        const want = stock.map(g =>
+        {
+            const price = Math.max(1, priceFor(m, g.price));
+            if (price > m.coin) return { g, v: -1 };
+            if (g.kind === "weapon" || g.kind === "armor") { const now = gearDef(g.kind, g.kind === "weapon" ? m.weapon : m.armor)?.bonus ?? 0; return { g, v: ((gearDef(g.kind, g.id)?.bonus ?? 0) - now) * (g.kind === "weapon" ? 14 : 8) / price }; }
+            if (g.kind === "relic") return { g, v: m.relics.includes(g.id) ? -1 : ({ atkPlus: 16, defPlus: 8, startBlock: 12, firstEnergy: 12, winHeal: 12, restPlus: 6 } as Record<string, number>)[relicDef(g.id)?.effect ?? ""] ?? 3 };
+            if (g.kind === "item") return { g, v: m.items.length < 3 && ["healSelf", "hitEnemy", "buffAtk", "energy"].includes(gearDef("item", g.id)?.use ?? "") ? 6 / price : -1 };
+            return { g, v: (rate("card" in g ? g.card : { a: 0, g: 0, n: 0 }, rating, scale) - 11) * 1.2 / price };
+        }).map(x => (x.g.kind === "relic" && x.v > 0 ? { g: x.g, v: x.v / Math.max(1, priceFor(m, x.g.price)) } : x)).sort((x, y) => y.v - x.v)[0];
+        if (!want || want.v <= 0.05 || !act({ t: "buy", sid: want.g.sid })) break;
+    }
+    act({ t: "event", c: "leave" });
+}
+
+/** イベントの効果の、おおよその値打ち（体力1＝1点）。体力が少ないときは、減る選択肢と戦いを避ける */
+function stepsWorth(steps: readonly EventStep[], m: Member): number
+{
+    const hurt = m.hp < 18, list = (l: readonly EventStep[]): number => l.reduce((n, st) => n + one(st), 0), next: Record<string, number> = { atk: 1.5, def: 1, block: 0.6, draw: 2, energy: 3, counter: 0.5, luck: 0.1, poison: 1, weak: 2, foeAtk: -3 };
+    const one = (st: EventStep): number =>
+    {
+        if ("hp" in st) return st.hp > 0 ? Math.min(st.hp, maxHpOf(m) - m.hp) : hurt ? -99 : st.hp * 0.7;
+        if ("hpAll" in st) return st.hpAll > 0 ? st.hpAll * 0.6 : st.hpAll;
+        if ("maxHp" in st) return st.maxHp * 1.5;
+        if ("coin" in st) return st.coin * 0.3;
+        if ("card" in st) return st.card * 5;
+        if ("upgrade" in st) return st.upgrade * 4;
+        if ("relic" in st) return st.relic * 8;
+        if ("item" in st) return 3;
+        if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
+        if ("chance" in st) return (list(st.then) * st.chance + list(st.else ?? []) * (100 - st.chance)) / 100;
+        if ("next" in st) return Object.entries(st.next).reduce((n, [k, v]) => n + (typeof v === "number" && next[k] !== undefined ? next[k] * v : 4), 0);
+        return 0;
+    };
+    return list(steps);
+}
+
+function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) => boolean): void
+{
+    const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
+    if (!ev) return;
+    const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
+    if (ev.type === "shop") return shopTurn(run, p, o.rating, act);
+    if (ev.type === "chest") { act({ t: "event", c: "pick", i: best(chestLoot(run, ev)) }); return; }
+    if (ev.type === "reward") { act({ t: "event", c: "pick", i: best(ev.choices) }); return; }
+    if (ev.type === "trap") { act({ t: "event", c: "hit" }); return; }
+    if (ev.type === "rest")
+    {
+        while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
+        act({ t: "event", c: m.hp < maxHpOf(m) * 0.75 ? "heal" : "up" }); return;
+    }
+    const def = eventDef(ev.eid);
+    if (!def) return;
+    // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
+    const good = choicesFor(def, m).filter(x => !choiceBlock(m, x.c))
+        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m) })).sort((x, y) => y.v - x.v)[0];
+    act({ t: "event", c: "opt", i: good?.i ?? 0 });
+}
+
+export function playRun(seed: number, o: RunOpt): RunLog
+{
+    const run = newRun(seed, o.players), brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [] };
+    const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
+    chars.forEach((c, p) => { (run.members[p] as Member).char = c; });
+    log.chars = chars;
+    const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
+    const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
+    const track = (): void =>                                                // 戦いの始まりと終わりを見張って、失った体力を記録する
+    {
+        const now = new Set<Battle>([...Object.values(run.solo), ...(run.boss ? [run.boss] : [])]);
+        for (const b of now) if (!started.has(b)) started.set(b, { hp: { ...b.hp }, log: { floor: run.floorIndex, kind: b.kind, p: b.ps[0] as number, n: b.ps.length, foes: Array.from({ length: foeCount(b) }, (_, i) => foeHp(b, i).name).join("+"), pct: enemyPercent(run.floor.round), lost: 0, win: false, turns: 0 } });
+        for (const [b, s] of started) if (!now.has(b))
+        {
+            s.log.lost = b.ps.reduce((n, p) => n + (s.hp[p] ?? 40) - (b.hp[p] ?? 0), 0) / b.ps.length; s.log.win = liveFoes(b).length === 0; s.log.turns = b.turn; s.log.n = b.ps.length;
+            log.fights.push(s.log); started.delete(b);
+        }
+    };
+    let idle = 0, floor = -1;
+    for (let step = 0; step < (o.maxSteps ?? 6000) && run.status === "playing"; step++)
+    {
+        if (run.floorIndex !== floor) { floor = run.floorIndex; log.hpAtFloor.push(run.floor.players.reduce((n, p) => n + (run.members[p] as Member).hp, 0) / o.players); }
+        let moved = false;
+        for (const p of run.floor.players)
+        {
+            if (run.status !== "playing") break;
+            const sc = sceneOf(run, p), before = run.rngState + JSON.stringify(run.floor.pos[p]) + sc + run.floor.round + (battleOf(run, p)?.turn ?? "");
+            if (sc === "passive")
+            {
+                const f = (run.picks[p] as number[])[0] as number, c = (run.members[p] as Member).char, l = passiveOptions(c, f);
+                act(p)({ t: "passive", id: o.pick ? o.pick(c, f, brain) : brain.pick(l).id });
+            }
+            else if (sc === "map") { if (moves(run.floor, p).length) walk(run, p, act(p)); }
+            else if (sc === "event") eventTurn(run, p, o, brain, act(p));
+            else if (sc === "floorclear") { if (!run.ready.includes(p)) { if (!run.ready.length) log.rounds.push(run.floor.round); act(p)({ t: "next" }); moved = true; } }
+            else if (sc === "battle")
+            {
+                const b = battleOf(run, p) as Battle, s = b.st[p];
+                track();
+                if (s && !s.done && alive(b).includes(p))
+                {
+                    const c = makeCtx(b), m = run.members[p] as Member;
+                    m.items.map((id, i) => ({ u: gearDef("item", id)?.use, i })).reverse().forEach(({ u, i }) =>                 // 持っている薬：ボス戦か、危ないときに使う
+                    {
+                        const risky = b.kind === "boss" || (b.hp[p] ?? 0) < 16;
+                        if (battleOf(run, p) !== b || !risky) return;
+                        if (u === "healSelf" ? (b.hp[p] ?? 0) < 20 : u === "buffAtk" || u === "hitEnemy" || u === "energy" || u === "buffDef") act(p)({ t: "use", i });
+                    });
+                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) => act(p)(a.t === "card" ? a : a.t === "merge" ? a : { t: "skill", k: a.k }));
+                    log.plays = Math.max(log.plays, n);
+                    if (n >= 80) log.loop = (run.members[p] as Member).deck.map(x => cardDef(x.id)?.name ?? "").filter(x => x).join("・");
+                    if (battleOf(run, p) === b && !(b.st[p]?.done)) act(p)({ t: "end" });
+                    moved = true;
+                }
+                else if (allDone(b)) moved = false;
+                track();
+            }
+            if (before !== run.rngState + JSON.stringify(run.floor.pos[p]) + sceneOf(run, p) + run.floor.round + (battleOf(run, p)?.turn ?? "")) moved = true;
+        }
+        idle = moved ? 0 : idle + 1;
+        if (idle > 6) { log.stuck = true; break; }
+    }
+    if (run.status === "playing") log.stuck = true;
+    o.onEnd?.(run);
+    log.won = run.status === "won"; log.floor = run.floorIndex; log.bossSeen = run.floor.bossFinder === null ? 0 : 1;
+    for (let p = 0; p < o.players; p++) { const m = run.members[p] as Member; log.passives.push(m.passives); log.decks.push(m.deck.map(c => c.id ?? "")); log.coins.push(m.coin); }
+    return log;
+}

@@ -34,7 +34,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/\s+/g, " ")).join("|"));
+const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 const tab = (p, i) => p.evaluate(i => document.querySelector(`[data-act=tab][data-i='${i}']`)?.textContent.trim() ?? "", i);
 async function open(name, seed)
 {
@@ -67,6 +67,38 @@ try
     const [t0h, t0g] = [await tab(host.page, 0), await tab(guest.page, 0)];
     ok("店の品物（カード4・装備4・アイテム3・レリック2）が、2人とも同じ", t0h === t0g && t0h.includes("4") && (await tab(host.page, 3)).includes("2"), t0h + " / " + t0g);
 
+    // どの段でも、ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、カードと重ならず、文字も収まっている
+    const tight = []; let sells = 0;
+    for (let i = 0; i < 4; i++)
+    {
+        await host.page.click(`[data-act=tab][data-i='${i}']`, F); await sleep(200);
+        if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/shop" + i + ".png" });
+        const r = await host.page.evaluate(() =>
+        {
+            // 石板の絵はボタンの外まであるので、文字そのものの場所で、はみ出しを見る
+            const spill = e => { const q = e.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(e.querySelector(".cap") ?? e); const c = t.getBoundingClientRect(); return c.left < q.left || c.right > q.right || c.top < q.top || c.bottom > q.bottom; };
+            const box = e => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight, w: e.offsetWidth, h: e.offsetHeight, n: e.textContent.trim(), over: spill(e) });
+            const gap = (a, b) => Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);      // 縦か横に、どれだけ離れているか（負なら重なり）
+            const btns = [...document.querySelectorAll("[data-act=tab],[data-act=buy],[data-act=sell],[data-act=shopout]")].map(box), cards = [...document.querySelectorAll("#stage .card")].map(box), bad = [];
+            btns.forEach((a, i) =>
+            {
+                if (a.w < 40 || a.h < 40) bad.push(a.n + " 大きさ" + a.w + "×" + a.h);
+                if (a.over) bad.push(a.n + " 文字がはみ出す");
+                for (const b of [...btns.slice(i + 1), ...cards]) if (gap(a, b) < 6) bad.push(a.n + "と" + b.n.slice(0, 8) + " すき間" + gap(a, b));
+            });
+            // 品物は見るだけ。さわれると、浮き上がって段のボタンをおおう。武器・防具（.gear）は押せるので、下で、浮かないことを確かめる
+            for (const c of document.querySelectorAll("#stage .card:not(.gear)")) if (getComputedStyle(c).pointerEvents !== "none") bad.push(c.textContent.trim().slice(0, 8) + " さわると浮く");
+            return { bad, sells: document.querySelectorAll("[data-act=sell]").length };
+        });
+        tight.push(...r.bad.map(b => "段" + i + "：" + b)); sells += r.sells;
+        if (i !== 1) continue;
+        const at = () => host.page.evaluate(() => document.querySelector(".card.gear").getBoundingClientRect().top), before = await at();
+        await host.page.hover(".card.gear"); await sleep(250);
+        if (await at() !== before) tight.push("段1：武器・防具が、さわると浮く");
+    }
+    await host.page.click("[data-act=tab][data-i='0']", F); await sleep(200);
+    ok("店のボタンは、どの段でも指で押せる大きさで、重ならない（売る5個も）", tight.length === 0 && sells === 5, tight.slice(0, 6).join("／") + (sells === 5 ? "" : " 売る" + sells + "個"));
+
     // ホストが、最初のカードを買う
     const coinOf = async (p, who) => Number(((await bar(p)).split("|")[who].match(/(\d+)コイン/) ?? [])[1]);
     const [h0, g0] = [await coinOf(host.page, 0), await coinOf(host.page, 1)];
@@ -76,7 +108,11 @@ try
     ok("ホストが1枚買うと、ゲストの店の品物も1枚減る（共通の在庫）", true);
     const [h1, g1] = [await coinOf(host.page, 0), await coinOf(guest.page, 1)];
     ok("ホストのコインだけが減った（人ごと）", h1 < h0 && g1 === g0, `ホスト ${h0}→${h1}、ゲスト ${g0}→${g1}`);
-    ok("ゲストの画面でも、ホストのコインの減りが見える", (await coinOf(guest.page, 0)) === h1);
+    // 仲間のコインは、左の仲間の行を押すと出る、持ち物の画面で見る
+    await guest.page.click(".pl.mate", F);
+    const bag = await guest.page.evaluate(() => document.querySelector(".over")?.textContent ?? "");
+    await guest.page.click("[data-act=invclose]", F);
+    ok("ゲストの画面でも、ホストのコインの減りが見える（仲間の行 → 持ち物）", (await coinOf(guest.page, 0)) === h1 && bag.includes("コイン " + h1), bag.slice(0, 60));
 
     // ゲストが、別のカードを買う
     await guest.page.click("[data-act=buy]:not([disabled])", F);
@@ -85,11 +121,50 @@ try
     const g2 = await coinOf(host.page, 1);
     ok("ゲストが買うと、ゲストのコインが減り、ホストの画面にも出る", g2 < g0 && g2 === (await coinOf(guest.page, 1)), `ゲスト ${g0}→${g2}`);
 
-    // 店を出る
-    for (const u of [host, guest]) await u.page.click("[data-act=shopout]", F);
-    for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    // 装備の段：押すと、くわしく見る画面（手がかりの文つき）が開き、そこから買える
+    for (const u of [host, guest]) await u.page.click("[data-act=tab][data-i='1']", F);
+    const cheap = await host.page.evaluate(() => [...document.querySelectorAll(".card.gear")].map(e => [e.dataset.sid, Number((e.textContent.match(/(\d+)コイン/) ?? [])[1])]).sort((a, b) => a[1] - b[1])[0]);
+    for (const u of [host, guest]) await u.page.click(`[data-act=look][data-sid='${cheap[0]}']`, F);
+    ok("装備を押すと、くわしく見る画面が開く", (await host.page.$$(".look .t")).length === 1);
+    await host.page.click(".look [data-act=buy]", F);
+    await guest.page.waitForFunction(() => document.querySelector(".look [data-act=buy]")?.textContent.includes("売り切れ"), null, { timeout: 8000 });
+    ok("ホストが買うと、同じ品を見ていたゲストの画面が「売り切れ」になる", true);
+    await guest.page.click("[data-act=lookclose]", F);
+    ok("装備の数が、2人とも1つ減る", (await tab(host.page, 1)).includes("3") && (await tab(guest.page, 1)).includes("3"));
+
+    // 店を出る。先に出たゲストは、ホストの店を観戦できる
+    const map = u => u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 8000 });
+    await guest.page.click("[data-act=shopout]", F); await map(guest);
+    await guest.page.click("[data-act=watch]", F);
+    await guest.page.waitForSelector(".card.gear", { timeout: 8000 });
+    ok("観戦中の店で、「観戦をやめて」が品物に重ならない", await guest.page.evaluate(() =>
+    {
+        const b = document.querySelector("[data-act=unwatch]").getBoundingClientRect();
+        return [...document.querySelectorAll(".card,[data-act=tab]")].every(e => { const r = e.getBoundingClientRect(); return r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom; });
+    }));
+    if (process.env.SHOT) await guest.page.screenshot({ path: process.env.SHOT });         // e2e-room.mjs と同じで、SHOT は画像ファイルの名前
+    await guest.page.click("[data-act=unwatch]", F);
+    await host.page.click("[data-act=shopout]", F);
+    for (const u of [host, guest]) await map(u);
     ok("2人とも、店を出て地図にもどれた", true);
-    ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+
+    // くわしく見ている間に、ホストとの通信が切れたとき
+    await host.page.click("[data-act=inv]", F); await host.page.click(".worn [data-act=look]", F);
+    await guest.page.click("[data-act=inv]", F); await guest.page.click(".worn [data-act=look]", F);
+    ok("持ち物の武器を押しても、くわしく見る画面が開く", (await guest.page.$$(".look .t")).length === 1);
+    await guest.page.keyboard.press("Escape");
+    ok("Esc で、くわしく見る画面だけが閉じる（持ち物は開いたまま）", (await guest.page.$$(".look")).length === 0 && (await guest.page.$$(".worn")).length > 0);
+    await guest.page.click(".worn [data-act=look]", F);
+    const before = errors.length;                                           // 空のページへ移すと、ホストの側だけ「保存の場所が読めない」エラーが出る。ゲームの不具合ではないので、数えない
+    await host.page.goto("about:blank");      // 閉じるだけだと、相手に伝わるまで30秒かかる
+    await guest.page.waitForFunction(() => document.body.textContent.includes("止まった"), null, { timeout: 30000 });
+    ok("くわしく見ている間に通信が切れても、「止まった」がいちばん上に出る", await guest.page.evaluate(() =>
+    {
+        const s = document.getElementById("stage").getBoundingClientRect(), top = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)?.closest(".over");
+        return !!top && !top.classList.contains("look") && top.textContent.includes("止まった");
+    }));
+    const bad = errors.slice(0, before).concat(errors.slice(before).filter(e => !(e.startsWith("ホスト:") && e.includes("localStorage"))));
+    ok("最後までエラーが出ていない", bad.length === 0, bad.slice(0, 3).join(" | "));
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 400)); }
 finally

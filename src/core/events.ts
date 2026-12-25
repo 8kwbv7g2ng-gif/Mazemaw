@@ -2,10 +2,10 @@ import data from "../../data/events.json";
 import tiesData from "../../data/ties.json";
 import { Card, cardDef } from "./cards";
 import { ITEM_MAX, gearDef, gearList } from "./gear";
-import { RELICS } from "./relic";
 import type { Run, Member } from "./run";
-import { addCard, battleOf, maxHpOf, rewardChoices, restUpgrade, withRng } from "./run";
-import { maxOf } from "./battle";
+import { addCard, battleOf, gainRelic, rewardChoices, restUpgrade, withRng } from "./run";
+import { maxHpIn } from "./battle";
+import { maxHpOf, passiveSum } from "./passives";
 import { revealAround } from "./floor";
 import { gainCoin, currencyName } from "./shop";
 import { NextStep, addNext, nextText } from "./nextfx";
@@ -22,7 +22,7 @@ export type EventStep =
 export interface EventBoost { p: string; luck?: number; steps?: EventStep[] }
 /** who：そのキャラだけに出る選択肢 */
 export interface EventChoice { label: string; need?: { coin?: number }; steps: EventStep[]; who?: string; boost?: EventBoost }
-/** gamble：賭けのイベント（「ギャンブルマス」を強くするカードが効く）。art：背景の絵の中身（無ければ、絵は無い）。chars・say：関係のある2人のイベントの、2人とせりふ */
+/** gamble：賭けのイベント（「ギャンブルマス」を強くするカードとパッシブが効く）。art：背景の絵の中身（無ければ、絵は無い）。chars・say：関係のある2人のイベントの、2人とせりふ */
 export interface EventDef { id: string; name: string; text: string; solo?: boolean; floors?: number[]; gamble?: boolean; art?: string; chars?: string[]; say?: [string, string][]; choices: EventChoice[] }
 
 export const CURSED_CHEST_PERCENT = (data as { cursedChestPercent?: number }).cursedChestPercent ?? 0;
@@ -72,7 +72,7 @@ function stepText(s: EventStep, luck: number): string
     if ("item" in s) return typeof s.item === "string" ? (gearDef("item", s.item)?.name ?? "アイテム") + "1つ" : "アイテム" + s.item + "つ";
     if ("reveal" in s) return s.reveal + "マス先まで見える";
     if ("next" in s) return "次の戦いで " + nextText(s.next);
-    if ("fight" in s) return "戦いになる" + (s.fight.length ? "（勝つと、いつものごほうびと " + stepsText(s.fight) + "）" : "");
+    if ("fight" in s) return "戦いになる" + (s.fight.length ? "。勝つと、さらに " + stepsText(s.fight) : "");
     if ("chance" in s) return Math.min(LUCK_MAX, s.chance + luck) + "％で " + stepsText(s.then) + "／外れると " + stepsText(s.else ?? []);
     return "";
 }
@@ -80,8 +80,8 @@ function stepText(s: EventStep, luck: number): string
 /** 選ぶ前に見せる、効果の文（結果の文 msg は、選んだあとに出す）。luck は、確率に足す分 */
 export const stepsText = (steps: readonly EventStep[], luck = 0): string => steps.filter(s => !("msg" in s)).map(s => stepText(s, luck)).join("、") || "何も起きない";
 
-/** この人がこの選択肢を選ぶときの、成功率の上乗せ（パッシブ＋「ギャンブルマス」を強くするカード） */
-export const luckFor = (m: Member, c: EventChoice, def?: EventDef): number => (boostFor(m, c)?.luck ?? 0) + (def?.gamble ? m.gl ?? 0 : 0);
+/** この人がこの選択肢を選ぶときの、成功率の上乗せ（合うパッシブ＋「ギャンブルマス」を強くするカードとパッシブ） */
+export const luckFor = (m: Member, c: EventChoice, def?: EventDef): number => (boostFor(m, c)?.luck ?? 0) + (def?.gamble ? (m.gl ?? 0) + passiveSum(m.passives, "betTile") : 0);
 
 /** 選んで起きたこと。story＝結果の文、gains＝増えたり減ったりしたもの。fight があれば、このあと戦いになる（中身は、勝ったときに足すもの） */
 export interface Outcome { story: string[]; gains: string[]; fight?: EventStep[] }
@@ -89,29 +89,44 @@ export interface Outcome { story: string[]; gains: string[]; fight?: EventStep[]
 /** ひとことにまとめた文（出来事の記録に出す） */
 export const outcomeText = (o: Outcome): string => [...o.gains, ...o.story].map(t => t.replace(/。$/, "") + "。").join("");
 
-const cardLabel = (c: Card): string => cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? "斬撃" : "防御");
+
+/** 結果の文に出すカードの名前。画面のカード（client の cardview.ts）に書いてある名前と、同じにする（core の cardName の「打・守」は、画面のどこにも出てこないため） */
+const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
 
 /** 効果を順に行う（乱数は、保存される乱数から。入れ子にしない） */
 export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck = 0, gamble = false): Outcome
 {
     const m = run.members[p] as Member, out: Outcome = { story: [], gains: [] };
     const gain = (t: string): void => { out.gains.push(t); };
-    const go = (list: readonly EventStep[]): void =>
+    const go = (list: readonly EventStep[], back = 0): void =>      // back：外れたとき、失うコインの何％が戻るか（黄金の勘）
     {
         for (const s of list)
         {
             if ("hp" in s) { const b = m.hp; m.hp = Math.max(m.hp > 0 ? 1 : 0, Math.min(maxHpOf(m), m.hp + s.hp)); if (m.hp !== b) gain("体力 " + sign(m.hp - b)); else if (s.hp > 0) gain("体力は、もういっぱい"); }
             else if ("hpAll" in s) { healAll(run, s.hpAll); gain("全員の体力 " + sign(s.hpAll)); }
             else if ("maxHp" in s) { m.hpPlus += s.maxHp; m.hp = Math.min(m.hp, maxHpOf(m)); gain("体力の上限 " + sign(s.maxHp) + "（" + maxHpOf(m) + "）"); }
-            else if ("coin" in s) { const b = m.coin; if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin); if (m.coin !== b) gain(currencyName + " " + sign(m.coin - b)); }
+            else if ("coin" in s)
+            {
+                const b = m.coin; if (s.coin > 0) gainCoin(run, p, s.coin); else m.coin = Math.max(0, m.coin + s.coin);
+                if (m.coin !== b) gain(currencyName + " " + sign(m.coin - b));
+                const ret = Math.floor((b - m.coin) * back / 100);
+                if (ret > 0) { gainCoin(run, p, ret); gain(ret + " " + currencyName + "は戻ってきた"); }
+            }
             else if ("card" in s) { for (let k = 0; k < s.card; k++) { const c = rewardChoices(run, 1, p)[0]; if (c) { addCard(run, p, c); gain("カード「" + cardLabel(c) + "」を手に入れた"); } } }
-            else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) { const c = restUpgrade(run, p); gain(c ? "カード「" + cardLabel(c) + "」が強くなった（" + c.a + "）" : "強くできるカードがなかった"); } }
-            else if ("relic" in s) { for (let k = 0; k < s.relic; k++) { const l = RELICS.filter(r => !m.relics.includes(r.id)); const r = l.length ? withRng(run, rng => rng.shuffle([...l])[0]) : undefined; if (r) { m.relics.push(r.id); gain("レリック「" + r.name + "」を手に入れた"); } else gain("もらえるレリックが無かった"); } }
+            else if ("upgrade" in s) { for (let k = 0; k < s.upgrade; k++) { const c = restUpgrade(run, p); gain(c ? "カードが「" + cardLabel(c) + "」になった（" + (c.a || c.g) + "）" : "強くできるカードがなかった"); } }
+            else if ("relic" in s) { for (let k = 0; k < s.relic; k++) { const r = gainRelic(run, p); gain(r ? "レリック「" + r.name + "」を手に入れた" : "もらえるレリックが無かった"); } }
             else if ("item" in s) { for (let k = 0; k < (typeof s.item === "string" ? 1 : s.item); k++) giveItem(run, p, typeof s.item === "string" ? s.item : null, gain); }
             else if ("reveal" in s) { const n = revealAround(run.floor, p, s.reveal); gain(n ? "地図に " + n + " マス、新しく見えた" : "まわりは、もう全部見えている"); }
             else if ("next" in s) { addNext(m.next, s.next); gain("次の戦いで " + nextText(s.next)); }
             else if ("fight" in s) out.fight = [...(out.fight ?? []), ...s.fight];
-            else if ("chance" in s) { const won = withRng(run, rng => rng.int(100)) < Math.min(LUCK_MAX, s.chance + luck); const dbl = won && gamble && m.gx; if (gamble) m.gx = false; go(won ? s.then : (s.else ?? [])); if (dbl) go(s.then.filter(t => !("msg" in t))); }   // ギャンブルマス強化：賭けのイベントで勝てば、報酬2倍
+            else if ("chance" in s)
+            {
+                const won = withRng(run, rng => rng.int(100)) < Math.min(LUCK_MAX, s.chance + luck);
+                const dbl = won && gamble && (m.gx || passiveSum(m.passives, "betTile2") > 0);      // 「ギャンブルマス」の強化：勝てば、報酬が2倍
+                if (gamble) m.gx = false;
+                if (won) go(s.then); else go(s.else ?? [], gamble ? passiveSum(m.passives, "betTileBack") : 0);
+                if (dbl) go(s.then.filter(t => !("msg" in t)));
+            }
             else if ("msg" in s) out.story.push(s.msg);
         }
     };
@@ -132,7 +147,7 @@ function healAll(run: Run, n: number): void
     for (const q of run.floor.players)
     {
         const m = run.members[q] as Member, b = battleOf(run, q);
-        if (b) { const h = b.hp[q] ?? 0; if (h > 0) b.hp[q] = Math.max(1, Math.min(maxOf(b, q), h + n)); }
+        if (b) { const h = b.hp[q] ?? 0; if (h > 0) b.hp[q] = Math.max(1, Math.min(maxHpIn(b, q), h + n)); }
         else if (m.hp > 0) m.hp = Math.max(1, Math.min(maxHpOf(m), m.hp + n));
     }
 }

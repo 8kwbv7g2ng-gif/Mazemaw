@@ -1,11 +1,12 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, defaultChar } from "./characters";
-import { enemiesFor, groupRule } from "./enemies";
-import { relicSum } from "./relic";
-import { bonusOf } from "./gear";
+import { enemiesFor, enemyIds, groupRule } from "./enemies";
+import { RELICS, RelicDef } from "./relic";
+import { maxHpOf, passiveOptions, passiveSum } from "./passives";
+import { battlePerks, bonusOf, perkSum } from "./gear";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle } from "./battle";
-import { Card, chestCards, rarityWeight, roundHalfUp, starterDeck, weightedOrder } from "./cards";
+import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -25,23 +26,34 @@ import type { EventStep } from "./events";
  *        （4 → 5 の変換：全員の relics を空にする）
  *  6 …… キャラを足した。各人に char（キャラの id）。宝箱・ご褒美・商人のカードは、そのキャラの役割で変わる。
  *        （5 → 6 の変換：人の番号から、仮のキャラ（defaultChar）を割り当てる）
+ *  7 …… パッシブを足した。各人に passives（選んだパッシブの id の並び）。挑戦に picks（人ごとの、まだパッシブを選んでいない階の番号。1から）。
+ *        （6 → 7 の変換：passives を空にし、いまの階までの分を、まとめて選べるように picks に入れる。戦いの途中なら、その戦いが終わってから選ぶ）
  *        （3 → 4 の変換：全員の weapon・armor を null、items を空にする。stock は古い形のままで読める）
  *        （2 → 3 の変換：全員の coin を 0 にする。マスの stock は、無ければ入ったときに作られるので、変換は要らない）
- *  7 …… イベント（data/events.json・ties.json）の新しい効果のための項目を足した。各人に hpPlus（体力の上限の増減）・next（次の戦いだけの効果）・
- *        passives（選んだパッシブの id。選ぶ仕組みはまだ無いので空）。挑戦に used（もう起きたイベントの id）と after（人ごとの、このあと続けて起きる出来事）。
- *        無くてもよい項目として、マスに known（見えただけのマス）と met（同じ番に着いた人）、出来事に extra（ごほうびの画面に出す文）、戦いに prize・max が増えた。
- *        （6 → 7 の変換：hpPlus は 0、next・after は空の表、passives・used は空の並びにする）
+ *  8 …… ボスに負けても挑戦が続くようになり（2026-12-24 ユーザー決定）、地図の状態（floor）に bossHp（ボスの残り体力。まだ負けていなければ項目ごと無い）が増えた。
+ *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
+ *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
+ *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
+ *  10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ *        （9 → 10 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
+ *  11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
+ *        （10 → 11 の変換：誰が踏んだかの記録が無いので、見えているマスは、全員が踏んだことにする）
+ *  12 …… イベント（data/events.json・ties.json）の新しい効果のための項目を足した。各人に hpPlus（体力の上限の増減）・next（次の戦いだけの効果）。
+ *        挑戦に used（もう起きたイベントの id）と after（人ごとの、このあと続けて起きる出来事）。
+ *        無くてもよい項目として、マスに known（見えただけのマス）と met（同じ番に着いた人）、出来事に extra（ごほうびの画面に出す文）、戦いに prize・hpPlus が増えた。
+ *        （11 → 12 の変換：hpPlus は 0、next・after は空の表、used は空の並びにする）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 12;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; hpPlus: number; next: NextFx; passives: string[]; gl?: number; gx?: boolean }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
-/** at：出来事のマスの場所（宝箱は、中身をそのマスから読む）。extra：イベントの戦いに勝って、もうもらった物（ごほうびの画面に出す） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; extra?: string }
+/** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
+/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように）。extra：イベントの戦いで、足してもらった物の文 */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string; extra?: string }
 
 export interface Run
 {
@@ -56,6 +68,7 @@ export interface Run
     boss: Battle | null;                    // みんなで戦っているボス戦
     ev: Record<number, PendingEvent>;       // 出来事を選んでいる最中（人ごと）
     ready: number[];                        // 階を倒したあと「次へ」と返事をした人
+    picks: Record<number, number[]>;        // まだパッシブを選んでいない階（人ごと。階は1から）。空になるまで、その人は歩けない
     used: string[];                         // この挑戦で、もう起きたイベントの id（同じイベントは1度だけ）
     after: Record<number, PendingEvent[]>;  // いまの出来事が済んだら、続けて起きる出来事（人ごと。2人のイベントが重なったとき）
     status: RunStatus;
@@ -64,17 +77,29 @@ export interface Run
 const P = floors.player;
 export const MAX_FLOOR = floors.floors.length;
 
-export function newRun(seed: number, players: number): Run
+/** chars：人ごとに選んだキャラ（番号順）。選んでいない人は、番号から決まるキャラになる */
+export function newRun(seed: number, players: number, chars: readonly (string | undefined)[] = []): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p), hpPlus: 0, next: {}, passives: [] };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: chars[p] ?? defaultChar(p), passives: [], hpPlus: 0, next: {} };
     const floor = newFloorState(rng, players);
-    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], used: [], after: {}, status: "playing" };
+    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), used: [], after: {}, status: "playing" };
 }
 
-/** その人の体力の上限（イベントで増減した分を入れる） */
-export const maxHpOf = (m: { hpPlus: number }): number => P.hp + m.hpPlus;
+/** その人が、いま選ぶパッシブの階（1から）。選び終わっていれば undefined */
+export const pendingFloor = (run: Run, p: number): number | undefined => run.picks[p]?.[0];
+
+/** パッシブを1つ選ぶ。いま選ぶ階の、そのキャラの3つのどれかだけ。選んだら変えられない。体力の上限が増えるものは、いまの体力も同じだけ増える */
+export function pickPassive(run: Run, p: number, id: string): boolean
+{
+    const m = run.members[p] as Member, floor = pendingFloor(run, p);
+    if (floor === undefined || !passiveOptions(m.char, floor).some(d => d.id === id)) return false;
+    m.passives.push(id);
+    if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + passiveSum([id], "hpMax"));
+    (run.picks[p] as number[]).shift();
+    return true;
+}
 
 /** 乱数を使う処理を、状態の保存つきで包む（呼ぶ側が rngState を戻し忘れないように） */
 export function withRng<T>(run: Run, f: (rng: Rng) => T): T
@@ -100,21 +125,25 @@ export function startSoloBattle(run: Run, p: number, group = false, prize: Event
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
-    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力は少なめ）
+    if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力も攻撃も、1体のときより少なめ）
     {
         const g = groupRule();
         const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
         const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
         if (more.length)
         {
-            const mk = (sp: EnemySpec): Foe => { const m = Math.floor((sp.max * g.hpPercent + 50) / 100); return { name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [x[0] as number, x[1] as Target] as [number, Target]) }; };
+            const cut = (v: number, percent: number): number => Math.floor((v * percent + 50) / 100), attack = more.length > 1 ? g.threeAttackPercent : g.twoAttackPercent;
+            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
             const first = mk(spec ?? list[0] as EnemySpec);
-            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp;
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat;
             b.mobs = more.map(mk);
             const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
         }
     }
+    const byParty = soloHpPercent(run.players);                 // 3人・4人は分かれて動けて有利なので、ふつうの敵も体力だけ増やす（攻撃は変えない。戦うのは1人なので、一撃で倒れやすくなる）
+    if (byParty !== 100)
+        for (let i = 0; i < foeCount(b); i++) { const f = foeHp(b, i); f.max = Math.floor((f.max * byParty + 50) / 100); f.hp = f.max; }
     const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）
     if (pct !== 100)
     {
@@ -131,10 +160,11 @@ export function startSoloBattle(run: Run, p: number, group = false, prize: Event
     return b;
 }
 
-/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる） */
+/** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる。前に負けた戦いがあれば、残った体力から。2026-12-24 ユーザー決定） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
     const b = newBossBattle(run.floorIndex, run.players, [finder]);
+    if (run.floor.bossHp !== undefined) b.enemy.hp = Math.min(b.enemy.max, run.floor.bossHp);
     openBattle(run, b, [finder]);
     run.boss = b;
     return b;
@@ -149,14 +179,15 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
         for (const p of ps) enter(run, b, p, rng);
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
 }
 
 /** 1人を戦いに入れる。イベントでもらった「次の戦いだけ」の効果は、ここで使い切る */
 function enter(run: Run, b: Battle, p: number, rng: Rng): void
 {
     const m = run.members[p] as Member;
-    joinBattle(b, p, m.deck, rng, m.hp, maxHpOf(m));
+    if (m.hpPlus) (b.hpPlus = b.hpPlus ?? {})[p] = m.hpPlus;
+    joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin);
+    equipPerks(b, p, battlePerks(m));
     applyNext(b, p, m.next);
     m.next = {};
 }
@@ -186,16 +217,15 @@ export function nextBattleRound(run: Run, b: Battle): void
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
- * 負け：ひとりでの挑戦か、ボス戦の全滅なら、挑戦が終わる（status = "lost"）。仲間がいるときのひとりの戦いの負けは、その人が倒れるだけ（全員が倒れたら終わり）。どちらも、その戦いを閉じる。
+ * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
+ * ボス戦も同じ（2026-12-24 ユーザー決定。変更前：ボス戦の全滅は、ほかに元気な仲間がいても終わり）。ボス戦の間、済んだ仲間は歩けず加勢できないので、見つけた人の負けだけで終わると理不尽なため。
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
-    // 負け：ひとりの戦いで、仲間がほかにもいるときは、その人だけが倒れる（挑戦は続く）。ボス戦の全滅や、ひとりで遊んでいるときは、挑戦が終わる
-    if (!won && !(b.kind === "solo" && run.players > 1)) run.status = "lost";
-    if (allDown(run)) run.status = "lost";
+    if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
 }
 
 /** 全員が倒れた（体力0）か */
@@ -213,30 +243,40 @@ export function rewardChoices(run: Run, n = 3, p?: number): Card[]
 
 export function addCard(run: Run, p: number, c: Card): void { (run.members[p] as Member).deck.push({ ...c }); }
 
+/** まだ持っていないレリックを、ランダムに1つ手に入れる（同じレリックは、1人1つまで）。全部持っていたら undefined */
+export function gainRelic(run: Run, p: number): RelicDef | undefined
+{
+    const m = run.members[p] as Member, left = RELICS.filter(r => !m.relics.includes(r.id));
+    if (!left.length) return undefined;
+    const r = withRng(run, rng => rng.shuffle(left))[0] as RelicDef;
+    m.relics.push(r.id);
+    return r;
+}
+
 /** 戦える人か。倒れている人（体力0）は、戦いを始めたり、ボスの戦いに入ったりできない。マスを歩いたり、休憩や宝箱を使ったりはできる */
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
+
+/** 休憩で回復する量（レリックとパッシブを入れた数。画面にも、これを出す） */
+export const restAmount = (m: Member): number => P.heal + perkSum(m, "restPlus") + passiveSum(m.passives, "restPlus");
+
+/** 投資（パッシブ）：休憩で、コインを払って回復できるか。できるなら、払う額と回復の量 */
+export function restPay(m: Member): { coin: number; heal: number } | null
+{
+    const coin = passiveSum(m.passives, "restPayCoin"), heal = passiveSum(m.passives, "restPayHeal");
+    return coin > 0 && m.coin >= coin && m.hp > 0 && m.hp < maxHpOf(m) ? { coin, heal } : null;
+}
 
 export function restHeal(run: Run, p: number): number
 {
     const m = run.members[p] as Member;
     if (m.hp <= 0 && (run.floor.noRevive ?? []).includes(p)) return 0;        // 命の献上をした人は、この階では蘇生できない
     const before = m.hp;
-    m.hp = Math.min(maxHpOf(m), m.hp + P.heal + relicSum(m.relics, "restPlus"));
+    m.hp = Math.min(maxHpOf(m), m.hp + restAmount(m));
     return m.hp - before;
 }
 
-/** 休憩・イベント：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null。効果つきのカードは、効果も残す（変更前は id が消えて、ふつうのカードになっていた） */
-export function restUpgrade(run: Run, p: number): Card | null
-{
-    const d = (run.members[p] as Member).deck;
-    let k = -1;
-    d.forEach((c, i) => { if (c.n === 0 && c.a > 0 && c.g === 0 && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
-    if (k < 0) return null;
-    const c = d[k] as Card;
-    const up: Card = { ...c, a: roundHalfUp(c.a * floors.player.mergeRate), g: 0, n: 1 };
-    d[k] = up;
-    return up;
-}
+/** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null */
+export const restUpgrade = (run: Run, p: number): Card | null => upgradeCard((run.members[p] as Member).deck);
 
 /** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */
 export function trapHit(run: Run, p: number): number
@@ -244,7 +284,7 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    const dmg = Math.ceil(P.trap * Math.max(0, 100 - perkSum(m, "trapHalf")) / 100);      // 幸運の硬貨・地図裏地の藍外套で、減る
     m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }
@@ -256,7 +296,11 @@ export function nextFloor(run: Run): void
 {
     if (run.floorIndex + 1 >= MAX_FLOOR) { run.status = "won"; return; }
     run.floorIndex++;
-    for (const m of Object.values(run.members)) m.hp = Math.min(maxHpOf(m), m.hp + P.floorHeal);
+    for (const [p, m] of Object.entries(run.members))
+    {
+        m.hp = Math.min(maxHpOf(m), m.hp + P.floorHeal);
+        (run.picks[Number(p)] = run.picks[Number(p)] ?? []).push(run.floorIndex + 1);      // 新しい階のパッシブを選ぶ
+    }
     run.after = {};
     run.floor = withRng(run, rng => newFloorState(rng, run.players));
 }
@@ -274,17 +318,26 @@ export const MIGRATIONS: Record<number, Migration> = {
         if (battle) { if (battle.kind === "boss") boss = battle; else for (const p of battle.ps ?? [0]) solo[p] = battle; }
         return { ...rest, v: 2, solo, boss, ev: {}, ready: [] };
     },
-    6: old =>
-    {
-        const members: Record<string, unknown> = {};
-        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, hpPlus: 0, next: {}, passives: [] };
-        return { ...old, v: 7, members, used: [], after: {} };
-    },
     2: old =>
     {
         const members: Record<string, unknown> = {};
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, coin: 0 };
         return { ...old, v: 3, members };
+    },
+    6: old =>
+    {
+        const members: Record<string, unknown> = {}, picks: Record<string, number[]> = {};
+        const upTo = Math.min(MAX_FLOOR, (typeof old.floorIndex === "number" ? old.floorIndex : 0) + 1);
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) { members[k] = { ...m, passives: [] }; picks[k] = Array.from({ length: upTo }, (_, i) => i + 1); }
+        return { ...old, v: 7, members, picks };
+    },
+    7: old => ({ ...old, v: 8 }),
+    8: old =>
+    {
+        const ids = new Map(enemyIds()), named = (f: unknown): unknown => { const x = f as { name?: string }, id = ids.get((x?.name ?? "").replace(/[ＡＢＣ]$/, "")); return id ? { id, ...x } : f; };      // 末尾のＡＢＣは、群れの印
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
+        return { ...old, v: 9, solo };
     },
     5: old =>
     {
@@ -303,6 +356,20 @@ export const MIGRATIONS: Record<number, Migration> = {
         const members: Record<string, unknown> = {};
         for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, weapon: null, armor: null, items: [] };
         return { ...old, v: 4, members };
+    },
+    11: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, hpPlus: 0, next: {} };
+        return { ...old, v: 12, members, used: [], after: {} };
+    },
+    9: old => ({ ...old, v: 10 }),
+    10: old =>
+    {
+        const all = Array.from({ length: typeof old.players === "number" ? Math.min(4, old.players) : 0 }, (_, p) => p);      // 人数がおかしいセーブは、あとの validate が断る
+        const floor = old.floor as { map?: { tiles?: { type?: string; seen?: boolean }[][] } } | undefined, tiles = floor?.map?.tiles;
+        if (!Array.isArray(tiles)) return { ...old, v: 11 };
+        return { ...old, v: 11, floor: { ...floor, map: { ...floor?.map, tiles: tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.seen && t.type !== "wall" ? { ...t, trod: all } : t)) } } };
     },
 };
 
@@ -340,14 +407,20 @@ function validate(x: Record<string, unknown>): Run | null
     if (!Number.isInteger(fi) || fi < 0 || fi >= MAX_FLOOR) return null;
     if (x.status !== "playing" && x.status !== "won" && x.status !== "lost") return null;
     if (!isObj(x.members) || !isObj(x.floor)) return null;
+    const map = x.floor.map;      // 地図のマスが欠けていると、読めたあとに、地図の画面で止まる
+    if (!isObj(map) || !Array.isArray(map.tiles) || map.tiles.length !== map.h) return null;
+    for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
+    const bh = x.floor.bossHp;
+    if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
-        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.deck)) return null;
-        if (typeof m.hpPlus !== "number" || !isObj(m.next) || !Array.isArray(m.passives)) return null;
+        if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.passives) || !Array.isArray(m.deck)) return null;
+        if (typeof m.hpPlus !== "number" || !isObj(m.next)) return null;
         for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
     }
     if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready) || !Array.isArray(x.used) || !isObj(x.after)) return null;
+    if (!isObj(x.picks) || Object.values(x.picks).some(l => !Array.isArray(l) || l.some(n => !Number.isInteger(n)))) return null;
     if (x.boss !== null && !isObj(x.boss)) return null;
     return x as unknown as Run;
 }

@@ -55,6 +55,7 @@ describe("マスの囲み線", () =>
         expect(ringKind(true, true, false)).toBe("bossnear");
         expect(ringKind(false, true, false)).toBe("boss");
         expect(ringKind(true, false, false)).toBe("near");
+        expect(ringKind(true, false, false, true)).toBe("far");
         expect(ringKind(false, false, true)).toBe("cur");
         expect(ringKind(false, false, false)).toBe("");
     });

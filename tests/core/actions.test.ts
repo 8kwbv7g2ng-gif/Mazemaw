@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
+import floors from "../../data/floors.json";
+import type { EnemySpec } from "../../src/core/battle.js";
+import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { effDef, eventsFor, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, cardPrice, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, passiveSum, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+
+useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
+
+/** パッシブ以外のルールを確かめるので、1階のパッシブは選ばずに始める（選ぶ・効くの確かめは passives.test.ts） */
+const newRun = (seed: number, players: number): Run => { const r = newRunWithPick(seed, players); r.picks = {}; return r; };
 
 /** 操作を渡して、成功を確かめる */
 function act(run: Run, p: number, a: Action): void { const r = applyAction(run, p, a); if (!r.ok) throw new Error("失敗：" + JSON.stringify(a) + " " + r.reason); }
@@ -33,6 +41,7 @@ function play(run: Run, p: number): boolean
 {
     const sc = sceneOf(run, p);
     if (sc === "map") { if (moves(run.floor, p).length === 0) return false; step(run, p); return true; }
+    if (sc === "passive") { const l = passiveOptions(run.members[p]!.char, run.picks[p]![0]!); act(run, p, { t: "passive", id: l[(run.seed + p) % l.length]!.id }); return true; }
     if (sc === "battle")
     {
         const b = battleOf(run, p)!, s = b.st[p]!;
@@ -161,6 +170,30 @@ describe("actions（仲間といっしょ）", () =>
         expect(r.boss!.turn).toBe(turn + 1);
         expect(r.boss!.st[0]!.done).toBe(false); expect(r.boss!.st[1]!.done).toBe(false);
     });
+    it("ボス戦に負けても、元気な仲間がいれば挑戦は続く。待っていた仲間が歩けるようになり、ボスに挑み直せる", () =>
+    {
+        const r = newRun(8, 3);
+        const [bx, by] = r.floor.map.boss;
+        const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
+        r.floor.pos[0] = [nb[0], nb[1]]; r.floor.pos[1] = [nb[0], nb[1]];
+        act(r, 0, { t: "move", x: bx, y: by }); act(r, 1, { t: "move", x: bx, y: by });
+        r.floor.step[2] = "wait"; r.floor.pos[2] = [nb[0], nb[1]];
+        expect(moves(r.floor, 2)).toEqual([]);                                             // ボス戦の間、済んだ人は歩けない（今のまま）
+        r.boss!.hp[0] = 1; r.boss!.hp[1] = 1; r.boss!.enemy.hp = 40; r.boss!.poison = 3;     // 敵の体力も減らしておく。挑み直すと、残った体力から始まる
+        r.boss!.enemy.pat = [[99, "all"]];
+        while (r.boss) for (const p of [0, 1]) if (r.boss && !r.boss.st[p]!.done) act(r, p, { t: "end" });
+        expect(r.status).toBe("playing"); expect([r.members[0]!.hp, r.members[1]!.hp]).toEqual([0, 0]);
+        expect([r.floor.step[0], r.floor.step[1], r.floor.step[2]]).toEqual(["wait", "wait", "move"]);
+        expect(r.floor.bossFinder).toBe(0); expect(r.floor.bossJoined).toEqual([]);         // ボスの場所は、みんなの地図に出たまま
+        expect(viewFor(r, 2).floor.map.boss).toEqual([bx, by]);
+        act(r, 2, { t: "move", x: bx, y: by });
+        expect(r.boss!.ps).toEqual([2]); expect(r.boss!.enemy.max).toBeGreaterThan(40); expect(r.boss!.poison ?? 0).toBe(0);
+        expect(r.boss!.enemy.hp).toBe(40 - 3);                                              // 負けた番の終わりに、毒の3が入った分まで残る。毒そのものは残らない
+        r.boss!.enemy.hp = 1; act(r, 2, { t: "card", i: r.boss!.st[2]!.hand.findIndex(c => c.a > 0) });
+        for (const p of [0, 1, 2]) { expect(sceneOf(r, p)).toBe("floorclear"); act(r, p, { t: "next" }); }
+        expect(r.floorIndex).toBe(1); expect(r.members[0]!.hp).toBe(floors.player.floorHeal);   // 倒れていた人も、次の階で起きる
+        expect(r.floor.bossHp).toBeUndefined();                                             // 次の階のボスは、満タンから
+    });
     it("ボスを倒すと階が終わり、全員が「次へ」と返事をしたら次の階へ進む", () =>
     {
         const r = newRun(8, 2);
@@ -171,7 +204,7 @@ describe("actions（仲間といっしょ）", () =>
         expect(defeated(r.boss ?? { enemy: { hp: 0 } } as never)).toBe(true);
         expect(r.boss).toBeNull(); expect(sceneOf(r, 0)).toBe("floorclear"); expect(sceneOf(r, 1)).toBe("floorclear");
         act(r, 0, { t: "next" }); expect(r.floorIndex).toBe(0);
-        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("map");
+        act(r, 1, { t: "next" }); expect(r.floorIndex).toBe(1); expect(r.ready).toEqual([]); expect(sceneOf(r, 0)).toBe("passive"); expect(r.picks).toEqual({ 0: [2], 1: [2] });   // 新しい階は、パッシブを選ぶところから
     });
 });
 
@@ -388,6 +421,7 @@ describe("shop（通貨と商人）", () =>
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k10" })).toBe(12);                       // 集中（通常）
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k5" })).toBe(20);                        // 手当て（コスト2＝レア）
         expect(cardPrice({ a: 0, g: 0, n: 0, id: "k188" })).toBe(32);                      // 命の光（コスト3＝超レア）
+        for (const d of CARD_DEFS) expect(cardPrice({ a: d.a, g: d.g, n: 0, id: d.id }), d.name).toBeGreaterThanOrEqual(12);   // どのカードも、タダにならない
     });
     it("通貨が足りないと、買えない。店を出ても、店はそのまま（また入れる）", () =>
     {
@@ -425,12 +459,12 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
 {
     it("10回までは変わらず、超えると小鬼が強くなる。15回を超えると継続ダメージ。ボスは変わらない", () =>
     {
-        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(110); expect(enemyPercent(15)).toBe(150);
+        expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(106); expect(enemyPercent(14)).toBe(124); expect(enemyPercent(15)).toBe(130); expect(enemyPercent(99)).toBe(130);   // 130％で止まる
         expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
         const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
         const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
-        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 200 + 50) / 100));
-        expect(lb.enemy.pat[0]![0]).toBeGreaterThan(bb.enemy.pat[0]![0]);
+        expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 130 + 50) / 100));
+        expect(lb.enemy.pat.map(x => x[0])).toEqual(bb.enemy.pat.map(x => x[0] > 0 ? Math.floor((x[0] * 130 + 50) / 100) : 0));       // 休み（0）は、0 のまま
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
         expect(b2.enemy.max).toBe(b1.enemy.max);                                            // ボスは強くならない
         expect(pressureNote(1)).toBe(""); expect(pressureNote(12)).not.toBe(""); expect(pressureNote(20)).toContain("ダメージ");
@@ -647,6 +681,24 @@ describe("use（みんな用を増やす）", () =>
     });
 });
 
+describe("move（踏んだマスを飛ばす）", () =>
+{
+    it("飛ばして罠のマスに着き、引き返すと、罠の1つ手前に戻る（1マスずつ歩いたときと同じ）", () =>
+    {
+        const r = newRun(5, 1), types = ["start", "empty", "empty", "trap"] as const;
+        r.floor.map = { w: 4, h: 1, start: [0, 0], boss: [-1, -1], tiles: [types.map(type => ({ type, seen: true, cleared: type !== "trap", trod: [0] }))] };
+        r.floor.pos[0] = [0, 0];
+        act(r, 0, { t: "move", x: 3, y: 0 });
+        expect(r.ev[0]?.type).toBe("trap"); expect(r.ev[0]?.back).toEqual([2, 0]);
+    });
+    it("踏んだ記録は、動いた人にだけ付く。始めのマスは全員", () =>
+    {
+        const r = newRun(5, 2), [sx, sy] = r.floor.map.start, [x, y] = moves(r.floor, 0)[0]!;
+        act(r, 0, { t: "move", x, y });
+        expect(r.floor.map.tiles[sy]![sx]!.trod).toEqual([0, 1]); expect(r.floor.map.tiles[y]![x]!.trod).toEqual([0]);
+    });
+});
+
 describe("carry（倒れた仲間を運ぶ）", () =>
 {
     /** 3人。2番が倒れている。0番と2番は同じマス。休憩所の隣まで、0番を連れて行く */
@@ -725,6 +777,7 @@ describe("battle items（戦闘で使うアイテム）", () =>
         act(r, 0, { t: "use", i: 0 });                                                       // 力の薬
         act(r, 0, { t: "use", i: 0 });                                                       // 鉄の薬
         expect(b.bonus![0]).toEqual({ a: 3, g: 3 });
+        b.enemy.hp = b.enemy.max = 100;                                                      // 出る敵の体力によらず、途中で倒れないように
         const e0 = b.enemy.hp; act(r, 0, { t: "use", i: 0 }); expect(b.enemy.hp).toBe(e0 - 12);
         const en = b.st[0]!.energy; act(r, 0, { t: "use", i: 0 }); expect(b.st[0]!.energy).toBe(en + 2);
         expect(r.members[0]!.items).toEqual([]);
@@ -782,6 +835,96 @@ describe("relic（レリック）", () =>
         const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });                                                      // 勝つ
         expect(r.members[0]!.coin - c0).toBe(10 + 5);                                        // 1階の勝ちの収入 + 金の指輪
+    });
+});
+
+describe("戦いのご褒美（カード3枚から1枚・コイン・レアドロップのレリック）", () =>
+{
+    /** その種で始めて、ひとりの戦いにすぐ勝つ */
+    function winNow(seed: number, relics: string[] = [], players = 1): Run
+    {
+        const r = newRun(seed, players); r.members[0]!.relics = [...relics];
+        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        return r;
+    }
+    const dropSeed = (): number => { for (let s = 1; s < 500; s++) if (winNow(s).ev[0]!.relic) return s; throw new Error("レリックが落ちる種が無い"); };
+
+    it("カードの候補は3枚。コインはもう受け取っていて、画面に出す額と、増えた額が同じ", () =>
+    {
+        for (const relics of [[], ["r3"]])                                                   // r3＝金の指輪（勝つとコイン＋5）
+        {
+            const r = winNow(3, relics), ev = r.ev[0]!;
+            expect(ev.type).toBe("reward"); expect(ev.choices.length).toBe(3);
+            expect(ev.coin).toBe(10 + (relics.length ? 5 : 0)); expect(r.members[0]!.coin).toBe(ev.coin);
+        }
+    });
+    it("パッシブで増えたコインも、画面に出す額に入る", () =>
+    {
+        const r = newRun(3, 1); r.members[0]!.passives = ["lotta-1A"];                       // 貯め込み：勝つたびコインが増える
+        const more = passiveSum(["lotta-1A"], "winCoin"); expect(more).toBeGreaterThan(0);
+        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(r.ev[0]!.coin).toBe(10 + more); expect(r.members[0]!.coin).toBe(10 + more);
+    });
+    it("カードで増えたコインも、画面に出す額に入る", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        act(r, 0, { t: "card", i: 0 });
+        expect(r.ev[0]!.coin).toBe(10 + 11); expect(r.members[0]!.coin).toBe(10 + 11);
+    });
+    it("カードを1枚選ぶと、デッキが1枚増えて、地図にもどる。コインとレリックは、二重にもらえない", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], want = r.ev[0]!.choices[1]!;
+        act(r, 0, { t: "event", c: "pick", i: 1 });
+        expect(m.deck.length).toBe(n + 1); expect(m.deck[n]).toEqual(want);
+        expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(r.ev[0]).toBeUndefined();
+    });
+    it("カードは、もらわずに進める。デッキは増えず、その場にいて、コインとレリックはそのまま", () =>
+    {
+        const r = winNow(dropSeed()), m = r.members[0]!, coin = m.coin, n = m.deck.length, relics = [...m.relics], pos = [...r.floor.pos[0]!];
+        act(r, 0, { t: "event", c: "skip" });
+        expect(m.deck.length).toBe(n); expect(m.coin).toBe(coin); expect(m.relics).toEqual(relics); expect(relics.length).toBe(1);
+        expect(r.ev[0]).toBeUndefined(); expect(r.floor.pos[0]).toEqual(pos);
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false);                 // 二度は断れない
+    });
+    it("カードを断れるのは、戦いのご褒美だけ。宝箱では断れない", () =>
+    {
+        const r = newRun(5, 1); r.ev[0] = { type: "chest", choices: [], back: [0, 0], at: [1, 1] }; r.floor.map.tiles[1]![1]!.loot = [{ a: 5, g: 0, n: 0 }]; r.floor.step[0] = "event";
+        expect(applyAction(r, 0, { t: "event", c: "skip" }).ok).toBe(false); expect(r.ev[0]).toBeDefined();
+    });
+    it("レリックは、決めた確率くらいでしか落ちない。落ちたら、もう持っている", () =>
+    {
+        const N = 1000; let n = 0;                                                           // 1回ごとに迷宮を作るので重い。1000回で、ずれの目安は約1％（変更前 2000）
+        for (let s = 1; s <= N; s++)
+        {
+            const r = winNow(s), id = r.ev[0]!.relic;
+            expect(r.members[0]!.relics).toEqual(id ? [id] : []);
+            if (id) n++;
+        }
+        expect(Math.abs(n / N * 100 - RELIC_DROP_PERCENT)).toBeLessThan(3);
+    });
+    it("もう持っているレリックは落ちない。全部持っていたら、何も落ちない", () =>
+    {
+        const all = RELICS.map(x => x.id), last = all[all.length - 1]!, but1 = all.slice(0, -1); let got = 0;
+        for (let s = 1; s <= 300; s++)
+        {
+            const id = winNow(s, but1).ev[0]!.relic;
+            if (id) { got++; expect(id).toBe(last); }
+            expect(winNow(s, all).ev[0]!.relic).toBeUndefined();
+        }
+        expect(got).toBeGreaterThan(0);
+    });
+    it("落ちた金の指輪は、次の勝ちから効く（その勝ちのコインは増えない）", () =>
+    {
+        const but = RELICS.map(x => x.id).filter(id => id !== "r3"); let seen = 0;
+        for (let s = 1; s <= 300; s++) { const r = winNow(s, but); if (r.ev[0]!.relic === "r3") { seen++; expect(r.ev[0]!.coin).toBe(10); } }
+        expect(seen).toBeGreaterThan(0);
+    });
+    it("レリックをもらうのは勝った人だけ。同じ種なら同じ結果になる", () =>
+    {
+        const s = dropSeed(); expect(serialize(winNow(s))).toBe(serialize(winNow(s)));
+        for (let k = 1; k <= 100; k++) { const r = winNow(k, [], 2); expect(r.members[1]!.relics).toEqual([]); expect(r.members[1]!.coin).toBe(0); }
     });
 });
 
@@ -939,7 +1082,7 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     it("次の戦いだけの効果は、ボス戦に途中から入った人にも、その人の最初の番で働く", () =>
     {
         const r = newRun(3, 2); r.members[1]!.next = { block: 6, energy: -1 }; r.members[1]!.hpPlus = 5; r.members[1]!.hp = 45;
-        const b = startBossBattle(r, 0); joinRunBattle(r, 1); expect(b.st[1]!.block).toBe(0); expect(b.max).toEqual({ 1: 45 });
+        const b = startBossBattle(r, 0); joinRunBattle(r, 1); expect(b.st[1]!.block).toBe(0); expect(b.hpPlus).toEqual({ 1: 5 }); expect(maxHpIn(b, 1)).toBe(45);
         endTurn(b, 0); endRound(b); beginRound(b, new Rng(1), {}); expect(b.st[1]!.block).toBe(6); expect(b.st[1]!.energy).toBe(2); expect(b.st[0]!.block).toBe(0);
     });
     it("体力の上限：増えた分まで回復でき、減ると今の体力も下がる。戦いの中の回復も、その上限まで", () =>
@@ -1076,7 +1219,7 @@ describe("地図のメモ・イベントは全員同じ", () =>
 
 function parseSaveRoundTrip(r: Run): boolean { const b = parseSave(serialize(r)); return b.ok && JSON.stringify(b.run.floor.memos) === JSON.stringify(r.floor.memos); }
 
-describe("効果つきカードと、1階の敵5種（J1）", () =>
+describe("効果つきカードと、階ごとの敵10種", () =>
 {
     function duel(n = 2): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> }
     {
@@ -1085,12 +1228,91 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは330種、敵は5種。全部、数値と文章がある", () =>
+    it("カードは330種、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
         expect(CARD_DEFS.length).toBe(330); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(330);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
-        expect(enemiesFor(0).length).toBe(5);
-        for (const e of enemiesFor(0)) { expect(e.max).toBeGreaterThan(0); expect(e.pat.length).toBeGreaterThan(0); }
+        const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
+        expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
+        for (const e of all) { expect(e.max).toBeGreaterThan(0); expect(e.pat.some(x => (x[0] as number) > 0), e.name).toBe(true); expect(e.text.length).toBeGreaterThan(0); expect(e.name).not.toMatch(/[ＡＢＣ]$/); }      // 末尾のＡＢＣは、群れの印に使う
+    });
+    it("2・3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、1階とだいたい同じ", () =>
+    {
+        const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length;
+        const rate = (i: number): number => { const l = enemiesFor(i); return l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo); };
+        for (const i of [1, 2]) expect(Math.abs(rate(i) - rate(0)), i + 1 + "階").toBeLessThan(0.05);
+    });
+    it("敵30体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
+    {
+        const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as (EnemySpec & { id: string; skill: { name: string; at: number } })[];
+        expect(new Set(all.map(e => e.skill.name)).size).toBe(30);
+        for (const e of all)
+        {
+            const dmg = e.pat.map(x => x[0] as number), big = dmg[e.skill.at - 1] ?? 0;
+            expect(e.skill.name.length, e.name).toBeLessThanOrEqual(7);      // 群れのとき、敵1体の幅に入る長さ
+            expect(dmg.filter((_, i) => i !== e.skill.at - 1).every(x => x < big), e.name).toBe(true);
+        }
+    });
+    /** 大技の番の直前の戦い。相手は id の敵で、狙いは0番の人 */
+    function foeTurn(id: string, block = 0, n = 1): { r: Run; b: NonNullable<ReturnType<typeof battleOf>>; dmg: number }
+    {
+        const { r, b } = duel(n), e = floors.floors.flatMap((_, i) => enemiesFor(i)).find(x => x.id === id)!, sk = skillById(id)!;
+        b.enemy.id = id; b.enemy.name = e.name; b.enemy.pat = e.pat.map(x => [x[0] as number, "self"]); b.enemy.max = 100; b.enemy.hp = 50; b.turn = sk.at;
+        for (const p of b.ps) { b.st[p]!.done = false; b.st[p]!.block = block; b.hp[p] = 40; }
+        return { r, b, dmg: e.pat[sk.at - 1]![0] as number };
+    }
+    const endAll = (r: Run, b: NonNullable<ReturnType<typeof battleOf>>) => act(r, b.ps[0]!, { t: "end" });
+    it("skillNow：大技を出す番だけ返す。しびれて動けない番と、id の無い敵（ボスなど）は出さない", () =>
+    {
+        const { b } = foeTurn("s6"), names = (): (string | null)[] => [1, 2, 3, 4, 5, 8].map(t => { b.turn = t; return skillNow(b, 0)?.name ?? null; });
+        expect(names()).toEqual([null, null, null, "石かみくだき", null, "石かみくだき"]);
+        b.turn = 4; b.stun = 1; expect(skillNow(b, 0)).toBeNull(); b.stun = 0;
+        delete b.enemy.id; expect(skillNow(b, 0)).toBeNull();
+    });
+    it("大技の効果は、くらうと付き、守りで全部防げば付かない（8種類とも）", () =>
+    {
+        const kinds: Record<string, string> = { s6: "bleed", s7: "poison", s1: "daze", t5: "weak", t4: "snare", u8: "burn" };
+        for (const [id, k] of Object.entries(kinds))
+        {
+            const a = foeTurn(id); endAll(a.r, a.b); expect(Object.keys(a.b.st[0]!.ail ?? {}), id).toEqual([k]); expect(a.b.hp[0], id).toBe(40 - a.dmg);
+            const g = foeTurn(id, 99); endAll(g.r, g.b); expect(g.b.st[0]!.ail, id).toBeUndefined(); expect(g.b.hp[0], id).toBe(40);
+        }
+    });
+    it("出血・毒：次の番の終わりから減る。体力は1で止まり、敵が先に倒れたら受けない", () =>
+    {
+        const bleed = foeTurn("s6"); endAll(bleed.r, bleed.b);                    // 出血2を2回。大技のあとの、ふつうの攻撃は、守りで全部防ぐ
+        const loss = (x: typeof bleed): number => { for (const p of x.b.ps) x.b.st[p]!.block = 99; const h = x.b.hp[0]!; endAll(x.r, x.b); return h - x.b.hp[0]!; };
+        expect([loss(bleed), loss(bleed), loss(bleed)]).toEqual([2, 2, 0]); expect(bleed.b.st[0]!.ail).toBeUndefined();
+        const poison = foeTurn("s7"); endAll(poison.r, poison.b);
+        expect([loss(poison), loss(poison)]).toEqual([3, 2]);
+        const low = foeTurn("s6"); endAll(low.r, low.b); low.b.hp[0] = 2; expect(loss(low)).toBe(1); expect(low.b.hp[0]).toBe(1); expect(low.b.down).toEqual([]);
+        const win = foeTurn("s6"); endAll(win.r, win.b); win.b.enemy.hp = 1; win.b.poison = 5; const h = win.b.hp[0]!; endAll(win.r, win.b); expect(win.r.members[0]!.hp).toBeGreaterThanOrEqual(h);
+    });
+    it("よろけ・からめ取り：次の番だけ、エネルギー・手札が1つ減る。続けて付いても、重ならない", () =>
+    {
+        const d = foeTurn("s1"); endAll(d.r, d.b); expect(d.b.st[0]!.energy).toBe(2); d.b.st[0]!.block = 99; endAll(d.r, d.b); expect(d.b.st[0]!.energy).toBe(3);
+        const n = foeTurn("t4"); endAll(n.r, n.b); expect(n.b.st[0]!.hand.length).toBe(4); n.b.st[0]!.block = 99; endAll(n.r, n.b); expect(n.b.st[0]!.hand.length).toBe(5);
+        const two = foeTurn("s1"); two.b.mobs = [{ ...two.b.enemy }]; endAll(two.r, two.b); expect(two.b.st[0]!.energy).toBe(2); expect(two.b.hp[0]).toBe(40 - two.dmg * 2);
+    });
+    it("弱体：次の番、カードの攻撃が3割減る。やけど：カードを使うたびに減る（体力は1で止まる）", () =>
+    {
+        const w = foeTurn("t5"); endAll(w.r, w.b); put(w.b, 0, "k1", 10, 0); const e0 = w.b.enemy.hp; act(w.r, 0, { t: "card", i: 0 }); expect(e0 - w.b.enemy.hp).toBe(14);      // 連斬（2回）：10 → 7 が2回
+        const b = foeTurn("u8"); endAll(b.r, b.b); const h = b.b.hp[0]!; put(b.b, 0, "k1", 1, 0); act(b.r, 0, { t: "card", i: 0 }); expect(b.b.hp[0]).toBe(h - 2);
+        b.b.hp[0] = 2; put(b.b, 0, "k1", 1, 0); act(b.r, 0, { t: "card", i: 0 }); expect(b.b.hp[0]).toBe(1);
+    });
+    it("守りくずし：守りが半分しか効かない。大技でない番は、ふつうに効く。吸い取り：くらった分の半分、敵が回復（上限まで）", () =>
+    {
+        const p = foeTurn("s4", 10); expect(guardAgainst(p.b, 0, 10)).toBe(5); endAll(p.r, p.b); expect(p.b.hp[0]).toBe(40 - (p.dmg - 5)); expect(guardAgainst(p.b, 0, 10)).toBe(10);
+        const full = foeTurn("s4", p.dmg * 2); endAll(full.r, full.b); expect(full.b.hp[0]).toBe(40);
+        const u = foeTurn("u1", 1); endAll(u.r, u.b); expect(u.b.enemy.hp).toBe(50 + Math.floor((u.dmg - 1) / 2));
+        const top = foeTurn("u1"); top.b.enemy.hp = 99; endAll(top.r, top.b); expect(top.b.enemy.hp).toBe(100);
+        for (const id of ["s4", "u1"]) expect(skillById(id)!.fx.n).toBe(50);      // 画面の文は「半分」と書いてある
+    });
+    it("2人のとき、効果は攻撃された人にだけ付く。下の帯に、何が起きるかを書く", () =>
+    {
+        const { b } = foeTurn("s6", 0, 2), r = endRound(b); expect(b.st[0]!.ail).toBeDefined(); expect(b.st[1]!.ail).toBeUndefined(); expect(Object.keys(r.got ?? {})).toEqual(["0"]);
+        const one = foeTurn("s6"), res = applyAction(one.r, 0, { t: "end" }); expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.note.msg).toContain("出血：番の終わりに2ダメージ×2回"); expect(res.note.fx?.sub).toBe("出血"); }
     });
     it("連斬は2回当たる／運まかせは、当たりとはずれがある／捨て身は体力が減る（0にはならない）", () =>
     {
@@ -1121,11 +1343,14 @@ describe("効果つきカードと、1階の敵5種（J1）", () =>
         act(r, 0, { t: "merge", a: 0, b: 1 });
         expect(b.st[0]!.hand.at(-1)).toEqual({ a: 10, g: 0, n: 1, id: "k1" });
     });
-    it("敵5種は、1階で出会うたびにランダムに出る。保存して読んでも同じ", () =>
+    it("敵は、その階の10種から、出会うたびにランダムに出る。保存して読んでも同じ", () =>
     {
-        const names = new Set<string>();
-        for (let s = 1; s <= 40; s++) { const r = newRun(s, 1); names.add(startSoloBattle(r, 0).enemy.name); }
-        expect(names.size).toBe(5);
+        for (const i of [0, 1, 2])
+        {
+            const names = new Set<string>();
+            for (let s = 1; s <= 120; s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
+            expect([...names].sort()).toEqual(enemiesFor(i).map(e => e.name).sort());
+        }
         const r = newRun(5, 1); startSoloBattle(r, 0);
         const back = parseSave(serialize(r)); expect(back.ok && back.run.solo[0]!.enemy.name).toBe(r.solo[0]!.enemy.name);
     });

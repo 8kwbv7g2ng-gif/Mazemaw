@@ -34,7 +34,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => e.textContent.replace(/★/g, "").replace(/（あなたの番）/g, "").replace(/\s+/g, " ")).join("|"));
+const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, e.dataset.hp, e.dataset.coin, e.dataset.doing].join("/")).sort().join("|"));
 const shots = process.env.SHOTS || ""; if (shots) mkdirSync(shots, { recursive: true });
 const shot = async (u, n) => { if (shots) { await sleep(400); await u.page.screenshot({ path: `${shots}/tie-${n}.png` }); } };
 const title = p => p.evaluate(() => document.querySelector(".evt")?.textContent ?? "");

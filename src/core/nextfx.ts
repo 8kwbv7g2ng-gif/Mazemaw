@@ -1,5 +1,5 @@
 import data from "../../data/events.json";
-import { Battle, PlayerBattle, foeCount, foeHp, foeSt } from "./battle";
+import { Battle, PlayerBattle, addBleed, addBonus, addPoison, addSummon, foeHp, foeSt, liveFoes } from "./battle";
 
 /**
  * 「次の戦いだけ」の効果。イベントでもらい、その人が次に入る戦い（ひとりの戦いでも、ボス戦でも）の始まりに1回だけ働く。
@@ -20,28 +20,31 @@ export function addNext(to: NextFx, s: NextStep): void
     if (s.bleed) to.bleed = [...(to.bleed ?? []), [...s.bleed] as [number, number]];
 }
 
-/** 戦いに入った人の分を、戦いに移す。守り・エネルギー・引く枚数・反撃は、その人の最初の番が始まるとき（beginRound）に働く */
+/**
+ * 戦いに入った人の分を、戦いに移す。守り・エネルギー・引く枚数・反撃は、その人の最初の番（beginRound）に働くように、装備の分（first）に足す。
+ * 毒・出血・獣は、パッシブや装備と同じ道具を通す（「付ける毒＋」などが、イベントの分にも効くように）。
+ */
 export function applyNext(b: Battle, p: number, fx: NextFx): void
 {
+    const s = b.st[p] as PlayerBattle;
     if (fx.atk || fx.def)
     {
-        b.bonus = b.bonus ?? {};
-        const x = b.bonus[p] ?? { a: 0, g: 0 };
-        b.bonus[p] = { a: x.a + (fx.atk ?? 0), g: x.g + (fx.def ?? 0) };
+        addBonus(b, p, fx.atk ?? 0, fx.def ?? 0);
+        if (s.pst) s.pst.a0 += fx.atk ?? 0;                          // 戦いの始まりの分に数える（「戦いの中で増えた攻撃」のパッシブに入れない）
     }
     if (fx.luck) { b.luck = b.luck ?? {}; b.luck[p] = (b.luck[p] ?? 0) + fx.luck; }
-    if (fx.block || fx.energy || fx.draw || fx.counter) (b.st[p] as PlayerBattle).first = { block: fx.block ?? 0, energy: fx.energy ?? 0, draw: fx.draw ?? 0, counter: fx.counter ?? 0 };
-    for (let i = 0; i < (fx.summon ?? 0); i++)
+    if (fx.block || fx.energy || fx.draw || fx.counter)
     {
-        b.summons = b.summons ?? []; b.summons.push({ name: SUMMON.name, a: SUMMON.a ?? 0, g: SUMMON.g ?? 0, h: SUMMON.h ?? 0, turns: SUMMON.turns, owner: p });
-        if (b.summons.length > 3) b.summons.shift();
+        const f = s.first ?? { g: 0, draw: 0, e: 0 };
+        s.first = { g: f.g + (fx.block ?? 0), draw: f.draw + (fx.draw ?? 0), e: f.e + (fx.energy ?? 0), c: (f.c ?? 0) + (fx.counter ?? 0) };
     }
-    for (let i = 0; i < foeCount(b); i++)
+    for (let i = 0; i < (fx.summon ?? 0) && (b.summons?.length ?? 0) < 3; i++) addSummon(b, p, SUMMON);     // 3体いるときは、カードで呼んだ獣を追い出さない
+    for (const i of liveFoes(b))
     {
         const f = foeHp(b, i), st = foeSt(b, i);
-        if (fx.poison) st.poison = (st.poison ?? 0) + fx.poison;
+        if (fx.poison) addPoison(b, p, i, fx.poison);
         if (fx.weak) st.weak = Math.max(st.weak ?? 0, fx.weak);
-        if (fx.bleed) st.bleed = (st.bleed ?? []).concat(fx.bleed.map(([dmg, turns]) => ({ dmg, turns })));
+        for (const [dmg, turns] of fx.bleed ?? []) addBleed(b, p, i, { dmg, turns });
         if (fx.foeAtk) f.pat = f.pat.map(([d, t]) => [d > 0 ? d + (fx.foeAtk as number) : d, t]);
     }
 }

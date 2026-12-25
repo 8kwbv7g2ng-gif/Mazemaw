@@ -31,7 +31,7 @@ def one(s):
     if "next" in s:
         out = [f"敵に出血{v[0]}×{v[1]}" if k == "bleed" else NEXT[k].format(sign(v) if k == "energy" else v) for k, v in s["next"].items()]
         return "次の戦いで " + "・".join(out)
-    if "fight" in s: return "戦いになる" + ("（勝つと、いつものごほうびと " + effects(s["fight"]) + "）" if s["fight"] else "")
+    if "fight" in s: return "戦いになる" + ("。勝つと、さらに " + effects(s["fight"]) if s["fight"] else "")
     if "chance" in s: return f'{s["chance"]}％で {effects(s["then"])}／外れると {effects(s.get("else", []))}'
     raise ValueError(s)
 
