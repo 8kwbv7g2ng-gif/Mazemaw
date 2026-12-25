@@ -188,25 +188,28 @@ def tall(im, crown, sole, cm, post=1):
 
 
 def line(names, out):
-    """同じものさしで並べる。床から50cmごとに線を引く"""
+    """同じものさしで並べる"""
     who, now = BOOK["tall"], BOOK["now"]
     names = names or [i if i in BOOK["fixed"] else f"{i}{BOOK['best'].get(i, 1)}" for i in sorted(who, key=lambda i: -who[i]["cm"])]
-    row = []
-    for k in names:
-        i = k if k in who else k[:-1]
-        v = now[k] if k in who else BOOK["ideas"][k]
-        im = Image.open(SRC / v["src"] if k in who else OUT / f"{k}.webp").convert("RGBA")
+    shelf([(k, SRC / now[k]["src"], now[k]) if k in who else (k[:-1], OUT / f"{k}.webp", BOOK["ideas"][k]) for k in names], out)
+
+
+def shelf(row, out):
+    """（人, 絵の場所, 頭と足の場所）を、身長どおりの大きさで並べる。床から50cmごとに線を引く"""
+    who, pics = BOOK["tall"], []
+    for i, path, v in row:
+        im = Image.open(path).convert("RGBA")
         s = tall(im, v["crown"], v["sole"], who[i]["cm"], v.get("post", 1))
-        row.append((s, round(v["sole"] * s.height / im.height), f"{i} {who[i]['cm']}"))
-    up, down = max(f for _, f, _ in row) + 30, max(s.height - f for s, f, _ in row) + 30
-    boxes = [s.getbbox() for s, _, _ in row]
+        pics.append((s, round(v["sole"] * s.height / im.height), f"{i} {who[i]['cm']}"))
+    up, down = max(f for _, f, _ in pics) + 30, max(s.height - f for s, f, _ in pics) + 30
+    boxes = [s.getbbox() for s, _, _ in pics]
     page = Image.new("RGB", (sum(b[2] - b[0] + 24 for b in boxes), up + down), (98, 104, 112))
     d = ImageDraw.Draw(page)
     for cm in range(0, up // PER_CM, 50):
         d.line([(0, up - cm * PER_CM), (page.width, up - cm * PER_CM)], fill=(170, 170, 120))
         d.text((4, up - cm * PER_CM - 12), f"{cm}cm", fill=(255, 255, 160))
     x = 12
-    for (s, f, t), b in zip(row, boxes):
+    for (s, f, t), b in zip(pics, boxes):
         page.paste(s, (x - b[0], up - f), s)
         d.text((x, up + down - 14), t, fill=(255, 255, 255))
         x += b[2] - b[0] + 24
