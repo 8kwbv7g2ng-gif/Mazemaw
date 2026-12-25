@@ -594,7 +594,7 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
 {
     const tags: [string, string][] = [], ail = b.st[pl]?.ail, t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
     if (t?.turn === 1 && t.flip) tags.push([t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold]);      // コイン投げは、最初の番だけ知らせる
-    if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころ外れ：1枚追加", SKIN.gold]);
+    if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold]);
     if (t?.free1) tags.push(["最初の1枚はコスト0", SKIN.gold]);
     if (next > 0) tags.push(["次の攻撃＋" + next, SKIN.gold]);
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);

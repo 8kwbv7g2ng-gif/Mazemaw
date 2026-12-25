@@ -212,7 +212,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
 /* パッシブを選ぶ画面の札（仮） */
-.btn.pas{padding:10px 12px}      /* 横は、変更前 16px。仲間がいて札がせまいときに、4つの文が収まるように */
+.btn.pas{padding:10px 12px}      /* 横は、変更前 16px。仲間がいて札がせまいときに、いちばん長い文が収まるように */
 .btn.pas .cap{display:flex;flex-direction:column;align-items:center;gap:6px}      /* 中身は .cap が包むので、たて並びは .cap に付ける。すき間は、変更前 10px */
 .btn.pas .pn{font-size:22px;color:var(--gold)}
 /* 言葉の途中で折れないようにする（使えないブラウザでは、ふつうに折れるだけ） */
@@ -569,7 +569,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .over.chrpasview{background:var(--dark)}
 .chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
 .chrfloor{left:14px;width:42px;display:grid;place-items:center;font-size:17px;color:var(--gold)}
-.chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;word-break:auto-phrase;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
+.chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
 .chrpas .ln{letter-spacing:-.4px}.chrpas .cm,.btn.pas .cm{margin-right:-.4em}
 .chrpas b{font-weight:400;font-size:16px;line-height:22px}.chrpas small{float:right;font-size:12px;line-height:22px;color:var(--cyan)}
 .chrteam.empty{opacity:.7}.chrteam.empty small{left:14px;top:12px}

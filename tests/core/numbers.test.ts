@@ -3,7 +3,7 @@ import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
 import gear from "../../data/gear.json";
 import {
-    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, bossHpPercent, costOf, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
 } from "../../src/core/index";
 
 /*
@@ -52,13 +52,21 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         expect(texts.length).toBeGreaterThan(200);
         expect(texts.filter(([, t]) => !/^[^。]+。([^。]+。)*$/.test(t as string) || /（[^）]*。[^）]*）/.test(t as string)).map(x => x.join("："))).toEqual([]);
     });
+    it("守りを得られない番に守りカードを出しても、下の帯に {g} などの記号が出ない。どのカードの文でも同じ", () =>
+    {
+        expect(CARD_DEFS.map(d => doneText(d.text)).filter(t => /[{}]/.test(t) || !t.endsWith("。"))).toEqual([]);
+        const run = newRun(5, 1), k8 = CARD_DEFS.find(d => d.id === "k8")!; run.picks = {};
+        const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
+        const res = applyAction(run, 0, { t: "card", i: 0 });
+        expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
+    });
     it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
     {
         const bad = [...RELICS, ...gearList("item")].flatMap(d =>
         {
-            const text = d.text ?? "", said = inText(text), have = [d.amount, (d as { range?: number }).range].filter((n): n is number => n !== undefined);
-            const miss = said.filter(n => !have.includes(n) && !/仲間1人|ちょうど2マス/.test(text)).map(n => d.name + "：文の " + n + " が効果に無い「" + text + "」");
-            return miss.concat(have.filter(n => n >= 2 && !said.includes(n) && !(n === 50 && /半分/.test(text))).map(n => d.name + "：効果の " + n + " が文に無い「" + text + "」"));
+            const text = d.text ?? "", said = inText(text.replace(/仲間1人|ちょうど2マス/g, "")), have = [d.amount, (d as { range?: number }).range].filter((n): n is number => n !== undefined);
+            const miss = said.filter(n => !have.includes(n)).map(n => d.name + "：文の " + n + " が効果に無い「" + text + "」");
+            return miss.concat(have.filter(n => n >= 2 && !inText(text).includes(n) && !(n === 50 && /半分/.test(text))).map(n => d.name + "：効果の " + n + " が文に無い「" + text + "」"));
         });
         expect(bad).toEqual([]);
     });
