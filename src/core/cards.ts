@@ -27,6 +27,10 @@ export const recipeFor = (x: Card, y: Card): string | undefined =>
         : (recipesData as { recipes: { a: string; b: string; result: string }[] }).recipes.find(r => (r.a === x.id && r.b === y.id) || (r.a === y.id && r.b === x.id))?.result;
 /** 2枚が合成できるか：同じカードどうし（ふつうのカードどうしも）か、レシピのある組み合わせ */
 export const canMerge = (x: Card, y: Card): boolean => x.id === y.id || recipeFor(x, y) !== undefined;
+/** 手札の i 番目と合成できるカードの番号（画面で光らせるため） */
+export const partnersOf = (hand: readonly Card[], i: number): number[] => { const x = hand[i]; return x ? hand.flatMap((y, k) => (k !== i && canMerge(x, y) ? [k] : [])) : []; };
+/** 合わない2枚を選んだときの理由 */
+export const MERGE_NO = "その2枚は合成できない。合わせられるのは、同じ種類のカードか、◇の相手だけ";
 
 /** 四捨五入（.5 は切り上げ）。他の言語の丸めの違いで結果がずれないように自前で書く */
 export const roundHalfUp = (x: number): number => Math.floor(x + 0.5);

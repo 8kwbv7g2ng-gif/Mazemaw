@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { atkBonus, handAttack } from "../../src/core/battle.js";
-import { canUpgrade } from "../../src/core/cards.js";
+import { MERGE_NO, canUpgrade, partnersOf } from "../../src/core/cards.js";
 import { outcomeText } from "../../src/core/events.js";
 import { parseAction } from "../../src/core/protocol.js";
 import floors from "../../data/floors.json";
@@ -1479,6 +1479,16 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         expect(applyAction(r, 0, { t: "merge", a: 0, b: 2 }).ok).toBe(false);          // 効果つき×ふつう
         act(r, 0, { t: "merge", a: 0, b: 1 });
         expect(b.st[0]!.hand.at(-1)).toEqual({ a: 10, g: 0, n: 1, id: "k1" });
+    });
+    it("合成できる相手の番号が分かる。合わない2枚と、エネルギー不足は、理由を分けて断る", () =>
+    {
+        const { r, b } = duel(1), s = b.st[0]!;
+        s.hand = [{ a: 4, g: 0, n: 0, id: "k1" }, { a: 6, g: 0, n: 0 }, { a: 5, g: 0, n: 1, id: "k1" }, { a: 0, g: 5, n: 0 }, { a: 1, g: 0, n: 0, id: "k7" }]; s.energy = 3;
+        expect(s.hand.map((_, i) => partnersOf(s.hand, i))).toEqual([[2], [3], [0], [1], []]); expect(partnersOf(s.hand, 9)).toEqual([]);
+        const why = (x: number, y: number): string => { const q = applyAction(r, 0, { t: "merge", a: x, b: y }); return q.ok ? "できた" : q.reason; };
+        expect(why(0, 1)).toBe(MERGE_NO); expect(why(0, 0)).toBe(MERGE_NO); expect(s.hand.length).toBe(5); expect(s.energy).toBe(3);
+        s.energy = 0; expect(why(0, 2)).toContain("エネルギー"); expect(s.hand.length).toBe(5);
+        s.energy = 1; expect(why(0, 2)).toBe("できた");
     });
     it("敵は、その階の10種から、出会うたびにランダムに出る。保存して読んでも同じ", () =>
     {

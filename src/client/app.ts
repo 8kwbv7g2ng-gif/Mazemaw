@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import { handAttack,
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, PassiveDef, activesOf, atkBonus, canUpgrade, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, PassiveDef, MERGE_NO, activesOf, atkBonus, canMerge, canUpgrade, cardCost, mergeCard, partnersOf, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -16,7 +16,7 @@ import { ailsOf, ailsText } from "./ails";
 import { mountBattleFx } from "./battlefx";
 import { mountEventArt, preloadEventArt } from "./eventart";
 import { preloadCardArt } from "./cardart";
-import { cardGrid, cardHtml } from "./cardview";
+import { CardPos, cardGrid, cardHtml } from "./cardview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { type FoeSpot, foeHit, foeHtml, foesAttack, foeMark, foesFall, foeTop, groupLimit, mountFoes, preloadFoes } from "./foe";
 import { intentHtml, intentLabel, tipsHtml, type IntentView } from "./intent";
@@ -173,7 +173,7 @@ function resume(run: Run): void
 function dispatch(a: Action): void
 {
     const run = app.run as Run;
-    app.ready = null; app.askEnd = false;
+    app.ready = null; app.askEnd = false; app.mergeMode = false; app.sel = [];      // 手札の番号で覚えているので、何かしたら選び直してもらう（手札が変わると、別のカードを指してしまう）
     if (app.paused) return;
     if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
@@ -226,9 +226,12 @@ function onCard(i: number): void
     const b = battleOf(app.run as Run, ME); if (!b) return;
     if (app.mergeMode)
     {
-        const k = app.sel.indexOf(i);
-        if (k >= 0) app.sel.splice(k, 1); else if (app.sel.length < 2) app.sel.push(i);
-        if (app.sel.length === 2) { const [x, y] = app.sel as [number, number]; app.mergeMode = false; app.sel = []; dispatch({ t: "merge", a: x, b: y }); return; }
+        const [main, sub] = app.sel, hand = b.st[ME]?.hand ?? [];
+        if (main === undefined) { if (partnersOf(hand, i).length) { app.sel = [i]; app.bmsg = "メインを選んだ。光っているカードを押すと、できあがりが見える"; } else app.bmsg = "このカードと合わせられるカードが、手札にない"; }
+        else if (i === main) { app.sel = []; app.bmsg = MERGE_START; }
+        else if (i === sub) { mergeNow(); return; }                                      // 2枚目をもう一度押しても、決まる
+        else if (!partnersOf(hand, main).includes(i)) app.bmsg = MERGE_NO;
+        else { app.sel = [main, i]; app.bmsg = "できあがりを見て、よければ「合成する」。ほかのカードを押すと、相手をえらび直せる"; }
         render(); return;
     }
     if (prefs.play === PLAY.twice && app.ready !== i) { app.ready = i; app.bmsg = "もう一度押すと、出す"; render(); return; }
@@ -246,7 +249,26 @@ function asksBeforeEnd(): boolean
 function onMerge(): void
 {
     const b = battleOf(app.run as Run, ME); if (!b || (b.st[ME]?.energy ?? 0) < 1) return;
-    app.mergeMode = !app.mergeMode; app.sel = []; app.ready = null; app.bmsg = app.mergeMode ? "合成する2枚を選ぼう（最初に選んだほうがメインで強くなる。◇のある組み合わせは新しいカードに）" : ""; render();
+    const hand = b.st[ME]?.hand ?? [];
+    if (!app.mergeMode && !hand.some((_, i) => partnersOf(hand, i).length)) { app.bmsg = "いまの手札に、合成できる組み合わせがない"; render(); return; }
+    app.mergeMode = !app.mergeMode; app.sel = []; app.ready = null; app.bmsg = app.mergeMode ? MERGE_START : ""; render();
+}
+const MERGE_START = "合成する2枚を選ぼう（最初に選んだほうがメインで強くなる。◇のある組み合わせは新しいカードに）";
+/** 選んだ2枚を合成する。エネルギーと2枚のカードを使うので、できあがりを見てから決めてもらう（変更前は、2枚目を押すとすぐに合成。#76） */
+function mergeNow(): void
+{
+    const [a, b] = app.sel;
+    if (a !== undefined && b !== undefined) dispatch({ t: "merge", a, b });
+}
+
+/** 合成のできあがりの見本。敵と自分の間に、手札の上のはしまでの高さで出す（場所と大きさは仮） */
+function mergePreview(b: Battle, pl: number): string
+{
+    const hand = b.st[pl]?.hand ?? [], [i, j] = app.sel, x = hand[i ?? -1], y = hand[j ?? -1];
+    if (!app.mergeMode || !x || !y || !canMerge(x, y)) return "";
+    const made = mergeCard(x, y);
+    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 14, top: 38, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
+        '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの間だけ。<br>終わると、もとの<br>2枚に戻る。</div><button class="btn go" data-act="mergeok">合成する</button></div>';
 }
 
 // ---------- 表示 ----------
@@ -461,10 +483,13 @@ function handHtml(b: Battle, pl: number, ro = false): string
     const hand = b.st[pl]?.hand ?? [], ba = atkBonus(b, pl), bg = grdBonus(b, pl);
     const arc = Math.min(3, HAND_SINK / Math.max(1, ((hand.length - 1) / 2) ** 2));      // 両はしのカードが下の帯に入りこまないよう、枚数が多いほど弓なりをゆるくする（変更前は、いつも 3）
     const n = hand.length, step = Math.min(96, Math.floor(384 / Math.max(1, n - 1))), total = 104 + (n - 1) * step, x0 = (prefs.left ? SIZE.stageW - HAND_MID : HAND_MID) - total / 2;
+    // 合成できるカードは、いつも光らせる（docs/tutorial.md）。1枚目を選んだら、その相手だけを強く光らせ、合わないカードは薄くする
+    const st = b.st[pl], main = app.mergeMode ? app.sel[0] : undefined, on = !ro && !!st && !st.done && st.energy >= floors.player.mergeCost;
+    const mark = (i: number): CardPos["mg"] => !on || i === main ? undefined : main !== undefined ? (partnersOf(hand, main).includes(i) ? "mate" : "off") : partnersOf(hand, i).length ? "can" : app.mergeMode ? "off" : undefined;
     return hand.map((c, i) =>
     {
         const m = i - (n - 1) / 2;
-        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: HAND_TOP, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * arc), z: 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak, a: handAttack(b, pl, i) });
+        return cardHtml(c, i, app.sel.includes(i), { left: Math.round(x0 + i * step), top: HAND_TOP, rot: Math.round(m * 4 * 10) / 10, y: Math.round(m * m * arc), z: 1, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!b.st[pl]?.ail?.weak, a: handAttack(b, pl, i) });
     }).join("");
 }
 
@@ -589,9 +614,9 @@ function battleHtml(pl: number = ME): string
         selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
         (ro ? "" : skillHtml(b, pl)) + (multi ? foesHtml(b, pl) : foeFeet(b)) +
         summonsHtml(b) +
-        handHtml(b, pl, ro) +
+        handHtml(b, pl, ro) + (ro ? "" : mergePreview(b, pl)) +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:326px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
-        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">合成<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
+        '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">' + (app.mergeMode ? "合成をやめる" : "合成") + '<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn go" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px">ターン終了</button>' + (app.askEnd ? askEndHtml(b) : "")
         )) +
         '<div class="fx" id="fx" style="width:' + FX_W + 'px"></div><div class="call" id="call"></div>' +
@@ -1241,6 +1266,7 @@ function onClick(ev: Event): void
     }
     else if (a === "card") onCard(i);
     else if (a === "merge") onMerge();
+    else if (a === "mergeok") mergeNow();
     else if (a === "end") { if (asksBeforeEnd()) { app.askEnd = true; render(); } else dispatch({ t: "end" }); }
     else if (a === "endyes") dispatch({ t: "end" });
     else if (a === "endno") { app.askEnd = false; render(); }
