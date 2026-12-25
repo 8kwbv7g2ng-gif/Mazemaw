@@ -344,7 +344,7 @@ function actionButtons(run: Run): string
         if (carried !== undefined) btns.push('<button class="btn" data-act="putdown" style="font-size:14px;padding:6px 4px">' + esc(nameOf(carried)) + " を降ろす</button>");
         else for (const q of fs.players) { const mq = run.members[q], at = fs.pos[q] as [number, number] | undefined; if (q !== ME && mq && mq.hp <= 0 && at && at[0] === here[0] && at[1] === here[1] && !Object.values(fs.carrying ?? {}).includes(q)) btns.push('<button class="btn go" data-act="carry" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を運ぶ</button>"); }
     }
-    if (me && me.hp > 0 && !run.ev[ME] && !battleOf(run, ME) && canEnterShop(fs, ME)) btns.push('<button class="btn go" data-act="entershop" style="font-size:14px;padding:6px 4px">店に入る</button>');
+    if (me && me.hp > 0 && !run.ev[ME] && !battleOf(run, ME) && canEnterShop(fs, ME)) btns.push('<button class="btn go" data-act="entershop" style="font-size:14px;padding:6px 4px">店に入る</button>');      // 来たことのある店は、通っただけでは開かないため（#80）
     if (run.status === "playing")
     {
         btns.push('<button class="btn" data-act="memomode" style="font-size:14px;padding:2px">メモ</button>');      // 高さは .btn の 40（変更前 28）
