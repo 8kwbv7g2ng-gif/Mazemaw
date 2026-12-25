@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""BGM を、音楽を作る AI（Google の Magenta RealTime 2）で作る。音符や音色はコードに書かない。曲の指示（英語の文）は tools/bgm/tracks.json。
+
+用意（この道具は製品に入らない。約 14 GB の空きが要る）：
+  python3 -m venv .tmp/bgm-venv && .tmp/bgm-venv/bin/pip install "magenta-rt[jax]==3.0.0"      ほかに ffmpeg
+  export MAGENTA_HOME=$PWD/.tmp/magenta MAGENTA_RT_DOWNLOAD_SOURCE=gcs
+  .tmp/bgm-venv/bin/mrt models init
+  .tmp/bgm-venv/bin/mrt checkpoints download mrt2_small      （音にする部分だけ使う。試しに短く作るときも、これ）
+  .tmp/bgm-venv/bin/mrt checkpoints download mrt2_base       （本番用）
+使い方（.tmp/bgm-venv/bin/python で動かす）：
+  tools/make-bgm.py half                                     本番用のモデルを半分の大きさにする（1回だけ。そのままだと、メモリ 15 GB の機械に入らない）
+  tools/make-bgm.py compose <名前> [--ids title1,map2] [--seconds 40] [--seed 7] [--model mrt2_base]
+  tools/make-bgm.py wav <名前>
+  tools/make-bgm.py loop <名前> <mp3 を出す所>               つなぎ目の目立たない繰り返しにし、音の大きさをそろえる。長さは info.json に書く
+途中の物は .tmp/bgm/ に置く。同じ種・同じ曲の並び・同じ機械なら、同じ曲になる見込み（別の機械では確かめていない）。
+1曲ずつより、まとめて作るほうが1曲あたり約10倍速い（4コアの CPU で、20曲×40秒が約35分）。
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import struct
+import subprocess
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "..", ".tmp", "bgm")
+RATE = 48000
+PAD = 0.25      # mp3 の前後に足す、反対側の端の長さ（秒）。遊ぶ側は PAD〜PAD+len を繰り返す
+
+
+def checkpoint(name):
+    from magenta_rt import paths
+    return paths.checkpoints_dir() / f"{name}.safetensors"
+
+
+def half(_):
+    """32ビットの数を16ビット（bfloat16）に丸める。全部を一度に読まず、少しずつ書き写す"""
+    src, dst = checkpoint("mrt2_base"), checkpoint("mrt2_base_bf16")
+    with open(src, "rb") as f, open(dst, "wb") as o:
+        n = struct.unpack("<Q", f.read(8))[0]
+        head = json.loads(f.read(n))
+        head.pop("__metadata__", None)
+        new, at = {}, 0
+        for k, v in head.items():
+            size = v["data_offsets"][1] - v["data_offsets"][0]
+            size, kind = (size // 2, "BF16") if v["dtype"] == "F32" else (size, v["dtype"])
+            new[k] = {"dtype": kind, "shape": v["shape"], "data_offsets": [at, at + size]}
+            at += size
+        text = json.dumps(new).encode()
+        text += b" " * (-len(text) % 8)
+        o.write(struct.pack("<Q", len(text)) + text)
+        for v in head.values():
+            a, b = v["data_offsets"]
+            f.seek(8 + n + a)
+            left = b - a
+            while left:
+                part = f.read(min(left, 64 << 20))
+                left -= len(part)
+                if v["dtype"] == "F32":
+                    u = np.frombuffer(part, np.uint32)
+                    part = ((u.astype(np.uint64) + 0x7FFF + ((u >> 16) & 1)) >> 16).astype(np.uint16).tobytes()
+                o.write(part)
+
+
+def parts(model, dtype, keep):
+    """公式の MagentaRTSampler の部品を使う。keep で「曲を考える部分（前の2つ）」と「音にする部分（残り）」に分ける（別々に、まとめて動かせるように）"""
+    from magenta_rt.jax import model as models, spectrostream, system
+    cls = type("Half", (models.get_model_class(model),), {"compute_dtype": dtype, "param_dtype": dtype})
+    m = cls()
+    codec = spectrostream.stft_spectrostream_40ms_generic_48khz_stereo_config(rvq_truncation_level=m.spectrostream.rvq_truncation_level, use_unique_codes=False)
+
+    class Part(system.MagentaRTSampler):
+        def setup(self):
+            super().setup()
+            self.layers = self.layers[keep]
+    return m, Part(system.MagentaRTSampler.Config(depthformer=m.depthformer_config(), spectrostream=codec), name=None)
+
+
+def stepper(part, params, batch, spec, method, seed=0):
+    import jax
+    keys = {"params": jax.random.PRNGKey(42), "random": jax.random.PRNGKey(seed)}
+    start = jax.jit(lambda p: part.apply(p, batch, spec, constants={}, training=False, rngs=keys, method=part.get_initial_state))
+    step = jax.jit(lambda p, x, c, s: part.apply(p, x=x, state=s, constants=c, training=False, rngs=keys, method=method), donate_argnums=(3,))
+    return lambda: start(params), lambda x, c, s: step(params, x, c, s)
+
+
+def compose(a):
+    import jax
+    import jax.numpy as jnp
+    import sequence_layers.jax as sl
+    from magenta_rt import musiccoca
+    from magenta_rt.config import MUSICCOCA
+    from magenta_rt.jax import system
+    with open(os.path.join(HERE, "bgm", "tracks.json"), encoding="utf-8") as f:
+        tracks = [t for t in json.load(f) if not a.ids or t["id"] in a.ids.split(",")]
+    model, part = parts(a.model, jnp.bfloat16, slice(0, 2))
+    small = checkpoint(a.model + "_bf16")
+    params = system._load_jax_weights(small if small.exists() else checkpoint(a.model))
+    if not small.exists():
+        params = jax.tree.map(lambda v: v.astype(jnp.bfloat16) if v.dtype == jnp.float32 else v, params)
+    style = musiccoca.MusicCoCa()
+    rows = []
+    for t in tracks:
+        words, row = style.tokenize(style.embed(t["prompt"], use_mapper=True, seed=a.seed)), []
+        scale = {"musiccoca": t["follow"], "notes": 1.0, "drums": 1.0}
+        for c in model.input_configs:
+            n = c.rvq_truncation_level
+            if c.key == MUSICCOCA.key:
+                got = (list(words) + [-1] * n)[:n]
+            elif c.cfg_scale_keys:
+                got = [system.discretize_cfg(scale[k], c.step, c.codebook_size - 1, c.cfg_min) for k in c.cfg_scale_keys][:n]
+            else:
+                got = [-1] * n      # 音符や太鼓の指定はしない（AI に任せる）
+            row += [int(x) + c.token_offset for x in got]
+        rows.append(row)
+    x = sl.Sequence.from_values(jnp.array(rows, jnp.int32)[:, None, :])
+    const = {"temperature": jnp.array([t["temperature"] for t in tracks], jnp.float32), "top_k": jnp.array([40] * len(tracks), jnp.int32)}
+    start, step = stepper(part, params, len(tracks), jax.ShapeDtypeStruct([len(rows[0])], jnp.int32), part.step_with_emits, a.seed)
+    os.makedirs(WORK, exist_ok=True)
+    with open(f"{WORK}/{a.name}.json", "w", encoding="utf-8") as f:
+        json.dump([t["id"] for t in tracks], f)
+    state, out, t0 = start(), [], time.time()
+    frames = a.seconds * 25
+    for i in range(frames):
+        got, state, _ = step(x, const, state)
+        out.append(np.asarray(got.values))
+        if i % 50 == 49:
+            print(f"{i + 1}/{frames}　{time.time() - t0:.0f}秒", flush=True)
+    np.save(f"{WORK}/{a.name}.npy", np.concatenate(out, 1))
+
+
+def wav(a):
+    import flax.traverse_util as tree
+    import jax.numpy as jnp
+    import sequence_layers.jax as sl
+    import soundfile
+    from safetensors import safe_open
+    _, part = parts("mrt2_small", jnp.float32, slice(2, None))
+    params = {}
+    with safe_open(str(checkpoint("mrt2_small")), "np") as f:
+        for k in f.keys():
+            if "soundstream" in k:
+                params[tuple(k.split("/"))] = f.get_tensor(k)
+    with open(f"{WORK}/{a.name}.json", encoding="utf-8") as f:
+        ids = json.load(f)
+    codes = np.load(f"{WORK}/{a.name}.npy").astype(np.int32)
+    start, step = stepper(part, tree.unflatten_dict(params), 1, sl.ShapeDType((codes.shape[2],), jnp.int32), part.step)
+    for i, name in enumerate(ids):
+        state, out = start(), []
+        for at in range(0, codes.shape[1] // 50 * 50, 50):
+            got, state = step(sl.Sequence.from_values(jnp.array(codes[i:i + 1, at:at + 50])), {}, state)
+            out.append(np.asarray(got.values)[0])
+        soundfile.write(f"{WORK}/{a.name}_{name}.wav", np.concatenate(out).astype(np.int16), RATE)
+        print(name, flush=True)
+
+
+def loop(a):
+    import librosa
+    import soundfile
+    hop, info = 960, {}
+    os.makedirs(a.out, exist_ok=True)
+
+    def look(y):      # 1こま20ミリ秒ごとの、音色・音の高さ・拍の強さ
+        m = y.mean(1)
+        mel = librosa.power_to_db(librosa.feature.melspectrogram(y=m, sr=RATE, n_fft=4096, hop_length=hop, n_mels=48) + 1e-6)
+        tone = librosa.feature.chroma_stft(y=m, sr=RATE, n_fft=8192, hop_length=hop)
+        beat = librosa.onset.onset_strength(S=mel, sr=RATE, hop_length=hop)[None]
+        flat = lambda v: (v - v.mean(-1, keepdims=True)) / (v.std(-1, keepdims=True) + 1e-6)
+        return np.vstack([flat(mel) * .6, tone * 3, flat(beat) * 3])
+
+    for path in sorted(glob.glob(f"{WORK}/{a.name}_*.wav")):
+        name = os.path.basename(path)[len(a.name) + 1:-4]
+        y, _ = soundfile.read(path)
+        f = look(y)
+        total, win, edge = f.shape[1], 2 * RATE // hop, 9 * RATE // hop
+        u = np.stack([f[:, i:i + win].ravel() for i in range(total - win)])
+        u -= u.mean(1, keepdims=True)
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        # 頭の9秒と終わりの9秒から、その先の2秒がいちばん似ている組を探す（似ている所どうしをつなぐと、拍も和音も切れない）
+        heads, tails = np.arange(3 * RATE // 2 // hop, edge), np.arange(total - win - edge, total - win - 2)
+        like = u[heads] @ u[tails].T
+        size = tails[None] - heads[:, None]
+        like = np.where(size >= total * .68, like + .0004 * size * hop / RATE, -9)
+        i, j = np.unravel_index(like.argmax(), like.shape)
+        s, e, m = heads[i] * hop, tails[j] * hop, y.mean(1)
+        ref = m[s:s + RATE]
+        e += max(range(-hop, hop + 1, 4), key=lambda d: float(ref @ m[e + d:e + d + RATE]) if e + d + RATE <= len(m) else -1e9)      # 波の山をそろえる
+        n = min(int(.9 * RATE), len(y) - e)
+        r = np.linspace(0, np.pi / 2, n)[:, None]
+        same = np.clip(np.corrcoef(m[s:s + n], m[e:e + n])[0, 1], 0, 1)
+        out = y[s:e].copy()
+        out[:n] = (y[s:s + n] * np.sin(r) + y[e:e + n] * np.cos(r)) / np.sqrt(1 + 2 * same * np.sin(r) * np.cos(r))      # 似ているほど、重ねると大きくなるぶんを下げる
+        tmp = f"{WORK}/tmp_{name}.wav"
+        soundfile.write(tmp, out, RATE, subtype="FLOAT")
+        log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", tmp, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
+        loud, peak = (float(re.findall(p, log)[-1]) for p in (r"I:\s+(-?[\d.]+) LUFS", r"Peak:\s+(-?[\d.]+) dBFS"))
+        out *= 10 ** (min(-18 - loud, -1 - peak) / 20)      # -18 LUFS にそろえる（音が割れない範囲で）
+        pad = int(PAD * RATE)
+        soundfile.write(tmp, np.concatenate([out[-pad:], out, out[:pad]]), RATE, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libmp3lame", "-b:a", "112k", f"{a.out}/{name}.mp3"], check=True)
+        os.remove(tmp)
+        bars = np.array([np.sqrt((v ** 2).mean()) for v in np.array_split(out.mean(1), 60)])
+        info[name] = {"len": round(len(out) / RATE, 3), "peaks": [round(float(v), 2) for v in bars / bars.max()]}
+        print(f"{name}　{len(out) / RATE:.1f}秒　つなぎ目の似かた {like.max():.2f}", flush=True)
+    with open(f"{a.out}/info.json", "w") as f:
+        json.dump(info, f)
+
+
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+sub = p.add_subparsers(required=True)
+sub.add_parser("half").set_defaults(run=half)
+c = sub.add_parser("compose")
+c.add_argument("name")
+c.add_argument("--ids", default="")
+c.add_argument("--seconds", type=int, default=40)
+c.add_argument("--seed", type=int, default=7)
+c.add_argument("--model", default="mrt2_base")
+c.set_defaults(run=compose)
+c = sub.add_parser("wav")
+c.add_argument("name")
+c.set_defaults(run=wav)
+c = sub.add_parser("loop")
+c.add_argument("name")
+c.add_argument("out")
+c.set_defaults(run=loop)
+args = p.parse_args()
+args.run(args)

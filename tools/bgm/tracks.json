@@ -1,0 +1,22 @@
+[
+    {"id": "title1", "prompt": "dark fantasy orchestral theme, slow solo cello melody, deep heartbeat drum, low strings, mysterious, cinematic", "temperature": 1.15, "follow": 3.4},
+    {"id": "title2", "prompt": "eerie lullaby, celesta and music box melody, soft strings, slow waltz, dark fairytale", "temperature": 1.1, "follow": 3.6},
+    {"id": "title3", "prompt": "medieval harp melody, gentle strings, melancholic, ancient ruins, slow", "temperature": 1.1, "follow": 3.4},
+    {"id": "title4", "prompt": "solo felt piano, sparse melancholic melody, long reverb, night, minor key", "temperature": 1.05, "follow": 3.4},
+    {"id": "title5", "prompt": "adventurous fantasy folk theme, lute and wooden flute melody, frame drum, warm strings, hopeful", "temperature": 1.15, "follow": 3.4},
+    {"id": "battle1", "prompt": "tense battle music, driving war drums, staccato low strings ostinato, dark orchestral, fast", "temperature": 1.15, "follow": 3.6},
+    {"id": "battle2", "prompt": "playful tense pizzicato strings, bassoon, light percussion, sneaky, mid tempo, minor key", "temperature": 1.15, "follow": 3.6},
+    {"id": "battle3", "prompt": "dark pulsing synth bass, industrial metallic percussion, tense, driving, 120 bpm", "temperature": 1.15, "follow": 3.4},
+    {"id": "battle4", "prompt": "fast fiddle dance, bodhran drum, folk battle music, energetic, minor key", "temperature": 1.15, "follow": 3.6},
+    {"id": "battle5", "prompt": "fast baroque harpsichord and pipe organ, gothic, dramatic, driving strings, minor key", "temperature": 1.1, "follow": 3.6},
+    {"id": "map1", "prompt": "dark ambient cave, sparse echoing bells, low drone, mysterious, slow", "temperature": 1.15, "follow": 3.4},
+    {"id": "map2", "prompt": "curious walking tune, plucked lute and kalimba, soft hand percussion, mysterious, mid tempo", "temperature": 1.1, "follow": 3.6},
+    {"id": "map3", "prompt": "breathing ambient pads, deep low strings, slow swells, uneasy calm, dark", "temperature": 1.1, "follow": 3.4},
+    {"id": "map4", "prompt": "solo classical guitar, renaissance style, quiet, wistful, minor key", "temperature": 1.05, "follow": 3.6},
+    {"id": "map5", "prompt": "mysterious celesta and vibraphone, soft bass clarinet, quiet, night, slow", "temperature": 1.1, "follow": 3.6},
+    {"id": "shop1", "prompt": "cozy accordion waltz, acoustic guitar, warm, old town market, gentle", "temperature": 1.1, "follow": 3.6},
+    {"id": "shop2", "prompt": "sneaky clarinet melody, pizzicato double bass, gypsy jazz guitar, mischievous, mid tempo", "temperature": 1.1, "follow": 3.6},
+    {"id": "shop3", "prompt": "warm fingerpicked acoustic guitar, relaxed, campfire, soft, gentle", "temperature": 1.05, "follow": 3.6},
+    {"id": "shop4", "prompt": "music box and barrel organ, puppet theater, whimsical, slightly creepy, waltz", "temperature": 1.1, "follow": 3.6},
+    {"id": "shop5", "prompt": "slow night jazz, upright bass, vibraphone, brushed drums, smoky, relaxed", "temperature": 1.1, "follow": 3.6}
+]
