@@ -10,7 +10,8 @@ import { prefs } from "./settings";
 
 const FILES: Readonly<Record<Track, string>> = { title, battle, map, shop };
 const PAD = 0.25;                                          // mp3 の前後に付けてある、反対側の端の長さ（秒）。tools/make-bgm.py の PAD と同じ
-const FADE = { out: 1.2, in: 1.2, battle: 0.35, hush: 0.15 } as const;      // 曲の替わり目（秒）。戦いの曲だけは、始まりが分かるように早く出す
+const FADE = { out: 1.5, in: 1.2, battle: 0.35, hush: 0.25 } as const;      // 曲の替わり目と、黙るとき（秒）。戦いの曲だけは、始まりが分かるように早く出す
+const STEEP = 5;                                           // 音を下げる急さ。setTargetAtTime は少しずつ近づくだけで 0 にならないので、上の秒数のあいだに 1/150 まで下がる急さにする（その後に止めても、プツッと鳴らない）
 const HELD = 2;                                            // 音に戻した曲は1つで約30MBあるので、持っておくのは2つまで（行き来の多い、地図と戦い）
 
 interface Playing { track: Track; src: AudioBufferSourceNode; gain: GainNode; since: number; from: number }
@@ -47,8 +48,8 @@ function fadeOut(p: Playing, c: AudioContext): void
 {
     if (p.track === "map") mapAt = placeIn(p.from + c.currentTime - p.since, lens.map);
     p.gain.gain.cancelScheduledValues(c.currentTime);
-    p.gain.gain.setTargetAtTime(0, c.currentTime, FADE.out / 4);
-    p.src.stop(c.currentTime + FADE.out * 1.5);
+    p.gain.gain.setTargetAtTime(0, c.currentTime, FADE.out / STEEP);
+    p.src.stop(c.currentTime + FADE.out);
 }
 
 /** いまの画面の曲に替える。次の曲の用意ができるまでは、前の曲を流しておく */
@@ -78,7 +79,7 @@ function settle(): void
     const c = ctx;
     window.clearTimeout(hushing);
     out.gain.cancelScheduledValues(c.currentTime);
-    out.gain.setTargetAtTime(quiet() ? 0 : volumeOf(prefs), c.currentTime, FADE.hush / 3);
+    out.gain.setTargetAtTime(quiet() ? 0 : volumeOf(prefs), c.currentTime, FADE.hush / STEEP);
     if (quiet()) hushing = window.setTimeout(() => void c.suspend(), FADE.hush * 1000);      // 音を下げきってから止める（いきなり止めると、プツッと鳴る）
     else if (c.state !== "running") c.resume().catch(() => { /* まだ1度も押されていない。押されたときに、また呼ばれる */ });
     void swap();
