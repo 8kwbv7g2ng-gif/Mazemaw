@@ -85,8 +85,8 @@ export function passiveMax(ids: readonly string[] | undefined, k: PassiveFx): nu
     return n;
 }
 
-/** 体力の上限（パッシブで増える） */
-export const maxHpOf = (m: { passives?: readonly string[] }): number => floors.player.hp + passiveSum(m.passives, "hpMax");
+/** 体力の上限（パッシブで増え、イベントで増減する。hpPlus はイベントの分） */
+export const maxHpOf = (m: { passives?: readonly string[]; hpPlus?: number }): number => floors.player.hp + (m.hpPlus ?? 0) + passiveSum(m.passives, "hpMax");
 
 /** ボタンで使うパッシブ（1戦に1回）。前の5つは「構える」（次のカードに効く。押し直すとやめられる）、後ろの2つは、すぐ効く */
 export const ACTIVES = ["actDouble", "actFree", "actHeal2", "actHealAoe", "actHit", "actRedraw", "actSummon"] as const;

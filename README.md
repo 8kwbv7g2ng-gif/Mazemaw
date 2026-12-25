@@ -14,6 +14,8 @@ npm run gallery -- attack   # カードの絵の一覧ページを作る（.tmp/
 npm run e2e:net   # 4つのブラウザを WebRTC でつないで、部屋と同期を確かめる（Playwright が要る）
 npm run build && npm run check:cards    # 全部のカードを並べて、文字の重なり・はみ出しが無いかを調べる（Playwright が要る）
 npm run build && npm run e2e:settings   # 設定の画面を1つずつ変えて、本当に効くかを確かめる（Playwright が要る）
+npm run build && npm run e2e:events   # ？イベントを1つずつ開き、絵が出るか・文がはみ出さないか・選んで先へ進めるかを確かめる（Playwright が要る）
+npm run build && npm run e2e:tie   # ブラウザ2つで、関係のある2人のイベントが、2人それぞれに起きるかを確かめる（Playwright が要る）
 ```
 
 - `src/core/`：ルール（画面にも Node にも頼らない。移しやすい形）

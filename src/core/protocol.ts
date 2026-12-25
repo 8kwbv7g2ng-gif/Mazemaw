@@ -5,10 +5,12 @@
 //      （混ぜると、版1の人は自分のキャラを選べず、理由も分からないため。ページを開き直せば、いつも新しい版になる）
 // 版3：知らせ（Note.fx）に act・foes（何が起きたか・当たった敵）を足した。版2の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版2のホストが act を送ってこないので、魔法やガードの動きだけが出ず、理由も分からないため）
-export const PROTOCOL_VERSION = 3;
+// 版4：？イベントで選んだ結果（note.ev）を送るようにした。配る状態も、セーブの版13の形になった。版3の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
+export const PROTOCOL_VERSION = 4;
 
 import { ACTS } from "./actions";
-import type { Action, Note } from "./actions";
+import type { Action, EventResult, Note } from "./actions";
 import { ACTIVES } from "./passives";
 
 /** char＝選んでいるキャラ。前の挑戦の続きでは、セーブのキャラを使うので付けない（付いていなければ、選べない） */
@@ -84,7 +86,17 @@ function parseNote(x: unknown): Note | undefined
         n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}), ...(act ? { act } : {}) };      // 動きの無い知らせ（毒だけ・文字だけ）には、act が付かない
         if (act && Array.isArray(fx.foes)) n.fx.foes = fx.foes.filter(i => int(i) && (i as number) >= 0 && (i as number) < 10).slice(0, 10) as number[];
     }
+    const ev = parseResult(x.ev);
+    if (ev) n.ev = ev;
     return n;
+}
+
+/** ？イベントの結果の文。長さと数に上限を付ける（相手を信用しない） */
+function parseResult(x: unknown): EventResult | undefined
+{
+    if (!isObj(x) || typeof x.id !== "string" || !Array.isArray(x.story) || !Array.isArray(x.gains)) return undefined;
+    const lines = (l: unknown[]): string[] => l.filter((t): t is string => typeof t === "string").slice(0, 10).map(t => t.slice(0, 100));
+    return { id: x.id.slice(0, 20), story: lines(x.story), gains: lines(x.gains), fight: x.fight === true };
 }
 
 /** キャラの id。知らない id かどうかは、使う側（Lobby）で確かめる */

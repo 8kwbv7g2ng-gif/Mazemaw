@@ -191,6 +191,16 @@ describe("save（版つきのセーブ）", () =>
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
     });
+    it("版11・12（イベントの新しい効果が無い形）のセーブを、いまの版に変換して読める", () =>
+    {
+        for (const v of [11, 12])
+        {
+            const old = JSON.parse(serialize(newRun(3, 2))); old.v = v; delete old.used; delete old.after;
+            for (const m of Object.values(old.members) as Record<string, unknown>[]) { delete m.hpPlus; delete m.next; }
+            const res = parseSave(JSON.stringify(old)); if (!res.ok) throw new Error(res.reason);
+            expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.used).toEqual([]); expect(res.run.after).toEqual({}); expect(res.run.members[1]).toMatchObject({ hpPlus: 0, next: {}, passives: [] });
+        }
+    });
     it("版6（ご褒美に、もらった物の記録が無い形）のセーブも、選びかけのまま読める", () =>
     {
         const r = newRun(3, 1); const old = JSON.parse(serialize(r));
