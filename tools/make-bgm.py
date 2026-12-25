@@ -11,7 +11,7 @@
   tools/make-bgm.py half                                     本番用のモデルを半分の大きさにする（1回だけ。そのままだと、メモリ 15 GB の機械に入らない）
   tools/make-bgm.py compose <名前> [--ids title1,map2] [--seconds 40] [--seed 7] [--model mrt2_base]
   tools/make-bgm.py wav <名前>
-  tools/make-bgm.py loop <名前> <mp3 を出す所>               つなぎ目の目立たない繰り返しにし、音の大きさをそろえる。長さは info.json に書く
+  tools/make-bgm.py loop <名前> <mp3 を出す所> [--fade 0.9]               つなぎ目の目立たない繰り返しにし、音の大きさをそろえる。長さは info.json に書く
 途中の物は .tmp/bgm/ に置く。同じ種・同じ曲の並び・同じ機械なら、同じ曲になる見込み（別の機械では確かめていない）。
 1曲ずつより、まとめて作るほうが1曲あたり約10倍速い（4コアの CPU で、20曲×40秒が約35分）。
 """
@@ -161,6 +161,7 @@ def wav(a):
 def loop(a):
     import librosa
     import soundfile
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
     hop, info = 960, {}
     os.makedirs(a.out, exist_ok=True)
 
@@ -181,7 +182,7 @@ def loop(a):
         u -= u.mean(1, keepdims=True)
         u /= np.linalg.norm(u, axis=1, keepdims=True)
         # 頭の9秒と終わりの9秒から、その先の2秒がいちばん似ている組を探す（似ている所どうしをつなぐと、拍も和音も切れない）
-        heads, tails = np.arange(3 * RATE // 2 // hop, edge), np.arange(total - win - edge, total - win - 2)
+        heads, tails = np.arange(3 * RATE // 2 // hop, edge), np.arange(total - win - edge, total - max(win, int(a.fade * RATE / hop)) - 2)
         like = u[heads] @ u[tails].T
         size = tails[None] - heads[:, None]
         like = np.where(size >= total * .68, like + .0004 * size * hop / RATE, -9)
@@ -189,22 +190,26 @@ def loop(a):
         s, e, m = heads[i] * hop, tails[j] * hop, y.mean(1)
         ref = m[s:s + RATE]
         e += max(range(-hop, hop + 1, 4), key=lambda d: float(ref @ m[e + d:e + d + RATE]) if e + d + RATE <= len(m) else -1e9)      # 波の山をそろえる
-        n = min(int(.9 * RATE), len(y) - e)
+        n = min(int(a.fade * RATE), len(y) - e)
         r = np.linspace(0, np.pi / 2, n)[:, None]
         same = np.clip(np.corrcoef(m[s:s + n], m[e:e + n])[0, 1], 0, 1)
         out = y[s:e].copy()
         out[:n] = (y[s:s + n] * np.sin(r) + y[e:e + n] * np.cos(r)) / np.sqrt(1 + 2 * same * np.sin(r) * np.cos(r))      # 似ているほど、重ねると大きくなるぶんを下げる
         tmp = f"{WORK}/tmp_{name}.wav"
         soundfile.write(tmp, out, RATE, subtype="FLOAT")
-        log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", tmp, "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
-        loud, peak = (float(re.findall(p, log)[-1]) for p in (r"I:\s+(-?[\d.]+) LUFS", r"Peak:\s+(-?[\d.]+) dBFS"))
-        out *= 10 ** (min(-18 - loud, -1 - peak) / 20)      # -18 LUFS にそろえる（音が割れない範囲で）
+        log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", tmp, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+        out *= 10 ** ((-18 - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])) / 20)      # 聞こえる大きさを -18 LUFS にそろえる
+        # 瞬間的に大きい所だけ、10ミリ秒でなめらかに下げる（弦をはじく曲は、これをしないと音が割れるか、全体が小さくなる）。端は輪にして計算し、つなぎ目を保つ
+        near = int(.005 * RATE) * 2 + 1
+        high = maximum_filter1d(np.abs(out).max(1), near, mode="wrap")
+        out *= uniform_filter1d(np.minimum(1, .84 / np.maximum(high, 1e-9)), near, mode="wrap")[:, None]
         pad = int(PAD * RATE)
         soundfile.write(tmp, np.concatenate([out[-pad:], out, out[:pad]]), RATE, subtype="FLOAT")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libmp3lame", "-b:a", "112k", f"{a.out}/{name}.mp3"], check=True)
         os.remove(tmp)
         bars = np.array([np.sqrt((v ** 2).mean()) for v in np.array_split(out.mean(1), 60)])
-        info[name] = {"len": round(len(out) / RATE, 3), "peaks": [round(float(v), 2) for v in bars / bars.max()]}
+        # 長さを粗く丸めない（1ミリ秒に丸めたら、つなぎ目で「プツッ」と鳴る曲があった）
+        info[name] = {"len": round(len(out) / RATE, 6), "peaks": [round(float(v), 2) for v in bars / bars.max()]}
         print(f"{name}　{len(out) / RATE:.1f}秒　つなぎ目の似かた {like.max():.2f}", flush=True)
     with open(f"{a.out}/info.json", "w") as f:
         json.dump(info, f)
@@ -226,6 +231,7 @@ c.set_defaults(run=wav)
 c = sub.add_parser("loop")
 c.add_argument("name")
 c.add_argument("out")
+c.add_argument("--fade", type=float, default=.9, help="つなぎ目で重ねる長さ（秒）。拍の無い、ゆっくりふくらむ曲は、長くする")
 c.set_defaults(run=loop)
 args = p.parse_args()
 args.run(args)

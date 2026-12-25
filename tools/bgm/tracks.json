@@ -11,7 +11,7 @@
     {"id": "battle5", "prompt": "fast baroque harpsichord and pipe organ, gothic, dramatic, driving strings, minor key", "temperature": 1.1, "follow": 3.6},
     {"id": "map1", "prompt": "dark ambient cave, sparse echoing bells, low drone, mysterious, slow", "temperature": 1.15, "follow": 3.4},
     {"id": "map2", "prompt": "curious walking tune, plucked lute and kalimba, soft hand percussion, mysterious, mid tempo", "temperature": 1.1, "follow": 3.6},
-    {"id": "map3", "prompt": "breathing ambient pads, deep low strings, slow swells, uneasy calm, dark", "temperature": 1.1, "follow": 3.4},
+    {"id": "map3", "prompt": "dark ambient synth pads, deep low string drone, slow swells, calm, instrumental", "temperature": 1.1, "follow": 3.6},
     {"id": "map4", "prompt": "solo classical guitar, renaissance style, quiet, wistful, minor key", "temperature": 1.05, "follow": 3.6},
     {"id": "map5", "prompt": "mysterious celesta and vibraphone, soft bass clarinet, quiet, night, slow", "temperature": 1.1, "follow": 3.6},
     {"id": "shop1", "prompt": "cozy accordion waltz, acoustic guitar, warm, old town market, gentle", "temperature": 1.1, "follow": 3.6},
