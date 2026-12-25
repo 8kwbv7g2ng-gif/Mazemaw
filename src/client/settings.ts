@@ -43,20 +43,20 @@ export type Row =
 
 export interface Category { id: string; name: string; icon: string; hint: string; rows: readonly Row[] }
 
-const NO_SOUND = "まだ使えない：ゲームに音が入ったら、使えるようになる";
+const NO_SOUND = "まだ使えない：効果音ができたら、使えるようになる";
 
 /** 設定の項目。1行足すと、画面にも出る */
 export const CATEGORIES: readonly Category[] = [
-    { id: "sound", name: "音", icon: "horn", hint: "音は、まだゲームに入っていない。薄い項目は、これから使えるようになる", rows: [
-        { key: "master", kind: "range", label: "全体の音", help: "ぜんぶの音を、まとめて大きく・小さくする", wait: NO_SOUND },
-        { key: "bgm", kind: "range", label: "音楽", help: "迷宮と戦いの音楽", wait: NO_SOUND },
+    { id: "sound", name: "音", icon: "horn", hint: "音の大きさ。自分の端末だけに効く。薄い項目は、これから", rows: [
+        { key: "master", kind: "range", label: "全体の音", help: "ぜんぶの音を、まとめて大きく・小さくする" },
+        { key: "bgm", kind: "range", label: "音楽", help: "迷宮と戦いの音楽。0 にすると、流れない" },
         { key: "se", kind: "range", label: "効果音", help: "斬る・守る・足音など", wait: NO_SOUND },
-        { key: "mute", kind: "toggle", label: "裏では消す", help: "ほかのアプリやタブを見ている間は、音を消す", wait: NO_SOUND }] },
+        { key: "mute", kind: "toggle", label: "裏では消す", help: "ほかのアプリやタブを見ている間は、音を消す" }] },
     { id: "view", name: "画面", icon: "lantern", hint: "見やすさと、動きの強さ。自分の画面だけに効く", rows: [
         { key: "bright", kind: "range", label: "明るさ", help: "暗くて見えにくいときに、上げる" },
         { key: "size", kind: "pick", label: "文字の大きさ", options: ["ふつう", "大きい"], help: "説明の文と、カードの文字を大きくする", wait: "まだ使えない：大きい文字でも、はみ出さない並びを作ってから" },
         { key: "shake", kind: "pick", label: "画面の揺れ", options: ["なし", "弱い", "ふつう"], help: "攻撃が当たったときの揺れ。酔いやすい人は「なし」" },
-        { key: "dust", kind: "toggle", label: "背景の動き", help: "戦いの、灯りのゆれと舞うチリ。オフにすると軽くなる" },
+        { key: "dust", kind: "toggle", label: "背景の動き", help: "灯りのゆれと、舞うチリや火の粉。オフにすると軽くなる" },
         { kind: "full", label: "全画面", help: "ブラウザの枠を隠す。この端末で使えないときは、薄くなる" }] },
     { id: "control", name: "操作", icon: "hand", hint: "押し間違えを減らす設定", rows: [
         { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す。どちらでも、上へ持ち上げて離せば出る" },

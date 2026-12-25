@@ -41,4 +41,10 @@ describe("カードの文", () =>
         expect(sayHtml("守り5を得る。")).toContain('<i class="kw">守り</i>'); expect(sayHtml(undefined)).toBe("");
         expect(sayHtml("<b>。")).toContain("&lt;b&gt;");
     });
+
+    it("剣の山：手札が全部攻撃のときの数にも、武器の＋が入る。手札の様子で変わった攻撃（a）も、文に出る", () =>
+    {
+        const d = CARD_DEFS.find(x => x.allAttackA !== undefined)!, c = { a: d.a, g: d.g, n: 0, id: d.id }, text = (x: { a?: number; ba?: number }): string => cardLines(c, x).join("").replace(/<[^>]*>/g, "");
+        expect(text({ ba: 2 })).toContain(String(d.a + 2)); expect(text({ ba: 2 })).toContain(String(d.allAttackA! + 2)); expect(text({ a: d.allAttackA! })).not.toContain(d.a + "ダメージ");
+    });
 });

@@ -61,14 +61,15 @@ export function guideHtml(card: (c: Card, left: number, top: number) => string):
     return page('<div class="t">あそびかた</div><div class="steps">' +
         step(1, "敵の行動を見る", guideFoe(hit), "敵の頭の上に、次の攻撃のダメージが出ている。まず、ここを見よう。") +
         step(2, "守って減らす", card(def, 12, 4) + sign("→", 118, 56) + '<div class="take" style="left:150px;width:96px;top:42px">受けるのは<br><b>' + (hit - def.g) + "</b></div>", "守りの分だけ、ダメージが減る<span style='white-space:nowrap'>（" + hit + "－" + def.g + "）</span>。守りは、次の自分の番で消える。") +
-        step(3, "合成して強くする", card(atk, 8, 4) + card(atk, 36, 4) + sign("→", 141, 56) + card(mixed, 172, 4), "同じカード2枚を1枚にできる（" + atk.a + "＋" + atk.a + "→" + mixed.a + "）。エネルギーを" + floors.player.mergeCost + "使う。") +
+        step(3, "合成して強くする", card(atk, 8, 4) + card(atk, 36, 4) + sign("→", 141, 56) + card(mixed, 172, 4), "同じカード2枚を1枚にできる（" + atk.a + "＋" + atk.a + "→" + mixed.a + "）。エネルギーを" + floors.player.mergeCost + "使う。戦いが終わると、元に戻る。") +
         "</div><div>カードは、押すか、上へ持ち上げて離すと出る。1回の番で使えるエネルギーは" + floors.player.energy + "。<br>地図では分かれて進み、ボスが見つかったら合流しよう。</div>" + btn("back", "もどる", true));
 }
 
-/** クレジット。表記が要る物だけ（docs/assets-licenses.md の一覧と同じにする） */
+/** クレジット。表記が要る物だけ（docs/assets-licenses.md の一覧と同じにする）。音楽は、要る決まりは無いが、AI で作ったことが分かるように載せる */
 const CREDITS: readonly [string, string, string][] = [
     ["文字", "Yusei Magic（The Yusei Magic Project Authors）", "SIL Open Font License 1.1"],
     ["文字", "Zen Maru Gothic（The Zen Maru Gothic Project Authors）", "SIL Open Font License 1.1"],
+    ["音楽", "AI の Magenta RealTime 2（Google DeepMind）で作成", "モデルは CC BY 4.0"],
     ["通信", "PeerJS・peerjs-js-binarypack", "MIT License"],
     ["通信", "webrtc-adapter", "BSD 3-Clause License"],
     ["通信", "eventemitter3・sdp", "MIT License"],
@@ -76,5 +77,5 @@ const CREDITS: readonly [string, string, string][] = [
 ];
 export function creditsHtml(): string
 {
-    return page('<div class="t">クレジット</div><div>Mazemaw は、次の文字と部品を使っています。</div><table class="credits">' + CREDITS.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</table>" + btn("back", "もどる", true));
+    return page('<div class="t">クレジット</div><div>Mazemaw は、次の文字・音楽・部品を使っています。</div><table class="credits">' + CREDITS.map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</table>" + btn("back", "もどる", true));
 }

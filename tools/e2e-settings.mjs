@@ -62,8 +62,8 @@ try
         return bad;
     });
     ok("押す所が40以上で、文字がはみ出さない（5枚とも）", small.length === 0, small.join(" / "));
-    await tap("[data-card=sound]"); await tap("[data-row=master]");
-    ok("まだ効かない項目は薄く、押すと理由が出て、値は変わらない", (await tip()).includes("まだ使えない") && await ev(() => getComputedStyle(document.querySelector("[data-row=master]")).opacity === "0.4" && document.querySelector("[data-set=master]").disabled));
+    await tap("[data-card=sound]"); await tap("[data-row=se]");
+    ok("まだ効かない項目は薄く、押すと理由が出て、値は変わらない", (await tip()).includes("まだ使えない") && await ev(() => getComputedStyle(document.querySelector("[data-row=se]")).opacity === "0.4" && document.querySelector("[data-set=se]").disabled));
     await tap("[data-card=party]"); await tap("[data-set=turn][data-i='2']");
     ok("「光る＋音」は、まだ選べない", (await tip()).includes("まだ選べない") && await ev(() => document.querySelector("[data-set=turn][data-i='1']").getAttribute("aria-checked") === "true"));
 
