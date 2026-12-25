@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- 商人と店の見た目の見本。ゲームには未使用。絵は src/render.mjs で描いた scene1〜10.webp。色は src/client/skin.ts（夜の迷宮）と同じ値 -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商人と店の見本</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=block">
+<style>
+:root{--paper:#1e1a24;--panel:#2f2838;--dark:#14111a;--tile:#3a3244;--cardBg:#2a2431;--ink:#e8dcc0;--text:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--goldBg:#3a3020;--goldBg2:#4a3a20;--atk:#c0605a;--def:#5a88b8;--mix:#a88a3a;--steel:#c8ccd8;--enemy:#5f8a70}
+*{box-sizing:border-box}body{margin:0;background:var(--dark);color:var(--text);font-family:'Zen Maru Gothic',sans-serif}
+main{width:1660px;padding:30px;margin:0 auto}
+.grid{display:grid;grid-template-columns:800px 800px;gap:34px 24px;justify-content:center}
+h2{font:400 30px 'Yusei Magic',sans-serif;color:var(--gold);margin:12px 0 2px}h2 small{color:var(--text);font-size:19px;margin-left:14px}
+.cap{font-size:18px;line-height:1.55;margin:0;color:var(--text)}.cap i{font-style:normal;color:var(--sub)}
+.st{position:relative;width:800px;height:450px;overflow:hidden;background:var(--paper);border-bottom:3px solid var(--ink)}
+.st>img{position:absolute;inset:0;width:800px;height:450px}
+.five{display:flex;gap:5px}.five>div{position:relative!important;width:156px;height:450px;text-align:center;background:var(--panel)}.five i{display:block;height:324px;margin-bottom:20px;border-bottom:2px solid var(--gold)}.five b{display:block;font:400 21px 'Yusei Magic',sans-serif;color:var(--gold);margin-bottom:8px}.five span{font-size:16px}
+h2 small.ok{color:var(--dark);background:var(--gold);border-radius:5px;padding:1px 9px;font-size:17px}
+.fl{display:grid;grid-template-rows:repeat(3,1fr);gap:4px;background:var(--dark)}.fl>div{position:relative!important;display:flex;align-items:center;gap:14px;background:var(--panel);padding:0 14px}
+.fl em{font:400 22px/1.3 'Yusei Magic',sans-serif;width:118px;color:var(--text)}.fl em small{display:block;font:400 14px 'Zen Maru Gothic',sans-serif;color:var(--sub)}
+.off2{position:absolute;right:-7px;top:-9px;background:var(--atk);color:#fff;font:400 13px/20px 'Yusei Magic',sans-serif;border-radius:5px;padding:0 6px}.b s{color:var(--sub);font-size:12px;margin-right:5px}.b .off2{border:1px solid var(--ink)}
+.fc{width:110px;text-align:center;font:400 17px 'Yusei Magic',sans-serif;color:var(--gold)}.fc i{display:block;width:104px;height:104px;margin:0 auto 4px;border:2px solid var(--ink);border-radius:10px}.fc.rare{color:var(--text)}.fc.rare i{border:3px dashed var(--gold)}.fc.off i{filter:grayscale(1) brightness(.35)}.fc.off{color:var(--sub)}
+.st>.veil{position:absolute;inset:0;background:linear-gradient(to bottom,#1e1a24d0 0 58px,transparent 84px 400px,#1e1a24c0 420px)}
+.st>*{position:absolute}
+.pl{top:8px;width:188px;height:50px;background:var(--panel);border:2px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.4}
+.pl b{font:400 14px 'Yusei Magic',sans-serif}.pl small{display:block;color:var(--sub);font-size:12px}.pl.me{border-color:var(--gold);background:var(--goldBg)}
+.say{left:290px;top:66px;width:362px;height:46px;background:#14111ae8;border:2px solid var(--ink);border-radius:6px;padding:3px 10px;font-size:13px;line-height:1.35}
+.say b{font:400 14px 'Yusei Magic',sans-serif;color:var(--gold);display:block}
+.say::before{content:"";position:absolute;left:-9px;top:15px;width:14px;height:14px;background:#14111a;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.b{font:400 15px 'Yusei Magic',sans-serif;background:var(--tile);border:2px solid var(--ink);border-radius:6px;color:var(--text);display:flex;align-items:center;justify-content:center;height:40px}
+.b.go{background:var(--goldBg2);border-color:var(--gold)}.b.no{opacity:.5}
+.card{width:104px;height:136px;background:var(--cardBg);border:3px solid var(--ink);border-radius:10px;text-align:center;padding:6px 4px 0;box-shadow:0 4px 10px #000a}
+.card.a{border-color:var(--atk)}.card.g{border-color:var(--def)}
+.card .c{position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--goldBg2);border:2px solid var(--gold);font:400 14px/20px 'Yusei Magic',sans-serif}
+.card .n{font:400 15px 'Yusei Magic',sans-serif;display:block;margin:2px 0 0 10px}.card svg{display:block;margin:6px auto 4px}
+.card .d{display:block;font-size:12px;border-top:1px solid var(--ink);margin:2px 4px 0;padding-top:3px}.card .d b{font:400 17px 'Yusei Magic',sans-serif;color:var(--gold)}
+.bar{left:12px;width:776px;bottom:6px;height:30px;background:var(--dark);border:2px solid var(--ink);border-radius:6px;padding:4px 12px;font-size:12px}
+</style></head><body><main><div class="grid" id="g"></div></main>
+<script>
+// state：決定＝ユーザーが選んだ／候補＝選んでもらう途中／前の案＝選ばれなかった（?view=all で見られる）。goods＝得意な品（案）
+const SHOPS = [
+  { no: 1, state: "決定", name: "荷運びのボッカ", goods: "アイテム", store: "背負った荷物を広げた、つぎはぎの日よけの店", who: "迷宮で拾った、灯火隊の落とし物を売り歩く大男。", line: "「生きて会えたな。先に潜った連中の、忘れ物だ」" },
+  { no: 5, state: "決定", name: "迷宮の口のアギト", goods: "レリック", store: "開いた口が店。舌が台、歯がかざり", who: "迷宮が、人をまねて作った商人。頭は、飲みこんだランタン。", line: "「いラっしゃイ。代金ハ、口ノ中へ」" },
+  { no: 6, state: "決定", name: "鍛冶屋のホムラ", goods: "武器と防具", store: "燃える炉と、金床のある店", who: "灯火隊の武器を打った、力持ちの鍛冶屋。", line: "「その刃、泣いてるよ。ちょいと貸しな！」" },
+  { no: 7, state: "決定", name: "糸つりのイト", goods: "カード", store: "赤い幕の、小さな人形劇の舞台", who: "天井からつられた木の人形。糸を引く手の主は、だれも知らない。", line: "「ようこそ！　お代は、はくしゅとコインで」" },
+  { no: 8, state: "決定", name: "骨董屋のカラン", goods: "なんでも（掘り出し物）", store: "棺おけを立てた棚と、ろうそくの台", who: "自分が骨になったことに、まだ気づいていない紳士。", line: "「顔色が悪いね、きみ。……わたしも？　まさか」" },
+  { no: 9, state: "前の案", name: "光り物好きのキラ", goods: "レリック", store: "枝の巣に、集めた宝の山", who: "光る物に目がない、からすの女主人。", line: "「いいコインね。わたしの巣に、置いていって」" },
+  { no: 10, state: "前の案", name: "双子の行商 リンとロン", goods: "カード", store: "しま模様のほろの、大きな荷車", who: "姉のリンが呼びこみ、弟のロンがそろばんをはじく。", line: "「安いよ！」「……そんなに、安くないです」" },
+  { no: 2, state: "前の案", name: "小鬼のガラ", goods: "", store: "盾の屋根と、外れた扉の台。がらくたの店", who: "戦うより売るほうがもうかる、と気づいた小鬼。", line: "「いらっしゃイ！　ぜんぶ拾いモノ、ぜんぶ新品！」" },
+  { no: 3, state: "前の案", name: "灯り売りのアカリ婆", goods: "", store: "天秤棒に灯りをつるした、引き出しだらけの店", who: "かさとみのの、小さなおばあさん。迷宮の道にくわしい。", line: "「足もとが暗いねえ。灯りと一緒に、ひとつどうだい」" },
+  { no: 4, state: "前の案", name: "殻の店のノロ", goods: "", store: "背中の大きな殻が、そのまま店", who: "ゆっくり話す、かたつむりの老人。危なくなると殻にこもる。", line: "「……ゆっくり、見て、いくと、いい」" },
+];
+const sword = '<svg width="58" height="42" viewBox="0 0 48 48"><path d="M30 4 L35 9 L16 38 L11 38 L11 33 Z" fill="#c8ccd8" stroke="#e8dcc0" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 30 L19 41 M4 40 L10 34" stroke="#ffb85c" stroke-width="3" stroke-linecap="round"/></svg>';
+const shield = '<svg width="58" height="42" viewBox="0 0 60 52"><path d="M30 6 C38 10 46 10 50 9 C50 28 44 38 30 46 C16 38 10 28 10 9 C14 10 22 10 30 6Z" fill="#5a88b8" stroke="#c8ccd8" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 14 L30 38" stroke="#c8ccd8" stroke-width="2"/></svg>';
+const CARDS = [["a", "斬撃", sword, "8", "ダメージ", 13], ["g", "防御", shield, "7", "守り", 11], ["a", "強斬", sword, "14", "ダメージ", 22], ["g", "鉄壁", shield, "13", "守り", 21]];
+const pl = ["★自分,62,24,選んでいる…", "ノア,80,31,進行中…", "ユノ,55,12,待っている", "ジャック,48,40,進行中…"].map((s, i) => { const [n, h, c, t] = s.split(","); return `<div class="pl${i ? "" : " me"}" style="left:${12 + i * 196}px"><b>${n}</b>　体力 ${h}　${c}コイン<small>${t}</small></div>`; }).join("");
+const ui = s => '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}</b>${s.line}</div><div class="b go" style="left:668px;top:68px;width:120px;height:42px">店を出る</div>` +
+  ["カード", "装備", "アイテム", "レリック"].map((t, i) => `<div class="b${i ? "" : " go"}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${[4, 4, 3, 2][i]}）</div>`).join("") +
+  CARDS.map((c, i) => `<div class="card ${c[0]}" style="left:${302 + i * 124}px;top:172px"><span class="c">1</span><span class="n">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b> ${c[4]}</span></div><div class="b" style="left:${302 + i * 124}px;top:314px;width:104px">${c[5]}コイン</div>`).join("") +
+  '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>';
+// ?view=scene（絵だけ）・screen（ゲーム画面に入れた形）・floors（だれがどの階に出るかの5案。Bに決定）・goods（得意な品の5案）・all（前の案も入れて、左に絵・右に画面）。書かなければ scene
+const view = new URLSearchParams(location.search).get("view") || "scene";
+const cell = (s, on) => `<section><div class="st"><img src="scene${s.no}.webp" alt="">${on ? ui(s) : ""}</div><h2>${s.no}　${s.name}${s.star ? " ★" : ""}<small class="${s.state === "決定" ? "ok" : ""}">${s.state}${s.star ? "・おすすめ" : ""}</small></h2><p class="cap">${s.who}<br><i>店：${s.store}${s.goods ? "　／　得意な品（案）：" + s.goods : ""}</i></p></section>`;
+// 5人の並び（商人の所だけを切り抜く。X＝切り抜く場所のまんなか、FACE＝顔のまんなか。どちらも舞台の座標）
+const X = { 1: 172, 5: 172, 6: 160, 7: 158, 8: 150 }, FACE = { 1: [172, 128], 5: [190, 132], 6: [162, 136], 7: [172, 152], 8: [168, 138] };
+const short = no => SHOPS.find(o => o.no === no).name.replace(/^.*の(?=[ァ-ヶ]+$)/, "");
+const lineup = `<section><div class="st five">${[1, 6, 8, 7, 5].map(no => `<div><i style="background:url(scene${no}.webp) ${-(X[no] * 0.72 - 78)}px 0/576px 324px"></i><b>${short(no)}</b><span>${SHOPS.find(o => o.no === no).goods.replace("（掘り出し物）", "")}</span></div>`).join("")}</div><h2>5人そろった所</h2><p class="cap">名前の下は、得意な品（案）。<br><i>カード・武器と防具・アイテム・レリック・なんでも、で重ならない</i></p></section>`;
+// だれがどの階に出るかの5案。rows＝段ごとの [見出し, 小さい字, 商人の番号…]。番号に r＝まれに出る、x＝まだ出ない
+const FLOORS = [
+  { t: "A　階に合った商人が住んでいる", a: "店と階の景色がぴったり合う。ボッカだけは、旅をしているのでどの階にもいる。", b: "店が3つある階では、同じ商人に2回会うことがある", rows: [["1階", "石の回廊", 1, 6], ["2階", "あばらの通路", 1, 8], ["3階", "心臓の間", 1, 7, 5]] },
+  { t: "B　だれに会うかは、毎回おたのしみ（決定）", a: "どの階でも、5人のだれかに会う。同じ階で同じ商人には会わない。", b: "毎回変わって飽きにくい。階の景色との結びつきは弱い", rows: [["1階", "石の回廊", 1, 6, 8, 7, 5], ["2階", "あばらの通路", 1, 6, 8, 7, 5], ["3階", "心臓の間", 1, 6, 8, 7, 5]] },
+  { t: "C　いつもの3人と、めずらしい2人", a: "ふだんは3人。イトとアギトには、たまにしか会えない（点線の枠）。", b: "会えた時がうれしい。1回も会わずに終わることもある", rows: [["1階", "石の回廊", 1, 6, 8, "7r", "5r"], ["2階", "あばらの通路", 1, 6, 8, "7r", "5r"], ["3階", "心臓の間", 1, 6, 8, "7r", "5r"]] },
+  { t: "D　奥へ進むほど、種類が増える", a: "1階は人間だけ。奥へ行くほど、ふしぎな商人が加わる。", b: "進んだごほうびになる。1階はいつも同じ2人", rows: [["1階", "石の回廊", 1, 6], ["2階", "あばらの通路", 1, 6, 8], ["3階", "心臓の間", 1, 6, 8, 7, 5]] },
+  { t: "E　遊ぶほど、商人が増える", a: "最初はボッカだけ。何回も遊ぶと、1人ずつ来るようになる（階は関係なし）。", b: "長く遊ぶ目標になる。はじめのうちは、店の種類が少ない", rows: [["はじめ", "1回目の冒険", 1, "6x", "8x", "7x", "5x"], ["とちゅう", "何回か遊ぶ", 1, 6, 8, "7x", "5x"], ["ぜんぶ", "たくさん遊ぶ", 1, 6, 8, 7, 5]] },
+];
+const face = v => { const no = parseInt(v), m = String(v).slice(-1), [x, y] = FACE[no]; return `<div class="fc${m === "r" ? " rare" : m === "x" ? " off" : ""}"><i style="background:url(scene${no}.webp) ${50 - x * 1.05}px ${50 - y * 1.05}px/840px 472.5px"></i>${m === "x" ? "？" : short(no)}</div>`; };
+const floorCell = f => `<section><div class="st fl">${f.rows.map(([n, m, ...w]) => `<div><em>${n}<small>${m}</small></em>${w.map(face).join("")}</div>`).join("")}</div><h2>${f.t}</h2><p class="cap">${f.a}<br><i>${f.b}</i></p></section>`;
+// 得意な品の5案（ホムラの店の「装備」の段で見せる）。品と値段は data/gear.json の今の値。n＝段ごとの数、off＝得意な品の値引き（割）
+const GEAR = [["a", "鉄の剣", sword, "攻撃＋2", 20], ["a", "鋼の剣", sword, "攻撃＋4", 40], ["g", "革の鎧", shield, "守り＋2", 20], ["g", "木の盾", shield, "守り＋1", 10], ["a", "古びた短剣", sword, "攻撃＋1", 10]];
+const GOODS = [
+  { t: "A　得意な品が、1つ多く並ぶ（決定）", a: "ホムラの店なら、装備が4つから5つに増える。ほかの品も、いつもどおり買える。", b: "選ぶ楽しみが増える。会った商人で、店の中身が少し変わる", n: [4, 5, 3, 2], off: 0 },
+  { t: "B　得意な品が、2割安い（決定）", a: "品物の数は同じ。得意な品だけ、値段が下がる。", b: "うれしさが分かりやすい。コインが余りやすくなるので、値段の調整がいる", n: [4, 4, 3, 2], off: 2 },
+  { t: "C　1つ多くて、1割安い", a: "AとBを、両方少しずつ入れる。", b: "商人の違いがはっきり出る。覚えることは増える", n: [4, 5, 3, 2], off: 1 },
+  { t: "D　得意な品だけを売る、専門店", a: "ホムラの店には、装備しか無い。カランの店だけは、なんでもある。", b: "商人の違いがいちばん大きい。ほしい物が買えないまま終わることもある", n: [0, 5, 0, 0], off: 0 },
+  { t: "E　違うのは、見た目とせりふだけ", a: "品物は、どの商人も同じ決まりで並ぶ（今のゲームのまま）。", b: "いちばん公平で簡単。だれに会ってもうれしさは同じ", n: [4, 4, 3, 2], off: 0 },
+];
+const goodsUi = f => { const s = SHOPS.find(o => o.no === 6), k = f.n[1], w = k > 4 ? 92 : 104, pitch = k > 4 ? 99 : 124, x0 = k > 4 ? 297 : 302;
+  return '<div class="veil"></div>' + pl + `<div class="say"><b>${s.name}</b>${s.line}</div><div class="b go" style="left:668px;top:68px;width:120px;height:42px">店を出る</div>` +
+    ["カード", "装備", "アイテム", "レリック"].map((t, i) => f.n[i] ? `<div class="b${i === 1 ? " go" : ""}" style="left:${296 + i * 124}px;top:120px;width:116px">${t}（${f.n[i]}）</div>` : "").join("") +
+    GEAR.slice(0, k).map((c, i) => `<div class="card ${c[0]}" style="left:${x0 + i * pitch}px;top:172px;width:${w}px${i > 3 && f.n[0] ? ";outline:4px solid var(--gold);outline-offset:2px" : ""}"><span class="n" style="margin-left:0">${c[1]}</span>${c[2]}<span class="d"><b>${c[3]}</b></span>${i > 3 && f.n[0] ? '<span class="off2" style="background:var(--gold);color:var(--dark)">＋1つ</span>' : ""}</div><div class="b" style="left:${x0 + i * pitch}px;top:314px;width:${w}px;${f.off ? "border-color:var(--gold)" : ""}">${f.off ? `<s>${c[4]}</s>${c[4] * (10 - f.off) / 10}` : c[4]}コイン${f.off ? `<span class="off2">${f.off}割引</span>` : ""}</div>`).join("") + '<div class="bar">買い終わったら「店を出る」。地図にもどります。</div>'; };
+const goodsCell = f => `<section><div class="st"><img src="scene6.webp" alt="">${goodsUi(f)}</div><h2>${f.t}</h2><p class="cap">${f.a}<br><i>${f.b}</i></p></section>`;
+document.getElementById("g").innerHTML = view === "goods" ? GOODS.map(goodsCell).join("") + lineup : view === "all" ? SHOPS.map(s => cell(s, false) + cell(s, true)).join("") : view === "floors" ? FLOORS.map(floorCell).join("") + lineup : SHOPS.filter(s => s.state === "決定").sort((a, b) => a.no - b.no).map(s => cell(s, view === "screen")).join("") + lineup;
+</script></body></html>

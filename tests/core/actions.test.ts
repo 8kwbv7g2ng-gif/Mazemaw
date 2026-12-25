@@ -3,7 +3,7 @@ import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { runChoice } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { bossHpAfterLoss, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, passiveSum, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, RELICS, RELIC_DROP_PERCENT, restHeal, trapHit, priceFor, itemTargets, playCard, reach } from "../../src/core";
+import { bossHpAfterLoss, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -385,12 +385,12 @@ describe("shop（通貨と商人）", () =>
         const { r, x, y } = nearShop(2);
         act(r, 0, { t: "move", x, y }); act(r, 1, { t: "move", x, y });
         const stock = r.floor.map.tiles[y]![x]!.stock!;
-        expect(stock.length).toBe(13);
+        expect(stock.length).toBe(14);                                                     // 13 と、得意な品の1つ
         const g = stock[0]!;
         r.members[0]!.coin = 100; r.members[1]!.coin = 100;
         act(r, 0, { t: "buy", sid: g.sid });
         expect(r.members[0]!.coin).toBe(100 - g.price); expect(r.members[0]!.deck.length).toBe(10);
-        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(12);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(13);
         const again = applyAction(r, 1, { t: "buy", sid: g.sid });
         expect(again.ok).toBe(false); expect(r.members[1]!.coin).toBe(100);                // 売り切れ（通貨は減らない）
         act(r, 1, { t: "buy", sid: r.floor.map.tiles[y]![x]!.stock![0]!.sid });
@@ -428,7 +428,7 @@ describe("shop（通貨と商人）", () =>
         const g = r.floor.map.tiles[y]![x]!.stock![0]!;
         r.members[0]!.coin = g.price - 1;
         expect(applyAction(r, 0, { t: "buy", sid: g.sid }).ok).toBe(false);
-        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(13);
+        expect(r.floor.map.tiles[y]![x]!.stock!.length).toBe(14);
         expect(applyAction(r, 0, { t: "buy", sid: "なぞ" }).ok).toBe(false);
         act(r, 0, { t: "event", c: "leave" });
         expect(sceneOf(r, 0)).toBe("map");
@@ -449,7 +449,73 @@ describe("shop（通貨と商人）", () =>
         const { r, x, y } = nearShop(2);
         act(r, 0, { t: "move", x, y }); r.members[0]!.coin = 50;
         const res = parseSave(serialize(r)); if (!res.ok) throw new Error(res.reason);
-        expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]!.stock!.length).toBe(13);
+        expect(res.run.members[0]!.coin).toBe(50); expect(res.run.floor.map.tiles[y]![x]).toEqual(r.floor.map.tiles[y]![x]);
+    });
+});
+
+describe("merchant（商人5種類）", () =>
+{
+    const shops = (r: Run): Tile[] => r.floor.map.tiles.flat().filter(t => t.type === "shop");
+    /** 決まった商人の店を開く（その商人が出る種を探す） */
+    function openAs(id: string, seed0 = 1): { r: Run; t: Tile }
+    {
+        for (let seed = seed0; seed < seed0 + 200; seed++)
+        {
+            const r = newRun(seed, 2), t = shops(r)[0]!;
+            openShop(r, t);
+            if (t.mer === id) return { r, t };
+        }
+        throw new Error(id + " が出ない");
+    }
+    it("どの階でも5人のだれかに会う。同じ階で、同じ商人には会わない", () =>
+    {
+        for (let floor = 0; floor < 3; floor++)
+        {
+            const met = new Set<string>();
+            for (let seed = 1; seed <= 60; seed++)
+            {
+                const r = newRun(seed, 2);
+                for (let k = 0; k < floor; k++) nextFloor(r);
+                for (const t of shops(r)) openShop(r, t);
+                const ids = shops(r).map(t => t.mer!);
+                expect(new Set(ids).size).toBe(ids.length);
+                ids.forEach(id => met.add(id));
+            }
+            expect([...met].sort()).toEqual(MERCHANTS.map(m => m.id).sort());
+        }
+    });
+    it("得意な品は、1つ多く並び、2割安い。ほかの品は、いつもの数と値段", () =>
+    {
+        const usual = { card: 4, gear: 4, item: 3, relic: 2 };
+        for (const m of MERCHANTS)
+        {
+            const { t } = openAs(m.id);
+            if (m.good !== "any") expect(t.fav).toBe(m.good);
+            for (const g of GOOD_GROUPS)
+            {
+                const list = t.stock!.filter(k => groupOf(k.kind) === g);
+                expect(list.length).toBe(usual[g] + (g === t.fav ? 1 : 0));
+                for (const k of list)
+                {
+                    if (g === t.fav) expect(k.price).toBe(Math.floor(k.was! * 0.8 + 0.5)); else expect(k.was).toBeUndefined();
+                    const base = k.kind === "card" ? cardPrice(k.card) : k.kind === "relic" ? relicDef(k.id)!.price : gearDef(k.kind, k.id)!.price;
+                    expect(k.was ?? k.price).toBe(base);
+                }
+            }
+            expect(new Set(t.stock!.map(k => k.sid)).size).toBe(t.stock!.length);               // 品物の名前が重ならない（買うときに取り違えない）
+        }
+    });
+    it("カランの得意な品は、店ごとに変わる", () =>
+    {
+        const favs = new Set<string>();
+        for (let seed = 1; seed <= 1500 && favs.size < 4; seed++) { const r = newRun(seed, 2), t = shops(r)[0]!; openShop(r, t); if (t.mer === "karan") favs.add(t.fav!); }
+        expect([...favs].sort()).toEqual([...GOOD_GROUPS].sort());
+    });
+    it("2回目からは、商人も品物も変わらない", () =>
+    {
+        const { r, t } = openAs("agito"), before = JSON.stringify(t), rng = r.rngState;
+        openShop(r, t);
+        expect(JSON.stringify(t)).toBe(before); expect(r.rngState).toBe(rng);
     });
 });
 
@@ -495,8 +561,8 @@ describe("gear（持ち物と装備）", () =>
     it("商品は、カード4・武器2・防具2・アイテム3・レリック2。買うと、装備や持ち物になる", () =>
     {
         const { r, stock } = shopAt();
-        expect(stock.map(g => g.kind)).toEqual(["card", "card", "card", "card", "weapon", "weapon", "armor", "armor", "item", "item", "item", "relic", "relic"]);
-        for (const g of [...stock]) if (g.kind === "weapon" || g.kind === "armor" || g.kind === "item") act(r, 0, { t: "buy", sid: g.sid });
+        expect(makeStock(r).map(g => g.kind)).toEqual(["card", "card", "card", "card", "weapon", "weapon", "armor", "armor", "item", "item", "item", "relic", "relic"]);   // 得意な品が無いときの並び
+        for (const kind of ["weapon", "armor", "item"]) for (const g of stock.filter(k => k.kind === kind).slice(0, 3)) act(r, 0, { t: "buy", sid: g.sid });
         const m = r.members[0]!;
         expect(m.weapon).not.toBeNull(); expect(m.armor).not.toBeNull(); expect(m.items.length).toBe(3);
     });
@@ -511,6 +577,30 @@ describe("gear（持ち物と装備）", () =>
         const s = b.st[0]!; s.hand = [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; s.energy = 3; b.enemy.hp = 100; s.block = 0;
         playCard(b, 0, 0); expect(b.enemy.hp).toBe(100 - 6 - a);
         playCard(b, 0, 0); expect(s.block).toBe(5 + g);
+    });
+    it("店の置き場所は、並ぶ品物の sid と同じ（売れた所を、画面で空けて見せるため）", () =>
+    {
+        // 得意な品が無いときと、4つの段それぞれが得意なとき。増えた1つは、画面の並びが決めた場所に入る
+        const r = newRun(5, 2);
+        for (const fav of [undefined, ...GOOD_GROUPS])
+        {
+            const stock = makeStock(r, fav);
+            expect(shopSlots(fav).map(x => x.sid).sort()).toEqual(stock.map(g => g.sid).sort());
+            expect(new Set(stock.map(g => g.sid)).size).toBe(stock.length);
+            for (const g of stock) expect(shopSlots(fav).find(x => x.sid === g.sid)!.group).toBe(groupOf(g.kind));
+        }
+    });
+    it("買えない理由は、買う前に分かる。買えるなら null で、理由があるときは本当に買えない", () =>
+    {
+        const { r, stock } = shopAt(); const m = r.members[0]!;
+        const item = stock.find(g => g.kind === "item")!, relic = stock.find(g => g.kind === "relic")!, card = stock.find(g => g.kind === "card")!;
+        for (const g of stock) expect(buyBlock(m, g)).toBeNull();
+        m.items = ["i1", "i1", "i1"]; expect(buyBlock(m, item)).toContain("3 個まで");
+        if (relic.kind === "relic") m.relics = [relic.id];
+        expect(buyBlock(m, relic)).toContain("もう持っている");
+        m.coin = 0; expect(buyBlock(m, card)).toContain("足りない");
+        for (const g of [item, relic, card]) { const res = applyAction(r, 0, { t: "buy", sid: g.sid }); expect(res).toMatchObject({ ok: false, reason: buyBlock(m, g) }); }
+        expect(stock.length).toBe(14);                                  // 断られた品は、減らない（ふだんの13＋得意な品1）
     });
     it("アイテムは3個まで。買い替えると、前の装備は半値で売れる。店の中で売れる", () =>
     {
