@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""イベント案の一覧（docs/events.html）を、Tools/events-draft/ の2つの表から作る。数・割合・長さ・パッシブの対応も、ここで点検する。
+"""イベントの一覧（docs/events.html）を、ゲームが読む data/events.json と data/ties.json から作る。数・割合・長さ・パッシブの対応も、ここで点検する。
 使い方：python3 tools/make-event-list.py
 絵も入れて1つのファイルにする（人に見せる用。リポジトリには入れない）：python3 tools/make-event-list.py 出力先.html"""
 import base64, collections, html, io, json, pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 load = lambda p: json.load(open(root / p, encoding="utf-8"))
-events, ties = load("Tools/events-draft/events.json")["events"], load("Tools/events-draft/ties.json")
+# 前からある4つ（e1・e3〜e5）は、案の50個に入っていないので、一覧と点検から除く
+events, ties = [e for e in load("data/events.json")["events"] if not re.fullmatch(r"e\d", e["id"])], load("data/ties.json")
 chars = {c["id"]: c for c in load("data/characters.json")["characters"]}
 passives = {p["id"]: p for p in load("data/passives.json")["passives"]}
 items = {i["id"]: i["name"] for i in load("data/gear.json")["items"]}
@@ -136,7 +137,7 @@ for f, name, n in GROUPS:
     body += f'<section data-f="{f}"><h2>{name}<small>{n}</small></h2><div class="grid">{cards}</div></section>'
 opts = "".join(f'<option value="{c["id"]}">{c["name"]}</option>' for c in chars.values())
 page = f"""<!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>イベント案の一覧（50個＋21個）</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>イベントの一覧（50個＋21個）</title>
 <style>
 :root{{--paper:#1e1a24;--panel:#2f2838;--ink:#efe6d0;--sub:#b9b0a0;--gold:#ffb85c;--line:#574c63}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif}}
@@ -151,8 +152,8 @@ p{{margin:0}}.tags{{margin:4px 0 8px;display:flex;gap:6px}}.tag{{font-size:12px;
 .who{{display:inline-block;font-size:12px;line-height:1.7;border-radius:4px;padding:0 8px;margin-right:8px;color:#14111a;background:#d9d0ea}}.who.attack{{background:#eb9a8e}}.who.defense{{background:#9cc0ea}}.who.support{{background:#c9b0ea}}.who.heal{{background:#9ad6b8}}.who.luck{{background:#ecc873}}
 [hidden]{{display:none!important}}
 </style></head><body><main>
-<h1>イベント案の一覧</h1>
-<p class="lead">新しい50個と、関係のある2人の21個です。背景の絵は、71枚すべて違います。まだゲームには入っていません。文章と数字は、遊んでから直します。</p>
+<h1>イベントの一覧</h1>
+<p class="lead">新しい50個と、関係のある2人の21個です。背景の絵は、71枚すべて違います。ゲームに入っています（前からある4つと合わせて、？イベントのマスで起きます）。文章と数字は、遊んでから直します。</p>
 <p class="lead">「〇〇だけ」は、そのキャラにだけ出る選択肢です。どのキャラも、50個のうち5個に出番があります。灰色の文は、選んだあとに出る文です。</p>
 <nav><select id="f" aria-label="階でしぼる"><option value="">すべての階</option>{"".join(f'<option value="{f}">{n}</option>' for f, n, _ in GROUPS)}</select><select id="c" aria-label="キャラでしぼる"><option value="">すべてのキャラ</option>{opts}</select></nav>
 {body}

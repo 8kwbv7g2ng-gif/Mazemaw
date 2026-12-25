@@ -144,6 +144,11 @@
    "loopPercent": 15,
    "newestBias": 60
   },
+  "mysteryByPlayers": {
+   "2": 3,
+   "3": 4,
+   "4": 4
+  },
   "shopMax": 3,
   "shopMin": 1,
   "sizeByPlayers": {

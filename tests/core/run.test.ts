@@ -158,11 +158,18 @@ describe("save（版つきのセーブ）", () =>
         const v1 = { ...rest, v: 1, battle: b };
         const res = parseSave(JSON.stringify(v1));
         expect(res.ok).toBe(true);
-        if (res.ok) { expect(res.run.v).toBe(6); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
+        if (res.ok) { expect(res.run.v).toBe(SAVE_VERSION); expect(res.run.solo[0]).toEqual(b); expect(res.run.members[0]!.coin).toBe(0); expect(res.run.boss).toBeNull(); expect(res.run.ev).toEqual({}); }
         const bossRun = newRun(3, 2); const bb = startBossBattle(bossRun, 0);
         const { solo: _s2, boss: _b2, ev: _e2, ready: _r2, ...rest2 } = JSON.parse(serialize(bossRun));
         const res2 = parseSave(JSON.stringify({ ...rest2, v: 1, battle: bb }));
         expect(res2.ok && res2.run.boss).toEqual(bb);
+    });
+    it("版6（イベントの新しい効果が無い形）のセーブを、いまの版に変換して読める", () =>
+    {
+        const old = JSON.parse(serialize(newRun(3, 2))); old.v = 6; delete old.used; delete old.after;
+        for (const m of Object.values(old.members) as Record<string, unknown>[]) { delete m.hpPlus; delete m.next; delete m.passives; }
+        const res = parseSave(JSON.stringify(old)); expect(res.ok).toBe(true);
+        if (res.ok) { expect(res.run.used).toEqual([]); expect(res.run.after).toEqual({}); expect(res.run.members[1]).toMatchObject({ hpPlus: 0, next: {}, passives: [] }); }
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

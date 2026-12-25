@@ -11,13 +11,15 @@ export type Good =
  * seen：誰かが見た。cleared：片づいた（戦闘・ボス・空き・スタートは、みんなで共有）。
  * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない
  * stock：商人の在庫（全員で共通。最初に入った人が、中身を決める。1人が買えば、その分は無くなる）
+ * known：踏んでいないが、イベントの効果で見えたマス（地図に種類が出る）
+ * met：？イベントのマスに、その番（r）に着いた人（関係のある2人のイベントの判定に使う）
  * loot：宝箱の中身（最初に開けたときに、人数分のカードが入る。1人が1枚ずつ取り、全員が取ると空になって、宝箱は無くなる）
  */
-export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; eid?: string }
+export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; eid?: string; known?: boolean; met?: { r: number; ps: number[] } }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 
-const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number> };
+const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number>; mysteryByPlayers: Record<string, number> };
 const clampN = (players: number): string => String(Math.min(4, Math.max(2, players)));
 
 /** 通れるマスの数 */
@@ -79,6 +81,8 @@ export function genFloorMap(rng: Rng, players: number): FloorMap
     let used = 0;
     for (const k of Object.keys(MAP.tileRatio)) { counts[k] = Math.floor((MAP.tileRatio[k] as number) * rest.length / total + 0.5); used += counts[k] as number; }
     counts["empty"] = (counts["empty"] ?? 0) + (rest.length - used);
+    const more = Math.min(MAP.mysteryByPlayers[clampN(players)] as number, (counts["mystery"] ?? 0) + (counts["empty"] ?? 0)) - (counts["mystery"] ?? 0);   // ？イベントは、人数で決めた数にそろえる（増えた分は、空きのマスから。戦闘や宝箱の数は変えない）
+    counts["mystery"] = (counts["mystery"] ?? 0) + more; counts["empty"] = (counts["empty"] ?? 0) - more;
     for (let i = 0; i < nShops; i++)                                           // 商人マスは、空きのマスから置き換える（足りなければ、いちばん多い種類から）
     {
         const from = (counts["empty"] ?? 0) > 0 ? "empty" : Object.keys(counts).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))[0] as string;

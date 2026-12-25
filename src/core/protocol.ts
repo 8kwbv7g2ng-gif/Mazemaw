@@ -3,7 +3,7 @@
 export const PROTOCOL_VERSION = 1;
 
 import type { Action } from "./actions";
-import type { Note } from "./actions";
+import type { EventResult, Note } from "./actions";
 
 export interface LobbyPlayer { i: number; name: string }
 
@@ -70,7 +70,17 @@ function parseNote(x: unknown): Note | undefined
     const n: Note = { msg: x.msg.slice(0, 200) };
     if (typeof x.log === "string") n.log = x.log.slice(0, 200);
     if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side };
+    const ev = parseResult(x.ev);
+    if (ev) n.ev = ev;
     return n;
+}
+
+/** ？イベントの結果の文。長さと数に上限を付ける（相手を信用しない） */
+function parseResult(x: unknown): EventResult | undefined
+{
+    if (!isObj(x) || typeof x.id !== "string" || !Array.isArray(x.story) || !Array.isArray(x.gains)) return undefined;
+    const lines = (l: unknown[]): string[] => l.filter((t): t is string => typeof t === "string").slice(0, 10).map(t => t.slice(0, 100));
+    return { id: x.id.slice(0, 20), story: lines(x.story), gains: lines(x.gains), fight: x.fight === true };
 }
 
 
@@ -92,11 +102,6 @@ export function parseMsg(x: unknown): Msg | null
             return typeof x.seed === "number" && typeof x.players === "number" ? { v: 1, t: "start", seed: x.seed >>> 0, players: x.players } : null;
         case "full": return { v: 1, t: "full" };
         case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
-        case "ping": return { v: 1, t: "ping" };
-        case "pong": return { v: 1, t: "pong" };
-        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
-        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
-        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
         case "ping": return { v: 1, t: "ping" };
         case "pong": return { v: 1, t: "pong" };
         case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }

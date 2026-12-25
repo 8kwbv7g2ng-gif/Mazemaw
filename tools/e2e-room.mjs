@@ -52,6 +52,7 @@ async function bot0(u)
         if ((await screen(p)) === "battle") await p.click("[data-act=end]", F).catch(() => {});
     }
     else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "result") await p.click("[data-act=evnext]", F);
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
 
@@ -120,8 +121,8 @@ try
         const g2 = await open("ゲスト"); await enterMenu(g2); await g2.page.fill("#cd", code2); await g2.page.click("[data-act=join]", F);
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
         await host.page.click("[data-act=go]", F);
-        await host.page.waitForFunction(() => ["map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
-        await g2.page.waitForFunction(() => ["map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await host.page.waitForFunction(() => ["map", "battle", "event", "result", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await g2.page.waitForFunction(() => ["map", "battle", "event", "result", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await sleep(500);
         const [h2, g2b] = [await bar(host.page), await bar(g2.page)];
         ok("続きから再開すると、止まる前と同じ体力・状態で始まる", h2 === hpBefore, hpBefore + " → " + h2);

@@ -153,7 +153,7 @@ export type Seen = TileType | "fog";
 export function visible(fs: FloorState, x: number, y: number): Seen
 {
     const t = tileAt(fs, x, y);
-    return t && (t.seen || t.type === "rest") ? t.type : "fog";
+    return t && (t.seen || t.known || t.type === "rest") ? t.type : "fog";
 }
 
 /**
@@ -164,7 +164,7 @@ export function shown(fs: FloorState, x: number, y: number): boolean
 {
     const t = tileAt(fs, x, y);
     if (!t || t.type === "wall") return false;
-    if (t.seen || t.type === "rest") return true;                         // 休憩所は、はじめから地図に見える（2026-12-22 ユーザー決定）
+    if (t.seen || t.known || t.type === "rest") return true;                         // 休憩所は、はじめから地図に見える（2026-12-22 ユーザー決定）
     return fs.players.some(p => { const q = fs.pos[p] as [number, number]; return Math.abs(q[0] - x) + Math.abs(q[1] - y) === 1; });
 }
 
@@ -172,7 +172,7 @@ export function shown(fs: FloorState, x: number, y: number): boolean
 export function publicView(fs: FloorState): FloorState
 {
     const copy: FloorState = JSON.parse(JSON.stringify(fs));
-    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && t.type !== "wall" && t.type !== "rest") t.type = "empty";
+    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && !t.known && t.type !== "wall" && t.type !== "rest") t.type = "empty";
     // ボスは、誰かが見つけたら、全員の地図に出る（見つけるまでは隠す）
     if (fs.bossFinder === null) copy.map.boss = [-1, -1];
     return copy;
@@ -196,6 +196,19 @@ export function reach(fs: FloorState, from: [number, number], range: number): Ma
         frontier = next;
     }
     return out;
+}
+
+/** 歩いて range マス先までのマスを、地図に見えるようにする（全員に見える）。新しく見えたマスの数を返す。まだ踏んでいないので、seen にはしない（「行った所へ」のアイテムの行き先に入れないため） */
+export function revealAround(fs: FloorState, p: number, range: number): number
+{
+    let n = 0;
+    for (const k of reach(fs, fs.pos[p] as [number, number], range).keys())
+    {
+        const [x, y] = k.split(",").map(Number) as [number, number], t = tileAt(fs, x, y) as Tile;
+        if (t.seen || t.known) continue;
+        t.known = true; n++;
+    }
+    return n;
 }
 
 /** スタートのマスの場所 */
