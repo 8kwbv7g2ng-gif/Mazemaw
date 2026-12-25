@@ -34,3 +34,6 @@ for (const f of ["index.html", "lobby.html"]) copyFileSync("src/client/" + f, "d
 // カードの絵は枚数が多いので、JS に名前を1枚ずつ書かず、フォルダごと写す（場所の決め方は src/client/cardart.ts）
 mkdirSync("dist/assets/cards", { recursive: true });
 for (const f of readdirSync("src/client/art/cards")) if (f.endsWith(".webp")) copyFileSync("src/client/art/cards/" + f, "dist/assets/cards/" + f);
+// パッシブの紋章も同じ（場所の決め方は src/client/crest.ts）
+mkdirSync("dist/assets/crests", { recursive: true });
+for (const f of readdirSync("src/client/art/crests")) if (f.endsWith(".webp")) copyFileSync("src/client/art/crests/" + f, "dist/assets/crests/" + f);
