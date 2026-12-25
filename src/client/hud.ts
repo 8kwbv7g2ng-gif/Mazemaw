@@ -26,7 +26,7 @@ const WORDS: Record<Doing, string> = { down: "倒れている", carried: "運ば
 const toneOf = (d: Doing): string => d === "down" || d === "carried" ? "dn" : d === "wait" ? "" : "go";
 
 /** 顔。ふちは、地図の駒と同じ色にして、だれの駒か分かるようにする。絵がまだ無いキャラは、駒の形 */
-function face(char: string, p: number, size: number): string
+export function face(char: string, p: number, size: number): string
 {
     const color = SKIN.allies[p] ?? SKIN.ink;
     return '<i class="face" style="width:' + size + "px;height:" + size + "px;--ring:" + color + '">' +

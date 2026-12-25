@@ -69,11 +69,12 @@ export interface Run
 const P = floors.player;
 export const MAX_FLOOR = floors.floors.length;
 
-export function newRun(seed: number, players: number): Run
+/** chars：人ごとに選んだキャラ（番号順）。選んでいない人は、番号から決まるキャラになる */
+export function newRun(seed: number, players: number, chars: readonly (string | undefined)[] = []): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p), passives: [] };
+    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: chars[p] ?? defaultChar(p), passives: [] };
     const floor = newFloorState(rng, players);
     return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), status: "playing" };
 }
