@@ -2,6 +2,7 @@
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
 import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
 import { cardArtUrl } from "./cardart";
+import { cardLines } from "./cardtext";
 import { gearArt } from "./gearart";
 import { coinImg } from "./inkart";
 import { itemArt } from "./itemart";
@@ -30,7 +31,7 @@ export function cardFace(c: Card, m: Member): Face
     return {
         art: size => cardImg(c, size), card: c, name: cardName(c),
         tag: { attack: "攻撃", skill: "スキル", power: "強化" }[cardKind(c)] + "カード・" + RARITY_NAMES[rarityOf(c) - 1] + (def?.once ? "・" + whole("1戦1回") : ""),
-        text: (c.a ? "敵に " + c.a + " ダメージ。" : "") + (c.g ? "守り " + c.g + "。" : "") + (def?.text ? def.text.replace(/[＋－×]\d+/g, whole) + "。" : ""),
+        text: cardLines(c).map(s => '<span class="ln">' + s + "</span>").join(""),
         note: def?.pair ? "◇" + def.pair : "デッキに1枚入る（いま " + m.deck.length + " 枚）",      // 両方書くと、説明の長いカードで「買う」が品書きの外へ出る。どのカードにも同じ「デッキに入る」より、組み合わせの相手を知らせる
         tone: mix || (!c.a && !c.g) ? SKIN.mix : c.a > 0 ? SKIN.atk : SKIN.def,
     };
