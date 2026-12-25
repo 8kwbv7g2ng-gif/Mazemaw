@@ -18,6 +18,7 @@
     "e2e:events": "node tools/e2e-events.mjs",
     "e2e:tie": "node tools/e2e-tie.mjs",
     "e2e:settings": "node tools/e2e-settings.mjs",
+    "e2e:music": "node tools/e2e-music.mjs",
     "check:cards": "node tools/card-check.mjs"
   },
   "devDependencies": {

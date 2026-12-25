@@ -25,7 +25,7 @@ function version()
 await build({
     entryPoints: ["src/client/main.ts", "src/client/lobby.ts"],
     bundle: true, format: "esm", outdir: "dist",
-    loader: { ".woff2": "file", ".webp": "file" }, assetNames: "assets/[name]-[hash]",
+    loader: { ".woff2": "file", ".webp": "file", ".mp3": "file" }, assetNames: "assets/[name]-[hash]",
     define: { APP_VERSION: JSON.stringify(version()) },
     plugins: [stripWoff], logLevel: "info",
 });
