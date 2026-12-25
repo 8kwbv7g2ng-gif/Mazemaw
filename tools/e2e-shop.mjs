@@ -77,7 +77,7 @@ try
     ok("2人とも、同じ商人に会う（名前・絵・得意な品）", wh === wg && /^(荷運びのボッカ bokka|鍛冶屋のホムラ homura|骨董屋のカラン karan|糸つりのイト ito|迷宮の口のアギト agito)_1 (カード|装備|アイテム|レリック)が2割引$/.test(wh), wh + " / " + wg);
     const off = await host.page.evaluate(() => [...document.querySelectorAll(".gd:has(.price.off)")].map(e => e.dataset.sid));
     ok("得意な品だけ、赤い値札が付く", off.includes("x0") && off.length >= 3 && off.length < 14, off.join(" "));
-    // ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、品書きの長い文も枠に収まる。商人の品14個と、荷物5個を1つずつ選んで見る
+    // ボタンが指で押せる大きさ（縦横40以上、隣と6以上。ui-rules）で、品書きの長い文も枠に収まる（文が長いと、ボタンが枠の下へ押し出される）。商人の品14個と、荷物5個を1つずつ選んで見る
     const tight = await host.page.evaluate(async () =>
     {
         const st = document.getElementById("stage"), bad = new Set(), rest = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -96,6 +96,7 @@ try
             // 石板の絵はボタンの外まであるので、文字そのものの場所で見る
             const text = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
             if (text(st.querySelector(".slip p")).bottom > st.querySelector(".slip .btn").getBoundingClientRect().top + 1) bad.add(q + " 説明がボタンにかかる");
+            if (st.querySelector(".slip .btn").getBoundingClientRect().bottom > st.querySelector(".slip").getBoundingClientRect().bottom - 2 * k) bad.add(q + " ボタンが品書きの外へ出る");
         }
         // 傾けた絵は、枠の外にはみ出すので、押しても反応しない（隣の品を選んでしまわないように）
         for (const e of st.querySelectorAll(".gd .lay")) if (getComputedStyle(e).pointerEvents !== "none") bad.add("傾けた絵が、押すと反応する");

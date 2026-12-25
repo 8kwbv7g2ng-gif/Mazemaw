@@ -58,7 +58,7 @@ try
             {
                 const k = e.getBoundingClientRect().width / 104, at = s => e.querySelector(s), card = e.getBoundingClientRect(), say = [], rows = [...e.querySelectorAll(".tx>div")].map(ink);
                 const name = box(at(".nm")), kind = box(at(".kd")), cost = at(".cost").getBoundingClientRect(), top = Math.min(...rows.map(r => r.top)), bottom = Math.max(...rows.map(r => r.bottom));
-                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、4までは重なりと数えない（数字の行は字が大きいので、余白も大きい）
+                // 文字の箱は、実際の文字より上下に少し大きい（書体の余白）ので、4までは重なりと数えない
                 const inner = { l: card.left + 3 * k, r: card.right - 3 * k, b: card.bottom - 3 * k };
                 if (bottom > kind.top + 4 * k) say.push("説明と種類が重なる " + ((bottom - kind.top) / k).toFixed(1));
                 if (top < name.bottom - 4 * k) say.push("説明が名前に重なる " + ((name.bottom - top) / k).toFixed(1));
