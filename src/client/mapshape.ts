@@ -5,6 +5,10 @@ import { FloorState, shown, visible } from "../core";
 export type Pt = readonly [number, number];
 export type Rand = () => number;
 
+/** 点を、弧の上に並べる（角度は度。0 が右、時計回り）。n＝0 なら、始まりの1点だけを返す（0 で割ると場所が数でなくなり、何も描かれない。門の上の牙が、これで消えていた） */
+export const arc = (cx: number, cy: number, rx: number, ry: number, from: number, to: number, n = 14): Pt[] =>
+    Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / Math.max(1, n)) * Math.PI / 180; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as const; });
+
 /** 部屋1つ。cx・cy は、升目から少しずらした中心（きっちり並ぶと、地図ではなく表に見える） */
 export interface Spot { x: number; y: number; cx: number; cy: number; r: number; pts: Pt[]; known: boolean }
 /** 通路1本。open は、まだ行っていない先へ続く道（途中で闇に消える） */
