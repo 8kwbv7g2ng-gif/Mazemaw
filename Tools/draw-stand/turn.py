@@ -166,8 +166,7 @@ def source(name):
 
 
 def main():
-    import finish                                            # どちらも、この道具を使うので、ここで読む
-    import repaint
+    import finish                                            # この道具を使うので、ここで読む
     p = argparse.ArgumentParser()
     p.add_argument("names", nargs="?"), p.add_argument("--look")
     o = p.parse_args()
@@ -183,7 +182,7 @@ def main():
         if n in finish.WHO:
             finish.put(n, source(n))
         else:
-            repaint.put(source(n), repaint.SET["jobs"][n], n)
+            turn(n, source(n))
     finish.cut.compare()
 
 

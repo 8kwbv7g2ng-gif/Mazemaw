@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, CHARACTERS, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -10,7 +10,7 @@ import floors from "../../data/floors.json";
 import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
-import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
+import { canPlay, hasHero, heroStyle, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
@@ -598,7 +598,7 @@ function touchHtml(v: IntentView, i: number, name: string, x: number, w: number)
 /** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す */
 function heroHtml(id: string): string
 {
-    return hasHero(id) ? '<div class="abs hero" id="hero" data-char="' + id + '"></div>' : heroSvg();
+    return hasHero(id) ? '<div class="abs hero" id="hero" data-char="' + id + '"' + heroStyle(id) + '></div>' : heroSvg();
 }
 
 /** 仮のキャラ（盾と剣を持った冒険者）。右の敵と向かい合う */
@@ -1210,7 +1210,7 @@ function render(): void
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" || sc === "keep" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
     mountEventArt(stageEl, art, app.run?.floorIndex ?? 0);
-    if (sc === "chars") PLAYABLE.forEach(c => { preloadHero(c.id); preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
+    if (sc === "chars") CHARACTERS.forEach(c => { preloadHero(c.id); if (isPlayable(c.id)) preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); preloadShops(app.run.floorIndex); }

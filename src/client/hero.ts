@@ -1,11 +1,6 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
 // キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ユノは1秒に約60枚の、全部のこまの絵（cels.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
-import kiri from "./art/kiri.webp";
-import noa from "./art/noa.webp";
-import vio from "./art/vio.webp";
-import yuno from "./art/yuno.webp";
-import jack from "./art/jack.webp";
 import kiriRig from "./art/kiri_rig.webp";
 import kiriGlow from "./art/kiri_glow.webp";
 import kiriParts from "./art/kiri_rig.json";
@@ -19,6 +14,7 @@ import yunoMagic from "./art/yuno_magic.webp";
 import yunoGuard from "./art/yuno_guard.webp";
 import yunoHurt from "./art/yuno_hurt.webp";
 import yunoSheet from "./art/yuno_cels.json";
+import { STANDS } from "./art/stands";
 import { CEL_VIEW, celHits, CelHero, celShield, preloadCels } from "./cels";
 import { FlipHero, JACK } from "./flip";
 import { FrameHero, NOA, type Quake } from "./frames";
@@ -39,58 +35,64 @@ interface Sway
     s: number;             // 1往復の秒数
 }
 
+/** 立ち絵1枚（20人ぶんの一覧は art/stands.ts。Tools/draw-stand/game.py が作る）。数値は、260×380 の枠（左上が 0,0）の座標 */
+export interface Stand
+{
+    url: string;
+    at: [number, number, number, number];                 // 絵の枠（左・上・幅・高さ）。ふつうは 0,0,260,380。大鎌などではみ出す人だけ広い
+    head: number; sole: number;                           // 頭のてっぺんと、足の裏の高さ
+    feet: [number, number][];                             // 左右の足の裏の場所（足もとの影を置く）
+    face: [number, number, number];                       // 顔のまん中と半径（仲間の行・上の帯・選ぶ画面の札に切り抜いて出す）
+    sway: Sway[];
+}
+
 const W = 260, H = 380;
+const PLACE = { left: 166, top: 62, k: 111 / W };         // 枠の左上を置く場所と、枠の1が舞台の何pxか（style.css の .hero と同じ値）
 const MAX_SWAY = 4;
-const BREATH_SEC = 3.4, BREATH_Y = 4.5;   // 呼吸の1往復の秒数と、頭が上下する大きさ
+const BREATH_SEC = 3.4, BREATH_Y = 4.5;   // 呼吸の1往復の秒数と、頭が上下する大きさ（背の高さが BREATH_H のとき。小さい人は、背に合わせて小さくなる）
+const BREATH_H = 320, BREATH_TOP = 0.76, BREATH_FOOT = 0.07;      // 呼吸で動く所：足の裏から、背の何割の高さまで動かないか・何割から上が全部動くか
 const FRAME_MS = 33;                      // 約30コマ／秒。電池を使いすぎないため
 
-/** feet は、足の裏の場所（足もとの影を置く）。絵は Tools/draw-stand/repaint.py が書き出す（敵の方を向いた絵。絵を作り直したら、feet と sway と、下の FACES も測り直す） */
-const HEROES: Record<string, { url: string; feet: [number, number, number][]; sway: Sway[] }> = {
-    kiri: { url: kiri, feet: [[136, 353, 0], [172, 339, 0]], sway: [
-        { c: [112, 112], r: [44, 34], a: [144, 94], b: [82, 128], m: [4, 9], s: 2.6 },        // なびく布
-        { c: [153, 52], r: [36, 24], a: [153, 76], b: [148, 36], m: [3, 0], s: 3.4 },         // 髪
-    ] },
-    noa: { url: noa, feet: [[95, 374, 0], [191, 361, 0]], sway: [
-        { c: [176, 252], r: [17, 48], a: [174, 212], b: [170, 296], m: [6, 0], s: 2.8 },      // 腰の布
-    ] },
-    vio: { url: vio, feet: [[116, 353, 0], [152, 349, 0]], sway: [
-        { c: [88, 48], r: [34, 24], a: [120, 46], b: [62, 50], m: [2, 6], s: 2.4 },           // 帽子の羽根
-        { c: [80, 282], r: [40, 56], a: [104, 226], b: [67, 318], m: [8, 2], s: 3.0 },        // コートのすそ
-        { c: [89, 118], r: [17, 30], a: [96, 90], b: [82, 142], m: [4, 0], s: 2.6 },          // 髪の先
-    ] },
-    yuno: { url: yuno, feet: [[98, 351, 0], [152, 351, 0]], sway: [
-        { c: [198, 80], r: [18, 32], a: [198, 58], b: [198, 97], m: [5, 0], s: 2.2 },         // つえのしずく
-        { c: [118, 325], r: [80, 70], a: [118, 262], b: [118, 350], m: [6, 0], s: 3.4 },      // 服のすそ
-    ] },
-    jack: { url: jack, feet: [[94, 354, 0], [172, 347, 0]], sway: [
-        { c: [73, 270], r: [42, 58], a: [109, 216], b: [62, 300], m: [5, 9], s: 2.6 },        // コートのすそ
-        { c: [165, 145], r: [16, 24], a: [160, 120], b: [168, 160], m: [5, 0], s: 2.2 },      // えりまきの先
-        { c: [99, 44], r: [26, 20], a: [121, 48], b: [83, 42], m: [1, 5], s: 2.2 },           // 帽子の羽根
-    ] },
-};
+/** 絵の枠を、戦闘の画面に置く場所（舞台の値。左・上・幅・高さ） */
+function boxOf(at: Stand["at"]): [number, number, number, number] { return [PLACE.left + at[0] * PLACE.k, PLACE.top + at[1] * PLACE.k, at[2] * PLACE.k, at[3] * PLACE.k]; }
 
-/** 顔の場所（260×380 の絵の中の、中心と半径）。仲間の行や上の帯に、丸く切り抜いて出す */
-const FACES: Record<string, [number, number, number]> = { kiri: [157, 62, 34], noa: [149, 64, 34], vio: [134, 76, 38], yuno: [118, 78, 36], jack: [131, 68, 38] };
+/** 戦闘の画面での、絵の左と右のはし（選ぶ画面で、大きな武器の人を、両わきの文字にかからない所へ寄せるため）。動く絵のあるキャラは、体のまわりだけなので寄せない */
+export function heroSpan(id: string): [number, number] | null
+{
+    const h = STANDS[id];
+    if (!h || RIGS[id]) return null;
+    const [x, , w] = boxOf(h.at);
+    return [x, x + w];
+}
+
+/** 枠の広いキャラ（大鎌など）の、枠の置き場所。ほかのキャラは style.css のまま（空の文字） */
+export function heroStyle(id: string): string
+{
+    const h = STANDS[id];
+    if (!h || RIGS[id] || (h.at[2] === W && h.at[3] === H)) return "";
+    const [x, y, w, t] = boxOf(h.at);
+    return ' style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;width:" + w.toFixed(1) + "px;height:" + t.toFixed(1) + 'px"';
+}
 
 /** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
 export function faceHtml(id: string, size: number): string
 {
-    const f = FACES[id], h = HEROES[id];
-    if (!f || !h) return "";
-    const k = size / (f[2] * 2);
-    return '<i style="background:url(' + h.url + ") " + (-(f[0] - f[2]) * k).toFixed(1) + "px " + (-(f[1] - f[2]) * k).toFixed(1) + "px/" + (W * k).toFixed(1) + 'px auto no-repeat"></i>';
+    const h = STANDS[id];
+    if (!h) return "";
+    const [x, y, r] = h.face, k = size / (r * 2);
+    return '<i style="background:url(' + h.url + ") " + ((h.at[0] - x + r) * k).toFixed(1) + "px " + ((h.at[1] - y + r) * k).toFixed(1) + "px/" + (h.at[2] * k).toFixed(1) + 'px auto no-repeat"></i>';
 }
 
 /** 立ち絵（止まった絵）。大きさは、置く側の CSS で決める。絵がまだ無いキャラは、空の文字を返す */
-export const standHtml = (id: string): string => HEROES[id] ? '<img src="' + HEROES[id].url + '" alt="">' : "";
+export const standHtml = (id: string): string => STANDS[id] ? '<img src="' + STANDS[id].url + '" alt="">' : "";
 
 const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 varying vec2 v;uniform sampler2D tex;uniform float t;
-uniform vec4 area[${MAX_SWAY}];uniform vec4 axis[${MAX_SWAY}];uniform vec3 move[${MAX_SWAY}];
+uniform vec4 area[${MAX_SWAY}];uniform vec4 axis[${MAX_SWAY}];uniform vec3 move[${MAX_SWAY}];uniform vec4 at;uniform vec3 breath;
 void main(){
-  vec2 q=v*vec2(${W}.,${H}.),d=vec2(0.);
-  d.y-=${BREATH_Y.toFixed(1)}*(.5-.5*cos(t*6.2832/${BREATH_SEC.toFixed(1)}))*smoothstep(330.,110.,q.y);
+  vec2 q=at.xy+v*at.zw,d=vec2(0.);
+  d.y-=breath.z*(.5-.5*cos(t*6.2832/${BREATH_SEC.toFixed(1)}))*(1.-smoothstep(breath.y,breath.x,q.y));
   for(int i=0;i<${MAX_SWAY};i++){
     vec4 e=area[i],x=axis[i];vec3 m=move[i];
     if(m.z<=0.)continue;
@@ -98,7 +100,7 @@ void main(){
     float in_=1.-smoothstep(.55,1.,length(k)),far=clamp(dot(q-x.xy,l)/dot(l,l),0.,1.2);
     d+=m.xy*in_*far*sin(t*6.2832/m.z-far*1.8);
   }
-  vec2 u=(q-d)/vec2(${W}.,${H}.);
+  vec2 u=(q-d-at.xy)/at.zw;
   gl_FragColor=(u.x<0.||u.y<0.||u.x>1.||u.y>1.)?vec4(0.):texture2D(tex,u);
 }`;
 
@@ -108,7 +110,7 @@ let broken = false, shown = "", raf = 0, last = 0;
 const images: Record<string, HTMLImageElement> = {};
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;   // 「動きを減らす」設定の端末では動かさない
 
-export const hasHero = (id: string): boolean => id in HEROES;
+export const hasHero = (id: string): boolean => id in STANDS;
 
 /** 動きのあるキャラ（骨組みか、コマ送りか、全部のこまの絵）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
 interface Actor
@@ -232,7 +234,7 @@ function warm(id: string): void { if (playing.has(id) && !calm()) void makeRig(i
 /** 絵を先に読んでおく（最初の戦闘で待たせない）。mine＝自分が遊んでいるキャラ。動きの大きい絵は、このときだけ読む（選ぶ画面で、全員の分を読まないように） */
 export function preloadHero(id: string, mine = false): void
 {
-    const h = HEROES[id];
+    const h = STANDS[id];
     const r = RIGS[id];
     if (r && !rigReady[id]) rigReady[id] = r.urls.map(u => { const im = new Image(); im.onload = () => { warm(id); mountHero(); }; im.onerror = () => { rigFailed.add(id); mountHero(); }; im.src = u; return im; });
     if (mine && r?.later && !calm()) { playing.add(id); preloadCels(r.later); warm(id); }
@@ -247,7 +249,6 @@ function setup(): boolean
     if (gl) return true;
     if (broken) return false;
     canvas = document.createElement("canvas");
-    canvas.width = W * 2; canvas.height = H * 2;
     gl = canvas.getContext("webgl", { premultipliedAlpha: true });
     const g = gl, pr = g?.createProgram() ?? null;
     if (!g || !pr) { broken = true; gl = null; return false; }
@@ -265,7 +266,7 @@ function setup(): boolean
     g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
     const tex = g.createTexture(), points = g.getParameter(g.ARRAY_BUFFER_BINDING) as WebGLBuffer | null, cv = canvas;
     g.bindTexture(g.TEXTURE_2D, tex);
-    relight = new Relight(g, () => cv.offsetWidth, [0.08, 0.93], 0.35);       // 1枚の絵には、うすい光のふちが焼きこまれているので落とす
+    relight = new Relight(g, () => cv.offsetWidth, [0, 1]);
     restore = () => { g.useProgram(pr); g.bindTexture(g.TEXTURE_2D, tex); g.bindBuffer(g.ARRAY_BUFFER, points); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0); };
     for (const [k, val] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]] as const) g.texParameteri(g.TEXTURE_2D, k, val);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -277,10 +278,10 @@ function setup(): boolean
 
 function still(box: HTMLElement, id: string): void
 {
-    const h = HEROES[id];
+    const h = STANDS[id];
     if (!h) return;
     box.innerHTML = '<img src="' + h.url + '" alt="">';
-    addShade(box, [0, 0, W, H]); moveShade(h.feet);
+    addShade(box, h.at); moveShade(stand(h));
 }
 
 // ---- 足もとの影。影が無いと、背景の床に立って見えない。左右の足の下に濃い影、間に広く薄い影を置き、足の動きに付いていく ----
@@ -294,6 +295,9 @@ function addShade(box: HTMLElement, view: [number, number, number, number]): voi
     box.prepend(shade);
     shadeView = view; shadeK = box.offsetWidth / view[2];
 }
+
+/** 立ったままの足。3つめは、床から上げた高さ */
+const stand = (h: Stand): [number, number, number][] => h.feet.map(([x, y]) => [x, y, 0]);
 
 function moveShade(feet: [number, number, number][]): void
 {
@@ -330,7 +334,7 @@ function loop(now: number): void
 /** 画面を作り直したあとに呼ぶ。id="hero" の枠があれば、絵を入れて動かす */
 export function mountHero(): void
 {
-    const box = document.getElementById("hero"), id = box?.dataset.char ?? "", h = HEROES[id];
+    const box = document.getElementById("hero"), id = box?.dataset.char ?? "", h = STANDS[id];
     if (!box || !h) return;
     preloadHero(id);
     if (mountRig(box, id)) return;
@@ -340,6 +344,11 @@ export function mountHero(): void
     if (!setup() || !gl || !prog || !canvas) { still(box, id); return; }
     if (shown !== id)
     {
+        const tall = h.sole - h.head, [x, y, w, t] = h.at;
+        canvas.width = w * 2; canvas.height = t * 2; gl.viewport(0, 0, w * 2, t * 2);
+        if (relight) relight.body = [(h.head - y) / t, (h.sole - y) / t];
+        gl.uniform4f(gl.getUniformLocation(prog, "at"), x, y, w, t);
+        gl.uniform3f(gl.getUniformLocation(prog, "breath"), h.sole - tall * BREATH_FOOT, h.sole - tall * BREATH_TOP, BREATH_Y * tall / BREATH_H);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
         const pad = Array.from({ length: MAX_SWAY }, (_, i) => h.sway[i]);
         gl.uniform4fv(gl.getUniformLocation(prog, "area"), pad.flatMap(s => s ? [...s.c, ...s.r] : [0, 0, 1, 1]));
@@ -348,7 +357,7 @@ export function mountHero(): void
         shown = id;
     }
     box.replaceChildren(canvas);
-    addShade(box, [0, 0, W, H]); moveShade(h.feet);
+    addShade(box, h.at); moveShade(stand(h));
     draw(performance.now());
     if (!raf) raf = requestAnimationFrame(loop);
 }

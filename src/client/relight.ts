@@ -58,7 +58,7 @@ export class Relight
     private broken = false;
 
     /** stageW＝この画面が舞台（800×450）で占める幅。body＝頭のてっぺんと足の裏の高さ（画面の上が0、下が1）。trim＝絵に焼きこまれた、うすい光のふちを落とす濃さ */
-    constructor(private readonly gl: WebGLRenderingContext, private readonly stageW: () => number, private readonly body: readonly [number, number], private readonly trim = 0) { }
+    constructor(private readonly gl: WebGLRenderingContext, private readonly stageW: () => number, public body: readonly [number, number], private readonly trim = 0) { }
 
     /** 光を当てるなら true。このあと描いたものは、end() まで本番の画面に出ない */
     begin(): boolean

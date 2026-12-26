@@ -178,17 +178,21 @@ def finish(raw, fix):
     return glow(im, fix.get("glow", []), fix.get("stars", [])) if "glow" in fix or "stars" in fix else im
 
 
+def latest(i):
+    """その人の、いまの絵（3案ある人は、おすすめか、決まった案。描き直していない人は、いまの立ち絵）の場所と、頭と足の場所"""
+    best = f"{i}{BOOK['best'].get(i)}"
+    for a in (AGAIN["now"], PICS):
+        for k in (i, best):
+            if k in a:
+                return OUT / f"{k}.webp", a[k]
+    now = ideas.BOOK["now"][i]
+    return ideas.SRC / now["src"], now
+
+
 def line(out):
-    """いまの20人：確定した人と、描き直した絵（3案ある人は、おすすめか、決まった案）"""
-    who, row = ideas.BOOK["tall"], []
-    for i in sorted(who, key=lambda i: -who[i]["cm"]):
-        best = f"{i}{BOOK['best'].get(i)}"
-        k = next(((k, a) for a in (AGAIN["now"], PICS) for k in (i, best) if k in a), None)
-        if k:
-            row.append((i, OUT / f"{k[0]}.webp", k[1][k[0]]))
-        else:
-            row.append((i, ideas.SRC / ideas.BOOK["now"][i]["src"], ideas.BOOK["now"][i]))
-    ideas.shelf(row, out)
+    """いまの20人を、身長の高い順に並べる"""
+    who = ideas.BOOK["tall"]
+    ideas.shelf([(i, *latest(i)) for i in sorted(who, key=lambda i: -who[i]["cm"])], out)
 
 
 def main():

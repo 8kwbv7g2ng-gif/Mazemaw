@@ -250,22 +250,6 @@ def plan(work, names):
     return todo
 
 
-def put(big, job, name):
-    """描いた大きさの立ち絵の向きをそろえ、ゲームの枠（260×380 の2倍）に置いて書き出す。tall＝枠の中の背の高さ、floor＝床の y、x＝足の真ん中の場所。
-    ゲームの絵には、暗い画面で形が見えるように、後ろへ薄い光を焼き込む（tools/make-hero-art.py と同じ）"""
-    s = cut.small(turn.turn(name, big), job["tall"] / big.height)
-    c = Image.new("RGBA", (520, 760))
-    x, y = round(job["x"] - cut.feet(s)), job["floor"] - s.height
-    if x < 0 or y < 0 or x + s.width > 520:
-        print(f"  注意：{name} が枠からはみ出します（{x}, {y}, 幅 {s.width}）")
-    c.paste(s, (x, y))
-    glow = Image.new("RGBA", c.size, SET["who"][job["who"]]["glow"])
-    glow.putalpha(c.getchannel("A").filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * .55)))
-    glow.alpha_composite(c)
-    glow.save(ROOT / job["game"], quality=88, method=6)
-    print(name, big.size, "→", s.size, "左上", (x, y))
-
-
 def sheet(todo, job, name):
     """動きのもとの絵：元の絵と同じ大きさ・同じ場所に、もどして並べる（切り分ける道具の、測った位置がそのまま使える）。only で選ばなかった物は、書き出さない"""
     c = Image.new("RGB", todo[0]["size"], (0, 255, 0) if SET["who"][job["who"]]["bg"] == "green" else (0, 0, 255))
@@ -305,9 +289,9 @@ def main():
             continue
         for d in mine:
             d["art"] = tone(d["clear"], Image.open(done(d)), {**SET["who"][job["who"]], **job}, *(job.get(what, {}).get(str(d["k"]), ()) for what in ("wipe", "line", "fine", "spot", "keep")))
-        if "game" in job:
+        if "cut" in job:                                     # 立ち絵。ゲームの大きさの絵にするのは game.py
             finish.trim(mine[0]["art"]).save(ROOT / job["cut"], quality=93, method=6)
-            put(turn.source(n), job, n)                      # 書き出した絵を読み直すのは、turn.py だけを動かしたときと同じ絵になるように
+            turn.turn(n, turn.source(n))                     # 書き出した絵を読み直すのは、turn.py だけを動かしたときと同じ絵になるように
         if "sheet" in job:
             sheet(mine, job, n)
 

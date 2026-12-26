@@ -4,7 +4,7 @@
 import { activesOf, CHARACTERS, charDef, isPlayable, LobbyPlayer, MAX_FLOOR, ownCards, passiveOptions, PLAYABLE, roleName } from "../core";
 import { sayHtml } from "./cardtext";
 import { cardHtml } from "./cardview";
-import { faceHtml, standHtml } from "./hero";
+import { faceHtml, heroSpan, heroStyle, standHtml } from "./hero";
 import { face } from "./hud";
 import { SIZE } from "./skin";
 import { esc } from "./text";
@@ -18,19 +18,21 @@ const TEAM = { top: 58, step: 45, face: 34 } as const;
 const OK_AT = "left:566px;top:244px;width:220px;height:48px";
 /** パッシブの一覧。3階×3つ。x＝札の左端（その左に階の名前）、w・h＝札の大きさ、gap＝札の間 */
 const PASSIVE = { x: 62, top: 72, w: 236, h: 96, gap: 8 } as const;
+/** 中央のキャラ。x・y＝足もとの場所、scale＝戦闘の絵を何倍にするか、foot＝その足もとの、戦闘での場所（style.css の .hero のまん中）、left・right＝大鎌などの広い絵を収める範囲（両わきの文字にかからない所） */
+const STAGE = { x: 400, y: 290, scale: 1.65, foot: [221, 212], left: 250, right: 560, lock: 34 } as const;
 /** 役割の印。ほかの画面で使っている絵から、意味の近い物を選んだ（仮） */
 const ROLE_ICON: Record<string, string> = { attack: "fight", defense: "shield", support: "horn", heal: "heart", luck: "coin" };
 
 const GROUP_W = TILE.w * 2 + TILE.gap;
 const LEFT = (SIZE.stageW - PLAYABLE.length * GROUP_W - (PLAYABLE.length - 1) * TILE.group) / 2;
 
-/** 顔の札1枚。まだ使えないキャラは、絵が無いので錠前を出す。who＝そのキャラを先に選んだ、ほかの人の名前 */
+/** 顔の札1枚。まだ使えないキャラは、暗くした顔に錠前を重ねる。who＝そのキャラを先に選んだ、ほかの人の名前 */
 function tile(id: string, name: string, sel: string, who: string, x: number, y: number): string
 {
     const open = isPlayable(id);
     return '<button class="chrt ' + (open ? "chr" : "chrlock") + (id === sel ? " on" : "") + (who ? " taken" : "") + '"' + (who ? " disabled" : "") + ' data-act="char" data-id="' + id + '" aria-pressed="' + (id === sel) + '"' + (open ? "" : ' title="まだ使えない"') +
         ' style="left:' + x + "px;top:" + y + "px;width:" + TILE.w + "px;height:" + TILE.h + 'px">' +
-        (open ? faceHtml(id, TILE.w + TILE.bleed * 2) : uiIcon("lock", 20)) + "<b>" + esc(name) + "</b>" + (who ? "<em>" + who + "</em>" : "") + "</button>";      // 札が斜めなので、顔は左右へ bleed だけ広く描く
+        faceHtml(id, TILE.w + TILE.bleed * 2) + (open ? "" : uiIcon("lock", 18)) + "<b>" + esc(name) + "</b>" + (who ? "<em>" + who + "</em>" : "") + "</button>";      // 札が斜めなので、顔は左右へ bleed だけ広く描く
 }
 
 /** 役割1つ分（名前と、4人の札）。使えるキャラを先頭に置く */
@@ -39,6 +41,16 @@ function group(role: string, k: number, sel: string, others: readonly LobbyPlaye
     const x0 = LEFT + k * (GROUP_W + TILE.group), four = CHARACTERS.filter(c => c.role === role).sort((a, b) => Number(isPlayable(b.id)) - Number(isPlayable(a.id)));
     return '<div class="abs hd chrrole" style="left:' + x0 + "px;top:" + TILE.label + "px;width:" + GROUP_W + 'px">' + uiIcon(ROLE_ICON[role] ?? "", 18) + esc(roleName(role)) + "</div>" +
         four.map((c, i) => tile(c.id, c.name, sel, others.filter(p => p.char === c.id).map(p => esc(p.name)).join("・"), x0 + i % 2 * (TILE.w + TILE.gap), TILE.top + Math.floor(i / 2) * (TILE.h + TILE.gapY))).join("");
+}
+
+/** 中央：戦闘と同じ部品（hero.ts）で動くキャラ。#hero の中の絵は、動く絵が読めるまでの代わり。まだ使えないキャラは、足もとに錠前を出す */
+function center(sel: string, locked: boolean): string
+{
+    const { x, y, scale, foot, left, right, lock } = STAGE, span = heroSpan(sel);
+    const [l, r] = (span ?? [foot[0], foot[0]]).map(v => x + (v - foot[0]) * scale) as [number, number];
+    const by = r - l > right - left ? (left + right - l - r) / 2 : Math.max(0, left - l) - Math.max(0, r - right);      // はみ出す分だけ、横へ寄せる
+    return '<div class="chrstage" style="transform-origin:' + foot[0] + "px " + foot[1] + "px;transform:translate(" + (x - foot[0] + by).toFixed(1) + "px," + (y - foot[1]) + "px) scale(" + scale + ')"><div class="abs hero" id="hero" data-char="' + sel + '"' + heroStyle(sel) + ">" + standHtml(sel) + "</div></div>" +
+        (locked ? '<div class="abs chrkey" style="left:' + (x + by - lock / 2).toFixed(1) + "px;top:" + (y - lock + 4) + 'px">' + uiIcon("lock", lock) + "</div>" : "");
 }
 
 /** 右：名前・役割・得意なこと・人がら。data の trait は「得意なこと：人がら」の形 */
@@ -85,8 +97,7 @@ export function charPassivesHtml(sel: string): string
 export function charSelectHtml(sel: string, players: readonly LobbyPlayer[], me: number, status: string): string
 {
     const others = players.filter(p => p.i !== me), room = players.length > 0, lost = others.some(p => p.char === sel), locked = !isPlayable(sel), no = lost || locked, name = esc(charDef(sel)?.name ?? "");
-    // 中央のキャラは、戦闘と同じ部品（hero.ts）で動かす。#hero の中の絵は、動く絵が読めるまでの代わり
-    return (locked ? '<div class="abs chrnone">' + uiIcon("lock", 120, 0.5) + "</div>" : '<div class="chrstage"><div class="abs hero" id="hero" data-char="' + sel + '">' + standHtml(sel) + "</div></div>") +
+    return center(sel, locked) +
         '<div class="abs hd chrtitle">キャラを選ぼう</div>' + about(sel) + (room ? team(players, me) + '<div class="abs chrstatus">' + esc(status) + "</div>" : profile(sel)) +
         PLAYABLE.map((c, k) => group(c.role, k, sel, others)).join("") +
         '<button class="btn" data-act="chrpas" style="left:566px;top:10px;width:116px;height:40px">パッシブ</button>' +
