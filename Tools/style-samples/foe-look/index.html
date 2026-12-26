@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>迷宮の敵 99体の案</title>
+<meta name="claude:search" content="ゲームの敵を作りなおす案。3つの階ごとに、ふつうの敵30体とボス3体、あわせて99体の見た目と能力を絵つきで並べたもの。敵ごとの強み、行動、倒し方、作る手間が分かり、強みの型でしぼりこんで、気に入った敵に印を付けられる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&amp;family=Zen+Maru+Gothic:wght@500;700&amp;display=swap">
+<style>
+:root{--paper:#1e1a24;--panel:#2f2838;--deep:#14111a;--tile:#3d3448;--line:#574c63;--ink:#e8dcc0;--text:#efe6d0;--sub:#c3b9a8;--gold:#ffb85c;--pink:#f0a097}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--text);font:500 16px/1.75 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic UI",sans-serif;line-break:strict;overflow-wrap:anywhere;padding-bottom:96px}
+h1,h2,h3,h4,h5{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.35;margin:0;color:var(--ink);word-break:auto-phrase}
+p,ul,ol,dl,dd{margin:0;padding:0}
+button,select{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.top{padding:28px 0 0;background:linear-gradient(#2a2333,var(--paper))}
+.top h1{font-size:clamp(30px,7.4vw,46px)}
+.top .lead{max-width:44em;margin-top:12px}
+.top .lead+.lead{color:var(--sub);margin-top:8px}
+.parade{display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:22px;padding:0 4px;border-bottom:3px solid #0f0c14;overflow:hidden}
+.parade img{display:block;width:auto;height:10.6vw}
+.parade img:nth-child(3n+2){height:18vw}
+.bar{position:sticky;top:0;z-index:5;background:var(--deep);border-bottom:2px solid #0a080d}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:1180px;margin:0 auto;padding:6px 10px}
+.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:12px 9px 13px 8px;text-decoration:none;color:var(--sub);line-height:1.25;font-size:14px;border:2px solid transparent}
+.tabs b{font:400 19px/1.2 "Yusei Magic","Zen Maru Gothic",sans-serif}
+.tabs a[aria-current=true]{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.tabs a[aria-current=true] b{color:var(--gold)}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px 0 0;align-items:start}
+.tools details[open],.tools .hit{grid-column:1/-1}
+.tools label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+.tools select{min-height:46px;width:100%;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--text)}
+.tools .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.openall{min-height:46px;border-radius:11px 8px 12px 9px;border:2px solid var(--line);background:none;padding:6px 14px;cursor:pointer;margin-left:auto}
+.hit{color:var(--gold)}
+.hit:empty{display:none}
+details.help{border:2px solid var(--line);border-radius:14px 11px 15px 10px;background:var(--panel)}
+.help summary{cursor:pointer;min-height:46px;padding:9px 14px;color:var(--ink)}
+.help .hb{padding:2px 14px 16px;display:grid;gap:14px}
+.help h3{font-size:18px;color:var(--gold)}
+.help dl{display:grid;gap:2px 14px}
+.help dt{color:var(--ink);font-weight:700}
+.help dd{color:var(--sub);margin-bottom:6px}
+.floor{padding-top:14px;scroll-margin-top:66px}
+.js .floor:not(.on){display:none}
+.fhead h2{font-size:clamp(26px,6vw,36px)}
+.fhead p{color:var(--sub)}
+.scene{margin:14px 0 0}
+.scene img{display:block;width:100%;height:auto;aspect-ratio:16/7;object-fit:cover;object-position:55% 50%;border:2px solid #0f0c14;border-radius:16px 12px 18px 11px}
+.scene figcaption{color:var(--sub);font-size:14px;line-height:1.6;margin-top:6px}
+.floor h3{font-size:24px}
+.bosses{margin-top:20px}
+.bosses .note{color:var(--sub);font-size:15px;margin-bottom:12px}
+.normal{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:40px 0 0}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.group{margin-top:22px;padding-top:22px;border-top:2px solid #3a3145}
+.normal+.group{margin-top:14px;border-top:0;padding-top:0}
+.gtile h3{font-size:25px;color:var(--acc)}
+.gtile p{color:var(--sub);margin:4px 0 10px}
+.gtile ol{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.gtile a{display:grid;grid-template-columns:58px auto 1fr;align-items:center;column-gap:12px;min-height:58px;padding:5px 2px;text-decoration:none;border-bottom:1px solid #3f364a;line-height:1.4}
+.gtile a img{display:block;width:58px;height:48px;padding:3px;object-fit:contain;background:var(--stage);border-radius:10px 7px 11px 6px}
+.gtile a b{font-weight:500}
+.gtile a span{color:var(--sub);font-size:14px;text-align:right}
+.foe{display:flex;flex-direction:column;background:var(--panel);border:2px solid #0f0c14;border-radius:16px 12px 18px 11px;overflow:hidden;scroll-margin-top:78px}
+.foe.lit{border-color:var(--gold)}
+.pic{height:212px;padding:16px 14px 12px;display:flex;align-items:flex-end;justify-content:center;background:var(--stage)}
+.pic img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.boss .pic{height:270px}
+.in{display:flex;flex-direction:column;gap:12px;flex:1;padding:14px 16px 16px}
+.who{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;line-height:1.45}
+.who h4{display:inline;font-size:23px;margin-right:6px}
+.boss .who h4{font-size:26px}
+.kana{display:inline-block;font-size:13px;color:var(--sub)}
+.hp{margin-left:auto;font-weight:700;color:var(--ink);white-space:nowrap}
+.kind{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;font-size:15px;color:var(--acc);margin-bottom:-10px}
+.kind .hp{font-size:16px}
+.look{font-size:15px;line-height:1.65;color:var(--sub)}
+.power{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;background:var(--tile);border-radius:12px 9px 13px 8px;padding:10px 14px 12px}
+.power h5{font-size:19px;color:var(--gold)}
+.power .type{font-size:13px;color:var(--ink);border:1.5px solid var(--line);border-radius:99px;padding:0 9px;line-height:1.7}
+.power p{grid-column:1/-1;line-height:1.65}
+.more{display:grid;gap:2px;font-size:15px;line-height:1.6}
+.more dt{font-size:13px;color:var(--sub);margin-top:6px}
+.more ul,.more ol{list-style:none}
+.seq{display:flex;flex-wrap:wrap;gap:0 6px}
+.more .seq li{padding:0;text-indent:0}
+.more .seq li::before{content:""}
+.more .seq li+li::before{content:"→";color:var(--sub);margin-right:6px}
+.more li{padding-left:1em;text-indent:-1em}
+.more li::before{content:"・"}
+.js .more:not(.all){display:none}
+.js .foe.show .more,.js.wide .more{display:grid}
+.acts{display:flex;gap:8px;margin-top:auto;padding-top:2px}
+.acts button{flex:1 1 0;min-width:0;min-height:46px;border-radius:11px 8px 12px 9px;border:2px solid var(--line);background:none;cursor:pointer;padding:4px 6px;line-height:1.2;color:var(--text)}
+.acts .good[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a1a08;font-weight:700}
+.acts .fix[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#33110e;font-weight:700}
+.acts .open{color:var(--sub);border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+.send{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--deep);border-top:2px solid var(--gold);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.send[hidden]{display:none}
+.send .sin{max-width:1148px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.send p{flex:1 1 150px;line-height:1.4}
+.send button{min-height:46px;border:0;border-radius:11px 8px 12px 9px;background:var(--gold);color:#2a1a08;font-weight:700;padding:6px 18px;cursor:pointer}
+.send textarea{width:100%;height:96px;font:inherit;font-size:15px;background:var(--panel);color:var(--text);border:2px solid var(--line);border-radius:10px;padding:8px}
+.foot{margin-top:48px;padding:20px 0 8px;border-top:2px solid #3a3145;color:var(--sub);font-size:15px}
+#f1{--acc:#ffb85c;--stage:radial-gradient(120% 110% at 26% 22%,#8a6a55 0,#5b4b52 46%,#352d3d 100%)}
+#f2{--acc:#9fdcb6;--stage:radial-gradient(120% 110% at 26% 22%,#64897a 0,#485a61 46%,#2d303d 100%)}
+#f3{--acc:#f5a49b;--stage:radial-gradient(120% 110% at 26% 22%,#94606a 0,#634654 46%,#382c3c 100%)}
+@media (min-width:680px){
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.parade img{height:clamp(46px,7vw,92px)}
+.parade img:nth-child(3n+2){height:clamp(80px,12vw,156px)}
+.help dl{grid-template-columns:10em 1fr}
+.wrap{padding:0 24px}
+.scene img{aspect-ratio:10/3}
+}
+@media (min-width:1020px){
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.js .more:not(.all){display:grid}
+.js .acts .open,.openall{display:none}
+.pic{height:236px}
+.boss .pic{height:300px}
+.gtile{padding:10px 14px 0 2px;position:sticky;top:76px;align-self:start}
+.gtile h3{font-size:30px}
+.gtile a{grid-template-columns:96px auto 1fr;column-gap:14px;min-height:86px}
+.gtile a img{width:96px;height:74px;padding:6px}
+}
+@media (max-width:679px){.parade img:nth-child(n+7){display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>迷宮の敵 99体の案</h1>
+<p class="lead">1つの階に、ふつうの敵が30体、ボスが3体。どの敵にも、その敵だけの強みを1つずつ持たせました。気に入った敵は「いいね」、変えたい敵は「直したい」を押すと、選んだ敵をまとめてコピーできます。</p>
+<p class="lead">世界は、いままでと同じ「生きている迷宮」です。絵も、いまのゲームの敵と同じ道具・同じ塗りで描きました。まだ案なので、ゲームには入れていません。</p>
+<div class="parade" aria-hidden="true"><img src="img/a16.webp" width="540" height="396" alt="" decoding="async"><img src="img/z11.webp" width="675" height="631" alt="" decoding="async"><img src="img/a7.webp" width="388" height="540" alt="" decoding="async"><img src="img/b17.webp" width="362" height="540" alt="" decoding="async"><img src="img/z21.webp" width="675" height="654" alt="" decoding="async"><img src="img/b9.webp" width="540" height="508" alt="" decoding="async"><img src="img/c13.webp" width="409" height="540" alt="" decoding="async"><img src="img/z31.webp" width="675" height="549" alt="" decoding="async"><img src="img/c27.webp" width="540" height="432" alt="" decoding="async"></div>
+</div></header>
+<nav class="bar" aria-label="階をえらぶ"><div class="tabs"><a href="#f1" data-floor="1" aria-current="true"><b>1階</b><i style="font-style:normal" data-name="石の回廊">石の回廊</i></a><a href="#f2" data-floor="2" aria-current="false"><b>2階</b><i style="font-style:normal" data-name="あばらの通路">あばらの通路</i></a><a href="#f3" data-floor="3" aria-current="false"><b>3階</b><i style="font-style:normal" data-name="心臓の間">心臓の間</i></a></div></nav>
+<main class="wrap">
+<div class="tools">
+<details class="help"><summary>カードの見かた</summary><div class="hb">
+<div><h3>数字</h3><p>体力（HP）もダメージも、いまのゲームの強さに合わせた目安です。遊んで測ってから直します。体力は、いまの敵と同じ「もとの数字」です。ゲームの中では、遊ぶ人数に合わせて、ふつうの敵は約1.4〜2.5倍、ボスは約1〜3.8倍になります。</p></div>
+<div><h3>行動の順</h3><p>左から順に行い、最後までいくと、はじめにもどります。</p></div>
+<div><h3>作る手間</h3><dl><dt>小　3体</dt><dd>いまのゲームの仕組みだけで作れる。</dd><dt>中　33体</dt><dd>いまの仕組みに、少し足せば作れる。</dd><dt>大　54体とボス9体</dt><dd>新しい仕組みを作ってから入れる。</dd></dl></div>
+<div><h3>強みの型</h3><dl><dt>そだつ　8体</dt><dd>時間がたつほど、または決まったことが起きるたびに、強くなる。</dd><dt>ためて大技　9体</dt><dd>力をためて、決まった番に大きな一撃を出す。</dd><dt>手数　6体</dt><dd>弱い攻撃を、何回も当ててくる。</dd><dt>かたい　12体</dt><dd>ダメージをへらす、かわす、守りを積む。</dd><dt>しぶとい　11体</dt><dd>回復したり、倒れてももどってきたりする。</dd><dt>しかえし　8体</dt><dd>攻撃すると、やり返してくる。</dd><dt>なかまを助ける　13体</dt><dd>ほかの敵を守る、治す、呼ぶ、強くする。</dd><dt>じゃま・ぬすむ　14体</dt><dd>カードやエネルギーのじゃまをしたり、取っていったりする。</dd><dt>きまりを変える　9体</dt><dd>その敵がいる間だけの、特別なきまりができる。</dd></dl></div>
+</div></details>
+<details class="help"><summary>しぼりこむ</summary><div class="hb"><div class="row"><label>強みの型<select id="type"><option value="">すべて</option><option value="そだつ">そだつ</option><option value="ためて大技">ためて大技</option><option value="手数">手数</option><option value="かたい">かたい</option><option value="しぶとい">しぶとい</option><option value="しかえし">しかえし</option><option value="なかまを助ける">なかまを助ける</option><option value="じゃま・ぬすむ">じゃま・ぬすむ</option><option value="きまりを変える">きまりを変える</option></select></label><label>作る手間<select id="need"><option value="">すべて</option><option value="0">小</option><option value="1">中</option><option value="2">大</option></select></label></div></div></details>
+<p class="hit" role="status"></p>
+</div>
+
+<section class="floor" id="f1" data-floor="1" aria-labelledby="h1">
+<div class="fhead"><h2 id="h1">1階　石の回廊</h2><p>迷宮の口。ふつうの敵 30体と、ボス 3体。</p></div>
+<figure class="scene"><img src="img/scene1.webp" width="1600" height="480" alt="いまのゲームの背景に、キリと「腹ぺこ箱」が向かい合って立っている見本" decoding="async"><figcaption>いまのゲームの背景に、いまのキャラ（キリ）と、新しい敵「腹ぺこ箱」を置いた見本</figcaption></figure>
+<div class="bosses"><h3>ボス</h3><p class="note">3体のうち、どれが出るかは毎回かわる、という考えで作りました。</p><div class="grid">
+<article class="foe boss" id="z11" data-name="迷宮の大あご">
+<div class="pic"><img src="img/z11.webp" width="675" height="631" alt="迷宮の大あごの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮そのもの<span class="hp">HP 123</span></p>
+<div class="who"><div><h4>迷宮の大あご</h4> <span class="kana">めいきゅうのおおあご</span></div></div>
+<p class="look">入口の門が立ち上がった、石の大あご。歯は墓石ほどあり、両わきのたいまつが目のように燃える。</p>
+<div class="power"><h5>開いて、吸って、かみ砕く</h5><span class="type">大事：合わせる</span><p>3ターンで1回り。口が開いた番は奥の舌が見えて、受けるダメージが1.5倍になる。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>口を開ける（弱点が見える）</li><li>吸いこむ：1人に 16＋全員の手札を1枚ずつ口の中へ</li><li>かみ砕く：全員に 11＋のみこんだカード1枚につき 2</li></ul></dd><dt>体力が半分になると</dt><dd>歯が抜けて「歯ころ」が2体落ちる。舌が1人をつかみ、仲間が15ダメージ当てると助かる。</dd><dt>倒し方</dt><dd>口が開く番に、全員の強いカードを合わせる。</dd><dt>1人で遊ぶとき</dt><dd>のみこむカードは1枚だけ。舌は、自分で振りほどける。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z11" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z11" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z12" data-name="首なし騎士と、しゃべる首">
+<div class="pic"><img src="img/z12.webp" width="675" height="521" alt="首なし騎士と、しゃべる首の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">のまれた者<span class="hp">HP 体 85＋首 45</span></p>
+<div class="who"><div><h4>首なし騎士と、しゃべる首</h4> <span class="kana">くびなしきしと、しゃべるくび</span></div></div>
+<p class="look">台座から降りた石の騎士像。首は足もとで転がりながら、えらそうに命令を出している。</p>
+<div class="power"><h5>二つで一人</h5><span class="type">大事：手分けする</span><p>体と首は、別々の敵。首が命令した技を、体が次の番に出す。片方だけ倒すと、2ターンで半分の体力でもどる。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>首：次の技を命令＋かみつく 8</li><li>体：大剣 16（1人）か、なぎ払い 11（全員）</li></ul></dd><dt>体力が半分になると</dt><dd>首が、命令を2つ同時に出す。</dd><dt>倒し方</dt><dd>2組に分かれて、体と首を同じころに倒しきる。</dd><dt>1人で遊ぶとき</dt><dd>もどるまでが、3ターンにのびる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z12" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z12" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z13" data-name="かがり火の巨像">
+<div class="pic"><img src="img/z13.webp" width="675" height="594" alt="かがり火の巨像の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮の番人<span class="hp">HP 130</span></p>
+<div class="who"><div><h4>かがり火の巨像</h4> <span class="kana">かがりびのきょぞう</span></div></div>
+<p class="look">頭が大きなかがり火になった、石の巨人。肩と手の4つの火皿に、1つずつ火がともっていく。</p>
+<div class="power"><h5>四つの火</h5><span class="type">大事：育つ前に止める</span><p>毎ターン火が1つともり、火の数だけ攻撃が強くなる。みんなの攻撃が決まった回数当たるか、守りを決まった量積むと、火が1つ消える。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>石のこぶし 10＋火の数×3（1人）</li><li>火の粉 6＋火の数（全員）</li><li>火が4つそろうと、大かがり火 22・やけど（全員）</li></ul></dd><dt>体力が半分になると</dt><dd>床が燃え、カードを出すたびに1ダメージ。</dd><dt>倒し方</dt><dd>攻める人と守る人、どちらでも火を消せる。早めに消す。</dd><dt>1人で遊ぶとき</dt><dd>火を消すのに要る回数と量が、1人分になる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z13" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z13" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article></div></div>
+<div class="normal"><h3>ふつうの敵</h3><button type="button" class="openall" aria-pressed="false">くわしい説明も全部出す</button></div>
+<div class="group grid"><div class="gtile"><h3>歯と石のなかま</h3><p>迷宮の歯と、かみくだいた石から生まれた。</p><ol><li data-for="a1"><a href="#a1"><img src="img/a1.webp" width="540" height="324" alt="" loading="lazy" decoding="async"><b>歯ころ</b><span>くっつく</span></a></li><li data-for="a2"><a href="#a2"><img src="img/a2.webp" width="540" height="395" alt="" loading="lazy" decoding="async"><b>はさみ床</b><span>口を開けて待つ</span></a></li><li data-for="a3"><a href="#a3"><img src="img/a3.webp" width="540" height="519" alt="" loading="lazy" decoding="async"><b>かみしめ扉</b><span>通せんぼ</span></a></li><li data-for="a4"><a href="#a4"><img src="img/a4.webp" width="540" height="530" alt="" loading="lazy" decoding="async"><b>壁の寝顔</b><span>眠りが浅い</span></a></li><li data-for="a5"><a href="#a5"><img src="img/a5.webp" width="421" height="540" alt="" loading="lazy" decoding="async"><b>がれき組み</b><span>くずれて身軽</span></a></li></ol></div>
+<article class="foe" id="a1" data-type="そだつ" data-need="2" data-name="歯ころ">
+<div class="pic"><img src="img/a1.webp" width="540" height="324" alt="歯ころの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>歯ころ</h4> <span class="kana">はころ</span></div><span class="hp">HP 28</span></div>
+<p class="look">抜け落ちた迷宮の歯が、石ころをかじって丸まったもの。体の半分が口。</p>
+<div class="power"><h5>くっつく</h5><span class="type">そだつ</span><p>2体いると、3ターン目に1つに合体する。体力も攻撃も、2体を足した「大歯ころ」になる。</p></div>
+<dl class="more" id="m-a1"><dt>行動の順</dt><dd><ol class="seq"><li>かじる 5</li><li>かじる 5</li><li>転がる 12</li></ol></dd><dt>倒し方</dt><dd>3ターン目までに、どちらか1体を倒しきる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a1" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a1" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a1">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a2" data-type="しかえし" data-need="2" data-name="はさみ床">
+<div class="pic"><img src="img/a2.webp" width="540" height="395" alt="はさみ床の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>はさみ床</h4> <span class="kana">はさみゆか</span></div><span class="hp">HP 40</span></div>
+<p class="look">床石が2枚、貝のように開くわな。ふちにずらりと歯が生え、奥から舌がのぞく。</p>
+<div class="power"><h5>口を開けて待つ</h5><span class="type">しかえし</span><p>口が開いている番に攻撃すると、1回ごとに4かまれる。閉じている番は、かたい（守り8）。</p></div>
+<dl class="more" id="m-a2"><dt>行動の順</dt><dd><ol class="seq"><li>口を開けて待つ</li><li>閉じてかむ 14・守り 8</li></ol></dd><dt>倒し方</dt><dd>閉じた番に攻める。開いた番は、強い一撃だけにする。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a2" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a2" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a2">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a3" data-type="なかまを助ける" data-need="2" data-name="かみしめ扉">
+<div class="pic"><img src="img/a3.webp" width="540" height="519" alt="かみしめ扉の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>かみしめ扉</h4> <span class="kana">かみしめとびら</span></div><span class="hp">HP 52</span></div>
+<p class="look">ちょうつがいごと歩きだした、石わくの扉。真ん中の口を食いしばって、通路をふさぐ。</p>
+<div class="power"><h5>通せんぼ</h5><span class="type">なかまを助ける</span><p>この扉が立っている間、後ろの敵をねらえない（全体攻撃はとどく）。</p></div>
+<dl class="more" id="m-a3"><dt>行動の順</dt><dd><ol class="seq"><li>ふさぐ（守り 8）</li><li>体当たり 8</li><li>体当たり 8</li></ol></dd><dt>倒し方</dt><dd>扉から倒すか、全体攻撃で後ろをけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a3" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a3" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a3">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a4" data-type="ためて大技" data-need="2" data-name="壁の寝顔">
+<div class="pic"><img src="img/a4.webp" width="540" height="530" alt="壁の寝顔の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>壁の寝顔</h4> <span class="kana">かべのねがお</span></div><span class="hp">HP 56</span></div>
+<p class="look">壁からはがれた、大きな石の顔。苔の髪をはやし、よだれも苔。いびきをかいている。</p>
+<div class="power"><h5>眠りが浅い</h5><span class="type">ためて大技</span><p>はじめの4ターンは眠っている。1ターンに攻撃を3回当てると起きて、毎ターン17の頭突き。</p></div>
+<dl class="more" id="m-a4"><dt>行動の順</dt><dd><ol class="seq"><li>いびき（何もしない）</li><li>起きたら頭突き 17</li></ol></dd><dt>倒し方</dt><dd>1ターンに2回までの攻撃で、起こさずにけずる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a4" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a4" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a4">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a5" data-type="手数" data-need="1" data-name="がれき組み">
+<div class="pic"><img src="img/a5.webp" width="421" height="540" alt="がれき組みの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>がれき組み</h4> <span class="kana">がれきぐみ</span></div><span class="hp">HP 50</span></div>
+<p class="look">崩れた壁の石が、人の形に積み上がったもの。石のすきまから灯りがもれる。</p>
+<div class="power"><h5>くずれて身軽</h5><span class="type">手数</span><p>体力がへるほど石が落ちて、攻撃の回数がふえる（1回→2回→4回）。</p></div>
+<dl class="more" id="m-a5"><dt>行動の順</dt><dd><ol class="seq"><li>なぐる 10</li><li>残り3分の2で 6×2回</li><li>残り3分の1で 4×4回</li></ol></dd><dt>倒し方</dt><dd>残り3分の1からは、一気に倒しきる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a5" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a5" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a5">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>のどの灯りのなかま</h3><p>迷宮ののどで燃える火に、命がやどった。</p><ol><li data-for="a6"><a href="#a6"><img src="img/a6.webp" width="445" height="540" alt="" loading="lazy" decoding="async"><b>ろうの子</b><span>とけるほど熱い</span></a></li><li data-for="a7"><a href="#a7"><img src="img/a7.webp" width="388" height="540" alt="" loading="lazy" decoding="async"><b>つりランタン</b><span>照らす</span></a></li><li data-for="a8"><a href="#a8"><img src="img/a8.webp" width="540" height="384" alt="" loading="lazy" decoding="async"><b>火食い蛾</b><span>ひらり</span></a></li><li data-for="a9"><a href="#a9"><img src="img/a9.webp" width="537" height="540" alt="" loading="lazy" decoding="async"><b>燭台ぐも</b><span>五つの火</span></a></li><li data-for="a10"><a href="#a10"><img src="img/a10.webp" width="352" height="540" alt="" loading="lazy" decoding="async"><b>すすけ坊主</b><span>けむに巻く</span></a></li></ol></div>
+<article class="foe" id="a6" data-type="そだつ" data-need="1" data-name="ろうの子">
+<div class="pic"><img src="img/a6.webp" width="445" height="540" alt="ろうの子の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ろうの子</h4> <span class="kana">ろうのこ</span></div><span class="hp">HP 36</span></div>
+<p class="look">とけたろうそくの子ども。頭の芯に火がともり、歩いたあとにろうが残る。</p>
+<div class="power"><h5>とけるほど熱い</h5><span class="type">そだつ</span><p>毎ターン、自分の体力が6へり、攻撃が3ふえる。</p></div>
+<dl class="more" id="m-a6"><dt>行動の順</dt><dd><ol class="seq"><li>熱いしずく 5（毎ターン＋3）</li></ol></dd><dt>倒し方</dt><dd>守って待てば、先にとけきる。急ぐなら2ターンで。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a6" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a6" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a6">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a7" data-type="なかまを助ける" data-need="1" data-name="つりランタン">
+<div class="pic"><img src="img/a7.webp" width="388" height="540" alt="つりランタンの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>つりランタン</h4> <span class="kana">つりらんたん</span></div><span class="hp">HP 34</span></div>
+<p class="look">天井の鎖から外れて歩きだしたランタン。中の炎に、大きな目玉がうかぶ。</p>
+<div class="power"><h5>照らす</h5><span class="type">なかまを助ける</span><p>生きている間、ほかの敵の攻撃が3ふえる。</p></div>
+<dl class="more" id="m-a7"><dt>行動の順</dt><dd><ol class="seq"><li>照らす</li><li>火の粉 6・やけど 1</li></ol></dd><dt>倒し方</dt><dd>いちばん先に落とす。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a7" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a7" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a7">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a8" data-type="かたい" data-need="1" data-name="火食い蛾">
+<div class="pic"><img src="img/a8.webp" width="540" height="384" alt="火食い蛾の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>火食い蛾</h4> <span class="kana">ひくいが</span></div><span class="hp">HP 32</span></div>
+<p class="look">たいまつの火を食べて育った大きな蛾。羽の目玉もようが、残り火のように赤い。</p>
+<div class="power"><h5>ひらり</h5><span class="type">かたい</span><p>毎ターン、最初の攻撃を1回だけかわす。</p></div>
+<dl class="more" id="m-a8"><dt>行動の順</dt><dd><ol class="seq"><li>りんぷん 5</li><li>りんぷん 5</li><li>急降下 13</li></ol></dd><dt>倒し方</dt><dd>弱い攻撃を先に出してから、本命を当てる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a8" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a8" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a8">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a9" data-type="手数" data-need="1" data-name="燭台ぐも">
+<div class="pic"><img src="img/a9.webp" width="537" height="540" alt="燭台ぐもの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>燭台ぐも</h4> <span class="kana">しょくだいぐも</span></div><span class="hp">HP 42</span></div>
+<p class="look">燭台が、くもになって歩きだした。一つ目の上で、5本のろうそくが燃える。</p>
+<div class="power"><h5>五つの火</h5><span class="type">手数</span><p>ともっている火の数だけ攻撃する。攻撃を1回当てるごとに火が1つ消え、毎ターン2つともる。</p></div>
+<dl class="more" id="m-a9"><dt>行動の順</dt><dd><ol class="seq"><li>火の足 3×火の数（はじめ5つ）</li></ol></dd><dt>倒し方</dt><dd>回数の多い攻撃で、火を消してから受ける。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a9" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a9" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a9">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a10" data-type="きまりを変える" data-need="2" data-name="すすけ坊主">
+<div class="pic"><img src="img/a10.webp" width="352" height="540" alt="すすけ坊主の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>すすけ坊主</h4> <span class="kana">すすけぼうず</span></div><span class="hp">HP 38</span></div>
+<p class="look">香炉からもれたけむりが、僧の形になったもの。すすだらけの衣の中は、からっぽ。</p>
+<div class="power"><h5>けむに巻く</h5><span class="type">きまりを変える</span><p>1ターンおきに、敵みんなの「次の行動」が見えなくなる。</p></div>
+<dl class="more" id="m-a10"><dt>行動の順</dt><dd><ol class="seq"><li>けむり 6（次をかくす）</li><li>すすの手 12</li></ol></dd><dt>倒し方</dt><dd>見えない番は、守りを厚めにしておく。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a10" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a10" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a10">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>のまれた落とし物のなかま</h3><p>冒険者が落とした道具が、迷宮の中で目をさました。</p><ol><li data-for="a11"><a href="#a11"><img src="img/a11.webp" width="540" height="478" alt="" loading="lazy" decoding="async"><b>腹ぺこ箱</b><span>カードを食べる</span></a></li><li data-for="a12"><a href="#a12"><img src="img/a12.webp" width="377" height="540" alt="" loading="lazy" decoding="async"><b>留守番よろい</b><span>解かない構え</span></a></li><li data-for="a13"><a href="#a13"><img src="img/a13.webp" width="450" height="540" alt="" loading="lazy" decoding="async"><b>ほどけ縄</b><span>しばる</span></a></li><li data-for="a14"><a href="#a14"><img src="img/a14.webp" width="540" height="366" alt="" loading="lazy" decoding="async"><b>鍵虫</b><span>錠前</span></a></li><li data-for="a15"><a href="#a15"><img src="img/a15.webp" width="464" height="540" alt="" loading="lazy" decoding="async"><b>ひび鏡</b><span>うつし返す</span></a></li></ol></div>
+<article class="foe" id="a11" data-type="じゃま・ぬすむ" data-need="2" data-name="腹ぺこ箱">
+<div class="pic"><img src="img/a11.webp" width="540" height="478" alt="腹ぺこ箱の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>腹ぺこ箱</h4> <span class="kana">はらぺこばこ</span></div><span class="hp">HP 48</span></div>
+<p class="look">飲みこまれた宝箱に、歯と舌が生えたもの。食べかけのカードがはみ出ている。</p>
+<div class="power"><h5>カードを食べる</h5><span class="type">じゃま・ぬすむ</span><p>2ターンごとに、手札のカードを1枚食べて6回復する。倒すと、食べた札は全部もどる。</p></div>
+<dl class="more" id="m-a11"><dt>行動の順</dt><dd><ol class="seq"><li>ぺろり（カードを食べる）</li><li>かみつく 13</li></ol></dd><dt>倒し方</dt><dd>早く倒すほど、カードが早くもどる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a11" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a11" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a11">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a12" data-type="かたい" data-need="1" data-name="留守番よろい">
+<div class="pic"><img src="img/a12.webp" width="377" height="540" alt="留守番よろいの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>留守番よろい</h4> <span class="kana">るすばんよろい</span></div><span class="hp">HP 40</span></div>
+<p class="look">主が帰らないまま、見張りを続けるからっぽの鎧。かぶとが、首の上にういている。</p>
+<div class="power"><h5>解かない構え</h5><span class="type">かたい</span><p>毎ターン守りが7ふえ、消えずにたまっていく。</p></div>
+<dl class="more" id="m-a12"><dt>行動の順</dt><dd><ol class="seq"><li>構える 6・守り 7</li><li>構える 6・守り 7</li><li>振り下ろす 14</li></ol></dd><dt>倒し方</dt><dd>守りがたまる前に攻める。毒や出血は、守りをぬける。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a12" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a12" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a12">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a13" data-type="じゃま・ぬすむ" data-need="0" data-name="ほどけ縄">
+<div class="pic"><img src="img/a13.webp" width="450" height="540" alt="ほどけ縄の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ほどけ縄</h4> <span class="kana">ほどけなわ</span></div><span class="hp">HP 34</span></div>
+<p class="look">冒険者の命綱がほどけて、へびになったもの。鉄のかぎが、舌のように動く。</p>
+<div class="power"><h5>しばる</h5><span class="type">じゃま・ぬすむ</span><p>守りをぬけて当たると、次の番の手札が1枚へる（重なる）。</p></div>
+<dl class="more" id="m-a13"><dt>行動の順</dt><dd><ol class="seq"><li>からみつく 4×2回</li><li>しめる 12</li></ol></dd><dt>倒し方</dt><dd>きっちり守れば、しばられない。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>小（いまの仕組みで作れる）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a13" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a13" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a13">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a14" data-type="かたい" data-need="2" data-name="鍵虫">
+<div class="pic"><img src="img/a14.webp" width="540" height="366" alt="鍵虫の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鍵虫</h4> <span class="kana">かぎむし</span></div><span class="hp">HP 36</span></div>
+<p class="look">背中が南京錠になった甲虫。角と足は、どれも形のちがう鍵。</p>
+<div class="power"><h5>錠前</h5><span class="type">かたい</span><p>ダメージが半分になる錠つき。1ターンに「攻撃→守り→攻撃」の順に出すと、錠が外れる。</p></div>
+<dl class="more" id="m-a14"><dt>行動の順</dt><dd><ol class="seq"><li>かじる 6</li><li>かじる 6</li><li>鍵の角 13</li></ol></dd><dt>倒し方</dt><dd>順番を合わせられる手札の番に、まとめて攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a14" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a14" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a14">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a15" data-type="しかえし" data-need="2" data-name="ひび鏡">
+<div class="pic"><img src="img/a15.webp" width="464" height="540" alt="ひび鏡の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ひび鏡</h4> <span class="kana">ひびかがみ</span></div><span class="hp">HP 40</span></div>
+<p class="look">ひびの入った姿見。鏡の中の影が、枠に手をかけて出てこようとしている。</p>
+<div class="power"><h5>うつし返す</h5><span class="type">しかえし</span><p>あなたが前の番に当てた、いちばん大きいダメージを、そのまま返す（18まで）。</p></div>
+<dl class="more" id="m-a15"><dt>行動の順</dt><dd><ol class="seq"><li>うつし返す（前の番の一撃と同じ）</li></ol></dd><dt>倒し方</dt><dd>小さい攻撃に分けて、少しずつけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a15" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a15" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a15">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>苔ときのこのなかま</h3><p>石のすきまで、しめり気をすって育った。</p><ol><li data-for="a16"><a href="#a16"><img src="img/a16.webp" width="540" height="396" alt="" loading="lazy" decoding="async"><b>こけ玉</b><span>分かれる</span></a></li><li data-for="a17"><a href="#a17"><img src="img/a17.webp" width="353" height="540" alt="" loading="lazy" decoding="async"><b>ふくれ胞子</b><span>はじける</span></a></li><li data-for="a18"><a href="#a18"><img src="img/a18.webp" width="482" height="540" alt="" loading="lazy" decoding="async"><b>笑いだけ</b><span>つられ笑い</span></a></li><li data-for="a19"><a href="#a19"><img src="img/a19.webp" width="382" height="540" alt="" loading="lazy" decoding="async"><b>こけむし像</b><span>苔がなおす</span></a></li><li data-for="a20"><a href="#a20"><img src="img/a20.webp" width="496" height="540" alt="" loading="lazy" decoding="async"><b>石割り根</b><span>根を張る</span></a></li></ol></div>
+<article class="foe" id="a16" data-type="しぶとい" data-need="2" data-name="こけ玉">
+<div class="pic"><img src="img/a16.webp" width="540" height="396" alt="こけ玉の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>こけ玉</h4> <span class="kana">こけだま</span></div><span class="hp">HP 44</span></div>
+<p class="look">石のすきまで丸く育った、苔のかたまり。頭に小さな芽。目つきだけは、するどい。</p>
+<div class="power"><h5>分かれる</h5><span class="type">しぶとい</span><p>体力が半分になると、2体の小さなこけ玉に分かれる。</p></div>
+<dl class="more" id="m-a16"><dt>行動の順</dt><dd><ol class="seq"><li>はずむ 6</li><li>はずむ 6</li><li>のしかかる 12</li></ol></dd><dt>倒し方</dt><dd>半分の手前で止めて、大きな一撃で一気に飛びこえる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a16" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a16" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a16">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a17" data-type="しかえし" data-need="1" data-name="ふくれ胞子">
+<div class="pic"><img src="img/a17.webp" width="353" height="540" alt="ふくれ胞子の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ふくれ胞子</h4> <span class="kana">ふくれほうし</span></div><span class="hp">HP 30</span></div>
+<p class="look">はちきれそうにふくらんだ、ほこり茸。息を止めた顔で、緑の胞子をためている。</p>
+<div class="power"><h5>はじける</h5><span class="type">しかえし</span><p>倒れるとはじけて、その場のみんな（ほかの敵も）に10ダメージ。</p></div>
+<dl class="more" id="m-a17"><dt>行動の順</dt><dd><ol class="seq"><li>ふくらむ</li><li>胞子を吹く 5・毒 2</li></ol></dd><dt>倒し方</dt><dd>守りを張ってから割る。敵が並ぶ所で、先に割るのも手。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a17" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a17" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a17">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a18" data-type="じゃま・ぬすむ" data-need="2" data-name="笑いだけ">
+<div class="pic"><img src="img/a18.webp" width="482" height="540" alt="笑いだけの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>笑いだけ</h4> <span class="kana">わらいだけ</span></div><span class="hp">HP 38</span></div>
+<p class="look">大口をあけて笑う、しまもようのきのこ。笑うたびに、かさから粉が舞う。</p>
+<div class="power"><h5>つられ笑い</h5><span class="type">じゃま・ぬすむ</span><p>じゃまな札「くすくす」を山札に1枚まぜる。引いた番は、エネルギーが1へる。</p></div>
+<dl class="more" id="m-a18"><dt>行動の順</dt><dd><ol class="seq"><li>笑わせる 4</li><li>頭突き 9</li><li>頭突き 9</li></ol></dd><dt>倒し方</dt><dd>長引くほど札がたまる。先に倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a18" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a18" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a18">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a19" data-type="しぶとい" data-need="1" data-name="こけむし像">
+<div class="pic"><img src="img/a19.webp" width="382" height="540" alt="こけむし像の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>こけむし像</h4> <span class="kana">こけむしぞう</span></div><span class="hp">HP 34</span></div>
+<p class="look">苔におおわれた、小さな祈りの石像。欠けた顔を、苔がゆっくりうめていく。</p>
+<div class="power"><h5>苔がなおす</h5><span class="type">しぶとい</span><p>番の終わりに、その番に受けた傷の半分がもどる。</p></div>
+<dl class="more" id="m-a19"><dt>行動の順</dt><dd><ol class="seq"><li>石の頭突き 7</li><li>石の頭突き 7</li><li>いのり（守り 10）</li></ol></dd><dt>倒し方</dt><dd>力をためて、1ターンに大きくけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a19" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a19" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a19">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a20" data-type="そだつ" data-need="1" data-name="石割り根">
+<div class="pic"><img src="img/a20.webp" width="496" height="540" alt="石割り根の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>石割り根</h4> <span class="kana">いしわりね</span></div><span class="hp">HP 42</span></div>
+<p class="look">石だたみを割ってのびた、赤黒い根。先がするどくとがり、ゆっくり脈を打つ。</p>
+<div class="power"><h5>根を張る</h5><span class="type">そだつ</span><p>毎ターン、攻撃が2ずつふえ続ける。</p></div>
+<dl class="more" id="m-a20"><dt>行動の順</dt><dd><ol class="seq"><li>突き上げる 5（毎ターン＋2）</li></ol></dd><dt>倒し方</dt><dd>長引かせない。最初の番から攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a20" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a20" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a20">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>歯のすきまの生き物</h3><p>迷宮の口のすみに、すみついた生き物たち。</p><ol><li data-for="a21"><a href="#a21"><img src="img/a21.webp" width="540" height="311" alt="" loading="lazy" decoding="async"><b>ねずみ行列</b><span>数で押す</span></a></li><li data-for="a22"><a href="#a22"><img src="img/a22.webp" width="540" height="530" alt="" loading="lazy" decoding="async"><b>さかさ蝙蝠</b><span>天井へ逃げる</span></a></li><li data-for="a23"><a href="#a23"><img src="img/a23.webp" width="540" height="421" alt="" loading="lazy" decoding="async"><b>石殻やどかり</b><span>からにこもる</span></a></li><li data-for="a24"><a href="#a24"><img src="img/a24.webp" width="540" height="540" alt="" loading="lazy" decoding="async"><b>よろい百足</b><span>かさね瓦</span></a></li><li data-for="a25"><a href="#a25"><img src="img/a25.webp" width="540" height="372" alt="" loading="lazy" decoding="async"><b>のど蛙</b><span>舌でつかむ</span></a></li></ol></div>
+<article class="foe" id="a21" data-type="手数" data-need="2" data-name="ねずみ行列">
+<div class="pic"><img src="img/a21.webp" width="540" height="311" alt="ねずみ行列の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ねずみ行列</h4> <span class="kana">ねずみぎょうれつ</span></div><span class="hp">HP 36</span></div>
+<p class="look">盗んだろうそくをかかげて進む、ねずみの一列。先頭は、指ぬきのかぶと。</p>
+<div class="power"><h5>数で押す</h5><span class="type">手数</span><p>6匹の群れ。1回の攻撃で倒せるのは1匹（6ダメージ）まで。残った数だけかじる。</p></div>
+<dl class="more" id="m-a21"><dt>行動の順</dt><dd><ol class="seq"><li>かじる 2×残りの数（はじめ6匹）</li></ol></dd><dt>倒し方</dt><dd>回数の多い攻撃で、先に数をへらす。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a21" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a21" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a21">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a22" data-type="かたい" data-need="1" data-name="さかさ蝙蝠">
+<div class="pic"><img src="img/a22.webp" width="540" height="530" alt="さかさ蝙蝠の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>さかさ蝙蝠</h4> <span class="kana">さかさこうもり</span></div><span class="hp">HP 35</span></div>
+<p class="look">天井の歯にぶら下がる、骨ばった蝙蝠。耳は大きく裂け、口は顔より大きい。</p>
+<div class="power"><h5>天井へ逃げる</h5><span class="type">かたい</span><p>天井にいる番は、攻撃が半分しかとどかない。降りてきた番は、1.5倍のダメージ。</p></div>
+<dl class="more" id="m-a22"><dt>行動の順</dt><dd><ol class="seq"><li>天井で鳴く 4</li><li>急降下 15（降りてくる）</li></ol></dd><dt>倒し方</dt><dd>降りてくる番に、強いカードを残しておく。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a22" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a22" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a22">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a23" data-type="かたい" data-need="1" data-name="石殻やどかり">
+<div class="pic"><img src="img/a23.webp" width="540" height="421" alt="石殻やどかりの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>石殻やどかり</h4> <span class="kana">いしがらやどかり</span></div><span class="hp">HP 38</span></div>
+<p class="look">落ちていた騎士のかぶとを、殻にしたやどかり。片方のはさみだけが、石のように大きい。</p>
+<div class="power"><h5>からにこもる</h5><span class="type">かたい</span><p>1回で12以上のダメージを受けると、からにこもる（守り15）。</p></div>
+<dl class="more" id="m-a23"><dt>行動の順</dt><dd><ol class="seq"><li>はさむ 6</li><li>はさむ 6</li><li>大ばさみ 14</li></ol></dd><dt>倒し方</dt><dd>11までの、小さめの攻撃でけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a23" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a23" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a23">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a24" data-type="かたい" data-need="1" data-name="よろい百足">
+<div class="pic"><img src="img/a24.webp" width="540" height="540" alt="よろい百足の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>よろい百足</h4> <span class="kana">よろいむかで</span></div><span class="hp">HP 45</span></div>
+<p class="look">背中の節が、石のかわらのようにかさなった大百足。頭を上げると、人の背より高い。</p>
+<div class="power"><h5>かさね瓦</h5><span class="type">かたい</span><p>1ターンに受けるダメージは、15まで。</p></div>
+<dl class="more" id="m-a24"><dt>行動の順</dt><dd><ol class="seq"><li>はう 6</li><li>はう 6</li><li>毒あご 10・毒 2</li></ol></dd><dt>倒し方</dt><dd>15を当てたら、残りは守りや準備に使う。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a24" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a24" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a24">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a25" data-type="じゃま・ぬすむ" data-need="2" data-name="のど蛙">
+<div class="pic"><img src="img/a25.webp" width="540" height="372" alt="のど蛙の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>のど蛙</h4> <span class="kana">のどがえる</span></div><span class="hp">HP 46</span></div>
+<p class="look">のどが赤くふくらんだ、いわ肌の大がえる。長い舌の先に、小さな手がある。</p>
+<div class="power"><h5>舌でつかむ</h5><span class="type">じゃま・ぬすむ</span><p>つかまれている間、エネルギーが1へる。10ダメージ与えると放す。</p></div>
+<dl class="more" id="m-a25"><dt>行動の順</dt><dd><ol class="seq"><li>舌をのばす 5（つかむ）</li><li>引きよせて頭突き 12</li></ol></dd><dt>倒し方</dt><dd>つかまれたら、すぐに10ダメージ当てる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a25" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a25" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a25">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>迷宮のお世話係</h3><p>歯をけずったお面と、長い衣の小さな人たち。迷宮の口をきれいにするのが仕事。</p><ol><li data-for="a26"><a href="#a26"><img src="img/a26.webp" width="500" height="540" alt="" loading="lazy" decoding="async"><b>掃除番</b><span>はき清める</span></a></li><li data-for="a27"><a href="#a27"><img src="img/a27.webp" width="482" height="540" alt="" loading="lazy" decoding="async"><b>鍵番</b><span>鍵をかける</span></a></li><li data-for="a28"><a href="#a28"><img src="img/a28.webp" width="333" height="540" alt="" loading="lazy" decoding="async"><b>灯し番</b><span>火をともす</span></a></li><li data-for="a29"><a href="#a29"><img src="img/a29.webp" width="426" height="540" alt="" loading="lazy" decoding="async"><b>鐘つき番</b><span>数え鐘</span></a></li><li data-for="a30"><a href="#a30"><img src="img/a30.webp" width="367" height="540" alt="" loading="lazy" decoding="async"><b>門番がしら</b><span>お触れ</span></a></li></ol></div>
+<article class="foe" id="a26" data-type="なかまを助ける" data-need="2" data-name="掃除番">
+<div class="pic"><img src="img/a26.webp" width="500" height="540" alt="掃除番の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>掃除番</h4> <span class="kana">そうじばん</span></div><span class="hp">HP 40</span></div>
+<p class="look">自分より大きなほうきをかつぐ、お面の人。骨も灰も、ちりとりに集める。</p>
+<div class="power"><h5>はき清める</h5><span class="type">なかまを助ける</span><p>2ターンごとに、敵みんなの毒・出血・弱体を消し、あなたの守りも半分にする。</p></div>
+<dl class="more" id="m-a26"><dt>行動の順</dt><dd><ol class="seq"><li>ほうきで打つ 7</li><li>はき清める 7</li></ol></dd><dt>倒し方</dt><dd>毒や出血で戦うなら、最初に倒す。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a26" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a26" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a26">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a27" data-type="じゃま・ぬすむ" data-need="2" data-name="鍵番">
+<div class="pic"><img src="img/a27.webp" width="482" height="540" alt="鍵番の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鍵番</h4> <span class="kana">かぎばん</span></div><span class="hp">HP 42</span></div>
+<p class="look">背の高さほどの鍵をかついだ、お面の人。鍵束が、歩くたびにじゃらじゃら鳴る。</p>
+<div class="power"><h5>鍵をかける</h5><span class="type">じゃま・ぬすむ</span><p>手札でいちばん数字の大きいカードを、1ターン使えなくする。</p></div>
+<dl class="more" id="m-a27"><dt>行動の順</dt><dd><ol class="seq"><li>鍵をかける 4</li><li>鍵でなぐる 13</li></ol></dd><dt>倒し方</dt><dd>鍵をかけられる番は、中くらいのカードで組み立てる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a27" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a27" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a27">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a28" data-type="なかまを助ける" data-need="2" data-name="灯し番">
+<div class="pic"><img src="img/a28.webp" width="333" height="540" alt="灯し番の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>灯し番</h4> <span class="kana">ともしばん</span></div><span class="hp">HP 38</span></div>
+<p class="look">長い灯し棒を持つ、お面の人。背中の油つぼに、大きな火がゆれている。</p>
+<div class="power"><h5>火をともす</h5><span class="type">なかまを助ける</span><p>ともされた敵は、次の番に2回行動する。1体だけのときは、自分にともす。</p></div>
+<dl class="more" id="m-a28"><dt>行動の順</dt><dd><ol class="seq"><li>火をともす</li><li>火の棒 8・やけど 1</li></ol></dd><dt>倒し方</dt><dd>ともされる前に、先に倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a28" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a28" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a28">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a29" data-type="ためて大技" data-need="2" data-name="鐘つき番">
+<div class="pic"><img src="img/a29.webp" width="426" height="540" alt="鐘つき番の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鐘つき番</h4> <span class="kana">かねつきばん</span></div><span class="hp">HP 44</span></div>
+<p class="look">大きな鐘を背負い、骨のつちで打つお面の人。鳴るたびに、壁の歯がかたかたゆれる。</p>
+<div class="power"><h5>数え鐘</h5><span class="type">ためて大技</span><p>あなたがカードを9枚出すごとに鐘が鳴り、20ダメージ。あと何枚かは、いつも見える。</p></div>
+<dl class="more" id="m-a29"><dt>行動の順</dt><dd><ol class="seq"><li>つちで打つ 6</li><li>つちで打つ 6</li></ol></dd><dt>倒し方</dt><dd>合成した強いカードで、枚数をおさえる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a29" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a29" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a29">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="a30" data-type="きまりを変える" data-need="2" data-name="門番がしら">
+<div class="pic"><img src="img/a30.webp" width="367" height="540" alt="門番がしらの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>門番がしら</h4> <span class="kana">もんばんがしら</span></div><span class="hp">HP 56</span></div>
+<p class="look">お世話係のかしら。牙のついたお面と、歯をならべた矛。通行札を胸に下げている。</p>
+<div class="power"><h5>お触れ</h5><span class="type">きまりを変える</span><p>番ごとに「攻撃は2枚まで」「守りを10以上」などの札を出す。守れば5だけ、やぶると20の一撃。</p></div>
+<dl class="more" id="m-a30"><dt>行動の順</dt><dd><ol class="seq"><li>お触れの札</li><li>守れたら 5／やぶったら 20</li></ol></dd><dt>倒し方</dt><dd>札を見てから、出すカードを決める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="a30" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="a30" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-a30">くわしく</button></div>
+</div>
+</article></div>
+<p class="none" hidden>この階には、当てはまる敵がいません。</p>
+</section>
+
+<section class="floor" id="f2" data-floor="2" aria-labelledby="h2">
+<div class="fhead"><h2 id="h2">2階　あばらの通路</h2><p>迷宮の胸。ふつうの敵 30体と、ボス 3体。</p></div>
+<figure class="scene"><img src="img/scene2.webp" width="1600" height="480" alt="いまのゲームの背景に、ノアと「牙いのしし」が向かい合って立っている見本" loading="lazy" decoding="async"><figcaption>いまのゲームの背景に、いまのキャラ（ノア）と、新しい敵「牙いのしし」を置いた見本</figcaption></figure>
+<div class="bosses"><h3>ボス</h3><p class="note">3体のうち、どれが出るかは毎回かわる、という考えで作りました。</p><div class="grid">
+<article class="foe boss" id="z21" data-name="迷宮の大あばら">
+<div class="pic"><img src="img/z21.webp" width="675" height="654" alt="迷宮の大あばらの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮そのもの<span class="hp">HP 238</span></p>
+<div class="who"><div><h4>迷宮の大あばら</h4> <span class="kana">めいきゅうのおおあばら</span></div></div>
+<p class="look">通路のあばら骨が床からぬけて、巨大な胸の形に起き上がったもの。骨のおりの中で、緑の肺がゆっくり光る。</p>
+<div class="power"><h5>骨のおり</h5><span class="type">大事：助け合う</span><p>3ターンごとに、1人を閉じこめる。中の人は仲間から守りをもらえないが、肺を直接なぐれて2倍のダメージ。外の人が骨に合計40当てると開く。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>骨をふり下ろす 22（1人）</li><li>1人を閉じこめる</li><li>息をはく 16（全員）</li></ul></dd><dt>体力が半分になると</dt><dd>2人ずつ閉じこめる。</dd><dt>倒し方</dt><dd>中の人が攻め、外の人が助ける。役目は毎回かわる。</dd><dt>1人で遊ぶとき</dt><dd>肺に30当てると、自分で出られる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z21" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z21" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z22" data-name="とむらいの行列">
+<div class="pic"><img src="img/z22.webp" width="675" height="637" alt="とむらいの行列の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">のまれた者<span class="hp">HP かつぎ手 60×2＋棺 130</span></p>
+<div class="who"><div><h4>とむらいの行列</h4> <span class="kana">とむらいのぎょうれつ</span></div></div>
+<p class="look">古い探検隊の骸骨たちが、大きな棺をかついで進む。先頭の旗には、消えた火のしるし。</p>
+<div class="power"><h5>棺を落とすな</h5><span class="type">大事：相談する</span><p>かつぎ手2体と棺の、3つの敵。1ターンに1歩進み、8歩で墓に着くと全員に30。かつぎ手を倒すと止まるが、棺の主が目をさます。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>かつぎ手 11ずつ（1人）</li><li>旗をふる（全員に弱体）</li><li>1歩進む</li></ul></dd><dt>体力が半分になると</dt><dd>棺のふたが開き、棺の主が 26（1人）でなぐる。</dd><dt>倒し方</dt><dd>いつ止めるかを相談する。先に棺をけずってから、かつぎ手を倒すと楽。</dd><dt>1人で遊ぶとき</dt><dd>墓までが、12歩にのびる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z22" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z22" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z23" data-name="あばらの指揮者">
+<div class="pic"><img src="img/z23.webp" width="675" height="533" alt="あばらの指揮者の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮の番人<span class="hp">HP 230</span></p>
+<div class="who"><div><h4>あばらの指揮者</h4> <span class="kana">あばらのしきしゃ</span></div></div>
+<p class="look">骨のえんび服を着た、背の高い骸骨の指揮者。後ろのあばら骨を、楽器のように鳴らす。</p>
+<div class="power"><h5>合わせる数</h5><span class="type">大事：声をかけ合う</span><p>番ごとに数字を出す。みんなで出したカードの合計が、ちょうどその数なら、攻撃が半分になり、ダメージも1.5倍通る。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>弱い音 8（全員）</li><li>弱い音 8（全員）</li><li>強い音 28（1人）</li><li>休み（すきだらけ）</li></ul></dd><dt>体力が半分になると</dt><dd>3拍子になり、休みがなくなる。</dd><dt>倒し方</dt><dd>あと何枚出すか、声をかけ合う。</dd><dt>1人で遊ぶとき</dt><dd>数字は、2〜4だけになる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z23" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z23" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article></div></div>
+<div class="normal"><h3>ふつうの敵</h3><button type="button" class="openall" aria-pressed="false">くわしい説明も全部出す</button></div>
+<div class="group grid"><div class="gtile"><h3>骨組みのなかま</h3><p>骨と骨が、かってに組み合わさって動きだした。</p><ol><li data-for="b1"><a href="#b1"><img src="img/b1.webp" width="392" height="540" alt="" loading="lazy" decoding="async"><b>骨じゃんけん</b><span>じゃんけん勝負</span></a></li><li data-for="b2"><a href="#b2"><img src="img/b2.webp" width="527" height="540" alt="" loading="lazy" decoding="async"><b>組みなおし骨</b><span>組みなおす</span></a></li><li data-for="b3"><a href="#b3"><img src="img/b3.webp" width="442" height="540" alt="" loading="lazy" decoding="async"><b>せぼね蛇</b><span>しめつけ</span></a></li><li data-for="b4"><a href="#b4"><img src="img/b4.webp" width="375" height="540" alt="" loading="lazy" decoding="async"><b>骨ひろい</b><span>拾ってつぎ足す</span></a></li><li data-for="b5"><a href="#b5"><img src="img/b5.webp" width="286" height="540" alt="" loading="lazy" decoding="async"><b>骨笛ふき</b><span>眠りの三音</span></a></li></ol></div>
+<article class="foe" id="b1" data-type="きまりを変える" data-need="2" data-name="骨じゃんけん">
+<div class="pic"><img src="img/b1.webp" width="392" height="540" alt="骨じゃんけんの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨じゃんけん</h4> <span class="kana">ほねじゃんけん</span></div><span class="hp">HP 62</span></div>
+<p class="look">大きな骨の手が、手首で立っている。指を鳴らして、勝負をいどむ。</p>
+<div class="power"><h5>じゃんけん勝負</h5><span class="type">きまりを変える</span><p>次の手が、先に見える。グーは守り10以上、チョキはカード3枚以上、パーは攻撃2回以上で、あなたの勝ち。勝てば攻撃は失敗し、すきだらけ（ダメージ1.5倍）。</p></div>
+<dl class="more" id="m-b1"><dt>行動の順</dt><dd><ol class="seq"><li>グー 24</li><li>チョキ 8×2回・出血</li><li>パー 14・守り 15</li></ol></dd><dt>倒し方</dt><dd>見えている手に、勝つ出し方を選ぶ。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b1" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b1" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b1">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b2" data-type="しぶとい" data-need="2" data-name="組みなおし骨">
+<div class="pic"><img src="img/b2.webp" width="527" height="540" alt="組みなおし骨の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>組みなおし骨</h4> <span class="kana">くみなおしぼね</span></div><span class="hp">HP 64</span></div>
+<p class="look">腕と足を、まちがえて組み立てた骸骨。頭が横向きのまま、気にせず歩いてくる。</p>
+<div class="power"><h5>組みなおす</h5><span class="type">しぶとい</span><p>倒しても骨の山になり、2ターン後に半分の体力でもどる。山に15ダメージで、くだけて終わり。</p></div>
+<dl class="more" id="m-b2"><dt>行動の順</dt><dd><ol class="seq"><li>でたらめに打つ 9×2回</li><li>頭を投げる 22</li></ol></dd><dt>倒し方</dt><dd>倒したあと、骨の山まで壊しきる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b2" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b2" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b2">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b3" data-type="そだつ" data-need="2" data-name="せぼね蛇">
+<div class="pic"><img src="img/b3.webp" width="442" height="540" alt="せぼね蛇の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>せぼね蛇</h4> <span class="kana">せぼねへび</span></div><span class="hp">HP 68</span></div>
+<p class="look">だれかの背骨が、頭がい骨を先につけてはい回る。節のすきまから、緑の光がもれる。</p>
+<div class="power"><h5>しめつけ</h5><span class="type">そだつ</span><p>巻きついたら、毎ターン5→10→15とダメージがふえる。1ターンに25当てると、ほどける。</p></div>
+<dl class="more" id="m-b3"><dt>行動の順</dt><dd><ol class="seq"><li>巻きつく 5</li><li>しめる（毎ターン＋5）</li></ol></dd><dt>倒し方</dt><dd>ふえる前に、まとめて25当てる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b3" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b3" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b3">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b4" data-type="そだつ" data-need="1" data-name="骨ひろい">
+<div class="pic"><img src="img/b4.webp" width="375" height="540" alt="骨ひろいの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨ひろい</h4> <span class="kana">ほねひろい</span></div><span class="hp">HP 66</span></div>
+<p class="look">大きなかごを背負った、腰の曲がった骸骨。拾った骨を、自分の体につぎ足す。</p>
+<div class="power"><h5>拾ってつぎ足す</h5><span class="type">そだつ</span><p>ほかの敵が倒れると骨を拾い、体力が20、攻撃が5ふえる。1体だけのときは、3ターンごとに床の骨を拾う（攻撃＋3）。</p></div>
+<dl class="more" id="m-b4"><dt>行動の順</dt><dd><ol class="seq"><li>骨でなぐる 12</li><li>骨でなぐる 12</li><li>かごをぶつける 22</li></ol></dd><dt>倒し方</dt><dd>ほかの敵より、先に倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b4" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b4" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b4">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b5" data-type="ためて大技" data-need="2" data-name="骨笛ふき">
+<div class="pic"><img src="img/b5.webp" width="286" height="540" alt="骨笛ふきの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨笛ふき</h4> <span class="kana">ほねぶえふき</span></div><span class="hp">HP 58</span></div>
+<p class="look">自分のすねの骨を、笛にした楽士。あばら骨のすきまを、風が鳴らしている。</p>
+<div class="power"><h5>眠りの三音</h5><span class="type">ためて大技</span><p>笛の音が3つたまると、あなたは1ターン、カードを1枚しか出せない。20ダメージで、音が1つ消える。</p></div>
+<dl class="more" id="m-b5"><dt>行動の順</dt><dd><ol class="seq"><li>笛をふく 8（音＋1）</li></ol></dd><dt>倒し方</dt><dd>毎ターン20を目安に、音を消しながら戦う。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b5" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b5" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b5">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>息とかびのなかま</h3><p>迷宮の胸にたまった、しめった息とかびから生まれた。</p><ol><li data-for="b6"><a href="#b6"><img src="img/b6.webp" width="281" height="540" alt="" loading="lazy" decoding="async"><b>息ぶくろ</b><span>吸って、はく</span></a></li><li data-for="b7"><a href="#b7"><img src="img/b7.webp" width="445" height="540" alt="" loading="lazy" decoding="async"><b>胞子かぶり</b><span>菌糸つなぎ</span></a></li><li data-for="b8"><a href="#b8"><img src="img/b8.webp" width="540" height="445" alt="" loading="lazy" decoding="async"><b>白い息</b><span>すりぬけ</span></a></li><li data-for="b9"><a href="#b9"><img src="img/b9.webp" width="540" height="508" alt="" loading="lazy" decoding="async"><b>胞子ひつじ</b><span>ふかふか</span></a></li><li data-for="b10"><a href="#b10"><img src="img/b10.webp" width="493" height="540" alt="" loading="lazy" decoding="async"><b>肺の花</b><span>残りものを吸う</span></a></li></ol></div>
+<article class="foe" id="b6" data-type="しかえし" data-need="1" data-name="息ぶくろ">
+<div class="pic"><img src="img/b6.webp" width="281" height="540" alt="息ぶくろの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>息ぶくろ</h4> <span class="kana">いきぶくろ</span></div><span class="hp">HP 80</span></div>
+<p class="look">大きな肺が、骨の足で立っている。ふくらむと顔が現れ、しぼむと消える。</p>
+<div class="power"><h5>吸って、はく</h5><span class="type">しかえし</span><p>吸う番に受けたダメージの半分だけ、次の「はく」が強くなる（30まで）。</p></div>
+<dl class="more" id="m-b6"><dt>行動の順</dt><dd><ol class="seq"><li>吸う</li><li>はく 14＋吸った分</li></ol></dd><dt>倒し方</dt><dd>吸う番は準備と守り。はいた直後に攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b6" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b6" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b6">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b7" data-type="なかまを助ける" data-need="2" data-name="胞子かぶり">
+<div class="pic"><img src="img/b7.webp" width="445" height="540" alt="胞子かぶりの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>胞子かぶり</h4> <span class="kana">ほうしかぶり</span></div><span class="hp">HP 72</span></div>
+<p class="look">きのこに乗っとられた、兵士の骸骨。背中の菌糸が、仲間の足もとまでのびている。</p>
+<div class="power"><h5>菌糸つなぎ</h5><span class="type">なかまを助ける</span><p>つながった敵どうしで、受けたダメージを半分ずつ分け合う。1体だけのときは、小さなきのこ（体力20）とつながる。</p></div>
+<dl class="more" id="m-b7"><dt>行動の順</dt><dd><ol class="seq"><li>きのこ槍 13</li><li>胞子 8・毒 4</li></ol></dd><dt>倒し方</dt><dd>全体攻撃がよく効く。なければ、この敵から倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b7" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b7" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b7">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b8" data-type="かたい" data-need="1" data-name="白い息">
+<div class="pic"><img src="img/b8.webp" width="540" height="445" alt="白い息の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>白い息</h4> <span class="kana">しろいいき</span></div><span class="hp">HP 56</span></div>
+<p class="look">通路にたまった冷たい息が、顔の形になったもの。ふちがほどけて、後ろがすけて見える。</p>
+<div class="power"><h5>すりぬけ</h5><span class="type">かたい</span><p>10より小さいダメージは、すりぬけて当たらない。</p></div>
+<dl class="more" id="m-b8"><dt>行動の順</dt><dd><ol class="seq"><li>冷たい息 12</li><li>冷たい息 12</li><li>息を止める 20・よろけ</li></ol></dd><dt>倒し方</dt><dd>合成して強くしたカードで、まとめて当てる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b8" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b8" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b8">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b9" data-type="かたい" data-need="2" data-name="胞子ひつじ">
+<div class="pic"><img src="img/b9.webp" width="540" height="508" alt="胞子ひつじの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>胞子ひつじ</h4> <span class="kana">ほうしひつじ</span></div><span class="hp">HP 76</span></div>
+<p class="look">胞子のわたをまとった、骨のひつじ。わたの中から、小さなきのこが顔を出す。</p>
+<div class="power"><h5>ふかふか</h5><span class="type">かたい</span><p>わたが6つある間、ダメージは半分。攻撃が1回当たるごとに、わたが1つ取れる。</p></div>
+<dl class="more" id="m-b9"><dt>行動の順</dt><dd><ol class="seq"><li>頭突き 14</li><li>頭突き 14</li><li>わたを植える（2つもどす）</li></ol></dd><dt>倒し方</dt><dd>軽い攻撃でわたを取ってから、強い攻撃を出す。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b9" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b9" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b9">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b10" data-type="しぶとい" data-need="1" data-name="肺の花">
+<div class="pic"><img src="img/b10.webp" width="493" height="540" alt="肺の花の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>肺の花</h4> <span class="kana">はいのはな</span></div><span class="hp">HP 70</span></div>
+<p class="look">あばら骨に根を張った、息をする花。花びらが肺のように、開いては閉じる。</p>
+<div class="power"><h5>残りものを吸う</h5><span class="type">しぶとい</span><p>あなたが使い残したエネルギー1につき、10回復して攻撃が2ふえる。</p></div>
+<dl class="more" id="m-b10"><dt>行動の順</dt><dd><ol class="seq"><li>花粉 10・毒 2</li><li>つるで打つ 16</li></ol></dd><dt>倒し方</dt><dd>エネルギーを、最後まで使いきる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b10" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b10" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b10">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>骨にすむ虫</h3><p>骨のすきまで、骨や息を食べて育った虫たち。</p><ol><li data-for="b11"><a href="#b11"><img src="img/b11.webp" width="469" height="540" alt="" loading="lazy" decoding="async"><b>骨髄すすり</b><span>吸い取り</span></a></li><li data-for="b12"><a href="#b12"><img src="img/b12.webp" width="540" height="440" alt="" loading="lazy" decoding="async"><b>糸まき虫</b><span>糸でつなぐ</span></a></li><li data-for="b13"><a href="#b13"><img src="img/b13.webp" width="395" height="540" alt="" loading="lazy" decoding="async"><b>ねむりまゆ</b><span>ふ化まで四つ</span></a></li><li data-for="b14"><a href="#b14"><img src="img/b14.webp" width="540" height="360" alt="" loading="lazy" decoding="async"><b>骨玉ころがし</b><span>ふくらむ骨玉</span></a></li><li data-for="b15"><a href="#b15"><img src="img/b15.webp" width="540" height="394" alt="" loading="lazy" decoding="async"><b>穴あけ虫</b><span>かたいほど夢中</span></a></li></ol></div>
+<article class="foe" id="b11" data-type="しぶとい" data-need="0" data-name="骨髄すすり">
+<div class="pic"><img src="img/b11.webp" width="469" height="540" alt="骨髄すすりの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨髄すすり</h4> <span class="kana">こつずいすすり</span></div><span class="hp">HP 54</span></div>
+<p class="look">針の口を持つ、細い足の大きな蚊。すけた腹に、吸った光がたまっていく。</p>
+<div class="power"><h5>吸い取り</h5><span class="type">しぶとい</span><p>守りをぬけて当たった分だけ、回復する。体力の上限も、そのたびにふえる。</p></div>
+<dl class="more" id="m-b11"><dt>行動の順</dt><dd><ol class="seq"><li>刺す 5×2回</li><li>刺す 5×2回</li><li>深く刺す 22</li></ol></dd><dt>倒し方</dt><dd>守りでぴったり防げば、育たない。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>小（いまの仕組みで作れる）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b11" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b11" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b11">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b12" data-type="じゃま・ぬすむ" data-need="2" data-name="糸まき虫">
+<div class="pic"><img src="img/b12.webp" width="540" height="440" alt="糸まき虫の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>糸まき虫</h4> <span class="kana">いとまきむし</span></div><span class="hp">HP 60</span></div>
+<p class="look">胴が糸巻きになった虫。細い前足で、骨の針と緑の糸をあやつる。</p>
+<div class="power"><h5>糸でつなぐ</h5><span class="type">じゃま・ぬすむ</span><p>手札の2枚を糸でつなぐ。片方を使うと、もう片方は捨てられる。</p></div>
+<dl class="more" id="m-b12"><dt>行動の順</dt><dd><ol class="seq"><li>糸をかける 8</li><li>針で突く 18</li></ol></dd><dt>倒し方</dt><dd>つながれた2枚の、役に立つほうを使う。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b12" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b12" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b12">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b13" data-type="ためて大技" data-need="2" data-name="ねむりまゆ">
+<div class="pic"><img src="img/b13.webp" width="395" height="540" alt="ねむりまゆの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ねむりまゆ</h4> <span class="kana">ねむりまゆ</span></div><span class="hp">HP 90</span></div>
+<p class="look">あばらの間につるされた、人より大きなまゆ。中で何かが、ときどき足を動かす。</p>
+<div class="power"><h5>ふ化まで四つ</h5><span class="type">ためて大技</span><p>まゆの間は、攻撃しない。4ターンで羽化して、毎ターン14を2回当てる大蛾になる。</p></div>
+<dl class="more" id="m-b13"><dt>行動の順</dt><dd><ol class="seq"><li>眠る</li><li>眠る</li><li>眠る</li><li>眠る</li><li>羽の刃 14×2回</li></ol></dd><dt>倒し方</dt><dd>4ターンで割りきる。むりなら、守りと強化をためて待つ。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b13" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b13" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b13">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b14" data-type="ためて大技" data-need="2" data-name="骨玉ころがし">
+<div class="pic"><img src="img/b14.webp" width="540" height="360" alt="骨玉ころがしの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨玉ころがし</h4> <span class="kana">ほねだまころがし</span></div><span class="hp">HP 64</span></div>
+<p class="look">骨をかためた大きな玉を、後ろ足で転がす黒い甲虫。玉は、自分の体の倍もある。</p>
+<div class="power"><h5>ふくらむ骨玉</h5><span class="type">ためて大技</span><p>玉は毎ターン10ずつ大きくなり、3ターン目にぶつけてくる（30まで）。玉を攻撃すると、小さくなる。</p></div>
+<dl class="more" id="m-b14"><dt>行動の順</dt><dd><ol class="seq"><li>転がす</li><li>転がす</li><li>ぶつける（玉の大きさ）</li></ol></dd><dt>倒し方</dt><dd>玉をけずるか、本体を急ぐかを選ぶ。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b14" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b14" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b14">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b15" data-type="手数" data-need="1" data-name="穴あけ虫">
+<div class="pic"><img src="img/b15.webp" width="540" height="394" alt="穴あけ虫の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>穴あけ虫</h4> <span class="kana">あなあけむし</span></div><span class="hp">HP 66</span></div>
+<p class="look">先がらせんの歯になった、白い地虫。かたい物を見つけると、夢中で掘りはじめる。</p>
+<div class="power"><h5>かたいほど夢中</h5><span class="type">手数</span><p>3を6回。守りに当たるたび、次の1回が1ずつ強くなる。</p></div>
+<dl class="more" id="m-b15"><dt>行動の順</dt><dd><ol class="seq"><li>掘る 3×6回</li></ol></dd><dt>倒し方</dt><dd>守りは少なめにして、早く倒す。弱体がよく効く。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b15" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b15" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b15">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>帰らなかった人たち</h3><p>ずっと昔、この通路で道にまよった探検隊。</p><ol><li data-for="b16"><a href="#b16"><img src="img/b16.webp" width="540" height="516" alt="" loading="lazy" decoding="async"><b>帰らずの盾持ち</b><span>守りを配る</span></a></li><li data-for="b17"><a href="#b17"><img src="img/b17.webp" width="362" height="540" alt="" loading="lazy" decoding="async"><b>帰らずの薬師</b><span>手当て</span></a></li><li data-for="b18"><a href="#b18"><img src="img/b18.webp" width="426" height="540" alt="" loading="lazy" decoding="async"><b>帰らずの運び屋</b><span>どっちがいい？</span></a></li><li data-for="b19"><a href="#b19"><img src="img/b19.webp" width="325" height="540" alt="" loading="lazy" decoding="async"><b>帰らずの地図師</b><span>道に迷わせる</span></a></li><li data-for="b20"><a href="#b20"><img src="img/b20.webp" width="464" height="540" alt="" loading="lazy" decoding="async"><b>帰らずの決闘者</b><span>切り返し</span></a></li></ol></div>
+<article class="foe" id="b16" data-type="なかまを助ける" data-need="1" data-name="帰らずの盾持ち">
+<div class="pic"><img src="img/b16.webp" width="540" height="516" alt="帰らずの盾持ちの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>帰らずの盾持ち</h4> <span class="kana">かえらずのたてもち</span></div><span class="hp">HP 96</span></div>
+<p class="look">両手に大盾を持つ、よろい姿の骸骨。仲間の前に立つことだけは、忘れていない。</p>
+<div class="power"><h5>守りを配る</h5><span class="type">なかまを助ける</span><p>毎ターン、敵みんなに守り10を配る。</p></div>
+<dl class="more" id="m-b16"><dt>行動の順</dt><dd><ol class="seq"><li>守りを配る 9</li><li>盾でなぐる 16</li></ol></dd><dt>倒し方</dt><dd>先に倒すか、守りをぬける毒や出血で。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b16" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b16" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b16">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b17" data-type="なかまを助ける" data-need="1" data-name="帰らずの薬師">
+<div class="pic"><img src="img/b17.webp" width="362" height="540" alt="帰らずの薬師の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>帰らずの薬師</h4> <span class="kana">かえらずのくすし</span></div><span class="hp">HP 62</span></div>
+<p class="look">薬だなを背負った人。ひび割れたびんから、緑のけむりがもれている。</p>
+<div class="power"><h5>手当て</h5><span class="type">なかまを助ける</span><p>毎ターン、いちばん傷ついた敵を18回復する。</p></div>
+<dl class="more" id="m-b17"><dt>行動の順</dt><dd><ol class="seq"><li>手当て</li><li>薬びんを投げる 14・毒 3</li></ol></dd><dt>倒し方</dt><dd>いちばん先に倒す。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b17" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b17" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b17">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b18" data-type="きまりを変える" data-need="2" data-name="帰らずの運び屋">
+<div class="pic"><img src="img/b18.webp" width="426" height="540" alt="帰らずの運び屋の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>帰らずの運び屋</h4> <span class="kana">かえらずのはこびや</span></div><span class="hp">HP 78</span></div>
+<p class="look">山のような荷物にうもれた、運び屋の骸骨。荷をおろす場所を、ずっと探している。</p>
+<div class="power"><h5>どっちがいい？</h5><span class="type">きまりを変える</span><p>荷物から道具を2つ出す。どちらを使われるかは、あなたが選ぶ。</p></div>
+<dl class="more" id="m-b18"><dt>行動の順</dt><dd><ol class="seq"><li>「火薬だま 20」か「しびれ網（手札−2）」</li><li>「こわれた薬（毒 5）」か「鉄なべ（守り 20）」</li></ol></dd><dt>倒し方</dt><dd>いまの手札で、困らないほうを選ぶ。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b18" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b18" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b18">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b19" data-type="じゃま・ぬすむ" data-need="2" data-name="帰らずの地図師">
+<div class="pic"><img src="img/b19.webp" width="325" height="540" alt="帰らずの地図師の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>帰らずの地図師</h4> <span class="kana">かえらずのちずし</span></div><span class="hp">HP 58</span></div>
+<p class="look">顔に古い地図をはりつけた人。指でたどって歩き、いつも同じ所にもどってくる。</p>
+<div class="power"><h5>道に迷わせる</h5><span class="type">じゃま・ぬすむ</span><p>番の始めに、手札でいちばん強いカードを山札の底へもどす（かわりに1枚引く）。</p></div>
+<dl class="more" id="m-b19"><dt>行動の順</dt><dd><ol class="seq"><li>まわり道 10</li><li>コンパスの針 20</li></ol></dd><dt>倒し方</dt><dd>切り札1枚にたよらず、中くらいのカードで攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b19" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b19" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b19">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b20" data-type="しかえし" data-need="1" data-name="帰らずの決闘者">
+<div class="pic"><img src="img/b20.webp" width="464" height="540" alt="帰らずの決闘者の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>帰らずの決闘者</h4> <span class="kana">かえらずのけっとうしゃ</span></div><span class="hp">HP 74</span></div>
+<p class="look">細い剣をかまえる、片マントの骸骨。きちんと礼をしてから、切りかかる。</p>
+<div class="power"><h5>切り返し</h5><span class="type">しかえし</span><p>あなたが攻撃カードを出すたび、4ダメージ切り返す。</p></div>
+<dl class="more" id="m-b20"><dt>行動の順</dt><dd><ol class="seq"><li>礼をする（次の攻撃＋8）</li><li>突き 18</li></ol></dd><dt>倒し方</dt><dd>枚数より、1枚の強さで攻める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b20" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b20" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b20">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>とむらいの番人</h3><p>帰れなかった人をとむらう者。まだ生きている人にも、仕事をしようとする。</p><ol><li data-for="b21"><a href="#b21"><img src="img/b21.webp" width="476" height="540" alt="" loading="lazy" decoding="async"><b>墓石しょい</b><span>名を刻む</span></a></li><li data-for="b22"><a href="#b22"><img src="img/b22.webp" width="388" height="540" alt="" loading="lazy" decoding="async"><b>歩く棺</b><span>中からもう一人</span></a></li><li data-for="b23"><a href="#b23"><img src="img/b23.webp" width="395" height="540" alt="" loading="lazy" decoding="async"><b>死化粧師</b><span>化粧でおこす</span></a></li><li data-for="b24"><a href="#b24"><img src="img/b24.webp" width="540" height="366" alt="" loading="lazy" decoding="async"><b>鎖びき</b><span>痛みの鎖</span></a></li><li data-for="b25"><a href="#b25"><img src="img/b25.webp" width="495" height="540" alt="" loading="lazy" decoding="async"><b>墓穴ほり</b><span>弱った者から</span></a></li></ol></div>
+<article class="foe" id="b21" data-type="じゃま・ぬすむ" data-need="2" data-name="墓石しょい">
+<div class="pic"><img src="img/b21.webp" width="476" height="540" alt="墓石しょいの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>墓石しょい</h4> <span class="kana">はかいししょい</span></div><span class="hp">HP 100</span></div>
+<p class="look">墓石を背負った大男。戦う相手が使った物の名を、石の面に指で刻む。</p>
+<div class="power"><h5>名を刻む</h5><span class="type">じゃま・ぬすむ</span><p>あなたが最後に出したカードの名を刻む。次の番、同じ名前のカードは使えない。</p></div>
+<dl class="more" id="m-b21"><dt>行動の順</dt><dd><ol class="seq"><li>名を刻む 10</li><li>墓石を落とす 18</li></ol></dd><dt>倒し方</dt><dd>番の最後は、次に使わないカードで終える。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b21" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b21" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b21">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b22" data-type="なかまを助ける" data-need="2" data-name="歩く棺">
+<div class="pic"><img src="img/b22.webp" width="388" height="540" alt="歩く棺の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>歩く棺</h4> <span class="kana">あるくひつぎ</span></div><span class="hp">HP 84</span></div>
+<p class="look">手足をのばして歩く、大きな棺。ふたが開くたび、中から別のだれかが出てくる。</p>
+<div class="power"><h5>中からもう一人</h5><span class="type">なかまを助ける</span><p>3ターンごとにふたが開き、「小骨」（体力18）が1体出てくる（2体まで）。</p></div>
+<dl class="more" id="m-b22"><dt>行動の順</dt><dd><ol class="seq"><li>ふたで打つ 14</li><li>ふたで打つ 14</li><li>開く（小骨が出る）</li></ol></dd><dt>倒し方</dt><dd>小骨より、棺を先に壊す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b22" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b22" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b22">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b23" data-type="なかまを助ける" data-need="2" data-name="死化粧師">
+<div class="pic"><img src="img/b23.webp" width="395" height="540" alt="死化粧師の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>死化粧師</h4> <span class="kana">しにげしょうし</span></div><span class="hp">HP 60</span></div>
+<p class="look">おしろいと筆を持つ、細長い黒衣の人。倒れた者の顔を、きれいに整えて立たせる。</p>
+<div class="power"><h5>化粧でおこす</h5><span class="type">なかまを助ける</span><p>倒れたほかの敵を、1体につき1回だけ、半分の体力で起こす。1体だけのときは、自分を1回。</p></div>
+<dl class="more" id="m-b23"><dt>行動の順</dt><dd><ol class="seq"><li>おしろい 8</li><li>筆でなでる 12・弱体</li></ol></dd><dt>倒し方</dt><dd>最初に倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b23" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b23" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b23">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b24" data-type="しかえし" data-need="1" data-name="鎖びき">
+<div class="pic"><img src="img/b24.webp" width="540" height="366" alt="鎖びきの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鎖びき</h4> <span class="kana">くさりびき</span></div><span class="hp">HP 88</span></div>
+<p class="look">自分の墓の「いかり」を引きずって歩く、鎖だらけの亡者。鎖の先は、いつのまにかあなたの足へ。</p>
+<div class="power"><h5>痛みの鎖</h5><span class="type">しかえし</span><p>この敵に与えたダメージの4分の1を、あなたも受ける（守りで防げる）。</p></div>
+<dl class="more" id="m-b24"><dt>行動の順</dt><dd><ol class="seq"><li>鎖で打つ 14</li><li>いかりを振る 24</li></ol></dd><dt>倒し方</dt><dd>守りを張ってから攻撃する。毒と出血は、返ってこない。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b24" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b24" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b24">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b25" data-type="そだつ" data-need="1" data-name="墓穴ほり">
+<div class="pic"><img src="img/b25.webp" width="495" height="540" alt="墓穴ほりの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>墓穴ほり</h4> <span class="kana">はかあなほり</span></div><span class="hp">HP 82</span></div>
+<p class="look">長いシャベルを持った、泥だらけの墓ほり。相手の背たけを、目で測っている。</p>
+<div class="power"><h5>弱った者から</h5><span class="type">そだつ</span><p>あなたの体力が半分以下だと、攻撃が1.5倍になる。</p></div>
+<dl class="more" id="m-b25"><dt>行動の順</dt><dd><ol class="seq"><li>シャベル 14</li><li>シャベル 14</li><li>うめる 20</li></ol></dd><dt>倒し方</dt><dd>体力を、半分より上にたもつ。回復を先に使う。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b25" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b25" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b25">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>骨のけもの</h3><p>あばらの通路をなわばりにする、骨だけのけものたち。</p><ol><li data-for="b26"><a href="#b26"><img src="img/b26.webp" width="540" height="371" alt="" loading="lazy" decoding="async"><b>牙いのしし</b><span>助走</span></a></li><li data-for="b27"><a href="#b27"><img src="img/b27.webp" width="540" height="472" alt="" loading="lazy" decoding="async"><b>あばら烏</b><span>光りもの好き</span></a></li><li data-for="b28"><a href="#b28"><img src="img/b28.webp" width="331" height="540" alt="" loading="lazy" decoding="async"><b>灯角の鹿</b><span>三つの灯</span></a></li><li data-for="b29"><a href="#b29"><img src="img/b29.webp" width="540" height="540" alt="" loading="lazy" decoding="async"><b>どくろ亀</b><span>だんだん柔らかい</span></a></li><li data-for="b30"><a href="#b30"><img src="img/b30.webp" width="540" height="485" alt="" loading="lazy" decoding="async"><b>骨あんこう</b><span>さそい灯</span></a></li></ol></div>
+<article class="foe" id="b26" data-type="ためて大技" data-need="2" data-name="牙いのしし">
+<div class="pic"><img src="img/b26.webp" width="540" height="371" alt="牙いのししの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>牙いのしし</h4> <span class="kana">きばいのしし</span></div><span class="hp">HP 86</span></div>
+<p class="look">牙が盾ほどもある、骨のいのしし。走りだすと、あばらの中の緑の火が大きくなる。</p>
+<div class="power"><h5>助走</h5><span class="type">ためて大技</span><p>10→20→30と、走るほど強くなる。1ターンに25ダメージ当てると、ころんで最初から。</p></div>
+<dl class="more" id="m-b26"><dt>行動の順</dt><dd><ol class="seq"><li>助走 10</li><li>助走 20</li><li>突進 30</li></ol></dd><dt>倒し方</dt><dd>3回目の前に、25当ててころばせる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b26" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b26" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b26">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b27" data-type="じゃま・ぬすむ" data-need="2" data-name="あばら烏">
+<div class="pic"><img src="img/b27.webp" width="540" height="472" alt="あばら烏の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>あばら烏</h4> <span class="kana">あばらがらす</span></div><span class="hp">HP 56</span></div>
+<p class="look">骨の翼を広げた大がらす。くちばしと足に、ぬすんだ金貨がはさまっている。</p>
+<div class="power"><h5>光りもの好き</h5><span class="type">じゃま・ぬすむ</span><p>当たるたびコインを8枚ぬすみ、5ターン目に飛んで逃げる。倒せば、2倍になって返る。</p></div>
+<dl class="more" id="m-b27"><dt>行動の順</dt><dd><ol class="seq"><li>ついばむ 8</li><li>ついばむ 8</li><li>羽ばたく 16</li></ol></dd><dt>倒し方</dt><dd>5ターン目までに倒す。守れば、ぬすまれない。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b27" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b27" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b27">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b28" data-type="しぶとい" data-need="2" data-name="灯角の鹿">
+<div class="pic"><img src="img/b28.webp" width="331" height="540" alt="灯角の鹿の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>灯角の鹿</h4> <span class="kana">とうかくのしか</span></div><span class="hp">HP 78</span></div>
+<p class="look">角の先に、消えかけたランタンを3つ下げた骨の鹿。昔は、迷った人を案内していたという。</p>
+<div class="power"><h5>三つの灯</h5><span class="type">しぶとい</span><p>体力が0になっても、角の灯が残っていれば、体力1で立ち上がる。灯は、1回に1つ消える。</p></div>
+<dl class="more" id="m-b28"><dt>行動の順</dt><dd><ol class="seq"><li>ひづめ 12</li><li>ひづめ 12</li><li>角を振る 24</li></ol></dd><dt>倒し方</dt><dd>最後は、回数の多い攻撃か毒で。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b28" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b28" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b28">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b29" data-type="かたい" data-need="1" data-name="どくろ亀">
+<div class="pic"><img src="img/b29.webp" width="540" height="540" alt="どくろ亀の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>どくろ亀</h4> <span class="kana">どくろがめ</span></div><span class="hp">HP 92</span></div>
+<p class="look">こうらが、大きな頭がい骨でできた亀。目のあなから、苔と緑の光がこぼれている。</p>
+<div class="power"><h5>だんだん柔らかい</h5><span class="type">かたい</span><p>はじめは、受けるダメージが8へる。1ターンごとに2ずつ弱まり、4ターンでなくなる。</p></div>
+<dl class="more" id="m-b29"><dt>行動の順</dt><dd><ol class="seq"><li>のろのろ歩く</li><li>ふみつけ 18</li></ol></dd><dt>倒し方</dt><dd>はじめは準備し、こうらがゆるんでから攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b29" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b29" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b29">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="b30" data-type="きまりを変える" data-need="2" data-name="骨あんこう">
+<div class="pic"><img src="img/b30.webp" width="540" height="485" alt="骨あんこうの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>骨あんこう</h4> <span class="kana">ほねあんこう</span></div><span class="hp">HP 90</span></div>
+<p class="look">床すれすれを泳ぐ、大口の骨の魚。額の灯りが、道案内のふりをしてゆれる。</p>
+<div class="power"><h5>さそい灯</h5><span class="type">きまりを変える</span><p>この敵がいる間、番の最初の1枚は、攻撃カードしか出せない。</p></div>
+<dl class="more" id="m-b30"><dt>行動の順</dt><dd><ol class="seq"><li>灯りをゆらす 12</li><li>かぶりつく 26</li></ol></dd><dt>倒し方</dt><dd>最初に出す、軽い攻撃カードを残しておく。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="b30" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="b30" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-b30">くわしく</button></div>
+</div>
+</article></div>
+<p class="none" hidden>この階には、当てはまる敵がいません。</p>
+</section>
+
+<section class="floor" id="f3" data-floor="3" aria-labelledby="h3">
+<div class="fhead"><h2 id="h3">3階　心臓の間</h2><p>迷宮の心臓。ふつうの敵 30体と、ボス 3体。</p></div>
+<figure class="scene"><img src="img/scene3.webp" width="1600" height="480" alt="いまのゲームの背景に、ジャックと「鼓動だいこ」が向かい合って立っている見本" loading="lazy" decoding="async"><figcaption>いまのゲームの背景に、いまのキャラ（ジャック）と、新しい敵「鼓動だいこ」を置いた見本</figcaption></figure>
+<div class="bosses"><h3>ボス</h3><p class="note">3体のうち、どれが出るかは毎回かわる、という考えで作りました。</p><div class="grid">
+<article class="foe boss" id="z31" data-name="迷宮の心臓">
+<div class="pic"><img src="img/z31.webp" width="675" height="549" alt="迷宮の心臓の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮そのもの<span class="hp">HP 465</span></p>
+<div class="who"><div><h4>迷宮の心臓</h4> <span class="kana">めいきゅうのしんぞう</span></div></div>
+<p class="look">いちばん奥の大きな心臓が、血管を足にして立ち上がったもの。真ん中に、たて長の一つ目が開く。</p>
+<div class="power"><h5>命の管</h5><span class="type">大事：助け合う</span><p>全員に1本ずつ管がささり、カードの力の2割を吸って回復する。自分の管は切れない。仲間に切ってもらう（管の体力20）。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>管をさす</li><li>血の槍 29（1人）</li><li>鼓動 21（全員）</li></ul></dd><dt>体力が半分になると</dt><dd>体力が3分の1へるごとに、鼓動が速くなる。最後は、管が2本ずつになる。</dd><dt>倒し方</dt><dd>おたがいの管を、切り合う。</dd><dt>1人で遊ぶとき</dt><dd>自分で切れるが、管の体力が2倍になる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z31" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z31" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z32" data-name="夢を見る迷宮">
+<div class="pic"><img src="img/z32.webp" width="675" height="497" alt="夢を見る迷宮の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">のまれた夢<span class="hp">HP 450</span></p>
+<div class="who"><div><h4>夢を見る迷宮</h4> <span class="kana">ゆめをみるめいきゅう</span></div></div>
+<p class="look">目をとじた、大きな赤ん坊のような石の顔。額に迷路の模様があり、寝返りのたびに、部屋の形が変わる。</p>
+<div class="power"><h5>夢のきまり</h5><span class="type">大事：先を読む</span><p>番ごとに夢が変わる。「カードのエネルギーがみな1の夢」「攻撃と守りが入れかわる夢」「手札をとなりの人と交かんする夢」。次の夢は、先に見える。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>寝言 24（1人）</li><li>寝返り 18（全員）</li><li>悪夢（夢が変わる）</li></ul></dd><dt>体力が半分になると</dt><dd>片目が開き、夢が2つ重なる。</dd><dt>倒し方</dt><dd>次の夢を見て、だれが攻めるかを決める。</dd><dt>1人で遊ぶとき</dt><dd>「交かんする夢」は出ない。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z32" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z32" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article>
+<article class="foe boss" id="z33" data-name="七つの椅子の王">
+<div class="pic"><img src="img/z33.webp" width="675" height="420" alt="七つの椅子の王の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<p class="kind">迷宮の番人<span class="hp">HP 470</span></p>
+<div class="who"><div><h4>七つの椅子の王</h4> <span class="kana">ななつのいすのおう</span></div></div>
+<p class="look">骨の玉座にすわる、胸に穴のあいた王。まわりに空の椅子が6つあり、影の家来が1人ずつすわっていく。</p>
+<div class="power"><h5>椅子とり</h5><span class="type">大事：手分けする</span><p>毎ターン、影が椅子に1つすわり、その椅子の力（攻撃・守り・回復など）を使う。カードを1枚捨てれば、先にすわって、その力を味方のものにできる。</p></div>
+<dl class="more all"><dt>行動</dt><dd><ul><li>王の剣 29（1人）</li><li>影の家来が、すわった椅子の力を使う</li><li>七つそろうと 30（全員）</li></ul></dd><dt>体力が半分になると</dt><dd>王が立ち上がり、椅子を投げてくる。</dd><dt>倒し方</dt><dd>どの椅子を取るか、手分けする。</dd><dt>1人で遊ぶとき</dt><dd>椅子が、3つにへる。</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="z33" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="z33" data-m="fix" aria-pressed="false">直したい</button></div>
+</div>
+</article></div></div>
+<div class="normal"><h3>ふつうの敵</h3><button type="button" class="openall" aria-pressed="false">くわしい説明も全部出す</button></div>
+<div class="group grid"><div class="gtile"><h3>血のなかま</h3><p>心臓からこぼれた血が、かたまったり、流れたりしている。</p><ol><li data-for="c1"><a href="#c1"><img src="img/c1.webp" width="485" height="540" alt="" loading="lazy" decoding="async"><b>血しずく</b><span>血をよぶ</span></a></li><li data-for="c2"><a href="#c2"><img src="img/c2.webp" width="435" height="540" alt="" loading="lazy" decoding="async"><b>かさぶた武者</b><span>かさぶた</span></a></li><li data-for="c3"><a href="#c3"><img src="img/c3.webp" width="447" height="540" alt="" loading="lazy" decoding="async"><b>瀉血の医者</b><span>血をぬく</span></a></li><li data-for="c4"><a href="#c4"><img src="img/c4.webp" width="540" height="363" alt="" loading="lazy" decoding="async"><b>血管かずら</b><span>心臓とつながる</span></a></li><li data-for="c5"><a href="#c5"><img src="img/c5.webp" width="540" height="356" alt="" loading="lazy" decoding="async"><b>血の沼</b><span>沈む足場</span></a></li></ol></div>
+<article class="foe" id="c1" data-type="そだつ" data-need="1" data-name="血しずく">
+<div class="pic"><img src="img/c1.webp" width="485" height="540" alt="血しずくの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>血しずく</h4> <span class="kana">ちしずく</span></div><span class="hp">HP 94</span></div>
+<p class="look">心臓からこぼれた、つやつやの血のしずく。丸い体の中に、泡の目が2つうかぶ。</p>
+<div class="power"><h5>血をよぶ</h5><span class="type">そだつ</span><p>あなたの体力がへるたび、同じ分だけ回復して、攻撃が1ふえる。</p></div>
+<dl class="more" id="m-c1"><dt>行動の順</dt><dd><ol class="seq"><li>はねる 12</li><li>はねる 12</li><li>おぼれさせる 24</li></ol></dd><dt>倒し方</dt><dd>体力をけずるカードはひかえて、守りを先に。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c1" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c1" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c1">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c2" data-type="かたい" data-need="1" data-name="かさぶた武者">
+<div class="pic"><img src="img/c2.webp" width="435" height="540" alt="かさぶた武者の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>かさぶた武者</h4> <span class="kana">かさぶたむしゃ</span></div><span class="hp">HP 140</span></div>
+<p class="look">固まった血のよろいを着た武者。割れた所から、新しいかさぶたが盛り上がる。</p>
+<div class="power"><h5>かさぶた</h5><span class="type">かたい</span><p>攻撃を1回受けるたび、守りが6つく。</p></div>
+<dl class="more" id="m-c2"><dt>行動の順</dt><dd><ol class="seq"><li>血の刀 20</li><li>血の刀 20</li><li>かぶと割り 30</li></ol></dd><dt>倒し方</dt><dd>回数より、1発の大きさで割る。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c2" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c2" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c2">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c3" data-type="じゃま・ぬすむ" data-need="1" data-name="瀉血の医者">
+<div class="pic"><img src="img/c3.webp" width="447" height="540" alt="瀉血の医者の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>瀉血の医者</h4> <span class="kana">しゃけつのいしゃ</span></div><span class="hp">HP 118</span></div>
+<p class="look">くちばし形の革マスクをつけた医者。赤い虫のびんを腰に下げ、太い針で「悪い血」をぬく。</p>
+<div class="power"><h5>血をぬく</h5><span class="type">じゃま・ぬすむ</span><p>守りをぬけて当たるたび、この戦いの間、あなたの体力の上限が4へる。</p></div>
+<dl class="more" id="m-c3"><dt>行動の順</dt><dd><ol class="seq"><li>針 16</li><li>針 16</li><li>大きな針 28</li></ol></dd><dt>倒し方</dt><dd>守りきるか、早めに倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c3" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c3" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c3">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c4" data-type="しぶとい" data-need="2" data-name="血管かずら">
+<div class="pic"><img src="img/c4.webp" width="540" height="363" alt="血管かずらの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>血管かずら</h4> <span class="kana">けっかんかずら</span></div><span class="hp">HP 120</span></div>
+<p class="look">床から生えた血管が、からみ合って立ち上がったもの。太い1本だけが、奥の心臓につながっている。</p>
+<div class="power"><h5>心臓とつながる</h5><span class="type">しぶとい</span><p>毎ターン15回復する。太い管（体力30）を切ると、3ターン止まる。</p></div>
+<dl class="more" id="m-c4"><dt>行動の順</dt><dd><ol class="seq"><li>打つ 10×2回</li><li>しめる 24</li></ol></dd><dt>倒し方</dt><dd>先に管を切ってから、本体をけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c4" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c4" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c4">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c5" data-type="きまりを変える" data-need="0" data-name="血の沼">
+<div class="pic"><img src="img/c5.webp" width="540" height="356" alt="血の沼の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>血の沼</h4> <span class="kana">ちのぬま</span></div><span class="hp">HP 110</span></div>
+<p class="look">黒い血だまりから、腕と顔がうかび上がる。足もとの床が、いつのまにか沼になっている。</p>
+<div class="power"><h5>沈む足場</h5><span class="type">きまりを変える</span><p>この敵がいる間、カードを1枚出すたびに2ダメージ。</p></div>
+<dl class="more" id="m-c5"><dt>行動の順</dt><dd><ol class="seq"><li>引きずりこむ 18</li><li>赤い波 26</li></ol></dd><dt>倒し方</dt><dd>少ない枚数で、大きくけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>小（いまの仕組みで作れる）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c5" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c5" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c5">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>神経と眼のなかま</h3><p>迷宮が、感じたり考えたりするための部品。</p><ol><li data-for="c6"><a href="#c6"><img src="img/c6.webp" width="397" height="540" alt="" loading="lazy" decoding="async"><b>神経くらげ</b><span>さわるとしびれる</span></a></li><li data-for="c7"><a href="#c7"><img src="img/c7.webp" width="476" height="540" alt="" loading="lazy" decoding="async"><b>百目の幕</b><span>手札をのぞく</span></a></li><li data-for="c8"><a href="#c8"><img src="img/c8.webp" width="398" height="540" alt="" loading="lazy" decoding="async"><b>考える脳</b><span>数を当てる</span></a></li><li data-for="c9"><a href="#c9"><img src="img/c9.webp" width="490" height="540" alt="" loading="lazy" decoding="async"><b>神経のあやつり手</b><span>カードをあやつる</span></a></li><li data-for="c10"><a href="#c10"><img src="img/c10.webp" width="540" height="340" alt="" loading="lazy" decoding="async"><b>火花いたち</b><span>割りこみ</span></a></li></ol></div>
+<article class="foe" id="c6" data-type="しかえし" data-need="1" data-name="神経くらげ">
+<div class="pic"><img src="img/c6.webp" width="397" height="540" alt="神経くらげの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>神経くらげ</h4> <span class="kana">しんけいくらげ</span></div><span class="hp">HP 104</span></div>
+<p class="look">宙にうく、すき通ったくらげ。長い神経の糸の先で、青白い火花がはじける。</p>
+<div class="power"><h5>さわるとしびれる</h5><span class="type">しかえし</span><p>1ターンに3回以上攻撃を当てると、次の番のエネルギーが1へる。</p></div>
+<dl class="more" id="m-c6"><dt>行動の順</dt><dd><ol class="seq"><li>糸 8×2回</li><li>放電 26</li></ol></dd><dt>倒し方</dt><dd>当てるのは、1ターン2回まで。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c6" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c6" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c6">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c7" data-type="きまりを変える" data-need="2" data-name="百目の幕">
+<div class="pic"><img src="img/c7.webp" width="476" height="540" alt="百目の幕の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>百目の幕</h4> <span class="kana">ひゃくめのまく</span></div><span class="hp">HP 126</span></div>
+<p class="look">天井からたれた、目だらけの肉の幕。いっせいにまばたきして、あなたの手札をのぞきこむ。</p>
+<div class="power"><h5>手札をのぞく</h5><span class="type">きまりを変える</span><p>番の始めの手札で、動きが決まる。攻撃が多いと守り25、守りが多いと守りをぬく20、どちらでもないと16と弱体。</p></div>
+<dl class="more" id="m-c7"><dt>行動の順</dt><dd><ol class="seq"><li>のぞいて決める（守り 25／守りをぬく 20／16・弱体）</li></ol></dd><dt>倒し方</dt><dd>手札を見て、来る動きに合わせて出す。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c7" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c7" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c7">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c8" data-type="ためて大技" data-need="2" data-name="考える脳">
+<div class="pic"><img src="img/c8.webp" width="398" height="540" alt="考える脳の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>考える脳</h4> <span class="kana">かんがえるのう</span></div><span class="hp">HP 112</span></div>
+<p class="look">骨の器に入った大きな脳。細い足で歩き、しわの間を光が走るたび、なにかを思いつく。</p>
+<div class="power"><h5>数を当てる</h5><span class="type">ためて大技</span><p>番の始めに、数字（2〜5）を出す。その枚数ちょうどのカードを出すと30ダメージ。はずれると、自分が15ダメージ。</p></div>
+<dl class="more" id="m-c8"><dt>行動の順</dt><dd><ol class="seq"><li>予想する 10</li><li>当たれば 30</li></ol></dd><dt>倒し方</dt><dd>1枚多いか少ないかで、かならず外せる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c8" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c8" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c8">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c9" data-type="じゃま・ぬすむ" data-need="2" data-name="神経のあやつり手">
+<div class="pic"><img src="img/c9.webp" width="490" height="540" alt="神経のあやつり手の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>神経のあやつり手</h4> <span class="kana">しんけいのあやつりて</span></div><span class="hp">HP 120</span></div>
+<p class="look">指先から神経の糸をたらした、やせた人形つかい。顔は布でおおわれ、糸だけが生きている。</p>
+<div class="power"><h5>カードをあやつる</h5><span class="type">じゃま・ぬすむ</span><p>手札の攻撃カードを1枚うばい、その力であなたを攻撃する（30まで。カードはあとで返る）。</p></div>
+<dl class="more" id="m-c9"><dt>行動の順</dt><dd><ol class="seq"><li>糸をのばす 14</li><li>うばった札で攻撃</li></ol></dd><dt>倒し方</dt><dd>強い攻撃は、うばわれる前に使う。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c9" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c9" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c9">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c10" data-type="手数" data-need="2" data-name="火花いたち">
+<div class="pic"><img src="img/c10.webp" width="540" height="340" alt="火花いたちの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>火花いたち</h4> <span class="kana">ひばないたち</span></div><span class="hp">HP 98</span></div>
+<p class="look">神経の火花でできた、細長いけもの。走ったあとに、光の線が残る。</p>
+<div class="power"><h5>割りこみ</h5><span class="type">手数</span><p>あなたがカードを2枚出すごとに、割りこんで6ダメージ。</p></div>
+<dl class="more" id="m-c10"><dt>行動の順</dt><dd><ol class="seq"><li>駆けぬける 10×2回</li></ol></dd><dt>倒し方</dt><dd>守りカードを先に出して、割りこみに備える。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c10" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c10" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c10">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>臓器のなかま</h3><p>心臓のまわりで、まだ働きつづけている。</p><ol><li data-for="c11"><a href="#c11"><img src="img/c11.webp" width="465" height="540" alt="" loading="lazy" decoding="async"><b>大食い胃袋</b><span>消化</span></a></li><li data-for="c12"><a href="#c12"><img src="img/c12.webp" width="540" height="537" alt="" loading="lazy" decoding="async"><b>鼓動だいこ</b><span>鼓動のきまり</span></a></li><li data-for="c13"><a href="#c13"><img src="img/c13.webp" width="409" height="540" alt="" loading="lazy" decoding="async"><b>管つぎ</b><span>圧をおくる</span></a></li><li data-for="c14"><a href="#c14"><img src="img/c14.webp" width="528" height="540" alt="" loading="lazy" decoding="async"><b>石だき</b><span>時限の石</span></a></li><li data-for="c15"><a href="#c15"><img src="img/c15.webp" width="540" height="498" alt="" loading="lazy" decoding="async"><b>弁の門番</b><span>片方だけ通す</span></a></li></ol></div>
+<article class="foe" id="c11" data-type="しぶとい" data-need="2" data-name="大食い胃袋">
+<div class="pic"><img src="img/c11.webp" width="465" height="540" alt="大食い胃袋の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>大食い胃袋</h4> <span class="kana">おおぐいいぶくろ</span></div><span class="hp">HP 150</span></div>
+<p class="look">短い足で歩く、大きな胃袋。飲みこんだ剣のつかが、口から出ている。</p>
+<div class="power"><h5>消化</h5><span class="type">しぶとい</span><p>毎ターン、捨て札から1枚を消化して15回復する（カードは戦いのあとにもどる）。</p></div>
+<dl class="more" id="m-c11"><dt>行動の順</dt><dd><ol class="seq"><li>酸 14・やけど 1</li><li>丸のみ 28</li></ol></dd><dt>倒し方</dt><dd>捨て札が少ないうちに、早くけずる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c11" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c11" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c11">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c12" data-type="きまりを変える" data-need="2" data-name="鼓動だいこ">
+<div class="pic"><img src="img/c12.webp" width="540" height="537" alt="鼓動だいこの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鼓動だいこ</h4> <span class="kana">こどうだいこ</span></div><span class="hp">HP 132</span></div>
+<p class="look">心臓の皮を張った大だいこ。肉の腕が2本、骨のばちで、ゆっくり打ち鳴らす。</p>
+<div class="power"><h5>鼓動のきまり</h5><span class="type">きまりを変える</span><p>「ドン」の番は、敵もあなたも攻撃が1.5倍。「ドコ」の番は、どちらも守りが2倍。</p></div>
+<dl class="more" id="m-c12"><dt>行動の順</dt><dd><ol class="seq"><li>ドン 20</li><li>ドコ 14・守り 20</li></ol></dd><dt>倒し方</dt><dd>「ドン」で攻め、「ドコ」でそなえる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c12" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c12" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c12">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c13" data-type="なかまを助ける" data-need="1" data-name="管つぎ">
+<div class="pic"><img src="img/c13.webp" width="409" height="540" alt="管つぎの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>管つぎ</h4> <span class="kana">くだつぎ</span></div><span class="hp">HP 128</span></div>
+<p class="look">脈打つ管をつぎ合わせてできた、作業員のような肉人形。肩の弁から、赤い湯気がふき出す。</p>
+<div class="power"><h5>圧をおくる</h5><span class="type">なかまを助ける</span><p>この敵が20ダメージ受けるごとに、ほかの敵の攻撃が3ふえる（1体だけのときは、自分の攻撃）。</p></div>
+<dl class="more" id="m-c13"><dt>行動の順</dt><dd><ol class="seq"><li>蒸気 15</li><li>蒸気 15</li><li>弁を開く 26</li></ol></dd><dt>倒し方</dt><dd>ほかの敵を、先に倒す。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c13" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c13" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c13">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c14" data-type="ためて大技" data-need="2" data-name="石だき">
+<div class="pic"><img src="img/c14.webp" width="528" height="540" alt="石だきの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>石だき</h4> <span class="kana">いしだき</span></div><span class="hp">HP 136</span></div>
+<p class="look">腹に大きな石をかかえた、青白い肉のかたまり。石がごろりと落ちるたび、床がひび割れる。</p>
+<div class="power"><h5>時限の石</h5><span class="type">ためて大技</span><p>2ターンごとに石（体力20）を産む。石は、2ターン後にはじけて25ダメージ。</p></div>
+<dl class="more" id="m-c14"><dt>行動の順</dt><dd><ol class="seq"><li>石を産む</li><li>のしかかる 18</li></ol></dd><dt>倒し方</dt><dd>石を割るか、本体を急ぐかを決める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c14" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c14" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c14">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c15" data-type="きまりを変える" data-need="2" data-name="弁の門番">
+<div class="pic"><img src="img/c15.webp" width="540" height="498" alt="弁の門番の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>弁の門番</h4> <span class="kana">べんのもんばん</span></div><span class="hp">HP 145</span></div>
+<p class="look">胸に大きな弁がある、肉と骨の門番。弁は、右と左がかわるがわる開く。</p>
+<div class="power"><h5>片方だけ通す</h5><span class="type">きまりを変える</span><p>番ごとに、攻撃カードか守りカードの、どちらかしか出せない（次の番も先に見える）。</p></div>
+<dl class="more" id="m-c15"><dt>行動の順</dt><dd><ol class="seq"><li>攻撃の弁 12</li><li>守りの弁 28</li></ol></dd><dt>倒し方</dt><dd>次の番の弁を見て、使う順番を決める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c15" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c15" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c15">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>夢と記憶のなかま</h3><p>迷宮が見ている夢から、はみ出してきたもの。</p><ol><li data-for="c16"><a href="#c16"><img src="img/c16.webp" width="540" height="389" alt="" loading="lazy" decoding="async"><b>あなたの影</b><span>一歩おくれのまね</span></a></li><li data-for="c17"><a href="#c17"><img src="img/c17.webp" width="540" height="377" alt="" loading="lazy" decoding="async"><b>夢くい</b><span>残した夢を食べる</span></a></li><li data-for="c18"><a href="#c18"><img src="img/c18.webp" width="540" height="485" alt="" loading="lazy" decoding="async"><b>ゆれるゆりかご</b><span>右と左</span></a></li><li data-for="c19"><a href="#c19"><img src="img/c19.webp" width="454" height="540" alt="" loading="lazy" decoding="async"><b>思い出の額縁</b><span>時をもどす</span></a></li><li data-for="c20"><a href="#c20"><img src="img/c20.webp" width="540" height="479" alt="" loading="lazy" decoding="async"><b>笑い泣き面</b><span>二つの顔</span></a></li></ol></div>
+<article class="foe" id="c16" data-type="しかえし" data-need="2" data-name="あなたの影">
+<div class="pic"><img src="img/c16.webp" width="540" height="389" alt="あなたの影の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>あなたの影</h4> <span class="kana">あなたのかげ</span></div><span class="hp">HP 108</span></div>
+<p class="look">灯りを背にしたときの、あなたの影。形は同じなのに、動きがひと呼吸おくれている。</p>
+<div class="power"><h5>一歩おくれのまね</h5><span class="type">しかえし</span><p>前の番にあなたが出したカードを、同じ順に出してくる（力は8割）。</p></div>
+<dl class="more" id="m-c16"><dt>行動の順</dt><dd><ol class="seq"><li>まねる（前の番のあなたと同じ）</li></ol></dd><dt>倒し方</dt><dd>守りの番のあとに攻めると、影は守ってばかりになる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c16" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c16" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c16">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c17" data-type="しぶとい" data-need="1" data-name="夢くい">
+<div class="pic"><img src="img/c17.webp" width="540" height="377" alt="夢くいの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>夢くい</h4> <span class="kana">ゆめくい</span></div><span class="hp">HP 130</span></div>
+<p class="look">鼻の長い、もこもこのけもの。背中に小さな夜空があり、眠る人の夢を吸っては星にする。</p>
+<div class="power"><h5>残した夢を食べる</h5><span class="type">しぶとい</span><p>番の終わりに手札に残ったカード1枚につき、8回復する。</p></div>
+<dl class="more" id="m-c17"><dt>行動の順</dt><dd><ol class="seq"><li>鼻でたたく 16</li><li>鼻でたたく 16</li><li>悪夢をはく 28</li></ol></dd><dt>倒し方</dt><dd>手札を使いきれるように、軽いカードを多めに。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c17" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c17" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c17">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c18" data-type="じゃま・ぬすむ" data-need="2" data-name="ゆれるゆりかご">
+<div class="pic"><img src="img/c18.webp" width="540" height="485" alt="ゆれるゆりかごの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>ゆれるゆりかご</h4> <span class="kana">ゆれるゆりかご</span></div><span class="hp">HP 115</span></div>
+<p class="look">ひとりでにゆれる、骨のゆりかご。毛布の中から、数えきれない小さな手がのぞく。</p>
+<div class="power"><h5>右と左</h5><span class="type">じゃま・ぬすむ</span><p>ゆれるたび、手札の左半分か右半分が、眠って使えなくなる（先に見える）。</p></div>
+<dl class="more" id="m-c18"><dt>行動の順</dt><dd><ol class="seq"><li>子守うた 14</li><li>ゆりもどし 24</li></ol></dd><dt>倒し方</dt><dd>眠る側に弱いカードが来た番に、思いきり攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c18" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c18" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c18">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c19" data-type="しぶとい" data-need="2" data-name="思い出の額縁">
+<div class="pic"><img src="img/c19.webp" width="454" height="540" alt="思い出の額縁の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>思い出の額縁</h4> <span class="kana">おもいでのがくぶち</span></div><span class="hp">HP 124</span></div>
+<p class="look">金の額縁に入った、だれかの肖像。絵の中の人は、見るたびに若くなっている。</p>
+<div class="power"><h5>時をもどす</h5><span class="type">しぶとい</span><p>3ターンごとに、体力を2ターン前の量にもどす。</p></div>
+<dl class="more" id="m-c19"><dt>行動の順</dt><dd><ol class="seq"><li>額の角 16</li><li>額の角 16</li><li>時をもどす</li></ol></dd><dt>倒し方</dt><dd>もどった直後の2ターンに、全力で攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c19" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c19" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c19">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c20" data-type="かたい" data-need="1" data-name="笑い泣き面">
+<div class="pic"><img src="img/c20.webp" width="540" height="479" alt="笑い泣き面の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>笑い泣き面</h4> <span class="kana">わらいなきめん</span></div><span class="hp">HP 122</span></div>
+<p class="look">表は笑い、裏は泣いた顔の踊り手。衣の色まで、顔といっしょに変わる。</p>
+<div class="power"><h5>二つの顔</h5><span class="type">かたい</span><p>笑い顔は、ダメージ半分で攻撃も弱い。泣き顔は、ダメージ1.5倍で攻撃も強い。3回当てると裏返る。</p></div>
+<dl class="more" id="m-c20"><dt>行動の順</dt><dd><ol class="seq"><li>笑い 10／泣き 28</li></ol></dd><dt>倒し方</dt><dd>強いカードの前に、軽い攻撃で泣き顔にする。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c20" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c20" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c20">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>白い守り手</h3><p>迷宮が病気と戦うための、白い兵。入ってきた人間は、みんな「病気」。</p><ol><li data-for="c21"><a href="#c21"><img src="img/c21.webp" width="414" height="540" alt="" loading="lazy" decoding="async"><b>白い見張り</b><span>角笛</span></a></li><li data-for="c22"><a href="#c22"><img src="img/c22.webp" width="540" height="407" alt="" loading="lazy" decoding="async"><b>むさぼる白</b><span>弱みを食べる</span></a></li><li data-for="c23"><a href="#c23"><img src="img/c23.webp" width="406" height="540" alt="" loading="lazy" decoding="async"><b>白い書記</b><span>一度見た技</span></a></li><li data-for="c24"><a href="#c24"><img src="img/c24.webp" width="540" height="479" alt="" loading="lazy" decoding="async"><b>白い槍組</b><span>入れかわり</span></a></li><li data-for="c25"><a href="#c25"><img src="img/c25.webp" width="285" height="540" alt="" loading="lazy" decoding="async"><b>白い隊長</b><span>号令</span></a></li></ol></div>
+<article class="foe" id="c21" data-type="なかまを助ける" data-need="2" data-name="白い見張り">
+<div class="pic"><img src="img/c21.webp" width="414" height="540" alt="白い見張りの絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>白い見張り</h4> <span class="kana">しろいみはり</span></div><span class="hp">HP 96</span></div>
+<p class="look">目も口もない、白いたまごのような頭の兵。片手の角笛だけが、赤くぬれている。</p>
+<div class="power"><h5>角笛</h5><span class="type">なかまを助ける</span><p>3ターン目に角笛を吹き、白い守り手をもう1体呼ぶ。20以上のダメージで、1ターンおくれる。</p></div>
+<dl class="more" id="m-c21"><dt>行動の順</dt><dd><ol class="seq"><li>短い槍 14</li><li>短い槍 14</li><li>角笛（1体呼ぶ）</li></ol></dd><dt>倒し方</dt><dd>角笛の前に、20以上当てておくらせる。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c21" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c21" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c21">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c22" data-type="そだつ" data-need="1" data-name="むさぼる白">
+<div class="pic"><img src="img/c22.webp" width="540" height="407" alt="むさぼる白の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>むさぼる白</h4> <span class="kana">むさぼるしろ</span></div><span class="hp">HP 138</span></div>
+<p class="look">形のさだまらない、白くやわらかい大男。体の中に、食べた骨や毒がうっすらすけている。</p>
+<div class="power"><h5>弱みを食べる</h5><span class="type">そだつ</span><p>毒・出血・弱体・しびれを受けると、食べて消す。1つにつき、攻撃が3ふえる。</p></div>
+<dl class="more" id="m-c22"><dt>行動の順</dt><dd><ol class="seq"><li>のしかかる 18</li><li>のしかかる 18</li><li>つつみこむ 28</li></ol></dd><dt>倒し方</dt><dd>毒や出血を使わず、まっすぐなぐる。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c22" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c22" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c22">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c23" data-type="かたい" data-need="2" data-name="白い書記">
+<div class="pic"><img src="img/c23.webp" width="406" height="540" alt="白い書記の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>白い書記</h4> <span class="kana">しろいしょき</span></div><span class="hp">HP 116</span></div>
+<p class="look">骨の板に、見たものを書き続ける白い兵。細い筆は、指がそのままのびたもの。</p>
+<div class="power"><h5>一度見た技</h5><span class="type">かたい</span><p>一度受けたカードの名前を書きとめ、2回目からダメージを半分にする。</p></div>
+<dl class="more" id="m-c23"><dt>行動の順</dt><dd><ol class="seq"><li>書く 12</li><li>書く 12</li><li>読み上げる（書いた数×4。30まで）</li></ol></dd><dt>倒し方</dt><dd>いろいろな名前のカードで攻める。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c23" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c23" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c23">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c24" data-type="しぶとい" data-need="2" data-name="白い槍組">
+<div class="pic"><img src="img/c24.webp" width="540" height="479" alt="白い槍組の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>白い槍組</h4> <span class="kana">しろいやりぐみ</span></div><span class="hp">HP 150</span></div>
+<p class="look">3人で1つの盾に入る、白い槍兵。息の合った足音で、入れかわり立ちかわり前に出る。</p>
+<div class="power"><h5>入れかわり</h5><span class="type">しぶとい</span><p>3人（体力50ずつ）が、毎ターン交代で前に立つ。下がった兵は15回復する。1人倒すごとに、槍がへる。</p></div>
+<dl class="more" id="m-c24"><dt>行動の順</dt><dd><ol class="seq"><li>槍 9×残りの人数</li></ol></dd><dt>倒し方</dt><dd>前に出た1人を、その番のうちに倒しきる。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c24" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c24" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c24">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c25" data-type="なかまを助ける" data-need="2" data-name="白い隊長">
+<div class="pic"><img src="img/c25.webp" width="285" height="540" alt="白い隊長の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>白い隊長</h4> <span class="kana">しろいたいちょう</span></div><span class="hp">HP 160</span></div>
+<p class="look">一本角の白いかぶとと、赤い肩布の隊長。剣を上げると、まわりの兵の動きがぴたりとそろう。</p>
+<div class="power"><h5>号令</h5><span class="type">なかまを助ける</span><p>敵みんなの大技を、同じ番にそろえる。号令の次の番は、敵みんなが休む。</p></div>
+<dl class="more" id="m-c25"><dt>行動の順</dt><dd><ol class="seq"><li>号令</li><li>一斉攻撃 24</li><li>休む</li></ol></dd><dt>倒し方</dt><dd>一斉攻撃は守りに集中し、休みの番に攻める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c25" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c25" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c25">くわしく</button></div>
+</div>
+</article></div>
+<div class="group grid"><div class="gtile"><h3>心臓につかえる人</h3><p>鼓動を神さまの声だと信じて、ここに住みついた人たち。</p><ol><li data-for="c26"><a href="#c26"><img src="img/c26.webp" width="256" height="540" alt="" loading="lazy" decoding="async"><b>捧げ手</b><span>身をささげる</span></a></li><li data-for="c27"><a href="#c27"><img src="img/c27.webp" width="540" height="432" alt="" loading="lazy" decoding="async"><b>鼓動の踊り手</b><span>速まる舞</span></a></li><li data-for="c28"><a href="#c28"><img src="img/c28.webp" width="540" height="537" alt="" loading="lazy" decoding="async"><b>赤い針子</b><span>縫い合わせ</span></a></li><li data-for="c29"><a href="#c29"><img src="img/c29.webp" width="356" height="540" alt="" loading="lazy" decoding="async"><b>大鋏の侍女</b><span>切り時</span></a></li><li data-for="c30"><a href="#c30"><img src="img/c30.webp" width="340" height="540" alt="" loading="lazy" decoding="async"><b>赤い司祭長</b><span>特技を封じる</span></a></li></ol></div>
+<article class="foe" id="c26" data-type="なかまを助ける" data-need="2" data-name="捧げ手">
+<div class="pic"><img src="img/c26.webp" width="256" height="540" alt="捧げ手の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>捧げ手</h4> <span class="kana">ささげて</span></div><span class="hp">HP 98</span></div>
+<p class="look">赤い衣で、小さな心臓の灯を両手にのせた信者。灯が大きくなるほど、本人は細くなる。</p>
+<div class="power"><h5>身をささげる</h5><span class="type">なかまを助ける</span><p>4ターン目に消えて、ほかの敵を全回復し、攻撃を8ふやす。1体だけのときは、赤い巨人に変わる。</p></div>
+<dl class="more" id="m-c26"><dt>行動の順</dt><dd><ol class="seq"><li>祈る 10</li><li>祈る 10</li><li>祈る 10</li><li>身をささげる</li></ol></dd><dt>倒し方</dt><dd>3ターンのうちに倒す。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c26" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c26" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c26">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c27" data-type="手数" data-need="1" data-name="鼓動の踊り手">
+<div class="pic"><img src="img/c27.webp" width="540" height="432" alt="鼓動の踊り手の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>鼓動の踊り手</h4> <span class="kana">こどうのおどりて</span></div><span class="hp">HP 110</span></div>
+<p class="look">赤い帯を何本もなびかせて回る踊り手。足首の鈴が、心臓と同じ速さで鳴る。</p>
+<div class="power"><h5>速まる舞</h5><span class="type">手数</span><p>攻撃の回数が、毎ターン1回ずつふえる。1ターンに25当てると、1回へる。</p></div>
+<dl class="more" id="m-c27"><dt>行動の順</dt><dd><ol class="seq"><li>舞 6×回数（1回から）</li></ol></dd><dt>倒し方</dt><dd>早めに倒す。弱体が、よく効く。</dd><dt>出番</dt><dd>はじめのころ</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c27" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c27" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c27">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c28" data-type="じゃま・ぬすむ" data-need="2" data-name="赤い針子">
+<div class="pic"><img src="img/c28.webp" width="540" height="537" alt="赤い針子の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>赤い針子</h4> <span class="kana">あかいはりこ</span></div><span class="hp">HP 114</span></div>
+<p class="look">血管の糸を通した、長い針を持つ仕立て屋。傷もカードも、まとめて縫い合わせてしまう。</p>
+<div class="power"><h5>縫い合わせ</h5><span class="type">じゃま・ぬすむ</span><p>手札の2枚を1枚に縫う。効き目は両方出るが、エネルギーも2枚分かかる。</p></div>
+<dl class="more" id="m-c28"><dt>行動の順</dt><dd><ol class="seq"><li>縫う 10</li><li>針で突く 24</li></ol></dd><dt>倒し方</dt><dd>軽い札どうしが縫われたら、むしろ使いどき。</dd><dt>出番</dt><dd>なかほど</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c28" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c28" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c28">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c29" data-type="ためて大技" data-need="1" data-name="大鋏の侍女">
+<div class="pic"><img src="img/c29.webp" width="356" height="540" alt="大鋏の侍女の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>大鋏の侍女</h4> <span class="kana">おおばさみのじじょ</span></div><span class="hp">HP 142</span></div>
+<p class="look">身の丈ほどのはさみをかついだ、静かな侍女。赤いエプロンに、切った糸くずが付いている。</p>
+<div class="power"><h5>切り時</h5><span class="type">ためて大技</span><p>あなたの体力が12以下だと、守りを無視して倒しにくる。</p></div>
+<dl class="more" id="m-c29"><dt>行動の順</dt><dd><ol class="seq"><li>はさみ 20</li><li>はさみ 20</li><li>研ぐ（次の攻撃＋8）</li></ol></dd><dt>倒し方</dt><dd>体力を13以上にたもつ。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>中（仕組みを少し足す）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c29" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c29" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c29">くわしく</button></div>
+</div>
+</article>
+<article class="foe" id="c30" data-type="じゃま・ぬすむ" data-need="2" data-name="赤い司祭長">
+<div class="pic"><img src="img/c30.webp" width="340" height="540" alt="赤い司祭長の絵" loading="lazy" decoding="async"></div>
+<div class="in">
+<div class="who"><div><h4>赤い司祭長</h4> <span class="kana">あかいしさいちょう</span></div><span class="hp">HP 170</span></div>
+<p class="look">心臓の冠をかぶった司祭。つえの先の小さな心臓が鳴ると、灯りがいっせいに暗くなる。</p>
+<div class="power"><h5>特技を封じる</h5><span class="type">じゃま・ぬすむ</span><p>祈っている間、あなたのパッシブが効かない。1ターンに30当てると、次の番だけとぎれる。</p></div>
+<dl class="more" id="m-c30"><dt>行動の順</dt><dd><ol class="seq"><li>赤い火 16・やけど 2</li><li>赤い火 16</li><li>心臓の裁き 30</li></ol></dd><dt>倒し方</dt><dd>30当てた次の番に、パッシブを使って攻める。</dd><dt>出番</dt><dd>手ごわい相手</dd><dt>作る手間</dt><dd>大（新しい仕組みが要る）</dd></dl>
+<div class="acts"><button type="button" class="mk good" data-id="c30" data-m="good" aria-pressed="false">いいね</button><button type="button" class="mk fix" data-id="c30" data-m="fix" aria-pressed="false">直したい</button><button type="button" class="open" aria-expanded="false" aria-controls="m-c30">くわしく</button></div>
+</div>
+</article></div>
+<p class="none" hidden>この階には、当てはまる敵がいません。</p>
+</section>
+<footer class="foot"><p>スレイ・ザ・スパイア2から借りたのは、「1体ごとに、はっきりしたクセがあって、戦い方を考えさせる」という考え方だけです。名前・絵・世界は、この迷宮のために新しく作りました。絵は全部、コードで描いた下絵です。</p></footer>
+</main>
+<div class="send" hidden><div class="sin"><p id="sum"></p><button type="button" id="copy">選んだ敵をコピー</button><textarea id="out" hidden readonly aria-label="選んだ敵の文"></textarea></div></div>
+<script>
+{
+    const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], KEY = "foe-99-marks";
+    document.documentElement.classList.add("js");
+    let marks = {}; try { marks = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { marks = {}; }
+    const floors = $$(".floor"), tabs = $$(".tabs a"), type = $("#type"), need = $("#need"), send = $(".send"), out = $("#out"), btn = $("#copy");
+
+    /** 階を1つだけ見せる */
+    const show = n => { floors.forEach(f => f.classList.toggle("on", f.dataset.floor === n)); tabs.forEach(t => t.setAttribute("aria-current", String(t.dataset.floor === n))); };
+    const go = (id, move = true) =>
+    {
+        const el = document.getElementById(id); if (!el) return false;
+        const f = el.closest(".floor"); if (!f) return false; show(f.dataset.floor);
+        if (move) el.scrollIntoView({ block: "start" }); if (el.classList.contains("foe")) { $$(".foe.lit").forEach(x => x.classList.remove("lit")); el.classList.add("lit"); }
+        return true;
+    };
+    document.addEventListener("click", ev =>
+    {
+        const a = ev.target.closest('a[href^="#"]'); if (!a) return; const id = a.getAttribute("href").slice(1);
+        if (go(id)) { ev.preventDefault(); try { history.replaceState(null, "", "#" + id); } catch { /* 埋めこみ先が許さないときは、そのまま */ } }
+    });
+    addEventListener("hashchange", () => go(location.hash.slice(1)));
+    if (!go(location.hash.slice(1))) show("1");
+
+    /** 型と手間でしぼりこむ。しぼっている間は、型の無いボスを出さない */
+    const filter = () =>
+    {
+        const t = type.value, n = need.value, on = t !== "" || n !== ""; let hit = 0;
+        for (const f of floors)
+        {
+            let c = 0;
+            for (const g of $$(".group", f)) { let k = 0; for (const e of $$(".foe", g)) { const ok = (t === "" || e.dataset.type === t) && (n === "" || e.dataset.need === n); e.hidden = !ok; e.style.display = ok ? "" : "none"; const li = $('li[data-for="' + e.id + '"]', g); li.style.display = ok ? "" : "none"; if (ok) k++; } g.style.display = k ? "" : "none"; c += k; }
+            $(".bosses", f).style.display = on ? "none" : ""; $(".none", f).hidden = c > 0; hit += c; const s = $('.tabs a[data-floor="' + f.dataset.floor + '"] i'); s.textContent = on ? c + "体" : s.dataset.name;
+        }
+        $(".hit").textContent = on ? "3つの階で、" + hit + "体が当てはまりました。ボスは、しぼりこみの間はかくれます。" : "";
+    };
+    type.addEventListener("change", filter); need.addEventListener("change", filter);
+
+    $$(".open").forEach(b => b.addEventListener("click", () => { const on = b.closest(".foe").classList.toggle("show"); b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "とじる" : "くわしく"; }));
+    $$(".openall").forEach(o => o.addEventListener("click", () => { const y = o.getBoundingClientRect().top, on = document.documentElement.classList.toggle("wide"); $$(".openall").forEach(b => { b.textContent = on ? "くわしい説明をとじる" : "くわしい説明も全部出す"; b.setAttribute("aria-pressed", String(on)); }); $$(".acts .open").forEach(b => { b.style.display = on ? "none" : ""; }); scrollBy({ top: o.getBoundingClientRect().top - y, behavior: "instant" }); }));
+
+    const names = m => $$(".foe").filter(e => marks[e.id] === m).map(e => e.dataset.name + "（" + e.id + "）");
+    const text = () => { const g = names("good"), x = names("fix"); return "敵99体の案への返事\n" + (g.length ? "いいね：" + g.join("、") + "\n" : "") + (x.length ? "直したい：" + x.join("、") + "\n" : ""); };
+    const paint = () =>
+    {
+        $$(".mk").forEach(b => b.setAttribute("aria-pressed", String(marks[b.dataset.id] === b.dataset.m)));
+        const g = names("good").length, x = names("fix").length; send.hidden = !(g || x); $("#sum").textContent = "いいね " + g + "・直したい " + x; out.hidden = true; btn.textContent = "選んだ敵をコピー";
+    };
+    $$(".mk").forEach(b => b.addEventListener("click", () => { const { id, m } = b.dataset; if (marks[id] === m) delete marks[id]; else marks[id] = m; try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch { /* 覚えられなくても、選ぶことはできる */ } paint(); }));
+    btn.addEventListener("click", async () =>
+    {
+        try { await navigator.clipboard.writeText(text()); btn.textContent = "コピーしました"; setTimeout(() => { btn.textContent = "選んだ敵をコピー"; }, 2500); }
+        catch { out.value = text(); out.hidden = false; out.focus(); out.select(); btn.textContent = "下の文を長押しでコピー"; }
+    });
+    paint();
+}
+</script>
+</body>
+</html>
