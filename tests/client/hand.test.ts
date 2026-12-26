@@ -6,6 +6,7 @@ import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, pla
 import { CARD_DEFS, Card, cardDef } from "../../src/core/cards";
 import { Rng } from "../../src/core/rng";
 import { useFixedNumbers } from "../core/fixed";
+import floors from "../../data/floors.json";
 
 useFixedNumbers();
 
@@ -88,9 +89,9 @@ describe("手札の並べ方", () =>
         const mids = fan(n, HAND.mid).map(p => p.left + HAND.w / 2), half = HAND.w * HAND.rest / 2;
         return [Math.min(...mids) - half, Math.max(...mids) + half];
     };
-    it("10枚まで、左の山札とも、右のボタンとも重ならず、1枚ずつ 40 以上ずれて押せる", () =>
+    it("手札の上限（10枚）まで、左の山札とも、右のボタンとも重ならず、1枚ずつ 40 以上ずれて押せる", () =>
     {
-        for (let n = 1; n <= 10; n++)
+        for (let n = 1; n <= floors.player.handMax; n++)
         {
             const [left, right] = ends(n), p = fan(n, HAND.mid);
             expect(left).toBeGreaterThan(58 + HUD.pileW / 2);
@@ -98,7 +99,7 @@ describe("手札の並べ方", () =>
             for (let i = 1; i < n; i++) expect((p[i]?.left ?? 0) - (p[i - 1]?.left ?? 0)).toBeGreaterThanOrEqual(SIZE.minTap);
         }
     });
-    it("11枚でも 40 以上ずれる。12枚でも、ボタンには重ならない", () =>
+    it("上限が無かったころの続きから始めて、11枚でも 40 以上ずれる。12枚でも、ボタンには重ならない", () =>
     {
         const gap = (n: number): number => { const p = fan(n, HAND.mid); return (p[1]?.left ?? 0) - (p[0]?.left ?? 0); };
         expect(gap(11)).toBeGreaterThanOrEqual(SIZE.minTap);
