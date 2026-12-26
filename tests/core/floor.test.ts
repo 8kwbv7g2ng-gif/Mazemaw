@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shown, isDoneFor } from "../../src/core";
+import { shown, isDoneFor, markTrod } from "../../src/core";
 import type { Tile, TileType } from "../../src/core";
 import { Rng, allWaiting, canJoinBoss, canMove, farMoves, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
 
@@ -273,6 +273,25 @@ describe("floor（見える範囲）", () =>
         expect(shown(fs, sx, sy)).toBe(true);
         const far = [fs.map.boss[0], fs.map.boss[1]] as [number, number];
         expect(shown(fs, far[0], far[1])).toBe(false);
+    });
+    it("一度見えた隣は、離れても残る。中身は秘密のまま。仲間に配る地図でも同じ（#80）", () =>
+    {
+        for (let seed = 1; seed <= 20; seed++)
+        {
+            const rng = new Rng(seed), fs = fresh(2, seed), was = new Set<string>();
+            for (let i = 0; i < 12; i++)
+            {
+                for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (shown(fs, x, y)) was.add(x + "," + y);
+                const [x, y] = rng.pick(moves(fs, 0)); move(fs, 0, x, y); fs.step[0] = "move"; markTrod(fs);
+                const v = publicView(fs);
+                for (const k of was)
+                {
+                    const [a, b] = k.split(",").map(Number) as [number, number];
+                    expect(shown(fs, a, b)).toBe(true); expect(shown(v, a, b)).toBe(true); expect(visible(v, a, b)).toBe(visible(fs, a, b));
+                    if (visible(fs, a, b) === "fog") expect(v.map.tiles[b]![a]!.type).toBe("empty");
+                }
+            }
+        }
     });
     it("進むと、見たマスは残り、新しい隣が増える。壁は描かない", () =>
     {
