@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const tmp = mkdtempSync(join(tmpdir(), "mazemaw-hand-"));
-await build({ entryPoints: ["tools/hand-save.ts"], bundle: true, platform: "node", format: "esm", outfile: join(tmp, "s.mjs"), logLevel: "error" });
+for (const [from, to] of [["hand", "s"], ["meet", "m"]]) await build({ entryPoints: ["tools/" + from + "-save.ts"], bundle: true, platform: "node", format: "esm", outfile: join(tmp, to + ".mjs"), logLevel: "error" });
 const made = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8" }));
 
 const PEER_PORT = 9186, WEB_PORT = 8186;
@@ -118,18 +118,19 @@ async function touch(p, who)
     ok(who + "短く押しても、いままでどおり出る", (await look(p)).hand === s0.hand - 2, (await look(p)).hand + "枚");
 }
 
-/** ひとり用で、最初の戦いに入る */
+/** ひとり用で、最初の戦いに入る。相手は石割り根（a20）に決めておく：かわす敵（火食い蛾）などに当たると、「離すと当たる」が、操作が正しくても落ちる */
 async function solo(p)
 {
     await p.click("[data-act=new]", F); await p.click("[data-act=char][data-id=noa]", F); await p.click("[data-act=charok]", F); await p.click("[data-act=pas]", F); await p.click("[data-act=pasok]", F);
-    await p.evaluate(() =>
+    const edited = await p.evaluate(() =>
     {
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0], m = r.members[0], one = f => m.deck.find(f);
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = r.floor.map.tiles[y + b]?.[x + a]; if (t && t.type !== "wall") t.type = "fight"; }
         const atk = one(c => c.a > 0 && !c.id), def = one(c => c.g > 0 && !c.id);
         m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));      // 手札に、攻撃と守りがほぼ必ず来るように
-        localStorage.setItem("mazemaw-save", JSON.stringify(s));
+        return JSON.stringify(s);
     });
+    await p.evaluate(t => localStorage.setItem("mazemaw-save", t), execFileSync(process.execPath, [join(tmp, "m.mjs"), "a20"], { input: edited, encoding: "utf8" }));
     await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F);
     // 引く動きは1秒ほどで終わるので、画面が変わった瞬間に、動いているかを記録する（あとから見に行くと、同時に走らせて遅いとき、終わっていることがある）
     await p.evaluate(() => { window.dealt = false; new MutationObserver(() => { window.dealt ||= document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8); }).observe(document.getElementById("stage"), { childList: true, subtree: true }); });

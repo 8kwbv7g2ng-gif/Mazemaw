@@ -1,6 +1,8 @@
 // e2e-show.mjs 用：召喚獣と「手品」を試せる、戦闘中のセーブを作って、JSON で出す
 import { CARD_DEFS, addSummon, applyAction, foeCount, newRun, parseSave, serialize, startSoloBattle, type Battle, type Run } from "../src/core/index";
 const EAGLE = { name: "大鷲", a: 10, turns: 3 }, card = (name: string): { a: number; g: number; n: number; id: string } => { const d = CARD_DEFS.find(c => c.name === name)!; return { a: d.a, g: d.g, n: 0, id: d.id }; };
+/** 受けるダメージが変わらない敵（石割り根・掃除番・鍵番・灯し番・鐘つき番）。かわす敵や半分にする敵に当たると、見せ方が正しくても、数の点検が落ちる */
+const PLAIN = ["a20", "a26", "a27", "a28", "a29"];
 /** 種 seed で、キャラ ch の戦闘中の状態を作る。foes＝敵の数 */
 function make(ch: string, foes: number, change: (b: Battle, r: Run) => void, good: (json: string) => boolean = () => true): string
 {
@@ -8,7 +10,7 @@ function make(ch: string, foes: number, change: (b: Battle, r: Run) => void, goo
     {
         const r = newRun(s, 1, [ch]); r.picks = {};
         const b = startSoloBattle(r, 0, true);
-        if (foeCount(b) !== foes) continue;
+        if (foeCount(b) !== foes || !PLAIN.includes(b.enemy.id ?? "") || b.mobs?.some(m => m.id === "a3")) continue;      // a3＝かみしめ扉（攻撃を全部引き受ける）
         r.floor.step[0] = "event";
         Object.assign(b.st[0]!, { hand: [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }], energy: 3 });
         change(b, r);
