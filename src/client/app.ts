@@ -3,7 +3,7 @@
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    handAttack, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
+    handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -338,7 +338,7 @@ function memoPalette(): string
         MEMO_MARKS.map(k => cell("memomark", k, markSvg(k, 26, 0, true))).join("") + cell("memomark", "clear", "消す") + cell("memomode", "", "やめる") + "</div>";
 }
 
-/** 待っている間にできること：ほかの人の画面を観戦する */
+/** 右の列のボタン：運ぶ・降ろす、店に入る、メモ、ほかの人の画面を観戦する */
 function actionButtons(run: Run): string
 {
     if (memoOpen(run)) return memoPalette();
@@ -350,6 +350,7 @@ function actionButtons(run: Run): string
         if (carried !== undefined) btns.push('<button class="btn" data-act="putdown" style="font-size:14px;padding:6px 4px">' + esc(nameOf(carried)) + " を降ろす</button>");
         else for (const q of fs.players) { const mq = run.members[q], at = fs.pos[q] as [number, number] | undefined; if (q !== ME && mq && mq.hp <= 0 && at && at[0] === here[0] && at[1] === here[1] && !Object.values(fs.carrying ?? {}).includes(q)) btns.push('<button class="btn go" data-act="carry" data-i="' + q + '" style="font-size:14px;padding:6px 4px">' + esc(nameOf(q)) + " を運ぶ</button>"); }
     }
+    if (me && me.hp > 0 && !run.ev[ME] && !battleOf(run, ME) && canEnterShop(fs, ME)) btns.push('<button class="btn go" data-act="entershop" style="font-size:14px;padding:6px 4px">店に入る</button>');      // 来たことのある店は、通っただけでは開かないため（#80）
     if (run.status === "playing")
     {
         btns.push('<button class="btn" data-act="memomode" style="font-size:14px;padding:2px">メモ</button>');      // 高さは .btn の 40（変更前 28）
@@ -1329,6 +1330,7 @@ function onClick(ev: Event): void
     else if (a === "evnext") { app.result = null; render(); }
     else if (a === "carry") dispatch({ t: "carry", to: i });
     else if (a === "putdown") dispatch({ t: "putdown" });
+    else if (a === "entershop") dispatch({ t: "shop" });
     else if (a === "inv") { app.inv = true; app.invFor = i >= 0 ? i : ME; app.invTab = 0; render(); }
     else if (a === "use")
     {

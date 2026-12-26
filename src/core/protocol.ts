@@ -11,7 +11,9 @@
 //      （混ぜると、版4の人は選ぶ画面が無く、どのカードかを送れずに、休憩で止まるため）
 // 版6：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版15の形になった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版5の人は残すカードを選べず、全員が次の階へ進めなくなるため）
-export const PROTOCOL_VERSION = 6;
+// 版7：来たことのある店に、自分で入る操作（shop）を足した。通っただけでは店が開かなくなった。版6の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版6の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版6と同じ
+export const PROTOCOL_VERSION = 7;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -74,6 +76,7 @@ export function parseAction(x: unknown): Action | null
             return out;
         }
         case "carry": return Number.isInteger(x.to) && (x.to as number) >= 0 && (x.to as number) <= 3 ? { t: "carry", to: x.to as number } : null;
+        case "shop": return { t: "shop" };
         case "putdown": return { t: "putdown" };
         case "memo": return int(x.x) && int(x.y) && (x.m === null || typeof x.m === "string") ? { t: "memo", x: x.x, y: x.y, m: x.m } : null;
         case "drop": return Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10 ? { t: "drop", i: x.i as number } : null;

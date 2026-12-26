@@ -179,6 +179,7 @@
   "energy": 3,
   "floorHeal": 12,
   "hand": 5,
+  "handMax": 10,
   "heal": 12,
   "hp": 40,
   "mergeCost": 1,
