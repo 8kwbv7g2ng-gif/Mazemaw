@@ -99,15 +99,15 @@ export const activesOf = (ids: readonly string[] | undefined): { def: PassiveDef
 // ---- カードの仲間分け（パッシブの文にある「回復カード」「バフカード」などが、どのカードか） ----
 type D = CardDef | undefined;
 /** 回復カード（反転回復も含む） */
-export const isHealCard = (d: D): boolean => !!(d?.heal || d?.healAll || d?.healIfHurt || d?.revHeal);
+export const isHealCard = (d: D): boolean => !!(d?.heal || d?.healAll || d?.healIfHurt || d?.healLost || d?.revHeal);
 export const isReviveCard = (d: D): boolean => !!(d?.revive || d?.reviveAll || d?.reviveIf);
 /** バフカード：自分や仲間の攻撃・守りを強くするカード */
-export const isBuffCard = (d: D): boolean => !!(d?.allyAtk || d?.allyDef || d?.nextAtkAll || d?.nextAtkOthers || d?.selfAtk || d?.healBuffAtk || d?.healBuffDef || d?.power?.atk || d?.power?.gAll);
+export const isBuffCard = (d: D): boolean => !!(d?.allyAtk || d?.allyDef || d?.nextAtkAll || d?.nextAtkOthers || d?.selfAtk || d?.healBuffAtk || d?.healBuffDef || d?.power?.atk || d?.power?.ramp || d?.power?.gAll);
 /** 守りのバフ：仲間の守りを強くする・仲間に守りを配るカード */
 export const isDefBuffCard = (d: D): boolean => !!(d?.allyDef || d?.healBuffDef || d?.power?.gAll || d?.guardAll || d?.othersG);
 export const isCounterCard = (d: D): boolean => !!(d?.counter || d?.counterMult || d?.power?.counter);
 /** 状態異常（出血・毒・弱体・しびれ）を付けるカード */
-export const isStatusCard = (d: D): boolean => !!(d?.bleed || d?.poison || d?.weak || d?.stun);
+export const isStatusCard = (d: D): boolean => !!(d?.bleed || d?.bleedPerHit || d?.poison || d?.weak || d?.stun);
 /** 体力を減らすカード（仲間の体力を賭けるカードは、1人のときだけ自分が減るので、ここには入れない） */
 export const isHurtCard = (d: D): boolean => !!(d?.hurt || d?.hurtPct || d?.hurtAll || d?.hpHits);
 /** 体力を賭けるカード：体力が減る、運まかせのカード */

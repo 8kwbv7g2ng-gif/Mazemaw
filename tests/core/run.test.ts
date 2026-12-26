@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
+import { CARD_DEFS, Card, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -274,6 +274,23 @@ describe("save（版つきのセーブ）", () =>
             expect(res.run.floor.map.tiles.flat().filter(t => t.mer).length).toBe(2);                   // まだ開いていない店は、入ったときに決まる
             for (const floor of [undefined, null, {}, { map: null }, { map: { tiles: [null, [null]] } }]) expect(() => parseSave(JSON.stringify({ ...old, v, floor }))).not.toThrow();
         }
+    });
+    it("版14（攻めのカードを見直す前）のセーブ：デッキ・手札・宝箱・ご褒美・店の、数字が変わったカードを、強くなった割合のまま直して読める。ほかは変えない", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0), was = (id: string, a: number, g: number, n = 0): Card => ({ id, a, g, n });
+        const deck = [was("k78", 4, 0, 1), was("k69", 30, 0), was("k294", 0, 14), was("k16", 92, 0), was("k1", 7, 0), was("k17", 21, 0), { a: 12, g: 0, n: 1 }];
+        r.members[0]!.deck = deck; b.st[0]!.hand = [was("k297", 0, 5)]; b.st[0]!.draw = [was("k92", 7, 0)];
+        r.ev = { 0: { type: "reward", choices: [was("k91", 51, 0)], back: [0, 0] } }; r.after = { 0: [{ type: "reward", choices: [was("k93", 17, 0)], back: [0, 0] }] };
+        const t = r.floor.map.tiles.flat().find(x => x.type !== "wall")!; t.loot = [was("k298", 13, 0)]; t.stock = [{ sid: "c0", kind: "card", card: was("k61", 0, 5), price: 20 }];
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 14 })); if (!res.ok) throw new Error(res.reason);
+        expect(res.run.v).toBe(SAVE_VERSION);
+        expect(res.run.members[0]!.deck).toEqual([was("k78", 8, 0, 1), was("k69", 40, 0), was("k294", 0, 8), was("k16", 0, 0), was("k1", 7, 0), was("k17", 21, 0), { a: 12, g: 0, n: 1 }]);
+        expect([res.run.solo[0]!.st[0]!.hand, res.run.solo[0]!.st[0]!.draw]).toEqual([[was("k297", 0, 7)], [was("k92", 9, 0)]]);
+        expect([res.run.ev[0]!.choices, res.run.after[0]![0]!.choices]).toEqual([[was("k91", 62, 0)], [was("k93", 23, 0)]]);
+        const now = res.run.floor.map.tiles.flat().find(x => x.stock)!; expect([now.loot, now.stock]).toEqual([[was("k298", 17, 0)], [{ sid: "c0", kind: "card", card: was("k61", 0, 4), price: 20 }]]);
+        const same = parseSave(serialize(r)); expect(same.ok && same.run).toEqual(r);                        // いまの版のセーブは、直さない
+        const deep = "[".repeat(20000) + "]".repeat(20000);                                                 // 入れ子が深すぎる、壊れたセーブ。直す途中で落ちない
+        expect(() => parseSave(JSON.stringify({ ...JSON.parse(serialize(newRun(3, 1))), v: 14, used: "ここ" }).replace('"ここ"', deep))).not.toThrow();
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

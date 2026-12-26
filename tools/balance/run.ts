@@ -7,10 +7,15 @@ import {
     ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
 } from "../../src/core/index";
 import gearRating from "./gear-rating.json";
+import characters from "../../data/characters.json";
 import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
 export type Rating = Record<string, number>;
+/** そのキャラのビルドで使うカード（data/characters.json の build）。who＝self なら自分の、キャラの id ならそのキャラの、空ならビルドを気にしない */
+export const buildSet = (char: string, who: string | undefined): ReadonlySet<string> => new Set(who ? (characters.characters as { id: string; build?: string[] }[]).find(c => c.id === (who === "self" ? char : who))?.build ?? [] : []);
+/** ビルドを組む人は、ビルドのカードが出たら、強さより先にそれを取る */
+export const BUILD_FIRST = 100;
 export const rate = (c: Card, r: Rating, scale: number): number => (c.id === undefined ? (c.a + c.g * (r["守り"] ?? 1)) / scale : r[c.id] ?? 8 + rarityOf(c) * 2);
 
 export interface FightLog { floor: number; kind: "solo" | "boss"; p: number; n: number; foes: string; pct: number; lost: number; win: boolean; turns: number }
@@ -20,7 +25,7 @@ export interface RunLog
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[] }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[]; build?: string }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -142,7 +147,8 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
 {
     const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
     if (!ev) return;
-    const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
+    const want = buildSet(m.char, o.build);
+    const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + (c.id !== undefined && want.has(c.id) ? BUILD_FIRST : 0) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
     if (ev.type === "shop") return shopTurn(run, p, o.rating, act, o.wear !== undefined);
     if (ev.type === "chest") { act({ t: "event", c: "pick", i: best(chestLoot(run, ev)) }); return; }
     if (ev.type === "reward") { act({ t: "event", c: "pick", i: best(ev.choices) }); return; }

@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, activesOf, atkBonus, canPay, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     handAttack, MERGE_NO, POT_ID, canMerge, canUpgrade, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -262,7 +262,7 @@ const handHost: HandHost = {
     {
         const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i];
         if (!b || !s || s.done) return "この番は、もう終えている";      // 仲間を待っている間。actions.ts と同じ言い方にする
-        return c && cardCost(b, ME, c) <= s.energy ? "" : "エネルギーが足りない";
+        return c && canPay(b, ME, c) ? "" : "エネルギーが足りない";
     },
     target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
     mid: () => handMid(),
@@ -284,7 +284,7 @@ function asksBeforeEnd(): boolean
 {
     const b = battleOf(app.run as Run, ME), s = b?.st[ME];
     if (!b || !s || s.done || prefs.end === END.never) return false;
-    return prefs.end === END.always || s.hand.some(c => cardCost(b, ME, c) <= s.energy);
+    return prefs.end === END.always || s.hand.some(c => canPay(b, ME, c));
 }
 function onMerge(): void
 {
@@ -666,6 +666,8 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold]);
     if (t?.free1) tags.push(["最初の1枚はコスト0", SKIN.gold]);
     if (next > 0) tags.push(["次の攻撃＋" + next, SKIN.gold]);
+    const shade = b.st[pl]?.pwx;
+    if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tags.push(["次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold]);      // 残影の型：数えが見えないと、いつ引けるか分からない
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);

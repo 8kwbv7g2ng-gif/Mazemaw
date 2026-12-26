@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CARD_DEFS } from "../../src/core";
-import { cardLines, sayHtml } from "../../src/client/cardtext";
+import { cardLines, costHtml, sayHtml } from "../../src/client/cardtext";
 
 /** 印（<b> など）を外した、画面に見える文 */
 const seen = (lines: string[]): string[] => lines.map(s => s.replace(/<[^>]*>/g, ""));
@@ -46,5 +46,12 @@ describe("カードの文", () =>
     {
         const d = CARD_DEFS.find(x => x.allAttackA !== undefined)!, c = { a: d.a, g: d.g, n: 0, id: d.id }, text = (x: { a?: number; ba?: number }): string => cardLines(c, x).join("").replace(/<[^>]*>/g, "");
         expect(text({ ba: 2 })).toContain(String(d.a + 2)); expect(text({ ba: 2 })).toContain(String(d.allAttackA! + 2)); expect(text({ a: d.allAttackA! })).not.toContain(d.a + "ダメージ");
+    });
+    it("エネルギーを全部使うカードのコストは「X」。コストが下がっても、X のままで、色も変えない。ほかのカードは、下がった数と色になる", () =>
+    {
+        const cost = (id: string, now?: number): string => costHtml({ id, a: 0, g: 0, n: 0 }, now).replace("</span>", ""), x = CARD_DEFS.find(d => d.xHits !== undefined)!.id, two = CARD_DEFS.find(d => d.cost === 2)!.id;
+        for (const now of [undefined, 0, 1, 3]) expect(cost(x, now)).toBe('<span class="cost">X');
+        expect([cost(two), cost(two, 2), cost(two, 1), cost(two, 3)]).toEqual(['<span class="cost">2', '<span class="cost">2', '<span class="cost less">1', '<span class="cost">3']);
+        expect([costHtml({ a: 5, g: 0, n: 0 }), costHtml({ a: 5, g: 0, n: 0 }, 0)]).toEqual(['<span class="cost">1</span>', '<span class="cost less">0</span>']);
     });
 });

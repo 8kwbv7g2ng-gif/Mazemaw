@@ -193,6 +193,27 @@ vec3 fist(vec3 q)
     r = U(r, vec3(max(abs(length(q.yz) - 0.26) - 0.03, abs(q.x + 0.40) - 0.06), 2.0, 0.0));
     return U(r, vec3(max(abs(length(q.yz) - 0.29) - 0.03, abs(q.x + 0.78) - 0.045), 2.0, 0.0));
 }
+/** 包帯を巻いたこぶし。指だけ素手で、手の甲と腕は、少しずつ重ねて巻いた布 */
+vec3 wrapfist(vec3 q)
+{
+    vec3 r = fist(q); if (r.y == 1.0) r = vec3(r.x + 0.06, 26.0, 0.0);
+    if (q.x < 0.20) r = vec3(min(r.x, max(max(length(q.yz) - 0.255, abs(q.x + 0.72) - 0.42), -1.0) * 0.8) - 0.030 * fract(q.x * 4.4 + q.y * 1.1), 29.0, 0.0); else r.y = 26.0;
+    return r;
+}
+/** 素手のこぶしと腕。形は fist と同じで、びょう・腕輪が無く、ひじの側だけそで（16） */
+vec3 barefist(vec3 q)
+{
+    float d = box(q, vec3(0.20, 0.23, 0.17)) - 0.08;
+    for (int i = 0; i < 4; i++) { float y = 0.235 - 0.155 * float(i), o = i == 0 || i == 3 ? 0.03 : 0.0; d = smin(d, box(q - vec3(0.33 - o, y, -0.02), vec3(0.085, 0.028, 0.17)) - 0.052, 0.025); }
+    d = smin(d, cap(q, vec3(-0.04, -0.10, -0.27), vec3(0.24, 0.03, -0.31), 0.085, 0.072), 0.03); d = smin(d, cap(q, vec3(-0.30, 0.0, 0.0), vec3(-1.60, 0.0, 0.0), 0.165, 0.24), 0.12);
+    return U(vec3(d * 0.85, 26.0, 0.0), vec3(max(length(q.yz) - 0.33 - 0.02 * sin(atan(q.y, q.z) * 7.0), max(q.x + 1.12, -2.2 - q.x)) * 0.8, 16.0, 0.0));
+}
+/** 布の結び目。輪が左右に1つずつ、はしが下へ2本 */
+vec3 clothknot(vec3 q)
+{
+    vec3 p = vec3(abs(q.x), q.yz), l = p - vec3(0.36, 0.13, 0.0), t = p - vec3(0.24, -0.38, 0.02); l.xy = rot(0.38) * l.xy; t.xy = rot(0.48) * t.xy; t.z += 0.05 * sin(t.y * 7.0);
+    float d = max(ell(l, vec3(0.32, 0.18, 0.13)), -ell(l - vec3(0.06, 0.0, 0.0), vec3(0.17, 0.075, 0.40))); d = min(d, box(t, vec3(0.085, 0.36, 0.012)) - 0.012); return vec3(min(d, box(q, vec3(0.08, 0.09, 0.09)) - 0.05) * 0.7, 29.0, 0.0);
+}
 /** 鉄の爪を付けたこぶし。爪は +x へ3本 */
 vec3 claws(vec3 q)
 {
@@ -1095,6 +1116,12 @@ vec3 rock(vec3 q, float cut)
     float d = box(q, vec3(0.62, 0.52, 0.42)) - 0.08 + 0.14 * (n3(q * 2.3 + 4.0) - 0.5) + 0.05 * (n3(q * 6.0) - 0.5);
     if (cut != 0.0) d = max(d, cut * (0.09 * sin(q.y * 9.0) + 0.05 * sin(q.y * 23.0) - q.x) * 0.8);
     return vec3(d * 0.7, 5.0, 0.0);
+}
+/** 左からのびる崖。上が平らで、右のはしが、下へえぐれて切れ落ちる */
+vec3 cliff(vec3 q)
+{
+    float n = n3(q * 2.1 + 3.0) - 0.5, m = n3(q * 6.5) - 0.5, d = max(q.y + 0.10 * n + 0.05 * m, q.x + 0.42 * n + 0.10 * m - 0.62 * min(q.y, 0.0) - 0.10 * sin(q.y * 11.0));
+    return vec3(max(d, abs(q.z) - 0.85) * 0.6, 5.0, 0.0);
 }
 /** 石の墓標・台（未使用の役割でも使う） */
 vec3 stone(vec3 q) { return vec3(max(box(q, vec3(0.42, 0.62, 0.12)) - 0.04, length(q.xy - vec2(0.0, 0.10)) - 0.66) + 0.02 * n3(q * 7.0), 5.0, 0.0); }

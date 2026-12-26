@@ -7,7 +7,7 @@ import { battlePerks, bonusOf, perkSum } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
-import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, starterDeck, upgradeAt, weightedOrder } from "./cards";
+import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, roundHalfUp, starterDeck, upgradeAt, weightedOrder } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -49,10 +49,13 @@ import type { EventStep } from "./events";
  *        （13 → 14 の変換：版の番号だけ。前の版では、その場で自動で強くしていたので、選びかけは無い）
  *        続きには、錬金の釜でカードを選んでいるところ（merge）も増えた。地図の？イベントのマスには、はじめから eid（錬金の釜）が入ることがある。
  *        （前の版のセーブでは、いまの階に釜が無い。次の階から出る）
+ * 15 …… 攻めのカードを見直した（2026-12-25）。形は同じで、数字の基本が変わった17枚を、いまの効果に合う数字へ直す。戦っている人の pst に、項目 hurtN（体力を減らすカードを出した回数）・auto（勝手に出たカード）が増えた。
+ *        無くてもよい項目なので、無ければ 0 と空で読める。やめたカード（data/cards.json の retired）は、もう出てこないが、持っている分はそのまま使える。
+ *        （14 → 15 の変換：デッキ・戦いの手札や山札・宝箱・ご褒美・店のカードを、強くなった割合のまま、新しい基本の数字に置きかえる）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -338,6 +341,43 @@ export function nextFloor(run: Run): void
 
 // ---- セーブ ----
 
+/** 版15で基本の数字を変えたカード（id → 前の攻撃・守り、新しい攻撃・守り）。古いセーブを直すときだけに使うので、このあと data/cards.json の数字を変えても、ここは直さない */
+const RENEWED15 = new Map<string, readonly [number, number, number, number]>([
+    ["k16", [51, 0, 0, 0]],      // 狂乱
+    ["k22", [18, 0, 20, 0]],      // 深い傷
+    ["k60", [8, 0, 6, 0]],      // 血を吸う刃
+    ["k61", [0, 5, 0, 4]],      // 止まらぬ出血
+    ["k68", [0, 5, 0, 4]],      // 攻撃の構え
+    ["k69", [30, 0, 40, 0]],      // 無防備の一撃
+    ["k74", [0, 5, 0, 4]],      // 血の流儀
+    ["k78", [2, 0, 4, 0]],      // 百裂拳
+    ["k81", [14, 0, 15, 0]],      // 守りなき刃
+    ["k91", [51, 0, 62, 0]],      // 大破断
+    ["k92", [7, 0, 9, 0]],      // 死の舞踏
+    ["k93", [17, 0, 23, 0]],      // 連鎖斬り
+    ["k292", [0, 5, 0, 4]],      // 影走り
+    ["k294", [0, 7, 0, 4]],      // 紅の導き
+    ["k296", [13, 0, 15, 0]],      // 鈍い目覚め
+    ["k297", [0, 5, 0, 7]],      // 狂い咲き
+    ["k298", [13, 0, 17, 0]]      // 暴走の昂ぶり
+]);
+
+/**
+ * セーブの中の、数字が変わったカードを、新しい数字に直す（階や合成で強くなった割合は、そのまま）。
+ * カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す。
+ * left＝あとどれだけ深く見るか（壊れたセーブで、終わらなくならないように。いちばん深い店の品物で8）
+ */
+function renew15(x: unknown, left = 12): unknown
+{
+    if (left === 0) return x;
+    if (Array.isArray(x)) return x.map(v => renew15(v, left - 1));
+    if (!isObj(x)) return x;
+    const to = typeof x.id === "string" ? RENEWED15.get(x.id) : undefined;
+    if (!to || typeof x.a !== "number" || typeof x.g !== "number") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, renew15(v, left - 1)]));
+    const [a, g, newA, newG] = to;
+    return { ...x, a: a > 0 ? roundHalfUp(x.a * newA / a) : x.a, g: g > 0 ? roundHalfUp(x.g * newG / g) : x.g };
+}
+
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
 export const MIGRATIONS: Record<number, Migration> = {
@@ -371,6 +411,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         return { ...old, v: 9, solo };
     },
     13: old => ({ ...old, v: 14 }),
+    14: old => ({ ...(renew15(old) as Record<string, unknown>), v: 15 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};

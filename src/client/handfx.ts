@@ -2,19 +2,21 @@
 //   引く：（番の始まりは、「敵のターン」を見せ終わってから）山札から1枚ずつ、弧をえがいて飛んできて、大きくなりながら手札に入る。出す：画面のまん中を通って、捨て札へ飛ぶ。番の終わり：残った手札が、捨て札へまとめて飛ぶ（「敵のターン」の始まり。sweepHand）。
 // 何が起きたかは battlediff.ts が状態の差から見つける（仲間の画面や観戦でも、同じように見せられる）。動いている間も、カードは押せる。
 // 手札に残る物は、作り直されたカードそのものを、始まった時刻から続けて動かす。無くなる物は、写しを battlefx.ts の重ねに置いて動かす。
-import type { Battle } from "../core";
+import { atkBonus, effDef, grdBonus, type Battle } from "../core";
 import { calm } from "./backdrop";
-import { DRAWN, MADE, handMoves, snap, type Shot } from "./battlediff";
+import { DRAWN, MADE, handMoves, keptOf, snap, type Person, type Shot } from "./battlediff";
 import { ghost, play, run, showLayer, spot, type Slot } from "./battlefx";
+import { cardHtml } from "./cardview";
 import type { Pt } from "./mapshape";
 import { HAND } from "./skin";
 
 /**
  * 時間（ミリ秒）。引く：fly＝1枚が飛ぶ時間、gap＝次の1枚までの間、始めるまでの待ちは start＝戦いの始まり、turn＝番の始まり（前の手札が捨て札へ行ってから）、more＝番の途中（出したカードが離れてから）。
- * 出す：out。捨てる：toss と、次の1枚までの間 tossGap。詰める：slide
+ * 出す：out。捨てる：toss と、次の1枚までの間 tossGap。詰める：slide。山札から勝手に出る（狂乱）：auto と、次の1枚までの間 autoGap。何が出たか読めるように、ふつうに出すより長く止める
  */
-const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200 } as const;
+const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200, auto: 1300, autoGap: 160 } as const;
 const PASS: Pt = [400, 176];        // 出したカードが通る所（自分と敵の間）
+const SIDE = 100;                   // 勝手に出たカードを、横に並べる間（カードの幅は 104×0.92）
 const SMALL = 0.2;                  // 束の中にあるときの大きさ（もとの大きさに対する倍率）
 const BOW = { deal: 86, out: 24, toss: 56 } as const;          // 道が上へふくらむ量
 const TURN = { deal: -58, out: 74, toss: 80 } as const;        // 束にあるときの傾き（度）。飛びながら、まっすぐになる・傾いていく
@@ -67,7 +69,7 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     const deck = pileOf(stage, "draw");
     places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, deck); });
     if (merged || !prev || (fresh && gone)) return;
-    const heap = pileOf(stage, "disc"), kept = (now.people[who]?.spent.length ?? 0) > (prev.people[who]?.spent.length ?? 0);
+    const heap = pileOf(stage, "disc"), kept = keptOf(prev, now, who);
     let k = 0;
     for (const i of m.gone)
     {
@@ -76,7 +78,7 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
         if (i === m.played) out(p, from, kept ? heap : null, start);
         else toss(p, heap, start, (m.played >= 0 ? T.out / 2 : 0) + k++ * T.tossGap);
     }
-    if (m.played >= 0) origin = null;
+    if (m.played >= 0) { origin = null; if (now.people[who]?.auto.length) showAuto(stage, b as Battle, who, now.people[who] as Person, deck, heap, start); }
     if (k) bump(stage, "disc", k * T.tossGap, start, T.toss * 0.8);
     else if (m.played >= 0 && kept) bump(stage, "disc", 0, start, T.out * 0.94);
 }
@@ -122,13 +124,26 @@ function plain(p: Slot): HTMLElement
 const pose = (p: Slot, at: Pt, rot: number, size: number): string => { const c = middle(p); return "translate(" + (at[0] - c[0]).toFixed(1) + "px," + (at[1] - c[1]).toFixed(1) + "px) rotate(" + rot.toFixed(1) + "deg) scale(" + size.toFixed(3) + ")"; };
 
 /** 出したカード：まん中へ上がって一瞬止まり、捨て札へ飛ぶ。「1戦1回」のカードは、捨て札へ行かない（heap が null）ので、その場で光って消える */
-function out(p: Place, from: Origin | null, heap: Pt | null, start: number): void
+function out(p: Slot, from: Origin | null, heap: Pt | null, start: number, by: { pass: Pt; at: number; ms: number; stay: number } = { pass: PASS, at: 0, ms: T.out, stay: 0.5 }): void
 {
-    const g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3, stay = 0.5;
-    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], PASS, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, SHOW, t)) }));
-    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, PASS, 0, SHOW), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [PASS[0], PASS[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, 0, T.out); return; }
-    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(PASS, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(SHOW, SMALL, t ** 0.8)) }));
-    play(g, [...up, ...down], start, 0, T.out);
+    const { pass, at, ms, stay } = by, g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3 * T.out / ms;
+    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], pass, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, SHOW, t)) }));
+    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, pass, 0, SHOW), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [pass[0], pass[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, at, ms); return; }
+    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(pass, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(SHOW, SMALL, t ** 0.8)) }));
+    play(g, [...up, ...down], start, at, ms);
+}
+
+/** 山札から勝手に出たカード（狂乱）：山札から1枚ずつ、まん中に並んで出てきて、捨て札へ飛ぶ。中身も狙いも選べないので、何が出たかを見せる（仮の見た目） */
+function showAuto(stage: HTMLElement, b: Battle, who: number, me: Person, deck: Pt, heap: Pt, start: number): void
+{
+    const ba = atkBonus(b, who), bg = grdBonus(b, who), n = me.auto.length;
+    me.auto.forEach((c, k) =>
+    {
+        const box = document.createElement("div"), pass: Pt = [PASS[0] + (k - (n - 1) / 2) * SIDE, PASS[1]];
+        box.innerHTML = cardHtml(c, -1, false, { left: 0, top: 0, act: "noop", ba, bg });
+        out({ el: box.firstElementChild as HTMLElement, x: pass[0] - HAND.w / 2, y: pass[1] - HAND.h / 2 }, { x: deck[0], y: deck[1], size: SMALL, rot: TURN.deal }, effDef(c)?.once ? null : heap, start, { pass, at: T.out * 0.6 + k * T.autoGap, ms: T.auto, stay: 0.75 });
+    });
+    if (me.auto.some(c => !effDef(c)?.once)) bump(stage, "disc", (n - 1) * T.autoGap, start, T.out * 0.6 + T.auto * 0.94);
 }
 
 /** 捨てるカード：手札の場所から、捨て札へ、小さくなりながら飛ぶ */
