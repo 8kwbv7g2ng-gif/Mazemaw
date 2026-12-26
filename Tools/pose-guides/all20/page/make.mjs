@@ -7,9 +7,10 @@ const { ALL } = createRequire(import.meta.url)(tmp); fs.unlinkSync(tmp);
 const info = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, "data/characters.json"), "utf8")).characters.map(c => [c.id, c]));
 const size = JSON.parse(fs.readFileSync(path.join(out, ".size.json"), "utf8")), tall = Math.max(...Object.values(size).map(s => s[0]));
 const roles = [["attack", "攻めの人たち", "#5a2927"], ["defense", "守りの人たち", "#25405f"], ["support", "補助の人たち", "#46315f"], ["heal", "回復の人たち", "#24493a"], ["luck", "運まかせの人たち", "#5c4419"]].map(([id, name, c]) => ({ id, name, c })), order = roles.map(r => r.id);
-const people = [...ALL].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).map(C => ({ id: C.id, name: C.name, role: C.role, cm: C.cm, ih: +(size[C.id][0] / tall).toFixed(3), ix: size[C.id][1], trait: info[C.id].trait, moves: C.moves.map(m => ({ k: m.k, name: m.name, say: m.say, ...(m.same ? { same: 1 } : {}) })) }));
+const people = [...ALL].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).map(C => ({ id: C.id, name: C.name, role: C.role, cm: C.cm, ih: +(size[C.id][0] / tall).toFixed(3), ix: size[C.id][1], trait: info[C.id].trait, moves: C.moves.map(m => ({ k: m.k, nm: m.k + (m.v ?? ""), name: m.name, say: m.say })) }));
 fs.copyFileSync(path.join(root, "src/client/art/bg_floor1.webp"), path.join(out, "img/bg.webp"));
-const data = { kinds: { attack: "攻撃", magic: "魔法", guard: "防ぐ", damage: "ダメージ", idle: "待機", special: "特技", revive: "蘇生" }, roles, people, go: JSON.parse(fs.readFileSync(path.join(here, "go.json"), "utf8")) };
+const read = f => JSON.parse(fs.readFileSync(path.join(here, f), "utf8"));
+const data = { kinds: { attack: "攻撃", magic: "魔法", guard: "防ぐ", damage: "ダメージ", idle: "待機", special: "特技", revive: "蘇生" }, roles, people, redo: read("redo.json"), go: read("go.json") };
 fs.writeFileSync(path.join(out, "index.html"), fs.readFileSync(path.join(here, "page.html"), "utf8").replace("/*DATA*/null", () => JSON.stringify(data).replaceAll("<", "\\u003c")));
-let n = 0; for (const p of people) for (const m of p.moves) for (const e of ["mp4", "webp"]) { const f = `${p.id}_${m.k}.${e}`; if (!fs.existsSync(path.join(vid, f))) { console.log("無い：" + f); continue; } fs.copyFileSync(path.join(vid, f), path.join(out, "v", f)); n++; }
-console.log(`${people.length}人 ${people.reduce((a, p) => a + p.moves.length, 0)}本 同じ動き${people.reduce((a, p) => a + p.moves.filter(m => m.same).length, 0)}本 ファイル${n}`);
+let n = 0; for (const p of people) for (const m of p.moves) for (const e of ["mp4", "webp"]) { const f = `${p.id}_${m.nm}.${e}`; if (!fs.existsSync(path.join(vid, f))) { console.log("無い：" + f); continue; } fs.copyFileSync(path.join(vid, f), path.join(out, "v", f)); n++; }
+console.log(`${people.length}人 動画${people.reduce((a, p) => a + p.moves.length, 0)}本 作り直し${data.redo.moves.length}本 ファイル${n}`);

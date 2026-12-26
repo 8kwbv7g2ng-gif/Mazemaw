@@ -1,5 +1,5 @@
 // 持ち物。決まった立ち絵の大きさ・形に合わせてある。原点＝にぎる所、+Y＝先、+X＝刃や表の側（身長170cmの体での長さ、m）
-import { INK, shade } from "./pen.mjs";
+import { INK, shade } from "./color.mjs";
 export const STEEL = "#b9c0c6", DARK = "#3a2c2a", WOOD = "#8a5a36", GOLD = "#e0a83c";
 const wrap = (p, y0, y1, r, c, n = 3) => { for (let i = 0; i < n; i++) { const y = y0 + (y1 - y0) * (i + .5) / n; p.limb([0, y - .02, 0], [0, y + .02, 0], r, r, c, { cut: 1, w: .004 }); } };
 /** ザクロの大鎌：ぎざぎざの、大きな刃 */

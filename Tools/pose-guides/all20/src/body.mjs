@@ -13,6 +13,7 @@
 //   a, az, f, s 1つ目の持ち物：先の向き（0＝右、90＝上、180＝左、−90＝下。続けて回すときは 360 を足していく）、手前への傾き、軸まわりの回り、にぎる所のずれ
 //   o2, og      もう一方の手も1つ目の持ち物をにぎる（0〜1）と、その場所（主の手からの距離）
 //   d, D        1つ目の持ち物が手から離れた度合い（0〜1）と、その場所
+//   ox, oy      体まるごとのずれ（影に沈む・上から降りてくる）。描く時と、光の場所だけに使う
 //   b, bz, bf, bs, bd, B   2つ目の持ち物（もう一方の手）の、同じ項目
 // ほかの名前の数字も、同じようになめらかにつながる（水晶玉の高さ、札の開き方など）
 // こまは [秒, 着き方, {変える項目}]。着き方："" ＝そこで止まる、"f"＝通りすぎる、"h"＝勢いよく着いて止まる、"l"＝同じ速さ。{} の代わりに "stand" と書くと、構えに戻る
@@ -28,6 +29,8 @@ export const v = {
 };
 const UP = [0, 1, 0], face = a => [Math.sin(a * D), 0, Math.cos(a * D)], right = a => [-Math.cos(a * D), 0, Math.sin(a * D)];
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+/** 0→1 を、始めと終わりがゆっくりになるようにつなぐ */
+export const smooth = k => { const q = clamp(k); return q * q * (3 - 2 * q); };
 /** 角度 a（画面の中の向き）と az（手前への傾き）から、向きを作る */
 export const dirOf = (a, az = 0) => [Math.cos(a * D) * Math.cos(az * D), Math.sin(a * D) * Math.cos(az * D), Math.sin(az * D)];
 
@@ -52,7 +55,7 @@ export function joints(P, C = {}) {
   let q = P, drop = 0; const reach = (LEN.thigh + LEN.shin) * .995;
   // 足が床に届かないときは、足を浮かせずに、腰を下げる
   for (let i = 0; i < 6; i++) { const T = trunk(q, C); let need = 0; for (const [s, k] of [[1, "rf"], [-1, "lf"]]) { const hj = v.add(v.add(T.hip, T.pr, s * .085 * T.W), T.up, -.03), an = ankleOf(q[k]), dx = Math.hypot(hj[0] - an[0], hj[2] - an[2]), dy = hj[1] - an[1]; if (Math.hypot(dx, dy) > reach && dx < reach) need = Math.max(need, dy - Math.sqrt(reach * reach - dx * dx)); } if (need < 5e-4) break; drop += need; q = { ...q, y: q.y - need }; }
-  const PL = P.pl, T = trunk(q, C), H = C.head ?? 1, lie = clamp((Math.abs(P.lean) - 40) / 40), hf = v.norm(v.add(v.mul(face(P.hy), Math.cos(P.hp * D)), UP, -Math.sin(P.hp * D)));
+  const PL = P.pl, T = trunk(q, C), H = C.head ?? 1, lie = clamp((Math.abs(P.lean - 360 * Math.round(P.lean / 360)) - 40) / 40), hf = v.norm(v.add(v.mul(face(P.hy), Math.cos(P.hp * D)), UP, -Math.sin(P.hp * D)));
   let hu = v.norm(v.perp(v.lerp(UP, T.up, .35 + .65 * lie), hf)); if (P.hr) hu = v.rot(hu, hf, P.hr);
   const J = { ...T, drop, hf, hu, hr: v.norm(v.cross(hf, hu)), head: v.add(v.add(v.add(T.neck, T.up, .07 + .02 * H), v.norm(v.lerp(UP, T.up, .4 + .6 * lie)), .10 * H), hf, .025), over: {} };
   if (P.hx || P.hz2) J.head = v.add(J.head, [P.hx, P.hz2, 0]);

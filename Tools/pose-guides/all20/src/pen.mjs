@@ -2,22 +2,21 @@
 // 塗りは、決まった立ち絵に寄せて、影は1段だけ・暗い輪郭線にする
 import * as T from "three";
 import { v } from "./body.mjs";
+import { INK, shade, mixc } from "./color.mjs";
 export const V = a => new T.Vector3(a[0], a[1], a[2]);
-const UP3 = new T.Vector3(0, 1, 0), INK = "#1b1520";
+const UP3 = new T.Vector3(0, 1, 0);
 const ramp = new T.DataTexture(new Uint8Array([128, 128, 205, 255]), 4, 1, T.RedFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
 const mats = new Map(), memo = (k, make) => { let m = mats.get(k); if (!m) mats.set(k, m = make()); return m; }, q20 = a => Math.round(a * 25) / 25;
 const paint = (c, o = {}) => memo(`${c}|${o.flat ? 1 : 0}|${q20(o.a ?? 1)}|${o.add ? 1 : 0}|${o.gh ?? 0}`, () => { const a = q20(o.a ?? 1), base = { color: c, side: T.DoubleSide, transparent: a < 1 || !!o.add || !!o.gh, opacity: a, depthWrite: a >= 1 && !o.add && !o.gh, blending: o.add ? T.AdditiveBlending : T.NormalBlending };
   // gh＝影の番号。1つの影の中では、手足が重なった所も同じ濃さにする（型ぬきの機能を使う）
   if (o.gh) Object.assign(base, { stencilWrite: true, stencilRef: o.gh, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp }); return o.flat || o.add ? new T.MeshBasicMaterial(base) : new T.MeshToonMaterial({ ...base, gradientMap: ramp }); });
-const line = w => memo("line" + w, () => new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: w }, c: { value: new T.Color(INK) } }, vertexShader: "uniform float w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);p.xyz+=normalize(normalMatrix*normal)*w;gl_Position=projectionMatrix*p;}", fragmentShader: "uniform vec3 c;void main(){gl_FragColor=linearToOutputTexel(vec4(c,1.));}" }));
+const line = w => memo("line" + w, () => new T.ShaderMaterial({ side: T.BackSide, clipping: true, uniforms: { w: { value: w }, c: { value: new T.Color(INK) } }, vertexShader: "#include <clipping_planes_pars_vertex>\nuniform float w;void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);mvPosition.xyz+=normalize(normalMatrix*normal)*w;gl_Position=projectionMatrix*mvPosition;\n#include <clipping_planes_vertex>\n}", fragmentShader: "#include <clipping_planes_pars_fragment>\nuniform vec3 c;void main(){\n#include <clipping_planes_fragment>\ngl_FragColor=linearToOutputTexel(vec4(c,1.));}" }));
 const SPH = new T.SphereGeometry(1, 24, 16), CONE = new T.ConeGeometry(1, 1, 14).translate(0, .5, 0), BOX = new T.BoxGeometry(1, 1, 1), CYL = new Map(), TOR = new Map(), PLATE = new Map();
 /** ふちがぼけた丸（光・けむり用） */
 const soft = (() => { let t; return () => { if (t) return t; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.35, "rgba(255,255,255,.62)"); r.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return t = new T.CanvasTexture(c); }; })();
 /** 光の柱の絵。まん中が明るく、左右のふちと上のはしが、なめらかに消える */
 const shaft = (() => { let t; return () => { if (t) return t; const w = 64, h = 128, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), d = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.abs((i + .5) / w * 2 - 1), k = 1 - (j + .5) / h, side = u < .30 ? 1 : u < .62 ? .62 + .38 * Math.cos((u - .30) / .32 * Math.PI / 2) ** 2 : .62 * Math.cos((u - .62) / .38 * Math.PI / 2) ** 1.4, a = side * (1 - k) ** 1.15 * Math.min(1, k * 18 + .35), q = (j * w + i) * 4; d.data[q] = d.data[q + 1] = d.data[q + 2] = 255; d.data[q + 3] = Math.round(255 * a); } x.putImageData(d, 0, 0); return t = new T.CanvasTexture(c); }; })();
 /** 少し暗い色（奥の手足） */
-export const shade = (c, k = .74) => { const q = new T.Color(c); q.multiplyScalar(k); return "#" + q.getHexString(); };
-export const mixc = (a, b, k) => "#" + new T.Color(a).lerp(new T.Color(b), k).getHexString();
 const slab = (pts, t) => { const s = new T.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }).translate(0, 0, -t / 2); };
 /** 平らな板。輪郭線は、ひと回り大きく薄い、暗い板で出す。同じ板は使い回す */
 export const plate = (key, pts, t = .02, w = .011) => { let g = PLATE.get(key); if (g) return g; const n = pts.length, area = pts.reduce((a, [x, y], i) => { const [p, q] = pts[(i + 1) % n]; return a + x * q - p * y; }, 0), sg = Math.sign(area), nor = i => { const [x, y] = pts[i], [p, q] = pts[(i + 1) % n], l = Math.hypot(p - x, q - y) || 1; return [(q - y) / l * sg, -(p - x) / l * sg]; };
@@ -64,4 +63,4 @@ export class Pen {
   poly(p, pts, c, a = 1, add = false, z = 6, rot = 0, s = 1) { const cs = Math.cos(rot / 57.3) * s, sn = Math.sin(rot / 57.3) * s, P = [...p], I = []; pts.forEach(([x, y], i) => { P.push(p[0] + x * cs - y * sn, p[1] + x * sn + y * cs, p[2]); I.push(0, i + 1, (i + 1) % pts.length + 1); }); return this.flat(P, I, c, a, add, z); }
   done() { for (const g of this.bin) g.dispose(); this.bin.length = 0; }
 }
-export { T, INK };
+export { T, INK, shade, mixc };

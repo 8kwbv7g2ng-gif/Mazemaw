@@ -1,9 +1,10 @@
 // マネキン1体を描く。骨（body.mjs）の上に、決まった立ち絵の色・服・持ち物を付ける。ゆれる物は soft.mjs にまかせる
-import { D, v, clamp, clipOf, dirOf, joints, sample } from "./body.mjs";
+import { D, LEN, v, clamp, clip, clipOf, dirOf, joints, sample, smooth } from "./body.mjs";
 import { Pen, T, INK, shade, mixc } from "./pen.mjs";
 import { ITEMS, card, GOLD } from "./items.mjs";
 import { Chain, Sheet, Swing } from "./soft.mjs";
-import { FX } from "./fx.mjs";
+import { FX, deep } from "./fx.mjs";
+import { skeleton } from "./bones.mjs";
 
 const legAt = (J, s, k) => k < .5 ? v.lerp(J["hj" + s], J["kn" + s], k * 2) : v.lerp(J["kn" + s], J["an" + s], k * 2 - 1);
 const mid = (a, b) => v.lerp(a, b, .5);
@@ -45,11 +46,11 @@ export class Doll {
     for (const [k, len] of Object.entries(this.C.swing ?? {})) { const s = this.swing[k] ??= new Swing(len); s.step(dt, J["ha" + k]); }
     this.was = J;
   }
-  /** 絵にする。p＝ペン */
-  draw(p, J, P, F) {
+  /** 絵にする。p＝ペン、robe＝1 なら、中身のない服だけ */
+  draw(p, J, P, F, robe = 0) {
     const C = this.C, W = J.W, H = C.head ?? 1, far = (c, s) => s === "L" ? shade(c, .78) : c, bulk = (.8 + .2 * W) * (C.armor ? 1.22 : 1), ghost = {};
     // 足
-    for (const s of ["R", "L"]) {
+    if (!robe) for (const s of ["R", "L"]) {
       const hj = J["hj" + s], kn = J["kn" + s], an = J["an" + s], yd = J["yd" + s], toe = J["toe" + s], c = far(C.legs, s), sh = far(C.shin ?? C.legs, s), bt = far(C.boots, s); p.limb(hj, kn, .070 * bulk * W ** .4, .052 * bulk, c); p.limb(kn, an, .051 * bulk, .036 * bulk, C.boot === "high" ? c : sh); if (C.armor) p.ball(kn, .064 * bulk, far(C.top, s));
       if (C.boot === "high") p.limb(v.lerp(kn, an, .18), an, .058 * bulk, .042 * bulk, bt); if (C.boot === "mid") p.limb(v.lerp(kn, an, .52), an, .046 * bulk, .042 * bulk, bt);
       const td = v.add(v.mul(yd, Math.cos(toe * D)), [0, 1, 0], -Math.sin(toe * D)), heel = v.add(v.add(an, td, -.035), [0, 1, 0], -.036), tip = v.add(v.add(an, td, .145), [0, 1, 0], -.044);
@@ -58,15 +59,15 @@ export class Doll {
       if (C.bangle) p.torus(v.add(an, [0, 1, 0], .02), v.sub(kn, an), .042, .010, C.bangle, { w: .004 });
     }
     // 胴
-    const bc = C.belly ?? C.top, dp = .6 + .4 * W; p.egg(v.add(J.hip, J.up, .02), J.up, J.pr, [.128 * W, .115, .108 * dp], C.coat || C.under ? bc : C.legs === C.top ? C.top : C.belly ?? C.legs); p.limb(v.add(J.hip, J.up, .06), v.add(J.chest, J.up, -.05), .098 * W, .112 * W, bc); p.egg(J.chest, J.up, J.cr, [.158 * W, .185, .112 * (.55 + .45 * W)], C.top); p.limb(v.add(J.neck, J.up, -.04), v.add(J.neck, J.up, .06), .042, .040, C.neck ?? C.skin);
+    const bc = C.belly ?? C.top, dp = .6 + .4 * W; if (!robe) { p.egg(v.add(J.hip, J.up, .02), J.up, J.pr, [.128 * W, .115, .108 * dp], C.coat || C.under ? bc : C.legs === C.top ? C.top : C.belly ?? C.legs); p.limb(v.add(J.hip, J.up, .06), v.add(J.chest, J.up, -.05), .098 * W, .112 * W, bc); p.egg(J.chest, J.up, J.cr, [.158 * W, .185, .112 * (.55 + .45 * W)], C.top); p.limb(v.add(J.neck, J.up, -.04), v.add(J.neck, J.up, .06), .042, .040, C.neck ?? C.skin); }
     if (C.vest) p.egg(v.add(J.chest, J.cf, .018), J.up, J.cr, [.105 * W, .165, .108 * (.55 + .45 * W)], C.vest, { w: .005 });
     // すそ・外套・マント
-    for (const s of this.sheets) { const o = s.o, rows = s.s.p; if (!rows) continue; if (o.lining) p.cloth(rows.map(r => r.map(q => v.lerp(q, v.add(J.hip, [0, -.4, 0]), .02))), o.lining, { closed: !o.open && s.legs, w: .004 }); p.cloth(rows, o.c, { closed: !o.open && s.legs }); if (o.edge) { const r = rows.slice(-2), m = r[1].map((q, j) => v.lerp(r[0][j], q, .35)); p.cloth([m, r[1].map(q => v.add(q, [0, -.004, .004]))].map(l => l.map(q => { const c = v.sub(q, [J.hip[0], q[1], J.hip[2]]); return v.add(q, v.norm(c), .008); })), o.edge, { closed: !o.open && s.legs, bare: 1 }); } if (o.stripe && s.legs) { const j = Math.round(rows[0].length * .25), a = rows.map(r => v.add(r[j], [0, 0, .012])), b = rows.map(r => v.add(r[j + 2], [0, 0, .012])); p.cloth(a.map((q, i) => [q, b[i]]), o.stripe, { bare: 1 }); } }
+    for (const s of this.sheets) { const o = s.o, rows = s.s.p; if (!rows || (P.nocape > .5 && !s.legs)) continue; if (o.lining) p.cloth(rows.map(r => r.map(q => v.lerp(q, v.add(J.hip, [0, -.4, 0]), .02))), o.lining, { closed: !o.open && s.legs, w: .004 }); p.cloth(rows, o.c, { closed: !o.open && s.legs }); if (o.edge) { const r = rows.slice(-2), m = r[1].map((q, j) => v.lerp(r[0][j], q, .35)); p.cloth([m, r[1].map(q => v.add(q, [0, -.004, .004]))].map(l => l.map(q => { const c = v.sub(q, [J.hip[0], q[1], J.hip[2]]); return v.add(q, v.norm(c), .008); })), o.edge, { closed: !o.open && s.legs, bare: 1 }); } if (o.stripe && s.legs) { const j = Math.round(rows[0].length * .25), a = rows.map(r => v.add(r[j], [0, 0, .012])), b = rows.map(r => v.add(r[j + 2], [0, 0, .012])); p.cloth(a.map((q, i) => [q, b[i]]), o.stripe, { bare: 1 }); } }
     if (C.belt) { const m = p.torus(v.add(J.hip, J.up, .10), J.up, 1, .22, C.belt); m.scale.set(.122 * W, .112 * dp, .12); m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(...[J.pr, v.cross(J.up, J.pr), J.up].map(q => new T.Vector3(...q)))); }
     if (C.jacket) { const rows = []; for (let i = 0; i <= 8; i++) { const k = i / 8, m = v.lerp(v.add(J.neck, J.up, -.01), v.add(J.hip, J.up, C.coat ? .0 : -.10), k), a = .085 + (.165 * W - .02) * Math.min(1, k * 4), b = .078 + (.055 * W) * Math.min(1, k * 4), r = []; for (let j = 0; j < 22; j++) { const q = (C.gap ?? .5) + (Math.PI * 2 - (C.gap ?? .5) * 2) * j / 21; r.push(v.add(v.add(m, J.cf, Math.cos(q) * b * 1.10), J.cr, Math.sin(q) * a * 1.08)); } rows.push(r); } p.cloth(rows, C.jacket); }
     if (C.strap) p.sweep([.0, .25, .5, .75, 1].map(k => v.add(v.add(v.lerp(v.add(J.shL, J.up, .03), v.add(v.add(J.hip, J.up, .08), J.cr, .13 * W), k), J.cf, .118 * Math.sin(k * Math.PI) * (.55 + .45 * W) + .02), J.cr, 0)), .014, C.strap, { w: .005 });
     // 腕
-    for (const s of ["L", "R"]) {
+    if (!robe) for (const s of ["L", "R"]) {
       const sh = J["sh" + s], el = J["el" + s], ha = J["ha" + s], f = (.75 + .25 * W) * (C.armor ? 1.22 : 1), wr = v.add(ha, v.norm(v.sub(ha, el)), -.05), sl = far(C.sleeve ?? C.jacket ?? C.top, s), sk = far(C.skin, s), k = s === "R" ? 1 : -1;
       p.limb(sh, el, .056 * f * W ** .4, .044 * f, C.bare ? sk : sl); p.limb(el, wr, .042 * f, .031 * f, C.arm ? far(C.arm, s) : C.bare ? sk : sl);
       if (C.wide) { const d = v.sub(wr, el), l = v.len(d), ax = v.norm(d), u0 = v.perp(this.sv[s], ax), u = v.len(u0) < .1 ? v.norm(v.perp([0, -1, .1], ax)) : v.norm(u0), w = v.cross(ax, u), a = v.lerp(el, wr, -.10), rows = []; for (let i = 0; i <= 6; i++) { const q = i / 6, m = v.add(v.add(a, ax, l * 1.04 * q), u, C.wide * .85 * q), r = .058 + C.wide * q, ring = []; for (let j = 0; j < 16; j++) { const g = j / 16 * Math.PI * 2; ring.push(v.add(v.add(m, u, Math.cos(g) * r), w, Math.sin(g) * (.056 + .02 * q))); } rows.push(ring); } p.cloth(rows, sl, { closed: 1 }); if (C.cuff) { const r = rows.slice(-2).map((q, i) => i ? q : q.map((x, j) => v.lerp(x, rows[6][j], .35))), c = v.add(v.add(a, ax, l * 1.04), u, C.wide * .85); p.cloth(r.map(q => q.map(x => v.add(x, v.norm(v.perp(v.sub(x, c), ax)), .007))), far(C.cuff, s), { closed: 1, bare: 1 }); } }
@@ -76,7 +77,7 @@ export class Doll {
       const hc = far(C.glove ?? C.skin, s), hr = .044 * (.8 + .2 * W), op = P["op" + s] ?? 0; if (op > .25) { const d = v.norm(v.sub(ha, el)), n = v.norm(v.perp([0, 1, .2], d)); p.ball(ha, hr * .86, hc); for (const q of [-1, 0, 1]) p.limb(ha, v.add(v.add(ha, d, .085), n, q * .045), .015, .011, hc, { w: .006 }); } else p.ball(ha, hr, hc);
       if (P["pt" + s] > .4) { const d = P["pd" + s] ? v.norm(P["pd" + s]) : v.norm(v.sub(ha, el)); p.limb(ha, v.add(ha, d, .10), .016, .012, hc, { w: .006 }); if (P["pt" + s] > 1.4) p.limb(ha, v.add(v.add(ha, d, .10), [d[1], -d[0], 0], -.03), .015, .012, hc, { w: .006 }); } void k;
     }
-    this.neckwear(p, J, P); this.head(p, J, P, H); this.ribbons(p); this.gear(p, J, P, F, ghost);
+    this.neckwear(p, J, P); if (robe) { this.hat(p, J, { empty: 1 }, H, (x, y, z) => headAt(J, H, x, y, z), (x, y, z) => headDir(J, x, y, z)); return; } this.head(p, J, P, H); this.ribbons(p); this.gear(p, J, P, F, ghost);
   }
   neckwear(p, J) {
     const C = this.C, W = J.W, n = v.add(J.neck, J.up, .01);
@@ -93,7 +94,7 @@ export class Doll {
     p.egg(J.head, hu, hr, [.096 * H, .124 * H, .108 * H], C.face === "plague" ? "#2b2a30" : C.face === "skull" ? "#e6e0cf" : C.white ? "#f2ece2" : C.skin);
     if (C.hair && !(C.hat?.k === "full")) this.hair(p, J, H, at, dir); if (C.hat && !P.nohat) { if ((P.hk ?? 0) > .004) this.loose(p, J, P, H); else this.hat(p, J, P, H, at, dir); }
     if (C.face === "plague") { p.sweep([at(.075, -.010, 0), at(.17, -.022, 0), at(.27, -.065, 0), at(.35, -.150, 0)], [.062 * H, .050 * H, .032 * H, .008], "#3a383f"); for (const s of [-1, 1]) { p.torus(at(.082, .020, s * .058), dir(.75, 0, s), .030, .009, "#6b6470", { w: .003 }); p.ball(at(.078, .020, s * .054), .026, mixc("#8a4be0", "#e3c4ff", clamp(P.eye ?? 0)), { bare: 1 }); if ((P.eye ?? 0) > .05) p.glow(at(.10, .020, s * .07), .10 + .10 * P.eye, "#b06cff", .7 * P.eye); } return; }
-    if (C.face === "skull") { p.egg(at(.030, -.082 - .030 * (P.jaw ?? 0), 0), hu, hr, [.062 * H, .036 * H, .072 * H], "#ddd6c3", { w: .006 }); for (const s of [-1, 1]) { p.egg(at(.086, .004, s * .040), hu, hr, [.026, .029, .018], INK, { bare: 1 }); p.ball(at(.098, .004, s * .040), .008 + .008 * (P.eye ?? 0), "#7fd8ff", { flat: 1 }); if ((P.eye ?? 0) > .05) p.glow(at(.11, .004, s * .04), .08 + .08 * P.eye, "#4db8ff", .8 * P.eye); } p.spike(at(.100, -.048, 0), dir(.3, 1, 0), .032, .012, INK, { bare: 1 }); for (let i = -2; i <= 2; i++) p.box(at(.080 - Math.abs(i) * .006, -.070, i * .015), [.009, .014, .009], "#f5f0e2", { w: .003 }); return; }
+    if (C.face === "skull") { const ev = clamp(P.evil ?? 0); p.egg(at(.030, -.082 - .030 * (P.jaw ?? 0), 0), hu, hr, [.062 * H, .036 * H, .072 * H], "#ddd6c3", { w: .006 }); for (const s of [-1, 1]) { p.egg(at(.086, .004, s * .040), hu, hr, [.026, .029, .018], INK, { bare: 1 }); p.ball(at(.098, .004, s * .040), .008 + .008 * (P.eye ?? 0), ev > .02 ? mixc("#7fd8ff", "#e7b8ff", ev) : "#7fd8ff", { flat: 1 }); if ((P.eye ?? 0) > .05) p.glow(at(.11, .004, s * .04), .08 + .08 * P.eye, ev > .02 ? mixc("#4db8ff", "#a23bff", ev) : "#4db8ff", .8 * P.eye); } p.spike(at(.100, -.048, 0), dir(.3, 1, 0), .032, .012, INK, { bare: 1 }); for (let i = -2; i <= 2; i++) p.box(at(.080 - Math.abs(i) * .006, -.070, i * .015), [.009, .014, .009], "#f5f0e2", { w: .003 }); return; }
     if (C.face === "helm") { p.egg(at(.0, .012, 0), hu, hr, [.112 * H, .142 * H, .128 * H], C.hatC); p.egg(at(.052, .010, 0), hu, hr, [.090, .026, .082], "#171420", { bare: 1 }); for (const s of [-1, 1]) p.ball(at(.128, .010, s * .034), .010, "#8fd0ff", { flat: 1 }); p.limb(at(.10, -.03, 0), at(.085, -.10, 0), .012, .010, shade(C.hatC, .8), { w: .004 }); p.torus(at(-.01, .055, 0), hu, .122 * H, .012, shade(C.hatC, .85), { w: .004 }); return; }
     // 目・鼻・口
     const shut = clamp(P.shut ?? 0), ey = C.eye ?? INK; for (const s of [-1, 1]) { if (C.patch && s === 1 * (C.patchSide ?? 1)) { p.egg(at(.094, .0, s * .042), hu, hr, [.032, .030, .020], "#18151d", { w: .004 }); p.sweep([at(.09, .02, s * .06), at(.02, .06, s * .105), at(-.08, .08, s * .06)], .006, "#18151d", { bare: 1 }); continue; } const e = at(.098, -.006, s * .040); if (shut > .5) p.limb(v.add(e, hr, -.014), v.add(e, hr, .014), .005, .005, INK, { bare: 1 }); else { p.egg(e, hu, hr, [.011 * H, .019 * H * (1 - shut), .010], mixc(ey, "#ff3b30", clamp(P.red ?? 0)), { bare: 1 }); if ((P.red ?? 0) > .1) p.glow(v.add(e, J.hf, .02), .07 + .06 * P.red, "#ff4a3a", .8 * P.red); } if (C.brow) p.limb(v.add(v.add(e, hu, .034), hr, -s * .020), v.add(v.add(e, hu, .046), hr, s * .020), .007, .006, C.brow, { bare: 1 }); }
@@ -122,7 +123,7 @@ export class Doll {
   loose(p, J, P, H) { const hu = dirOf(P.ha ?? 90, P.haz ?? 0), L = this.frame(J, clamp(P.hk), v.add(P.HA, hu, -.077 * H), hu, dirOf((P.ha ?? 90) - 90)); this.hat(p, L, {}, H, (x, y, z) => headAt(L, H, x, y, z), (x, y, z) => headDir(L, x, y, z)); }
   hat(p, J, P, H, at, dir) {
     const o = this.C.hat, sk = this.C.skin; let lift = [0, 0, 0]; if (P.hatU) lift = v.mul(J.hu, P.hatU); const g = (x, y, z) => v.add(at(x, y, z), lift);
-    if (o.k === "hood") { p.egg(g(-.030, .018, 0), J.hu, J.hr, [.138 * H, .158 * H, .138 * H], o.c); p.sweep([g(-.09, .09, 0), g(-.16, .07, 0), g(-.20, -.01, 0)], [.075, .050, .018], o.c); if (this.C.face !== "skull") { p.egg(at(.058, -.014, 0), J.hu, J.hr, [.092 * H, .112 * H, .068 * H], sk); } else p.egg(at(.058, -.018, 0), J.hu, J.hr, [.094 * H, .118 * H, .066 * H], "#ece6d6"); if (o.rim) p.torus(at(.020, .004, 0), J.hf, .116 * H, .014, o.rim, { w: .004 }); }
+    if (o.k === "hood") { p.egg(g(-.030, .018, 0), J.hu, J.hr, [.138 * H, .158 * H, .138 * H], o.c); p.sweep([g(-.09, .09, 0), g(-.16, .07, 0), g(-.20, -.01, 0)], [.075, .050, .018], o.c); if (this.C.face !== "skull") { p.egg(at(.058, -.014, 0), J.hu, J.hr, [.092 * H, .112 * H, .068 * H], sk); } else if (P.empty) p.egg(at(.052, -.018, 0), J.hu, J.hr, [.094 * H, .118 * H, .066 * H], "#15131a"); else p.egg(at(.058, -.018, 0), J.hu, J.hr, [.094 * H, .118 * H, .066 * H], "#ece6d6"); if (o.rim) p.torus(at(.020, .004, 0), J.hf, .116 * H, .014, o.rim, { w: .004 }); }
     if (o.k === "horned") { p.egg(g(-.030, .028, 0), J.hu, J.hr, [.130 * H, .142 * H, .136 * H], o.c); p.egg(at(.050, -.020, 0), J.hu, J.hr, [.094 * H, .102 * H, .070 * H], sk); p.egg(g(.006, .078, 0), J.hu, J.hr, [.114 * H, .020 * H, .126 * H], GOLD, { w: .006 }); for (const s of [-1, 1]) p.sweep([g(-.01, .07, s * .11), g(-.02, .10, s * .19), g(.02, .19, s * .23), g(.08, .28, s * .20)], [.042, .036, .022, .006], "#efe2c0"); }
     if (o.k === "round") { p.egg(g(-.012, .046, 0), J.hu, J.hr, [.140 * H, .118 * H, .140 * H], o.c); p.torus(g(-.008, .030, 0), v.add(J.hu, J.hf, .1), .142 * H, .020, GOLD); }
     if (o.k === "wide") { const c = g(-.005, .075, 0), n = v.norm(v.add(J.hu, J.hf, .10)); p.limb(v.add(c, n, -.006), v.add(c, n, .010), o.r ?? .24, o.r ?? .24, o.c, { cut: 1 }); p.limb(c, v.add(c, n, .13), .118 * H, .092 * H, o.c, { cut: 1 }); p.egg(v.add(c, n, .13), n, J.hr, [.092 * H, .030, .092 * H], o.c); p.torus(v.add(c, n, .028), n, .114 * H, .014, o.band ?? "#4a3a30", { w: .004 }); }
@@ -135,11 +136,12 @@ export class Doll {
     const C = this.C, W = J.W, H = C.head ?? 1; if (C.item && !(P.hide > .5)) p.put(J.item, J.dir, J.side, ITEMS[C.item]); if (C.item2 && !(P.hide2 > .5)) p.put(J.item2, J.dir2, J.side2, ITEMS[C.item2], C.item2s ?? 1);
     for (const b of C.back ?? []) { if (P["hide_" + b[0]] > .5) continue; const o = bodyAt(J, J.chest, ...b[1]); p.put(o, bodyDir(J, ...b[2]), bodyDir(J, ...b[3]), ITEMS[b[0]], b[4] ?? 1); }
     if (C.purse && !((P.hold ?? 0) > .02 || (P.wh ?? 0) > .02)) { p.put(v.add(v.add(v.add(J.hip, J.pf, .05), J.up, .02), J.pr, .150 * W), [0, 1, 0], J.pf, ITEMS.purse); }
-    if (C.bag) { const b = v.add(v.add(v.add(J.hip, J.pf, -.13), J.up, -.02), J.pr, .13); p.box(b, [.20, .19, .10], C.bag, {}); p.box(v.add(b, [0, .055, .012]), [.205, .08, .10], shade(C.bag, .82)); if (C.bagWand) p.put(v.add(b, [-.06, .09, 0]), [-.25, 1, 0], [1, 0, 0], ITEMS.wand, .9); }
+    if (C.bag) { const b = v.add(v.add(v.add(J.hip, J.pf, -.13), J.up, -.02), J.pr, .13); p.box(b, [.20, .19, .10], C.bag, {}); p.box(v.add(b, [0, .055, .012]), [.205, .08, .10], shade(C.bag, .82)); if (C.bagWand && P.hide2 > .5) p.put(v.add(b, [-.06, .09, 0]), [-.25, 1, 0], [1, 0, 0], ITEMS.wand, .9); }
     C.extra?.({ p, J, P, F, H, W, ITEMS, card, headAt: (x, y, z) => headAt(J, H, x, y, z), swing: this.swing, T, doll: this });
   }
 }
 
+const HOLE = new T.MeshBasicMaterial({ colorWrite: false });
 /** 舞台：カメラ・明かり・床・的（まと）・光 */
 export class Stage {
   constructor() {
@@ -148,23 +150,32 @@ export class Stage {
   }
   /** cast＝人、c＝clip。使う前に呼ぶ */
   begin(C, m) {
-    this.C = C; this.m = m; this.c = clipOf(C, m); this.h = C.cm / 170; this.doll = new Doll(C); this.t = -1; this.foeHit = 0;
+    this.C = C; this.m = m; this.c = clipOf(C, m); if (m.bones) { this.bc = clip(C, C.stand, m.bones.keys); this.J0 = joints(sample(this.c, m.bones.out), C); } this.h = C.cm / 170; this.doll = new Doll(C); this.t = -1; this.foeHit = 0;
     const P = sample(this.c, 0), J = joints(P, C), L = m.loop ? this.c.len : 0; for (let i = 0; i < 260; i++) this.doll.step(J, P, 1 / 120, m.loop ? i / 120 - 260 / 120 + this.c.len * 4 : 0, L);
     if (m.loop) for (let i = 0; i < Math.round(this.c.len * 120); i++) { const t = i / 120, Q = sample(this.c, t); this.doll.step(joints(Q, C), Q, 1 / 120, t, L); }
     this.now = 0; return this.c.len;
   }
+  /** 体の代わりに、つぶれたローブと、骨を描く。ローブを着せている間は、[着た姿, 高さ, 手前の光] を返す */
+  bones(t, J, P, F, p, g, bin) {
+    const C = this.C, b = this.m.bones, s = this.h, [d0, d1] = b.dress, k = clamp((t - b.out) / .34) ** 2, e = smooth((t - d0) / (d1 - d0)), Q = sample(this.bc, t), J1 = joints(Q, C), h = new T.Group(), x = J.hip[0]; F.at = skeleton(p, this.J0, J1, t, b, C.head ?? 1, LEN, Q); F.J1 = J1; F.dressed = e;
+    if (e < 1) { h.scale.set((1 + .42 * k) * (1 - .75 * e), (1 - .865 * k) * (1 - .9 * e) + .004, 1); h.position.set(x - x * h.scale.x + .02 * k, .006, 0); this.doll.draw(new Pen(h, bin), J, P, F, 1); g.add(h); } if (!(P.hide > .5)) p.put(J.item, J.dir, J.side, ITEMS[C.item]);
+    if (t < d0) return; const g2 = new T.Group(), g3 = new T.Group(); g2.scale.setScalar(s); this.doll.draw(new Pen(g2, bin), J, { ...P, hide: 1 }, F); this.m.over?.(new FX({ ...F, world: new Pen(g3, bin) })); return [g2, 2.2 * s * e, g3];
+  }
+  /** ローブを、床から上へ着せていく（着た姿を、だんだん高い所まで見せる） */
+  dress([g2, y, g3]) { const G = this.gl, bg = this.scene.background; G.autoClear = false; this.scene.background = null; for (const [q, cut] of [[g2, [new T.Plane(new T.Vector3(0, -1, 0), y)]], [g3, []]]) { G.clippingPlanes = cut; this.scene.add(q); G.render(this.scene, this.cam); this.scene.remove(q); } G.clippingPlanes = []; G.autoClear = true; this.scene.background = bg; }
   /** t 秒の絵。順番に進めること（布の計算のため） */
   frame(t, w, h, o = {}) {
     const C = this.C, m = this.m, s = this.h, L = m.loop ? this.c.len : 0; while (this.now < t - 1e-6) { const dt = Math.min(1 / 120, t - this.now); this.now += dt; const P = sample(this.c, this.now); this.doll.step(joints(P, C), P, dt, this.now, L); }
-    const P = sample(this.c, t), J = joints(P, C), root = new T.Group(), bin = [], g = new T.Group(), world = new Pen(root, bin), p = new Pen(g, bin); root.add(g); g.scale.setScalar(s);
+    const P = sample(this.c, t), J = joints(P, C), root = new T.Group(), bin = [], g = new T.Group(), world = new Pen(root, bin), p = new Pen(g, bin); root.add(g); g.scale.setScalar(s); g.position.set((P.ox ?? 0) * s, (P.oy ?? 0) * s, 0);
     if (this.gl.domElement.width !== w || this.gl.domElement.height !== h) this.gl.setSize(w, h, false);
     // カメラ：床から 2.5m ぶんを写す
     const zm = o.zoom ?? (m.zoom ?? 1) * (C.zoom ?? 1), view = 2.6 * zm, d = view / 2 / Math.tan(6 * D), cx = o.cx ?? m.cx ?? 0, mid = o.cy ?? view / 2 - .385 * zm; let sx = 0, sy = 0; for (const [q, a] of m.shake ?? []) if (t >= q && t < q + .28) { const k = (1 - (t - q) / .28) * a; sx += Math.sin((t - q) * 95) * .030 * k; sy += Math.cos((t - q) * 120) * .038 * k; }
     this.cam.aspect = w / h; this.cam.position.set(cx + sx, mid + .32 + sy, d); this.cam.lookAt(cx + sx, mid + sy, 0); this.cam.updateProjectionMatrix();
+    if ((P.oy ?? 0) < -.005) { const q = new T.Mesh(new T.PlaneGeometry(9, 3), HOLE); const top = deep(this.cam.position, [0, 0, 0], .6); q.position.set(0, top[1] - 1.5, .6); q.renderOrder = -9; bin.push(q.geometry); root.add(q); }      // 影に沈む動き：床より下の体を、見えない板でかくす（z .6 より手前の光は、かくれない）
     // 床の影
-    const xs = [P.rf[0], P.lf[0], J.hip[0], J.head[1] < .7 ? J.head[0] : J.hip[0]].map(q => q * s), a = Math.min(...xs) - .20, b = Math.max(...xs) + .26, sh = world.glow([(a + b) / 2, .004, 0], (b - a) * .62, "#2a2233", .62, false, .13); if (sh) sh.renderOrder = -1;
+    const gone = clamp(-(P.oy ?? 0) / 1.2), xs = [P.rf[0], P.lf[0], J.hip[0], J.head[1] < .7 ? J.head[0] : J.hip[0]].map(q => (q + (P.ox ?? 0)) * s), a = Math.min(...xs) - .20, b = Math.max(...xs) + .26, sh = world.glow([(a + b) / 2, .004, 0], (b - a) * .62, "#2a2233", .62 * (1 - Math.min(1, Math.max(gone, (P.oy ?? 0) * .6, P.gone ?? 0))), false, .13); if (sh) sh.renderOrder = -1;
     const F = new FX({ world, p, J, P, t, s, C, m, stage: this }); if (m.foe !== undefined) F.dummy(m.foe, m.hits ?? []);
-    m.back?.(F); if (m.trail) F.trail(m.trail, P); this.doll.draw(p, J, P, F); m.fx?.(F); C.aura?.(F); for (const q of m.hits ?? []) F.star(q);
-    this.scene.add(root); this.gl.render(this.scene, this.cam); this.scene.remove(root); for (const q of bin) q.dispose(); return this.gl.domElement;
+    m.back?.(F); if (m.trail) F.trail(m.trail, P); const over = m.bones && t >= m.bones.out && t < m.bones.dress[1] ? this.bones(t, J, P, F, p, g, bin) : P.gone > .5 ? null : void this.doll.draw(p, J, P, F); m.fx?.(F); C.aura?.(F); for (const q of m.hits ?? []) F.star(q);
+    this.scene.add(root); this.gl.render(this.scene, this.cam); this.scene.remove(root); if (over) this.dress(over); for (const q of bin) q.dispose(); return this.gl.domElement;
   }
 }
