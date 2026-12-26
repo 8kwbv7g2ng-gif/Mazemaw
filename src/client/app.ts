@@ -1119,7 +1119,7 @@ const settingsHost = {
     {
         if (key === "shake") tryShake();                      // 変えたらすぐ、どうなるかを見せる
         else if (key === "dust") wakeBackdrop();
-        else if (key === "master" || key === "bgm" || key === "mute") musicChanged();
+        else if (key === "master" || key.startsWith("bgm") || key === "mute") musicChanged();
         else if (key === "turn") { if (prefs.turn !== TURN.off) flashTurn(); }
         else if (key === "left" || key === "play" || key === "watch") { app.ready = null; app.noAuto = false; render(); }
     },

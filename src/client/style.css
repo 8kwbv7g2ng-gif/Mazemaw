@@ -391,6 +391,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .setreset{position:absolute;right:18px;top:3px;height:42px;padding:0 6px;background:none;border:0;color:var(--gold);font-family:var(--font-head);font-size:14px;cursor:pointer}
 .setbox,.setrule{position:absolute;pointer-events:none;overflow:visible}.setbox{left:14px;top:48px}.setrule{left:30px;top:242px}
 .setrows{position:absolute;left:34px;top:60px;width:732px;display:grid;grid-template-columns:1fr 1fr;column-gap:36px;row-gap:12px;align-content:start}
+.setrows.many{row-gap:6px}.setrows.many .setrow{height:40px}     /* 7〜8項目は4段。押す高さ40と間6は守る */
 .setrow{display:flex;align-items:center;justify-content:space-between;height:48px;gap:6px}
 .setrow>span:first-child{font-size:15px;white-space:nowrap}.setrow>:last-child{flex:none;width:216px}
 .setrow.off{opacity:.4}.setrow.off *{cursor:default}
