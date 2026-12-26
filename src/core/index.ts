@@ -18,5 +18,6 @@ export * from "./events";
 export * from "./nextfx";
 export * from "./enemies";
 export * from "./skills";
+export * from "./traits";
 export * from "./characters";
 export * from "./passives";

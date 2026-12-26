@@ -82,7 +82,7 @@ describe("大技と、パッシブの組み合わせ", () =>
     it("パッシブで攻撃を無かったことにした番は、大技の効果も付かない", () =>
     {
         const plain = upTo(pack([byId("s6")]), 4), saved = upTo(pack([byId("s6")], [withFx("nullHit")]), 4);
-        for (const b of [plain, saved]) { expect(skillNow(b, 0)?.fx.k).toBe("bleed"); endRound(b); }
+        for (const b of [plain, saved]) { expect(skillNow(b, 0)?.fx?.k).toBe("bleed"); endRound(b); }
         expect(plain.st[0]?.ail?.bleed).toHaveLength(1); expect(saved.hp[0]).toBe(40); expect(saved.st[0]?.ail).toBeUndefined();
     });
     it("受けるダメージの予告は、守りくずしの大技も入れて、敵ごとに実際と同じになる", () =>

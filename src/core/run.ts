@@ -1,12 +1,12 @@
 import floors from "../../data/floors.json";
 import { cardsForChar, charDef, defaultChar } from "./characters";
-import { enemiesFor, enemyIds, groupRule } from "./enemies";
+import { FoeDef, bossOf, enemiesFor, enemyIds, groupRule, pickPack } from "./enemies";
 import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
 import { battlePerks, bonusOf, perkSum } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, floorEnemy, joinBattle, newBossBattle, newSoloBattle, setBossLeft, soloHpPercent } from "./battle";
 import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
@@ -135,23 +135,24 @@ export function battleOf(run: Run, p: number): Battle | null
     return run.solo[p] ?? null;
 }
 
-/** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る。prize は、勝ったときに、いつものごほうびに足すもの（イベントの戦い） */
-export function startSoloBattle(run: Run, p: number, group = false, prize: EventStep[] = []): Battle
+/**
+ * 通常の戦いを始める（その階の敵から、ランダムに）。手札は最初の番の分まで配る。prize は、勝ったときに、いつものごほうびに足すもの（イベントの戦い）。
+ * only は、出す敵を決めておくとき（試し・テスト用）。乱数は、選んだときと同じだけ進める（手札の並びが変わらないように）
+ */
+export function startSoloBattle(run: Run, p: number, group = false, prize: EventStep[] = [], only?: EnemySpec): Battle
 {
     const list = enemiesFor(run.floorIndex);
-    const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
+    const pick = list.length ? withRng(run, rng => rng.pick(list)) : undefined, spec = only ?? pick;      // その階の敵から、ランダムに1体
     const b = spec ? newSoloBattle(run.floorIndex, p, spec) : newSoloBattle(run.floorIndex, p);
     if (group && list.length)                                  // 敵が複数：2体・3体の群れ（体力も攻撃も、1体のときより少なめ）
     {
-        const g = groupRule();
-        const n = withRng(run, rng => { const r = rng.int(100); return r < g.threePercent ? 2 : r < g.threePercent + g.twoPercent ? 1 : 0; });
-        const more = n > 0 ? withRng(run, rng => Array.from({ length: n }, () => rng.pick(list))) : [];
+        const g = groupRule(), lead = spec as FoeDef, more = withRng(run, rng => pickPack(lead, list, rng));
         if (more.length)
         {
             const cut = (v: number, percent: number): number => Math.floor((v * percent + 50) / 100), attack = more.length > 1 ? g.threeAttackPercent : g.twoAttackPercent;
-            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
-            const first = mk(spec ?? list[0] as EnemySpec);
-            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat;
+            const mk = (sp: EnemySpec): Foe => { const m = cut(sp.max, g.hpPercent); return { ...(sp.id !== undefined ? { id: sp.id } : {}), name: sp.name, max: m, hp: m, pw: attack, pat: sp.pat.map(x => [cut(x[0] as number, attack), x[1] as Target] as [number, Target]) }; };
+            const first = mk(lead);
+            b.enemy.name = first.name; b.enemy.max = first.max; b.enemy.hp = first.hp; b.enemy.pat = first.pat; b.enemy.pw = attack;
             b.mobs = more.map(mk);
             const names = [b.enemy.name, ...b.mobs.map(m => m.name)];
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
@@ -168,6 +169,7 @@ export function startSoloBattle(run: Run, p: number, group = false, prize: Event
             const f = foeHp(b, i);
             f.max = Math.floor((f.max * pct + 50) / 100); f.hp = f.max;
             f.pat = f.pat.map(([d, t]) => [d > 0 ? Math.floor((d * pct + 50) / 100) : d, t] as [number, Target]);
+            f.pw = Math.floor(((f.pw ?? 100) * pct + 50) / 100);
         }
     }
     if (prize.length) b.prize = prize;
@@ -176,11 +178,14 @@ export function startSoloBattle(run: Run, p: number, group = false, prize: Event
     return b;
 }
 
+/** この階で待っているボスの名前と id。3体のうち1体が、挑戦ごとに決まる（2026-12-26 ユーザー決定）。まだ3体いない階は、floors.json のボス */
+export const bossSpec = (run: Run): EnemySpec => bossOf(run.seed, run.floorIndex) ?? floorEnemy(run.floorIndex, "boss");
+
 /** ボスの戦いを始める（見つけた人から。体力は、パーティの人数で決まる。前に負けた戦いがあれば、残った体力から。2026-12-24 ユーザー決定） */
 export function startBossBattle(run: Run, finder: number): Battle
 {
-    const b = newBossBattle(run.floorIndex, run.players, [finder]);
-    if (run.floor.bossHp !== undefined) b.enemy.hp = Math.min(b.enemy.max, run.floor.bossHp);
+    const b = newBossBattle(run.floorIndex, run.players, [finder], bossSpec(run));
+    if (run.floor.bossHp !== undefined) setBossLeft(b, run.floor.bossHp);
     openBattle(run, b, [finder]);
     run.boss = b;
     return b;

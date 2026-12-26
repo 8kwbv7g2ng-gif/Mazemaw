@@ -53,7 +53,7 @@ export const attackMark = (dmg: number): Mark => (["a1", "a2", "a3", "a4"] as co
 export function intentHtml(v: IntentView, x: number, top: number, many: boolean): string
 {
     const s = many ? INTENT.many : INTENT.one, y = Math.max(INTENT.top, top - s.icon - INTENT.gap);
-    const inner = v.dmg > 0 ? markSvg(attackMark(v.dmg), s.icon) + '<b style="font-size:' + s.num + 'px">' + v.dmg + "</b>" + (v.skill ? markSvg(v.skill.fx.k, s.fx) : "") + (v.who ? "<small>" + v.who + "</small>" : "") : markSvg("rest", s.icon);
+    const inner = v.dmg > 0 ? markSvg(attackMark(v.dmg), s.icon) + '<b style="font-size:' + s.num + 'px">' + v.dmg + "</b>" + (v.skill?.fx ? markSvg(v.skill.fx.k, s.fx) : "") + (v.who ? "<small>" + v.who + "</small>" : "") : markSvg("rest", s.icon);
     return '<div class="intent" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px"><div>' + inner + "</div></div>";
 }
 
@@ -70,7 +70,8 @@ export function tipsOf(v: IntentView): [Mark, string, string][]
     const num = (n: number): string => "<i>" + n + "</i>";
     const guard = !v.hits || v.take >= v.dmg ? "" : (v.block > 0 ? "守り " + v.block + " で" : "") + (v.take > 0 ? (v.block > 0 ? " " : "") + num(v.take) + " に減る" : (v.block > 0 ? "、" : "") + "全部防げる");      // 守りが無くても、パッシブや受け流しで減ることがある
     const out: [Mark, string, string][] = [[attackMark(v.dmg), v.skill ? "大技：" + v.skill.name : "攻撃", (v.who ? v.who + "に " : "") + num(v.dmg) + " ダメージ" + (guard ? "。<br>" + guard : "")]];
-    if (v.skill) out.push([v.skill.fx.k, fxName(v.skill.fx.k), fxText(v.skill.fx) + untilGuarded(v, v.skill.fx.k)]);
+    const fx = v.skill?.fx;
+    if (fx) out.push([fx.k, fxName(fx.k), fxText(fx) + untilGuarded(v, fx.k)]);
     return out;
 }
 export const tipsHtml = (v: IntentView, open: boolean): string =>

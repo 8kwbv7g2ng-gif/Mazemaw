@@ -1508,7 +1508,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         const full = foeTurn("s4", p.dmg * 2); endAll(full.r, full.b); expect(full.b.hp[0]).toBe(40);
         const u = foeTurn("u1", 1); endAll(u.r, u.b); expect(u.b.enemy.hp).toBe(50 + Math.floor((u.dmg - 1) / 2));
         const top = foeTurn("u1"); top.b.enemy.hp = 99; endAll(top.r, top.b); expect(top.b.enemy.hp).toBe(100);
-        for (const id of ["s4", "u1"]) expect(skillById(id)!.fx.n).toBe(50);      // 画面の文は「半分」と書いてある
+        for (const id of ["s4", "u1"]) expect(skillById(id)!.fx!.n).toBe(50);      // 画面の文は「半分」と書いてある
     });
     it("2人のとき、効果は攻撃された人にだけ付く。下の帯に、何が起きるかを書く", () =>
     {
