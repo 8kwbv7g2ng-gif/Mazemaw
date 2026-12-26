@@ -252,8 +252,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .holding-on .tips{display:none!important}.holding-on>div>.aim,.holding-on>.aim{opacity:0}.holding-on>.holding>.aim{opacity:1}
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く。左に仲間の行が入るので、右へ寄せた（変更前 left 130・骨組み 88・ノア 66。まん中は skin.ts の HUD.heroMid） */
 .hero{left:166px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
-/* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。足もとの高さは同じ */
-.hero.rig{left:124px;top:38px;width:235px;height:187px;z-index:1}
+/* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。立ち絵（.hero）とぴったり重なる場所と大きさ：hero.ts の view ＝（枠 − .hero の左上）÷ 111×260。枠は整数にする（ブラウザが、中の絵の枠を整数に丸めるため）（変更前 124・38・235・187） */
+.hero.rig{left:148px;top:62px;width:194px;height:160px;z-index:1}
 .hero.rig[data-char="noa"]{left:102px;top:-1px;width:333px;height:223px}
 .hero.rig[data-char="jack"]{left:133.9px;top:9.4px;width:718.5px;height:210.5px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
 /* ユノ：全部のこまの絵（cels.ts）。枠は CEL_VIEW と同じ範囲。踏みこむ・下がるときは、中の絵だけが動く */

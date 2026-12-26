@@ -129,7 +129,7 @@ interface ActorDef { urls: string[]; later?: string[]; shield?: readonly [number
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const YUNO = { attack: yunoStrike, cast: yunoMagic, guard: yunoGuard, damage: yunoHurt };
 const RIGS: Record<string, ActorDef> = {
-    kiri: { urls: [kiriRig, kiriGlow], view: [-40, -10, 490, 390], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
+    kiri: { urls: [kiriRig, kiriGlow], view: [-42.16, 0, 454.41, 375.31], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
     noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
     jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
     yuno: { urls: [yunoIdle], later: Object.values(YUNO), shield: celShield(yunoSheet), view: CEL_VIEW, px: 1, hit: celHits(yunoSheet), make: (cv, ims) => new CelHero(cv, yunoSheet, ims[0] as HTMLImageElement, YUNO) },
