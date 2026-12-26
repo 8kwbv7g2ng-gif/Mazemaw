@@ -1,4 +1,4 @@
-"""カード見直しの案（2026-12-25）。ユーザーの決定：攻めを先に作り、遊んで確かめてから、ほかの役割へ進む（docs/shared-decisions.md）。
+"""カード見直しの案（2026-12-25）。ユーザーの決定：攻めを先に作り、次に守り、そのあとほかの役割へ進む（docs/shared-decisions.md）。
 
 1行＝1枚。書き方：
   K(id, だれの, 役目, しるし)                              … 今のカードをそのまま残す（効果・数値・絵とも）
@@ -11,8 +11,9 @@
 DONE＝もう data/ に入れた役割。中身（文・コスト・効果・しるし）は data/cards.json が正なので、ここには「だれの・役目」だけを残す（check.py が data から読む）。
 BEFORE＝作り直す前の、キャラごとの［枚数・効果の種類・引く・エネルギー・ご褒美の外れ％］。data からはもう数えられないので、書き残す。
 """
-DONE = {"attack"}
-BEFORE = {"kiri": [19, 11, 3, 1, 40], "zakuro": [14, 12, 2, 0, 62], "kanna": [15, 13, 4, 3, 63], "zanku": [11, 11, 2, 1, 78]}
+DONE = {"attack", "defense"}
+BEFORE = {"kiri": [19, 11, 3, 1, 40], "zakuro": [14, 12, 2, 0, 62], "kanna": [15, 13, 4, 3, 63], "zanku": [11, 11, 2, 1, 78],
+          "noa": [17, 13, 2, 0, 47], "dario": [20, 15, 2, 0, 54], "berta": [17, 12, 2, 0, 49], "rei": [13, 11, 3, 0, 74]}
 CARDS = []
 ROLE = [None]
 def role(r): ROLE[0] = r
@@ -39,42 +40,13 @@ M("k84", "kanna", "k62", "k66"); M("k98", "kanna", "k24", "k15"); M("k99", "zank
 
 # ───────── 守り ─────────
 role("defense")
-K("k18", "noa", LIVE)
-F("k30", "noa", LIVE, "", "スキル", 2, "守り16を得る。次の番の始まりに、守りが消えない。", "keepBlock")
-K("k101", "noa", PAY); K("k102", "noa", END); K("k105", "noa", SET, "o"); K("k108", "noa", END, "o"); K("k111", "noa", PAY)
-F("k299", "noa", DRAW, "d", "スキル", 1, "守り5を得る。守りが15以上なら、カードを2枚引く。", "drawIfBlock")
-N("踏みとどまる", "noa", ENE, "de", "スキル", 0, "守りを8使う。エネルギー1を得る。カードを2枚引く。", "blockToEnergy", "地面に突き立てた盾から、光の玉がうかび上がる")
-N("体を張る", "noa", LIVE, "o", "スキル", 2, "この戦いの間、体力の上限＋10。体力を10回復する。", "maxHp", "傷だらけの青い鎧の、大きな背中")
-K("k114", "dario", SET)
-F("k113", "dario", PAY, "", "スキル", 2, "守り5を得る。この番、攻撃されるたび、敵全体に12ダメージを返す。", "counterAll")
-K("k115", "dario", PAY); K("k119", "dario", SET, "o"); K("k118", "dario", PAY); K("k116", "dario", SET, "o"); K("k120", "dario", SET, "o")
-F("k301", "dario", DRAW, "d", "スキル", 1, "守り4を得る。前の番に攻撃を受けていれば、カードを2枚引く。", "drawIfHit")
-F("k302", "dario", ENE, "e", "スキル", 0, "前の番に攻撃を受けた回数だけ、エネルギーを得る（最大2）。", "energyPerHit")
-N("恨みの一撃", "dario", END, "o", "攻撃", 2, "この戦いで反撃した合計の、半分のダメージを与える。", "A counterSum", "赤い盾にきざまれた無数の傷が、いっせいに光る")
-K("k11", "berta", LIVE); K("k3", "berta", LIVE); K("k124", "berta", PAY); K("k121", "berta", SET, "o")
-F("k126", "berta", LIVE, "o", "スキル", 3, "この番、全員が受けるダメージを半分にする。", "halfAll")
-K("k127", "berta", SET, "o")
-F("k303", "berta", DRAW, "d", "スキル", 1, "守り4を得る。この番に「かばう」を使っていれば、カードを3枚引く。", "drawIfTaunt")
-F("k304", "berta", DRAW, "d", "スキル", 1, "全員がカードを1枚引く。1人なら、2枚引く。", "drawAll", "大きなかばんから、仲間の荷物が次々に出てくる")
-N("炊き出し", "berta", LIVE, "o", "スキル", 1, "全員を3回復する。全員が守り3を得る。", "healAll guardAll", "今の「世話焼き」の、湯気の立つ鍋の絵をここへ移す")
-N("守りの槍", "berta", END, "", "攻撃", 1, "6ダメージを与える。この戦いで「かばう」カードを出した回数だけ、さらに＋5。", "A tauntCount", "小さめの盾のふちから、槍がまっすぐ突き出す")
-K("k28", "rei", LIVE)
-F("k129", "rei", LIVE, "", "スキル", 1, "敵の次の攻撃が15以上なら、受け流しを得る。それ以外なら、守り8を得る。", "parryIfBig")
-K("k306", "rei", DRAW, "d"); K("k131", "rei", PAY); K("k132", "rei", END, "o"); K("k135", "rei", PAY)
-F("k133", "rei", SET, "", "スキル", 1, "守り4を得る。この番に受け流すたび、敵が次の番に受けるダメージ＋5。", "parryVuln")
-K("k136", "rei", SET, "o")
-F("k305", "rei", DRAW, "d", "スキル", 1, "カードを2枚引く。残した手札は、この番の終わりに捨てない。", "draw retain")
-N("残心の太刀", "rei", END, "", "攻撃", 1, "9ダメージを与える。前の番に受け流していれば、3倍になる。", "A ifParried", "鞘におさめる途中の刀と、遅れて走る一本の光")
-K("k138", "noa+dario", PAY); K("k110", "noa+dario", SET)
-N("すり足", "noa+rei", ENE, "e", "スキル", 0, "守り2を得る。この番、次に出すスキルカードのコスト－1。", "nextSkillCost", "石畳に残る、すった足あと")
-F("k12", "noa+berta", SET, "", "スキル", 1, "敵の攻撃を引き受ける。この番、得る守りが1.5倍になる。", "taunt guardMult")
-K("k123", "dario+berta", LIVE)
-N("先の先", "dario+rei", PAY, "d", "攻撃", 2, "10ダメージを与える。カードを1枚引く。この番、敵に攻撃されたら、もう1回同じ攻撃をする。", "A strikeBack", "交差する2本の太刀すじ。片方が一瞬早い")
-N("庇い流し", "berta+rei", LIVE, "o", "スキル", 2, "敵の攻撃を引き受け、受け流す。", "taunt parry", "仲間の前にひるがえる羽織と、それていく刃")
-N("引き際", "berta+rei", DRAW, "d", "スキル", 1, "守り7を得る。この番、攻撃カードを出していなければ、カードを2枚引く。", "drawIfNoAtk", "半歩下がった足もとと、空を切る敵の爪")
-F("k300", "all", DRAW, "d", "スキル", 1, "守り4を得る。守りカードを2枚引く。", "drawGuard")
-N("根を張る", "all", ENE, "eo", "強化", 2, "番の始まりに、前の番の守りが残っていれば、エネルギー1を得る。", "power blockEnergy", "盾のふちから石畳へ、木の根がのびる")
-K("k137", "all", PAY); K("k103", "all", END)
+K("k18", "noa", LIVE); F("k30", "noa", LIVE); K("k101", "noa", PAY); F("k102", "noa", END); K("k105", "noa", SET); F("k108", "noa", END); K("k111", "noa", PAY); F("k299", "noa", DRAW); N("踏みとどまる", "noa", ENE); N("体を張る", "noa", LIVE)
+K("k114", "dario", SET); F("k113", "dario", PAY); K("k115", "dario", PAY); K("k119", "dario", SET); K("k118", "dario", PAY); K("k116", "dario", SET); F("k120", "dario", SET); F("k301", "dario", DRAW); F("k302", "dario", ENE); N("恨みの一撃", "dario", END)
+K("k11", "berta", LIVE); K("k3", "berta", LIVE); K("k124", "berta", PAY); K("k121", "berta", SET); F("k126", "berta", LIVE); K("k127", "berta", SET); F("k303", "berta", DRAW); F("k304", "berta", DRAW); N("炊き出し", "berta", LIVE); N("守りの槍", "berta", END)
+K("k28", "rei", LIVE); F("k129", "rei", LIVE); K("k306", "rei", DRAW); K("k131", "rei", PAY); K("k132", "rei", END); K("k135", "rei", PAY); F("k133", "rei", SET); K("k136", "rei", SET); F("k305", "rei", DRAW); N("残心の太刀", "rei", END)
+K("k138", "noa+dario", PAY); F("k110", "noa+dario", SET); N("すり足", "noa+rei", ENE); F("k12", "noa+berta", SET)
+K("k123", "dario+berta", LIVE); N("先の先", "dario+rei", PAY); N("庇い流し", "berta+rei", LIVE); N("引き際", "berta+rei", DRAW)
+F("k300", "all", DRAW); N("根を張る", "all", ENE); K("k137", "all", PAY); F("k103", "all", END)
 M("k235", "noa", "k101", "k105"); M("k236", "noa", "k102", "k30"); M("k237", "dario", "k113", "k114"); M("k238", "dario", "k115", "k119")
 M("k239", "berta", "k3", "k121"); M("k240", "berta", "k124", "k123"); M("k241", "rei", "k129", "k131"); M("k242", "rei", "k133", "k135")
 

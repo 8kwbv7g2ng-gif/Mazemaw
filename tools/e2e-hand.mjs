@@ -1,4 +1,4 @@
-// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動き・山札から勝手に出るカード（狂乱）の見せ方を、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
+// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動き・山札から勝手に出るカード（狂乱）と手札を残すカード（軽い足取り）の見せ方を、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
 // 使い方：npm run build && node tools/e2e-hand.mjs   （CI の npm run check には含めない。画面を残すなら SHOTS=フォルダ）
 import http from "node:http";
 import { readFileSync, existsSync, mkdtempSync } from "node:fs";
@@ -118,12 +118,31 @@ async function touch(p, who)
     ok(who + "短く押しても、いままでどおり出る", (await look(p)).hand === s0.hand - 2, (await look(p)).hand + "枚");
 }
 
+/** その名前のカードを、短く押して出す。先にマウスを手札の外へ動かす（地図のマスを押した所に残っていると、下のカードが大きくなって、となりのカードをふさぐ） */
+async function playName(p, name)
+{
+    await p.mouse.move(...at(400, 150)); await wait(p, 250);
+    await p.mouse.click(...at(...await p.evaluate(n => { const e = [...document.querySelectorAll(".card.hand")].find(c => c.querySelector(".nm").textContent === n); return [e.offsetLeft + 28, e.offsetTop + 90]; }, name)));
+}
+
+/** 手札を残すカード（軽い足取り）：番を終えても捨て札へ飛ばず、次の番も同じ並びで残り、引いたカードが右に足される */
+async function stay(p)
+{
+    await wait(p, 1300); await playName(p, "軽い足取り"); await wait(p, 1100);
+    const names = () => p.evaluate(() => [...document.querySelectorAll(".card.hand .nm")].map(e => e.textContent)), a = await names();
+    ok("手札を残すカードを出すと、2枚引き、名前の下に「手札を残す」と出る", a.length === 6 && await p.evaluate(() => document.querySelector("#stage").textContent.includes("手札を残す")), a.join());
+    await p.click("[data-act=end]", F); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F);
+    await p.waitForSelector("#stage.foeturn"); const fly = await p.evaluate(() => document.querySelectorAll(".ghost.hand .card").length), kept = (await names()).length; await shot(p, "stay");
+    await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); await wait(p, 1300);
+    const b = await names(); await shot(p, "stay2");
+    ok("残した手札は、番が終わっても捨て札へ飛ばず、次の番に引いた5枚の左に残る", fly === 0 && kept === 6 && b.length === 10 && a.every((n, i) => b[i] === n), "飛んだ " + fly + "・敵の番に見えていた " + kept + "・" + a.join() + " → " + b.join());
+}
+
 /** 山札から勝手に出るカード（狂乱）：まん中に並べて見せる間も、そのうちに番を終えても、大事な文字を隠さない */
 async function frenzy(p)
 {
     await wait(p, 1300);
-    const play = async name => p.mouse.click(...at(...await p.evaluate(n => { const e = [...document.querySelectorAll(".card.hand")].find(c => c.querySelector(".nm").textContent === n); return [e.offsetLeft + 28, e.offsetTop + 90]; }, name)));
-    await play("斬撃"); await wait(p, 900);          // エネルギーを使い切るように、先に1枚。残っていると、「ターンを終える？」の聞き返しで、並んだカードが先に消える
+    await playName(p, "斬撃"); await wait(p, 900);          // エネルギーを使い切るように、先に1枚。残っていると、「ターンを終える？」の聞き返しで、並んだカードが先に消える
     // 1こまずつ記録する。font＝3枚とも読めるときの説明の文字の大きさ、rest＝3枚が止まっていたこま数、over＝そのとき体力の数字に重なったこま数、band・hid＝敵のターンの帯が見えていたこま数と、その文字に重なったこま数
     await p.evaluate(() =>
     {
@@ -139,7 +158,7 @@ async function frenzy(p)
         };
         frame();
     });
-    await play("狂乱"); await p.waitForFunction(() => window.log.rest > 2, null, { polling: "raf" }); await shot(p, "frenzy");
+    await playName(p, "狂乱"); await p.waitForFunction(() => window.log.rest > 2, null, { polling: "raf" }); await shot(p, "frenzy");
     await p.click("[data-act=end]", F); await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
     const log = await p.evaluate(() => window.log), x = JSON.stringify(log);
     ok("勝手に出たカードは、3枚が並び、説明の文字が 10 以上で読める", log.font > 9.95, x);
@@ -182,13 +201,14 @@ async function duo()
 
 try
 {
-    // 4つは別々の画面なので、同時に進める
+    // 5つは別々の画面なので、同時に進める
     const run = (name, f) => f().catch(e => ok(name + "が最後まで動く", false, String(e).slice(0, 300)));
     await Promise.all([
         run("マウスの確かめ", async () => { const p = await open("マウス", false); await solo(p); await mouse(p); }),
         run("指の確かめ", async () => { const p = await open("指", true); await solo(p); await touch(p, ""); }),
         run("2人の確かめ", duo),
         run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); }),
+        run("手札を残す確かめ", async () => { const p = await open("残す", false); await solo(p, { id: "k305", a: 0, g: 2, n: 0 }); await stay(p); }),
     ]);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }

@@ -97,12 +97,13 @@ export function sweepHand(stage: HTMLElement): void
 {
     hurryAuto();
     if (calm() || !places.length) return;
+    swept = true;
+    if (last?.people[last.who]?.stay) return;               // 軽い足取り：残した手札は、捨て札へ行かない
     const start = performance.now(), heap = pileOf(stage, "disc"), count = stage.querySelector('[data-pile="disc"] b');
     showLayer();
     places.forEach((p, k) => { toss(p, heap, start, k * T.tossGap); p.el.style.visibility = "hidden"; });
     bump(stage, "disc", places.length * T.tossGap, start, T.toss * 0.8);
     if (count) count.textContent = String(Number(count.textContent) + places.length);
-    swept = true;
 }
 
 /** まん中に並べているカードを、すぐ捨て札へ飛ばす。「敵のターン」の帯と同じ場所なので、残っていると帯の文字が読めない */

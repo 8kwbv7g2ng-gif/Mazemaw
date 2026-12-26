@@ -103,6 +103,12 @@ export const UNWATCH_TOP = 368;
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /**
+ * 自分の足もとの札（この番だけの効果）の置き場所。w＝ふだんの幅、gap＝札の間（style.css の .tags と同じ）、from〜to＝札が多いときに広げてよい範囲（仮）。
+ * 左きき用の並びでは、左に合成のボタンがあるので fromLeft から。召喚獣が2体以上いると、まん中の枠が下へ伸びるので toSummons まで
+ */
+export const TAGS = { w: 290, gap: 3, from: 45, fromLeft: 152, to: 505, toSummons: 335 } as const;
+
+/**
  * 戦闘の手札（handfan.ts・handfx.ts・handdrag.ts）。2026-12-25 ユーザーの指示で、ふだんは小さく並べ、持ち上げたときに大きく見せる形にした（Slay the Spire 2 を参考に。細かい数字は Code の案で、調整中）。
  * w・h＝カードのもとの大きさ（style.css の .card と同じ）／rest＝並んでいるときの倍率（変更前 1。画面の幅の 13％・高さの 30％を占めていた）／big＝持ち上げたときの倍率（変更前 1。説明の文字は 10→13 になる）／
  * mid・y＝手札のまん中（変更前 y 350）／foot＝持ち上げたカードの下のはし（下の帯のすぐ上）／step・room＝隣との間と、両はしの間の上限（変更前 96・384。幅が小さくなったので、10枚でも40以上ずれて押せる）／roomMax＝11枚からの、両はしの間の上限（手札は10枚まで＝floors.json の handMax なので、上限が無かったころの戦いの続きだけで使う。11枚は40、12枚は38ずつ。それ以上は、ボタンに重なるので広げない）／reach＝まん中から、ここまでなら出てよい（ボタンの手前6まで。傾きと丸めの分、1小さくしてある）／push＝持ち上げたとき、隣がよける量（はしがボタンに重なるときは、減らす）／pickUp＝選んだカード（2回押す・合成）を上げる量／tilt・tiltAll＝1枚ごとの傾きと、両はしの傾きの差の上限（変更前 4・上限なし。枚数が多いと、はしが画面の外へ落ちていた）／

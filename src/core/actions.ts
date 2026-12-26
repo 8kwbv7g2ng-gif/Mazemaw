@@ -1,5 +1,5 @@
 import floors from "../../data/floors.json";
-import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, canPay, ghostOf } from "./battle";
+import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, canPay, payLack, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
 import { MERGE_NO, canMerge, cardName, doneText, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
 import type { Card } from "./cards";
@@ -269,7 +269,8 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const s = b.st[p];
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
-    if (c && !canPay(b, p, c)) return no("エネルギーが足りない。ターン終了を押そう。");
+    const lack = c ? payLack(b, p, c) : "";
+    if (lack) return no(lack + "。" + (s.hand.some(x => canPay(b, p, x)) ? "" : "ターン終了を押そう。"));      // ほかに出せるカードがあるのに「ターン終了を」と言うと、損をさせてしまう
     const hp0 = totalFoeHp(b), was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
     const dealt = hp0 - totalFoeHp(b), def = effDef(c);

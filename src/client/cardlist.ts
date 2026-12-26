@@ -1,11 +1,11 @@
 // カードの一覧（デッキ・山札・捨て札）の、まとめ方と並べる順。画面の部品には頼らない（テストから読めるように）。見た目は cardview.ts の cardGrid。
-import { MERGE_NO, partnersOf, sameCard, type Card } from "../core";
+import { MERGE_NO, isAttack, partnersOf, sameCard, type Card } from "../core";
 
 /** 見分けのつかない、同じカードか */
 export const same = sameCard;
 
 /** 並べる順：攻撃・反撃・守り・効果だけ */
-const kindOf = (c: Card): number => c.a > 0 ? (c.g > 0 ? 1 : 0) : c.g > 0 ? 2 : 3;
+const kindOf = (c: Card): number => isAttack(c) ? (c.g > 0 ? 1 : 0) : c.g > 0 ? 2 : 3;
 
 /** 必ず種類の順に並べる（山札の引く順番が分からないように）。同じカードは1つにまとめて、枚数（n）を数える。効果が違うカードは、数字が同じでもまとめない */
 export function groupCards(cards: readonly Card[]): { c: Card; n: number }[]

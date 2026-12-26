@@ -1,5 +1,5 @@
 // 手札の並べ方と、カードが敵1体をねらう物か。画面の部品には頼らない（テストで、はみ出しを確かめられるように）
-import { effDef, type Card } from "../core";
+import { effDef, isAttack, type Card } from "../core";
 import { HAND, SIZE } from "./skin";
 
 /** カード1枚の置き場所。left・top はもとの大きさ（HAND.w × h）の枠の左上で、小さくするのは style.css の .card.hand。rot は傾き、y は扇の形にするために下げる量、
@@ -24,5 +24,5 @@ export function fan(n: number, mid: number): Place[]
 export function aimsOne(c: Card): boolean
 {
     const d = effDef(c);
-    return !d?.aoe && (c.a > 0 || !!(d && (d.weak || d.stun || d.poison || d.poisonDmg || d.bleed || d.bleedBurst || d.extendBleed)));
+    return !d?.aoe && (isAttack(c) || !!(d && (d.weak || d.stun || d.poison || d.poisonDmg || d.bleed || d.bleedBurst || d.extendBleed)));
 }

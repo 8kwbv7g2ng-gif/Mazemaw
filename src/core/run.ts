@@ -55,10 +55,13 @@ import type { EventStep } from "./events";
  * 16 …… 攻めのカードを見直した（2026-12-25）。形は同じで、数字の基本が変わった17枚を、いまの効果に合う数字へ直す。戦っている人の pst に、項目 hurtN（体力を減らすカードを出した回数）・auto（勝手に出たカード）が増えた。
  *        無くてもよい項目なので、無ければ 0 と空で読める。やめたカード（data/cards.json の retired）は、もう出てこないが、持っている分はそのまま使える。
  *        （15 → 16 の変換：デッキ・戦いの手札や山札・宝箱・ご褒美・店のカード・残すカードの候補を、強くなった割合のまま、新しい基本の数字に置きかえる）
+ * 17 …… 守りのカードを見直した（2026-12-26）。形は同じで、数字の基本が変わった守りのカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦いに counterAll・parryVuln と、half（敵の攻撃が半分になる残りの番の数）、
+ *        戦っている人の pst に、守りの新しい効果の印（keepG・keepHand・calm・guardPct・skillLess など）が増えた。やめたカードは、版16と同じで、持っている分はそのまま使える。
+ *        （16 → 17 の変換：版16と同じ所をたどって直す。攻撃と守りが入れかわったカードもあるので、前の数字がどれだけ強くなっていたか（割合）を、新しい攻撃と守りの両方に掛ける）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -241,7 +244,7 @@ export function nextBattleRound(run: Run, b: Battle): void
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
-    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
+    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = Math.min(maxHpOf(m), b.hp[p] ?? m.hp); }      // 戦いの間だけ上限が増えるカード（体を張る）があるので、もとの上限にもどす
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
     if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
@@ -398,21 +401,73 @@ const RENEWED16 = new Map<string, readonly [number, number, number, number]>([
     ["k298", [13, 0, 17, 0]]      // 暴走の昂ぶり
 ]);
 
+/** 版17で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED17 = new Map<string, readonly [number, number, number, number]>([
+    ["k3", [0, 4, 0, 3]],      // 皆の盾
+    ["k12", [0, 10, 0, 3]],      // 盾役
+    ["k28", [0, 5, 0, 4]],      // 受け流し
+    ["k30", [0, 18, 0, 10]],      // 城壁
+    ["k101", [0, 3, 0, 2]],      // 盾撃ち
+    ["k103", [0, 6, 12, 6]],      // 重い一撃
+    ["k108", [0, 5, 0, 6]],      // 城壁の砲撃
+    ["k110", [0, 4, 0, 5]],      // 守りを力に
+    ["k111", [6, 0, 9, 0]],      // 盾の嵐
+    ["k113", [0, 5, 0, 10]],      // 反撃の嵐
+    ["k114", [0, 5, 0, 6]],      // とげの盾
+    ["k115", [0, 3, 0, 2]],      // 倍返し
+    ["k116", [0, 3, 0, 6]],      // 怒りの盾
+    ["k118", [9, 0, 12, 0]],      // 逆襲
+    ["k120", [0, 0, 0, 3]],      // とげの王
+    ["k121", [0, 5, 0, 7]],      // 団結の盾
+    ["k123", [0, 6, 0, 8]],      // 身代わり
+    ["k124", [6, 5, 7, 6]],      // 守護の咆哮
+    ["k126", [0, 12, 0, 0]],      // 母なる壁
+    ["k127", [0, 3, 0, 2]],      // 守りの輪
+    ["k129", [5, 0, 0, 0]],      // 見切り
+    ["k133", [6, 0, 0, 6]],      // 空振り誘い
+    ["k137", [0, 5, 0, 6]],      // 育つ盾
+    ["k138", [0, 5, 0, 6]],      // 変幻の盾
+    ["k235", [0, 5, 0, 8]],      // 城塞の鉄槌
+    ["k236", [0, 5, 0, 8]],      // 崩城
+    ["k237", [0, 12, 0, 14]],      // 針山の城
+    ["k238", [0, 4, 0, 5]],      // 因果応報
+    ["k239", [0, 6, 0, 8]],      // 結びの盾
+    ["k300", [0, 2, 0, 4]],      // 重ね着
+    ["k301", [0, 3, 0, 5]],      // 反撃の算段
+    ["k302", [0, 3, 0, 2]],      // 怒りの呼吸
+    ["k303", [0, 2, 0, 5]],      // 皆の備え
+    ["k304", [0, 3, 0, 2]]      // 世話焼き
+]);
+
 /**
- * セーブの中の、数字が変わったカードを、新しい数字に直す（階や合成で強くなった割合は、そのまま）。
- * カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す。
+ * セーブの中の、数字が変わったカードを直す。カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。
+ * 書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す（fix が、直したカードを返す。直さないカードなら null）。
  * left＝あとどれだけ深く見るか（壊れたセーブで、終わらなくならないように。いちばん深い店の品物で8）
  */
-function renew16(x: unknown, left = 12): unknown
+function renewCards(x: unknown, fix: (id: string, a: number, g: number) => { a: number; g: number } | null, left = 12): unknown
 {
     if (left === 0) return x;
-    if (Array.isArray(x)) return x.map(v => renew16(v, left - 1));
+    if (Array.isArray(x)) return x.map(v => renewCards(v, fix, left - 1));
     if (!isObj(x)) return x;
-    const to = typeof x.id === "string" ? RENEWED16.get(x.id) : undefined;
-    if (!to || typeof x.a !== "number" || typeof x.g !== "number") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, renew16(v, left - 1)]));
-    const [a, g, newA, newG] = to;
-    return { ...x, a: a > 0 ? roundHalfUp(x.a * newA / a) : x.a, g: g > 0 ? roundHalfUp(x.g * newG / g) : x.g };
+    const to = typeof x.id === "string" && typeof x.a === "number" && typeof x.g === "number" ? fix(x.id, x.a, x.g) : null;
+    return to ? { ...x, ...to } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, renewCards(v, fix, left - 1)]));
 }
+
+/** 版16：階や合成で強くなった割合は、攻撃は攻撃、守りは守りで、そのまま新しい数字に掛ける */
+const renew16 = (old: unknown): unknown => renewCards(old, (id, a, g) =>
+{
+    const to = RENEWED16.get(id);
+    return to ? { a: to[0] > 0 ? roundHalfUp(a * to[2] / to[0]) : a, g: to[1] > 0 ? roundHalfUp(g * to[3] / to[1]) : g } : null;
+});
+
+/** 版17：攻撃のカードが守りのカードに変わったもの（空振り誘いなど）もあるので、前の数字のどちらかから「何倍に強くなっていたか」を出し、新しい攻撃と守りの両方に掛ける */
+const renew17 = (old: unknown): unknown => renewCards(old, (id, a, g) =>
+{
+    const to = RENEWED17.get(id);
+    if (!to) return null;
+    const up = to[0] > 0 ? a / to[0] : to[1] > 0 ? g / to[1] : 1;      // 前は数字が無かったカードは、強くなった割合が分からないので、もとの数字にする
+    return { a: roundHalfUp(to[2] * up), g: roundHalfUp(to[3] * up) };
+});
 
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
@@ -449,6 +504,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     14: old => ({ ...old, v: 15, keep: {} }),
     13: old => ({ ...old, v: 14 }),
     15: old => ({ ...(renew16(old) as Record<string, unknown>), v: 16 }),
+    16: old => ({ ...(renew17(old) as Record<string, unknown>), v: 17 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};

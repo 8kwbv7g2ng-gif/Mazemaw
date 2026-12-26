@@ -2,12 +2,12 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, atkBonus, canPay, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, activesOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -43,6 +43,7 @@ import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
+import { tagBox, tagRows } from "./tagfit";
 import { AFTER_BOSS, FOE_TURN, hideBand, showBand } from "./turnband";
 import { mountStones } from "./stone";
 import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
@@ -265,7 +266,7 @@ const handHost: HandHost = {
     {
         const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i];
         if (!b || !s || s.done) return "この番は、もう終えている";      // 仲間を待っている間。actions.ts と同じ言い方にする
-        return c && canPay(b, ME, c) ? "" : "エネルギーが足りない";
+        return c ? payLack(b, ME, c) : "カードがない";
     },
     target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
     mid: () => handMid(),
@@ -310,7 +311,7 @@ function mergePreview(b: Battle, pl: number): string
     const hand = b.st[pl]?.hand ?? [], [i, j] = app.sel, x = hand[i ?? -1], y = hand[j ?? -1];
     if (!app.mergeMode || !x || !y || !canMerge(x, y)) return "";
     const made = mergeCard(x, y);
-    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
+    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), gp: b.st[pl]?.pst?.guardPct, cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
         '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの<br>間だけ。<br>' + (keepsMerged(app.run as Run, b) ? "ボスに勝つと<br>1枚だけ、<br>残せる。" : "終わると、<br>もとの2枚に<br>戻る。") + '</div><button class="btn go" data-act="mergeok">合成する</button></div>';
 }
 
@@ -528,7 +529,7 @@ function handHtml(b: Battle, pl: number, ro = false): string
     // 合成できるカードは、いつも光らせる（docs/tutorial.md）。1枚目を選んだら、その相手だけを強く光らせ、合わないカードは薄くする
     const st = b.st[pl], main = app.mergeMode ? app.sel[0] : undefined, on = !ro && !!st && !st.done && st.energy >= floors.player.mergeCost;
     const mark = (i: number): CardPos["mg"] => !on || i === main ? undefined : main !== undefined ? (partnersOf(hand, main).includes(i) ? "mate" : "off") : partnersOf(hand, i).length ? "can" : app.mergeMode ? "off" : undefined;
-    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i) })).join("");
+    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i), gp: st?.pst?.guardPct })).join("");
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -672,26 +673,35 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (next > 0) tags.push(["次の攻撃＋" + next, SKIN.gold]);
     const shade = b.st[pl]?.pwx;
     if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tags.push(["次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold]);      // 残影の型：数えが見えないと、いつ引けるか分からない
-    if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
+    if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
+    // 守りの見直しで足した、番だけの効果。カードを出したあとは、どこにも残らないので、札で知らせる
+    if (t?.guardPct) tags.push(["得る守り " + t.guardPct / 100 + "倍", SKIN.def]);
+    if (t?.keepG) tags.push(["守りが残る", SKIN.def]);
+    if (b.half) tags.push(["敵の攻撃 半分" + (b.half > 1 ? "（あと" + b.half + "番）" : ""), SKIN.def]);
+    if (t?.skillLess) tags.push(["次のスキル コスト－" + t.skillLess, SKIN.gold]);
+    if (t?.keepHand) tags.push(["手札を残す", SKIN.gold]);
+    if (t?.calm && t.atk === 0) tags.push(["攻撃しなければ、次は＋" + t.calm + "枚", SKIN.gold]);
     const all = [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags];
-    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, all, all.length > 2 ? -31 : 0);
+    const texts = all.map(([t]) => t), two = tagRows(texts, TAGS.w) > 1;      // 2段めは、左きき用の並びの合成のボタンと、召喚獣の枠の横に来る
+    const box = tagBox(texts, HUD.heroMid, two && prefs.left ? TAGS.fromLeft : TAGS.from, two && (b.summons?.length ?? 0) > 1 ? TAGS.toSummons : TAGS.to);
+    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, all, box);
 }
 
 /** 敵（1体のとき）の足もと。形は、自分と同じ。かかっている効果は、絵のマークで出す（ailmarks.ts）。押したときの説明は touchHtml */
 function foeFeet(b: Battle): string
 {
-    return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name, [], 0) +
+    return feetHtml(HUD.foeMid, hpBar(b.enemy.hp, b.enemy.max, barAt(HUD.foeMid), { big: true, foe: true }), b.enemy.name) +
         '<div class="ails" style="left:' + (HUD.foeMid - 145 + (ailsOf(b).length > 2 ? 35 : 0)) + 'px;width:290px;top:258px">' + ailsHtml(b, 0, false) + "</div>";      // マークが多いときは、手札にかからないよう右へずらす
 }
 
 const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
-/** 足もとの並び：体力の棒・名前・かかっている効果。shift＝効果が多いときに、中央の枠に重ならないよう横へずらす量。名前の大きさは、棒の下に入れたので 14（変更前 16） */
-function feetHtml(mid: number, bar: string, name: string, tags: [string, string][], shift: number): string
+/** 足もとの並び：体力の棒・名前・かかっている効果。box＝札の場所（tagfit.ts。変更前は幅290のまま横へずらすだけで、札が5枚ほどになると3段めが手札に隠れた）。名前の大きさは、棒の下に入れたので 14（変更前 16） */
+function feetHtml(mid: number, bar: string, name: string, tags: [string, string][] = [], box = { left: 0, width: 0 }): string
 {
     return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
-        (tags.length ? '<div class="abs tags" style="left:' + (mid - 145 + shift) + 'px;width:290px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+        (tags.length ? '<div class="abs tags" style="left:' + box.left + "px;width:" + box.width + 'px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
 }
 
 /** 捨て札として見せるカード。この番に出したカードは、ルールの上では番の終わりまで脇（spent）にあるが、画面では捨て札に入れる（どこにも数えられないと、カードが消えたように見えるため） */

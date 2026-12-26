@@ -1,18 +1,18 @@
 // カード1枚の見た目（HTML の文字列）。戦闘の手札・宝箱・商人と、絵の一覧（tools/card-gallery.mjs）が、同じものを使う。
-import { cardKind, rarityOf, RARITY_NAMES, effDef, type Card } from "../core";
+import { cardKind, isAttack, rarityOf, RARITY_NAMES, effDef, type Card } from "../core";
 import { cardArtUrl } from "./cardart";
 import { groupCards } from "./cardlist";
 import { cardLines, costHtml } from "./cardtext";
 import { esc } from "./text";
 
-/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、いまのコスト（cost。もとより下がっていれば色を変える）。a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mg＝合成できるか（can＝合わせられるカードが手札にある、mate＝選んだカードの相手、off＝合わない） */
-export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: boolean; weak?: boolean; a?: number; ba?: number; bg?: number; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
+/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、この番に得る守りの割合（gp）、いまのコスト（cost。もとより下がっていれば色を変える）。a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mg＝合成できるか（can＝合わせられるカードが手札にある、mate＝選んだカードの相手、off＝合わない） */
+export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: boolean; weak?: boolean; a?: number; ba?: number; bg?: number; gp?: number; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
 
 /** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金） */
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
-    const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0, kind = cardKind(c);
-    const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0;
+    const hit = isAttack(c), atk = hit && c.g === 0, mix = hit && c.g > 0, kind = cardKind(c);      // 守りの数で殴るカード（盾撃ちなど）も、攻撃の色にする
+    const def = effDef(c), fxOnly = !!def && !hit && c.g === 0;
     const name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御"));
     // 合成した回数の印。名前の後ろに「＋」を並べると、長い名前が枠からはみ出すので、費用の下に分けて出す（手札で重なっても隠れない左端）
     const up = c.n ? '<span class="up">＋' + (c.n > 1 ? c.n : "") + "</span>" : "";

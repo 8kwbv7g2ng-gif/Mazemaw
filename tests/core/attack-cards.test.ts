@@ -1,29 +1,12 @@
-// 攻めのカードの見直し（2026-12-25）で足した効果と、4人のビルドの確かめ。
+// 攻めのカードの見直し（2026-12-25）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import cards from "../../data/cards.json";
-import characters from "../../data/characters.json";
-import { Action, Battle, CARD_DEFS, Card, Rng, applyAction, beginRound, cardCost, cardDef, cardsForChar, chestCards, costText, endRound, endTurn, foeHp, foeSt, newRun, rarityOf, recipeFor, startSoloBattle } from "../../src/core";
+import { Battle, Rng, beginRound, cardCost, costText, endRound, endTurn, foeHp, foeSt, newRun, rarityOf, startSoloBattle } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
+import { HIT, WALL, card, fight, lost } from "./one-fight";
 
-type Put = { id?: string; a?: number; g?: number; n?: number };
-const card = (x: Put): Card => ({ a: x.a ?? cardDef(x.id)?.a ?? 0, g: x.g ?? cardDef(x.id)?.g ?? 0, n: x.n ?? 0, ...(x.id ? { id: x.id } : {}) });
-
-/** 1人の戦い。敵は体力300で、ほとんど痛くない。hand＝手札、draw＝山札（最後のカードから引く） */
-function fight(hand: Put[], o: { draw?: Put[]; disc?: Put[]; energy?: number; hp?: number; mobs?: number; pas?: string[] } = {}): { b: Battle; s: NonNullable<Battle["st"][number]>; play: (i?: number) => string; fails: (i?: number) => string }
-{
-    const r = newRun(3, 1), b = startSoloBattle(r, 0);
-    b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]];
-    if (o.mobs) b.mobs = Array.from({ length: o.mobs }, () => ({ name: "的", max: 300, hp: 300, pat: [[1, "self"]] })); else delete b.mobs;
-    b.hp[0] = r.members[0]!.hp = o.hp ?? 40;
-    const s = b.st[0]!; s.hand = hand.map(card); s.draw = (o.draw ?? []).map(card); s.disc = (o.disc ?? []).map(card); s.energy = o.energy ?? 3; s.block = 0; s.pas = o.pas ?? [];
-    const act = (a: Action): ReturnType<typeof applyAction> => applyAction(r, 0, a);
-    return { b, s, play: (i = 0) => { const res = act({ t: "card", i }); if (!res.ok) throw new Error(res.reason); return res.note.msg; }, fails: (i = 0) => { const res = act({ t: "card", i }); return res.ok ? "" : res.reason; } };
-}
-const lost = (b: Battle, i = 0): number => 300 - foeHp(b, i).hp;
 const bleeds = (b: Battle, i = 0): string => (foeSt(b, i).bleed ?? []).map(x => x.dmg + "x" + x.turns).join(" ");
-const HIT: Put = { a: 5 }, WALL: Put = { g: 5 };
 
 describe("攻めの見直し：新しい効果", () =>
 {
@@ -127,57 +110,5 @@ describe("攻めの見直し：新しい効果", () =>
     {
         const low = fight([{ id: "k343" }], { hp: 20, draw: [HIT, HIT] }); low.play(); expect([low.s.energy, low.s.hand.length, low.b.hp[0], low.s.pst?.hurtN]).toEqual([5, 1, 20, undefined]);
         const high = fight([{ id: "k343" }], { hp: 21, draw: [HIT, HIT] }); high.play(); expect([high.s.energy, high.s.hand.length, high.b.hp[0], high.s.pst?.hurtN]).toEqual([3, 0, 19, 1]);
-    });
-});
-
-describe("攻めの見直し：4人のビルドと、やめたカード", () =>
-{
-    type Def = (typeof CARD_DEFS)[number];
-    const raw = cards.cards as unknown as Def[], def = (id: string): Def => raw.find(c => c.id === id)!;      // 強さの数字は見ないので、data/ をそのまま読む
-    const role = characters.roles.attack.cards, builds = (characters.characters as { id: string; name: string; role: string; build?: string[] }[]).filter(c => c.role === "attack");
-    /** 効果の組み合わせ（数の大きさは見ない）。これが同じなら、数字だけが違う似たカード */
-    const kinds = (o: object, at = ""): string[] => Object.entries(o).flatMap(([k, v]) => at === "" && ["id", "name", "a", "g", "text", "pair", "by", "cost", "mergeOnly", "retired"].includes(k) ? [] : v && typeof v === "object" ? kinds(v, at + k + ".") : [at + k]);
-
-    it("4人とも、ビルドのカードは20種。どれも、いま手に入る攻めのカードで、うち2種は合成専用。4人で攻めの60種を全部使う", () =>
-    {
-        expect(builds.map(c => c.name)).toEqual(["キリ", "ザクロ", "カンナ", "ザンク"]);
-        for (const c of builds)
-        {
-            const list = c.build!; expect(new Set(list).size, c.name).toBe(20);
-            for (const id of list) { expect(def(id), id).toBeDefined(); expect(def(id).retired, id).toBeUndefined(); expect(role.includes(id) || def(id).mergeOnly === true, id).toBe(true); }
-            const made = list.filter(id => def(id).mergeOnly); expect(made.length, c.name).toBe(2);
-            for (const m of made) expect(list.flatMap(x => list.map(y => recipeFor({ a: 0, g: 0, n: 0, id: x }, { a: 0, g: 0, n: 0, id: y }))).includes(m), c.name + "のビルドだけで「" + def(m).name + "」が作れる").toBe(true);
-        }
-        const all = new Set(builds.flatMap(c => c.build!)); expect(all.size).toBe(60); for (const id of role) expect(all.has(id), id).toBe(true);
-    });
-    it("4人とも、ビルドだけで、引くカードが2種以上、エネルギーが増えるカードが1種以上ある（手札が回る）", () =>
-    {
-        const draws = (d: Def): boolean => !!(d.draw || d.drawAttack || d.drawIfBleed || d.drawPerBleed || d.redraw || d.cliff?.draw || d.power?.atkDraw), fuel = (d: Def): boolean => !!(d.energy || d.energyIfBleed || d.cliff?.energy || d.power?.energy || d.free);
-        for (const c of builds) { const l = c.build!.map(def); expect(l.filter(draws).length, c.name + "の引くカード").toBeGreaterThanOrEqual(2); expect(l.filter(fuel).length, c.name + "のエネルギー").toBeGreaterThanOrEqual(1); }
-    });
-    it("攻めの52種に、効果が同じで数字だけ違うカードは無い", () =>
-    {
-        const seen = new Map<string, string>();
-        for (const id of role) { const d = def(id), key = (d.a > 0 ? "攻" : "") + (d.g > 0 ? "守" : "") + kinds(d).sort().join(); expect(seen.get(key), d.name + " と同じ効果").toBeUndefined(); seen.set(key, d.name); }
-        expect(role.length).toBe(52);
-    });
-    it("やめた14枚は、どこからも出ない。持っていれば、いままでどおり使える", () =>
-    {
-        const gone = raw.filter(c => c.retired).map(c => c.id); expect(gone.length).toBe(14);
-        const lists = Object.values(characters.roles).flatMap(r => r.cards); expect(lists.filter(id => gone.includes(id))).toEqual([]);
-        const seen = new Set<string>();
-        for (let i = 0; i < 60; i++) { for (const c of characters.characters) for (const x of cardsForChar(c.id, 4, 1, new Rng(i * 97 + 5))) if (x.id) seen.add(x.id); }
-        for (const x of chestCards(1, l => l)) if (x.id) seen.add(x.id);
-        expect(gone.filter(id => seen.has(id))).toEqual([]); expect(seen.size).toBeGreaterThan(200);
-        for (const id of gone) { const t = fight([{ id }], { energy: 9 }); expect(() => t.play(), def(id).name).not.toThrow(); }
-    });
-    it("条件が合えば引けるカードは3枚まで。コスト0で2枚以上引けるものは、体力が減る", () =>
-    {
-        for (const d of raw)
-        {
-            const n = Math.max(d.drawIfBleed ?? 0, d.drawPerBleed ?? 0, d.cliff?.draw ?? 0); expect(n, d.name).toBeLessThanOrEqual(3);
-            if (n > 1 && (d.cost ?? 1) === 0) expect(d.hurt ?? 0, d.name).toBeGreaterThan(0);
-        }
-        expect(cardCost(fight([{ id: "k342" }]).b, 0, card({ id: "k342" }))).toBe(0);
     });
 });

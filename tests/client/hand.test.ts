@@ -68,6 +68,16 @@ describe("手札がどう動いたかを見つける", () =>
         expect(m.from.length).toBeGreaterThan(0);
         expect(m.from.every(k => k === DRAWN)).toBe(true);
     });
+    it("残した手札を捨てない番（軽い足取り）のあとは、残ったカードは動かず、そのあとのカードだけを引いたことにする。次の番は、いつもどおり", () =>
+    {
+        const { b, rng } = fight([C("k305"), A(6), G(5)], Array.from({ length: 20 }, (_, i) => A(i + 1))); playCard(b, 0, 0, rng);
+        const before = snap(b, 0), kept = before.people[0]!.hand.length; expect(before.people[0]?.stay).toBe(true);
+        endRound(b); beginRound(b, rng, {});
+        const now = snap(b, 0), m = handMoves(before, now, 0);
+        expect(m.from.slice(0, kept)).toEqual(before.people[0]!.hand.map((_, i) => i)); expect(m.from.slice(kept).length).toBe(5); expect(m.from.slice(kept).every(k => k === DRAWN)).toBe(true); expect(m.gone).toEqual([]);
+        expect(now.people[0]?.stay).toBe(false); endRound(b); beginRound(b, rng, {});
+        expect(handMoves(now, snap(b, 0), 0).from.every(k => k === DRAWN)).toBe(true);
+    });
     it("手札を全部引き直すパッシブを使ったら、前と同じカードを引いても、全部引いたことにする", () =>
     {
         const { b } = fight([A(6), G(5)]), before = snap(b, 0), now = snap(b, 0), me = now.people[0];
@@ -166,5 +176,7 @@ describe("敵1体をねらうカードか", () =>
         expect(aimsOne(C("k162"))).toBe(true);       // 痺れ薬（毒と、しびれ）
         expect(aimsOne(C("k163"))).toBe(false);      // 毒の霧（敵全体）
         expect(aimsOne(C("k115"))).toBe(false);      // 倍返し（受けた攻撃を返す）
+        expect(aimsOne(C("k101"))).toBe(true);       // 盾撃ち（守りの数で殴る。攻撃の数字は 0）
+        expect(aimsOne(C("k108"))).toBe(false);      // 城壁の砲撃（守りの数で、敵全体を殴る）
     });
 });

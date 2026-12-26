@@ -52,6 +52,23 @@ describe("カードの文", () =>
         const d = CARD_DEFS.find(x => x.allAttackA !== undefined)!, c = { a: d.a, g: d.g, n: 0, id: d.id }, text = (x: { a?: number; ba?: number }): string => cardLines(c, x).join("").replace(/<[^>]*>/g, "");
         expect(text({ ba: 2 })).toContain(String(d.a + 2)); expect(text({ ba: 2 })).toContain(String(d.allAttackA! + 2)); expect(text({ a: d.allAttackA! })).not.toContain(d.a + "ダメージ");
     });
+    it("守りの数で殴るカードは、手札では、いま出したときのダメージ（武器の＋・弱体も入れた数）が文に出る。手札の外では、出ない", () =>
+    {
+        const list = CARD_DEFS.filter(d => d.blockAtk); expect(list.length).toBeGreaterThan(4);
+        for (const d of list)
+        {
+            const c = { a: d.a, g: d.g, n: 0, id: d.id }, text = (x: { a?: number; ba?: number; weak?: boolean }): string => seen(cardLines(c, x)).join("");
+            expect(text({ a: 15, ba: 2 }), d.name).toContain("ダメージ（17）を与える"); expect(text({}), d.name).not.toContain("（");
+            expect(cardLines(c, { a: 15, weak: true }).join(""), d.name).toMatch(/（(<[^>]*>)*<b class="low">/);
+        }
+    });
+    it("盾役のあとは、得る守りの数が1.5倍で出る。育つカードは、合成で増えた分も数に入る", () =>
+    {
+        expect(seen(cardLines({ a: 0, g: 5, n: 0 }, { bg: 2, gp: 150 }))).toEqual(["守り11を得る。"]);
+        const grow = CARD_DEFS.find(d => d.growG)!, keen = CARD_DEFS.find(d => d.growA)!;
+        expect(seen(cardLines({ a: 0, g: 10, n: 2, id: grow.id }, { bg: 1 }))[0]).toBe("守り" + (10 + grow.growG! * 2 + 1) + "を得る。");
+        expect(seen(cardLines({ a: 10, g: 0, n: 1, id: keen.id }, { a: 10, ba: 3 }))[0]).toBe(10 + keen.growA! + 3 + "ダメージを与える。");
+    });
     it("エネルギーを全部使うカードのコストは「X」。コストが下がっても、X のままで、色も変えない。ほかのカードは、下がった数と色になる", () =>
     {
         const cost = (id: string, now?: number): string => costHtml({ id, a: 0, g: 0, n: 0 }, now).replace("</span>", ""), x = CARD_DEFS.find(d => d.xHits !== undefined)!.id, two = CARD_DEFS.find(d => d.cost === 2)!.id;
