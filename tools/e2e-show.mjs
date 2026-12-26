@@ -89,7 +89,7 @@ const tests = {
         const p = await open("win"); await play(p); let s = await look(p); ok("手品：くじが回る。結果は、まだ出ない", s.reel && s.rolling && s.foe[0] === "60／60" && s.fx === "", JSON.stringify(s));
         for (let i = 0; i < 9; i++) { await shot(p, "win"); await p.waitForTimeout(60); }
         s = await until(p, x => x.fx !== ""); ok("回り終わると、ダメージが出る", s.fx.includes("－") && !s.rolling, s.fx); s = await until(p, x => x.foe[0] !== "60／60"); ok("敵の体力が減る", s.foe[0] !== "60／60", s.foe[0]); await p.waitForTimeout(400); await shot(p, "win-hit");
-        ok("くじは消える", await p.$$eval(".reel", l => l.length === 0));
+        const at = Date.now(), gone = await p.waitForFunction(() => !document.querySelector(".reel"), null, { timeout: 3000 }).then(() => true, () => false); ok("くじは消える", gone, (Date.now() - at) + "ミリ秒待った");      // 消えるまで 0.25 秒。ほかの確かめと同時に動かすと、遅れることがある
     },
     async lose()
     {
@@ -111,6 +111,11 @@ const tests = {
     async skip()
     {
         saves.skip = saves.win; const p = await open("skip"); await play(p); await p.waitForTimeout(300); await p.mouse.click(400, 20); await p.waitForTimeout(60); const s = await look(p); ok("画面を押すと、くじをとばせる", !s.reel && !s.rolling, JSON.stringify(s));
+    },
+    async esc()
+    {
+        saves.esc = saves.win; const p = await open("esc"); await play(p); await p.waitForTimeout(100); await p.keyboard.press("Escape"); await p.waitForTimeout(60); const s = await look(p); ok("くじの間に Esc を押すと、くじをとばすだけで、設定は開かない", !s.reel && !await p.$(".settings"));
+        await p.keyboard.press("Escape"); await p.waitForTimeout(100); ok("くじのあとの Esc では、設定が開く", !!await p.$(".settings"));
     },
     async last()
     {

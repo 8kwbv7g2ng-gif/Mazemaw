@@ -3,7 +3,7 @@
 import art from "./art/summon/reel.webp";
 import { calm } from "./backdrop";
 import { stopsAt } from "./fightshow";
-import { REEL, SKIN } from "./skin";
+import { BEAST, FONT, REEL, SKIN } from "./skin";
 
 let im: HTMLImageElement | null = null, cv: HTMLCanvasElement | null = null, raf = 0, start = 0, won = false;
 export function preloadReel(): void { if (!im) { im = new Image(); im.src = art; } }
@@ -39,7 +39,6 @@ function loop(now: number): void
     raf = requestAnimationFrame(loop);
 }
 
-
 function paint(c: HTMLCanvasElement, t: number): void
 {
     const g = c.getContext("2d"), midX = REEL.w / 2, midY = REEL.h / 2, end = REEL.stops[2];
@@ -49,16 +48,17 @@ function paint(c: HTMLCanvasElement, t: number): void
     {
         const glow = g.createRadialGradient(midX, midY, 0, midX, midY, REEL.w / 2);
         glow.addColorStop(0, SKIN.gold); glow.addColorStop(1, "transparent");
-        g.save(); g.globalAlpha = 0.9 * ease((t - end) / 0.12); g.fillStyle = glow; g.translate(midX, midY); g.rotate(t * 0.5);
+        g.save(); g.beginPath(); g.rect(0, BEAST.top - REEL.y, REEL.w, REEL.h); g.clip();      // 上の帯（持ち物やレリック）には、かけない
+        g.globalAlpha = 0.9 * ease((t - end) / 0.12); g.fillStyle = glow; g.translate(midX, midY); g.rotate(t * 0.5);
         for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(REEL.w / 2, -REEL.w * 0.06); g.lineTo(REEL.w / 2, REEL.w * 0.06); g.fill(); }
         g.restore();
     }
     const box = (x: number, y: number, w: number, h: number, fill: string, line: string, r: number): void => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = line; g.stroke(); };
-    box(midX - 98, midY - 37, 196, 74, SKIN.dark, SKIN.gold, 6);
+    box(midX - REEL.box[0] / 2, midY - REEL.box[1] / 2, ...REEL.box, SKIN.dark, SKIN.gold, 6);
     REEL.stops.forEach((stop, i) =>
     {
-        const x = midX + (i - 1) * 61, on = t >= stop, face = stopsAt(i, won), good = on && face === 0;
-        box(x - 27, midY - 29, 54, 58, good ? SKIN.goldBg : SKIN.panel, good ? SKIN.gold : SKIN.ink, 4);
+        const x = midX + (i - 1) * REEL.step, on = t >= stop, face = stopsAt(i, won), good = on && face === 0;
+        box(x - REEL.pane[0] / 2, midY - REEL.pane[1] / 2, ...REEL.pane, good ? SKIN.goldBg : SKIN.panel, good ? SKIN.gold : SKIN.ink, 4);
         g.save(); g.clip();
         const pic = (k: number, y: number, s: number, a: number): void =>
         {
@@ -72,8 +72,8 @@ function paint(c: HTMLCanvasElement, t: number): void
     });
     if (t > end + 0.04)
     {
-        const q = ease((t - end - 0.04) / 0.14), size = won ? 32 : 20;
-        g.save(); g.translate(midX, midY - 56); g.scale(1 + 0.8 * (1 - q), 1 + 0.8 * (1 - q)); g.globalAlpha = q; g.font = size + 'px "Yusei Magic"'; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = SKIN.dark;
+        const q = ease((t - end - 0.04) / 0.14), size = won ? REEL.winText : REEL.loseText;
+        g.save(); g.translate(midX, midY - REEL.textY); g.scale(1 + 0.8 * (1 - q), 1 + 0.8 * (1 - q)); g.globalAlpha = q; g.font = size + "px " + FONT.head; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = SKIN.dark;
         const s = won ? "大当たり！" : "はずれ…"; g.strokeText(s, 0, 0); g.fillStyle = won ? SKIN.gold : SKIN.sub; g.fillText(s, 0, 0); g.restore();
     }
 }

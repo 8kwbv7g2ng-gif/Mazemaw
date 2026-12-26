@@ -628,7 +628,7 @@ function summonsHtml(b: Battle): string
     const ss = b.summons ?? [];
     if (!ss.length) return "";
     const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + ((m.max ?? m.turns) >= 99 ? "ずっと" : "あと" + m.turns + "番"));
-    return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
+    return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
 /** 自分に付いている効果（敵の大技）を、足もとの札の言葉にする。short＝札が多いとき（2段になると手札に隠れるので、名前と数字だけにする）。何が起きるかは、付いたときに下の帯にも出す */
@@ -664,7 +664,7 @@ function battleHtml(pl: number = ME): string
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">' + (app.mergeMode ? "合成をやめる" : "合成") + '<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn ' + (s?.done ? "dim" : "go") + '" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px;font-size:15px;line-height:.9">' + (s?.done ? "待っている" : "ターン終了") + '<br><span style="font-size:12px;font-family:var(--font-body)">ラウンド ' + b.turn + "</span></button>" + (app.askEnd ? askEndHtml(b) : "")      // 何ラウンドめかを、いつでも見られるように（変更前は「ターン終了」だけの 16px・行の間 1.1 で、終えて仲間を待つ間も光っていた）
         )) +
-        '<div class="fx" id="fx" style="width:' + FX_W + 'px"></div><div class="call" id="call"></div>' +
+        '<div class="fx" id="fx" style="width:' + FIELD.fxW + 'px"></div><div class="call" id="call"></div>' +
         // 帯は、カードの足もとより手前に出す。文字だけなので、押す操作は通す（ふさぐと、40に広げてある山札・捨て札の押せる所の、下の端が押せなくなる）
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px;z-index:2;pointer-events:none">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (s?.done ? "ほかの人を待っている" : (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い"))) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
@@ -1041,8 +1041,6 @@ function showReel(): boolean
     return true;
 }
 
-/** 浮かぶ数字の枠の幅 */
-const FX_W = 170;
 let drawn: Drawn | null = null;                        // いま画面に描いてある戦い（戦闘の画面でなければ null）
 /** 敵のターンを見せている間のタイマー。この間は、前のラウンドの画面のままにする（空＝見せていない） */
 let foeTurn: number[] = [], foeTurnAt = 0;
@@ -1124,7 +1122,7 @@ function showFx(): { own: number; foe: number }
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
     const foe = struck ? foesStrike(took) : 0;
     const marks = mine ? app.fxFoes.map(markOf).filter(m => m !== null) : [], mid = marks.reduce((n, m) => n + m.x, 0) / marks.length;      // 当たった敵の上に出す（何体にも当たったときは、そのまん中）
-    const at = marks.length ? { x: Math.min(SIZE.stageW - FX_W, mid - FX_W / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
+    const at = marks.length ? { x: Math.min(SIZE.stageW - FIELD.fxW, mid - FIELD.fxW / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
     e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (struck ? foe : hit) + "s";
     restart(e);
     return { own: hit, foe };
@@ -1476,6 +1474,7 @@ function fit(): void
 /** Esc：いちばん手前に開いている物を閉じる。何も開いていなければ、設定を開く */
 function onEsc(): void
 {
+    if (rolling) { endReel(); return; }                                    // くじを、とばす（設定を開くと、その上にくじが重なる）
     if (cancelHand()) return;                                               // 持ち上げているカードを、手札に戻す
     if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;

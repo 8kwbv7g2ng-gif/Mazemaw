@@ -161,7 +161,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 運まかせの、くじ（reel.ts）。回っている間は、手札とボタンを押せない。持ち上げたカード（.holding の 32）より手前に出す */
 .reel{position:absolute;z-index:33;pointer-events:none;transition:opacity .2s}.reel.out{opacity:0}
 .rolling .card,.rolling .btn,.rolling .foebtn{pointer-events:none}
-.rolling .aim,.rolling .tips,.rolling .intent{opacity:0;transition:opacity .15s}
+.rolling .aim,.rolling .tips{opacity:0;transition:opacity .15s}
 /* 敵の大技（仮）：名前を出す帯（.call）、技の光を描く canvas（.sky。キャラより手前、数字より奥） */
 .call{position:absolute;left:150px;width:500px;white-space:nowrap;top:58px;height:34px;line-height:34px;font-family:var(--font-head);font-size:20px;color:var(--text);text-align:center;pointer-events:none;opacity:0;z-index:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--atk) 82%,var(--dark)) 25%,color-mix(in srgb,var(--atk) 82%,var(--dark)) 75%,transparent)}
 .call.on{animation:call 1.4s}
@@ -186,7 +186,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 敵のターンの間（app.ts の showFoeTurn）：手札とボタンを消し、画面のふちを赤くする */
 .foeturn .card,.foeturn .mgprev,.foeturn .btn:not(.top,[data-act=end],[data-act=unwatch]),.foeturn .aim,.foeturn .tips{opacity:0!important;transition:opacity .2s;pointer-events:none}
 .foeturn .ghost .card{opacity:1!important}      /* 捨て札へ飛んでいく手札の写し（handfx.ts）は、消さない */
-.foeturn [data-act=end]{color:var(--hurt)}.beastturn [data-act=end]{color:var(--cyan)}
+.foeturn [data-act=end]{color:var(--hurt)}.beastturn [data-act=end]{color:var(--defText)}
 .beastturn .intent{opacity:0}      /* 召喚獣の攻撃の数字と、重なるため */
 .foeturn:not(.beastturn)::after{content:"";position:absolute;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 44px 2px color-mix(in srgb,var(--atk) 72%,transparent);animation:foeedge .3s}
 @keyframes foeedge{from{opacity:0}}

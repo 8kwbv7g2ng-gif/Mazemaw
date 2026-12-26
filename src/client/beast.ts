@@ -13,7 +13,7 @@ import turtle from "./art/summon/turtle.webp";
 import { Battle, Card, effDef, foeHps, foeSt, summonAtk } from "../core";
 import { calm } from "./backdrop";
 import { type Beast, aims, beastSpot } from "./fightshow";
-import { BEAST, SIZE, SKIN } from "./skin";
+import { BEAST, FIELD, HUD, SIZE, SKIN } from "./skin";
 import type { Mark } from "./spells";
 
 /**
@@ -44,7 +44,7 @@ export function preloadBeasts(deck: readonly Card[]): void { for (const c of dec
 /** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻 */
 interface Ghost { key: string; name: string; atk: number; aid: "" | "guard" | "heal"; born: number }
 let ghosts: Ghost[] = [], raf = 0, last = 0, who = -1, turn = 0, aided = 0;      // turn＝最後に描いたラウンド、aided＝助ける獣が、光を送り始めた時刻（0＝送っていない）
-let hps: number[] = [], sick = false;                    // 最後に描いたときの、敵の残り体力と、毒や出血があるか
+let hps: number[] = [], sick = false, mates = false;                    // 最後に描いたときの、敵の残り体力と、毒や出血があるか。mates＝仲間がいるか
 /** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所 */
 let leap: { start: number; marks: Mark[] } | null = null;
 
@@ -72,7 +72,7 @@ export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p:
     });
     if (!b || !ghosts.length) { back?.remove(); return; }
     ghosts.forEach(g => load(g.name));
-    hps = foeHps(b); sick = hps.some((h, i) => h > 0 && ((foeSt(b, i).poison ?? 0) > 0 || (foeSt(b, i).bleed ?? []).length > 0));
+    mates = Object.keys(b.st).length > 1; hps = foeHps(b); sick = hps.some((h, i) => h > 0 && ((foeSt(b, i).poison ?? 0) > 0 || (foeSt(b, i).bleed ?? []).length > 0));
     back ??= make("abs beasts", 0, 0, BEAST.w, BEAST.h);
     stage.insertBefore(back, stage.querySelector(".hero") ?? stage.querySelector(".backdrop")?.nextSibling ?? null);      // 主人公より奥
     draw(now);
@@ -96,7 +96,7 @@ export function beastsStrike(stage: HTMLElement, markOf: (foe: number) => Mark |
     {
         const e = document.createElement("div"), x = (marks[i] as Mark).x, k = to.slice(0, i).filter(n => n === to[i]).length;      // k＝同じ敵に、先に当たった数。数字が重ならないように、上へずらす
         e.className = "fx on"; e.textContent = "－" + g.atk;
-        e.style.cssText = "width:170px;left:" + Math.min(SIZE.stageW - 170, x - 85) + "px;top:" + (BEAST.numY + k * 30) + "px;animation-delay:" + (BEAST.hit + i * BEAST.gap) + "s";
+        e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + (BEAST.hit + i * BEAST.gap) + "s";
         stage.append(e);
     });
     if (!raf) raf = requestAnimationFrame(loop);
@@ -150,14 +150,15 @@ function draw(now: number): void
     const f = leap && front?.isConnected ? front.getContext("2d") : null;
     if (!f || !leap) return;
     f.setTransform(BEAST.px, 0, 0, BEAST.px, 0, 0); f.clearRect(0, 0, SIZE.stageW, BEAST.fxH);
-    f.save(); f.beginPath(); f.rect(0, BEAST.top, SIZE.stageW, BEAST.fxH); f.clip();
+    const left = mates ? HUD.mateLeft + HUD.mateW : 0;                              // 左に仲間の行があるときは、名前と体力に霊を重ねない
+    f.save(); f.beginPath(); f.rect(left, BEAST.top, SIZE.stageW, BEAST.fxH); f.clip();
     const { marks } = leap;
     striking.forEach((x, i) =>
     {
         const q = t - i * BEAST.gap, [cx, y, w] = placeOf(ghosts.indexOf(x)), a = ART[x.name] as Look, mark = marks[i];
         if (q <= 0 || !mark) return;
-        const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / 0.32), big = mix(w, a.foot ? BEAST.leapW * 0.72 * a.size : BEAST.leapW, go);
-        sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, 0.8 * (1 - gone));
+        const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / BEAST.gone), big = mix(w, a.foot ? BEAST.leapW * BEAST.leapWalk * a.size : BEAST.leapW, go);
+        sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, BEAST.leapA * (1 - gone));
         cut(f, q - BEAST.hit, mark, i);
     });
     f.restore();
@@ -169,10 +170,10 @@ function light(g: CanvasRenderingContext2D, t: number, x: number, y: number, aid
     if (t < 0 || t > BEAST.aid) return;
     const [hx, hy] = BEAST.hero, color = aid === "guard" ? SKIN.defText : SKIN.foeFx.moss[0], halo = ease((t - 0.35) / 0.25) * (1 - ease((t - 0.75) / (BEAST.aid - 0.75)));
     g.save();
-    if (halo > 0) { const s = g.createRadialGradient(hx, hy, 10, hx, hy, 92); s.addColorStop(0, color); s.addColorStop(1, "transparent"); g.globalAlpha = 0.6 * halo; g.fillStyle = s; g.fillRect(hx - 92, hy - 92, 184, 184); }
-    if (halo > 0 && aid === "guard") { g.globalAlpha = halo; g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, 70 + 8 * ease(t / BEAST.aid), 0, Math.PI * 2); g.stroke(); }
+    if (halo > 0) { const s = g.createRadialGradient(hx, hy, 10, hx, hy, BEAST.halo); s.addColorStop(0, color); s.addColorStop(1, "transparent"); g.globalAlpha = BEAST.haloA * halo; g.fillStyle = s; g.fillRect(hx - BEAST.halo, hy - BEAST.halo, BEAST.halo * 2, BEAST.halo * 2); }
+    if (halo > 0 && aid === "guard") { g.globalAlpha = halo; g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, BEAST.ring + 8 * ease(t / BEAST.aid), 0, Math.PI * 2); g.stroke(); }
     g.fillStyle = color;
-    for (let i = 0; i < 16; i++) { const q = (t - 0.03 * i) / 0.45; if (q <= 0 || q >= 1) continue; const e = ease(q), s = seed(i + n * 17); g.globalAlpha = Math.sin(Math.PI * q); g.beginPath(); g.arc(mix(x + (s - 0.5) * 60, hx, e), mix(y + (seed(i * 5 + 2) - 0.5) * 50, hy, e) - Math.sin(Math.PI * e) * 34 * s, 2 + 2 * s, 0, 7); g.fill(); }
+    for (let i = 0; i < BEAST.motes; i++) { const q = (t - 0.03 * i) / 0.45; if (q <= 0 || q >= 1) continue; const e = ease(q), s = seed(i + n * 17); g.globalAlpha = Math.sin(Math.PI * q); g.beginPath(); g.arc(mix(x + (s - 0.5) * 60, hx, e), mix(y + (seed(i * 5 + 2) - 0.5) * 50, hy, e) - Math.sin(Math.PI * e) * 34 * s, 2 + 2 * s, 0, 7); g.fill(); }
     g.restore();
 }
 
@@ -188,7 +189,7 @@ function cut(g: CanvasRenderingContext2D, q: number, mark: Mark, n: number): voi
         for (const [w, c] of [[9, SKIN.dark], [4.5, SKIN.foeFx.soul[0]]] as const) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 24 * l, y + 26 * l, x + 34 * l, y + 78 * l); g.stroke(); }
     }
     g.fillStyle = SKIN.foeFx.soul[1];
-    for (let i = 0; i < 24; i++) { const a = seed(i + n * 31) * 6.28, v = 150 * (0.35 + seed(i * 3 + 1)); g.globalAlpha = 1 - ease((q - 0.35) / 0.5); g.beginPath(); g.arc(mark.x + Math.cos(a) * v * q, mark.foot - 55 + Math.sin(a) * v * q * 0.8 - 80 * q + 230 * q * q, 1.4 + 2 * seed(i * 7), 0, 7); g.fill(); }
+    for (let i = 0; i < BEAST.sparks; i++) { const a = seed(i + n * 31) * 6.28, v = 150 * (0.35 + seed(i * 3 + 1)); g.globalAlpha = 1 - ease((q - 0.35) / 0.5); g.beginPath(); g.arc(mark.x + Math.cos(a) * v * q, mark.foot - 55 + Math.sin(a) * v * q * 0.8 - 80 * q + 230 * q * q, 1.4 + 2 * seed(i * 7), 0, 7); g.fill(); }
     g.restore();
 }
 
