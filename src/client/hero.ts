@@ -65,14 +65,15 @@ export function heroSpan(id: string): [number, number] | null
     return [x, x + w];
 }
 
-/** 枠の広いキャラ（大鎌など）の、枠の置き場所。ほかのキャラは style.css のまま（空の文字） */
-export function heroStyle(id: string): string
+/** 立ち絵の枠の置き場所。広い枠（大鎌など）のキャラだけに要る。ほかのキャラは style.css のまま（空の文字） */
+function wideBox(id: string): string
 {
     const h = STANDS[id];
-    if (!h || RIGS[id] || (h.at[2] === W && h.at[3] === H)) return "";
+    if (!h || (h.at[2] === W && h.at[3] === H)) return "";
     const [x, y, w, t] = boxOf(h.at);
-    return ' style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;width:" + w.toFixed(1) + "px;height:" + t.toFixed(1) + 'px"';
+    return "left:" + x.toFixed(1) + "px;top:" + y.toFixed(1) + "px;width:" + w.toFixed(1) + "px;height:" + t.toFixed(1) + "px";
 }
+export const heroStyle = (id: string): string => wideBox(id) ? ' style="' + wideBox(id) + '"' : "";
 
 /** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
 export function faceHtml(id: string, size: number): string
@@ -187,7 +188,7 @@ function mountRig(box: HTMLElement, id: string): boolean
     if (!next) { rig = null; return false; }
     if (!rigRaf || rig !== next) next.reset?.();          // 止まっていた＝前の戦いから離れていた
     rig = next; rigId = id;
-    box.classList.add("rig");
+    box.classList.add("rig"); box.style.cssText = "";     // 枠は、立ち絵の物から、動く絵の物（style.css の .hero.rig）に替わる
     box.replaceChildren(rig.canvas);
     rig.mounted?.(box);
     rig.draw();
@@ -338,7 +339,7 @@ export function mountHero(): void
     if (!box || !h) return;
     preloadHero(id);
     if (mountRig(box, id)) return;
-    box.classList.remove("rig");
+    box.classList.remove("rig"); box.style.cssText = wideBox(id);
     const im = images[id] as HTMLImageElement;
     if (!im.complete || !im.naturalWidth) { im.addEventListener("load", mountHero, { once: true }); return; }
     if (!setup() || !gl || !prog || !canvas) { still(box, id); return; }

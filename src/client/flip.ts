@@ -276,7 +276,7 @@ export class FlipHero
  *  攻撃は、コインを指ではじいて撃ち、帽子に手をやり、戻ってきたコインを受ける（ユーザーが選んだ動き）。24コマ（Muse の絵3枚。切り抜きと直しは Tools/pose-guides/jack-attack/src/attack_art.py）。絵の番号は、100＋時間の順の番号（1〜24）。
  *  コインは、ねらった敵へ飛ぶ（場所は app.ts の foeSpot）。敵の並びを変えたら、枠の広さ（hero.ts の view・style.css）もいっしょに直す */
 export const JACK: FlipSpec = {
-    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 120 },     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
+    stance: 1, ghost: [0.62, 0.78, 0.4], breath: 6, chest: { k: 0.025, x: 122 },     // 息は（変更前 2。小さくて見えなかった）。すそは別に揺らさない
     motions: {
         attack: {
             len: 1.4, hit: 0.33, aim: [1130, -240],
@@ -309,11 +309,11 @@ export const JACK: FlipSpec = {
                 { t: 1.31, f: 1, k: [0, 0], s: [1, 1], move: 0.08, ghost: 0.2 },
             ],
             flies: [
-                { t: [0.27, 0.33], hand: [222, -299], way: "go", up: 0, turns: 1, r: 2.6, tail: 0.9, core: 0.9, color: [1, 0.78, 0.28] },      // 大きく、光を強く（ユーザーが決めた。変更前 r 1.5、tail 0.75、白い筋なし）
-                { t: [0.33, 1.0], hand: [140, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
+                { t: [0.27, 0.33], hand: [228, -299], way: "go", up: 0, turns: 1, r: 2.6, tail: 0.9, core: 0.9, color: [1, 0.78, 0.28] },      // 大きく、光を強く（ユーザーが決めた。変更前 r 1.5、tail 0.75、白い筋なし）
+                { t: [0.33, 1.0], hand: [146, -279], way: "back", up: 155, turns: 7, r: 1.2, tail: 0.10, color: [1, 0.82, 0.35] },
             ],
             sparks: [
-                { t: 0.27, fade: 0.14, c: [222, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
+                { t: 0.27, fade: 0.14, c: [228, -299], r: 95, glow: 45, color: [1, 0.86, 0.45] },          // はじいた指先
                 { t: 0.33, fade: 0.36, r: 250, glow: 120, ring: 170, color: [1, 0.86, 0.45] },             // 当たった所
             ],
         },

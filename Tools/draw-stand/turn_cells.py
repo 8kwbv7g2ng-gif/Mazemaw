@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
+import again
 import turn
 
 HERE = Path(__file__).resolve().parent
@@ -29,10 +30,12 @@ import damage_art                                            # noqa: E402
 import stance                                                # noqa: E402
 
 BACK = (150, 158, 160)
-STAND = turn.WHO["jack"]
+THIN, STAND = turn.WHO["jack"], again.thick()                # 体を太くする前と後の、立ち絵の設定
 NOT = [[45, 385], [120, 520], [190, 540], [425, 780], [265, 800], [160, 880], [400, 900], [180, 1090], [500, 1070], [10, 780], [110, 940]]     # 腕・ひざから下・すそは、コマごとに形が違うので写さない（下で別に決める）
 EDGE = [[328, 228], [336, 262], [352, 290], [375, 318], [392, 345], [408, 372], [430, 400], [452, 412]]      # 体と奥の腕の境目（立ち絵の画素）
-ELBOW, FAR = 73, STAND["far"][0]["by"][0]                    # 手前のひじと、奥の腕をずらす量（立ち絵の画素）
+ELBOW, FAR = 73, STAND["far"][0]["by"][0]                    # 手前のひじ（太くする前）と、奥の腕をずらす量（立ち絵の画素）
+wide = lambda q: next(a[2] - b[2] for a, b in zip(STAND["move"], THIN["move"]) if b[:2] == q)
+WIDE = wide([45, 385]), wide([190, 540])                     # 体を太くした分、手前のひじと手を後ろへもどす量。コマごとに手で書いた数（太くする前の量）に足す
 el = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))
 grow = lambda m, r: cv2.dilate(m.astype(np.uint8), el(r)) > 0
 rgba = lambda o: np.dstack([o[..., :3] * 255 / np.maximum(o[..., 3:], 1e-3), o[..., 3]]).clip(0, 255).astype(np.uint8)
@@ -135,8 +138,8 @@ def setting(o, arm=None, rear=0, sole=0, back=FAR, more=()):
     if not arm:                                              # 足の裏だけは、動かさない（コマと入れかわるときに、すべって見えないように）
         return finish(o, at, [[*at(q[:2]), 0 if q[1] > 1000 else q[2] * k] for q in STAND["move"]])
     pts = [[*at(q[:2]), q[2] * k] for q in STAND["move"] if q[:2] not in NOT]
-    el_, hand = arm[0], arm[1] if len(arm) > 1 else None
-    much = el_[2] if len(el_) > 2 else ELBOW
+    el_, hand = arm[0], [*arm[1][:2], arm[1][2] + WIDE[1]] if len(arm) > 1 else None
+    much = (el_[2] if len(el_) > 2 else ELBOW) + WIDE[0]
     if len(el_) > 2:                                         # 折りたたんだ腕の後ろにかくれた、肩の点は使わない
         a, b = np.array(el_[:2], float), np.array(hand[:2], float)
         off = lambda q: np.hypot(*(a + (b - a) * np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1) - q))
