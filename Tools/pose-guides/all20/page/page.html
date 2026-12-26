@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>20人の動き</title>
+<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、色を付けたマネキンの短い動画で見て、これでいい・もっと大きく・もっと静かに・速さを変える・別の動きにする、から選ぶページ。攻撃・魔法・防ぐ・ダメージ・待機・特技・蘇生の7種類。ゆっくり見ることもでき、答えはまとめてコピーできる。役割ごとの色の帯と、手描き風の文字。モーションの確認表、絵コンテの見くらべに近い。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f6ecd9;--dim:#e0d4bf;--lamp:#ffc766;--dark:#2a1c0c;--night:#1c1715}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--night);color:var(--ink);font:500 16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3,h4{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,50px)}h2{font-size:clamp(26px,3.6vw,36px)}h3{font-size:clamp(28px,3.4vw,36px)}h4{font-size:22px;color:var(--lamp)}
+h1 span{display:inline-block}
+p{margin:0;max-width:44em;text-wrap:pretty}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.pad{padding-inline:max(4vw,16px)}.wrap{max-width:1180px;margin-inline:auto}
+header{background:linear-gradient(#1c1715cc,#1c1715a6 55%,#1c1715f2),url(img/bg.webp) center 62%/cover;padding-block:clamp(22px,3vw,40px) clamp(16px,2vw,24px)}
+header .wrap{display:grid;gap:10px}header h1,header p{text-shadow:0 1px 8px #000,0 0 2px #000}
+/* 人の並び（押すと、その人へ） */
+nav{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px;margin-top:8px}
+nav a{display:grid;grid-template:var(--nh,138px) auto auto/minmax(0,1fr);overflow:hidden;justify-items:center;align-items:end;gap:2px;color:inherit;text-decoration:none;border-radius:10px;padding:6px 2px 7px;background:linear-gradient(#0000 34%,var(--c));font:400 15px/1.2 "Yusei Magic",sans-serif;white-space:nowrap}
+nav a:hover{background:linear-gradient(#0000,var(--c) 60%)}
+nav img{height:calc(var(--h)*100%);max-width:none;width:auto;translate:calc((.5 - var(--x))*100%);filter:drop-shadow(0 2px 3px #000a)}
+nav i{display:block;width:84%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--lamp) calc(var(--p)*100%),#0007 0)}
+section{background:var(--c);padding-block:clamp(26px,3.6vw,48px)}
+section>.wrap{display:grid;gap:clamp(30px,4vw,54px)}
+/* 1人ぶん */
+article{display:grid;grid-template:"play who" auto "play info" 1fr/minmax(0,7fr) minmax(0,5fr);gap:12px clamp(18px,3vw,38px);align-items:start}
+.who{grid-area:who;display:flex;gap:14px;align-items:end}.who img{height:112px;width:auto;flex:none;filter:drop-shadow(0 2px 4px #0009)}.who p{font-size:15px;line-height:1.5;color:var(--dim)}
+.play{grid-area:play;display:grid;gap:10px}.info{grid-area:info;display:grid;gap:12px}
+.vid{all:unset;box-sizing:border-box;cursor:pointer;display:block;position:relative;aspect-ratio:16/10;width:100%;border-radius:14px;overflow:hidden;background:linear-gradient(#867c91,#a59bac 62%,#aea5b3 84.5%,#8a8093 84.8%,#70677a)}
+.vid:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.vid video{width:100%;height:100%;display:block;object-fit:contain}
+.vid.stop::after{content:"";position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#120e0dcc;box-shadow:0 0 0 3px var(--lamp)}
+.vid.stop::before{content:"";position:absolute;z-index:1;left:calc(50% - 10px);top:calc(50% - 17px);border:solid transparent;border-width:17px 0 17px 27px;border-left-color:var(--lamp)}
+.chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.chips button{min-height:48px;border:2px solid #fff5;border-radius:10px;background:#0004;padding:2px;font-weight:700;font-size:15px;line-height:1.2;position:relative}
+.chips button[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:var(--dark)}
+.chips .slow{background:none;border-style:dashed}
+.chips .ok::after,.chips .set::after,.chips .ng::after{content:"";position:absolute;right:-5px;top:-7px;width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 2px var(--c)}
+.chips .ok::after,.chips .set::after{background:linear-gradient(#12301c,#12301c) 6px 10px/3px 5px no-repeat,#8fdc9c;clip-path:none}
+.chips .ok::before,.chips .set::before{content:"";position:absolute;z-index:1;right:1px;top:-4px;width:6px;height:11px;border:solid #12301c;border-width:0 3px 3px 0;rotate:42deg}
+.chips .ok::after,.chips .set::after{background:#8fdc9c}
+.chips .ng::after{background:radial-gradient(#fff 0 28%,#ff7a59 32%)}
+.same{display:inline-block;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:#8fdc9c;color:#12301c;border-radius:99px;padding:6px 12px;margin-bottom:6px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+legend{padding:0;margin-bottom:6px;font-weight:700}
+.pick{display:flex;align-items:center;gap:9px;min-height:48px;border-radius:10px;background:#0005;font-weight:700;line-height:1.3;cursor:pointer;padding:6px 12px}
+.pick.top{grid-column:1/-1;background:var(--ink);color:var(--dark)}
+.pick input{appearance:none;width:18px;height:18px;margin:0;border:2px solid currentColor;border-radius:50%;flex:none}
+.pick:has(:checked){background:var(--lamp);color:var(--dark)}
+.pick input:checked{background:radial-gradient(var(--dark) 0 45%,#0000 50%)}
+.pick:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}.pick input:focus-visible{outline:0}
+.rec{display:inline-block;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:var(--dark);color:var(--lamp);border-radius:99px;padding:5px 11px;margin-left:auto;white-space:nowrap}
+input[type=text]{min-height:48px;border-radius:10px;border:2px solid #fff6;background:#0004;padding:0 14px;font-size:16px;width:100%}
+input::placeholder{color:var(--dim);opacity:1}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row>*{flex:1 1 auto;min-height:48px;border-radius:10px;border:2px solid var(--lamp);background:none;color:var(--lamp);font-weight:700;padding:4px 14px;display:grid;place-items:center;text-align:center;text-decoration:none;line-height:1.3}
+.row a{border-color:#fff5;color:var(--ink)}
+/* このあと */
+.go{max-width:860px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.go .pick{align-items:flex-start;gap:14px;padding:12px 16px;font-weight:500;line-height:1.55}.go .pick input{margin-top:4px}
+.go .rec{background:var(--lamp);color:var(--dark);margin-left:10px;vertical-align:1px}.go .pick:has(:checked) .rec{background:var(--dark);color:var(--lamp)}
+/* 下の帯 */
+#bar{position:fixed;inset:auto 0 0 0;z-index:5;background:#120e0df7;border-top:2px solid var(--lamp);padding:10px max(4vw,16px) max(10px,env(safe-area-inset-bottom))}
+#bar .wrap{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#bar b{font:400 24px/1 "Yusei Magic",sans-serif;color:var(--lamp)}
+#bar span{white-space:nowrap}#bar div div{display:flex;gap:8px}
+#bar button,dialog button{font-weight:700;border-radius:10px;min-height:46px;padding:4px 16px;border:2px solid var(--lamp);background:none;color:var(--lamp);line-height:1.25}
+#bar button:disabled{border-color:#fff5;color:var(--dim);cursor:default}
+#bar #copy,dialog button{background:var(--lamp);color:var(--dark)}
+dialog{border:2px solid var(--lamp);border-radius:16px;background:#251e1b;color:var(--ink);width:min(680px,calc(100vw - 32px));max-height:86vh;overflow:auto;padding:20px}
+dialog::backdrop{background:#000a}dialog[open]{display:grid;gap:12px}
+textarea{width:100%;height:44vh;border-radius:10px;border:2px solid #fff5;background:#0005;color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic",sans-serif;padding:12px;resize:vertical}
+@media(max-width:1000px){nav{grid-template-columns:repeat(10,minmax(0,1fr));--nh:112px}}
+@media(max-width:860px){article{grid-template:"who" "play" "info"/minmax(0,1fr)}.who img{height:96px}}
+@media(max-width:560px){nav{grid-template-columns:repeat(5,minmax(0,1fr));--nh:92px}.chips{grid-template-columns:repeat(4,minmax(0,1fr))}#bar span{display:none}#bar .wrap>div{flex:1}#bar button{padding:4px 9px;font-size:15px}#fill{flex:1}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style></head><body>
+<header class="pad"><div class="wrap">
+<h1><span>20人の動きを、</span><span>マネキンで確かめる</span></h1>
+<p>1人に7種類、ぜんぶで140本の短い動画です。色のついた人形は、動きを見るための見本で、完成の絵ではありません。「これでいい」になった動きから、決まった絵で作り直します。</p>
+<p>「これでいい」を押すと、つぎの動きへ自動で進みます。キリ・ノア・ヴィオ・ユノ・ジャックの21本は、前に決まった動きと同じなので、答えはいりません。</p>
+<nav aria-label="人を選ぶ" id="nav"></nav></div></header>
+<main id="main"></main>
+<div id="bar"><div class="wrap"><span>決まった動き <b id="n">0</b> / 140</span><div><button id="fill"></button><button id="copy">答えをコピー</button></div></div></div>
+<dialog id="out" aria-labelledby="ot"><h4 id="ot">答えをコピーしました</h4><p>この文を、チャットに貼って送ってください。</p><textarea id="ans" readonly aria-label="答え"></textarea><form method="dialog"><button>とじる</button></form></dialog>
+<script>{
+const D=/*DATA*/null;
+const KEY='mazemaw-move-1',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p]));
+const OPT=[['1','これでいい'],['2','もっと大きく、はでに'],['3','もっと小さく、静かに'],['4','速さを変える'],['5','別の動きにする']],WORD=Object.fromEntries(OPT);
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const at={},key=(p,i=at[p.id]||0)=>p.id+'-'+p.moves[i].k,val=(p,i)=>S[key(p,i)]?.v||(p.moves[i].same?'1':'');
+const left=()=>P.reduce((n,p)=>n+p.moves.filter((m,i)=>!val(p,i)).length,0),done=p=>p.moves.filter((m,i)=>val(p,i)).length;
+const file=(p,i)=>`v/${p.id}_${p.moves[i].k}`;
+const text=(id,l,h)=>`<input type="text" id="${id}" aria-label="${l}" placeholder="${h}" autocomplete="off">`;
+$('nav').innerHTML=D.roles.map(r=>P.filter(p=>p.role==r.id).map(p=>`<a href="#${p.id}" style="--c:${r.c};--h:${p.ih};--x:${p.ix};--p:0" data-n="${p.id}"><img src="img/${p.id}.webp" alt="">${p.name}<i></i></a>`).join('')).join('');
+const person=(p,n)=>`<article id="${p.id}"><div class="who"><img src="img/${p.id}.webp" alt="${p.name}の、決まった絵" loading="lazy"><div><h3>${p.name}</h3><p>${p.cm}cm・${p.trait}</p></div></div>
+<div class="play"><button class="vid" data-p="${p.id}" aria-label="${p.name}の動画を、止める・動かす"><video muted loop playsinline preload="none"></video></button>
+<div class="chips" role="group" aria-label="${p.name}の動き">${p.moves.map((m,i)=>`<button data-p="${p.id}" data-i="${i}">${D.kinds[m.k]}</button>`).join('')}<button class="slow" data-p="${p.id}" aria-pressed="false">ゆっくり</button></div></div>
+<div class="info"><div class="say" aria-live="polite"></div><fieldset><legend class="q"></legend>${OPT.map(([v,t],i)=>`<label class="pick${i?'':' top'}"><input type="radio" name="${p.id}-v" id="${p.id}-v${v}" value="${v}">${t}${i?'':'<span class="rec">おすすめ</span>'}</label>`).join('')}</fieldset>${text(p.id+'-t',p.name+'の動きへのひとこと','ひとこと（どこを、どう直すか）')}
+<div class="row"><button class="all" data-p="${p.id}">${p.name}は、ぜんぶこれでいい</button>${P[n+1]?`<a href="#${P[n+1].id}">つぎの人：${P[n+1].name}</a>`:'<a href="#go">さいごの質問へ</a>'}</div></div></article>`;
+$('main').innerHTML=D.roles.map(r=>`<section class="pad" style="--c:${r.c}"><div class="wrap"><h2>${r.name}</h2>${P.map((p,n)=>p.role==r.id?person(p,n):'').join('')}</div></section>`).join('')
++`<section class="pad" style="--c:#33271f" id="go"><div class="wrap" style="gap:16px"><div><h2>このあと、何をしますか</h2><p>動きの直しが終わったあとの進め方です。</p></div><div class="go" role="radiogroup" aria-label="このあとすること">${D.go.map(([t,d],i)=>`<label class="pick"><input type="radio" name="go" id="go-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<span class="rec">おすすめ</span>'}<br>${d}</span></label>`).join('')}${text('go-t','このあとのことへのひとこと','ほかにしてほしいことがあれば')}</div></div></section>`;
+// 動画：見えている人の分だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,held=new Set(calm?P.map(p=>p.id):[]),slow=new Set,seen=new Set,near=new Set,box=id=>document.querySelector(`.vid[data-p="${id}"]`);
+const run=id=>{const b=box(id),v=b.firstChild,src=file(by[id],at[id]||0);if(!near.has(id)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
+ if(v.dataset.s!=src){v.poster=src+'.webp';v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=slow.has(id)?.33:1;b.classList.toggle('stop',held.has(id));
+ if(seen.has(id)&&!held.has(id))v.play().catch(e=>{if(e.name=='NotAllowedError'){held.add(id);b.classList.add('stop')}});else v.pause()};
+const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.p);run(e.target.dataset.p)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
+// 1人ぶんの表示を、いまの答えに合わせる
+const show=p=>{const i=at[p.id]||0,m=p.moves[i],a=$(p.id),v=val(p,i);a.querySelectorAll('[data-i]').forEach((b,j)=>{b.setAttribute('aria-pressed',j==i);const w=val(p,j);b.className=w?(w=='1'?(p.moves[j].same?'set':'ok'):'ng'):'';b.setAttribute('aria-label',D.kinds[p.moves[j].k]+(w?(w=='1'?'（これでいい）':'（直したい）'):'（まだ）'))});
+ a.querySelector('.say').innerHTML=`${m.same?'<span class="same">前に決まった動き</span>':''}<h4>${m.name}</h4><p>${m.say.replace(/。?$/,'。')}</p>`;a.querySelector('.q').textContent=m.same?'直したい時だけ、選んでください':`この「${D.kinds[m.k]}」は、どうですか`;
+ for(const [o] of OPT)$(p.id+'-v'+o).checked=v==o;$(p.id+'-t').value=S[key(p)]?.t||'';document.querySelector(`[data-n="${p.id}"]`).style.setProperty('--p',done(p)/7)};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}const n=left();$('n').textContent=140-n;$('fill').disabled=!n&&!!S.go?.v;$('fill').textContent=n?`残り${n}本は、これでいい`:S.go?.v?'ぜんぶ決まりました':'このあとも、おすすめで'};
+const put=()=>{P.forEach(show);const g=S.go||{};if(g.v)$('go-'+g.v).checked=true;$('go-t').value=g.t||'';save()};
+const go=(p,i)=>{at[p.id]=i;held.delete(p.id);show(p);run(p.id)};
+$('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=by[b.dataset.p],id=p.id;
+ if(b.matches('.vid')){held[held.has(id)?'delete':'add'](id);run(id)}
+ else if(b.matches('.slow')){const on=!slow.has(id);slow[on?'add':'delete'](id);b.setAttribute('aria-pressed',on);held.delete(id);run(id)}
+ else if(b.matches('.all')){p.moves.forEach((m,i)=>{if(!val(p,i))S[key(p,i)]={...S[key(p,i)],v:'1'}});show(p);save()}
+ else if(b.dataset.i)go(p,+b.dataset.i)});
+let wait=0;$('main').addEventListener('input',e=>{const t=e.target,r=t.type=='radio',id=r?t.name.replace(/-v$/,''):t.id.slice(0,-2);clearTimeout(wait);
+ if(id=='go'){S.go={...S.go,[r?'v':'t']:r?t.value:t.value.trim()};save();return}
+ const p=by[id],k=key(p),i=at[id]||0;S[k]={...S[k],[r?'v':'t']:r?t.value:t.value.trim()};if(!r&&t.value.trim()&&(!S[k].v||S[k].v=='1')){S[k].v='5';$(id+'-v5').checked=true}
+ save();if(r){show(p);if(t.value=='1'){const n=p.moves.findIndex((m,j)=>!val(p,j));if(n>=0)wait=setTimeout(()=>go(p,n),420)}}});
+$('fill').onclick=()=>{for(const p of P)p.moves.forEach((m,i)=>{if(!val(p,i))S[key(p,i)]={...S[key(p,i)],v:'1'}});if(!S.go?.v)S.go={...S.go,v:'1'};put()};
+const answer=()=>{const out=['動きの答え（マネキン）'],yet=[];for(const p of P){const ng=[],no=[];let ok=0;p.moves.forEach((m,i)=>{const v=val(p,i),t=S[key(p,i)]?.t;if(!v)no.push(D.kinds[m.k]);else if(v=='1'&&!t)ok++;else ng.push(`${D.kinds[m.k]}「${m.name}」→${WORD[v]}${t?'／'+t:''}`)});
+ if(ng.length)out.push(`${p.name}：${ng.join('。')}${ok?'。ほかはこれでいい':''}`);else if(!no.length)out.push(`${p.name}：ぜんぶこれでいい`);if(no.length)yet.push(`${p.name}（${no.length==7?'ぜんぶ':no.join('・')}）`)}
+ const g=S.go||{};if(g.v||g.t)out.push(`このあと：${g.v?`${g.v}「${D.go[g.v-1][0]}」`:'まだ'}${g.t?'／'+g.t:''}`);if(yet.length)out.push('まだ決めていない：'+yet.join('、'));return out.join('\n')};
+$('copy').onclick=async()=>{const t=answer();$('ans').value=t;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}$('ot').textContent=ok?'答えをコピーしました':'下の文を長押しして、コピーしてください';$('out').showModal();if(!ok){$('ans').focus();$('ans').select()}};
+document.querySelectorAll('.vid').forEach(b=>{ioNear.observe(b);ioSeen.observe(b)});
+// 新しい版に替わったときも、書きかけの答えを残す（K が違う＝前の回の答えなので、使わない）
+const start=d=>{if(d?.K==KEY&&d.S)S=d.S;put()};
+self.claude?.hot?.snapshot?.(()=>({S,K:KEY}));
+self.claude?.hot?.ready?self.claude.hot.ready(start):start(self.claude?.hot?.data);
+}</script></body></html>
