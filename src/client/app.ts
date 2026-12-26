@@ -7,7 +7,7 @@ import {
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HAND, HUD, INTENT, REEL, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, REEL, SIDE, SKIN, SIZE, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -33,6 +33,7 @@ import { itemArt, preloadItems } from "./itemart";
 import { LootArt, RELIC_Y, lootArt, mountLoot } from "./loot";
 import { mapShape, ringKind } from "./mapshape";
 import { MapScene, mountMap, pawn, roomRing } from "./mapview";
+import { mountNotes, notesHtml } from "./sidenotes";
 import { arrowMark, markSvg, pawnMark, scrap } from "./marks";
 import { Room, createRoom, joinRoom } from "./net";
 import { chestHtml } from "./chestview";
@@ -386,20 +387,18 @@ const MARK = { room: 0.54, done: 0.46, fog: 0.40, doneFade: 0.5 };
 /** 人の駒の足もとの場所。right・down＝部屋の半径に対する寄せ方（マークの中心を隠さず、部屋からはみ出しすぎない所）、step＝同じ部屋に重なるときのずらし（駒の幅18の半分） */
 const PAWN = { right: 0.62, down: 0.86, step: 9 };
 
-/** 左右の枠の、上と下の高さ。上は、上の帯のすぐ下（変更前 70。上の枠が細い帯になった分、上げた） */
-const SIDE_TOP = 58, SIDE_END = 396;
 /** 「出来事」の文を出す高さ（ボタンが無いとき）。ボタン1つにつき、高さ40＋間6を引く。ボタンの裏に文がもぐらないように */
 const LOG_H = 294;
 const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["pot", "釜"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
 
-/** 凡例と、この階のこと。ボスの一言は1行に収める（変更前「ボスは、どこかに隠れている」。2行になり、4人のとき枠からはみ出した）。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
+/** 凡例と、この階のこと。ボスの一言は1行に収める（変更前「ボスは、どこかに隠れている」。2行になり、4人のとき枠からはみ出した）。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した）。ボスの一言は、紙の文字色のまま（変更前は補助の色 SKIN.sub。紙の上で読めない） */
 function legendHtml(run: Run): string
 {
-    const mates = Object.keys(run.members).length - 1, top = mates ? matesBottom(run) : SIDE_TOP;
+    const mates = Object.keys(run.members).length - 1, top = mates ? matesBottom(run) : SIDE.top;
     const chip = (k: string): string => '<span class="chip" style="background:' + (k === "fog" ? SKIN.dark : k === "safe" ? SKIN.tileDone : k === "boss" ? SKIN.atkBg : TILE_BG[k === "pot" ? "mystery" : k] ?? SKIN.tile) + '">' + markSvg(k === "fog" ? "mystery" : k, 13, 0, k === "fog") + "</span>";
     const me = '<span><svg width="18" height="16" viewBox="-10 -23 20 25">' + pawnMark(SKIN.allies[ME] ?? SKIN.gold) + "</svg>自分</span>";
-    return '<div class="panel key" style="left:' + HUD.mateLeft + "px;top:" + top + "px;width:" + HUD.mateW + "px;height:" + (SIDE_END - top) + 'px;padding:6px 8px;font-size:12px"><h4>凡例</h4><div class="legend' + (mates > 1 ? " two" : "") + '">' +
-        LEGEND.map(([k, n]) => "<span>" + chip(k) + n + "</span>").join("") + me + '</div><h4 style="margin-top:6px">' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て</h4><div style="line-height:1.25;color:' + SKIN.sub + '">ボスは隠れている</div></div>';
+    return '<div class="panel key" style="left:' + HUD.mateLeft + "px;top:" + top + "px;width:" + HUD.mateW + "px;height:" + (SIDE.end - top) + 'px;padding:6px 8px;font-size:12px"><h4>凡例</h4><div class="legend' + (mates > 1 ? " two" : "") + '">' +
+        LEGEND.map(([k, n]) => "<span>" + chip(k) + n + "</span>").join("") + me + '</div><h4 style="margin-top:6px">' + (run.floorIndex + 1) + " 階／" + MAX_FLOOR + ' 階建て</h4><div style="line-height:1.25">ボスは隠れている</div></div>';
 }
 
 /** いま描く地図の形。mapHtml が作り、画面に入れたあとに mountMap が絵にする */
@@ -473,11 +472,11 @@ function mapHtml(): string
         pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * PAWN.right - k * PAWN.step, s.cy + s.r * PAWN.down);
     }
     const buttons = actionButtons(run), taps = (buttons.match(/data-act=/g) ?? []).length;
-    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.09) + '">・' + esc(l) + "</div>").join("");
-    return '<div id="mapart" class="abs"></div>' + hud() +
+    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * SIDE.logFade) + '">・' + esc(l) + "</div>").join("");
+    return '<div id="mapart" class="abs"></div>' + notesHtml(Object.keys(run.members).map(Number).filter(p => p !== ME).sort((a, b) => a - b)) + hud() +
         legendHtml(run) +
         t + pawns + arrow +
-        '<div class="panel" style="left:652px;top:' + SIDE_TOP + "px;width:136px;height:" + (SIDE_END - SIDE_TOP) + 'px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : '<h4>出来事</h4><div class="logs" style="height:' + (LOG_H - taps * (SIZE.minTap + 6)) + 'px">' + logs + "</div>") + "</div>" + buttons +
+        '<div class="panel sidelog" style="left:' + SIDE.logLeft + "px;top:" + SIDE.top + "px;width:" + SIDE.logW + "px;height:" + (SIDE.end - SIDE.top) + 'px;overflow:hidden;padding:8px">' + (memoOpen(run) ? "<h4>メモ：" + (MEMO_NAME[app.memo ?? ""] ?? "消す") + "</h4>" : '<h4>出来事</h4><div class="logs" style="height:' + (LOG_H - taps * (SIZE.minTap + 6)) + 'px">' + logs + "</div>") + "</div>" + buttons +
         '<div class="bar' + (bossMsg || pressureNote(run.floor.round) ? " alert" : "") + '">' + esc(bossMsg || bossLead + (pressureNote(run.floor.round) || app.msg)) + "</div>";
 }
 
@@ -899,7 +898,7 @@ function eventHtml(pl: number = ME): string
     const art = party ? { x: 48, y: 218, s: 188 } : { x: 24, y: 80, s: 240 };
     const who = run.members[pl], stats = statsOf(who);
     // 仲間がいるときの枠は幅が狭いので、1つずつ改行する。自分の体力などは上の帯にあるので、観戦している人の分だけ出す
-    const info = party ? { at: "left:152px;top:" + SIDE_TOP + "px;width:132px;height:154px", lh: 1.25, text: '<h4 style="line-height:1.4">' + (ro ? esc(nameOf(pl)) : "いまの装備") + "</h4>" + [...(ro ? stats : []), gearLine(who)].join("<br>") }
+    const info = party ? { at: "left:152px;top:" + SIDE.top + "px;width:132px;height:154px", lh: 1.25, text: '<h4 style="line-height:1.4">' + (ro ? esc(nameOf(pl)) : "いまの装備") + "</h4>" + [...(ro ? stats : []), gearLine(who)].join("<br>") }
         : { at: "left:24px;top:326px;width:240px;height:82px", lh: 1.35, text: stats.join("　") + "<br>" + gearLine(who) };
     return hud() +
         '<svg class="abs" style="left:' + art.x + "px;top:" + art.y + 'px" width="' + art.s + '" height="' + art.s + '" viewBox="0 0 240 240"><rect x="2" y="2" width="236" height="236" rx="8" fill="' + SKIN.dark + '" stroke="' + SKIN.ink + '" stroke-width="2"/>' + pic(ev.type) + "</svg>" +
@@ -1259,6 +1258,7 @@ function render(): void
     mountHero();
     mountStones(stageEl);
     mountMap(mapScene);
+    mountNotes();
     const run = app.run, shop = inShop ? run?.ev[seen] : null;
     mountShopFx(stageEl, run && shop && app.shop ? takeShelf(app.shop.key, stockOf(run, shop), run.members, shopTile(run, shop)?.fav) : null, seen, run?.members ?? {});
     mountLoot(stageEl);

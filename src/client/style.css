@@ -95,6 +95,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .tile .mark{position:relative;pointer-events:none}
 /* 地図に手で書き込んだ文字 */
 .note{display:block;font-size:13px;line-height:1;transform:rotate(-7deg);color:var(--ink)}
+/* 書きつけ：地図の画面の左右のバー。紙の絵（#notes。sidenotes.ts）の上では、枠と地を消し、暗い文字にする（変更前は --panel の地に --ink の枠）。
+   仲間の行は、戦闘などほかの画面では今までの枠のままなので、#notes の後ろにある物だけを変える */
+#notes{left:0;top:0;pointer-events:none}
+#notes~.key,#notes~.sidelog,#notes~.pl.mate{background:none;border-color:transparent;color:var(--note-ink)}
+#notes~.key h4,#notes~.sidelog h4{color:var(--note-head)}
+#notes~.mate small{color:var(--note-sub)}#notes~.mate small.go{color:var(--note-go)}#notes~.mate small.dn{color:var(--note-down)}
 /* 凡例のマーク。地図と同じ床の色を敷く（未知と？イベントは、同じ「？」なので色で見分ける） */
 .chip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:14.5px;border-radius:5px 7px 4px 6px;flex:none}
 .ring{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
