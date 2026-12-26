@@ -90,6 +90,8 @@ export class FX {
   }
   /** 紙ふぶき。広がって、ひらひら落ちる */
   confetti(t0, d, p, R, n = 26, fall = .6, seed = 0) { const k = this.k(t0, t0 + d); if (k <= 0 || k >= 1) return; const C = ["#e2574c", "#f2c34d", "#4a9a5a", "#4f86c6", "#f3eee2", "#c86ab0"]; for (let i = 0; i < n; i++) { const a = rnd(seed + i) * 6.283, e = 1 - (1 - k) ** 2.4, r = R * (.3 + .8 * rnd(seed + i + 7)) * e, x = p[0] + Math.cos(a) * r + Math.sin(this.t * 6 + i) * .03, y = p[1] + Math.sin(a) * r * .8 - fall * k * k * (.6 + .7 * rnd(i + 3)); if (y < .02) continue; const q = .024, sx = Math.cos(this.t * 11 + i * 2); this.world.poly([x, y, .55], [[-q * sx, -q * .7], [q * sx, -q * .7], [q * sx, q * .7], [-q * sx, q * .7]], C[i % 6], clamp((1 - k) * 3), false, 7, i * 37 + this.t * 200); } }
+  /** 四つ葉（幸運の印） */
+  clover(p, s, a, rot = 0, c = "#57b56a") { if (a <= .02) return; this.glow(p, s * 1.6, "#ffe08a", a * .7, false); const q = []; for (let i = 0; i < 48; i++) { const u = i / 48 * 6.283, r = .30 + .72 * Math.abs(Math.sin(u * 2)) ** .55; q.push([Math.cos(u) * r, Math.sin(u) * r]); } this.dash([p[0], p[1], p[2]], [p[0] + s * .35, p[1] - s * 1.35, p[2]], s * .09, s * .05, c, a, false, 6); this.world.poly(p, q, c, a, false, 7, rot, s); this.world.poly([p[0], p[1], p[2] + .01], q, "#c9f0b8", a * .7, false, 8, rot, s * .52); }
   /** 飛んでいく物の通り道。a→b、h＝山の高さ */
   arc(a, b, h, k) { const m = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + h, ((a[2] ?? .4) + (b[2] ?? .4)) / 2]; return v.lerp(v.lerp(a, m, k), v.lerp(m, b, k), k); }
   /** 頭の前・上・右で書いた場所（体の座標） */

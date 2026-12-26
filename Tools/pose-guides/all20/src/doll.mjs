@@ -130,7 +130,7 @@ export class Doll {
   gear(p, J, P, F) {
     const C = this.C, W = J.W, H = C.head ?? 1; if (C.item && !(P.hide > .5)) p.put(J.item, J.dir, J.side, ITEMS[C.item]); if (C.item2 && !(P.hide2 > .5)) p.put(J.item2, J.dir2, J.side2, ITEMS[C.item2], C.item2s ?? 1);
     for (const b of C.back ?? []) { if (P["hide_" + b[0]] > .5) continue; const o = bodyAt(J, J.chest, ...b[1]); p.put(o, bodyDir(J, ...b[2]), bodyDir(J, ...b[3]), ITEMS[b[0]], b[4] ?? 1); }
-    if (C.purse && !(P.purse > .5)) { p.put(v.add(v.add(v.add(J.hip, J.pf, .05), J.up, .02), J.pr, .150 * W), [0, 1, 0], J.pf, ITEMS.purse); }
+    if (C.purse && !((P.hold ?? 0) > .02 || (P.wh ?? 0) > .02)) { p.put(v.add(v.add(v.add(J.hip, J.pf, .05), J.up, .02), J.pr, .150 * W), [0, 1, 0], J.pf, ITEMS.purse); }
     if (C.bag) { const b = v.add(v.add(v.add(J.hip, J.pf, -.13), J.up, -.02), J.pr, .13); p.box(b, [.20, .19, .10], C.bag, {}); p.box(v.add(b, [0, .055, .012]), [.205, .08, .10], shade(C.bag, .82)); if (C.bagWand) p.put(v.add(b, [-.06, .09, 0]), [-.25, 1, 0], [1, 0, 0], ITEMS.wand, .9); }
     C.extra?.({ p, J, P, F, H, W, ITEMS, card, headAt: (x, y, z) => headAt(J, H, x, y, z), swing: this.swing, T, doll: this });
   }

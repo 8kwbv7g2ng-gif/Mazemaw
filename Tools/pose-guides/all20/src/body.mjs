@@ -68,9 +68,11 @@ export function joints(P, C = {}) {
 const side = (K, a, f) => v.norm(v.perp(v.rot([-Math.sin(a * D), Math.cos(a * D), 0], K, f), K));
 
 const HAND = new Set(["R", "L"]), polar = (p, s) => { const o = v.sub(p, s); return [Math.atan2(o[1], o[0]) / D, Math.hypot(o[0], o[1]), o[2]]; };
+/** 構えに書いていない項目の、はじめの値。書かないと、その動きの最初のこまで急に現れてしまう（人形が光ったまま始まる、など） */
+const FIRST = C => ({ smile: C.smile ?? 0, wind: 1, fl: 1, br: 1, sr: 1, soul: 1, fm: 1, ra: 78, fn: 5, fa: 62, fan: 62, wa: -90, wl: .30, ws: 1.3, cn: 1, cz: 1, bo: 1, pb: C.stand?.pa ?? .1 });
 /** こまの並びを、つなげられる形にする。stand＝その人の構え */
 export function clip(C, stand, keys, o = {}) {
-  const S = { ...BASE, ...stand }; let last = S; const K = [];
+  const S = { ...BASE, ...stand }, first = FIRST(C); for (const [, , ch] of keys) if (typeof ch === "object") for (const [k, q] of Object.entries(ch)) if (S[k] === undefined && typeof q === "number") S[k] = first[k] ?? 0; let last = S; const K = [];
   const list = Array.isArray(keys[0]) && keys[0][0] === 0 ? keys : [[0, "", {}], ...keys];
   for (const [t, m, ch] of list) { const p = { ...last, ...(ch === "stand" ? { ...S, a: S.a + 360 * Math.round((last.a - S.a) / 360), b: S.b + 360 * Math.round((last.b - S.b) / 360) } : ch) }; last = p; K.push({ t, m, p }); }
   // 手は、肩から見た角度と長さに直しておく。角度は、近い方へ回す

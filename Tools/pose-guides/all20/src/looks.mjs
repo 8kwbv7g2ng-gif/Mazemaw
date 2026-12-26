@@ -28,7 +28,7 @@ const book = ({ p, J, P, F }) => {
 };
 /** トビの操り人形。pp＝いつもの場所からのずれ、pa＝腕の上がり（−1〜1）、pk＝足のけり、pr＝体の回り、cw＝持ち手の傾き、ph＝人形の光 */
 const king = ({ p, J, P, F, swing }) => {
-  const h = J.haL, cw = (P.cw ?? 0) / 57.3, sw = (swing.L?.a ?? 0) * (P.pfree > .5 ? 0 : 1), bar = [v.add(h, [Math.cos(cw) * -.14, Math.sin(cw) * -.14 - .01, .02]), v.add(h, [Math.cos(cw) * .16, Math.sin(cw) * .16 - .01, .02])]; if (!(P.nobar > .5)) p.limb(bar[0], bar[1], .012, .012, "#a9743a", { w: .005 }); if (!(P.nobar > .5)) for (const k of [.18, .5, .82]) { const q = v.lerp(bar[0], bar[1], k); p.limb(v.add(q, [0, 0, -.07]), v.add(q, [0, 0, .07]), .010, .010, "#a9743a", { w: .004 }); }
+  const h = J.haL, cw = (P.cw ?? 0) / 57.3, sw = (swing.L?.a ?? 0) * (1 - clamp(P.pfree ?? 0)), bar = [v.add(h, [Math.cos(cw) * -.14, Math.sin(cw) * -.14 - .01, .02]), v.add(h, [Math.cos(cw) * .16, Math.sin(cw) * .16 - .01, .02])]; if (!(P.nobar > .5)) p.limb(bar[0], bar[1], .012, .012, "#a9743a", { w: .005 }); if (!(P.nobar > .5)) for (const k of [.18, .5, .82]) { const q = v.lerp(bar[0], bar[1], k); p.limb(v.add(q, [0, 0, -.07]), v.add(q, [0, 0, .07]), .010, .010, "#a9743a", { w: .004 }); }
   const c = v.lerp(v.add(v.add(h, [Math.sin(sw) * .60 + .06, -Math.cos(sw) * .60, .10]), P.pp ?? [0, 0, 0]), P.PB ?? [0, 0, 0], clamp(P.pabs ?? 0)), pu = P.pu ?? 0, ro = ((P.pr ?? 0) / 57.3) + sw * .5, R = (x, y, z = 0) => [c[0] + x * Math.cos(ro) - y * Math.sin(ro), c[1] + x * Math.sin(ro) + y * Math.cos(ro), c[2] + z], pa = P.pa ?? .1, pk = P.pk ?? 0, t = F.t, o = { w: .006 };
   const hR = R(-.17 - .02 * pa, .02 + .16 * pa, .05), hL = R(.17 + .05 * Math.abs(pa) + .20 * pu, (.04 + .14 * (P.pb ?? pa)) * (1 - pu * .6) + .02 * pu, .02 + .06 * pu), kR = R(-.07 - .06 * pk, -.20, .03), kL = R(.07 + .10 * pk, -.20 + .06 * pk, .0), fR = R(-.09 - .02 * pk, -.31, .04), fL = R(.10 + .22 * pk, -.31 + .16 * pk, .0);
   if (!(P.nostr > .5)) for (const [q, b] of [[hR, .05], [hL, .95], [R(-.03, .24), .40], [R(.04, .24), .62], [kR, .2], [kL, .85]]) p.limb(v.lerp(bar[0], bar[1], b), q, .0030, .0030, "#e9e2d2", { flat: 1 });
@@ -39,7 +39,12 @@ const king = ({ p, J, P, F, swing }) => {
 };
 /** ノエルの札。fan＝開き（度）、fn＝枚数（0で持っていない）、fa＝扇の向き、fr＝赤く光る強さ */
 const fanOf = (hand, off = [.03, .05, .05]) => ({ p, J, P, card }) => { if ((P.rc ?? 0) > .5) p.put(v.add(J.haR, [.02, .075, .04]), dirOf(P.ra ?? 78), [Math.cos(P.rf2 ?? 0), .1, Math.sin(P.rf2 ?? 0)], q => card(q, .98)); const n = Math.round(P.fn ?? 5); if (n < 1) return; const c = v.add(J["ha" + hand], off), a0 = P.fa ?? 62, sp = P.fan ?? 62; if ((P.fr ?? 0) > .02) p.glow(v.add(c, [.04, .08, 0]), .26, "#ff4a3a", P.fr); for (let i = 0; i < n; i++) { const a = a0 + (n > 1 ? sp / 2 - sp * i / (n - 1) : 0), d = dirOf(a); p.put(v.add(v.add(c, d, .085), [0, 0, i * .006]), d, [-d[1], d[0], .05], q => card(q, .98)); } };
-const purse = ({ p, J, P, ITEMS }) => { if ((P.wh ?? 0) > .5) { const h = v.add(J.haR, [.01, -.01, .03]), d = dirOf(P.wa ?? -90, P.wz ?? 0), c = v.add(h, d, P.wl ?? .30); p.limb(h, c, .008, .008, "#a8741c", { w: .004 }); p.put(v.add(c, d, .05), v.mul(d, -1), [0, 0, 1], ITEMS.purse, P.ws ?? 1.3); } if ((P.hold ?? 0) > .5) p.put(v.add(v.lerp(J.haR, J.haL, .5), [.04, .02, .02]), [0, 1, 0], [1, 0, 0], ITEMS.purse, P.ws ?? 1.3); };
+/** ロッタの財布。hold＝両手で持つ（0〜1。腰から手へ、なめらかに移る）、wh＝ひもで手からさげる（wa 向き、wl ひもの長さ）、ws＝大きさ */
+const purse = ({ p, J, P, W, ITEMS }) => {
+  const hold = clamp(P.hold ?? 0), wh = clamp(P.wh ?? 0), k = Math.max(hold, wh); if (k < .02) return;
+  const at0 = v.add(v.add(v.add(J.hip, J.pf, .05), J.up, .02), J.pr, .150 * W), h = v.add(J.haR, [.01, -.01, .03]), d = dirOf(P.wa ?? -90, P.wz ?? 0), to = wh > hold ? v.add(h, d, (P.wl ?? .30) + .05) : v.add(v.lerp(J.haR, J.haL, .5), [.04, .02, .02]);
+  const c = v.lerp(at0, to, k), up = wh > hold ? v.norm(v.lerp([0, 1, 0], v.mul(d, -1), k)) : [0, 1, 0]; if (wh > .6) p.limb(h, v.add(c, up, .05), .008, .008, "#a8741c", { w: .004 }); p.put(c, up, wh > hold ? [0, 0, 1] : [1, 0, 0], ITEMS.purse, 1 + ((P.ws ?? 1.3) - 1) * k);
+};
 /** カンナが、包帯のはしを口でくわえて引く（bite） */
 const bite = ({ p, J, P, headAt }) => { if (!(P.bite > .5)) return; const m = headAt(.10, -.075, .01), h = v.add(J.haL, [-.03, -.05, .02]), c = v.add(v.lerp(m, h, .5), [.02, -.02, .03]); p.sweep([m, v.lerp(m, c, .5), c, v.lerp(c, h, .5), h], .011, "#f3ecdc", { w: .005 }); };
 
