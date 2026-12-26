@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import lens from "../../src/client/music/lens.json";
-import { placeIn, trackOf, volumeOf } from "../../src/client/music";
+import { levelOf, placeIn, trackOf, volumeOf } from "../../src/client/music";
 import { START } from "../../src/client/settings";
 
 describe("どの画面で、どの曲か", () =>
@@ -30,6 +30,16 @@ describe("音の大きさと、曲の中の場所", () =>
         expect(volumeOf({ ...START, master: 0 })).toBe(0);
         expect(volumeOf({ ...START, bgm: 0 })).toBe(0);
         expect(volumeOf({ ...START, master: 10, bgm: 10 })).toBe(1);
+    });
+    it("曲ごとの大きさは、その曲だけに効く。はじめは、戦いの曲がほかより小さい", () =>
+    {
+        const p = { ...START, bgmBattle: 0 };
+        expect(levelOf(p, "battle")).toBe(0);
+        for (const t of ["title", "map", "shop"] as const)
+        {
+            expect(levelOf(p, t)).toBe(1);
+            expect(levelOf(START, "battle")).toBeLessThan(levelOf(START, t));
+        }
     });
     it("終わりまで来たら、頭へ戻る", () =>
     {
