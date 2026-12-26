@@ -652,9 +652,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* パッシブの一覧 */
 .over.chrpasview{background:var(--dark)}
 .chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
-.chrfloor{left:14px;width:42px;display:grid;place-items:center;font-size:17px;color:var(--gold)}
+.chrfloor{left:12px;width:36px;/* 変更前 left 14・width 42。札を左へ広げたので */display:grid;place-items:center;font-size:17px;color:var(--gold)}
 .chrpas{padding:7px 10px;text-align:left;font-size:12.5px;line-height:1.5;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px}
 .chrpas .ln{letter-spacing:-.4px}.chrpas .cm,.paspick .cm{margin-right:-.4em}
+/* 紋章のある札。文は 12（紋章の無い札は 12.5）。幅がせまいので、いちばん長い文（先手の賭け・勝負勘）が4行に収まるように */
+.chrpas.pic{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:12px;line-height:1.45}.chrpas.pic .tx{flex:1;min-width:0;text-wrap:balance}.chrpas.pic small{float:none;display:block;line-height:17px}
+.chrpas img{flex:none;filter:saturate(.38) brightness(1.08)}   /* 鉄のままだと、小さく出したときに暗い枠に沈んで形が分からない。焼けた絵の色を落として、古い銅に見せる（強い金は、選んだ物だけに使う） */
 .chrpas b{font-weight:400;font-size:16px;line-height:22px}.chrpas small{float:right;font-size:12px;line-height:22px;color:var(--cyan)}
 .chrteam.empty{opacity:.7}.chrteam.empty small{left:14px;top:12px}
 /* 役割ごとの、顔の札。斜めの札にし、中の絵と文字は、まっすぐに戻す */

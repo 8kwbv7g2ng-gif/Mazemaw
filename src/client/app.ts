@@ -1217,7 +1217,7 @@ function render(): void
     if (sc === "map" && app.run) prepareArt(Object.keys(app.run.members).length - 1);
     if (app.run) for (const row of app.run.floor.map.tiles) for (const t of row) if (t.eid && !t.done?.includes(ME)) preloadEventArt(t.eid, app.run.floorIndex);      // 仲間が先に踏んだマスは、次に自分が踏むと、同じイベントが起きる
     const mine = app.run?.members[ME];
-    if (sc === "chars") preloadCrests(passiveOptions(app.char, 1).map(d => d.id));
+    if (sc === "chars") { preloadCrests(passiveOptions(app.char, 1).map(d => d.id)); preloadCrests(Array.from({ length: MAX_FLOOR - 1 }, (_, k) => passiveOptions(app.char, k + 2)).flat().map(d => d.id), ["hot"]); }      // 2階からの分は、パッシブの一覧に出す絵だけ
     if (mine && app.run) preloadCrests(passiveOptions(mine.char, app.run.floorIndex + 2).map(d => d.id));      // 次の階のはじめに選ぶ分（最後の階では空）
     if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); }
     const loot = app.run?.ev[ME];

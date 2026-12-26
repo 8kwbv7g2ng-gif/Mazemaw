@@ -172,8 +172,9 @@ try
     {
         document.querySelector(".chrt[data-id=" + id + "]").click(); document.querySelector("[data-act=chrpas]").click();
         const p = [...document.querySelectorAll(".chrpas")], fine = p.length === 9 && p.every(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth);
+        const pics = document.querySelectorAll(".chrpas img").length, crest = pics === (document.querySelector(".chr[data-id=" + id + "]") ? 9 : 0);      // 紋章は、使えるキャラだけに9個
         document.querySelector("[data-act=chrpasclose]").click();
-        return fine && !document.querySelector(".chrpasview");
+        return fine && crest && !document.querySelector(".chrpasview");
     })));
     await page.click("[data-act=chrpas]", F); await page.keyboard.press("Escape");
     ok("パッシブの一覧は、Esc でも閉じる", (await page.$(".chrpasview")) === null && (await screen()) === "chars");
