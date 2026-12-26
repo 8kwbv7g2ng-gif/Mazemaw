@@ -46,6 +46,7 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     retain?: boolean;           // 残した手札を、この番の終わりに捨てない
     skillLess?: number;         // この番、次に出すスキルカードのコスト－
     // ここから下は、補助のカードの見直し（2026-12-26）で足した効果
+    mark?: string;              // 文の下に出す短い印（「バフカード」）。「バフカードを出すたび」などの文が、どのカードを数えるのか、文だけでは分からないため
     perBuff?: number;           // この戦いで、これより前に出したバフカード1枚ごとにダメージ＋
     buffMult?: number;          // 戦いの間に増えた攻撃が、何倍でのるか
     doubleBuff?: boolean;       // 戦いの間に増えた、全員の攻撃と守りを、2倍にする

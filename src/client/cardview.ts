@@ -17,7 +17,7 @@ export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
     // 合成した回数の印。名前の後ろに「＋」を並べると、長い名前が枠からはみ出すので、費用の下に分けて出す（手札で重なっても隠れない左端）
     const up = c.n ? '<span class="up">＋' + (c.n > 1 ? c.n : "") + "</span>" : "";
     // 数は文の中に入れ、効果ごとに行を分ける（変更前は、大きな数の行と、短い文を別々に出していた）
-    const rows = cardLines(c, pos).map(s => '<div class="ln">' + s + "</div>").join("") + (def?.pair ? '<div class="p">◇' + esc(def.pair) + "</div>" : "");
+    const rows = cardLines(c, pos).map(s => '<div class="ln">' + s + "</div>").join("") + [def?.mark, def?.pair].map(x => x ? '<div class="p">◇' + esc(x) + "</div>" : "").join("");
     const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;" + (pos.hand ? "--away:" + (pos.away ?? 0) + "px;--in:" + (pos.inward ?? 0) + "px;" : "") + "z-index:" + (pos.z ?? 1);
     const kd = { attack: "攻撃", skill: "スキル", power: "強化" }[kind] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "");
     return '<button class="card play ' + (mix || fxOnly ? "t-mix" : atk ? "t-atk" : "t-def") + (pos.hand ? " hand" : "") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + (pos.mg ? " mg-" + pos.mg : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="art"><img src="' + cardArtUrl(c) + '" alt="" draggable="false" decoding="sync"></span>' + costHtml(c, pos.cost) + up + '<span class="nm' + (name.length > 7 ? " xs tight" : name.length > 6 ? " xs" : name.length > 5 ? " s" : "") + '">' + name + '</span><span class="tx">' + rows + '</span><span class="kd ' + kind + (kd.length > 10 ? " s" : "") + '">' + kd + "</span></button>";

@@ -4,12 +4,16 @@ import { tagFit, tagRows, type Tag } from "../../src/client/tagfit";
 
 // 札の言葉は、画面（app.ts の selfHtml）で出す物と同じ
 const tag = (text: string, short = text): Tag => ({ text, short, color: "" });
-const HIT = tag("反撃 17（全体）"), PARRY = tag("受け流し"), TAUNT = tag("かばい中"), DOUBLE = tag("得る守り 2倍"), HALF = tag("敵の攻撃 半分（あと2番）", "敵の攻撃 半分");
+const HIT = tag("反撃 17（全体）", "全体反撃 17"), PARRY = tag("受け流し"), TAUNT = tag("かばい中"), DOUBLE = tag("得る守り 2倍"), HALF = tag("敵の攻撃 半分（あと2番）", "敵の攻撃 半分");
 const SKILL = tag("次のスキル コスト－1", "スキル コスト－1"), KEEP = tag("手札を残す"), CALM = tag("攻撃しなければ、次の番＋2枚", "攻撃なしで次の番＋2枚");
 const ALL = [HIT, PARRY, TAUNT, DOUBLE, HALF, SKILL, KEEP, CALM];
+// 補助のカードの札。守りの札とは、役割がちがうので、いっしょには付かない（反撃は、防具でも付く）
+const HELD = tag("次の攻撃＋62（ためた力）", "ためた力＋62"), NEXT = tag("次の攻撃＋14"), CHASE = tag("追撃 14"), ECHO = tag("最初の攻撃＋50％", "初撃＋50％"), VENOM = tag("攻撃すると毒3", "攻撃で毒3"), BACK = tag("攻撃すると守り＋2", "攻撃で守り＋2");
+const BUFF = tag("次のバフ コスト－1", "バフ コスト－1"), DRAWS = tag("追い打ち・追撃で引く（あと2枚）", "追撃で引く");
+const AID = [HELD, NEXT, HIT, CHASE, ECHO, VENOM, BACK, BUFF, DRAWS];
 const right = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.from, TAGS.to), left = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.fromLeft, TAGS.to);
-/** 札の組み合わせ全部（255通り。並ぶ順は、画面と同じ） */
-const SETS = Array.from({ length: 255 }, (_, k) => ALL.filter((_, i) => (k + 1) >> i & 1));
+/** 札の組み合わせ全部（8枚なら255通り。並ぶ順は、画面と同じ） */
+const setsOf = (all: Tag[]): Tag[][] => Array.from({ length: 2 ** all.length - 1 }, (_, k) => all.filter((_, i) => (k + 1) >> i & 1)), SETS = setsOf(ALL);
 
 describe("足もとの札の置き場所", () =>
 {
@@ -36,6 +40,15 @@ describe("足もとの札の置き場所", () =>
         {
             const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
             expect(rows, name).toBeLessThanOrEqual(f === left && set.length === ALL.length ? 3 : 2);
+            if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
+        }
+    });
+    it("補助のカードの札も、どの組み合わせでも2段までに収まる。左きき用の並びでは、9枚全部がそろったときだけ3段になる", () =>
+    {
+        for (const [f, from] of [[right, TAGS.from], [left, TAGS.fromLeft]] as const) for (const set of setsOf(AID))
+        {
+            const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
+            expect(rows, name).toBeLessThanOrEqual(f === left && set.length === AID.length ? 3 : 2);
             if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
         }
     });

@@ -235,7 +235,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .play .tx b{font-family:var(--font-head);font-weight:400;font-size:13px;line-height:12px}
 /* 折り返しは文節で。大事な言葉（.kw）は金、変わる数（b）は大きく。字の間は、「17ダメージを与える。」が1行に入るだけつめる（これ以上つめると、数の字どうしがくっついて見える）。
    変更前（数だけの行が別にあったころ）：.tx の左右の余白 3px、数（b）17px・行の高さ 1.1・金 */
-.play .ln,.play .p{font-size:10px;letter-spacing:-.4px}.play .ln .cm{margin-right:-.4em}.play .p{color:var(--cyan)}.nb{white-space:nowrap}.kw{font-style:normal;color:var(--gold)}
+.play .ln,.play .p{font-size:10px;letter-spacing:-.4px}.play .ln .cm{margin-right:-.4em}.play .p{color:var(--cyan)}.nb{white-space:nowrap}.kw{font-style:normal;color:var(--gold);white-space:nowrap}
 /* 説明の1文（cardtext.ts）。効果ごとに行を分け、文節で折り返す。カード・パッシブ・道具・レリック・装備で同じ */
 .ln{display:block;word-break:auto-phrase;overflow-wrap:anywhere}      /* 文節が枠より長いときだけ、途中で折る */
 .play .kd{position:absolute;left:0;right:0;bottom:2px;font-size:10px;line-height:12px;white-space:nowrap}

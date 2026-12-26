@@ -677,7 +677,10 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.turn === 1 && t.flip) tag(t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold);      // コイン投げは、最初の番だけ知らせる
     if (t?.dice !== undefined) tag(t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold);
     if (t?.free1) tag("最初の1枚はコスト0", SKIN.gold);
-    if (next > 0) tag("次の攻撃＋" + next, SKIN.gold);
+    // ためた力は、月の帳や、クロエのパッシブが使うので、仲間からもらった分と分けて出す（変更前は、足した数だけ。どこまでが「ためた力」か、分からなかった）
+    const held = b.st[pl]?.charge ?? 0;
+    if (held > 0) tag("次の攻撃＋" + held + "（ためた力）", SKIN.gold, "ためた力＋" + held);
+    if (next > held) tag("次の攻撃＋" + (next - held), SKIN.gold);
     const shade = b.st[pl]?.pwx;
     if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tag("次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold);      // 残影の型：数えが見えないと、いつ引けるか分からない
     if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk, (b.counterAll?.includes(pl) ? "全体反撃 " : "反撃 ") + b.counter[pl]);
@@ -693,11 +696,11 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     // 補助の見直しで足した分。追撃は、いくつ出るかが、ほかのどこにも出ない（変更前は、追い風を出しても、画面では何も変わらなかった）
     const chase = assistOf(b, pl);
     if (chase) tag("追撃 " + chase, SKIN.atk);
-    if (shade?.echo && !t?.echoed) tag("最初の攻撃をくり返す", SKIN.atk, "くり返す");
-    if (t?.hitPoison) tag("攻撃で毒" + t.hitPoison, SKIN.atk);
-    if (t?.atkGuard) tag("攻撃で守り＋" + t.atkGuard, SKIN.def);
+    if (shade?.echo && !t?.echoed) tag("最初の攻撃＋" + shade.echo + "％", SKIN.atk, "初撃＋" + shade.echo + "％");
+    if (t?.hitPoison) tag("攻撃すると毒" + t.hitPoison, SKIN.atk, "攻撃で毒" + t.hitPoison);
+    if (t?.atkGuard) tag("攻撃すると守り＋" + t.atkGuard, SKIN.def, "攻撃で守り＋" + t.atkGuard);
     if (t?.buffLess) tag("次のバフ コスト－" + t.buffLess, SKIN.gold, "バフ コスト－" + t.buffLess);
-    if (t?.folDraw) tag("追撃で引く（あと" + t.folDraw + "枚）", SKIN.gold, "追撃で引く");
+    if (t?.folDraw) tag("追い打ち・追撃で引く（あと" + t.folDraw + "枚）", SKIN.gold, "追撃で引く");
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }
 

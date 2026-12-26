@@ -3,7 +3,7 @@ import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
 import gear from "../../data/gear.json";
 import {
-    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, isBuffCard, newRun, priceFor, rarityOf, roleCardIds, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle, starterDeck,
 } from "../../src/core/index";
 
 /*
@@ -33,6 +33,12 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         const bad = CARD_DEFS.flatMap(d => [d, ...(d.evolve ?? []).map(s => ({ ...d, ...s.set, text: s.text }))])
             .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
         expect(bad.join("\n")).toBe("");
+    });
+    it("「バフカード」の印は、補助のカードのうち、バフカードに数える物だけに付いている（数え方を変えたら、印も直す）", () =>
+    {
+        const mine = [...roleCardIds("support"), ...starterDeck("support").flatMap(c => c.id ?? []), ...CARD_DEFS.filter(d => d.mergeOnly && d.mark).map(d => d.id)];
+        for (const d of CARD_DEFS) if (mine.includes(d.id)) expect(d.mark, d.name).toBe(isBuffCard(d) ? "バフカード" : undefined); else if (d.mark) expect(isBuffCard(d), d.name).toBe(true);
+        expect(CARD_DEFS.filter(d => d.mergeOnly && d.mark).map(d => d.name)).toEqual(["総司令の采配", "決戦の合図"]);
     });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
