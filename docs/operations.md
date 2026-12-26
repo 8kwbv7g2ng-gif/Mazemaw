@@ -25,6 +25,19 @@
 - 同時に取ったら、ID が辞書順で小さい側が勝つ。24 時間動きが無い `作業中` は、奪わずにユーザーへ報告する
 - 上限は両アカウントの合計。定期実行は片方だけに置くのがおすすめ
 
+## 共通プラグイン
+
+このリポジトリを使う Claude アカウント（A・B とも）に、同じものを入れる。セッションを始めたとき、足りなければ Claude が知らせる（`.claude/hooks/shared-plugins.py` がこの表の1列目を読む）。
+
+| 名前 | 何をするもの | メモ |
+|---|---|---|
+| `unity` | Unity 公式のゲーム開発ガイド集 | 今の Mazemaw（Web）では使わない |
+| `claude-code-setup` | リポジトリに合う自動化を提案する | — |
+
+- **入れ方**：アカウントごとに https://claude.ai/customize/plugins で追加し、新しいセッションを始める。クラウドのセッションは、リポジトリの設定からはプラグインを入れない
+- **増やす・減らすとき**：この表を直し、両方のアカウントで追加・削除する。名前は `claude plugin list` に出る `@` の前の部分を書く
+- 自作のスキルは `.claude/skills/` に置けば、両方のアカウントで自動的に使える（この表には書かない）
+
 ## 最初に作るラベル
 
 `実行待ち`・`作業中`・`統括:A`・`統括:B`（GitHub の Issues → Labels）
@@ -33,8 +46,8 @@
 
 | 種類 | 名前 |
 |---|---|
-| コマンド | `/start-issue`・`/finish-issue`・`/merge-pr`（ユーザー専用）・`/pr-check`・`/issue-triage`・`/mock-shots` |
+| コマンド | `/start-issue`・`/finish-issue`・`/merge-pr`（ユーザー専用）・`/pr-check`・`/issue-triage`・`/mock-shots`・`/game-review`（遊ぶ人の目線の評価・要望・売れるかの判定。報告は `docs/reviews/`） |
 | 始める前 | `pre-production`（`docs/preproduction.md`・`preproduction-status.md`） |
 | 統括用 | `orchestrate`・`setup-orchestra`・`auto-merge`・`design-request` |
 | 参照 | `docs/issue-order.md`・`docs/autonomy-policy.md`・`docs/shared-decisions.md` |
-| 自動 | `.claude/hooks/`（Core のルール違反を止める・終了時にテスト） |
+| 自動 | `.claude/hooks/`（Core のルール違反を止める・終了時にテスト・開始時に共通プラグインを点検） |

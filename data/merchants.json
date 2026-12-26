@@ -1,0 +1,12 @@
+{
+  "_note": "商人5種類（docs/shared-decisions.md 2026-12-24）。名前・せりふは仮。good＝得意な品の段（card／gear／item／relic。any は、店ごとに段が変わる）。得意な品は、extra だけ多く並び、discountPercent だけ安い。hello＝あいさつ、sold＝売り切れたとき",
+  "extra": 1,
+  "discountPercent": 20,
+  "merchants": [
+    { "id": "bokka", "name": "荷運びのボッカ", "good": "item", "hello": "生きて会えたな。先に潜った連中の、忘れ物だ", "sold": "荷が空だ。肩が軽くて、落ち着かんな" },
+    { "id": "homura", "name": "鍛冶屋のホムラ", "good": "gear", "hello": "その刃、泣いてるよ。ちょいと貸しな！", "sold": "売り切れだ！　また打っとくよ" },
+    { "id": "karan", "name": "骨董屋のカラン", "good": "any", "hello": "顔色が悪いね、きみ。……わたしも？", "sold": "棚が、わたしの頭みたいに空っぽだ" },
+    { "id": "ito", "name": "糸つりのイト", "good": "card", "hello": "ようこそ！　お代は、はくしゅとコインで", "sold": "本日の公演は、おしまい！" },
+    { "id": "agito", "name": "迷宮の口のアギト", "good": "relic", "hello": "いラっしゃイ。代金ハ、口ノ中へ", "sold": "モう、なニも、出なイ" }
+  ]
+}

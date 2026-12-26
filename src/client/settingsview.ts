@@ -10,6 +10,7 @@ import { esc } from "./text";
 import { uiIcon } from "./uiart";
 
 const KEY = "mazemaw-settings";
+const ROOMY_MAX = 6;            // ゆったりした3段（2列）に入る項目の数。これより多いと、枠からはみ出すので、間をつめた4段にする
 
 /** ゲームの側（app.ts）に聞くこと・知らせること */
 export interface SettingsHost
@@ -98,6 +99,7 @@ const current = (): Category => CATEGORIES.find(c => c.id === open) ?? CATEGORIE
 function gist(c: Category): string
 {
     if (c.rows.every(r => r.wait)) return "これから";
+    if (c.id === "sound") return "音楽 " + prefs.bgm;
     if (c.id === "view") return "明るさ " + prefs.bright;
     if (c.id === "control") { const r = c.rows.find(x => x.kind === "pick" && x.key === "play"); return r?.kind === "pick" ? r.options[prefs.play] ?? "" : ""; }
     const n = host?.party().length ?? 1;
@@ -111,7 +113,7 @@ function draw(): void
     const was = document.activeElement as HTMLElement | null, spot = was && pane.contains(was) ? ["set", "i", "card", "do"].filter(k => was.dataset[k] !== undefined).map(k => "[data-" + k + '="' + was.dataset[k] + '"]').join("") : "";
     const c = current();
     pane.innerHTML = '<div class="abs hd settitle">設定</div><div class="abs setlead">カードを選ぶと、中身が開く。ゲームは止まらない</div><button type="button" class="setreset" data-do="reset">「' + c.name + "」をはじめの値にもどす</button>" + boxArt() +
-        '<div class="setrows">' + c.rows.map(r => '<div class="setrow' + (waitOf(r) ? " off" : "") + '" data-row="' + nameOf(r) + '"><span>' + r.label + "</span>" + control(r) + "</div>").join("") + "</div>" + ruleArt() + '<div class="settip" role="status">' + esc(tip || c.hint) + "</div>" +
+        '<div class="setrows' + (c.rows.length > ROOMY_MAX ? " many" : "") + '">' + c.rows.map(r => '<div class="setrow' + (waitOf(r) ? " off" : "") + '" data-row="' + nameOf(r) + '"><span>' + r.label + "</span>" + control(r) + "</div>").join("") + "</div>" + ruleArt() + '<div class="settip" role="status">' + esc(tip || c.hint) + "</div>" +
         CATEGORIES.map((k, i) => '<button type="button" class="setcard" data-card="' + k.id + '" aria-pressed="' + (k.id === c.id) + '" style="left:' + (106 + i * 102) + "px;--r:" + (i - 2) * 4 + "deg;--y:" + Math.abs(i - 2) * 5 + 'px"><b>' + k.name + "</b>" + uiIcon(k.icon, 46, 0.85) + "<small>" + gist(k) + "</small></button>").join("") +
         '<button type="button" class="btn" data-do="quit" style="left:652px;top:312px;width:136px;height:46px">中断する</button><button type="button" class="btn go" data-do="close" style="left:652px;top:368px;width:136px;height:56px">ゲームにもどる</button>' +
         (asking ? '<div class="setask"><div class="askbox" role="alertdialog" aria-label="中断する？"><h4>中断する？</h4><p>' + esc(host.quitText()) + '</p><button type="button" class="btn flow" data-do="leave">タイトルへ</button><button type="button" class="btn flow go" data-do="stay">つづける</button></div></div>' : "");
@@ -149,7 +151,7 @@ function onPaneClick(ev: MouseEvent): void
         const i = Number(t?.dataset.i ?? -1);
         if (i >= 0 && !waitOf(r))
         {
-            if (r.kind === "pick" && r.soon?.includes(i)) tip = "まだ選べない：ゲームに音が入ったら、使えるようになる";
+            if (r.kind === "pick" && r.soon?.includes(i)) tip = "まだ選べない：合図の音ができたら、使えるようになる";
             else if (r.kind === "pick") change(r.key, i);
             else if (r.kind === "toggle") change(r.key, i === 1);
             else if (r.kind === "full" && (i === 1) !== isFull()) void toggleFull();

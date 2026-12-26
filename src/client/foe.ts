@@ -7,6 +7,7 @@ import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
 import { motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
 import { FIELD, FOE_SHADE, HUD } from "./skin";
+import type { Mark } from "./spells";
 
 /** 部品1つ。n＝名前、up＝付いている親の番号（−1＝無し）、at＝軸、end＝先（足首・手首。無い部品もある）、x・y＝置く場所、w・h・u・v＝部品の絵の中の大きさと場所（画素）。場所はどれも、体のまん中の足もとが (0, 0) の、舞台の値 */
 interface FoePart { n: string; up: number; at: number[]; end?: number[]; x: number; y: number; w: number; h: number; u: number; v: number }
@@ -136,6 +137,7 @@ export class FoeActor
     private from: Pose | null = null;                              // つなぎ始めの姿勢
     private bt = 0;
     private readonly dropped = new Map<string, Dropped>();         // いまの動きで、外れて落ちた部品
+    private next: { name: string; wait: number } | null = null;    // 少し待ってから始める動き（受ける側の用意に合わせる）
     private stance = "idle";                                       // 何もしていないときの動き（次に大技を出すときは ready）
 
     /** show＝画面での大きさ（1＝そのまま）。小さく出す敵は、その分だけ小さい canvas に描く（群れでも軽いように） */
@@ -171,20 +173,22 @@ export class FoeActor
         if (this.motion) { this.mt = Math.random() * this.motion.len; this.from = null; }      // 群れの息が、そろわないように
     }
 
-    get moving(): boolean { return this.motion !== null && !(this.motion.stay && this.mt >= lengthOf(this.motion)); }
+    get moving(): boolean { return this.next !== null || this.motion !== null && !(this.motion.stay && this.mt >= lengthOf(this.motion)); }
     /** 倒れる。over＝もう倒れたあと（途中から画面に出したとき）。かかる秒数を返す */
-    fall(over: boolean): number { this.start(this.motions.down ?? null); if (over && this.motion) { this.mt = lengthOf(this.motion); this.from = null; } return this.motion ? lengthOf(this.motion) : 0; }
+    fall(over: boolean): number { this.next = null; this.start(this.motions.down ?? null); if (over && this.motion) { this.mt = lengthOf(this.motion); this.from = null; } return this.motion ? lengthOf(this.motion) : 0; }
     motionOf(name: string): FoeMotion | null { return this.motions[name] ?? null; }
     motionLength(name: string): number { const m = this.motions[name]; return m ? lengthOf(m) : 0; }
     /** 動きを始める。表に無い名前なら、何もしない */
-    get attacking(): boolean { return this.motion !== null && (this.motion === this.motions.attack || this.motion === this.motions.skill); }
-    play(name: string): FoeMotion | null { const m = this.motions[name]; if (m) this.start(m); return m ?? null; }
+    get attacking(): boolean { return this.next !== null || this.motion !== null && (this.motion === this.motions.attack || this.motion === this.motions.skill); }
+    /** wait＝始めるまで待つ秒数。その間は、いまの構えのまま */
+    play(name: string, wait = 0): FoeMotion | null { const m = this.motions[name]; if (m && wait > 0) this.next = { name, wait }; else if (m) this.start(m); return m ?? null; }
     private start(m: FoeMotion | null): void { this.from = this.motion ? this.pose() : null; for (const v of Object.values(this.from ?? {})) v.r = near(v.r); this.bt = 0; this.motion = m; this.mt = 0; this.dropped.clear(); }
     /** 次に大技を出すなら、力をためて待つ。ほかの動きの途中なら、終わってから変わる */
-    ready(on: boolean): void { const was = this.stance; this.stance = on && this.motions.ready ? "ready" : "idle"; if (was !== this.stance && this.motion === this.motions[was]) this.play(this.stance); }
+    ready(on: boolean): void { const was = this.stance; this.stance = on && this.motions.ready ? "ready" : "idle"; if (was !== this.stance && !this.next && this.motion === this.motions[was]) this.play(this.stance); }
 
     step(dt: number): void
     {
+        if (this.next && (this.next.wait -= dt) <= 0) { const { name } = this.next; this.next = null; this.play(name); }
         const m = this.motion;
         if (!m) return;
         this.bt += dt; this.mt += m.loop ? dt / this.slow : dt;
@@ -384,16 +388,16 @@ const foes = new Map<number, OnStage>();
 const FALL_HOLD = 0.12;                            // 倒れ終わってから、次の画面へ進むまでの秒数
 let raf = 0, last = 0;
 
-/** いま出ている、技の光やほこり。t＝始めてからの秒数 */
-const flashes: { list: readonly Fx[]; t: number; at: FxPlace }[] = [];
+/** いま出ている、技の光やほこり。who＝だれの光か、t＝始めてからの秒数（始まるのを待っている間はマイナス） */
+const flashes: { who: FoeActor; list: readonly Fx[]; t: number; at: FxPlace }[] = [];
 const HERO = [HUD.heroMid - 5, 142] as const, HERO_FOOT = 214, FX_FINE = 1.5;      // 狙われた人（画面の左のキャラ）のまん中と足もと。光の絵の細かさ（舞台の1あたりの画素数）
 let sky: HTMLCanvasElement | null = null;          // 光を描く canvas。出ている間だけ、画面に置く
-/** 動き m の光を始める */
-function flash(f: OnStage, m: FoeMotion | null): void
+/** 動き m の光を、wait 秒後に始める */
+function flash(f: OnStage, m: FoeMotion | null, wait = 0, hero: FxPlace["hero"] = HERO): void
 {
     if (!m?.fx?.length) return;
     const x = parseFloat(f.box.style.left), foot = parseFloat(f.box.style.top);
-    flashes.push({ list: m.fx, t: 0, at: { self: [x, foot + (artOf(f.actor.id).box[1] ?? 0) * f.k / 2], hero: HERO, floor: HERO_FOOT, foot, k: f.k } });
+    flashes.push({ who: f.actor, list: m.fx, t: -wait, at: { self: [x, foot + (artOf(f.actor.id).box[1] ?? 0) * f.k / 2], hero, floor: HERO_FOOT, foot, k: f.k } });
     hangSky();
 }
 /** 光の canvas を、数字（#fx）のすぐ下に重ねる。画面を作り直したあとも、続きを出す */
@@ -438,10 +442,29 @@ const LIE_SEC = 0.2, FADE_SEC = 0.3;                // 倒れたまま見せて�
 function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
 {
     f.hp = 0;
+    for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i]?.who === f.actor && (flashes[i]?.t ?? 0) < 0) flashes.splice(i, 1);      // 攻撃する前に、出血などで倒れた：まだ出していない光は出さない
     const lying = f.actor.motionLength("down") + LIE_SEC, sec = lying + FADE_SEC;
     window.setTimeout(() => { f.actor.fall(false); flash(f, f.actor.motionOf("down")); wake(); }, wait * 1000);
     el.animate([{ opacity: 1 }, { opacity: 1, offset: lying / sec }, { opacity: to }], { duration: sec * 1000, delay: wait * 1000, fill: "both" });
     return wait + sec;
+}
+
+/** 体力が f.hp まで減った敵に、wait 秒後に、ダメージか倒れる動きをさせる */
+function ouch(f: OnStage, wait: number): void
+{
+    if (f.hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, wait * 1000);
+    else fell(f, wait, f.box.parentElement ?? f.box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
+}
+/** 敵のターンの間に、出血・毒・反撃などで減った体力を、画面を作り直さずに見せる。hps＝敵ごとの、減ったあとの体力。枠の数も直すのは、次に作り直したとき（mountFoes）に、もう1度痛がらないように */
+export function foesHurt(hps: readonly number[]): void
+{
+    for (const [slot, f] of foes)
+    {
+        const hp = hps[slot];
+        if (hp === undefined || hp >= f.hp) continue;
+        f.hp = hp; f.box.dataset.hp = String(hp);
+        if (!calm()) ouch(f, 0);
+    }
 }
 
 /** 画面を作り直したあとに呼ぶ。敵の枠に絵を入れる。体力が減った敵は、hitDelay 秒後（自分の攻撃が当たる瞬間）に、ダメージの動きを始める */
@@ -459,23 +482,31 @@ export function mountFoes(hitDelay = 0): void
         if (c.parentElement !== box) { c.style.cssText = "left:" + l * k + "px;top:" + t * k + "px;width:" + (r - l) * k + "px;height:" + (b - t) * k + "px"; box.append(c); }
         if (!same && hp <= 0) f.actor.fall(true);
         f.actor.ready(f.skill !== "" && hp > 0);
-        if (same && hp < same.hp && !calm())
-        {
-            if (hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, hitDelay * 1000);
-            else fell(f, hitDelay, box.parentElement ?? box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
-        }
+        if (same && hp < same.hp && !calm()) ouch(f, hitDelay);
         paint(f);
     }
     hangSky();
     wake();
 }
 
-/** 生きていて、この番に攻撃してくる敵に、攻撃か大技の動きを始めさせる。hit＝当たるまでの秒数（だれも動かなければ 0）、skills＝出した大技の名前 */
-export function foesAttack(): { hit: number; skills: string[] }
+/** slot 番の敵が立っている場所（こちらの攻撃の光を出す所）。絵がまだ無ければ null。最後の敵を倒した瞬間（戦いのデータはもう無い）でも分かるように、画面から読む */
+export function foeMark(slot: number): Mark | null
 {
-    const on = calm() ? [] : Array.from(foes.values()).filter(f => f.hp > 0 && f.acts);
-    let hit = 0;
-    for (const f of on) { const m = f.actor.play(f.skill ? "skill" : "attack"); flash(f, m); hit = Math.max(hit, m?.hit ?? 0); }
+    const f = foes.get(slot);
+    if (!f) return null;
+    const [l = 0, r = 0] = artOf(f.actor.id).ground, x = parseFloat(f.box.style.left);
+    return { x: x + (l + r) / 2 * f.k, edge: x + l * f.k, foot: parseFloat(f.box.style.top), half: ((r - l) * FOE_SHADE.scale + FOE_SHADE.add) / 2 * f.k };
+}
+
+/**
+ * 生きていて、この番に攻撃してくる敵に、攻撃か大技の動きを始めさせる。hit＝当たるまでの秒数（だれも動かなければ 0）、skills＝出した大技の名前。
+ * ready＝受ける側の用意（ユノの盾など）にかかる秒数。それより早く当たるなら、敵が待ってから始める。at＝攻撃が当たる場所（盾があれば盾。無ければ体）
+ */
+export function foesAttack(ready = 0, at?: FxPlace["hero"]): { hit: number; skills: string[] }
+{
+    const on = calm() ? [] : Array.from(foes.values()).filter(f => f.hp > 0 && f.acts), moves = on.map(f => f.actor.motionOf(f.skill ? "skill" : "attack")), first = Math.max(0, ...moves.map(m => m?.hit ?? 0));
+    const wait = first > 0 ? Math.max(0, ready - first) : 0, hit = first + wait;
+    for (const f of on) flash(f, f.actor.play(f.skill ? "skill" : "attack", wait), wait, at);
     wake();
     return { hit, skills: Array.from(new Set(on.map(f => f.skill).filter(n => n !== ""))) };      // 同じ敵が2体いても、名前は1回
 }

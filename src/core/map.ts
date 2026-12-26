@@ -1,24 +1,33 @@
+import eventsData from "../../data/events.json";
 import floors from "../../data/floors.json";
 import { Rng } from "./rng";
 
 export type TileType = "start" | "fight" | "chest" | "rest" | "trap" | "empty" | "boss" | "wall" | "shop" | "mystery";
 
-/** 商人の商品1つ。sid は、その商人の中で重ならない名前（買う操作は sid で指す。他の人が先に買っても、取り違えないため） */
+/** 店の段（品物の分け方）。gear は武器と防具 */
+export type GoodGroup = "card" | "gear" | "item" | "relic";
+/** 商人の商品1つ。sid は、その商人の中で重ならない名前（買う操作は sid で指す。他の人が先に買っても、取り違えないため）。was は、得意な品で安くなる前の値段（安くなっていなければ、無い） */
 export type Good =
-    | { sid: string; kind: "card"; card: { a: number; g: number; n: number }; price: number }
-    | { sid: string; kind: "weapon" | "armor" | "item" | "relic"; id: string; price: number }
+    | { sid: string; kind: "card"; card: { a: number; g: number; n: number }; price: number; was?: number }
+    | { sid: string; kind: "weapon" | "armor" | "item" | "relic"; id: string; price: number; was?: number }
 /**
  * seen：誰かが見た。cleared：片づいた（戦闘・ボス・空き・スタートは、みんなで共有）。
  * done：宝箱・休憩・罠を、すでに取った人の番号（これらは人ごとに取れる。2026-12-22 ユーザー決定）。無ければ、まだ誰も取っていない
  * stock：商人の在庫（全員で共通。最初に入った人が、中身を決める。1人が買えば、その分は無くなる）
+ * known：踏んでいないが、イベントの効果で見えたマス（地図に種類が出る）
+ * met：？イベントのマスに、その番（r）に着いた人（関係のある2人のイベントの判定に使う）
+ * mer・fav：その店の商人の id（data/merchants.json）と、得意な品の段。stock と一緒に決まる
  * loot：宝箱の中身（最初に開けたときに、人数分のカードが入る。1人が1枚ずつ取り、全員が取ると空になって、宝箱は無くなる）
  * trod：このマスに来たことのある人の番号（地図で、離れた所から一度に行けるのは、自分が踏んだマスだけ。2026-12-24 ユーザー決定）。無ければ、まだ誰も来ていない
  */
-export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; trod?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; eid?: string }
+export interface Tile { type: TileType; seen: boolean; cleared: boolean; done?: number[]; trod?: number[]; loot?: { a: number; g: number; n: number }[]; stock?: Good[]; mer?: string; fav?: GoodGroup; eid?: string; known?: boolean; met?: { r: number; ps: number[] } }
 /** tiles[y][x]。"wall" は壁（通れない・描かない）。w×h は地図を作った箱の大きさで、通路はその中の一部 */
 export interface FloorMap { w: number; h: number; start: [number, number]; boss: [number, number]; tiles: Tile[][] }
 
-const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number> };
+/** 錬金の釜（デッキの2枚を合成できるイベント）。くじで選ばず、地図を作るときに、？イベントのマスから決めておく（毎回、必ず出会えるように。2026-12-25 ユーザー決定） */
+export const POT_ID = "a01";
+
+const MAP = floors.map as { sizeByPlayers: Record<string, number>; boxByPlayers: Record<string, number[]>; grow: { newestBias: number; loopPercent: number }; shopMin: number; shopMax: number; tileRatio: Record<string, number>; mysteryByPlayers: Record<string, number> };
 const clampN = (players: number): string => String(Math.min(4, Math.max(2, players)));
 
 /** 通れるマスの数 */
@@ -80,6 +89,8 @@ export function genFloorMap(rng: Rng, players: number): FloorMap
     let used = 0;
     for (const k of Object.keys(MAP.tileRatio)) { counts[k] = Math.floor((MAP.tileRatio[k] as number) * rest.length / total + 0.5); used += counts[k] as number; }
     counts["empty"] = (counts["empty"] ?? 0) + (rest.length - used);
+    const more = Math.min(MAP.mysteryByPlayers[clampN(players)] as number, (counts["mystery"] ?? 0) + (counts["empty"] ?? 0)) - (counts["mystery"] ?? 0);   // ？イベントは、人数で決めた数にそろえる（増えた分は、空きのマスから。戦闘や宝箱の数は変えない）
+    counts["mystery"] = (counts["mystery"] ?? 0) + more; counts["empty"] = (counts["empty"] ?? 0) - more;
     for (let i = 0; i < nShops; i++)                                           // 商人マスは、空きのマスから置き換える（足りなければ、いちばん多い種類から）
     {
         const from = (counts["empty"] ?? 0) > 0 ? "empty" : Object.keys(counts).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))[0] as string;
@@ -94,5 +105,7 @@ export function genFloorMap(rng: Rng, players: number): FloorMap
     (tiles[start[1]] as Tile[])[start[0]] = { type: "start", seen: true, cleared: true };
     (tiles[boss[1]] as Tile[])[boss[0]] = { type: "boss", seen: false, cleared: false };
     for (const [x, y] of rest) (tiles[y] as Tile[])[x] = { type: shuffled.pop() ?? "empty", seen: false, cleared: false };
+    const spots = rest.map(([x, y]) => (tiles[y] as Tile[])[x] as Tile).filter(t => t.type === "mystery");
+    for (const t of rng.shuffle(spots).slice(0, eventsData.potsPerFloor)) t.eid = POT_ID;
     return { w, h, start, boss, tiles };
 }

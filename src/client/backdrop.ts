@@ -1,4 +1,4 @@
-// 戦闘の背景。階ごとの絵に、光のゆれと、舞うチリを付ける（仮の見た目。絵は tools/make-backdrops.mjs で作る）。
+// 戦闘・店・宝箱の背景。階ごとの絵に、光のゆれと、舞うチリを付ける（仮の見た目。絵は tools/make-backdrops.mjs で作る）。
 // 光のゆれ：奥の光が弱い絵の上に、強い絵を重ね、その濃さだけを変える（style.css の @keyframes）。
 //   濃さだけなら画面の合成で済むので、スマホでも軽い。絵ごとに光の場所が少し違うので、影も一緒にゆれて見える。
 // 画面の中身は操作のたびに作り直すが、背景まで作り直すと、動きが毎回はじめに戻るので、背景の要素だけは残す（setStage）。
@@ -42,6 +42,9 @@ let box: HTMLElement | null = null, layers: Layer[] = [], dot: HTMLCanvasElement
 let shown = -1, drawn = -1, raf = 0, last = 0;      // drawn＝チリを最後に描いた階
 const loaded = new Map<string, HTMLImageElement>();
 
+/** その階の絵（動きなしの1枚）。背景の絵が無いイベントで使う */
+export const floorArt = (floorIndex: number): string => (LOOKS[lookOf(floorIndex)] as Look).lit;
+
 /** 先に読んでおく（戦闘に入った瞬間に、絵が遅れて出ないように） */
 export function preloadBackdrop(floorIndex: number): void
 {
@@ -60,9 +63,10 @@ export function wakeBackdrop(): void
     if (box?.isConnected && !raf && !still()) { last = 0; raf = requestAnimationFrame(loop); }
 }
 
-/** 舞台の中身を入れ替える。scene は、階の番号（戦闘）か "title"（タイトルと、そこから開く画面）。null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す */
-export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null): void
+/** 舞台の中身を入れ替える。scene は、階の番号（戦闘）か "title"（タイトルと、そこから開く画面）。null なら背景なし（ふつうの黒い紙）。背景の要素は、作り直さずに残す。place は、暗くする場所の違い（style.css の [data-place]） */
+export function setStage(stage: HTMLElement, html: string, scene: number | "title" | null, place: "battle" | "shop" | "chest" = "battle"): void
 {
+    stage.dataset.place = place;
     for (const c of Array.from(stage.childNodes)) if (c !== box && c !== layers[1]?.canvas && !(c instanceof HTMLElement && c.dataset.keep)) c.remove();      // data-keep＝設定の画面など、つまんでいる途中で消えると困る物
     if (scene === null) hide(stage);
     else if (scene === "title") { show(stage, 0); stage.dataset.backdrop = "title"; }      // 1階の門の絵を、口が真ん中に来るように大きく使う（置き方と幕は style.css）
@@ -128,7 +132,7 @@ function drawDot(color: string): HTMLCanvasElement
 function loop(now: number): void
 {
     raf = 0;
-    if (!box?.isConnected) return;     // 戦闘の画面を離れたら止まる
+    if (!box?.isConnected) return;     // 背景のある画面を離れたら止まる
     if (now - last >= FRAME_MS - 2)
     {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;      // ほかのタブから戻ったときに、粒が飛ばないように上限を付ける

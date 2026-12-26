@@ -1,33 +1,47 @@
 // 部屋の中でやりとりするメッセージ。ただのデータ（JSON）なので、どの言語・どの通信方式でも同じ形で使える。
 // 形を変えるときは PROTOCOL_VERSION を上げ、古い版の相手をどう扱うかを書く（CLAUDE.md ルール4）。
-export const PROTOCOL_VERSION = 1;
+// 版1：最初の形
+// 版2：キャラを選べるようにした（hello と lobby に char を足した）。版1の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版1の人は自分のキャラを選べず、理由も分からないため。ページを開き直せば、いつも新しい版になる）
+// 版3：知らせ（Note.fx）に act・foes（何が起きたか・当たった敵）を足した。版2の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版2のホストが act を送ってこないので、魔法やガードの動きだけが出ず、理由も分からないため）
+// 版4：？イベントで選んだ結果（note.ev）を送るようにした。配る状態も、セーブの版13の形になった。版3の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版3の人は配られた状態を読めずに、途中で止まるため）
+// 版5：強くするカードを自分で選ぶようにした（up の i＝デッキの何番目）。錬金の釜で合成する2枚（merge の i・j）も送る。配る状態も、セーブの版14の形になった。版4の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版4の人は選ぶ画面が無く、どのカードかを送れずに、休憩で止まるため）
+// 版6：ボスに勝ったあと、合成したカードを残す操作（keep）を足した。配る状態も、セーブの版15の形になった。版5の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版5の人は残すカードを選べず、全員が次の階へ進めなくなるため）
+// 版7：来たことのある店に、自分で入る操作（shop）を足した。通っただけでは店が開かなくなった。版6の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版6の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版6と同じ
+export const PROTOCOL_VERSION = 7;
 
-import type { Action } from "./actions";
-import type { Note } from "./actions";
+import { ACTS } from "./actions";
+import type { Action, EventResult, Note } from "./actions";
 import { ACTIVES } from "./passives";
 
-export interface LobbyPlayer { i: number; name: string }
+/** char＝選んでいるキャラ。前の挑戦の続きでは、セーブのキャラを使うので付けない（付いていなければ、選べない） */
+export interface LobbyPlayer { i: number; name: string; char?: string }
 
-/** 友達 → 部屋を作った人：入りたい */
-export interface HelloMsg { v: 1; t: "hello"; name: string }
+/** 友達 → 部屋を作った人：入りたい。入ったあとに char を付けて送り直すと、キャラを選び直せる */
+export interface HelloMsg { v: typeof PROTOCOL_VERSION; t: "hello"; name: string; char?: string }
 /** 部屋を作った人 → 全員：いまの顔ぶれ。you は受け取った人の番号 */
-export interface LobbyMsg { v: 1; t: "lobby"; players: LobbyPlayer[]; you: number }
+export interface LobbyMsg { v: typeof PROTOCOL_VERSION; t: "lobby"; players: LobbyPlayer[]; you: number }
 /** 部屋を作った人 → 全員：始める。同じ種から、全員が同じ地図を作る */
-export interface StartMsg { v: 1; t: "start"; seed: number; players: number }
+export interface StartMsg { v: typeof PROTOCOL_VERSION; t: "start"; seed: number; players: number }
 /** 部屋を作った人 → 入りたい人：満員 */
-export interface FullMsg { v: 1; t: "full" }
-/** 版が合わない */
+export interface FullMsg { v: typeof PROTOCOL_VERSION; t: "full" }
+/** 版が合わない。どの版の相手にも読めるように、これだけは v を1のままにする */
 export interface VersionMsg { v: 1; t: "version"; host: number }
 
 /** 仲間 → 部屋を作った人：この操作をしたい（誰の操作かは、受け取った側が通信の相手から決める） */
-export interface ActMsg { v: 1; t: "act"; a: Action }
+export interface ActMsg { v: typeof PROTOCOL_VERSION; t: "act"; a: Action }
 /** 部屋を作った人 → 全員：いまの状態（秘密は取り除いてある）。note は操作した本人にだけ付く */
-export interface StateMsg { v: 1; t: "state"; run: unknown; note?: Note }
+export interface StateMsg { v: typeof PROTOCOL_VERSION; t: "state"; run: unknown; note?: Note }
 /** 部屋を作った人 → 全員：通信が切れて、止まった（text は画面に出す理由） */
-export interface PauseMsg { v: 1; t: "pause"; text: string }
+export interface PauseMsg { v: typeof PROTOCOL_VERSION; t: "pause"; text: string }
 
 /** 生きているかの合図（数秒おきに、お互いに送る。一定時間とだえたら、切れたとみなす） */
-export interface PingMsg { v: 1; t: "ping" | "pong" }
+export interface PingMsg { v: typeof PROTOCOL_VERSION; t: "ping" | "pong" }
 
 export type Msg = PingMsg | HelloMsg | LobbyMsg | StartMsg | FullMsg | VersionMsg | ActMsg | StateMsg | PauseMsg;
 
@@ -44,10 +58,13 @@ export function parseAction(x: unknown): Action | null
         case "card": return int(x.i) ? { t: "card", i: x.i, ...(int(x.e) && x.e >= 0 ? { e: x.e } : {}) } : null;
         case "merge": return int(x.a) && int(x.b) ? { t: "merge", a: x.a, b: x.b } : null;
         case "end": return { t: "end" };
+        case "keep": return x.i === null || int(x.i) ? { t: "keep", i: x.i as number | null } : null;
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
         case "event":
-            return (x.c === "pick" || x.c === "heal" || x.c === "up" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt" || x.c === "pay") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
+            if (x.c === "up") return int(x.i) && x.i >= 0 ? { t: "event", c: "up", i: x.i } : null;      // どのカードかが無い操作は、受け取らない
+            if (x.c === "merge") return int(x.i) && int(x.j) && x.i >= 0 && x.j >= 0 ? { t: "event", c: "merge", i: x.i, j: x.j } : null;
+            return (x.c === "pick" || x.c === "heal" || x.c === "hit" || x.c === "skip" || x.c === "leave" || x.c === "opt" || x.c === "pay") ? { t: "event", c: x.c, i: int(x.i) ? x.i : 0 } : null;
         case "next": return { t: "next" };
         case "sell": return (x.slot === "weapon" || x.slot === "armor" || x.slot === "item") && (x.i === undefined || (Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10)) ? { t: "sell", slot: x.slot, ...(x.i === undefined ? {} : { i: x.i as number }) } : null;
         case "use":
@@ -59,6 +76,7 @@ export function parseAction(x: unknown): Action | null
             return out;
         }
         case "carry": return Number.isInteger(x.to) && (x.to as number) >= 0 && (x.to as number) <= 3 ? { t: "carry", to: x.to as number } : null;
+        case "shop": return { t: "shop" };
         case "putdown": return { t: "putdown" };
         case "memo": return int(x.x) && int(x.y) && (x.m === null || typeof x.m === "string") ? { t: "memo", x: x.x, y: x.y, m: x.m } : null;
         case "drop": return Number.isInteger(x.i) && (x.i as number) >= 0 && (x.i as number) < 10 ? { t: "drop", i: x.i as number } : null;
@@ -72,34 +90,51 @@ function parseNote(x: unknown): Note | undefined
     if (!isObj(x) || typeof x.msg !== "string") return undefined;
     const n: Note = { msg: x.msg.slice(0, 200) };
     if (typeof x.log === "string") n.log = x.log.slice(0, 200);
-    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy")) n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}) };
+    if (isObj(x.fx) && typeof x.fx.text === "string" && (x.fx.side === "me" || x.fx.side === "enemy"))
+    {
+        const fx = x.fx, act = ACTS.find(a => a === fx.act);
+        n.fx = { text: x.fx.text.slice(0, 40), side: x.fx.side, ...(typeof x.fx.sub === "string" ? { sub: x.fx.sub.slice(0, 40) } : {}), ...(act ? { act } : {}) };      // 動きの無い知らせ（毒だけ・文字だけ）には、act が付かない
+        if (act && Array.isArray(fx.foes)) n.fx.foes = fx.foes.filter(i => int(i) && (i as number) >= 0 && (i as number) < 10).slice(0, 10) as number[];
+    }
+    const ev = parseResult(x.ev);
+    if (ev) n.ev = ev;
     return n;
 }
 
+/** ？イベントの結果の文。長さと数に上限を付ける（相手を信用しない） */
+function parseResult(x: unknown): EventResult | undefined
+{
+    if (!isObj(x) || typeof x.id !== "string" || !Array.isArray(x.story) || !Array.isArray(x.gains)) return undefined;
+    const lines = (l: unknown[]): string[] => l.filter((t): t is string => typeof t === "string").slice(0, 10).map(t => t.slice(0, 100));
+    return { id: x.id.slice(0, 20), story: lines(x.story), gains: lines(x.gains), fight: x.fight === true };
+}
+
+/** キャラの id。知らない id かどうかは、使う側（Lobby）で確かめる */
+const charOf = (x: Record<string, unknown>): { char?: string } => typeof x.char === "string" && x.char.length <= 20 ? { char: x.char } : {};
 
 /** 受け取った生のデータを、メッセージとして読む。形が違えば null（相手を信用しない） */
 export function parseMsg(x: unknown): Msg | null
 {
     if (!isObj(x) || typeof x.t !== "string") return null;
+    if (x.t === "version") return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;      // 版が違う相手から届くので、版を確かめる前に読む
     if (x.v !== PROTOCOL_VERSION) return null;
     switch (x.t)
     {
         case "hello":
-            return typeof x.name === "string" ? { v: 1, t: "hello", name: x.name.slice(0, 12) } : null;
+            return typeof x.name === "string" ? { v: PROTOCOL_VERSION, t: "hello", name: x.name.slice(0, 12), ...charOf(x) } : null;
         case "lobby":
             if (!Array.isArray(x.players) || typeof x.you !== "number") return null;
             const players: LobbyPlayer[] = [];
-            for (const p of x.players) { if (!isObj(p) || typeof p.i !== "number" || typeof p.name !== "string") return null; players.push({ i: p.i, name: p.name }); }
-            return { v: 1, t: "lobby", players, you: x.you };
+            for (const p of x.players) { if (!isObj(p) || typeof p.i !== "number" || typeof p.name !== "string") return null; players.push({ i: p.i, name: p.name, ...charOf(p) }); }
+            return { v: PROTOCOL_VERSION, t: "lobby", players, you: x.you };
         case "start":
-            return typeof x.seed === "number" && typeof x.players === "number" ? { v: 1, t: "start", seed: x.seed >>> 0, players: x.players } : null;
-        case "full": return { v: 1, t: "full" };
-        case "version": return typeof x.host === "number" ? { v: 1, t: "version", host: x.host } : null;
-        case "ping": return { v: 1, t: "ping" };
-        case "pong": return { v: 1, t: "pong" };
-        case "act": { const a = parseAction(x.a); return a ? { v: 1, t: "act", a } : null; }
-        case "state": return isObj(x.run) ? { v: 1, t: "state", run: x.run, note: parseNote(x.note) } : null;
-        case "pause": return typeof x.text === "string" ? { v: 1, t: "pause", text: x.text.slice(0, 200) } : null;
+            return typeof x.seed === "number" && typeof x.players === "number" ? { v: PROTOCOL_VERSION, t: "start", seed: x.seed >>> 0, players: x.players } : null;
+        case "full": return { v: PROTOCOL_VERSION, t: "full" };
+        case "ping": return { v: PROTOCOL_VERSION, t: "ping" };
+        case "pong": return { v: PROTOCOL_VERSION, t: "pong" };
+        case "act": { const a = parseAction(x.a); return a ? { v: PROTOCOL_VERSION, t: "act", a } : null; }
+        case "state": return isObj(x.run) ? { v: PROTOCOL_VERSION, t: "state", run: x.run, note: parseNote(x.note) } : null;
+        case "pause": return typeof x.text === "string" ? { v: PROTOCOL_VERSION, t: "pause", text: x.text.slice(0, 200) } : null;
         default: return null;
     }
 }

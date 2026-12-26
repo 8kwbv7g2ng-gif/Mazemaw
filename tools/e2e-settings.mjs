@@ -22,16 +22,18 @@ try
 {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    const load = async () => { await page.goto("http://127.0.0.1:" + PORT + "/index.html?char=noa", { waitUntil: "load" }); await page.waitForTimeout(300); };
+    const load = async () => { await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" }); await page.waitForTimeout(300); };
     const ev = f => page.evaluate(f), screen = () => ev(() => document.getElementById("stage").dataset.screen);
     const tap = s => page.click(s, F), tip = () => ev(() => document.querySelector(".settip").textContent);
     const set = async (card, key, i) => { await tap("[data-act=set]"); await tap(`[data-card=${card}]`); await tap(`[data-set=${key}][data-i='${i}']`); await tap("[data-do=close]"); };
+    /** 引いたカードが手札に着き、山札の枠のはねも終わるまで待つ（動いている間は、押したい場所にまだ無い） */
+    const dealt = () => page.waitForFunction(() => !document.getAnimations().some(a => a.effect.target.matches(".card.hand,.pile")));
     const hand = () => ev(() => document.querySelectorAll(".card[data-act=card]").length);
     const block = () => ev(() => Number(document.querySelector(".hp.big em b")?.textContent ?? 0));
     const energy = () => ev(() => Number(document.querySelector(".orb b").textContent.split("／")[0]));
 
     // 隣のマスを全部「戦闘」にしたセーブを作って、戦いから始められるようにする
-    await load(); await tap("[data-act=new]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
+    await load(); await tap("[data-act=new]"); await tap("[data-act=char][data-id=noa]"); await tap("[data-act=charok]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
     await ev(() =>
     {
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0];
@@ -60,8 +62,8 @@ try
         return bad;
     });
     ok("押す所が40以上で、文字がはみ出さない（5枚とも）", small.length === 0, small.join(" / "));
-    await tap("[data-card=sound]"); await tap("[data-row=master]");
-    ok("まだ効かない項目は薄く、押すと理由が出て、値は変わらない", (await tip()).includes("まだ使えない") && await ev(() => getComputedStyle(document.querySelector("[data-row=master]")).opacity === "0.4" && document.querySelector("[data-set=master]").disabled));
+    await tap("[data-card=sound]"); await tap("[data-row=se]");
+    ok("まだ効かない項目は薄く、押すと理由が出て、値は変わらない", (await tip()).includes("まだ使えない") && await ev(() => getComputedStyle(document.querySelector("[data-row=se]")).opacity === "0.4" && document.querySelector("[data-set=se]").disabled));
     await tap("[data-card=party]"); await tap("[data-set=turn][data-i='2']");
     ok("「光る＋音」は、まだ選べない", (await tip()).includes("まだ選べない") && await ev(() => document.querySelector("[data-set=turn][data-i='1']").getAttribute("aria-checked") === "true"));
 
@@ -87,7 +89,7 @@ try
     ok("ページを開き直しても、設定が残る", await ev(() => document.getElementById("stage").style.filter === "brightness(1.27)" && document.getElementById("stage").classList.contains("still")));
 
     // 戦い
-    await tap(".tile.near"); await page.waitForTimeout(500);
+    await tap(".tile.near"); await page.waitForTimeout(500); await dealt();
     ok("戦いに入った。エネルギーの玉に 3", (await screen()) === "battle" && (await energy()) === 3);
     const piles = async () => [...await ev(() => ["draw", "disc"].map(k => Number(document.querySelector(`[data-pile=${k}] b`).textContent))), await hand()];
     const deck = await ev(() => Number(document.querySelector("[data-act=deck]").textContent.replace(/\D/g, ""))), p0 = await piles();
@@ -115,7 +117,7 @@ try
     ok("オンに戻すと、また動く", (await dots()) !== d1);
 
     await set("control", "play", 1);
-    const n0 = await hand(); await tap(".card.t-def");
+    const n0 = await hand(); await tap(".card.hand.t-def");
     ok("2回押す：1回めは、上がるだけで出ない", (await hand()) === n0 && (await page.$(".card.rdy")) !== null);
     await tap(".card.rdy");
     ok("2回押す：もう1回で出る。守りが、棒の左の盾に出る", (await hand()) === n0 - 1 && (await block()) > 0, "守り " + await block());
@@ -130,11 +132,22 @@ try
     ok("出せるカードが残っていると、聞き返す", (await page.$("[data-act=endyes]")) !== null && (await energy()) === 2);
     await tap("[data-act=endno]");
     ok("「まだ続ける」で、番は続く", (await page.$("[data-act=endyes]")) === null && (await energy()) === 2);
+    // ラウンドの区切り：「敵のターン」→「ラウンド 2　自分のターン」
+    const foeTurn = () => ev(() => document.getElementById("stage").classList.contains("foeturn")), band = () => ev(() => document.querySelector(".turnband")?.textContent ?? ""), endBtn = () => ev(() => document.querySelector("[data-act=end]").textContent);
+    ok("ターン終了のボタンに、ラウンドの番号が出る", (await endBtn()).includes("ラウンド 1"), await endBtn());
     await tap("[data-act=end]"); await tap("[data-act=endyes]");
+    ok("ターンを終えると、「敵のターン」の帯が出る", (await foeTurn()) && (await band()) === "敵のターン" && (await endBtn()) === "敵のターン", await band());
+    await tap(".bar"); ok("押してすぐ（2度押し）では、とばない", await foeTurn());
+    await page.waitForTimeout(350);
+    ok("敵のターンの間は、手札が消えている", await ev(() => [...document.querySelectorAll(".card[data-act=card]")].every(c => getComputedStyle(c).opacity === "0")));
+    await tap(".bar");
+    ok("画面を押すと、とばして「ラウンド 2　自分のターン」になる", !(await foeTurn()) && (await band()) === "ラウンド 2自分のターン" && (await endBtn()).includes("ラウンド 2"), await band());
+    await dealt();
     ok("「終える」で、次の番になる", (await energy()) === 3);
     const p2 = await piles();
     ok("次の番でも、合計はデッキの枚数のまま", p2[0] + p2[1] + p2[2] === deck, p2.join("＋"));
-    await set("control", "end", 0); await tap(".card"); await tap(".card.rdy"); await tap("[data-act=end]");
+    await set("control", "end", 0); await tap(".card.hand"); await tap(".card.rdy"); await tap("[data-act=end]");
+    ok("押さなければ、敵の番を見せてから、ひとりでに次のラウンドになる", (await foeTurn()) && await page.waitForFunction(() => document.querySelector(".turnband")?.textContent === "ラウンド 3自分のターン", null, { timeout: 6000 }).then(() => true, () => false));
     ok("「なし」では、聞き返さずに終わる", (await page.$("[data-act=endyes]")) === null && (await energy()) === 3);
 
     const x = s => ev(`document.querySelector("${s}").getBoundingClientRect().left / innerWidth`);

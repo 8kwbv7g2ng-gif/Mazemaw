@@ -1,139 +1,276 @@
 {
-  "_note": "？イベントのマスで起きる出来事。この表に1件足すだけで、新しいイベントが増える（名前・文章・数値は仮）。solo:false は、仲間がいるときだけ出る。floors を書くと、その階にだけ出る。 cursedChestPercent は、宝箱のマスが「呪いの宝箱」（id が e4 のイベント）に変わる割合（％）。祠（e2）は、ユーザーが選ばなかったので外してある（必要なら、表に戻せる）。",
-  "_steps": "steps の種類：hp（体力を増減。0には落ちない）／coin（コインを増減）／card（ご褒美のカードを1枚）／upgrade（カード1枚を強くする）／relic（持っていないレリックを1つ）／item（アイテムを1つ。持ちきれないときは無し）／chance（確率％で then、外れたら else）／msg（文章だけ）。choice の need.coin は、必要なコイン（払う分は steps で coin のマイナスにする）",
-  "events": [
-    {
-      "id": "e1",
-      "name": "泉",
-      "text": "澄んだ泉がわいている。",
-      "solo": true,
-      "choices": [
-        {
-          "label": "飲む（体力＋8）",
-          "steps": [
-            {
-              "hp": 8
-            },
-            {
-              "msg": "体が軽くなった。"
-            }
-          ]
-        },
-        {
-          "label": "水をくむ（カード1枚が強くなる）",
-          "steps": [
-            {
-              "upgrade": 1
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "e3",
-      "name": "謎の人",
-      "text": "ほら穴から、フードの人が声をかけてきた。",
-      "solo": true,
-      "choices": [
-        {
-          "label": "話を聞く（カード1枚）",
-          "steps": [
-            {
-              "card": 1
-            }
-          ]
-        },
-        {
-          "label": "手伝う（体力－6、コイン＋20）",
-          "steps": [
-            {
-              "hp": -6
-            },
-            {
-              "coin": 20
-            }
-          ]
-        },
-        {
-          "label": "無視する",
-          "steps": [
-            {
-              "msg": "知らんぷりして通り過ぎた。"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "e4",
-      "name": "呪いの宝箱",
-      "text": "黒くよどんだ宝箱がある。開けると、よくないことが起きそうだ。",
-      "solo": true,
-      "choices": [
-        {
-          "label": "開ける（体力－8、カード1枚）",
-          "steps": [
-            {
-              "hp": -8
-            },
-            {
-              "card": 1
-            }
-          ]
-        },
-        {
-          "label": "開けない",
-          "steps": [
-            {
-              "msg": "見なかったことにした。"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "e5",
-      "name": "賭け",
-      "text": "旅人が、さいころ勝負をもちかけてきた。",
-      "solo": true,
-      "choices": [
-        {
-          "label": "10コインを賭ける（当たれば2倍）",
-          "need": {
-            "coin": 10
-          },
-          "steps": [
-            {
-              "chance": 50,
-              "then": [
-                {
-                  "coin": 10
-                },
-                {
-                  "msg": "大当たり！"
-                }
-              ],
-              "else": [
-                {
-                  "coin": -10
-                },
-                {
-                  "msg": "はずれ…。"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "label": "やめておく",
-          "steps": [
-            {
-              "msg": "勝負は断った。"
-            }
-          ]
-        }
-      ]
-    }
-  ],
-  "cursedChestPercent": 20
+"_note": "？イベントのマスで起きる出来事。この表に1件足すだけで、新しいイベントが増える（名前・文章・数値は仮）。id＝e1〜は前からの4つ、c〜はどの階でも出る14個、f101〜・f201〜・f301〜は各階だけの12個ずつ。placed:true は、くじで選ばず、地図を作るときに置くイベント（錬金の釜 a01。各階に potsPerFloor か所）。solo:false は、仲間がいるときだけ出る。floors を書くと、その階にだけ出る。kind＝good（良い）／mixed（損と得の両方）／bad（悪い）。gamble＝賭けのイベント（「ギャンブルマス」を強くするカードが効く）。art＝背景の絵の中身（絵は src/client/art/events/<id>.webp。無いイベントは、その階の背景になる）。同じイベントは、1回の挑戦に1度だけ。関係のある2人のイベントは data/ties.json。cursedChestPercent は、宝箱のマスが「呪いの宝箱」（id が e4 のイベント）に変わる割合（％）。summon は、イベントでもらう召喚獣。祠（e2）は、ユーザーが選ばなかったので外してある（必要なら、表に戻せる）。",
+"_steps": "steps の種類：merge（デッキの2枚を選んで合成する回数。戦いのあとも残る）／hp（体力を増減。0には落ちない）／hpAll（全員の体力。倒れている人は起こさない）／maxHp（体力の上限を増減。挑戦が終わるまで）／coin（コインを増減）／card（ご褒美のカード）／upgrade（カードを強くする枚数）／relic（持っていないレリック）／item（アイテムの数、または決まった1つの id。持ちきれないときは無し）／reveal（歩いて何マス先までが地図に見えるか）／next（次の戦いだけの効果：atk 攻撃・def 守りカードの守り・block 最初の守り・energy 最初の番のエネルギー・draw 最初の番に引く枚数・counter 最初の番の反撃・luck 成功率・summon 召喚獣・poison 敵の毒・weak 敵の弱体・foeAtk 敵の攻撃・bleed 敵の出血[ダメージ,番の数]）／fight（戦いになる。勝つと、いつものごほうびと、この中の効果）／chance（確率％で then、外れたら else）／msg（結果の文）。choice の need.coin は、必要なコイン（払う分は steps で coin のマイナスにする）。who＝そのキャラだけに出る選択肢。boost＝そのパッシブ（p）を選んでいると、さらに起きること（luck は、その選択肢の成功率の上乗せ）。パッシブを選ぶ仕組みは、まだゲームに無い",
+"cursedChestPercent": 20,
+"potsPerFloor": 1,
+"summon": {"name":"子狼","a":3,"turns":3},
+"events": [
+{"id": "a01", "name": "錬金の釜", "placed": true, "kind": "good", "art": "石の部屋のまん中に、大きな鉄の釜。青白く光る湯がゆっくり回り、カードが2枚、沈みかけている", "text": "大きな釜の中で、青白い湯がゆっくり回っている。カードを2枚入れると、溶けて1枚になるという。", "choices": [{"label": "カードを入れる", "steps": [{"merge": 1}, {"msg": "湯の色が変わった。さあ、どの2枚を入れよう。"}]}, {"label": "入れずに立ち去る", "steps": [{"msg": "釜は、静かに煮えつづけている。"}]}]},
+{"id":"e1","name":"泉","text":"澄んだ泉がわいている。","solo":true,"choices":[
+{"label":"飲む","steps":[{"hp":8},{"msg":"体が軽くなった。"}]},
+{"label":"水をくむ","steps":[{"upgrade":1}]}]},
+{"id":"e3","name":"謎の人","text":"ほら穴から、フードの人が声をかけてきた。","solo":true,"choices":[
+{"label":"話を聞く","steps":[{"card":1}]},
+{"label":"手伝う","steps":[{"hp":-6},{"coin":20}]},
+{"label":"無視する","steps":[{"msg":"知らんぷりして通り過ぎた。"}]}]},
+{"id":"e4","name":"呪いの宝箱","text":"黒くよどんだ宝箱がある。開けると、よくないことが起きそうだ。","solo":true,"choices":[
+{"label":"開ける","steps":[{"hp":-8},{"card":1}]},
+{"label":"開けない","steps":[{"msg":"見なかったことにした。"}]}]},
+{"id":"e5","name":"賭け","text":"旅人が、さいころ勝負をもちかけてきた。","solo":true,"gamble":true,"choices":[
+{"label":"10コインを賭ける","need":{"coin":10},"steps":[{"chance":50,"then":[{"coin":10},{"msg":"大当たり！"}],"else":[{"coin":-10},{"msg":"はずれ…。"}]}]},
+{"label":"やめておく","steps":[{"msg":"勝負は断った。"}]}]},
+{"id":"c01","name":"灯火隊の野営跡","kind":"good","art":"石の広間。しぼんだ天幕と、消えたたき火。ランタンの印の旗","text":"古いたき火の跡に、灯火隊の旗が立っている。荷物が、そのまま残されていた。","choices":[
+{"label":"荷物を調べる","steps":[{"item":1},{"msg":"まだ使える物が、一つだけあった。"}]},
+{"label":"たき火を起こす","steps":[{"hp":8},{"msg":"七年ぶりの火が、ゆっくり燃えた。"}]},
+{"who":"noa","label":"隊の旗を立て直す","steps":[{"maxHp":3},{"hp":4},{"msg":"「待たせたな」と、旗に声をかけた。"}],"boost":{"p":"noa-1A","steps":[{"maxHp":2}]}},
+{"who":"berta","label":"残り物で汁を作る","steps":[{"hpAll":8},{"msg":"「昔も、こうやって食べさせたんだよ」"}],"boost":{"p":"berta-1B","steps":[{"next":{"block":5}}]}}]},
+{"id":"c02","name":"ひかり苔の寝床","kind":"good","art":"丸い小部屋の床一面に、青白く光る苔。天井から細い水","text":"やわらかな苔が、青白く光っている。ここだけ、迷宮の息づかいが静かだ。","choices":[
+{"label":"横になって休む","steps":[{"hp":9},{"msg":"目を閉じると、すぐに眠れた。"}]},
+{"label":"苔を集める","steps":[{"coin":12},{"msg":"明かりの代わりに、よく売れる。"}]},
+{"who":"yuno","label":"苔を薬に煎じる","steps":[{"hp":9},{"item":"i1"},{"msg":"苦いけれど、よく効く薬ができた。"}],"boost":{"p":"yuno-1B","steps":[{"hp":4}]}},
+{"who":"kanna","label":"包帯に苔を詰める","steps":[{"hp":9},{"next":{"block":6}},{"msg":"包帯が、ほんのり光っている。"}],"boost":{"p":"kanna-1B","steps":[{"hp":5}]}}]},
+{"id":"c03","name":"はさまれた子獣","kind":"good","art":"崩れた石の山。すき間から、毛むくじゃらの小さな獣がのぞく","text":"毛むくじゃらの子獣が、がれきに足をはさまれて、小さく鳴いている。","choices":[
+{"label":"石をどけて助ける","steps":[{"reveal":2},{"msg":"子獣は、近くの道を案内してくれた。"}]},
+{"label":"干し肉を分ける","steps":[{"coin":10},{"msg":"お礼に、巣の宝物をくれた。"}]},
+{"who":"marin","label":"笛で落ち着かせる","steps":[{"reveal":2},{"next":{"summon":1}},{"msg":"「おうちまで、いっしょに行こうね」"}],"boost":{"p":"marin-1C","steps":[{"hp":5}]}},
+{"who":"tobi","label":"変な顔で笑わせる","steps":[{"coin":10},{"next":{"luck":10}},{"msg":"獣の笑い声を、はじめて聞いた。"}],"boost":{"p":"tobi-1A","steps":[{"next":{"luck":10}}]}}]},
+{"id":"c04","name":"忘れられた武器棚","kind":"good","art":"壁ぎわの長い武器棚。さびた武器の中に、一本だけ光る剣","text":"さびた武器が並ぶ棚。一本だけ、昨日手入れしたように光っている。","choices":[
+{"label":"光る剣で練習する","steps":[{"upgrade":1},{"msg":"手になじむ。体が動きを覚えた。"}]},
+{"label":"売れそうな物を選ぶ","steps":[{"coin":13},{"msg":"さびを落とせば、値がつく。"}]},
+{"who":"tomoe","label":"剣を借りて型をさらう","steps":[{"upgrade":1},{"next":{"atk":2}},{"msg":"静かに礼をして、剣を棚に戻した。"}],"boost":{"p":"tomoe-1A","steps":[{"next":{"atk":1}}]}},
+{"who":"zanku","label":"一番重い剣を振る","steps":[{"upgrade":1},{"next":{"energy":1}},{"msg":"棚が、風だけで倒れた。"}],"boost":{"p":"zanku-1B","steps":[{"next":{"atk":2}}]}}]},
+{"id":"c05","name":"息をする壁","kind":"mixed","art":"ふくらんで縮む石の壁。目地のすき間の奥に、小さな光","text":"壁が、ゆっくりふくらんでは縮む。すき間の奥で、何かが光った。","choices":[
+{"label":"手を差しこむ","steps":[{"chance":60,"then":[{"card":1},{"msg":"指の先に、カードがふれた。"}],"else":[{"hp":-6},{"msg":"壁が、がちりと閉じた。"}]}]},
+{"label":"刃物でこじ開ける","steps":[{"hp":-4},{"coin":14},{"msg":"壁が身ぶるいして、石が降ってきた。"}]},
+{"who":"kiri","label":"息が止まる間に抜き取る","steps":[{"card":1},{"msg":"壁は、何も気づかなかった。"}],"boost":{"p":"kiri-1C","steps":[{"coin":8}]}},
+{"who":"zakuro","label":"鎌で浅く切る","steps":[{"coin":14},{"next":{"bleed":[1,2]}},{"msg":"「おや、壁にも血が流れてるぜ」"}],"boost":{"p":"zakuro-1A","steps":[{"coin":8}]}}]},
+{"id":"c06","name":"三つの杯","kind":"mixed","gamble":true,"art":"布を敷いた石の台に、伏せた杯が三つ。仮面の男の手元だけが明るい","text":"仮面の男が、杯を三つ伏せた。「玉の場所を当てたら、倍にして返そう」","choices":[
+{"label":"12コインを賭ける","need":{"coin":12},"steps":[{"chance":50,"then":[{"coin":12},{"msg":"男が、くやしそうに杯を開けた。"}],"else":[{"coin":-12},{"msg":"杯の下は、空だった。"}]}]},
+{"label":"断って通りすぎる","steps":[{"msg":"仮面の奥の目が、少し笑った。"}]},
+{"who":"lotta","label":"24コインを賭ける","need":{"coin":24},"steps":[{"chance":60,"then":[{"coin":30},{"msg":"「貯めて、増やして。ほらね」"}],"else":[{"coin":-24},{"msg":"「うそでしょ、もう一回」"}]}],"boost":{"p":"lotta-1A","steps":[{"coin":5}]}},
+{"who":"jack","label":"笑って12コインを賭ける","need":{"coin":12},"steps":[{"chance":65,"then":[{"coin":18},{"msg":"「顔に出てるぜ、仮面のだんな」"}],"else":[{"coin":-12},{"msg":"「はは、やられた」"}]}],"boost":{"p":"jack-1A","luck":10}}]},
+{"id":"c07","name":"めくれる本棚","kind":"mixed","art":"天井まで続く本棚。何冊もの本が、風もないのにめくれている","text":"本が、ひとりでに頁をめくっている。読めるのは、一冊だけのようだ。","choices":[
+{"label":"赤い本を読む","steps":[{"hp":-5},{"card":1},{"msg":"文字が、指にかみついた。"}]},
+{"label":"青い本を読む","steps":[{"upgrade":1},{"next":{"foeAtk":1}},{"msg":"読む声が、敵にも聞こえたらしい。"}]},
+{"who":"nero","label":"呪いの本に読ませる","steps":[{"card":1},{"next":{"poison":2}},{"msg":"「お前、読むのだけは早いよな」"}],"boost":{"p":"nero-1B","steps":[{"next":{"draw":1}}]}},
+{"who":"vio","label":"目次から地図を探す","steps":[{"upgrade":1},{"reveal":3},{"msg":"「この写本、道がのっています」"}],"boost":{"p":"vio-1B","steps":[{"next":{"atk":1}}]}}]},
+{"id":"c08","name":"おくれる水鏡","kind":"mixed","art":"暗い床の大きな水たまり。映った人影だけが、手招きしている","text":"水に映る自分が、少しおくれて動く。やがて、手招きを始めた。","choices":[
+{"label":"手をのばす","steps":[{"chance":50,"then":[{"maxHp":4},{"msg":"映った自分が、力を分けてくれた。"}],"else":[{"hp":-7},{"msg":"冷たい手に、引きこまれかけた。"}]}]},
+{"label":"底のコインだけ拾う","steps":[{"coin":8},{"msg":"映った自分が、肩をすくめた。"}]},
+{"who":"kuroe","label":"少し先の自分に聞く","steps":[{"reveal":2},{"next":{"energy":1}},{"msg":"「次の角は、右がいいみたい」"}],"boost":{"p":"kuroe-1B","steps":[{"next":{"energy":1}}]}},
+{"who":"rei","label":"映る自分と手合わせする","steps":[{"upgrade":1},{"msg":"おたがいに、一度も当たらなかった。"}],"boost":{"p":"rei-1C","steps":[{"next":{"block":6}}]}}]},
+{"id":"c09","name":"行きだおれの旅人","kind":"mixed","art":"細い通路の壁ぎわに、荷物を抱えてうずくまる旅人。落ちた水筒","text":"壁ぎわに、旅人がうずくまっている。「水を……」と、かすれた声がした。","choices":[
+{"label":"手当てをする","steps":[{"hp":-5},{"item":1},{"coin":8},{"msg":"旅人は、何度も頭を下げて去った。"}]},
+{"label":"荷物だけもらう","steps":[{"coin":18},{"next":{"foeAtk":2}},{"msg":"背中に、視線がささる。"}]},
+{"who":"carlo","label":"だまって、そばにいる","steps":[{"hp":-4},{"relic":1},{"msg":"旅人は礼に、大事な品を差し出した。"}],"boost":{"p":"carlo-1C","steps":[{"hp":4}]}},
+{"who":"yohan","label":"気つけ薬を売る","steps":[{"coin":20},{"msg":"「助けたんだ、お代はもらうさ」"}],"boost":{"p":"yohan-1C","steps":[{"item":"i1"}]}}]},
+{"id":"c10","name":"歯ぎしりの扉","kind":"mixed","art":"閉じかけた厚い石の扉。すき間の向こうに、宝箱と金貨","text":"石の扉が、歯ぎしりのような音で閉じていく。中に、宝が見える。","choices":[
+{"label":"すべりこむ","steps":[{"chance":50,"then":[{"relic":1},{"msg":"閉じる前に、つかんで転がり出た。"}],"else":[{"hp":-7},{"msg":"肩をはさまれ、何も取れなかった。"}]}]},
+{"label":"こぼれた金貨を拾う","steps":[{"coin":8},{"msg":"扉は、満足そうに閉じた。"}]},
+{"who":"noa","label":"扉を盾で支える","steps":[{"hp":-3},{"relic":1},{"msg":"「急がなくていい。俺が持ってる」"}],"boost":{"p":"noa-1B","steps":[{"hp":3}]}},
+{"who":"zanku","label":"扉ごとたたき斬る","steps":[{"hp":-6},{"relic":1},{"coin":8},{"msg":"「……開いた」"}],"boost":{"p":"zanku-1A","steps":[{"next":{"atk":2}}]}}]},
+{"id":"c11","name":"影の物まね師","kind":"mixed","art":"たいまつの前の広間。自分と同じ形の影が、床から立ち上がる","text":"自分とそっくりの影が、道をふさいで構えた。まねをしているらしい。","choices":[
+{"label":"正面から戦う","steps":[{"fight":[{"upgrade":1}]},{"msg":"影が、こちらより先に動いた。"}]},
+{"label":"変な動きでまどわせる","steps":[{"chance":60,"then":[{"coin":12},{"msg":"影は足がもつれて、消えた。"}],"else":[{"hp":-5},{"msg":"影のほうが、うまかった。"}]}]},
+{"who":"rei","label":"わざと空振りさせる","steps":[{"coin":12},{"next":{"block":5}},{"msg":"影は、最後まで当てられなかった。"}],"boost":{"p":"rei-1B","steps":[{"hp":4}]}},
+{"who":"dario","label":"先に殴らせて、倍で返す","steps":[{"hp":-4},{"upgrade":1},{"coin":10},{"msg":"「まねするなら、ここまでやれ！」"}],"boost":{"p":"dario-1A","steps":[{"coin":8}]}}]},
+{"id":"c12","name":"落ちてくる天井","kind":"bad","art":"低くなった天井と、舞う砂。奥に、小さな出口の光","text":"低いうなり声とともに、天井がゆっくり下がってくる。出口は、先だ。","choices":[
+{"label":"全力で走る","steps":[{"chance":50,"then":[{"msg":"ぎりぎりで、すべり出た。"}],"else":[{"hp":-10},{"msg":"石のかけらが、背中に降った。"}]}]},
+{"label":"はって進む","steps":[{"hp":-5},{"msg":"すりむきながら、なんとか抜けた。"}]},
+{"who":"berta","label":"盾を屋根にする","steps":[{"hp":-2},{"msg":"「ほら、頭を下げて。ゆっくりでいいよ」"}],"boost":{"p":"berta-1C","steps":[{"next":{"block":5}}]}},
+{"who":"kiri","label":"音もなくかけ抜ける","steps":[{"msg":"砂ぼこりだけが、後に残った。"}],"boost":{"p":"kiri-1B","steps":[{"next":{"draw":1}}]}}]},
+{"id":"c13","name":"力をすう霧","kind":"bad","art":"通路の足もとにたまる、紫の濃い霧。壁の穴から、ふき出している","text":"紫の霧が、足にまとわりつく。すいこむと、体から力が抜けていく。","choices":[
+{"label":"息を止めて走る","steps":[{"hp":-6},{"msg":"最後のところで、少しすってしまった。"}]},
+{"label":"うすくなるまで待つ","steps":[{"next":{"energy":-1}},{"msg":"待つあいだに、足がしびれた。"}]},
+{"who":"yohan","label":"霧をびんに詰める","steps":[{"next":{"poison":2}},{"msg":"「毒も、ただなら悪くない」"}],"boost":{"p":"yohan-1A","steps":[{"next":{"poison":2}}]}},
+{"who":"nero","label":"本に霧を食わせる","steps":[{"hp":-2},{"next":{"poison":3}},{"msg":"「残さず食えよ。……げっぷするな」"}],"boost":{"p":"nero-1C","steps":[{"hp":2}]}}]},
+{"id":"c14","name":"取り立ての手","kind":"bad","art":"床から生えた、たくさんの石の手。指の間に、古い金貨","text":"床から石の手がいくつも生えて、足と財布をつかんだ。「置いていけ」","choices":[
+{"label":"12コインを渡す","need":{"coin":12},"steps":[{"coin":-12},{"msg":"手は、ていねいにお辞儀をした。"}]},
+{"label":"ふりほどく","steps":[{"hp":-6},{"msg":"足首に、指の跡が残った。"}]},
+{"who":"lotta","label":"4コインに値切る","need":{"coin":4},"steps":[{"coin":-4},{"msg":"「端数は、おまけしてよね」"}],"boost":{"p":"lotta-1C","steps":[{"next":{"block":5}}]}},
+{"who":"noel","label":"手と勝負する","steps":[{"chance":60,"then":[{"coin":15},{"msg":"「……では、いただきます」"}],"else":[{"hp":-7},{"msg":"指を、強くにぎられた。"}]}],"boost":{"p":"noel-1A","luck":15}}]},
+
+{"id":"f101","name":"灯火隊の道しるべ","kind":"good","floors":[1],"art":"石の回廊の曲がり角。壁に、炭で書いた矢印とランタンの印","text":"壁に、炭で書いた字が残っている。「この先、右が安全。灯火隊」","choices":[
+{"label":"矢印をたどる","steps":[{"reveal":3},{"msg":"七年前の道は、まだ生きていた。"}]},
+{"label":"壁の裏をさがす","steps":[{"coin":12},{"msg":"石の裏に、小さな包みがあった。"}]},
+{"who":"vio","label":"昔の自分の字を読み解く","steps":[{"reveal":3},{"next":{"draw":1}},{"msg":"「字が、ずいぶん急いでいますね」"}],"boost":{"p":"vio-1A","steps":[{"next":{"atk":2}}]}},
+{"who":"jack","label":"隠し場所を開ける","steps":[{"coin":12},{"item":1},{"msg":"「補給係の秘密さ。だまっててくれよ」"}],"boost":{"p":"jack-1C","steps":[{"coin":6}]}}]},
+{"id":"f102","name":"日のさす中庭","kind":"good","floors":[1],"art":"割れた天井から落ちる光の柱。石畳のすき間に、白い小さな花","text":"天井の割れ目から、本物の日の光がさしている。小さな花が咲いていた。","choices":[
+{"label":"日なたで休む","steps":[{"hp":9},{"msg":"外のにおいを、少し思い出した。"}]},
+{"label":"花をつんで売る","steps":[{"coin":12},{"msg":"迷宮の花は、めずらしいらしい。"}]},
+{"who":"yuno","label":"花で薬を作る","steps":[{"hp":9},{"item":"i1"},{"msg":"「少しだけ、分けてくださいね」"}],"boost":{"p":"yuno-1A","steps":[{"hp":4}]}},
+{"who":"kanna","label":"花に顔を近づける","steps":[{"hp":7},{"maxHp":2},{"msg":"「痛くないけど、においは、わかる」"}],"boost":{"p":"kanna-1C","steps":[{"next":{"block":5}}]}}]},
+{"id":"f103","name":"石工の作業場","kind":"good","floors":[1],"art":"作りかけの石像が並ぶ部屋。作業台に、のみと砥石","text":"作りかけの石像と、道具が並んでいる。砥石は、まだ十分に使える。","choices":[
+{"label":"刃を研ぐ","steps":[{"upgrade":1},{"msg":"石像たちが、じっと見ている。"}]},
+{"label":"道具箱を開ける","steps":[{"item":1},{"msg":"誰かの大事な道具だったようだ。"}]},
+{"who":"noa","label":"盾のへこみを直す","steps":[{"upgrade":1},{"next":{"block":6}},{"msg":"「これで、また前に立てる」"}],"boost":{"p":"noa-1C","steps":[{"next":{"def":2}}]}},
+{"who":"zakuro","label":"鎌のぎざぎざを増やす","steps":[{"upgrade":1},{"next":{"bleed":[1,3]}},{"msg":"「痛そうだろ？　痛いんだよ」"}],"boost":{"p":"zakuro-1B","steps":[{"next":{"atk":1}}]}}]},
+{"id":"f104","name":"ねずみの行列","kind":"good","floors":[1],"art":"回廊の壁ぞいを進む、ねずみの長い列。光る物をくわえている","text":"ねずみたちが、光る物をくわえて行進している。どこかへ運ぶらしい。","choices":[
+{"label":"後をつける","steps":[{"coin":13},{"msg":"巣の前に、金貨の山があった。"}]},
+{"label":"列が通るのを待つ","steps":[{"reveal":2},{"msg":"通ってきた道が、足あとで分かった。"}]},
+{"who":"marin","label":"笛で列に加わる","steps":[{"item":1},{"reveal":2},{"msg":"「これ、くれるの？　ありがとう」"}],"boost":{"p":"marin-1B","steps":[{"next":{"summon":1}}]}},
+{"who":"tobi","label":"先頭で行進する","steps":[{"coin":13},{"hp":5},{"msg":"ねずみたちの拍手は、とても小さい。"}],"boost":{"p":"tobi-1C","steps":[{"next":{"luck":10}}]}}]},
+{"id":"f105","name":"首なしの騎士像","kind":"mixed","floors":[1],"art":"ひざをついた、首のない騎士の石像。両手で石の剣を差し出す","text":"首のない騎士像が、石の剣を差し出している。受け取れ、と言うように。","choices":[
+{"label":"重い剣を受け取る","steps":[{"hp":-6},{"upgrade":1},{"next":{"atk":1}},{"msg":"腕が抜けそうだ。像が、うなずいた。"}]},
+{"label":"剣を押し返す","steps":[{"hp":4},{"msg":"像は、少しほっとしたように見えた。"}]},
+{"who":"tomoe","label":"礼をして、剣を合わせる","steps":[{"upgrade":1},{"next":{"atk":1}},{"msg":"石の剣が、澄んだ音で鳴った。"}],"boost":{"p":"tomoe-1C","steps":[{"next":{"energy":1}}]}},
+{"who":"dario","label":"自分の兜を貸してやる","steps":[{"upgrade":1},{"next":{"block":6}},{"msg":"「似合うじゃねえか。……返せよ」"}],"boost":{"p":"dario-1C","steps":[{"next":{"counter":3}}]}}]},
+{"id":"f106","name":"天秤の扉","kind":"mixed","floors":[1],"art":"扉の前の大きな天秤。片方の皿に、欠けた金貨が一枚","text":"扉の前に、大きな天秤。片方の皿に、欠けた金貨が一枚のっている。","choices":[
+{"label":"10コインをのせる","need":{"coin":10},"steps":[{"coin":-10},{"card":1},{"msg":"皿がつり合い、扉が開いた。"}]},
+{"label":"血を一しずくのせる","steps":[{"hp":-7},{"item":1},{"coin":8},{"msg":"血のほうが、金貨より重かった。"}]},
+{"who":"lotta","label":"指で皿を押す","steps":[{"card":1},{"msg":"「重さなんて、気持ちの問題よ」"}],"boost":{"p":"lotta-1B","steps":[{"coin":8}]}},
+{"who":"noel","label":"自分の命をのせる","steps":[{"hp":-9},{"relic":1},{"msg":"「軽いものですね。僕の命も」"}],"boost":{"p":"noel-1C","steps":[{"next":{"atk":3}}]}}]},
+{"id":"f107","name":"眠る大鬼","kind":"mixed","floors":[1],"art":"通路いっぱいに寝そべる大鬼。腕の下に、ふくらんだ袋","text":"通路いっぱいに、大鬼が眠っている。腕の下に、宝の袋がある。","choices":[
+{"label":"そっと袋を取る","steps":[{"chance":55,"then":[{"coin":22},{"msg":"寝言を聞きながら、袋を引き抜いた。"}],"else":[{"fight":[]},{"msg":"大鬼の目が、ぱちりと開いた。"}]}]},
+{"label":"またいで通る","steps":[{"msg":"いびきの風で、髪がゆれた。"}]},
+{"who":"kiri","label":"気配を消して取る","steps":[{"coin":22},{"msg":"大鬼は、寝返りを打っただけだった。"}],"boost":{"p":"kiri-1A","steps":[{"item":1}]}},
+{"who":"zanku","label":"起こして正面から戦う","steps":[{"fight":[{"coin":22},{"upgrade":1}]},{"msg":"「……寝ている相手は、斬らない」"}],"boost":{"p":"zanku-1C","steps":[{"next":{"atk":3}}]}}]},
+{"id":"f108","name":"石のままごと","kind":"mixed","floors":[1],"art":"小さな石の机と茶わん。一つだけ、引かれた椅子","text":"小さな机に、石の茶わんが並ぶ。空いた椅子が、ひとりでに引かれた。","choices":[
+{"label":"座って付き合う","steps":[{"hp":11},{"next":{"energy":-1}},{"msg":"気づくと、長い時間がたっていた。"}]},
+{"label":"茶わんを一つもらう","steps":[{"hp":-4},{"coin":16},{"msg":"小さな手に、ぱちんとたたかれた。"}]},
+{"who":"berta","label":"本物のお茶をいれる","steps":[{"hpAll":6},{"item":1},{"msg":"「熱いから、気をつけるんだよ」"}],"boost":{"p":"berta-1A","steps":[{"next":{"block":5}}]}},
+{"who":"carlo","label":"名前を聞いて、覚える","steps":[{"maxHp":4},{"msg":"「……忘れない」。椅子が、静かに戻った。"}],"boost":{"p":"carlo-1B","steps":[{"maxHp":2}]}}]},
+{"id":"f109","name":"五つのつぼ","kind":"mixed","gamble":true,"floors":[1],"art":"丸い台に並ぶ、五つの大きなつぼ。壁に、彫られた文字","text":"つぼが五つ。「一つだけ割れ。当たりは二つ」と、壁に彫ってある。","choices":[
+{"label":"一つ割る","steps":[{"chance":40,"then":[{"relic":1},{"msg":"かけらの中で、何かが光った。"}],"else":[{"hp":-5},{"msg":"つぼが、指にかみついた。"}]}]},
+{"label":"つぼを割らずに売る","steps":[{"coin":7},{"msg":"つぼが、不満そうにゆれた。"}]},
+{"who":"tobi","label":"五つでお手玉をする","steps":[{"chance":60,"then":[{"relic":1},{"msg":"目を回したつぼが、中身をはいた。"}],"else":[{"hp":-4},{"msg":"最後の一つが、頭に落ちた。"}]}],"boost":{"p":"tobi-1B","luck":10}},
+{"who":"yohan","label":"においで選ぶ","steps":[{"chance":65,"then":[{"relic":1},{"msg":"「毒の入ったつぼは、鼻で分かる」"}],"else":[{"msg":"「……鼻が、つまっていたかな」"}]}],"boost":{"p":"yohan-1B","steps":[{"next":{"weak":1}}]}}]},
+{"id":"f110","name":"落ちない砂時計","kind":"mixed","floors":[1],"art":"人の背より高い砂時計。止まった砂の中に、古い指輪","text":"砂の落ちない、大きな砂時計。ガラスの中に、古い指輪が見える。","choices":[
+{"label":"割って指輪を取る","steps":[{"hp":-6},{"coin":20},{"msg":"砂が、刃のように飛び散った。"}]},
+{"label":"ひっくり返す","steps":[{"chance":50,"then":[{"hp":12},{"msg":"傷が、できる前に戻った。"}],"else":[{"next":{"energy":-1}},{"msg":"急に、体が重くなった。"}]}]},
+{"who":"kuroe","label":"砂に時を返してやる","steps":[{"hp":10},{"next":{"energy":1}},{"msg":"「長いこと、待っていたのね」"}],"boost":{"p":"kuroe-1A","steps":[{"next":{"draw":1}}]}},
+{"who":"rei","label":"飛び散る砂をよけて取る","steps":[{"coin":20},{"msg":"砂つぶ一つ、羽織にふれなかった。"}],"boost":{"p":"rei-1A","steps":[{"next":{"block":5}}]}}]},
+{"id":"f111","name":"ささやく回廊","kind":"bad","floors":[1],"art":"耳の形の彫刻が並ぶ、暗く長い回廊","text":"耳もとで、仲間の声がする。「戻れ」「置いていけ」。足が、重くなる。","choices":[
+{"label":"耳をふさいで進む","steps":[{"hp":-6},{"msg":"声は、頭の中からも聞こえた。"}]},
+{"label":"10コインを置く","need":{"coin":10},"steps":[{"coin":-10},{"msg":"声は、満足して小さくなった。"}]},
+{"who":"vio","label":"声の出どころを図にする","steps":[{"reveal":2},{"msg":"「反響です。道の形が分かりました」"}],"boost":{"p":"vio-1C","steps":[{"next":{"draw":1}}]}},
+{"who":"nero","label":"うるさい、とどなり返す","steps":[{"hp":-2},{"next":{"atk":2}},{"msg":"回廊が、しんと静かになった。"}],"boost":{"p":"nero-1A","steps":[{"next":{"atk":1}}]}}]},
+{"id":"f112","name":"とげの床","kind":"bad","floors":[1],"art":"石畳から、いっせいにせり上がるとげ。奥に安全な段","text":"ふんだ石が沈み、床いっぱいに、とげがせり上がった。","choices":[
+{"label":"いそいで飛びのく","steps":[{"hp":-6},{"msg":"靴の底を、とげが抜けてきた。"}]},
+{"label":"荷物を足場にする","need":{"coin":12},"steps":[{"coin":-12},{"msg":"袋が破れて、コインが落ちていった。"}]},
+{"who":"dario","label":"ふみ折って進む","steps":[{"hp":-4},{"next":{"atk":3}},{"msg":"「先にさしたのは、そっちだからな！」"}],"boost":{"p":"dario-1B","steps":[{"next":{"atk":2}}]}},
+{"who":"yuno","label":"傷をふさぎながら進む","steps":[{"hp":-1},{"msg":"「い、痛い……けど、すぐ治します」"}],"boost":{"p":"yuno-1C","steps":[{"hp":4}]}}]},
+
+{"id":"f201","name":"歌うあばら骨","kind":"good","floors":[2],"art":"高いあばらのすき間を抜ける、青緑の風。骨がふるえている","text":"あばらの間を風が抜け、歌のように鳴っている。聞くと、足が軽い。","choices":[
+{"label":"耳をすます","steps":[{"hp":11},{"msg":"知らない歌なのに、なつかしい。"}]},
+{"label":"歌に合わせて歩く","steps":[{"next":{"energy":1}},{"msg":"足音まで、歌の一部になった。"}]},
+{"who":"marin","label":"笛で合わせる","steps":[{"hp":11},{"next":{"summon":1}},{"msg":"「この子も、さびしかったんだね」"}],"boost":{"p":"marin-2B","steps":[{"next":{"energy":1}}]}},
+{"who":"tobi","label":"骨をたたいて太鼓にする","steps":[{"hp":11},{"next":{"luck":15}},{"msg":"迷宮が、くすぐったそうにゆれた。"}],"boost":{"p":"tobi-2C","steps":[{"next":{"block":6}}]}}]},
+{"id":"f202","name":"胞子の花畑","kind":"good","floors":[2],"art":"背骨の上に広がる光る花畑。青緑の胞子が、雪のように舞う","text":"青緑の胞子が、雪のように舞っている。すっても、苦しくない。","choices":[
+{"label":"深く息をすう","steps":[{"hp":11},{"msg":"体のすみずみまで、温かくなった。"}]},
+{"label":"びんに集める","steps":[{"coin":17},{"msg":"びんの中でも、光り続けている。"}]},
+{"who":"yuno","label":"胞子を皆の傷にぬる","steps":[{"hpAll":9},{"hp":4},{"msg":"「きれい……。よかった、しみませんね」"}],"boost":{"p":"yuno-2B","steps":[{"next":{"block":6}}]}},
+{"who":"yohan","label":"その場で調合する","steps":[{"coin":17},{"item":1},{"msg":"「材料費ただ。いい仕入れだ」"}],"boost":{"p":"yohan-2C","steps":[{"next":{"poison":3}}]}}]},
+{"id":"f203","name":"迷宮の乳歯","kind":"good","floors":[2],"art":"骨の通路に落ちた、ひと抱えもある白い歯。上に、生えかけの歯","text":"床に、抜けたばかりの大きな歯が落ちている。まだ、少し温かい。","choices":[
+{"label":"かけらを持ち帰る","steps":[{"coin":17},{"msg":"見たことのない白さだ。高く売れる。"}]},
+{"label":"けずって刃を研ぐ","steps":[{"upgrade":1},{"msg":"迷宮の歯は、鉄よりかたい。"}]},
+{"who":"kanna","label":"歯にもたれて眠る","steps":[{"hp":11},{"maxHp":2},{"msg":"「あったかい。……ザンクの背中みたい」"}],"boost":{"p":"kanna-2B","steps":[{"hp":5}]}},
+{"who":"tomoe","label":"歯の先で剣を仕上げる","steps":[{"upgrade":1},{"next":{"atk":2}},{"msg":"細い剣が、白く光った。"}],"boost":{"p":"tomoe-2B","steps":[{"next":{"atk":2}}]}}]},
+{"id":"f204","name":"のまれた馬車","kind":"good","floors":[2],"art":"骨の間にはさまった、ほろ馬車。こぼれた木箱と布","text":"骨の間に、商人の馬車がはさまっている。荷は、ほとんど無事だ。","choices":[
+{"label":"荷をあさる","steps":[{"item":1},{"msg":"持ち主の名札は、もう読めない。"}]},
+{"label":"木箱を開ける","steps":[{"card":1},{"msg":"わらの中に、カードが入っていた。"}]},
+{"who":"lotta","label":"帳簿を読んで高い物を選ぶ","steps":[{"item":1},{"coin":15},{"msg":"「帳簿はうそをつかないの」"}],"boost":{"p":"lotta-2C","steps":[{"coin":10}]}},
+{"who":"berta","label":"保存食で夕飯にする","steps":[{"hpAll":8},{"card":1},{"msg":"「食べ物を残すと、ばちが当たるよ」"}],"boost":{"p":"berta-2C","steps":[{"next":{"atk":2}}]}}]},
+{"id":"f205","name":"脈打つ管","kind":"mixed","floors":[2],"art":"骨にからむ太い管。中を、光る粒が流れていく","text":"太い管が、どくどくと脈打っている。中を、光る粒が流れていく。","choices":[
+{"label":"切って粒を取る","steps":[{"hp":-7},{"coin":25},{"msg":"熱いしぶきが、腕にかかった。"}]},
+{"label":"管に手を当てる","steps":[{"chance":55,"then":[{"hp":14},{"msg":"温かい力が、流れこんできた。"}],"else":[{"hp":-7},{"msg":"逆に、力を吸い取られた。"}]}]},
+{"who":"zakuro","label":"細く切って、少しずつ取る","steps":[{"coin":25},{"next":{"bleed":[2,2]}},{"msg":"「血の扱いなら、まかせな」"}],"boost":{"p":"zakuro-2B","steps":[{"hp":6}]}},
+{"who":"carlo","label":"管を布でしばる","steps":[{"hp":12},{"msg":"「……痛かったな」。脈が、静かになった。"}],"boost":{"p":"carlo-2A","steps":[{"next":{"block":6}}]}}]},
+{"id":"f206","name":"骨の闘技場","kind":"mixed","floors":[2],"art":"あばらに囲まれた丸い広場。骨の観客が、段の上に並ぶ","text":"あばらに囲まれた広場。骨の観客が、床を鳴らして戦いを待っている。","choices":[
+{"label":"戦ってみせる","steps":[{"fight":[{"relic":1}]},{"msg":"かわいた拍手が、鳴りひびいた。"}]},
+{"label":"観客にまぎれる","steps":[{"hp":-3},{"coin":10},{"msg":"押されながら、落ちた金貨を拾った。"}]},
+{"who":"zanku","label":"一番強い相手を呼ぶ","steps":[{"fight":[{"relic":1},{"coin":15}]},{"msg":"「……一人で、いい」"}],"boost":{"p":"zanku-2C","steps":[{"next":{"atk":3}}]}},
+{"who":"dario","label":"まとめて来い、とさけぶ","steps":[{"fight":[{"relic":1},{"upgrade":1}]},{"msg":"「殴った数だけ、返してやる！」"}],"boost":{"p":"dario-2A","steps":[{"next":{"counter":4}}]}}]},
+{"id":"f207","name":"灯火隊の日記","kind":"mixed","floors":[2],"art":"骨のくぼみに落ちた、濡れた日記。かたわらに、割れたランタン","text":"濡れた日記が落ちている。最後の頁だけ、字がひどく乱れていた。","choices":[
+{"label":"最後まで読む","steps":[{"hp":-5},{"upgrade":1},{"msg":"読み終えると、手がふるえていた。"}]},
+{"label":"そっと閉じる","steps":[{"hp":5},{"msg":"いつか、読むべき人に渡そう。"}]},
+{"who":"vio","label":"作戦の失敗を書き足す","steps":[{"upgrade":1},{"reveal":3},{"msg":"「同じ間違いは、もうしません」"}],"boost":{"p":"vio-2C","steps":[{"next":{"draw":1}}]}},
+{"who":"carlo","label":"書かれた名を読み上げる","steps":[{"maxHp":3},{"hp":6},{"msg":"一人ずつ、ゆっくりと。"}],"boost":{"p":"carlo-2B","steps":[{"next":{"atk":2}}]}}]},
+{"id":"f208","name":"骨さいころの番人","kind":"mixed","gamble":true,"floors":[2],"art":"骨の机をはさんで座る骸骨。手の中に、大きなさいころ","text":"骸骨が、さいころを鳴らした。「金を賭けるか、命を賭けるか、選びな」","choices":[
+{"label":"15コインを賭ける","need":{"coin":15},"steps":[{"chance":50,"then":[{"coin":20},{"msg":"骸骨のあごが、かくんと外れた。"}],"else":[{"coin":-15},{"msg":"骸骨が、かたかたと笑った。"}]}]},
+{"label":"体力を賭ける","steps":[{"chance":50,"then":[{"relic":1},{"msg":"「持っていけ。いい度胸だ」"}],"else":[{"hp":-9},{"msg":"さいころの目が、赤く光った。"}]}]},
+{"who":"jack","label":"さいころを借りて振る","need":{"coin":15},"steps":[{"chance":65,"then":[{"coin":25},{"msg":"「ほらな。さいころはオレが好きなんだ」"}],"else":[{"coin":-15},{"msg":"「負けても笑う。それがオレさ」"}]}],"boost":{"p":"jack-2A","luck":10}},
+{"who":"noel","label":"眼鏡を外し、命を賭ける","steps":[{"chance":60,"then":[{"relic":1},{"coin":10},{"msg":"「もう終わりですか？」"}],"else":[{"hp":-9},{"msg":"「……次は、勝ちます」"}]}],"boost":{"p":"noel-2A","steps":[{"hp":5}]}}]},
+{"id":"f209","name":"壁の眼","kind":"mixed","floors":[2],"art":"骨の壁に開いた、大きな一つの眼。ひとみに、道が映っている","text":"壁に大きな眼が開き、こちらを見た。ひとみの奥に、道が映っている。","choices":[
+{"label":"見つめ返す","steps":[{"hp":-5},{"reveal":4},{"msg":"まばたきを我慢した。頭が痛い。"}]},
+{"label":"布をかけてやる","steps":[{"hp":7},{"next":{"foeAtk":1}},{"msg":"眼は眠ったが、寝言で敵を呼んだ。"}]},
+{"who":"kuroe","label":"眼に映る明日を読む","steps":[{"reveal":4},{"next":{"energy":1}},{"msg":"「あなたも、先が見えてしまうのね」"}],"boost":{"p":"kuroe-2B","steps":[{"next":{"atk":2}}]}},
+{"who":"rei","label":"見られない角を歩く","steps":[{"reveal":3},{"next":{"block":8}},{"msg":"眼は、最後まで探していた。"}],"boost":{"p":"rei-2C","steps":[{"next":{"weak":1}}]}}]},
+{"id":"f210","name":"ぬわれた扉","kind":"mixed","floors":[2],"art":"骨の枠にはまった扉。口のように、太い糸でぬわれている","text":"扉が、口のように太い糸でぬわれている。内側から、誰かがたたく。","choices":[
+{"label":"糸を切る","steps":[{"chance":50,"then":[{"card":1},{"coin":10},{"msg":"中には誰もいない。荷物だけがあった。"}],"else":[{"fight":[]},{"msg":"出てきたのは、人ではなかった。"}]}]},
+{"label":"外から声をかける","steps":[{"hp":6},{"msg":"たたく音が、やさしくなった。"}]},
+{"who":"kanna","label":"素手で糸を引きちぎる","steps":[{"hp":-4},{"card":1},{"coin":15},{"msg":"「指、切れてる。……へいき」"}],"boost":{"p":"kanna-2A","steps":[{"next":{"atk":3}}]}},
+{"who":"nero","label":"呪いを逆さに読む","steps":[{"card":1},{"coin":10},{"msg":"「ほどけろ。……ほらな、簡単だろ」"}],"boost":{"p":"nero-2B","steps":[{"next":{"atk":3}}]}}]},
+{"id":"f211","name":"閉じるあばら","kind":"bad","floors":[2],"art":"両側からせまる、大きなあばら骨。細くなっていく道","text":"迷宮が大きく息をはき、あばらの道が、左右からせまってきた。","choices":[
+{"label":"すき間を走る","steps":[{"chance":50,"then":[{"msg":"骨の先が、服をかすめただけだった。"}],"else":[{"hp":-12},{"msg":"息ができないほど、しめつけられた。"}]}]},
+{"label":"体を縮めて耐える","steps":[{"hp":-7},{"msg":"次に息をすうまで、長かった。"}]},
+{"who":"noa","label":"盾を横にはさむ","steps":[{"hp":-2},{"next":{"block":5}},{"msg":"「今のうちに通れ！」"}],"boost":{"p":"noa-2A","steps":[{"next":{"block":5}}]}},
+{"who":"tomoe","label":"骨の継ぎ目を斬る","steps":[{"hp":-2},{"next":{"atk":2}},{"msg":"一太刀で、道が広がった。"}],"boost":{"p":"tomoe-2C","steps":[{"next":{"block":6}}]}}]},
+{"id":"f212","name":"酸の池","kind":"bad","floors":[2],"art":"黄緑に泡立つ池。骨の柱だけが、水面から出ている","text":"道が、すっぱいにおいの池に沈んでいる。靴の先から、煙が上がった。","choices":[
+{"label":"いそいで渡る","steps":[{"hp":-8},{"msg":"靴も足も、ひりひりする。"}]},
+{"label":"荷物を足場にする","need":{"coin":18},"steps":[{"coin":-18},{"msg":"荷物は、あっという間に溶けた。"}]},
+{"who":"kiri","label":"柱を伝って越える","steps":[{"msg":"水面に、波ひとつ立たなかった。"}],"boost":{"p":"kiri-2A","steps":[{"next":{"energy":1}}]}},
+{"who":"marin","label":"獣の背に乗せてもらう","steps":[{"next":{"summon":1}},{"msg":"「落とさないでね。……うん、いい子」"}],"boost":{"p":"marin-2C","steps":[{"next":{"block":6}}]}}]},
+
+{"id":"f301","name":"静かな心音","kind":"good","floors":[3],"art":"赤紫のやわらかな壁に囲まれた、丸いくぼみ。ゆっくりした光","text":"ここだけ、鼓動がゆっくりで温かい。誰かの胸で眠るようだ。","choices":[
+{"label":"目を閉じて休む","steps":[{"hp":13},{"msg":"迷宮にも、やさしい場所がある。"}]},
+{"label":"鼓動に合わせて構える","steps":[{"next":{"energy":1,"block":5}},{"msg":"体の中の音が、そろっていく。"}]},
+{"who":"yuno","label":"迷宮のために祈る","steps":[{"hpAll":10},{"maxHp":2},{"msg":"「あなたも、痛かったんですね」"}],"boost":{"p":"yuno-3B","steps":[{"next":{"block":8}}]}},
+{"who":"tobi","label":"鼓動に合わせておどる","steps":[{"hp":13},{"next":{"luck":15}},{"msg":"鼓動が、一回だけ、はねた。"}],"boost":{"p":"tobi-3A","steps":[{"next":{"atk":3}}]}}]},
+{"id":"f302","name":"消えないランタン","kind":"good","floors":[3],"art":"赤い根の間に置かれた、灯火隊のランタン。小さな火が、まだ燃えている","text":"灯火隊のランタンが、七年の間、消えずに燃えていた。","choices":[
+{"label":"灯で体を温める","steps":[{"hp":13},{"msg":"小さな火なのに、とても温かい。"}]},
+{"label":"灯で先を照らす","steps":[{"reveal":4},{"msg":"影が、道をゆずるように下がった。"}]},
+{"who":"noa","label":"皆の分まで高くかかげる","steps":[{"reveal":4},{"maxHp":3},{"msg":"「聞こえるか。迎えに来たぞ」"}],"boost":{"p":"noa-3C","steps":[{"hp":8}]}},
+{"who":"carlo","label":"灯を守った人をとむらう","steps":[{"relic":1},{"msg":"「……長い番だった。もう、休め」"}],"boost":{"p":"carlo-3A","steps":[{"next":{"block":8}}]}}]},
+{"id":"f303","name":"迷宮が見る夢","kind":"good","floors":[3],"art":"脈打つ壁に映る、青い空と草原。遠くに、小さな獣の群れ","text":"壁に、青い空と草原が映っている。迷宮が、夢を見ているらしい。","choices":[
+{"label":"夢の中を歩く","steps":[{"upgrade":1},{"msg":"覚めても、体が軽いままだった。"}]},
+{"label":"夢の実をもらう","steps":[{"item":1},{"msg":"手の中に、本物が残っていた。"}]},
+{"who":"kuroe","label":"夢の続きを占う","steps":[{"upgrade":1},{"reveal":3},{"msg":"「この子、外へ出てみたいのね」"}],"boost":{"p":"kuroe-3C","steps":[{"next":{"draw":2}}]}},
+{"who":"marin","label":"夢の獣を呼ぶ","steps":[{"upgrade":1},{"next":{"summon":1}},{"msg":"「起きても、いっしょにいてくれる？」"}],"boost":{"p":"marin-3B","steps":[{"next":{"energy":1}}]}}]},
+{"id":"f304","name":"黒い血だまり","kind":"mixed","floors":[3],"art":"くぼんだ床にたまる黒い血。生き物のように、細い筋がのびる","text":"黒い血が、生き物のように寄ってくる。近づくだけで、熱い。","choices":[
+{"label":"片腕をひたす","steps":[{"hp":-9},{"upgrade":1},{"next":{"atk":2}},{"msg":"腕に、黒い筋がのこった。"}]},
+{"label":"布にしみこませる","steps":[{"coin":24},{"next":{"foeAtk":2}},{"msg":"血のにおいが、敵をおこらせる。"}]},
+{"who":"zakuro","label":"鎌に吸わせる","steps":[{"upgrade":1},{"next":{"bleed":[2,3]}},{"msg":"「のみすぎるなよ、相棒」"}],"boost":{"p":"zakuro-3C","steps":[{"next":{"atk":2}}]}},
+{"who":"kanna","label":"両腕までひたす","steps":[{"hp":-4},{"upgrade":2},{"msg":"「熱いって、どんな感じだったかな」"}],"boost":{"p":"kanna-3B","steps":[{"next":{"energy":1}}]}}]},
+{"id":"f305","name":"黄金の胃袋","kind":"mixed","gamble":true,"floors":[3],"art":"金貨で満ちた赤い部屋。床の中央で、口がゆっくり開閉する","text":"金貨の山の中で、床の口が開いた。「増やすか、のまれるか」","choices":[
+{"label":"20コインを投げこむ","need":{"coin":20},"steps":[{"chance":50,"then":[{"coin":30},{"msg":"口が、金貨をはき出した。"}],"else":[{"coin":-20},{"msg":"ごくり、と音がした。"}]}]},
+{"label":"少し拾って逃げる","steps":[{"hp":-4},{"coin":14},{"msg":"かかとを、軽くかまれた。"}]},
+{"who":"lotta","label":"40コインを投げこむ","need":{"coin":40},"steps":[{"chance":60,"then":[{"coin":60},{"msg":"「増えた、増えた、増えた！」"}],"else":[{"coin":-40},{"msg":"「……いまのは、投資。投資なの」"}]}],"boost":{"p":"lotta-3A","steps":[{"next":{"atk":2}}]}},
+{"who":"jack","label":"口に冗談を聞かせる","need":{"coin":20},"steps":[{"chance":70,"then":[{"coin":30},{"msg":"笑った口から、金貨がこぼれた。"}],"else":[{"coin":-20},{"msg":"「すべったか。じゃあ、しょうがない」"}]}],"boost":{"p":"jack-3B","steps":[{"next":{"energy":1}}]}}]},
+{"id":"f306","name":"七つの椅子","kind":"mixed","floors":[3],"art":"円卓を囲む七つの椅子。一つだけ、ほこりが積もっていない","text":"円卓に、椅子が七つ。一つだけ、ほこりが積もっていなかった。","choices":[
+{"label":"その椅子に座る","steps":[{"chance":50,"then":[{"maxHp":5},{"msg":"知らない誰かに、肩をたたかれた。"}],"else":[{"hp":-9},{"msg":"椅子が、違う、と言うようにきしんだ。"}]}]},
+{"label":"ほこりを払って去る","steps":[{"hp":6},{"msg":"七つとも、きれいになった。"}]},
+{"who":"vio","label":"自分の席で作戦を直す","steps":[{"upgrade":1},{"next":{"draw":1}},{"msg":"「今度は、全員で帰る作戦です」"}],"boost":{"p":"vio-3C","steps":[{"next":{"energy":1}}]}},
+{"who":"berta","label":"七人分の皿を並べる","steps":[{"hpAll":9},{"maxHp":2},{"msg":"「冷めないうちに、帰っておいで」"}],"boost":{"p":"berta-3B","steps":[{"next":{"block":8}}]}}]},
+{"id":"f307","name":"心臓に刺さる剣","kind":"mixed","floors":[3],"art":"脈打つ赤い壁に、深く刺さった古い大剣。まわりだけ、色がうすい","text":"脈打つ壁に、古い大剣が刺さっている。抜けば、迷宮が気づくだろう。","choices":[
+{"label":"力いっぱい抜く","steps":[{"fight":[{"relic":1},{"upgrade":1}]},{"msg":"壁がさけび、敵が集まってきた。"}]},
+{"label":"柄の飾りだけ外す","steps":[{"hp":-4},{"coin":20},{"msg":"壁が、びくりとふるえた。"}]},
+{"who":"zanku","label":"片手で引き抜く","steps":[{"fight":[{"relic":1},{"upgrade":1},{"coin":15}]},{"msg":"「……いい剣だ。折れなかったのか」"}],"boost":{"p":"zanku-3C","steps":[{"next":{"draw":2}}]}},
+{"who":"tomoe","label":"傷を広げずに抜く","steps":[{"upgrade":1},{"next":{"atk":3}},{"msg":"壁は、気づかずに眠っている。"}],"boost":{"p":"tomoe-3A","steps":[{"next":{"draw":1}}]}}]},
+{"id":"f308","name":"願いを聞く口","kind":"mixed","floors":[3],"art":"やわらかな壁に開いた、大きな口。まわりに、願いを書いた紙","text":"壁の口が、低く言った。「願いを一つ。代わりに、一つもらう」","choices":[
+{"label":"力を願う","steps":[{"hp":-10},{"upgrade":2},{"msg":"もらわれたのは、血だった。"}]},
+{"label":"富を願う","steps":[{"coin":32},{"next":{"energy":-1}},{"msg":"もらわれたのは、やる気だった。"}]},
+{"who":"noel","label":"父のことを聞く","steps":[{"hp":-3},{"relic":1},{"msg":"口は、小さな形見を一つ、はき出した。"}],"boost":{"p":"noel-3A","steps":[{"next":{"block":10}}]}},
+{"who":"kuroe","label":"代わりに予言を渡す","steps":[{"upgrade":1},{"coin":16},{"msg":"「あなたの明日よ。大事にしてね」"}],"boost":{"p":"kuroe-3A","steps":[{"next":{"energy":1}}]}}]},
+{"id":"f309","name":"逆さの礼拝堂","kind":"mixed","floors":[3],"art":"天井に祭壇、床に窓のある礼拝堂。ろうそくの火が、下へのびる","text":"天井に祭壇、床に窓。祈りの声まで、逆さに聞こえてくる。","choices":[
+{"label":"ひざをついて祈る","steps":[{"chance":50,"then":[{"hp":18},{"msg":"祈りが、正しい向きに届いた。"}],"else":[{"hp":-9},{"msg":"祈りが、逆さに返ってきた。"}]}]},
+{"label":"ろうそくを持ち帰る","steps":[{"coin":20},{"next":{"foeAtk":1}},{"msg":"火が消えると、何かが目を覚ました。"}]},
+{"who":"nero","label":"逆さの祈りを、逆さに唱える","steps":[{"hp":18},{"msg":"「ここなら、オレの魔法も治るのか」"}],"boost":{"p":"nero-3A","steps":[{"next":{"atk":3}}]}},
+{"who":"yohan","label":"香炉の灰を調べる","steps":[{"coin":20},{"item":1},{"msg":"「死者の薬、ではないか。……まあいい」"}],"boost":{"p":"yohan-3C","steps":[{"coin":10}]}}]},
+{"id":"f310","name":"早鐘の床","kind":"bad","floors":[3],"art":"波のようにうねる赤い床。壁の筋が、いっせいに明るくなる","text":"鼓動が急に速くなり、床が波打った。立っていられない。","choices":[
+{"label":"ふせて耐える","steps":[{"hp":-9},{"msg":"おさまるまで、何度も打ちつけられた。"}]},
+{"label":"波に合わせて跳ぶ","steps":[{"chance":50,"then":[{"msg":"最後の波を、きれいに越えた。"}],"else":[{"hp":-14},{"msg":"着地した所が、さらに跳ねた。"}]}]},
+{"who":"dario","label":"床を殴り返す","steps":[{"hp":-4},{"next":{"atk":3}},{"msg":"「暴れるなら、こっちも暴れるぞ！」"}],"boost":{"p":"dario-3A","steps":[{"next":{"counter":5}}]}},
+{"who":"noel","label":"目つきを変えて跳ぶ","steps":[{"chance":70,"then":[{"next":{"energy":1}},{"msg":"「波なんて、五分五分の繰り返しです」"}],"else":[{"hp":-10},{"msg":"「……読みが、浅かった」"}]}],"boost":{"p":"noel-3B","luck":15}}]},
+{"id":"f311","name":"赤い根","kind":"bad","floors":[3],"art":"壁と床からのびる、無数の赤い根。奥に、暗い穴","text":"赤い根が足にからみ、力を吸いはじめた。奥へ、引きずられていく。","choices":[
+{"label":"引きちぎる","steps":[{"hp":-9},{"msg":"ちぎった根が、まだ動いている。"}]},
+{"label":"弱るまで吸わせる","steps":[{"maxHp":-2},{"msg":"根は満足して、離れていった。"}]},
+{"who":"kiri","label":"からむ前に断つ","steps":[{"msg":"根が落ちたのは、通りすぎた後だった。"}],"boost":{"p":"kiri-3B","steps":[{"next":{"block":8}}]}},
+{"who":"zakuro","label":"根から吸い返す","steps":[{"hp":4},{"msg":"「先に手を出したのは、そっちだぜ」"}],"boost":{"p":"zakuro-3A","steps":[{"next":{"bleed":[2,2]}}]}}]},
+{"id":"f312","name":"迷宮の問い","kind":"bad","floors":[3],"art":"心臓の間の手前の、広い床。うかび上がる、赤い文字","text":"床に、文字が浮かぶ。「いちばん大事なものを、置いていけ」","choices":[
+{"label":"25コインを置く","need":{"coin":25},"steps":[{"coin":-25},{"msg":"「うそつき」と、文字が変わった。"}]},
+{"label":"だまって進む","steps":[{"hp":-10},{"msg":"胸の奥を、つかまれたように痛い。"}]},
+{"who":"rei","label":"問いごと受け流す","steps":[{"hp":-2},{"msg":"「さあ、何だろうね」"}],"boost":{"p":"rei-3A","steps":[{"next":{"block":8}}]}},
+{"who":"jack","label":"運を置いていく、と笑う","steps":[{"chance":60,"then":[{"coin":20},{"msg":"「置いてもすぐ戻ってくるのさ」"}],"else":[{"hp":-9},{"msg":"「おっと、本当に取られた」"}]}],"boost":{"p":"jack-3A","luck":15}}]}
+]
 }

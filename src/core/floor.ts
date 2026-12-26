@@ -21,7 +21,7 @@ export interface FloorState
     round: number;                 // 何歩目か（1から）
     bossFinder: number | null;     // ボスのマスに最初に入った人
     bossJoined: number[];          // 戦いに途中参加した人
-    bossHp?: number;               // ボスに負けたときの、ボスの残り体力（次に挑む人は、ここから続ける）。無ければ満タン
+    bossHp?: number;               // ボスに負けたあとの、ボスの残り体力（減らした分の一部が戻ったあとの数字。次に挑む人は、ここから続ける）。無ければ満タン
     cleared: boolean;              // ボスを倒した
     noRevive?: number[];            // 命の献上をして、この階では蘇生できない人
     memos?: Record<string, Record<number, MemoMark>>;   // 地図のメモ：マス（"x,y"）→ 書いた人 → 印。全員に見える（共有）
@@ -81,7 +81,7 @@ export function markTrod(fs: FloorState): void
     }
 }
 
-/** 飛ばして通れるマスか。商人は入るたびに店が開くだけ、宝箱と休憩所は得をするだけなので、中身が残っていても素通りしてよい。罠・戦闘・イベントは、済むまで通れない */
+/** 飛ばして通れるマスか。商人はあとからでも寄れて、宝箱と休憩所は得をするだけなので、中身が残っていても素通りしてよい。罠・戦闘・イベントは、済むまで通れない */
 const passable = (fs: FloorState, p: number, x: number, y: number): boolean =>
     ["shop", "chest", "rest"].includes(tileAt(fs, x, y)?.type ?? "wall") || isDoneFor(fs, x, y, p);
 
@@ -122,13 +122,28 @@ export function move(fs: FloorState, p: number, x: number, y: number): Entry | n
     fs.pos[p] = [x, y];
     const first = !t.seen;
     t.seen = true;
-    // 商人のマスは、入るたびに店が開く（何度でも）。ほかは、片づくまで／人ごとに一度
-    const event = t.type === "shop" ? true : isPerPlayer(t.type) ? !(t.done ?? []).includes(p) && !t.cleared : !t.cleared && t.type !== "empty" && t.type !== "start";
+    // 商人のマスは、その人が初めて来たときだけ、店が開く。2回目からは通りぬけられ、入りたいときは enterShop（変更前は、通るたびに開いて、番も終わった。#80）。ほかは、片づくまで／人ごとに一度
+    const event = t.type === "shop" ? !(t.trod ?? []).includes(p) : isPerPlayer(t.type) ? !(t.done ?? []).includes(p) && !t.cleared : !t.cleared && t.type !== "empty" && t.type !== "start";
     if (t.type === "empty" || t.type === "start") t.cleared = true;
     if (t.type === "boss" && event && fs.bossFinder === null) fs.bossFinder = p;
     // 何も起きないマス（空き・来たことのある所・済みのマス）では、番が終わらない。戦闘や出来事が起きるまで、続けて進める（2026-12-22 ユーザー決定）
     fs.step[p] = event ? "event" : "move";
     return { tile: t.type, event, first };
+}
+
+/** いま商人のマスにいて、店に入れるか（来たことのある店は、通っただけでは開かないので、自分で入る） */
+export const canEnterShop = (fs: FloorState, p: number): boolean =>
+{
+    const [x, y] = fs.pos[p] as [number, number];
+    return fs.step[p] === "move" && !fs.cleared && tileAt(fs, x, y)?.type === "shop";
+};
+
+/** いるマスの店に入る。入れなければ false。店を出ると、番が終わる（初めて来たときと同じ） */
+export function enterShop(fs: FloorState, p: number): boolean
+{
+    if (!canEnterShop(fs, p)) return false;
+    fs.step[p] = "event";
+    return true;
 }
 
 /** マスの中身を片づけた（戦いに勝った・イベントを選び終えた）。マスは「済み」になり、その人は wait になる */
@@ -197,26 +212,27 @@ export type Seen = TileType | "fog";
 export function visible(fs: FloorState, x: number, y: number): Seen
 {
     const t = tileAt(fs, x, y);
-    return t && (t.seen || t.type === "rest") ? t.type : "fog";
+    return t && (t.seen || t.known || t.type === "rest") ? t.type : "fog";
 }
 
 /**
- * 画面に描くマスか。壁は描かない。見たことのあるマスと、いま誰かの隣にあるマス（進める先）だけを描き、
- * それ以外は、真っ暗なまま（描かない）。進むと、周りが少しずつ広がる。
+ * 画面に描くマスか。壁は描かない。見たことのあるマスと、誰かが踏んだマスの隣だけを描き、それ以外は、真っ暗なまま（描かない）。進むと、周りが少しずつ広がる。
+ * 隣は、離れたあとも「？」のまま残す（変更前は、いま誰かが隣にいる間だけで、離れると消えた。道が無くなったように見えるため。#80）。踏んだ人（trod）から分かるので、セーブと通信の形は変わらない。
  */
 export function shown(fs: FloorState, x: number, y: number): boolean
 {
     const t = tileAt(fs, x, y);
     if (!t || t.type === "wall") return false;
-    if (t.seen || t.type === "rest") return true;                         // 休憩所は、はじめから地図に見える（2026-12-22 ユーザー決定）
-    return fs.players.some(p => { const q = fs.pos[p] as [number, number]; return Math.abs(q[0] - x) + Math.abs(q[1] - y) === 1; });
+    if (t.seen || t.known || t.type === "rest") return true;                         // 休憩所は、はじめから地図に見える（2026-12-22 ユーザー決定）
+    const stood = (a: number, b: number): boolean => !!tileAt(fs, a, b)?.trod?.length || fs.players.some(p => fs.pos[p]?.[0] === a && fs.pos[p]?.[1] === b);      // いまいる所も数える（踏んだ印が付くのは、操作が通ったあとなので）
+    return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([a, b]) => stood(x + a, y + b));
 }
 
 /** 通信で配る地図。まだ見ていないマスの種類は "empty" に塗りつぶす（ホストだけが本当の種類を持つ。壁と休憩所はそのまま）。ボスの場所は、見つかるまで隠す */
 export function publicView(fs: FloorState): FloorState
 {
     const copy: FloorState = JSON.parse(JSON.stringify(fs));
-    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && t.type !== "wall" && t.type !== "rest") t.type = "empty";
+    for (const row of copy.map.tiles) for (const t of row) if (!t.seen && !t.known && t.type !== "wall" && t.type !== "rest") { t.type = "empty"; delete t.eid; }      // eid も消す（残すと、錬金の釜の場所が分かってしまう）
     // ボスは、誰かが見つけたら、全員の地図に出る（見つけるまでは隠す）
     if (fs.bossFinder === null) copy.map.boss = [-1, -1];
     return copy;
@@ -240,6 +256,19 @@ export function reach(fs: FloorState, from: [number, number], range: number): Ma
         frontier = next;
     }
     return out;
+}
+
+/** 歩いて range マス先までのマスを、地図に見えるようにする（全員に見える）。新しく見えたマスの数を返す。まだ踏んでいないので、seen にはしない（「行った所へ」のアイテムの行き先に入れないため） */
+export function revealAround(fs: FloorState, p: number, range: number): number
+{
+    let n = 0;
+    for (const k of reach(fs, fs.pos[p] as [number, number], range).keys())
+    {
+        const [x, y] = k.split(",").map(Number) as [number, number], t = tileAt(fs, x, y) as Tile;
+        if (t.seen || t.known) continue;
+        t.known = true; n++;
+    }
+    return n;
 }
 
 /** スタートのマスの場所 */

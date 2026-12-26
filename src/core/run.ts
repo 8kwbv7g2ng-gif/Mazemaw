@@ -1,14 +1,17 @@
 import floors from "../../data/floors.json";
-import { cardsForChar, defaultChar } from "./characters";
+import { cardsForChar, charDef, defaultChar } from "./characters";
 import { enemiesFor, enemyIds, groupRule } from "./enemies";
-import { RELICS, RelicDef, relicSum } from "./relic";
+import { RELICS, RelicDef } from "./relic";
 import { maxHpOf, passiveOptions, passiveSum } from "./passives";
-import { bonusOf } from "./gear";
+import { battlePerks, bonusOf, perkSum } from "./gear";
+import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
-import { Battle, EnemySpec, Foe, Target, foeCount, foeHp, beginRound, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
-import { Card, chestCards, rarityWeight, starterDeck, upgradeCard, weightedOrder } from "./cards";
+import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
+import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
+import { NextFx, applyNext } from "./nextfx";
+import type { EventStep } from "./events";
 
 /**
  * 1回の挑戦（階・位置・デッキ・体力・報酬・乱数）。ただのデータ（JSON にできる）で、保存・通信・照合に使う。
@@ -32,22 +35,36 @@ import { Rng } from "./rng";
  *        （7 → 8 の変換：版の番号だけ。bossHp が無ければ、ボスは満タンから）
  *  9 …… 敵の大技に効果を付けた（2026-12-24）。戦いの敵に id（大技を引くため）、戦っている人に ail（付いている効果）、群れの敵に late・lateAt（大技をずらすために延ばした回数と、最後に延ばした番）が増えた。どれも、無ければ項目ごと無い。
  *        （8 → 9 の変換：戦っている最中の敵に、名前から id を付ける。ail と late は無いままで読める）
- *  10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
+ * 10 …… ご褒美の画面に「手に入れた物」を出すため、戦いのご褒美（ev の reward）に coin（もらったコイン）と relic（落ちたレリックの id。無ければ項目も無い）を足した。
  *        （9 → 10 の変換：版の番号だけ。選びかけの古いご褒美には記録が無いので、画面にはカードだけを出す）
- *  11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
+ * 11 …… 地図のマスに trod（そのマスに来たことのある人の番号）を足した。離れた所から一度に行けるのは、自分が踏んだマスだけなので、誰が踏んだかが要る。
  *        （10 → 11 の変換：誰が踏んだかの記録が無いので、見えているマスは、全員が踏んだことにする）
+ * 12 …… 商人を5種類にした。店のマスに mer（商人の id）と fav（得意な品の段）、安くなった品物に was（もとの値段）が増えた。
+ *        （11 → 12 の変換：もう開いている店に、重ならないように商人を割り当てる。並んでいる品物と値段は、そのまま）
+ * 13 …… イベント（data/events.json・ties.json）の新しい効果のための項目を足した。各人に hpPlus（体力の上限の増減）・next（次の戦いだけの効果）。
+ *        挑戦に used（もう起きたイベントの id）と after（人ごとの、このあと続けて起きる出来事）。
+ *        無くてもよい項目として、マスに known（見えただけのマス）と met（同じ番に着いた人）、出来事に extra（ごほうびの画面に出す文）、戦いに prize・hpPlus が増えた。
+ *        （12 → 13 の変換：hpPlus は 0、next・after は空の表、used は空の並びにする）
+ * 14 …… 強くするカードを、自分で選ぶようにした。イベントの続き（ev・after）に、種類 upgrade（選んでいるところ）が増えた。
+ *        （13 → 14 の変換：版の番号だけ。前の版では、その場で自動で強くしていたので、選びかけは無い）
+ *        続きには、錬金の釜でカードを選んでいるところ（merge）も増えた。地図の？イベントのマスには、はじめから eid（錬金の釜）が入ることがある。
+ *        （前の版のセーブでは、いまの階に釜が無い。次の階から出る）
+ * 15 …… ボスに勝つと、その戦いで合成したカードを1枚だけデッキに残せるようにした（2026-12-25 ユーザー決定）。挑戦に keep（人ごとの、残すカードの候補。選んだら消える）、
+ *        戦いに merged（ボス戦で合成したカードの記録。無くてもよい項目）が増えた。
+ *        （14 → 15 の変換：keep を空の表にする。ボス戦の途中のセーブは、読んだあとに合成した分から記録する）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 15;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; gl?: number; gx?: boolean }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
-export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery";
+export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery" | "upgrade" | "merge";
+/** upgrade：イベントでもらった「カードを1枚強くする」を、選んでいるところ（マスではなく、イベントの続き）。1枚ごとに1つ */
 /** その人が、いま選んでいる最中の出来事。back は、引き返すときに戻る場所 */
 /** at：出来事のマスの場所（宝箱は、中身をそのマスから読む） */
-/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように） */
-export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string }
+/** coin・relic：戦いのご褒美で、もう受け取った物。画面に出すための記録で、受け取りは勝ったときに済んでいる（選ぶ途中で通信が切れても、失わないように）。extra：イベントの戦いで、足してもらった物の文 */
+export interface PendingEvent { type: EventType; choices: Card[]; back: [number, number]; at?: [number, number]; eid?: string; coin?: number; relic?: string; extra?: string }
 
 export interface Run
 {
@@ -63,19 +80,27 @@ export interface Run
     ev: Record<number, PendingEvent>;       // 出来事を選んでいる最中（人ごと）
     ready: number[];                        // 階を倒したあと「次へ」と返事をした人
     picks: Record<number, number[]>;        // まだパッシブを選んでいない階（人ごと。階は1から）。空になるまで、その人は歩けない
+    used: string[];                         // この挑戦で、もう起きたイベントの id（同じイベントは1度だけ）
+    keep: Record<number, Merged[]>;         // ボスに勝ったあと、デッキに残すカードを選んでいる人の候補（人ごと。選ぶまで、次の階へ進めない）
+    after: Record<number, PendingEvent[]>;  // いまの出来事が済んだら、続けて起きる出来事（人ごと。2人のイベントが重なったとき）
     status: RunStatus;
 }
 
 const P = floors.player;
 export const MAX_FLOOR = floors.floors.length;
 
-export function newRun(seed: number, players: number): Run
+/** chars：人ごとに選んだキャラ（番号順）。選んでいない人は、番号から決まるキャラになる */
+export function newRun(seed: number, players: number, chars: readonly (string | undefined)[] = []): Run
 {
     const rng = new Rng(seed);
     const members: Record<number, Member> = {};
-    for (let p = 0; p < players; p++) members[p] = { deck: starterDeck(), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char: defaultChar(p), passives: [] };
+    for (let p = 0; p < players; p++)
+    {
+        const char = chars[p] ?? defaultChar(p);
+        members[p] = { deck: starterDeck(charDef(char)?.role), hp: P.hp, coin: 0, weapon: null, armor: null, items: [], relics: [], char, passives: [], hpPlus: 0, next: {} };
+    }
     const floor = newFloorState(rng, players);
-    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), status: "playing" };
+    return { v: SAVE_VERSION, seed: seed >>> 0, rngState: rng.state, players, floorIndex: 0, floor, members, solo: {}, boss: null, ev: {}, ready: [], picks: Object.fromEntries(Object.keys(members).map(p => [p, [1]])), used: [], keep: {}, after: {}, status: "playing" };
 }
 
 /** その人が、いま選ぶパッシブの階（1から）。選び終わっていれば undefined */
@@ -110,8 +135,8 @@ export function battleOf(run: Run, p: number): Battle | null
     return run.solo[p] ?? null;
 }
 
-/** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る */
-export function startSoloBattle(run: Run, p: number, group = false): Battle
+/** 通常の戦いを始める（その階の小鬼）。手札は最初の番の分まで配る。prize は、勝ったときに、いつものごほうびに足すもの（イベントの戦い） */
+export function startSoloBattle(run: Run, p: number, group = false, prize: EventStep[] = []): Battle
 {
     const list = enemiesFor(run.floorIndex);
     const spec = list.length ? withRng(run, rng => rng.pick(list)) : undefined;      // その階の敵から、ランダムに1体
@@ -132,7 +157,7 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
             names.forEach((nm, i) => { if (names.filter(x => x === nm).length > 1) { const lab = "ＡＢＣ"[names.slice(0, i + 1).filter(x => x === nm).length - 1]; (i === 0 ? b.enemy : (b.mobs as Foe[])[i - 1] as Foe).name = nm + lab; } });
         }
     }
-    const byParty = soloHpPercent(run.players);                 // 3人・4人は分かれて動けて有利なので、ふつうの敵も体力だけ増やす（攻撃は変えない。戦うのは1人なので、一撃で倒れやすくなる）
+    const byParty = soloHpPercent(run.players);                 // 人数が多いほど分かれて動けて有利なので、ふつうの敵も、人数に合わせて体力だけ増やす（攻撃は変えない。戦うのは1人なので、一撃で倒れやすくなる）
     if (byParty !== 100)
         for (let i = 0; i < foeCount(b); i++) { const f = foeHp(b, i); f.max = Math.floor((f.max * byParty + 50) / 100); f.hp = f.max; }
     const pct = enemyPercent(run.floor.round);                  // 階が長引くと、小鬼は強くなる（ボスは変わらない）
@@ -145,6 +170,7 @@ export function startSoloBattle(run: Run, p: number, group = false): Battle
             f.pat = f.pat.map(([d, t]) => [d > 0 ? Math.floor((d * pct + 50) / 100) : d, t] as [number, Target]);
         }
     }
+    if (prize.length) b.prize = prize;
     openBattle(run, b, [p]);
     run.solo[p] = b;
     return b;
@@ -166,10 +192,20 @@ function openBattle(run: Run, b: Battle, ps: number[]): void
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
-        for (const p of ps) { const m = run.members[p] as Member; joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin); }
+        for (const p of ps) enter(run, b, p, rng);
         beginRound(b, rng, {});
     });
-    for (const p of ps) { const s = b.st[p]; const n = relicSum((run.members[p] as Member).relics, "startBlock"); if (s && n) s.block += n; const e = relicSum((run.members[p] as Member).relics, "firstEnergy"); if (s && e) s.energy += e; }   // 戦闘のはじめの守り・最初の番のエネルギー（レリック）
+}
+
+/** 1人を戦いに入れる。イベントでもらった「次の戦いだけ」の効果は、ここで使い切る */
+function enter(run: Run, b: Battle, p: number, rng: Rng): void
+{
+    const m = run.members[p] as Member;
+    if (m.hpPlus) (b.hpPlus = b.hpPlus ?? {})[p] = m.hpPlus;
+    joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin);
+    equipPerks(b, p, battlePerks(m));
+    applyNext(b, p, m.next);
+    m.next = {};
 }
 
 /** 武器・防具の＋を、戦いに入れる */
@@ -184,9 +220,8 @@ export function joinRunBattle(run: Run, p: number): void
 {
     const b = run.boss;
     if (!b) return;
-    const m = run.members[p] as Member;
     setBonus(run, b, p);
-    withRng(run, rng => joinBattle(b, p, m.deck, rng, m.hp, m.passives, m.coin));
+    withRng(run, rng => enter(run, b, p, rng));
 }
 
 /** 次の番を始める（全員が番を終え、敵が行動したあとに呼ぶ） */
@@ -207,6 +242,38 @@ export function settleBattle(run: Run, b: Battle, won: boolean): void
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
     if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
+}
+
+/** その戦いに勝つと、合成したカードを1枚残せるか。ボス戦だけ。最後の階では、残しても使う所が無い */
+export const keepsMerged = (run: Run, b: Battle): boolean => b.kind === "boss" && run.floorIndex + 1 < MAX_FLOOR;
+
+/**
+ * ボスに勝った：その戦いで合成したカードから、残せるものを人ごとに並べる（強い順。同じカードは1つにまとめる）。
+ * もとのカードが、いまのデッキに全部あるものだけ
+ */
+export function offerKeep(run: Run, b: Battle): void
+{
+    run.keep = {};
+    if (!keepsMerged(run, b)) return;
+    for (const p of b.ps)
+    {
+        const deck = run.members[p]?.deck ?? [];
+        const list = (b.merged?.[p] ?? []).filter((m, i, all) => without(deck, m.from) !== null && all.findIndex(x => sameCard(x.made, m.made)) === i);
+        if (list.length) run.keep[p] = list.sort((x, y) => y.made.a + y.made.g - x.made.a - x.made.g);
+    }
+}
+
+/** 候補の i 番を、デッキに残す（もとのカードは、デッキから無くなる）。null なら、何も残さない。残したカードを返す。できなければ false */
+export function keepMerged(run: Run, p: number, i: number | null): Card | null | false
+{
+    const list = run.keep[p], m = run.members[p];
+    if (!list || !m) return false;
+    if (i === null) { delete run.keep[p]; return null; }
+    const pick = list[i], rest = pick && without(m.deck, pick.from);
+    if (!pick || !rest) return false;
+    m.deck = [...rest, pick.made];
+    delete run.keep[p];
+    return pick.made;
 }
 
 /** 全員が倒れた（体力0）か */
@@ -238,7 +305,7 @@ export function gainRelic(run: Run, p: number): RelicDef | undefined
 export const canFight = (run: Run, p: number): boolean => (run.members[p] as Member).hp > 0;
 
 /** 休憩で回復する量（レリックとパッシブを入れた数。画面にも、これを出す） */
-export const restAmount = (m: Member): number => P.heal + relicSum(m.relics, "restPlus") + passiveSum(m.passives, "restPlus");
+export const restAmount = (m: Member): number => P.heal + perkSum(m, "restPlus") + passiveSum(m.passives, "restPlus");
 
 /** 投資（パッシブ）：休憩で、コインを払って回復できるか。できるなら、払う額と回復の量 */
 export function restPay(m: Member): { coin: number; heal: number } | null
@@ -256,8 +323,27 @@ export function restHeal(run: Run, p: number): number
     return m.hp - before;
 }
 
-/** 休憩：デッキの攻撃カードを1枚、25% 強くする（まだ合成していない一番弱いものから）。強くできたら強くしたカード、無ければ null */
-export const restUpgrade = (run: Run, p: number): Card | null => upgradeCard((run.members[p] as Member).deck);
+/** 休憩・イベント：デッキの i 番目のカードを、25% 強くする（変更前は、いちばん弱い攻撃カードを自動で。2026-12-25 ユーザー決定）。強くしたカード、できなければ null */
+export const restUpgrade = (run: Run, p: number, i: number): Card | null => upgradeAt((run.members[p] as Member).deck, i);
+
+/** イベントで「カードを n 枚強くする」をもらった：いまの出来事のすぐあとに、選ぶ画面を1枚ごとに足す。返すのは、足した数（強くできるカードが足りなければ、その分だけ） */
+export function queueUpgrades(run: Run, p: number, n: number): number
+{
+    const list = run.after[p] ?? [], waiting = list.filter(e => e.type === "upgrade").length;
+    const add = Math.max(0, Math.min(n, (run.members[p] as Member).deck.filter(c => canUpgrade(c)).length - waiting));
+    const at = run.floor.pos[p] as [number, number];
+    if (add) run.after[p] = [...Array.from({ length: add }, (): PendingEvent => ({ type: "upgrade", choices: [], back: [...at] })), ...list];      // 2人のイベントなどが続くときも、先に選ぶ
+    return add;
+}
+
+/** 錬金の釜：いまの出来事のすぐあとに、合成する2枚を選ぶ画面を足す。合わせられる2枚が無ければ false */
+export function queueMerge(run: Run, p: number): boolean
+{
+    const d = (run.members[p] as Member).deck;
+    if (!d.some((_, i) => partnersOf(d, i).length)) return false;
+    run.after[p] = [{ type: "merge", choices: [], back: [...(run.floor.pos[p] as [number, number])] }, ...(run.after[p] ?? [])];
+    return true;
+}
 
 /** 罠：体力を失う。ただし、これで倒れはしない（1は残る）。すでに倒れている人は、何も起きない */
 export function trapHit(run: Run, p: number): number
@@ -265,7 +351,7 @@ export function trapHit(run: Run, p: number): number
     const m = run.members[p] as Member;
     if (m.hp <= 0) return 0;
     const before = m.hp;
-    const dmg = Math.ceil(P.trap * (100 - relicSum(m.relics, "trapHalf")) / 100);      // 幸運の硬貨で、減る
+    const dmg = Math.ceil(P.trap * Math.max(0, 100 - perkSum(m, "trapHalf")) / 100);      // 幸運の硬貨・地図裏地の藍外套で、減る
     m.hp = Math.max(1, m.hp - dmg);
     return before - m.hp;
 }
@@ -282,6 +368,7 @@ export function nextFloor(run: Run): void
         m.hp = Math.min(maxHpOf(m), m.hp + P.floorHeal);
         (run.picks[Number(p)] = run.picks[Number(p)] ?? []).push(run.floorIndex + 1);      // 新しい階のパッシブを選ぶ
     }
+    run.after = {};
     run.floor = withRng(run, rng => newFloorState(rng, run.players));
 }
 
@@ -318,6 +405,22 @@ export const MIGRATIONS: Record<number, Migration> = {
         const solo: Record<string, unknown> = {};
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
+    },
+    14: old => ({ ...old, v: 15, keep: {} }),
+    13: old => ({ ...old, v: 14 }),
+    12: old =>
+    {
+        const members: Record<string, unknown> = {};
+        for (const [k, m] of Object.entries((old.members ?? {}) as Record<string, Record<string, unknown>>)) members[k] = { ...m, hpPlus: 0, next: {} };
+        return { ...old, v: 13, members, used: [], after: {} };
+    },
+    11: old =>
+    {
+        const floor = old.floor as { map?: { tiles?: Record<string, unknown>[][] } } | undefined;
+        if (!Array.isArray(floor?.map?.tiles)) return { ...old, v: 12 };      // 壊れたセーブは、ここでは直さない（このあとの validate に任せる）
+        let k = 0;
+        const tiles = floor.map.tiles.map(row => !Array.isArray(row) ? row : row.map(t => isObj(t) && t.stock ? { ...t, mer: (MERCHANTS[k++ % MERCHANTS.length] as { id: string }).id } : t));
+        return { ...old, v: 12, floor: { ...floor, map: { ...floor.map, tiles } } };
     },
     5: old =>
     {
@@ -386,13 +489,16 @@ function validate(x: Record<string, unknown>): Run | null
     for (const row of map.tiles) if (!Array.isArray(row) || row.length !== map.w || row.some(t => !isObj(t) || typeof t.type !== "string")) return null;
     const bh = x.floor.bossHp;
     if (bh !== undefined && !(typeof bh === "number" && bh > 0)) return null;      // 0 以下だと、倒れたボスとの戦いが始まって進めなくなる
+    const card = (c: unknown): boolean => isObj(c) && typeof c.a === "number" && typeof c.g === "number" && typeof c.n === "number";
     for (let p = 0; p < players; p++)
     {
         const m = (x.members as Record<string, unknown>)[String(p)];
         if (!isObj(m) || typeof m.hp !== "number" || typeof m.coin !== "number" || !Array.isArray(m.items) || !Array.isArray(m.relics) || typeof m.char !== "string" || !Array.isArray(m.passives) || !Array.isArray(m.deck)) return null;
-        for (const c of m.deck) if (!isObj(c) || typeof c.a !== "number" || typeof c.g !== "number" || typeof c.n !== "number") return null;
+        if (typeof m.hpPlus !== "number" || !isObj(m.next)) return null;
+        if (!m.deck.every(card)) return null;
     }
-    if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready)) return null;
+    if (!isObj(x.solo) || !isObj(x.ev) || !Array.isArray(x.ready) || !Array.isArray(x.used) || !isObj(x.after)) return null;
+    if (!isObj(x.keep) || Object.values(x.keep).some(l => !Array.isArray(l) || l.some(k => !isObj(k) || !card(k.made) || !Array.isArray(k.from) || !k.from.every(card)))) return null;
     if (!isObj(x.picks) || Object.values(x.picks).some(l => !Array.isArray(l) || l.some(n => !Number.isInteger(n)))) return null;
     if (x.boss !== null && !isObj(x.boss)) return null;
     return x as unknown as Run;

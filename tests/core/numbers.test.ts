@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
-import { CARD_DEFS, PASSIVES, bossHpPercent, enemyPercent, newRun, rarityOf, roundHalfUp, soloHpPercent, startSoloBattle } from "../../src/core/index";
+import gear from "../../data/gear.json";
+import {
+    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+} from "../../src/core/index";
 
 /*
  * いまの data/ の数字の確かめ。強さを調整したときに、説明文の直し忘れや、極端な数字に気づくためのもの。
@@ -24,9 +27,16 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         });
         expect(bad.join("\n")).toBe("");
     });
+    it("カード：文には、攻撃のあるカードだけ {a}、守りのあるカードだけ {g} が1つずつある（数が抜けたり、無い効果が出たりしない）。どの文も「。」で終わる", () =>
+    {
+        const count = (t: string, k: string): number => t.split(k).length - 1;
+        const bad = CARD_DEFS.flatMap(d => [d, ...(d.evolve ?? []).map(s => ({ ...d, ...s.set, text: s.text }))])
+            .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
+        expect(bad.join("\n")).toBe("");
+    });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
-        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|全部戻る|1\.5倍/, 100]];
+        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|すべて戻る|1\.5倍/, 100]];
         const bad = PASSIVES.flatMap(d =>
         {
             const fx = numbers(d.fx), text = d.text.replace(/1\.5倍|4分の1|[34]割/g, ""), have = new Set([...fx, 0, 1, ...(/2回以上|2倍|2体|3番/.test(text) ? [2, 3] : []), 95, 100]);
@@ -36,21 +46,46 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         });
         expect(bad.join("\n")).toBe("");
     });
+    it("カード以外（パッシブ・道具・レリック・装備の特殊効果）の説明も、カードと同じく「。」で終わる文。かっこの中では、文を切らない", () =>
+    {
+        const texts = [...PASSIVES, ...RELICS, ...gearList("item")].map(d => [d.name, d.text ?? ""]).concat(Object.entries(gear.effects).flatMap(([k, e]) => [[k, e.short], [k, e.text]]));
+        expect(texts.length).toBeGreaterThan(200);
+        expect(texts.filter(([, t]) => !/^[^。]+。([^。]+。)*$/.test(t as string) || /（[^）]*。[^）]*）/.test(t as string)).map(x => x.join("："))).toEqual([]);
+    });
+    it("守りを得られない番に守りカードを出しても、下の帯に {g} などの記号が出ない。どのカードの文でも同じ", () =>
+    {
+        expect(CARD_DEFS.map(d => doneText(d.text)).filter(t => /[{}]/.test(t) || !t.endsWith("。"))).toEqual([]);
+        const run = newRun(5, 1), k8 = CARD_DEFS.find(d => d.id === "k8")!; run.picks = {};
+        const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
+        const res = applyAction(run, 0, { t: "card", i: 0 });
+        expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
+    });
+    it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
+    {
+        const bad = [...RELICS, ...gearList("item")].flatMap(d =>
+        {
+            const text = d.text ?? "", said = inText(text.replace(/仲間1人|ちょうど2マス/g, "")), have = [d.amount, (d as { range?: number }).range].filter((n): n is number => n !== undefined);
+            const miss = said.filter(n => !have.includes(n)).map(n => d.name + "：文の " + n + " が効果に無い「" + text + "」");
+            return miss.concat(have.filter(n => n >= 2 && !inText(text).includes(n) && !(n === 50 && /半分/.test(text))).map(n => d.name + "：効果の " + n + " が文に無い「" + text + "」"));
+        });
+        expect(bad).toEqual([]);
+    });
 });
 
 describe("強さが、極端にならない", () =>
 {
-    it("人数が多いほど、敵の体力は減らない。1人・2人のふつうの敵は、元の数字のまま", () =>
+    it("人数が多いほど、敵の体力は減らない", () =>
     {
-        expect([soloHpPercent(1), soloHpPercent(2)]).toEqual([100, 100]);
         for (const f of [soloHpPercent, bossHpPercent]) for (const n of [2, 3, 4]) expect(f(n)).toBeGreaterThanOrEqual(f(n - 1));
     });
-    it("3人・4人では、ふつうの敵の体力だけが人数の表どおりに増え、攻撃は変わらない（1体でも、群れでも）", () =>
+    it("ふつうの敵は、体力だけが人数の表どおりに増え、攻撃は変わらない（1体でも、群れでも）", () =>
     {
-        for (const n of [3, 4]) for (const group of [false, true]) for (let seed = 1; seed <= 20; seed++)
+        const table = floors.hpPercentByPlayers.solo as Record<string, number>, two = table["2"]!;
+        for (const n of [1, 3, 4]) for (const group of [false, true]) for (let seed = 1; seed <= 20; seed++)
         {
             const small = newRun(seed, 2), big = newRun(seed, n); big.rngState = small.rngState;                         // 同じ乱数から始めて、同じ敵を出す
-            const a = startSoloBattle(small, 0, group), b = startSoloBattle(big, 0, group), foesA = [a.enemy, ...(a.mobs ?? [])], foesB = [b.enemy, ...(b.mobs ?? [])];
+            table["2"] = 100; const a = startSoloBattle(small, 0, group); table["2"] = two;                         // 2人の分を一時だけ100％にして、増やす前の体力を知る
+            const b = startSoloBattle(big, 0, group), foesA = [a.enemy, ...(a.mobs ?? [])], foesB = [b.enemy, ...(b.mobs ?? [])];
             expect(foesB.map(f => f.name)).toEqual(foesA.map(f => f.name));
             expect(foesB.map(f => f.max)).toEqual(foesA.map(f => roundHalfUp(f.max * soloHpPercent(n) / 100)));
             expect(foesB.map(f => f.hp)).toEqual(foesB.map(f => f.max)); expect(foesB.map(f => f.pat)).toEqual(foesA.map(f => f.pat));
@@ -70,5 +105,24 @@ describe("強さが、極端にならない", () =>
     it("レアリティは3段階。コストは0〜3", () =>
     {
         for (const d of CARD_DEFS) { expect([1, 2, 3]).toContain(rarityOf(d)); expect([0, 1, 2, 3]).toContain(d.cost ?? 1); }
+    });
+});
+
+describe("商人の値引き", () =>
+{
+    it("値引きを全部重ねても、買って半値で売るだけではコインが増えない", () =>
+    {
+        const off = (d: GearDef): number => (d.effects ?? []).filter(e => e.effect === "shopDiscount").reduce((n, e) => n + e.amount, 0);
+        const best = (kind: "weapon" | "armor"): string => [...gearList(kind)].sort((a, b) => off(b) - off(a))[0]!.id;
+        const m = { weapon: best("weapon"), armor: best("armor"), items: [], relics: RELICS.filter(r => r.effect === "shopDiscount").map(r => r.id), passives: PASSIVES.filter(p => (p.fx as { shopOff?: number }).shopOff).map(p => p.id) };
+        expect(priceFor(m, 100)).toBeLessThanOrEqual(60);                       // 本当に全部のせになっているかの確かめ（いまは55）
+        let floor = 0;
+        for (const kind of ["weapon", "armor", "item"] as const) for (const d of gearList(kind))
+        {
+            const price = roundHalfUp(d.price * (100 - FAV_DISCOUNT) / 100), cost = costOf(m, { sid: "x0", kind, id: d.id, price, was: d.price });
+            expect(cost, d.name).toBeGreaterThanOrEqual(sellPrice(d)); expect(cost, d.name).toBeLessThanOrEqual(price);
+            if (priceFor(m, price) < sellPrice(d)) floor++;
+        }
+        expect(floor).toBeGreaterThan(0);                                       // 止めないと、もうかる品がある（この止めが要る理由）
     });
 });

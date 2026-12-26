@@ -1,0 +1,166 @@
+// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動きを、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
+// 使い方：npm run build && node tools/e2e-hand.mjs   （CI の npm run check には含めない。画面を残すなら SHOTS=フォルダ）
+import http from "node:http";
+import { readFileSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { PeerServer } from "peer";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
+
+const tmp = mkdtempSync(join(tmpdir(), "mazemaw-hand-"));
+await build({ entryPoints: ["tools/hand-save.ts"], bundle: true, platform: "node", format: "esm", outfile: join(tmp, "s.mjs"), logLevel: "error" });
+const made = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8" }));
+
+const PEER_PORT = 9186, WEB_PORT = 8186;
+PeerServer({ port: PEER_PORT, host: "127.0.0.1", path: "/", allow_discovery: false });
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
+const web = http.createServer((req, res) =>
+{
+    const u = req.url.split("?")[0], p = "dist" + (u === "/" ? "/index.html" : u);
+    if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
+}).listen(WEB_PORT, "127.0.0.1");
+const url = `http://127.0.0.1:${WEB_PORT}/index.html?broker=127.0.0.1:${PEER_PORT}`;
+
+const out = []; const ok = (n, c, x = "") => out.push([n, !!c, x]);
+const F = { force: true }, W = 844, H = 390, K = H / 450, LEFT = (W - 800 * K) / 2;      // K・LEFT＝舞台（800×450）の値を、画面の座標にする
+const at = (x, y) => [LEFT + x * K, y * K];
+const browser = await chromium.launch(), errors = [];
+async function open(name, touch, seed)
+{
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: touch, isMobile: touch }), page = await ctx.newPage();
+    page.setDefaultTimeout(15000); page.on("pageerror", e => errors.push(name + ":" + e.message));
+    if (seed) await page.addInitScript(s => localStorage.setItem("mazemaw-save-mp", s), seed);
+    await page.goto(url, { waitUntil: "load" });
+    return page;
+}
+/** 手札と敵のようす。lift＝指で押して大きく見えているカード、held＝持ち上げているカード */
+const look = p => p.evaluate(() => ({
+    hand: document.querySelectorAll(".card.hand").length, lift: document.querySelector(".card.lift")?.dataset.i ?? "", held: document.querySelectorAll(".holding").length, hidden: document.querySelectorAll(".card.out").length,
+    disc: Number(document.querySelector("[data-pile=disc] b")?.textContent ?? 0), bar: document.querySelector("#stage>.bar")?.textContent ?? "", big: ((document.querySelector(".card.lift") ?? document.querySelector(".card.hand:hover"))?.getBoundingClientRect().width ?? 0) / document.getElementById("stage").getBoundingClientRect().width * 800,
+}));
+/** 種類（t-atk・t-def）の、出せるカードを1枚選び、見えている左のほうの場所を返す */
+const find = (p, kind) => p.evaluate(k => { const e = [...document.querySelectorAll(".card.hand" + k)][0]; return e ? [e.offsetLeft + 28, e.offsetTop + 90] : null; }, kind);
+const foeSpot = p => p.evaluate(() => { const f = [...document.querySelectorAll(".foebtn")].at(-1); return [f.offsetLeft + f.offsetWidth / 2, 150]; });
+const wait = (p, ms) => p.waitForTimeout(ms);
+/** 大きくなる動きが終わるまで待つ（同時に走らせると遅くなるので、決まった時間では待たない） */
+const grown = p => p.waitForFunction(() => ((document.querySelector(".card.lift") ?? document.querySelector(".card.hand:hover"))?.getBoundingClientRect().width ?? 0) / document.getElementById("stage").getBoundingClientRect().width * 800 > 134, null, { timeout: 3000 }).catch(() => {});
+const shot = async (p, name) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/hand-" + name + ".png" }); };
+
+/** マウス：パソコン */
+async function mouse(p)
+{
+    const move = (x, y, steps = 5) => p.mouse.move(...at(x, y), { steps }), drag = async (from, to) => { await move(...from); await p.mouse.down(); await move(...to, 8); await wait(p, 60); };
+    const s0 = await look(p), d = await find(p, ".t-def"), a = await find(p, ".t-atk");
+    ok("戦いの始まりに、手札が山札から飛んでくる", await p.evaluate(() => window.dealt));
+    await wait(p, 1300);
+    ok("飛び終わると、全部のカードが手札に見えている", await p.evaluate(() => [...document.querySelectorAll(".card.hand")].every(e => getComputedStyle(e).opacity === "1") && !document.getAnimations().some(x => x.effect.target.matches(".card.hand"))));
+    ok("ふだんのカードは、画面の高さの4分の1より低い", await p.evaluate(() => { const r = document.querySelectorAll(".card.hand")[2].getBoundingClientRect(); return r.height / document.getElementById("stage").getBoundingClientRect().height < 0.25; }));
+    await move(...a); await grown(p);
+    ok("乗せると大きく見え、説明の文字が 12 以上になる", (await look(p)).big > 130 && await p.evaluate(() => { const e = document.querySelector(".card.hand:hover"), t = e.querySelector(".ln"); return parseFloat(getComputedStyle(t).fontSize) * e.getBoundingClientRect().width / e.offsetWidth / (document.getElementById("stage").getBoundingClientRect().width / 800) >= 12; }));
+    await shot(p, "hover");
+    await drag(d, [400, 300]); const s1 = await look(p); await p.mouse.up(); await wait(p, 300); const s2 = await look(p);
+    ok("線より下で離すと、出ずに手札へ戻る", s1.held === 1 && s1.hidden === 1 && s2.held === 0 && s2.hidden === 0 && s2.hand === s0.hand, JSON.stringify([s1, s2]));
+    await drag(d, [400, 180]); await p.keyboard.press("Escape"); await p.mouse.up(); await wait(p, 300); const s3 = await look(p);
+    ok("Esc で、持ち上げるのをやめられる（設定は開かない）", s3.hand === s0.hand && s3.held === 0 && (await p.$(".settings")) === null);
+    await drag(d, [400, 180]); await p.mouse.click(...at(400, 180), { button: "right" }); await p.mouse.up(); await wait(p, 300);
+    ok("右クリックでも、やめられる", (await look(p)).hand === s0.hand && (await look(p)).held === 0);
+    await drag(d, [400, 180]); const s4 = await look(p); await shot(p, "guard"); await p.mouse.up(); await wait(p, 60);
+    const s5 = await look(p), flying = await p.evaluate(() => document.querySelectorAll(".ghost.hand").length); await wait(p, 900);
+    ok("線より上で離すと1枚だけ出て、捨て札へ飛んでいく", s4.bar.includes("離すと") && s5.hand === s0.hand - 1 && s5.disc === 1 && s5.held === 0 && flying === 1 && await p.evaluate(() => document.querySelectorAll(".ghost").length === 0), JSON.stringify([s4, s5, flying]));
+    ok("守りのカードを出したので、守りが付いた", await p.evaluate(() => Number(document.querySelector(".hp.big em b")?.textContent ?? 0) > 0));
+    const hp = () => p.evaluate(() => [...document.querySelectorAll(".hp.foe")].map(e => e.textContent).join()), h0 = await hp();
+    await drag(await find(p, ".t-atk"), await foeSpot(p)); await wait(p, 120);
+    ok("攻撃のカードは手札の上に残り、矢印と、ねらう敵のかぎが出る", await p.evaluate(() => document.querySelectorAll(".holding path").length === 2 && !document.querySelector(".holding .aim").hidden && document.querySelector(".holding .card").getBoundingClientRect().top > document.getElementById("stage").getBoundingClientRect().height * 0.55));
+    await shot(p, "aim"); await p.mouse.up(); await wait(p, 100);
+    ok("敵の上で離すと、その敵に当たる", (await hp()) !== h0 && (await look(p)).hand === s0.hand - 2, h0 + " → " + await hp());
+    await wait(p, 900);
+    // エネルギーを使い切ってから、もう1枚
+    const e1 = await find(p, ""); await p.mouse.click(...at(...e1)); await wait(p, 900);
+    const s6 = await look(p); ok("短く押しても、いままでどおり出る", s6.hand === s0.hand - 3, s6.hand + "枚");
+    await drag(await find(p, ""), [400, 180]); const s7 = await look(p); await p.mouse.up(); await wait(p, 350); const s8 = await look(p);
+    ok("エネルギーが足りないと、理由が出て、手札へ戻る", s7.bar.includes("エネルギーが足りない") && s8.hand === s6.hand && s8.held === 0 && s8.hidden === 0, s7.bar);
+    await p.click("[data-act=end]", F); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F);
+    const s9 = await p.evaluate(() => ({ foe: document.getElementById("stage").classList.contains("foeturn"), fly: document.querySelectorAll(".ghost.hand .card").length, seen: [...document.querySelectorAll(".ghost.hand .card")].every(e => getComputedStyle(e).opacity === "1" && e.getBoundingClientRect().width > 5) }));      // 濃さだけでは、重ねごと隠れていても気づけない
+    ok("番が終わると、敵のターンの始まりに、残った手札が捨て札へ飛ぶ", s9.foe && s9.fly === s6.hand && s9.seen, JSON.stringify(s9) + " 残り " + s6.hand);
+    await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
+    const s10 = await look(p), again = await p.evaluate(() => document.querySelectorAll(".ghost.hand").length), deal = await p.evaluate(() => document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8));
+    ok("自分のターンになると、新しい5枚を引く（前の手札が、もう1度飛ばない）", s10.hand === 5 && again === 0 && deal, s10.hand + "枚・飛んだ " + again + "・引く動き " + deal);
+}
+
+/** 指：スマホ */
+async function touch(p, who)
+{
+    const cdp = await p.context().newCDPSession(p), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at(x, y)[0], y: at(x, y)[1] }] });
+    const go = async (from, to) => { await send("touchStart", ...from); for (let i = 1; i <= 8; i++) await send("touchMove", from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8); await wait(p, 120); };
+    await wait(p, 1300);
+    const s0 = await look(p), a = await find(p, ".t-atk"), x = i => p.evaluate(i => document.querySelectorAll(".card.hand")[i].offsetLeft + 28, i);
+    await send("touchStart", await x(1), 370); await grown(p); const s1 = await look(p); await send("touchMove", await x(3), 368); await wait(p, 60); const s2 = await look(p);
+    ok(who + "指で押すと大きく見え、横へすべらせると、その下のカードに移る", s1.lift === "1" && s1.big > 130 && s2.lift === "3", s1.lift + " → " + s2.lift);
+    await send("touchEnd"); await wait(p, 200); await send("touchStart", await x(2), 370); await wait(p, 450); await send("touchEnd"); await wait(p, 300);
+    const s3 = await look(p); ok(who + "すべらせたり、長く押したりしただけでは、出ない", s3.hand === s0.hand && s3.lift === "", s3.hand + "枚");
+    // 合成する2枚を選ぶ間も、押すと大きく読める。上へ動かしても、持ち上がらない
+    await p.click("[data-act=merge]", F); await send("touchStart", await x(1), 370); await grown(p); const m1 = await look(p); await send("touchMove", await x(1), 250); await wait(p, 60); const m2 = await look(p); await send("touchEnd"); await wait(p, 200);
+    ok(who + "合成を選ぶ間も、押すと大きく見える。持ち上がらない", m1.lift === "1" && m1.big > 130 && m2.held === 0, JSON.stringify([m1, m2]));
+    await p.touchscreen.tap(...at(await x(1), 370)); await wait(p, 250);
+    ok(who + "合成で選んだカードは、大きくならずに上がる（隣をふさがない）", await p.evaluate(() => { const e = document.querySelector(".card.hand.sel"), t = new DOMMatrix(getComputedStyle(e).transform), n = document.querySelectorAll(".card.hand")[2]; return Math.hypot(t.a, t.b) < 0.85 && t.f < -10 && Number(getComputedStyle(e).zIndex) <= Number(getComputedStyle(n).zIndex); }));
+    await p.click("[data-act=merge]", F); await wait(p, 200);
+    await go(a, [400, 370]); await send("touchEnd"); await go(a, [500, 290]); await send("touchEnd"); await wait(p, 300);
+    ok(who + "途中で離すと、手札へ戻る", (await look(p)).hand === s0.hand && (await look(p)).held === 0);
+    await go(a, await foeSpot(p)); await shot(p, "touch"); await send("touchEnd");
+    await p.waitForFunction(n => document.querySelectorAll(".card.hand").length === n - 1 && !document.querySelector(".holding"), s0.hand, { timeout: 5000 }).catch(() => {});
+    const s4 = await look(p); ok(who + "敵の上まで持ち上げて離すと、出る", s4.hand === s0.hand - 1 && s4.held === 0 && s4.disc === 1, JSON.stringify(s4));
+    await wait(p, 700); await p.touchscreen.tap(...at(await x(0), 370)); await wait(p, 500);
+    ok(who + "短く押しても、いままでどおり出る", (await look(p)).hand === s0.hand - 2, (await look(p)).hand + "枚");
+}
+
+/** ひとり用で、最初の戦いに入る */
+async function solo(p)
+{
+    await p.click("[data-act=new]", F); await p.click("[data-act=char][data-id=noa]", F); await p.click("[data-act=charok]", F); await p.click("[data-act=pas]", F); await p.click("[data-act=pasok]", F);
+    await p.evaluate(() =>
+    {
+        const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0], m = r.members[0], one = f => m.deck.find(f);
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = r.floor.map.tiles[y + b]?.[x + a]; if (t && t.type !== "wall") t.type = "fight"; }
+        const atk = one(c => c.a > 0 && !c.id), def = one(c => c.g > 0 && !c.id);
+        m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));      // 手札に、攻撃と守りがほぼ必ず来るように
+        localStorage.setItem("mazemaw-save", JSON.stringify(s));
+    });
+    await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F);
+    // 引く動きは1秒ほどで終わるので、画面が変わった瞬間に、動いているかを記録する（あとから見に行くと、同時に走らせて遅いとき、終わっていることがある）
+    await p.evaluate(() => { window.dealt = false; new MutationObserver(() => { window.dealt ||= document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8); }).observe(document.getElementById("stage"), { childList: true, subtree: true }); });
+    await p.click(".tile.near", F);
+    await p.waitForFunction(() => document.getElementById("stage").dataset.screen === "battle");
+}
+
+async function duo()
+{
+    const host = await open("ホスト", false, JSON.stringify({ names: ["ホスト", "ゲスト"], run: made.save }));
+    await host.click("[data-act=mpresume]", F);
+    await host.waitForFunction(() => /^[A-Z2-9]{5}$/.test(document.querySelector(".over .t")?.textContent || ""));
+    const code = await host.evaluate(() => document.querySelector(".over .t").textContent), guest = await open("ゲスト", true);
+    await guest.click("[data-act=menu]", F); await guest.fill("#nm", "ゲスト"); await guest.fill("#cd", code); await guest.click("[data-act=join]", F);
+    await host.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"));
+    await host.click("[data-act=go]", F);
+    for (const p of [host, guest]) { await p.waitForFunction(() => document.getElementById("stage").dataset.screen === "map"); await p.click(`.tile[data-x='${made.fight[0]}'][data-y='${made.fight[1]}']`, F); await p.waitForFunction(() => document.getElementById("stage").dataset.screen === "battle"); }
+    await touch(guest, "（ゲスト）");
+}
+
+try
+{
+    // 3つは別々の画面なので、同時に進める
+    const run = (name, f) => f().catch(e => ok(name + "が最後まで動く", false, String(e).slice(0, 300)));
+    await Promise.all([
+        run("マウスの確かめ", async () => { const p = await open("マウス", false); await solo(p); await mouse(p); }),
+        run("指の確かめ", async () => { const p = await open("指", true); await solo(p); await touch(p, ""); }),
+        run("2人の確かめ", duo),
+    ]);
+    ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
+}
+finally { await browser.close(); web.close(); }
+for (const [n, c, x] of out) console.log((c ? "OK  " : "NG  ") + n + (c || !x ? "" : "　→ " + x));
+process.exit(out.every(o => o[1]) ? 0 : 1);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { Battle, Rng, alive, allDone, beginRound, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, roundHalfUp, starterDeck } from "../../src/core";
+import { Battle, CARD_DEFS, Card, PlayerBattle, Rng, alive, allDone, beginRound, bossHpPercent, defeated, endRound, endTurn, floorEnemy, intent, joinBattle, mergeInHand, newBattle, newBossBattle, newSoloBattle, partyDown, playCard, roundHalfUp, starterDeck } from "../../src/core";
 
 const deck = starterDeck();
 const decks = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, deck]));
@@ -82,12 +82,11 @@ describe("battle（1人）", () =>
 
 describe("battle（複数人・ボス）", () =>
 {
-    it("ボスの体力は人数で増える（1人=0.7倍、2人=1.0倍、3人・4人はもっと多い。小数は四捨五入）", () =>
+    it("ボスの体力は、人数ごとの表のとおりに増える（人数が多いほど多い。小数は四捨五入）", () =>
     {
-        expect(bossHpPercent(1)).toBe(70); expect(bossHpPercent(2)).toBe(100);
-        expect(bossHpPercent(3)).toBeGreaterThan(100); expect(bossHpPercent(4)).toBeGreaterThan(bossHpPercent(3));
-        expect(newBossBattle(0, 2, [0]).enemy.max).toBe(floorEnemy(0, "boss").max);
-        expect(newBossBattle(0, 3, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * bossHpPercent(3) / 100));
+        expect(bossHpPercent(1)).toBeLessThan(100); expect(bossHpPercent(2)).toBeGreaterThan(100);
+        expect(bossHpPercent(3)).toBeGreaterThan(bossHpPercent(2)); expect(bossHpPercent(4)).toBeGreaterThan(bossHpPercent(3));
+        for (const n of [1, 2, 3, 4]) expect(newBossBattle(0, n, [0]).enemy.max).toBe(roundHalfUp(floorEnemy(0, "boss").max * bossHpPercent(n) / 100));
     });
     it("それぞれが自分の手札・エネルギー・守りを持つ", () =>
     {
@@ -190,6 +189,64 @@ describe("battle（保存・再現）", () =>
     {
         const a = boss(3, 11).b, c = boss(3, 11).b;
         expect(a).toEqual(c);
+    });
+});
+
+describe("battle（手札の上限）", () =>
+{
+    const MAX = floors.player.handMax, A = (a: number): Card => ({ a, g: 0, n: 0 }), G = (g: number): Card => ({ a: 0, g, n: 0 });
+    /** ほかの効果で手札が変わらない、引くカード（k = "draw" はどれでも、"drawAttack" は攻撃カードだけ） */
+    const drawer = (k: "draw" | "drawAttack"): { card: Card; n: number } =>
+    {
+        const d = CARD_DEFS.find(x => (x[k] ?? 0) >= 2 && !x.once && !x.gamble && !x.mergeOnly && !x.guardToAttack && !(k === "draw" && x.drawAttack) && !x.hurt && !x.hpHits);
+        if (!d) throw new Error("引くカードが無い");
+        return { card: { a: d.a, g: d.g, n: 0, id: d.id }, n: d[k] as number };
+    };
+    /** 手札・山札・捨て札を決めて、ひとりの戦いを始める */
+    function fight(hand: Card[], draw: Card[], disc: Card[] = []): { b: Battle; rng: Rng; s: PlayerBattle }
+    {
+        const rng = new Rng(7), b = newBattle("solo", { name: "的", max: 5000, pat: [[1, "one"]] }, [0]);
+        beginRound(b, rng, decks(1));
+        const s = b.st[0] as PlayerBattle;
+        s.hand = hand; s.draw = draw; s.disc = disc; s.energy = 9;
+        return { b, rng, s };
+    }
+    const fill = (n: number): Card[] => Array.from({ length: n }, (_, i) => A(i + 1));
+
+    it("上限は10枚。いっぱいになったら、それ以上は引かず、残りは山札に残る", () =>
+    {
+        expect(MAX).toBe(10);                                                       // 2026-12-25 ユーザー決定
+        const d = drawer("draw"), { b, rng, s } = fight([d.card, ...fill(MAX - 1)], fill(6));
+        expect(playCard(b, 0, 0, rng)).toBe(true);
+        expect(s.hand).toHaveLength(MAX);                                           // 出した1枚のすき間の分だけ引く
+        expect(s.draw).toEqual(fill(5)); expect(s.disc).toEqual([]);
+    });
+    it("いっぱいになったら、捨て札を混ぜない（乱数も進まない）", () =>
+    {
+        const d = drawer("draw"), { b, rng, s } = fight([d.card, ...fill(MAX - 1)], [G(5)], fill(4)), was = rng.state;
+        playCard(b, 0, 0, rng);
+        expect(s.hand).toHaveLength(MAX); expect(s.draw).toEqual([]); expect(s.disc).toEqual(fill(4));
+        expect(rng.state).toBe(was);
+    });
+    it("攻撃カードだけを引く効果も、同じ上限で止まる", () =>
+    {
+        const d = drawer("drawAttack"), { b, rng, s } = fight([d.card, ...fill(MAX - 1)], [A(7), G(5), A(8), A(9)]);
+        playCard(b, 0, 0, rng);
+        expect(s.hand).toHaveLength(MAX); expect(s.draw).toHaveLength(3);
+    });
+    it("番の始まりにたくさん引くときも、10枚まで", () =>
+    {
+        const { b, rng, s } = fight([], fill(30));
+        endTurn(b, 0); endRound(b, rng);
+        (s.pst as NonNullable<PlayerBattle["pst"]>).nextDraw = 20;
+        beginRound(b, rng, decks(1));
+        expect(b.st[0]!.hand).toHaveLength(MAX);
+    });
+    it("上限が無かったころの続きで、手札が12枚あっても壊れない（減らさず、10枚より少なくなるまで引かない）", () =>
+    {
+        const d = drawer("draw"), { b, rng, s } = fight([d.card, ...fill(MAX + 1)], fill(6));
+        expect(playCard(b, 0, 0, rng)).toBe(true);
+        expect(s.hand).toEqual(fill(MAX + 1)); expect(s.draw).toEqual(fill(6));
     });
 });
 

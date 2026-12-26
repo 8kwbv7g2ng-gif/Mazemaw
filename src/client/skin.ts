@@ -15,7 +15,10 @@ export const SKIN = {
     goldBg2: "#4a3a20",    // 押すと進むボタンの地
     atk: "#c0605a",        // 攻撃・敵の行動・危険／ロゴの歯ぐきのつや
     atkBg: "#3a2a2a",      // ボスのマスの中／あそびかたの「受けるのは」の枠の中
-    hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字（atk の赤は、暗い枠の中の文字には暗すぎる）
+    hurt: "#ff9a90",       // くらうダメージの数字と、弱体で弱まった自分の攻撃の数字と、「敵のターン」の帯の線・ボタンの文字（atk の赤は、暗い枠の中の文字には暗すぎる）
+    atkText: "#f0958c",    // 小さい攻撃の数字（atk のままだと、暗いカードの上で読みにくい）／買えない理由の文
+    sale: "#c0605a",       // 割引の札（ユーザーが選んだ見本 Tools/style-samples/shop-look/goods.webp と同じ赤。いまは atk と同じ色だが、意味が違うので分けておく）
+    defText: "#8fb8e6",    // 小さい守りの数字
     def: "#5a88b8",        // 守り・仲間
     mix: "#a88a3a",        // 攻撃と守りの両方を持つカード
     enemy: "#5f8a70",      // 小鬼の体／石板のこけ
@@ -65,21 +68,30 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
+/** 筆で描く絵（inkart.ts：宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
+export const WARES = {
+    light: "#f4ead2",                                             // つや・紙
+    leatherDark: "#54382b", wood: "#7d5533",                      // 宝箱の内側／宝箱の板（SKIN.wood より、くすんだ色）
+    iron: "#6f717d", bronze: "#a5793f", goldDark: "#8a5a1e",      // 金具／宝箱のふち／金貨の刻みと、金具の影
+    cloak: "#3f5570", hood: "#87403f",                            // 敷き布の地／敷き布のふち
+} as const;
+
+/**
+ * ユノの戦いの光の色（spells.ts）。つえの宝石の紫にそろえる。night＝盾の板の地、blue＝盾のまわりの広い光、deep→mid→soft→pale→white の順に、光の中心へ向かって明るくなる。core＝光の芯と、当たった瞬間のまっ白な光
+ * spark＝当たった火花、heat＝体力が減った衝撃、dust＝足もとの土けむり
+ * 待機の宝石（cels.ts）：gem＝宝石の中を流れる光、glow＝宝石のまわりの光、star＝キラッと光る星
+ */
+export const SPELL = { night: "#3a10a8", blue: "#5a1fff", deep: "#7a3cff", mid: "#a570ff", soft: "#c9a4ff", pale: "#e2d0ff", white: "#f8eeff", core: "#ffffff", spark: "#ffe0ac", heat: "#ff7a66", dust: "#cbbfd6", gem: "#bf99ff", glow: "#854dff", star: "#e0ebff" } as const;
+
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例
 } as const;
 
-/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（店のカード・持ち物の行・使う相手を選ぶ画面）と、レリックの絵（店・持ち物）。ail は状態異常のマーク。logoW はタイトルのロゴの幅。relicText は、店のレリックのカードで、文字のために空ける幅（6文字の名前が入る）。lootArt は、戦いのご褒美で床に落ちているレリックの絵 */
-export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicArt: 88, relicText: 110, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116 } as const;
+/** 舞台（800×450）での大きさ。説明文は 12 以上（ui-rules）。tile は地図の1マスの上限（変更前 44。部屋の間に通路を描けるように広げた）。〜Art はアイテムの絵（持ち物の行・使う相手を選ぶ画面）と、持ち物のレリックの絵。店での大きさは shopview.ts。ail は状態異常のマーク。logoW はタイトルのロゴの幅。lootArt は、戦いのご褒美で床に落ちているレリックの絵。wornArt・lookArt は、武器・防具の絵（持ち物の左右・くわしく見る画面） */
+export const SIZE = { stageW: 800, stageH: 450, tile: 56, minTap: 40, cardArt: 72, bagArt: 48, pickArt: 72, relicBagArt: 42, ail: 20, logoW: 364, lootArt: 116, wornArt: 60, lookArt: 168 } as const;
 
-/**
- * 商人の画面の並び（舞台での値。モックが無いので仮）。段・買う・売るを、どれも指で押せる高さ（SIZE.minTap）にし、隣と6ずつ空けるために、題名から全体を上へ詰めた。
- * title〜sell＝上から順の高さの位置、left・step・w＝品物・段・買うの左端と送りと幅（カードの幅104にそろえ、買うがカードの真下に来る）、sellW・sellH＝売るの大きさ（44 は、2行の文字が石板の溝に収まる高さ。戦闘の .btn.skill と同じ）
- * 変更前：題名96・あいさつ150・店を出る96・段176（幅98、高さ32）・品物214・買う346（幅96、高さ28、文字13。カードと4重なっていた）・売る376（幅96、高さ32、文字11）、左端288・送り102（カードどうしが2重なっていた）
- */
-export const SHOP = { title: 60, body: 102, out: 62, tabs: 132, goods: 178, buy: 320, sell: 366, left: 292, step: 110, w: 104, gap: 6, sellW: 160, sellH: 44 } as const;
-/** 「観戦をやめて地図にもどる」の高さの位置（出来事の画面で共通）。店の買うボタンや宝箱のカードと重ならない、いちばん下（変更前 340・高さ44。重なっていた） */
+/** 「観戦をやめて地図にもどる」の高さの位置（焚き火・仕掛けなどの出来事の画面で共通。店と宝箱は、それぞれの並びに合わせて置く）（変更前 340・高さ44。重なっていた） */
 export const UNWATCH_TOP = 368;
 
 /**
@@ -91,6 +103,14 @@ export const UNWATCH_TOP = 368;
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /**
+ * 戦闘の手札（handfan.ts・handfx.ts・handdrag.ts）。2026-12-25 ユーザーの指示で、ふだんは小さく並べ、持ち上げたときに大きく見せる形にした（Slay the Spire 2 を参考に。細かい数字は Code の案で、調整中）。
+ * w・h＝カードのもとの大きさ（style.css の .card と同じ）／rest＝並んでいるときの倍率（変更前 1。画面の幅の 13％・高さの 30％を占めていた）／big＝持ち上げたときの倍率（変更前 1。説明の文字は 10→13 になる）／
+ * mid・y＝手札のまん中（変更前 y 350）／foot＝持ち上げたカードの下のはし（下の帯のすぐ上）／step・room＝隣との間と、両はしの間の上限（変更前 96・384。幅が小さくなったので、10枚でも40以上ずれて押せる）／roomMax＝11枚からの、両はしの間の上限（手札は10枚まで＝floors.json の handMax なので、上限が無かったころの戦いの続きだけで使う。11枚は40、12枚は38ずつ。それ以上は、ボタンに重なるので広げない）／reach＝まん中から、ここまでなら出てよい（ボタンの手前6まで。傾きと丸めの分、1小さくしてある）／push＝持ち上げたとき、隣がよける量（はしがボタンに重なるときは、減らす）／pickUp＝選んだカード（2回押す・合成）を上げる量／tilt・tiltAll＝1枚ごとの傾きと、両はしの傾きの差の上限（変更前 4・上限なし。枚数が多いと、はしが画面の外へ落ちていた）／
+ * line＝これより上で離すと出る高さ／pick＝指で、これより上へ動かすと持ち上がる高さ／held＝持っている間の倍率／dock・aimed＝敵をねらう間、カードを置いておく高さと倍率／thumb＝指でカードが隠れないように、上へずらす量
+ */
+export const HAND = { w: 104, h: 136, rest: 0.8, big: 1.3, mid: 384, y: 355, foot: 418, step: 78, room: 392, roomMax: 421, reach: 261, push: 30, pickUp: -24, tilt: 3.5, tiltAll: 20, line: 262, pick: 318, held: 1.12, dock: 338, aimed: 1, thumb: 46 } as const;
+
+/**
  * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
  * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
  */
@@ -100,14 +120,14 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, 
  * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
  * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
  * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
- * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）／
+ * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）、bossFoot＝足もとの幅の半分（絵の幅に対する割合。ユノの光の柱の太さ）／
  * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
- * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
+ * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12 },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
-    fxFoe: { x: 530, y: 112 }, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
 export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
@@ -116,6 +136,10 @@ export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
+    root.style.setProperty("--hand-rest", String(HAND.rest));
+    root.style.setProperty("--hand-big", String(HAND.big));
+    root.style.setProperty("--hand-pick", HAND.pickUp + "px");
+    root.style.setProperty("--hand-up", HAND.foot - HAND.h * HAND.big / 2 - HAND.y + "px");
     root.style.setProperty("--font-head", FONT.head);
     root.style.setProperty("--font-body", FONT.body);
 }

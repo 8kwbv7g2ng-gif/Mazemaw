@@ -6,6 +6,7 @@
 export interface Prefs
 {
     master: number; bgm: number; se: number; mute: boolean;
+    bgmTitle: number; bgmMap: number; bgmBattle: number; bgmShop: number;      // 曲ごとの大きさ。「音楽」にかけ算する
     bright: number; size: number; shake: number; dust: boolean;
     play: number; end: number; left: boolean;
     help: boolean; speed: number; color: boolean;
@@ -16,6 +17,7 @@ export type PrefKey = keyof Prefs;
 /** はじめの値（見本のとおり。仮） */
 export const START: Readonly<Prefs> = {
     master: 8, bgm: 6, se: 8, mute: true,
+    bgmTitle: 10, bgmMap: 10, bgmBattle: 5, bgmShop: 10,      // 戦いの曲は、うるさく聞こえるので半分にする（変更前は、ほかの曲と同じ 10）
     bright: 5, size: 0, shake: 2, dust: true,
     play: 0, end: 1, left: false,
     help: true, speed: 1, color: false,
@@ -43,23 +45,27 @@ export type Row =
 
 export interface Category { id: string; name: string; icon: string; hint: string; rows: readonly Row[] }
 
-const NO_SOUND = "まだ使えない：ゲームに音が入ったら、使えるようになる";
+const NO_SOUND = "まだ使えない：効果音ができたら、使えるようになる";
 
 /** 設定の項目。1行足すと、画面にも出る */
 export const CATEGORIES: readonly Category[] = [
-    { id: "sound", name: "音", icon: "horn", hint: "音は、まだゲームに入っていない。薄い項目は、これから使えるようになる", rows: [
-        { key: "master", kind: "range", label: "全体の音", help: "ぜんぶの音を、まとめて大きく・小さくする", wait: NO_SOUND },
-        { key: "bgm", kind: "range", label: "音楽", help: "迷宮と戦いの音楽", wait: NO_SOUND },
+    { id: "sound", name: "音", icon: "horn", hint: "音の大きさ。自分の端末だけに効く。薄い項目は、これから", rows: [
+        { key: "master", kind: "range", label: "全体の音", help: "ぜんぶの音を、まとめて大きく・小さくする" },
+        { key: "bgm", kind: "range", label: "音楽", help: "すべての曲を、まとめて大きく・小さくする。0 で流れない" },
+        { key: "bgmTitle", kind: "range", label: "タイトルの曲", help: "タイトルと、キャラを選ぶ画面の曲だけを変える" },
+        { key: "bgmMap", kind: "range", label: "地図の曲", help: "地図と、出来事の画面の曲だけを変える" },
+        { key: "bgmBattle", kind: "range", label: "戦いの曲", help: "戦いの曲だけを変える。戦いの間に動かすと、すぐ聞き比べられる" },
+        { key: "bgmShop", kind: "range", label: "店の曲", help: "商人の店の曲だけを変える" },
         { key: "se", kind: "range", label: "効果音", help: "斬る・守る・足音など", wait: NO_SOUND },
-        { key: "mute", kind: "toggle", label: "裏では消す", help: "ほかのアプリやタブを見ている間は、音を消す", wait: NO_SOUND }] },
+        { key: "mute", kind: "toggle", label: "裏では消す", help: "ほかのアプリやタブを見ている間は、音を消す" }] },
     { id: "view", name: "画面", icon: "lantern", hint: "見やすさと、動きの強さ。自分の画面だけに効く", rows: [
         { key: "bright", kind: "range", label: "明るさ", help: "暗くて見えにくいときに、上げる" },
         { key: "size", kind: "pick", label: "文字の大きさ", options: ["ふつう", "大きい"], help: "説明の文と、カードの文字を大きくする", wait: "まだ使えない：大きい文字でも、はみ出さない並びを作ってから" },
         { key: "shake", kind: "pick", label: "画面の揺れ", options: ["なし", "弱い", "ふつう"], help: "攻撃が当たったときの揺れ。酔いやすい人は「なし」" },
-        { key: "dust", kind: "toggle", label: "背景の動き", help: "戦いの、灯りのゆれと舞うチリ。オフにすると軽くなる" },
+        { key: "dust", kind: "toggle", label: "背景の動き", help: "灯りのゆれと、舞うチリや火の粉。オフにすると軽くなる" },
         { kind: "full", label: "全画面", help: "ブラウザの枠を隠す。この端末で使えないときは、薄くなる" }] },
     { id: "control", name: "操作", icon: "hand", hint: "押し間違えを減らす設定", rows: [
-        { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す" },
+        { key: "play", kind: "pick", label: "カードの出し方", options: ["1回押す", "2回押す"], help: "2回押す：1回めで選び、もう1回で出す。どちらでも、上へ持ち上げて離せば出る" },
         { key: "end", kind: "pick", label: "終了の確認", options: ["なし", "残りあり", "いつも"], help: "残りあり：まだ出せるカードがあるのに、ターンを終えるときだけ聞き返す" },
         { key: "left", kind: "toggle", label: "左きき用の並び", help: "戦いの、合成とターン終了のボタンを、左に置く" },
         { id: "keys", kind: "open", label: "キーの一覧", text: "見る", help: "パソコンのキーボードで使えるキー", wait: "まだ使えない：いま使えるキーは、設定を開く・閉じる Esc だけ" }] },

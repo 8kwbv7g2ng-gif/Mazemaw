@@ -1,6 +1,7 @@
 // 仲間と遊ぶ流れの確かめ：本物のブラウザ2つを、WebRTC でつなぎ、部屋→始める→同じ状態で遊ぶ→通信が切れて止まる→続きから再開、まで。
 // 受付係は、この PC の中に立てた PeerJS サーバー。使い方：npm run build && node tools/e2e-room.mjs   （CI の npm run check には含めない）
 import http from "node:http";
+import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { PeerServer } from "peer";
 import { createRequire } from "node:module";
@@ -23,8 +24,11 @@ const F = { force: true };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
+// 適当に遊ぶので、早く全滅すると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
+let wiped = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
-const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
+const bar = async p => { await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); return bar0(p); };      // 「敵のターン」を見せている間は、前のラウンドの画面なので、終わるまで待つ
+const bar0 = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
 
 async function open(name)
 {
@@ -48,13 +52,21 @@ async function bot0(u)
         for (let k = 0; k < 3; k++)
         {
             if ((await screen(p)) !== "battle") return;
-            const c = (await p.$(".card.t-atk")) || (await p.$(".card"));
-            if (!c) break; await c.click(F); await sleep(40);
+            const c = (await p.$(".card.hand.t-atk")) || (await p.$(".card.hand"));
+            if (!c) break; await c.evaluate(e => e.click()); await sleep(40);      // 引いた直後のカードは、山札から飛んでくる途中なので、場所ではなくカードそのものを押す（場所を押す・持ち上げる操作は e2e-hand.mjs で確かめる）
         }
         if ((await screen(p)) === "battle") { await p.click("[data-act=end]", F).catch(() => {}); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F); }      // 出せるカードが残っていると、聞き返される
     }
-    else if (s === "event") { const b = await p.$("[data-act=buy]:not([disabled])"); if (b) await b.click(F); const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
+    else if (s === "event" && await p.$("[data-act=potpick]"))      // 錬金の釜：光っているカードをメインに選び、その相手を選んで、合成する
+    {
+        const l = await p.$$(".mg-can[data-act=potpick]"); await l[Math.floor(Math.random() * l.length)].click(F);
+        await p.click(".mg-mate[data-act=potpick]", F); await p.click("[data-act=potok]", F);
+    }
+    else if (s === "event" && await p.$("[data-act=uppick]")) { const l = await p.$$("[data-act=uppick]"); await l[Math.floor(Math.random() * l.length)].click(F); await p.click("[data-act=upok]", F); }      // 強くするカードを選ぶ画面
+    else if (s === "event") { const g = await p.$("[data-act=shoppick]:not(.poor)"); if (g) await g.click(F); const b = await p.$("[data-act=buy]:not(.dim)"); if (b) await b.click(F); const up = Math.random() < 0.5 && await p.$("[data-act=up]:not([disabled])"); if (up) { await up.click(F); return; } const a = await p.$("[data-act=lootpick],[data-act=lootgo],[data-act=pick],[data-act=heal],[data-act=hit],[data-act=opt]:not([disabled]),[data-act=shopout]"); if (a) await a.click(F); }
     else if (s === "passive") { const l = await p.$$("[data-act=pas]"); if (l.length) { await l[Math.floor(Math.random() * l.length)].click(F).catch(() => {}); await p.click("[data-act=pasok]", F).catch(() => {}); } }
+    else if (s === "result") await p.click("[data-act=evnext]", F);
+    else if (s === "keep") { const c = await p.$("[data-act=keeppick]"); if (c) { await c.click(F).catch(() => {}); await p.click("[data-act=keepok]", F).catch(() => {}); } }
     else if (s === "floorclear") { await p.click("[data-act=next]", F).catch(() => {}); }
 }
 
@@ -72,6 +84,28 @@ try
     await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("★ゲスト"), null, { timeout: 15000 });
     ok("ホストの部屋に、ゲストが出る。ゲストの画面では自分に★", true);
 
+    // キャラ：ゲストがジャックを選ぶ。選んでいる間にホストが選んでも、ゲストの画面は切りかわらない
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=yuno]", F); await host.page.click("[data-act=charok]", F);
+    await guest.page.waitForFunction(() => document.querySelector("[data-act=char][data-id=yuno] em")?.textContent === "ホスト", null, { timeout: 15000 });
+    ok("選んでいる途中に、ほかの人が選んだキャラが分かり、自分の選びかけは残る", await guest.page.evaluate(() => document.querySelector(".chr.on")?.dataset.id === "jack"));
+    await guest.page.click("[data-act=char][data-id=yuno]", F);
+    ok("ほかの人が選んだキャラは、押しても選べない", await guest.page.evaluate(() => document.querySelector(".chr[data-id=yuno]").disabled && document.querySelector(".chr.on").dataset.id === "jack"));
+    // 選びかけていたジャックを、ホストに先に取られる → 決められない。ホストが手放すと、また選べる
+    const hostPick = async id => { await host.page.click("[data-act=chars]", F); await host.page.click("[data-act=char][data-id=" + id + "]", F); await host.page.click("[data-act=charok]", F); };
+    await hostPick("jack"); await guest.page.waitForFunction(() => document.querySelector("[data-act=charok]").disabled, null, { timeout: 15000 });
+    if (process.env.SHOTS) await guest.page.screenshot({ path: process.env.SHOTS + "/room-chars.png" });
+    // 画面に届く前に押したつもりで、ボタンの「押せない」を外して送る。ホストが断り、理由が出る
+    await guest.page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
+    await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ジャックは、ほかの人が先に選んだ"), null, { timeout: 15000 });
+    ok("同時に選んで先に取られたら、理由が出て、前のキャラのまま", (await guest.page.textContent(".over")).includes("★ゲスト（ノア）"));
+    await hostPick("yuno"); await guest.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ホスト（ユノ）"), null, { timeout: 15000 });
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F);
+    await guest.page.click("[data-act=charok]", F);
+    for (const u of [host, guest]) await u.page.waitForFunction(() => { const t = document.querySelector(".over")?.textContent ?? ""; return t.includes("ホスト（ユノ）") && t.includes("ゲスト（ジャック）"); }, null, { timeout: 15000 });
+    ok("選んだキャラが、両方の部屋の画面に出る", true);
+    if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/room-lobby.png" });
+
     await host.page.click("[data-act=go]", F);
     // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });
@@ -83,6 +117,8 @@ try
     await host.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     await guest.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "map", null, { timeout: 15000 });
     ok("選び終わると、両方が地図の画面になる", true);
+    const chars = await host.page.evaluate(() => { const r = JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run); return Object.values((r.run ?? r).members).map(m => m.char).join(); });
+    ok("選んだキャラで始まる", chars === "yuno,jack", chars);
     const names = async p => p.evaluate(() => [...document.querySelectorAll(".pl .who b,.pl.mate>b")].map(e => e.textContent));
     const hn = await names(host.page), gn = await names(guest.page);
     ok("両方に、2人の名前が出る（自分に★）", hn[0] === "★ホスト" && hn[1] === "ゲスト" && gn[0] === "ホスト" && gn[1] === "★ゲスト", hn.join() + " / " + gn.join());
@@ -127,7 +163,8 @@ try
         if (await host.page.$("[data-act=lootgo]") || await guest.page.$("[data-act=lootgo]"))
         {
             await sleep(400); loots++;
-            const [x, y] = [await bar(host.page), await bar(guest.page)];
+            let [x, y] = [await bar(host.page), await bar(guest.page)];
+            for (let k = 0; k < 13 && x !== y; k++) { await sleep(200); [x, y] = [await bar(host.page), await bar(guest.page)]; }      // 機械が重いと、届くのが 0.4 秒より遅れる。本物の食い違いは、受け取るまで残るので、3秒待っても消えない
             if (x !== y) lootBad ||= x + " ≠ " + y;
         }
         if (a === "end" || b === "end") break;
@@ -145,7 +182,7 @@ try
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     const sc = await screen(host.page);
-    if (sc === "end") { ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
+    if (sc === "end") { wiped = true; ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }
     else
     {
         const hpBefore = await bar(host.page);
@@ -164,9 +201,10 @@ try
         const code2 = await host.page.evaluate(() => document.querySelector(".over .t").textContent);
         const g2 = await open("ゲスト"); await enterMenu(g2); await g2.page.fill("#cd", code2); await g2.page.click("[data-act=join]", F);
         await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト"), null, { timeout: 15000 });
+        ok("続きからの部屋では、キャラは選べない（前のキャラのまま）", (await host.page.$("[data-act=chars]")) === null && (await g2.page.$("[data-act=chars]")) === null);
         await host.page.click("[data-act=go]", F);
-        await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
-        await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await host.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "keep", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
+        await g2.page.waitForFunction(() => ["passive", "map", "battle", "event", "result", "keep", "floorclear"].includes(document.getElementById("stage").dataset.screen), null, { timeout: 15000 });
         await sleep(500);
         const [h2, g2b] = [await bar(host.page), await bar(g2.page)];
         ok("続きから再開すると、止まる前と同じ体力・状態で始まる", h2 === hpBefore, hpBefore + " → " + h2);
@@ -179,5 +217,11 @@ finally
 {
     await browser.close(); web.close();
     let bad = 0; for (const [n, c, x] of out) { console.log((c ? "OK  " : "NG  ") + n + (x ? "：" + x : "")); if (!c) bad++; }
+    if (bad && wiped && TRY < 3 && out.every(([n, c]) => c || LUCK.some(k => n.includes(k))))
+    {
+        console.log("--  見たい場面の前に全滅したので、最初から遊び直す（" + (TRY + 1) + "回目）");
+        const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, TRY: String(TRY + 1), PORT: String(WEB_PORT + 20), PEER_PORT: String(PEER_PORT + 20) } });      // この回の受付係はまだ動いているので、番号をずらす
+        process.exit(again.status ?? 1);
+    }
     process.exit(bad ? 1 : 0);
 }

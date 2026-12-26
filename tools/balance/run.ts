@@ -4,8 +4,10 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    priceFor, rarityOf, relicDef, restPay, sceneOf,
+    ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
 } from "../../src/core/index";
+import gearRating from "./gear-rating.json";
+import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
 export type Rating = Record<string, number>;
@@ -16,8 +18,9 @@ export interface RunLog
 {
     won: boolean; floor: number; bossSeen: number; rounds: number[]; fights: FightLog[]; plays: number; loop: string | null; stuck: boolean;
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
+    wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[] }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -71,7 +74,13 @@ function walk(run: Run, p: number, act: (a: Action) => boolean): void
     if (any) act({ t: "move", x: any[0], y: any[1] });
 }
 
-function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boolean): void
+/** 武器・防具の、1戦あたりの体力の得（`npm run balance -- gear --out` で測った値。gear-rating.json）。測っていない物は、段から見積もる。もとの持ち主の分も足す */
+const worthOf = (m: Member, kind: "weapon" | "armor", id: string | null): number =>
+{
+    const d = gearDef(kind, id);
+    return d ? ((gearRating as Record<string, number>)[d.id] ?? tierOf(d)) + ownerPlus({ ...m, [kind]: id }, kind) * (kind === "weapon" ? 0.5 : 0.8) : 0;
+};
+function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boolean, keep: boolean): void
 {
     const m = run.members[p] as Member, at = run.ev[p]?.at as [number, number], scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
     for (let k = 0; k < 8; k++)
@@ -79,16 +88,54 @@ function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boole
         const stock = run.floor.map.tiles[at[1]]?.[at[0]]?.stock ?? [];
         const want = stock.map(g =>
         {
-            const price = Math.max(1, priceFor(m, g.price));
-            if (price > m.coin) return { g, v: -1 };
-            if (g.kind === "weapon" || g.kind === "armor") { const now = gearDef(g.kind, g.kind === "weapon" ? m.weapon : m.armor)?.bonus ?? 0; return { g, v: ((gearDef(g.kind, g.id)?.bonus ?? 0) - now) * (g.kind === "weapon" ? 14 : 8) / price }; }
+            const price = Math.max(1, costOf(m, g));
+            if (price > m.coin || (keep && (g.kind === "weapon" || g.kind === "armor"))) return { g, v: -1 };
+            if (g.kind === "weapon" || g.kind === "armor") return { g, v: (worthOf(m, g.kind, g.id) - worthOf(m, g.kind, m[g.kind])) * 10 / price };
             if (g.kind === "relic") return { g, v: m.relics.includes(g.id) ? -1 : ({ atkPlus: 16, defPlus: 8, startBlock: 12, firstEnergy: 12, winHeal: 12, restPlus: 6 } as Record<string, number>)[relicDef(g.id)?.effect ?? ""] ?? 3 };
             if (g.kind === "item") return { g, v: m.items.length < 3 && ["healSelf", "hitEnemy", "buffAtk", "energy"].includes(gearDef("item", g.id)?.use ?? "") ? 6 / price : -1 };
             return { g, v: (rate("card" in g ? g.card : { a: 0, g: 0, n: 0 }, rating, scale) - 11) * 1.2 / price };
-        }).map(x => (x.g.kind === "relic" && x.v > 0 ? { g: x.g, v: x.v / Math.max(1, priceFor(m, x.g.price)) } : x)).sort((x, y) => y.v - x.v)[0];
+        }).map(x => (x.g.kind === "relic" && x.v > 0 ? { g: x.g, v: x.v / Math.max(1, costOf(m, x.g)) } : x)).sort((x, y) => y.v - x.v)[0];
         if (!want || want.v <= 0.05 || !act({ t: "buy", sid: want.g.sid })) break;
     }
     act({ t: "event", c: "leave" });
+}
+
+/** イベントの効果の、おおよその値打ち（体力1＝1点）。体力が少ないときは、減る選択肢と戦いを避ける */
+function stepsWorth(steps: readonly EventStep[], m: Member): number
+{
+    const hurt = m.hp < 18, list = (l: readonly EventStep[]): number => l.reduce((n, st) => n + one(st), 0), next: Record<string, number> = { atk: 1.5, def: 1, block: 0.6, draw: 2, energy: 3, counter: 0.5, luck: 0.1, poison: 1, weak: 2, foeAtk: -3 };
+    const one = (st: EventStep): number =>
+    {
+        if ("hp" in st) return st.hp > 0 ? Math.min(st.hp, maxHpOf(m) - m.hp) : hurt ? -99 : st.hp * 0.7;
+        if ("hpAll" in st) return st.hpAll > 0 ? st.hpAll * 0.6 : st.hpAll;
+        if ("maxHp" in st) return st.maxHp * 1.5;
+        if ("coin" in st) return st.coin * 0.3;
+        if ("card" in st) return st.card * 5;
+        if ("upgrade" in st) return st.upgrade * 4;
+        if ("merge" in st) return st.merge * 6;
+        if ("relic" in st) return st.relic * 8;
+        if ("item" in st) return 3;
+        if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
+        if ("chance" in st) return (list(st.then) * st.chance + list(st.else ?? []) * (100 - st.chance)) / 100;
+        if ("next" in st) return Object.entries(st.next).reduce((n, [k, v]) => n + (typeof v === "number" && next[k] !== undefined ? next[k] * v : 4), 0);
+        return 0;
+    };
+    return list(steps);
+}
+
+/** 強くするカードの選び方：数字がいちばん増えるもの（攻撃と守りの増えた分の合計。同じなら前のほう）。無ければ -1 */
+function bestUpgrade(m: Member): number
+{
+    const gain = (c: Card): number => { const u = upgraded(c); return u.a + u.g - c.a - c.g; };
+    return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
+}
+
+/** 錬金の釜で合成する2枚の選び方：できあがりの点数から、入れた2枚の点数の弱いほうを引いて、いちばん得な組（デッキが1枚へるので、弱い札が消えるのも得に数える） */
+function bestMerge(m: Member, o: RunOpt, scale: number): [number, number] | null
+{
+    let top: [number, number] | null = null, v = -Infinity;
+    m.deck.forEach((x, i) => { for (const j of partnersOf(m.deck, i)) { const y = m.deck[j] as Card, made = mergeCard(x, y), w = rate(made, o.rating, scale) - Math.max(rate(x, o.rating, scale), rate(y, o.rating, scale)); if (w > v) { v = w; top = [i, j]; } } });
+    return top;
 }
 
 function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) => boolean): void
@@ -96,25 +143,32 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
     if (!ev) return;
     const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
-    if (ev.type === "shop") return shopTurn(run, p, o.rating, act);
+    if (ev.type === "shop") return shopTurn(run, p, o.rating, act, o.wear !== undefined);
     if (ev.type === "chest") { act({ t: "event", c: "pick", i: best(chestLoot(run, ev)) }); return; }
     if (ev.type === "reward") { act({ t: "event", c: "pick", i: best(ev.choices) }); return; }
     if (ev.type === "trap") { act({ t: "event", c: "hit" }); return; }
     if (ev.type === "rest")
     {
         while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
-        act({ t: "event", c: m.hp < maxHpOf(m) * 0.75 ? "heal" : "up" }); return;
+        const up = bestUpgrade(m);
+        act(m.hp < maxHpOf(m) * 0.75 || up < 0 ? { t: "event", c: "heal" } : { t: "event", c: "up", i: up }); return;
     }
-    const ch = eventDef(ev.eid)?.choices ?? [], hurt = m.hp < 18;
-    const good = ch.map((x, i) => ({ i, v: x.steps.reduce((n, st) => n + ("hp" in st ? (st.hp > 0 ? Math.min(st.hp, maxHpOf(m) - m.hp) : hurt ? -99 : st.hp * 0.7) : "card" in st ? 5 : "coin" in st ? st.coin * 0.3 : "upgrade" in st ? 4 : "chance" in st ? 0.5 : 0), 0), ok: (x.need?.coin ?? 0) <= m.coin })).filter(x => x.ok).sort((x, y) => y.v - x.v)[0];
-    act({ t: "event", c: "opt", i: good?.i ?? ch.length - 1 });
+    if (ev.type === "upgrade") { const up = bestUpgrade(m); act(up < 0 ? { t: "event", c: "skip" } : { t: "event", c: "up", i: up }); return; }
+    if (ev.type === "merge") { const two = bestMerge(m, o, scale); act(two ? { t: "event", c: "merge", i: two[0], j: two[1] } : { t: "event", c: "skip" }); return; }
+    const def = eventDef(ev.eid);
+    if (!def) return;
+    // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
+    const good = choicesFor(def, m).filter(x => !choiceBlock(m, x.c))
+        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m) })).sort((x, y) => y.v - x.v)[0];
+    act({ t: "event", c: "opt", i: good?.i ?? 0 });
 }
 
 export function playRun(seed: number, o: RunOpt): RunLog
 {
-    const run = newRun(seed, o.players), brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [] };
+    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], wear: [], did: {} };
     const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
-    chars.forEach((c, p) => { (run.members[p] as Member).char = c; });
+    const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
+    if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
     log.chars = chars;
     const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
     const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
@@ -143,7 +197,18 @@ export function playRun(seed: number, o: RunOpt): RunLog
                 act(p)({ t: "passive", id: o.pick ? o.pick(c, f, brain) : brain.pick(l).id });
             }
             else if (sc === "map") { if (moves(run.floor, p).length) walk(run, p, act(p)); }
-            else if (sc === "event") eventTurn(run, p, o, brain, act(p));
+            else if (sc === "event")
+            {
+                const kind = run.ev[p]?.type ?? "", m = run.members[p] as Member, coin = m.coin;
+                eventTurn(run, p, o, brain, a =>
+                {
+                    const ok = act(p)(a), key = a.t === "buy" ? "buy" : a.t === "event" ? (a.c === "heal" || a.c === "up" ? a.c : kind) : "";
+                    if (ok && key) log.did[key] = (log.did[key] ?? 0) + 1;
+                    return ok;
+                });
+                if (kind === "shop") log.did.coin = (log.did.coin ?? 0) + coin - m.coin;
+            }
+            else if (sc === "keep") { act(p)({ t: "keep", i: 0 }); moved = true; }      // いちばん強いものを残す（候補は強い順）
             else if (sc === "floorclear") { if (!run.ready.includes(p)) { if (!run.ready.length) log.rounds.push(run.floor.round); act(p)({ t: "next" }); moved = true; } }
             else if (sc === "battle")
             {
@@ -175,6 +240,6 @@ export function playRun(seed: number, o: RunOpt): RunLog
     if (run.status === "playing") log.stuck = true;
     o.onEnd?.(run);
     log.won = run.status === "won"; log.floor = run.floorIndex; log.bossSeen = run.floor.bossFinder === null ? 0 : 1;
-    for (let p = 0; p < o.players; p++) { const m = run.members[p] as Member; log.passives.push(m.passives); log.decks.push(m.deck.map(c => c.id ?? "")); log.coins.push(m.coin); }
+    for (let p = 0; p < o.players; p++) { const m = run.members[p] as Member; log.passives.push(m.passives); log.decks.push(m.deck.map(c => c.id ?? "")); log.coins.push(m.coin); log.wear.push([m.weapon, m.armor]); }
     return log;
 }
