@@ -28,5 +28,5 @@ export class Chain {
   }
 }
 /** ふりこ（ランタン・操り人形）。長さ len の糸の先が、遅れてゆれる */
-export class Swing { constructor(len, o = {}) { this.len = len; this.o = { g: 9.8, drag: 1.1, ...o }; this.a = 0; this.w = 0; this.was = null; }
-  step(dt, root) { if (!this.was) { this.was = [...root]; this.vx = 0; return; } const vx = (root[0] - this.was[0]) / dt, ax = clamp((vx - this.vx) / dt, -120, 120); this.vx = vx; this.was = [...root]; this.w += (-this.o.g / this.len * Math.sin(this.a) - ax / this.len * Math.cos(this.a) - this.w * this.o.drag) * dt; this.w = clamp(this.w, -14, 14); this.a = clamp(this.a + this.w * dt, -1.9, 1.9); } }
+export class Swing { constructor(len, o = {}) { this.len = len; this.o = { g: 9.8, drag: len < .3 ? 2.6 : 1.1, max: len < .3 ? 1.35 : 1.9, ...o }; this.a = 0; this.w = 0; this.was = null; }
+  step(dt, root) { if (!this.was) { this.was = [...root]; this.vx = 0; return; } const vx = (root[0] - this.was[0]) / dt, ax = clamp((vx - this.vx) / dt, -120, 120); this.vx = vx; this.was = [...root]; this.w += (-this.o.g / this.len * Math.sin(this.a) - ax / this.len * Math.cos(this.a) - this.w * this.o.drag) * dt; this.w = clamp(this.w, -14, 14); const a = this.a + this.w * dt, m = this.o.max; if (Math.abs(a) > m) this.w *= -.25; this.a = clamp(a, -m, m); } }

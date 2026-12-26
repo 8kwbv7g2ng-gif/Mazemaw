@@ -43,7 +43,7 @@ export class FX {
   /** 上へのぼる光の粒 */
   rise(x, w, n, h, c, a = 1, seed = 0, sp = .8) { for (let i = 0; i < n; i++) { const k = (this.t * sp * (.6 + .7 * rnd(seed + i)) + rnd(seed + i + 3)) % 1; this.glow([x + (rnd(seed + i + 11) - .5) * w, .05 + k * h, .25], .045, c, a * Math.sin(k * Math.PI)); } }
   /** 光の柱 */
-  beam(x, w, h, c, a, y = 0) { if (a <= .02) return; for (const [q, b] of [[1.5, .16], [1, .30], [.55, .45]]) this.world.flat([x - w * q / 2, y, -.1, x + w * q / 2, y, -.1, x - w * q / 2, y + h, -.1, x + w * q / 2, y + h, -.1], [0, 1, 2, 2, 1, 3], c, a * b, true, 3); this.glow([x, y + .03, .1], w * 1.1, c, a * .8, true, .22); }
+  beam(x, w, h, c, a, y = 0) { if (a <= .02) return; this.world.shaft(x, y, w * 1.7, h * 1.12, c, Math.min(1, a * .80)); this.glow([x, y + .03, .1], w * 1.1, c, a * .7, true, .22); }
   /** 床の輪・魔法陣 */
   circle(x, r, c, a, spin = 0, y = .03) { if (a <= .02) return; const o = { ry: .22 }; this.ring([x, y, .1], r, .022, c, a, o); this.ring([x, y, .1], r * .80, .012, c, a * .8, o); for (let i = 0; i < 10; i++) { const q = i / 10 * 6.283 + spin; this.dash([x + Math.cos(q) * r * .82, y + Math.sin(q) * r * .82 * .22, .1], [x + Math.cos(q) * r * .97, y + Math.sin(q) * r * .97 * .22, .1], .010, .010, c, a, true); } }
   /** 立てた魔法陣（体の前など） */
@@ -64,7 +64,7 @@ export class FX {
   /** 仲間（見えない人の代わりの、うすい影） */
   friend(x, h, a = .5, c = "#d9d2e6") { const w = this.world, o = { flat: 1, a }; w.limb([x, .10, -.3], [x, h * .62, -.3], h * .085, h * .12, c, o); w.ball([x, h * .86, -.3], h * .085, c, o); }
   /** よみがえる光：床の輪・光の柱・のぼる粒。x＝場所 */
-  revive(t0, t1, c = "#ffe9a8", x = 0) { const a = this.on(t0, t1, .3); if (a <= 0) return; this.circle(x, .62, c, a * .9, this.t * 1.5); this.beam(x, .85, 2.1, c, a * .55); this.rise(x, 1.0, 16, 1.7, c, a, 3, 1.1); }
+  revive(t0, t1, c = "#ffe9a8", x = 0) { const a = this.on(t0, t1, .3); if (a <= 0) return; this.circle(x, .62, c, a * .8, this.t * 1.5); this.beam(x, .95, 2.4, c, a * .50); this.rise(x, 1.0, 16, 1.7, c, a, 3, 1.1); }
   /** 体のまわりの気（オーラ）。下から上へゆらめく */
   aura(c, a, w = .62, h = 1.75, x = 0) { if (a <= .02) return; for (let i = 0; i < 9; i++) { const k = (this.t * 1.7 + rnd(i)) % 1, y = .10 + k * h; this.glow([x + (rnd(i + 5) - .5) * w * (1 - k * .5) + Math.sin(this.t * 7 + i) * .03, y, -.25], .28 * (1 - k * .55), c, a * .60 * Math.sin(k * Math.PI), false); } this.glow([x, h * .5, -.3], h * .58, c, a * .42, false, 1.1); }
   /** 広がる輪（衝撃波）。t0＝出る秒、d＝消えるまで、ry＝つぶし（床なら .22） */

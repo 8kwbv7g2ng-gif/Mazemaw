@@ -11,6 +11,8 @@ const line = w => memo("line" + w, () => new T.ShaderMaterial({ side: T.BackSide
 const SPH = new T.SphereGeometry(1, 24, 16), CONE = new T.ConeGeometry(1, 1, 14).translate(0, .5, 0), BOX = new T.BoxGeometry(1, 1, 1), CYL = new Map(), TOR = new Map(), PLATE = new Map();
 /** ふちがぼけた丸（光・けむり用） */
 const soft = (() => { let t; return () => { if (t) return t; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.35, "rgba(255,255,255,.62)"); r.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return t = new T.CanvasTexture(c); }; })();
+/** 光の柱の絵。まん中が明るく、左右のふちと上のはしが、なめらかに消える */
+const shaft = (() => { let t; return () => { if (t) return t; const w = 64, h = 128, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), d = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = Math.abs((i + .5) / w * 2 - 1), k = 1 - (j + .5) / h, side = u < .30 ? 1 : u < .62 ? .62 + .38 * Math.cos((u - .30) / .32 * Math.PI / 2) ** 2 : .62 * Math.cos((u - .62) / .38 * Math.PI / 2) ** 1.4, a = side * (1 - k) ** 1.15 * Math.min(1, k * 18 + .35), q = (j * w + i) * 4; d.data[q] = d.data[q + 1] = d.data[q + 2] = 255; d.data[q + 3] = Math.round(255 * a); } x.putImageData(d, 0, 0); return t = new T.CanvasTexture(c); }; })();
 /** 少し暗い色（奥の手足） */
 export const shade = (c, k = .74) => { const q = new T.Color(c); q.multiplyScalar(k); return "#" + q.getHexString(); };
 export const mixc = (a, b, k) => "#" + new T.Color(a).lerp(new T.Color(b), k).getHexString();
@@ -46,6 +48,8 @@ export class Pen {
   // ---- 光（見る人の方を向く板で描く） ----
   /** ぼけた丸い光。add＝足し算（まぶしい光）、add を切ると、けむりや影 */
   glow(p, r, c, a = 1, add = true, sy = 1) { if (a <= .02 || r <= 0) return; const s = new T.Sprite(memo(`sp${c}|${q20(a)}|${add}`, () => new T.SpriteMaterial({ map: soft(), color: c, opacity: q20(a), transparent: true, depthWrite: false, depthTest: true, blending: add ? T.AdditiveBlending : T.NormalBlending }))); s.position.set(...p); s.scale.set(r * 2, r * 2 * sy, 1); s.renderOrder = 5; this.g.add(s); return s; }
+  /** 光の柱（1枚の絵）。x＝まん中、y＝下のはし */
+  shaft(x, y, w, h, c, a, z = -.1) { if (a <= .02) return; const s = new T.Sprite(memo(`sh${c}|${q20(a)}`, () => new T.SpriteMaterial({ map: shaft(), color: c, opacity: q20(a), transparent: true, depthWrite: false, blending: T.AdditiveBlending }))); s.center.set(.5, 0); s.position.set(x, y, z); s.scale.set(w, h, 1); s.renderOrder = 3; this.g.add(s); return s; }
   /** 画面に平行な、平らな形 */
   flat(P, I, c, a = 1, add = false, z = 6) { if (a <= .02) return; const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setIndex(I); this.bin.push(g); const m = new T.Mesh(g, paint(c, { flat: 1, a: Math.min(.99, a), add })); m.renderOrder = z; this.g.add(m); return m; }
   /** 輪（ry で、つぶして床や斜めの輪に見せる）。from〜to は、かく範囲（度） */
