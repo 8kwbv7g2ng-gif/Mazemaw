@@ -11,11 +11,11 @@ interface Shot { at: number; cut: number[]; gem: number[]; foot: number[]; feet:
 interface Move { hit: number; back: number; end: number; stop?: number; stomp?: number; wall?: number; size: number[]; shots: Shot[] }
 export interface CelSheet { idle: { at: number[]; size: number[]; gem: number[] }; moves: Record<string, Move> }
 
-/** 舞台（800×450）の、キャラが立つ所。x＝うしろ足の先、floor＝床。UNIT＝こまの1画素が、舞台で何画素か（立ち絵の高さ 369 画素を 162 にする） */
-const HOME = 208, FLOOR = 214, UNIT = 162 / 369;
+/** 舞台（800×450）の、キャラが立つ所。x＝うしろ足の先、floor＝床。UNIT＝こまの1画素が、舞台で何画素か。立ち絵（身長どおりの大きさ。Tools/draw-stand/game.py）と、同じ大きさ・同じ足もとになる値（変更前 208・214・162/369） */
+const HOME = 208.3, FLOOR = 213.3, UNIT = 0.3652;
 const ROOT: P = [115, 487.5];                       // こまの中の、うしろ足の先
-/** 描く範囲。どのこまも入る（style.css の .hero.rig[data-char="yuno"] と合わせる：左 = HOME-(ROOT.x-x)*UNIT、上 = FLOOR-(ROOT.y-y)*UNIT） */
-export const CEL_VIEW: [number, number, number, number] = [20, 44, 416, 452];
+/** 描く範囲。どのこまも入る（style.css の .hero.rig[data-char="yuno"] と合わせる：左 = HOME-(ROOT.x-x)*UNIT、上 = FLOOR-(ROOT.y-y)*UNIT。枠は整数にする。ブラウザが整数に丸めるので、端数があると大きさと場所がずれる） */
+export const CEL_VIEW: [number, number, number, number] = [21, 43, 416, 452];
 const FADE = 0.1;                                   // 動きが切りかわるとき、前の姿と重ねる秒数（途中で次の攻撃を押しても、姿が急に飛ばないように）
 const LOOP = 3.4, STARS = 2;                        // 待機の、風と息の1周の秒数と、宝石の星の数
 const rgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -24,7 +24,7 @@ const RED = rgb(SPELL.heat);                        // 体力が減った瞬間�
 const BACK = { guard: { far: 430, soft: 1.1 }, damage: { far: 110, soft: 0.6 } };      // 受けて下がる長さの限り（見本のこまの画素）と、押されやすさ。被ダメージは、つえにすがるので少しだけ
 const FAR = 560;                                    // 敵の場所が分からないときの、打撃で踏みこむ先
 const QUAKE: Record<string, { px: number; sec: number }> = { guard: { px: 9, sec: 0.4 }, damage: { px: 5, sec: 0.4 } };      // 当たったときの画面の揺れ
-const HOP = [9, 5] as const;                        // 打撃で踏みこむとき・戻るときに、体が浮く高さ（舞台の座標）
+const HOP = [7.5, 4.2] as const;                    // 打撃で踏みこむとき・戻るときに、体が浮く高さ（舞台の座標。変更前 9・5。体の大きさに合わせた）
 
 const VERT = "attribute vec2 p;varying vec2 v;uniform vec4 at,cut,view;void main(){v=cut.xy+p*cut.zw;vec2 q=(at.xy+p*at.zw-view.xy)/view.zw;gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0.,1.);}";
 const CEL = "precision highp float;varying vec2 v;uniform sampler2D tex;uniform float fade;uniform vec4 tint;void main(){vec4 c=texture2D(tex,v);gl_FragColor=vec4(mix(c.rgb,tint.rgb*c.a,tint.a),c.a)*fade;}";

@@ -2,7 +2,7 @@
 つえは立てたまま動くので、新しい絵は要らない。服・顔・つえは立ち絵の1枚、腕は、立ち絵の腕と、打撃の絵の「半分上げた腕」（strike.py の 2）を使う。光の盾と、体ごとうしろへ滑る動きは、ページ（index.html の ward・slide）がかく
 続けて攻撃されても変に見えないように（ユーザー）、受ける前と、受けて .6 秒あと（AGAIN）を、まったく同じ「踏んばった姿」にしてある。2回目からは、HIT から AGAIN までのこまを、受けた回数だけくり返す。目は、続く間ずっとつぶっておく（毎回開けると、まばたきに見える）
 もとの見本は、ユーザーが選んだガードの2番（src/poses.js）
-使い方：python3 src/guard.py ../../character-src/yuno モデルのフォルダ → frames-guard-*.webp・frames.js。約30秒"""
+使い方：python3 src/guard.py → frames-guard-*.webp・frames.js。約1分"""
 import numpy as np
 import strike as S
 from fix_sheet import soft

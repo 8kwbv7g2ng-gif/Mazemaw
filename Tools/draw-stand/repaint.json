@@ -34,6 +34,8 @@
    "who": "yuno",
    "src": "Tools/pose-guides/yuno/0_yuno_side.png",
    "cut": "Tools/character-src/repaint/yuno.webp",
+   "sheet": "Tools/character-src/repaint/yuno_side.webp",
+   "clear": true,
    "wipe": {
     "0": [
      [

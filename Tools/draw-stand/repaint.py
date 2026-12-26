@@ -193,13 +193,15 @@ def tint(r, was, m, size, q):
     return r * np.clip((want + 6) / (new + 6), .25, 2.5)
 
 
-def tone(clear, im, w, extra=(), lines=(), fine=(), spot=(), keep=()):
+def tone(clear, im, w, extra=(), lines=(), fine=(), spot=(), keep=(), drop=None):
     """塗り直した絵を切り抜き、元の絵の色へもどす。fine＝目のような小さな所で、まわりと混ぜずに細かくもどす円（x, y, 半径, 明るさをもどす割合）。
-    spot＝描き足す小さな光（x, y, 横の半径, 縦の半径, 右下がりのかたむき（度）, 色）"""
+    spot＝描き足す小さな光（x, y, 横の半径, 縦の半径, 右下がりのかたむき（度）, 色）。drop＝いっしょに描かせたが、切り抜きに残さない物の所（別に動かす、つえなど）"""
     r = np.asarray(im.convert("RGB")).astype(np.float32)
     if extra or lines or keep:
         r = wipe(r, extra, nd.distance_transform_edt(clear[..., 3] <= 100) > 24, lines, keep, clear[..., :3].astype(np.float32))
     a, c = edge(clear[..., 3], r, w.get("grow", 12))
+    if drop is not None:
+        a = np.where(drop, 0, a)
     if "foot" in w:
         a = sweep(a, clear[..., 3], w["foot"])
     r, a = outline(r, a)
@@ -251,12 +253,13 @@ def plan(work, names):
 
 
 def sheet(todo, job, name):
-    """動きのもとの絵：元の絵と同じ大きさ・同じ場所に、もどして並べる（切り分ける道具の、測った位置がそのまま使える）。only で選ばなかった物は、書き出さない"""
-    c = Image.new("RGB", todo[0]["size"], (0, 255, 0) if SET["who"][job["who"]]["bg"] == "green" else (0, 0, 255))
+    """動きのもとの絵：元の絵と同じ大きさ・同じ場所に、もどして並べる（切り分ける道具の、測った位置がそのまま使える）。only で選ばなかった物は、書き出さない。
+    仕事に clear があれば、背景の無い絵にする"""
+    c = Image.new("RGBA", todo[0]["size"]) if job.get("clear") else Image.new("RGB", todo[0]["size"], (0, 255, 0) if SET["who"][job["who"]]["bg"] == "green" else (0, 0, 255))
     for d in todo:
         for src, box in d["put"]:
             s, at = back(d["art"], src, box)
-            c.paste(s, at, s)
+            c.paste(s, at, None if job.get("clear") else s)
     c.save(ROOT / job["sheet"], quality=95, method=6)
     print(name, c.size, sum(len(d["put"]) for d in todo), "人")
 

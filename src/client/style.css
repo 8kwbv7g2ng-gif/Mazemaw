@@ -257,7 +257,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero.rig[data-char="noa"]{left:102px;top:-1px;width:333px;height:223px}
 .hero.rig[data-char="jack"]{left:133.9px;top:9.4px;width:718.5px;height:210.5px;z-index:6}   /* 飛んだ帽子が、上の「持ち物」のボタン（5）の後ろに隠れないようにする */
 /* ユノ：全部のこまの絵（cels.ts）。枠は CEL_VIEW と同じ範囲。踏みこむ・下がるときは、中の絵だけが動く */
-.hero.rig[data-char="yuno"]{left:166.3px;top:19.3px;width:182.6px;height:198.4px}
+.hero.rig[data-char="yuno"]{left:174px;top:51px;width:152px;height:165px}   /* 立ち絵と同じ大きさ（変更前 166.3・19.3・182.6・198.4） */
 /* ユノの光（spells.ts）。うしろの光は背景に重ね（足し合わせると、背景の明るい所で白くとぶ）、手前の光は足し合わせる（plus-lighter が使えないブラウザでは screen）。高さは spells.ts の HIGH と同じ */
 .spell{position:absolute;left:0;top:0;width:800px;height:330px;pointer-events:none}
 .hero~.spell{z-index:1;height:276px;mix-blend-mode:screen;mix-blend-mode:plus-lighter}

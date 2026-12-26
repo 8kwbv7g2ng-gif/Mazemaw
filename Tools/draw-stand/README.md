@@ -76,7 +76,7 @@ python3 Tools/pose-guides/jack-moves/src/build-hand.py      # ジャック（ope
 
 ### 新しい動きの絵を足すとき
 
-`repaint.json` の `jobs` に1行足す：`who`（人）、`src`（元の絵。背景は緑か青の1色、または背景なし）、`sheet`（書き出す場所。`repaint/` の下に、元の絵と同じ名前。フォルダは `_` でつなぐ）、`per`（1枚に並べて塗る人数。書かなければ1。立ち絵と線の太さがそろう大きさにする）。立ち絵なら `cut`（描いた大きさの絵を書き出す場所）。元の絵の抜き残しは `erase`、うまく塗れなかった絵は `seeds`（番号ごと）で直す。
+`repaint.json` の `jobs` に1行足す：`who`（人）、`src`（元の絵。背景は緑か青の1色、または背景なし）、`sheet`（書き出す場所。`repaint/` の下に、元の絵と同じ名前。フォルダは `_` でつなぐ）、`per`（1枚に並べて塗る人数。書かなければ1。立ち絵と線の太さがそろう大きさにする）。立ち絵なら `cut`（描いた大きさの絵を書き出す場所）。背景の無い絵で書き出すなら `clear`（ユノ）。元の絵の抜き残しは `erase`、うまく塗れなかった絵は `seeds`（番号ごと）で直す。
 
 立ち絵と写っている物が違うとき（帽子をぬいだ姿・部品だけの絵など）は、その仕事に `mat`（質感）・`col`（色）・`text`（文の全部）を書く。立ち絵の文のままだと、写っていない帽子や小刀を描き足されることがあるため。1枚のうち一部だけを塗るときは `only`（左上からの番号。0から）。
 
@@ -120,7 +120,7 @@ python3 Tools/draw-stand/turn.py jack --look 見る絵.png      # 書き出さ�
 
 ### 動きの絵の向き
 
-戦闘で動く3人は、組み立てるときに、立ち絵と同じ角度へそろえる。塗り直した絵そのものは、向きを変える前のまま残る。
+戦闘で動く人は、組み立てるときに、立ち絵と同じ角度へそろえる。塗り直した絵そのものは、向きを変える前のまま残る。
 
 - **キリ**（部品を骨組みで動かす）：頭・髪・えりまき・胴・すねから先は、向きをそろえた立ち絵 `turned/kiri.webp` から切り出す。腕・ズボン・帯などは、もとの部品の絵を右へ（奥の腕は左へ）ずらす。切り分ける形と、ずらす量は `tools/make-rig-art.py`、関節の場所は `src/client/rigs.ts`
 - **ノア**（姿勢の絵の間を計算する）：構えは立ち絵と同じ絵なので、`turn.json` の `sheet` に「立ち絵を何倍にして、どこに置いた絵か」を書くと、`turn.py` が `turned/noa_stand.webp` を作る。攻撃の途中は `tools/frame-art/noa.json` の `turn`（体だけをなめらかにずらし、剣の腕は形を変えずに動かす。盾は動かさない）
@@ -130,6 +130,8 @@ python3 Tools/draw-stand/turn.py jack --look 見る絵.png      # 書き出さ�
 python3 Tools/draw-stand/turn_cells.py jack_attack_4                         # 先に turn_cells.json へ {"jack_attack_4": {"1": {"arm": [[ひじ], [手とずらす量]]}, …}} を書いておく
 python3 Tools/draw-stand/turn_cells.py jack_attack_4 --look 見る絵.png         # 「印｜できた絵」を並べて確かめる
 ```
+
+- **ユノ**（全部のこまを先に作る）：もとの動きの絵が、初めから立ち絵と同じ横向き。立ち絵（`repaint/yuno_side.webp`）と、腕・腕を外した体（`repaint/yuno_arms.webp`）を、同じ絵柄に塗り直して使う。作り直し方は `Tools/pose-guides/yuno/README.md` の「ゲームに入れた物」
 
 手や物を持つ場所が動くので、そこから出る物（コインなど）の場所も直す（ジャックは `attack_art.py` の `spot` が、`src/client/flip.ts` に書く数を計算する）。
 
