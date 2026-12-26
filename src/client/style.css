@@ -208,7 +208,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .logs{display:flex;flex-flow:column wrap;overflow:hidden;font-size:12px;line-height:1.5}.logs>div{flex:none;width:100%}   /* 入りきらない出来事は、途中で切らずに、丸ごと次の列（枠の外）へ送って隠す */
 .bar.alert{border-color:var(--atk);color:var(--gold)}
 .bossflash{position:absolute;inset:0;background:var(--atk);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;animation:bflash 1.6s forwards}
-.bossflash div{font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
+.bossflash small{display:block;margin-top:2px;font-size:30px}
+.bossflash div{text-align:center;font-family:var(--font-head);font-size:64px;color:var(--text);text-shadow:0 0 14px var(--dark),0 3px 0 var(--dark);animation:bpop 1.6s forwards}
 @keyframes bflash{0%{opacity:.75}20%{opacity:.5}100%{opacity:0}}
 @keyframes bpop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.15);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 

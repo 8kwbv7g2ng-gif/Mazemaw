@@ -1,15 +1,17 @@
 // e2e-keep.mjs 用：ボス戦の途中と、ボスに勝って残すカードを選ぶ画面を開いた状態のセーブを作って、JSON で出す
-import { type Battle, type Card, type Run, cardDef, joinRunBattle, mergeInHand, newRun, offerKeep, serialize, startBossBattle, starterDeck } from "../src/core/index";
+import { type Battle, type Card, type Run, bossOf, cardDef, joinRunBattle, mergeInHand, newRun, offerKeep, serialize, startBossBattle, starterDeck } from "../src/core/index";
 import recipes from "../data/recipes.json";
 
 const pair = (recipes as { recipes: { a: string; b: string; result: string }[] }).recipes[0]!;
 const mk = (id: string): Card => { const d = cardDef(id)!; return { a: d.a, g: d.g, n: 0, id }; };
 const atk: Card = { a: 6, g: 0, n: 0 }, def: Card = { a: 0, g: 5, n: 0 }, atk8: Card = { a: 8, g: 0, n: 0 };
 
+/** ボスは、挑戦の種で決まる。1回の攻撃で倒せるように、体が1つのボス（かがり火の巨像）になる種を探す */
+const SEED = Array.from({ length: 100 }, (_, i) => i + 7).find(s => bossOf(s, 0)?.id === "z13") ?? 7;
 /** 1階のボス戦を始めて、手札を決める */
 function fight(hand: Card[], players = 1): { r: Run; b: Battle }
 {
-    const r = newRun(7, players);
+    const r = newRun(SEED, players);
     r.picks = {};
     for (const m of Object.values(r.members)) m.deck = starterDeck();      // 役割ごとのデッキの数字に左右されないように、みんな共通のデッキにする
     const b = startBossBattle(r, 0);

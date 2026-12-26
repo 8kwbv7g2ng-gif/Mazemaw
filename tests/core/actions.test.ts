@@ -7,8 +7,9 @@ import { parseAction } from "../../src/core/protocol.js";
 import floors from "../../data/floors.json";
 import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
+import { plainFight, plainFoe, seedWith } from "./fights";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
+import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, isStuck, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -53,7 +54,7 @@ function play(run: Run, p: number): boolean
         if (!s.done && s.energy > 0)
         {
             const cost = (c: { id?: string }): number => CARD_DEFS.find(d => d.id === c.id)?.cost ?? 1;
-            const ok = s.hand.map((c, k) => k).filter(k => cost(s.hand[k]!) <= s.energy && !CARD_DEFS.find(d => d.id === s.hand[k]!.id && (d.revive || d.reviveAll)));
+            const ok = s.hand.map((c, k) => k).filter(k => !isStuck(s.hand[k]) && cost(s.hand[k]!) <= s.energy && !CARD_DEFS.find(d => d.id === s.hand[k]!.id && (d.revive || d.reviveAll)));
             let i = ok.find(k => s.hand[k]!.a > 0) ?? ok[0] ?? -1;
             if (i >= 0 && s.hand[i]) { act(run, p, { t: "card", i }); return true; }
         }
@@ -178,7 +179,7 @@ describe("actions（仲間といっしょ）", () =>
     });
     it("ボス戦に負けても、元気な仲間がいれば挑戦は続く。待っていた仲間が歩けるようになり、ボスに挑み直せる", () =>
     {
-        const r = newRun(8, 3);
+        const r = newRun(seedWith("z13"), 3);                                              // 体が1つのボス（2つの体のボスの残り体力は traits.test.ts）
         const [bx, by] = r.floor.map.boss;
         const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
         r.floor.pos[0] = [nb[0], nb[1]]; r.floor.pos[1] = [nb[0], nb[1]];
@@ -209,7 +210,7 @@ describe("actions（仲間といっしょ）", () =>
     });
     it("ボスを倒すと階が終わり、全員が「次へ」と返事をしたら次の階へ進む", () =>
     {
-        const r = newRun(8, 2);
+        const r = newRun(seedWith("z13"), 2);
         const [bx, by] = r.floor.map.boss;
         const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [bx + a, by + b] as [number, number]).find(([x, y]) => r.floor.map.tiles[y]?.[x] && r.floor.map.tiles[y]![x]!.type !== "wall")!;
         r.floor.pos[0] = [nb[0], nb[1]]; act(r, 0, { t: "move", x: bx, y: by });
@@ -383,7 +384,7 @@ describe("shop（通貨と商人）", () =>
     it("通貨は人ごと。戦闘に勝つと増える", () =>
     {
         let won = 0;                                                                          // 最初に着くマスは種で変わるので、いくつかの種で、戦いに勝った回だけを見る
-        for (let seed = 1; seed <= 20; seed++)
+        for (let seed = 1; seed <= 40; seed++)
         {
             const r = newRun(seed, 2); expect(r.members[0]!.coin).toBe(0);
             for (let i = 0; i < 400 && !battleOf(r, 0); i++) if (!play(r, 0)) break;
@@ -554,8 +555,8 @@ describe("pressure（階が長引くと、きびしくなる）", () =>
     {
         expect(enemyPercent(1)).toBe(100); expect(enemyPercent(10)).toBe(100); expect(enemyPercent(11)).toBe(106); expect(enemyPercent(14)).toBe(124); expect(enemyPercent(15)).toBe(130); expect(enemyPercent(99)).toBe(130);   // 130％で止まる
         expect(dotDamage(15)).toBe(0); expect(dotDamage(16)).toBe(2);
-        const base = newRun(3, 2); const bb = startSoloBattle(base, 0);
-        const late = newRun(3, 2); late.floor.round = 20; const lb = startSoloBattle(late, 0);
+        const base = newRun(3, 2); const bb = plainFight(base, 0);
+        const late = newRun(3, 2); late.floor.round = 20; const lb = plainFight(late, 0);
         expect(lb.enemy.max).toBe(Math.floor((bb.enemy.max * 130 + 50) / 100));
         expect(lb.enemy.pat.map(x => x[0])).toEqual(bb.enemy.pat.map(x => x[0] > 0 ? Math.floor((x[0] * 130 + 50) / 100) : 0));       // 休み（0）は、0 のまま
         const b1 = startBossBattle(base, 0), b2 = startBossBattle(late, 0);
@@ -597,10 +598,10 @@ describe("gear（持ち物と装備）", () =>
     });
     it("武器は攻撃のダメージに、防具は守りに＋。ふつうは0", () =>
     {
-        const base = newRun(3, 1); const b0 = startSoloBattle(base, 0);
+        const base = newRun(3, 1); const b0 = plainFight(base, 0);
         expect(b0.bonus).toBeUndefined();
         const r = newRun(3, 1); r.members[0]!.weapon = "w2"; r.members[0]!.armor = "a1";
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         const a = gearDef("weapon", "w2")!.bonus!, g = gearDef("armor", "a1")!.bonus!;      // 数値は調整で変わるので、データから読む
         expect(b.bonus![0]).toEqual({ a, g });
         const s = b.st[0]!; s.hand = [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; s.energy = 3; b.enemy.hp = 100; s.block = 0;
@@ -654,7 +655,7 @@ describe("drop（アイテムを捨てる）", () =>
     {
         const r = newRun(3, 1); const m = r.members[0]!; m.items = ["i1", "i2", "i3"]; m.coin = 5;
         act(r, 0, { t: "drop", i: 1 }); expect(m.items).toEqual(["i1", "i3"]); expect(m.coin).toBe(5);
-        startSoloBattle(r, 0);
+        plainFight(r, 0);
         act(r, 0, { t: "drop", i: 0 }); expect(m.items).toEqual(["i3"]);
         expect(applyAction(r, 0, { t: "drop", i: 5 }).ok).toBe(false);
         expect(applyAction(r, 0, { t: "drop", i: -1 }).ok).toBe(false);
@@ -884,7 +885,7 @@ describe("battle items（戦闘で使うアイテム）", () =>
     function fight(items: string[]): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> } 
     {
         const r = newRun(3, 1); r.members[0]!.items = items;
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         return { r, b };
     }
     it("回復薬：自分の体力を回復（上限まで）。強化は、その戦いの間ずっと。火炎びんは敵にダメージ。ひらめきの粉はエネルギー", () =>
@@ -908,7 +909,7 @@ describe("battle items（戦闘で使うアイテム）", () =>
     {
         const r = newRun(3, 1); r.members[0]!.items = ["b3", "b1"];
         expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false); expect(r.members[0]!.items.length).toBe(2);
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         b.st[0]!.done = true;
         expect(applyAction(r, 0, { t: "use", i: 0 }).ok).toBe(false); expect(r.members[0]!.items.length).toBe(2);
         b.st[0]!.done = false; b.enemy.hp = 5;
@@ -947,7 +948,7 @@ describe("relic（レリック）", () =>
     it("効果：戦闘のはじめの守り・攻撃＋・勝ったときのコイン・休憩の回復", () =>
     {
         const r = newRun(3, 1); r.members[0]!.relics = ["r1", "r2", "r3", "r4"];
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         expect(b.st[0]!.block).toBe(5); expect(b.bonus![0]!.a).toBe(1);
         r.members[0]!.hp = 10; expect(restHeal(r, 0)).toBe(12 + 6);
         const c0 = r.members[0]!.coin; b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
@@ -962,7 +963,7 @@ describe("戦いのご褒美（カード3枚から1枚・コイン・レアド�
     function winNow(seed: number, relics: string[] = [], players = 1): Run
     {
         const r = newRun(seed, players); r.members[0]!.relics = [...relics];
-        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        const b = plainFight(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });
         return r;
     }
@@ -981,13 +982,13 @@ describe("戦いのご褒美（カード3枚から1枚・コイン・レアド�
     {
         const r = newRun(3, 1); r.members[0]!.passives = ["lotta-1A"];                       // 貯め込み：勝つたびコインが増える
         const more = passiveSum(["lotta-1A"], "winCoin"); expect(more).toBeGreaterThan(0);
-        const b = startSoloBattle(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        const b = plainFight(r, 0); b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });
         expect(r.ev[0]!.coin).toBe(10 + more); expect(r.members[0]!.coin).toBe(10 + more);
     });
     it("カードで増えたコインも、画面に出す額に入る", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
+        const r = newRun(3, 1), b = plainFight(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });
         expect(r.ev[0]!.coin).toBe(10 + 11); expect(r.members[0]!.coin).toBe(10 + 11);
     });
@@ -1052,7 +1053,7 @@ describe("relic（追加の7つ）", () =>
     {
         const r = newRun(3, 1); const m = r.members[0]!;
         m.relics = ["r7", "r8", "r9", "r10", "r11"];
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         expect(b.bonus![0]!.g).toBe(1);
         expect(b.st[0]!.energy).toBe(4);                                                    // ふつうは3
         const t = newRun(3, 1); t.members[0]!.relics = ["r10"]; t.members[0]!.hp = 30;
@@ -1192,12 +1193,12 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
         const r = newRun(5, 1), m = r.members[0]!;
         const give = (next: Parameters<typeof addNext>[1]): void => addNext(m.next, next);
         give({ atk: 2, block: 5, energy: 1, draw: 1, counter: 3, poison: 2, bleed: [2, 3] }); give({ atk: 1, def: 2, luck: 10, summon: 1, weak: 1, foeAtk: 1, bleed: [1, 2] });
-        const plain = startSoloBattle(newRun(5, 1), 0), b = startSoloBattle(r, 0), s = b.st[0]!;
+        const plain = plainFight(newRun(5, 1), 0), b = plainFight(r, 0), s = b.st[0]!;
         expect(b.bonus![0]).toEqual({ a: 3, g: 2 }); expect(s.block).toBe(5); expect(s.energy).toBe(4); expect(s.hand.length).toBe(6); expect(b.counter![0]).toBe(3);
         expect(b.luck![0]).toBe(10); expect(b.summons!.length).toBe(1); expect(b.poison).toBe(2); expect(b.weak).toBe(1); expect(b.bleed!.length).toBe(2);
         expect(b.enemy.pat[0]![0]).toBe(plain.enemy.pat[0]![0] + 1); expect(m.next).toEqual({});
         endTurn(b, 0); b.enemy.hp = 200; endRound(b); beginRound(b, new Rng(1), {}); expect(b.st[0]!.energy).toBe(3); expect(b.st[0]!.hand.length).toBe(5);     // 最初の番だけ
-        delete r.solo[0]; const c = startSoloBattle(r, 0); expect(c.bonus?.[0]).toBeUndefined(); expect(c.st[0]!.block).toBe(0); expect(c.poison).toBeUndefined();
+        delete r.solo[0]; const c = plainFight(r, 0); expect(c.bonus?.[0]).toBeUndefined(); expect(c.st[0]!.block).toBe(0); expect(c.poison).toBeUndefined();
     });
     it("次の戦いだけの効果は、ボス戦に途中から入った人にも、その人の最初の番で働く", () =>
     {
@@ -1209,13 +1210,13 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
     {
         const r = newRun(5, 1), m = r.members[0]!;
         runSteps(r, 0, [{ maxHp: 4 }, { hp: 99 }]); expect(m.hp).toBe(44);
-        const b = startSoloBattle(r, 0); b.hp[0] = 41; useBattleItem(b, 0, "healSelf", 15); expect(b.hp[0]).toBe(44); delete r.solo[0];
+        const b = plainFight(r, 0); b.hp[0] = 41; useBattleItem(b, 0, "healSelf", 15); expect(b.hp[0]).toBe(44); delete r.solo[0];
         runSteps(r, 0, [{ maxHp: -6 }]); expect(m.hp).toBe(38); expect(maxHpOf(m)).toBe(38);
     });
     it("全員の体力：倒れている人は起こさず、戦っている人は、その戦いの体力が増える", () =>
     {
         const r = newRun(5, 4); for (const p of [0, 1, 2, 3]) r.members[p]!.hp = 10;
-        r.members[1]!.hp = 0; const b = startSoloBattle(r, 2); runSteps(r, 0, [{ hpAll: 8 }]);
+        r.members[1]!.hp = 0; const b = plainFight(r, 2); runSteps(r, 0, [{ hpAll: 8 }]);
         expect([0, 1, 3].map(p => r.members[p]!.hp)).toEqual([18, 0, 18]); expect(b.hp[2]).toBe(18);
     });
     it("nマス先まで見える：歩いて届くマスの種類が地図に出る。踏んだことにはならない", () =>
@@ -1296,7 +1297,7 @@ describe("？イベント（data/events.json の表で増やせる）", () =>
         m.deck.pop(); const note = applyAction(q, 0, { t: "event", c: "merge", i: 1, j: 0 });
         expect(m.deck.length).toBe(n0 - 1); expect(m.deck[0]).toEqual(mergeCard(x, y)); expect(JSON.stringify(m.deck.slice(1))).toBe(rest);
         expect(note.ok && note.note.ev!.id).toBe(POT_ID); expect(q.ev[0]).toBeUndefined(); expect(sceneOf(q, 0)).toBe("map");
-        const b = startSoloBattle(q, 0); expect([...b.st[0]!.hand, ...b.st[0]!.draw].filter(c => c.n === 1).length).toBe(1);      // 次の戦いにも、合成したまま出る
+        const b = plainFight(q, 0); expect([...b.st[0]!.hand, ...b.st[0]!.draw].filter(c => c.n === 1).length).toBe(1);      // 次の戦いにも、合成したまま出る
         b.enemy.hp = 1; b.st[0]!.hand = [{ a: 99, g: 0, n: 0 }]; b.st[0]!.energy = 1; act(q, 0, { t: "card", i: 0 }); expect(m.deck.filter(c => c.n === 1).length).toBe(1);
     });
     it("釜は1人1回ずつ。やめても、ほかの人は使える。合わせられる2枚が無ければ、入れられない", () =>
@@ -1421,36 +1422,43 @@ describe("地図のメモ・イベントは全員同じ", () =>
 
 function parseSaveRoundTrip(r: Run): boolean { const b = parseSave(serialize(r)); return b.ok && JSON.stringify(b.run.floor.memos) === JSON.stringify(r.floor.memos); }
 
-describe("効果つきカードと、階ごとの敵10種", () =>
+describe("効果つきカードと、階ごとの敵", () =>
 {
     function duel(n = 2): { r: Run; b: NonNullable<ReturnType<typeof battleOf>> }
     {
-        const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100;
+        const r = newRun(3, n); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100;
         if (n > 1) joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40);
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは335種（最初のデッキだけの5種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    type Listed = EnemySpec & { id: string; text: string; skill: { name: string; at: number; min?: number }; trait?: { k: string; name: string; text: string } };
+    const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as Listed[], sum = (x: EnemySpec["pat"][number]): number => (x[0] as number) * ((x[2] as { n?: number } | undefined)?.n ?? 1);
+    it("カードは335種（最初のデッキだけの5種を含む）、敵は1階に30種、2・3階に10種ずつ。全部、数値と文章がある", () =>
     {
         expect(CARD_DEFS.length).toBe(335); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(335);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
-        const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
-        expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
+        expect(floors.floors.map((_, i) => enemiesFor(i).length)).toEqual([30, 10, 10]);
+        expect(new Set(all.map(e => e.id)).size).toBe(50); expect(new Set(all.map(e => e.name)).size).toBe(50);
         for (const e of all) { expect(e.max).toBeGreaterThan(0); expect(e.pat.some(x => (x[0] as number) > 0), e.name).toBe(true); expect(e.text.length).toBeGreaterThan(0); expect(e.name).not.toMatch(/[ＡＢＣ]$/); }      // 末尾のＡＢＣは、群れの印に使う
     });
-    it("2・3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、1階とだいたい同じ", () =>
+    it("1階の敵は、1体ずつ違う種類の強みを持つ。強みには、名前と説明がある", () =>
     {
-        const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length;
-        const rate = (i: number): number => { const l = enemiesFor(i); return l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo); };
-        for (const i of [1, 2]) expect(Math.abs(rate(i) - rate(0)), i + 1 + "階").toBeLessThan(0.05);
+        const traits = (enemiesFor(0) as Listed[]).map(e => e.trait);
+        expect(new Set(traits.map(t => t?.k)).size).toBe(30); expect(new Set(traits.map(t => t?.name)).size).toBe(30);
+        for (const t of traits) { expect(t!.name.length, t!.name).toBeLessThanOrEqual(7); expect(t!.text).toMatch(/。$/); }      // 名前は、敵の足もとの札に入る長さ
     });
-    it("敵30体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
+    it("2・3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、前の1階の敵（old）とだいたい同じ", () =>
     {
-        const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as (EnemySpec & { id: string; skill: { name: string; at: number } })[];
-        expect(new Set(all.map(e => e.skill.name)).size).toBe(30);
+        const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length, old = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10"].map(plainFoe);
+        const rate = (l: readonly EnemySpec[], i: number): number => l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo);
+        for (const i of [1, 2]) expect(Math.abs(rate(enemiesFor(i), i) - rate(old, 0)), i + 1 + "階").toBeLessThan(0.05);
+    });
+    it("敵50体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
+    {
+        expect(new Set(all.map(e => e.skill.name)).size).toBe(50);
         for (const e of all)
         {
-            const dmg = e.pat.map(x => x[0] as number), big = dmg[e.skill.at - 1] ?? 0;
+            const dmg = e.pat.map(sum), big = dmg[e.skill.at - 1] ?? 0;
             expect(e.skill.name.length, e.name).toBeLessThanOrEqual(7);      // 群れのとき、敵1体の幅に入る長さ
             expect(dmg.filter((_, i) => i !== e.skill.at - 1).every(x => x < big), e.name).toBe(true);
         }
@@ -1458,7 +1466,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     /** 大技の番の直前の戦い。相手は id の敵で、狙いは0番の人 */
     function foeTurn(id: string, block = 0, n = 1): { r: Run; b: NonNullable<ReturnType<typeof battleOf>>; dmg: number }
     {
-        const { r, b } = duel(n), e = floors.floors.flatMap((_, i) => enemiesFor(i)).find(x => x.id === id)!, sk = skillById(id)!;
+        const { r, b } = duel(n), e = plainFoe(id), sk = skillById(id)!;
         b.enemy.id = id; b.enemy.name = e.name; b.enemy.pat = e.pat.map(x => [x[0] as number, "self"]); b.enemy.max = 100; b.enemy.hp = 50; b.turn = sk.at;
         for (const p of b.ps) { b.st[p]!.done = false; b.st[p]!.block = block; b.hp[p] = 40; }
         return { r, b, dmg: e.pat[sk.at - 1]![0] as number };
@@ -1521,7 +1529,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         const { r, b } = duel(1);
         put(b, 0, "k1", 4, 0); act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(92);
         const seen = new Set<number>();
-        for (let s = 1; s <= 30; s++) { const q = newRun(s, 1); const bb = startSoloBattle(q, 0); bb.enemy.hp = 100; put(bb, 0, "k13", 14, 0); act(q, 0, { t: "card", i: 0 }); seen.add(bb.enemy.hp); }
+        for (let s = 1; s <= 30; s++) { const q = newRun(s, 1); const bb = plainFight(q, 0); bb.enemy.hp = 100; put(bb, 0, "k13", 14, 0); act(q, 0, { t: "card", i: 0 }); seen.add(bb.enemy.hp); }
         expect([...seen].sort((x, y) => x - y)).toEqual([86, 100]);
         const { r: r2, b: b2 } = duel(1); b2.hp[0] = 3; put(b2, 0, "k15", 14, 0); act(r2, 0, { t: "card", i: 0 }); expect(b2.hp[0]).toBe(1);
     });
@@ -1555,12 +1563,12 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         s.energy = 0; expect(why(0, 2)).toContain("エネルギー"); expect(s.hand.length).toBe(5);
         s.energy = 1; expect(why(0, 2)).toBe("できた");
     });
-    it("敵は、その階の10種から、出会うたびにランダムに出る。保存して読んでも同じ", () =>
+    it("敵は、その階の敵の中から、出会うたびにランダムに出る。保存して読んでも同じ", () =>
     {
         for (const i of [0, 1, 2])
         {
             const names = new Set<string>();
-            for (let s = 1; s <= 120; s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
+            for (let s = 1; s <= (i ? 120 : 300); s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
             expect([...names].sort()).toEqual(enemiesFor(i).map(e => e.name).sort());
         }
         const r = newRun(5, 1); startSoloBattle(r, 0);
@@ -1606,20 +1614,20 @@ describe("攻めのカード（出血・手札で強くなる・守りなし）"
 {
     it("出血：番の終わりごとにダメージ、3回で消える。重なる。出血で敵が倒れると、敵は行動せず、勝ちになる", () =>
     {
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[5, "self"]];
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[5, "self"]];
         b.st[0]!.hand = [{ a: 5, g: 0, n: 0, id: "k21" }, { a: 8, g: 0, n: 0, id: "k22" }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
         expect(b.enemy.hp).toBe(100 - 5 - 8); expect(b.bleed!.length).toBe(2);
         act(r, 0, { t: "end" }); expect(b.enemy.hp).toBe(87 - 7);                          // 出血 3+4
         act(r, 0, { t: "end" }); act(r, 0, { t: "end" });
         expect(b.bleed ?? []).toEqual([]);
-        const q = newRun(3, 1); const c = startSoloBattle(q, 0); c.enemy.hp = 5; c.bleed = [{ dmg: 6, turns: 2 }];
+        const q = newRun(3, 1); const c = plainFight(q, 0); c.enemy.hp = 5; c.bleed = [{ dmg: 6, turns: 2 }];
         const hp0 = q.members[0]!.hp; act(q, 0, { t: "end" });
         expect(battleOf(q, 0) ?? null).toBeNull(); expect(q.ev[0]!.type).toBe("reward"); expect(q.members[0]!.hp).toBe(hp0);
     });
     it("猛攻：手札の、ほかの攻撃カード1枚ごとにダメージが増える", () =>
     {
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100;
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100;
         b.st[0]!.hand = [{ a: 4, g: 0, n: 0, id: "k23" }, { a: 6, g: 0, n: 0 }, { a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(100 - (4 + 3 * 2));
     });
@@ -1635,7 +1643,7 @@ describe("守りのカード（反撃・受け流し・全体防御）", () =>
 {
     it("反撃の盾：守りで防いでも、敵に6ダメージ。受け流し：この番の攻撃のダメージは0。次の番には残らない", () =>
     {
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[10, "self"]];
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[10, "self"]];
         b.st[0]!.hand = [{ a: 0, g: 8, n: 0, id: "k26" }, { a: 0, g: 3, n: 0, id: "k28" }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
         const hp0 = r.members[0]!.hp; const bh = b.hp[0]!;
@@ -1646,7 +1654,7 @@ describe("守りのカード（反撃・受け流し・全体防御）", () =>
     });
     it("反撃で敵が倒れたら、勝ち", () =>
     {
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = 4; b.enemy.pat = [[10, "self"]];
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = 4; b.enemy.pat = [[10, "self"]];
         b.st[0]!.hand = [{ a: 0, g: 6, n: 0, id: "k27" }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "end" });
         expect(battleOf(r, 0) ?? null).toBeNull(); expect(r.ev[0]!.type).toBe("reward");
@@ -1655,7 +1663,7 @@ describe("守りのカード（反撃・受け流し・全体防御）", () =>
 
 describe("補助のカード（バフ・ためる・エナジー・状態異常）", () =>
 {
-    const mk = (n = 2) => { const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; if (n > 1) joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
+    const mk = (n = 2) => { const r = newRun(3, n); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; if (n > 1) joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
     it("鼓舞：仲間みんなの攻撃が、この戦いの間＋2。守りの号令も同じ", () =>
     {
         const { r, b } = mk();
@@ -1684,14 +1692,14 @@ describe("補助のカード（バフ・ためる・エナジー・状態異常�
         const q = mk(1); q.b.enemy.pat = [[10, "self"]]; q.b.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; q.b.st[0]!.energy = 3;
         act(q.r, 0, { t: "card", i: 0 }); expect(intent(q.b).dmg).toBe(0);
         const hq = q.b.hp[0]!; act(q.r, 0, { t: "end" }); expect(q.b.hp[0]).toBe(hq); expect(intent(q.b).dmg).toBe(10);       // 1回だけ
-        const boss = newRun(3, 1); const bb = startSoloBattle(boss, 0); bb.kind = "boss"; bb.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; bb.st[0]!.energy = 3;
+        const boss = newRun(3, 1); const bb = plainFight(boss, 0); bb.kind = "boss"; bb.st[0]!.hand = [{ a: 2, g: 0, n: 0, id: "k38" }]; bb.st[0]!.energy = 3;
         act(boss, 0, { t: "card", i: 0 }); expect(bb.stun ?? 0).toBe(0);
     });
 });
 
 describe("回復のカード（重い・全体・蘇生・犠牲・回復バフ）", () =>
 {
-    const mk = () => { const r = newRun(3, 2); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
+    const mk = () => { const r = newRun(3, 2); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; joinBattle(b, 1, r.members[1]!.deck, new Rng(9), 40); return { r, b }; };
     const hand = (b: NonNullable<ReturnType<typeof battleOf>>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: 0, g: 0, n: 0, id })); b.st[0]!.energy = 3; };
     it("エネルギーが重い：命の水は3、エネルギーが足りなければ出せない。癒しの雨は全員を回復", () =>
     {
@@ -1712,7 +1720,7 @@ describe("回復のカード（重い・全体・蘇生・犠牲・回復バフ�
     });
     it("命の献上：自分が倒れ、倒れた仲間みんなを蘇生。その階では、休憩でも蘇生されない。次の階では起きられる", () =>
     {
-        const { r, b } = mk(); const q = newRun(3, 3); const bb = startSoloBattle(q, 0); joinBattle(bb, 1, q.members[1]!.deck, new Rng(9), 40); joinBattle(bb, 2, q.members[2]!.deck, new Rng(9), 40);
+        const { r, b } = mk(); const q = newRun(3, 3); const bb = plainFight(q, 0); joinBattle(bb, 1, q.members[1]!.deck, new Rng(9), 40); joinBattle(bb, 2, q.members[2]!.deck, new Rng(9), 40);
         bb.enemy.pat = [[0, "self"]]; bb.hp[1] = 0; bb.hp[2] = 0; bb.down.push(1, 2); bb.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k42" }]; bb.st[0]!.energy = 3; bb.st[1]!.done = true; bb.st[2]!.done = true;
         act(q, 0, { t: "card", i: 0 });
         expect(bb.hp[1]).toBe(20); expect(bb.hp[2]).toBe(20); expect(bb.hp[0]).toBe(0); expect(bb.down).toContain(0);
@@ -1725,7 +1733,7 @@ describe("回復のカード（重い・全体・蘇生・犠牲・回復バフ�
 
 describe("運まかせのカード（確率・成功率アップ・コイン・体力を賭ける）", () =>
 {
-    const fresh = (seed: number) => { const r = newRun(seed, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; return { r, b }; };
+    const fresh = (seed: number) => { const r = newRun(seed, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; return { r, b }; };
     const play = (r: Run, b: NonNullable<ReturnType<typeof battleOf>>, id: string, a: number) => { b.st[0]!.hand = [{ a, g: 0, n: 0, id }]; b.st[0]!.energy = 3; act(r, 0, { t: "card", i: 0 }); };
     it("成功率は、だいたいその％。幸運のおまじないで上がる（上限95）", () =>
     {
@@ -1756,7 +1764,7 @@ describe("運まかせのカード（確率・成功率アップ・コイン・�
 
 describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
     const hand = (b: NonNullable<ReturnType<typeof battleOf>>, ...cs: { id?: string; a: number; n?: number }[]) => { b.st[0]!.hand = cs.map(c => ({ a: c.a, g: 0, n: c.n ?? 0, ...(c.id ? { id: c.id } : {}) })); b.st[0]!.energy = 5; };
     it("1戦1回のカードは、出すと捨て札に行かず、その戦いの間は消える（デッキは減らない）", () =>
     {
@@ -1826,7 +1834,7 @@ const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k
 
 describe("攻めのカード追加・メインとサブの合成・レシピ", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
     const hand = (b: ReturnType<typeof fresh>["b"], ...cs: { id?: string; a: number; g?: number; n?: number }[]) => { b.st[0]!.hand = cs.map(c => ({ a: c.a, g: c.g ?? 0, n: c.n ?? 0, ...(c.id ? { id: c.id } : {}) })); b.st[0]!.energy = 6; };
     it("千本桜：体力が1になるまで1ずつ。体力1では出せない", () =>
     {
@@ -1869,7 +1877,7 @@ describe("敵が複数の戦闘・全体攻撃", () =>
     const mob = (name: string, hp: number, pat: [number, "self" | "one" | "all"][] = [[3, "self"]]) => ({ name, max: hp, hp, pat });
     const fresh = () =>
     {
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[2, "self"]];
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[2, "self"]];
         b.mobs = [mob("B", 60), mob("C", 40)]; r.members[0]!.hp = 80; b.hp[0] = 80; return { r, b };
     };
     const hand = (b: ReturnType<typeof fresh>["b"], ...cs: { id?: string; a: number; g?: number }[]) => { b.st[0]!.hand = cs.map(c => ({ a: c.a, g: c.g ?? 0, n: 0, ...(c.id ? { id: c.id } : {}) })); b.st[0]!.energy = 6; };
@@ -1920,7 +1928,7 @@ describe("敵が複数の戦闘・全体攻撃", () =>
 
 describe("合成で能力が変わるカード", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[1, "self"]]; b.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; return { r, b }; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[1, "self"]]; b.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; return { r, b }; };
     const hand = (b: ReturnType<typeof fresh>["b"], ...cs: { id: string; a: number; n: number }[]) => { b.st[0]!.hand = cs.map(c => ({ g: 0, ...c })); b.st[0]!.energy = 6; };
     it("変幻の刃：n=0 は攻撃だけ、n=1 で出血が付き、n=2 で全体になる", () =>
     {
@@ -1938,7 +1946,7 @@ describe("合成で能力が変わるカード", () =>
 
 describe("Slayer のレシピ8つ", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
     const RECIPES: [string, string, string][] = [["k62", "k66", "k84"], ["k58", "k61", "k85"], ["k67", "k80", "k86"], ["k55", "k53", "k96"], ["k60", "k59", "k97"], ["k24", "k15", "k98"], ["k16", "k64", "k99"], ["k65", "k69", "k100"]];
     it("8つとも、どちらの順番でも、合成すると新しいカードになる。新しいカードは出せる", () =>
     {
@@ -1962,7 +1970,7 @@ describe("Slayer のレシピ8つ", () =>
 
 describe("Guardian の守りで攻撃するカード", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[10, "one"]]; r.members[0]!.hp = 40; b.hp[0] = 40; b.st[0]!.energy = 9; return b; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[10, "one"]]; r.members[0]!.hp = 40; b.hp[0] = 40; b.st[0]!.energy = 9; return b; };
     const give = (b: ReturnType<typeof fresh>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id })); };
     it("盾撃ち・破城の一撃・盾突進・重い一撃", () =>
     {
@@ -2001,7 +2009,7 @@ describe("Guardian の守りで攻撃するカード", () =>
 
 describe("Tactician の補助カード", () =>
 {
-    const fresh = (n = 1) => { const r = newRun(3, n); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return b; };
+    const fresh = (n = 1) => { const r = newRun(3, n); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return b; };
     const give = (b: ReturnType<typeof fresh>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id })); };
     const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
     it("次の攻撃＋・流星の一撃・全員の次の攻撃", () =>
@@ -2036,7 +2044,7 @@ describe("Tactician の補助カード", () =>
 
 describe("Cleric の回復・蘇生・召喚獣・反転回復", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.hp[0] = 20; return b; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.hp[0] = 20; return b; };
     const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
     const give = (b: ReturnType<typeof fresh>, ...names: string[]) => { b.st[0]!.hand = names.map(n => ({ a: cardDef(id(n))!.a, g: cardDef(id(n))!.g, n: 0, id: id(n) })); };
     it("回復・反転回復（敵へのダメージ）・呪い返し・呪いの本", () =>
@@ -2078,14 +2086,14 @@ describe("Guardian のレシピ8つ", () =>
     {
         const rs = ["盾撃ち|鉄壁の拳", "破城の一撃|城壁", "反撃の嵐|とげの盾", "倍返し|痛み分け", "団結の盾|絆の盾", "守護の咆哮|身代わり", "見切り|柳の舞", "空振り誘い|返し技"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.st[0]!.block = 10;
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.st[0]!.block = 10;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: id("崩城") }]; playCard(b, 0, 0); expect(b.enemy.hp).toBe(270); expect(b.st[0]!.block).toBe(0);
     });
 });
 
 describe("Wildcard の運まかせカード", () =>
 {
-    const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return { r, b }; };
+    const fresh = () => { const r = newRun(3, 1); const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return { r, b }; };
     const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
     const give = (b: ReturnType<typeof fresh>["b"], ...names: string[]) => { b.st[0]!.hand = names.map(n => ({ a: cardDef(id(n))!.a, g: cardDef(id(n))!.g, n: 0, id: id(n) })); };
     it("複数回の賭けは1回ずつ当たりはずれ。体力が低いと確率が上がる。死中に活は体力が低いときだけ", () =>
@@ -2149,7 +2157,7 @@ describe("引くカード（キャラごとに2枚）", () =>
         expect(ds.length).toBe(40);
         for (const c of ds) expect((c.draw ?? 0) + (c.drawAttack ?? 0) + (c.onHit?.draw ?? 0)).toBeGreaterThan(0);
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
+        const r = newRun(3, 1); const b = plainFight(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);
     });
     it("手札がいっぱいで引けなかったときは、ひとことで知らせる。全部引けたときは出さない", () =>
@@ -2157,7 +2165,7 @@ describe("引くカード（キャラごとに2枚）", () =>
         const c = CARD_DEFS.find(x => x.name === "戦況分析")!, max = floors.player.handMax;
         const say = (others: number): string =>
         {
-            const r = newRun(3, 1), s = startSoloBattle(r, 0).st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
+            const r = newRun(3, 1), s = plainFight(r, 0).st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
             s.energy = 5; s.hand = [{ a: 0, g: 0, n: 0, id: c.id }, ...plain(others)]; s.draw = plain(9);
             const res = applyAction(r, 0, { t: "card", i: 0 });
             if (!res.ok) throw new Error(res.reason);
@@ -2176,7 +2184,7 @@ describe("引くカード（キャラごとに2枚）", () =>
         const say = (pas: string, name: string, others: number, arm = false, draw = 9): boolean =>
         {
             const d = CARD_DEFS.find(x => x.name === name)!, r = newRun(3, 1); r.members[0]!.passives = [pas];
-            const b = startSoloBattle(r, 0), s = b.st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
+            const b = plainFight(r, 0), s = b.st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
             b.enemy.hp = b.enemy.max = 5000; s.energy = 9; s.hand = [{ a: d.a, g: d.g, n: 0, id: d.id }, ...plain(others)]; s.draw = plain(draw); s.disc = [];
             if (arm) { const a = applyAction(r, 0, { t: "skill", k: "actDouble" }); if (!a.ok) throw new Error(a.reason); }
             const res = applyAction(r, 0, { t: "card", i: 0 });
@@ -2198,7 +2206,7 @@ describe("ボスに勝つと、合成したカードが1枚残る（#76）", () 
     /** ボス戦を始め、手札を決めて、エネルギーを足す */
     const boss = (players: number, floor = 0): Run =>
     {
-        const r = newRun(7, players); r.picks = {}; r.floorIndex = floor;
+        const r = newRun(seedWith("z13"), players); r.picks = {}; r.floorIndex = floor;
         for (let p = 0; p < players; p++) r.members[p]!.deck = starterDeck();      // 役割ごとのデッキの数字に左右されないように、みんな共通のデッキにする
         const b = startBossBattle(r, 0); for (let p = 1; p < players; p++) joinRunBattle(r, p);
         for (let p = 0; p < players; p++) { b.st[p]!.hand = [A, A, A, A, D].map(c => ({ ...c })); b.st[p]!.energy = 9; b.st[p]!.done = false; r.floor.step[p] = "event"; }
@@ -2244,7 +2252,7 @@ describe("ボスに勝つと、合成したカードが1枚残る（#76）", () 
         const last = boss(1, MAX_FLOOR - 1), n = applyAction(last, 0, { t: "merge", a: 0, b: 1 }); expect(n.ok && n.note.msg).not.toContain("残せる");
         kill(last); expect(sceneOf(last, 0)).toBe("floorclear");
         const b1 = boss(1), m = applyAction(b1, 0, { t: "merge", a: 0, b: 1 }); expect(m.ok && m.note.msg).toContain("1枚だけデッキに残せる");
-        const s = newRun(7, 1); s.picks = {}; const b = startSoloBattle(s, 0); b.st[0]!.hand = [{ ...A }, { ...A }]; b.st[0]!.energy = 3; s.floor.step[0] = "event";
+        const s = newRun(7, 1); s.picks = {}; const b = plainFight(s, 0); b.st[0]!.hand = [{ ...A }, { ...A }]; b.st[0]!.energy = 3; s.floor.step[0] = "event";
         act(s, 0, { t: "merge", a: 0, b: 1 }); expect(b.merged).toBeUndefined();
     });
     it("通信：残す操作を読める。形の違うものは読まない", () =>

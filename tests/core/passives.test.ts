@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import floors from "../../data/floors.json";
-import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
+import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, usePassive, viewFor } from "../../src/core";
 
 useFixedNumbers();
 /*
@@ -61,7 +62,7 @@ const act = (r: Run, a: Action, p = 0) => { const x = applyAction(r, p, a); if (
 /** ひとりの戦いに勝って、増えたコインと体力 */
 function winOnce(ids: string[]): { coin: number; hp: number }
 {
-    const r = run1(ids); r.members[0]!.hp = 20; startSoloBattle(r, 0);
+    const r = run1(ids); r.members[0]!.hp = 20; plainFight(r, 0);
     const b = battleOf(r, 0)!; b.enemy.hp = 1; b.st[0]!.hand = [{ ...A }];
     act(r, { t: "card", i: 0 });
     return { coin: r.members[0]!.coin, hp: r.members[0]!.hp };
@@ -142,7 +143,7 @@ const T: Record<string, () => void> = {
     // ---- ノア ----
     "noa-1A": () =>
     {
-        const win = (block: number, hp: number): number => { const r = run1(["noa-1A"]); r.members[0]!.hp = hp; startSoloBattle(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 1; me(b).block = block; me(b).hand = [{ ...A }]; act(r, { t: "card", i: 0 }); return r.members[0]!.hp; };
+        const win = (block: number, hp: number): number => { const r = run1(["noa-1A"]); r.members[0]!.hp = hp; plainFight(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 1; me(b).block = block; me(b).hand = [{ ...A }]; act(r, { t: "card", i: 0 }); return r.members[0]!.hp; };
         expect([win(5, 20), win(0, 20), win(5, P.hp - 1)]).toEqual([23, 20, P.hp]);
     },
     "noa-1B": () => { const b = fight(["noa-1B"]); for (const n of [5, 14, 19]) { cast(b, G); expect(me(b).block).toBe(n); } turn(b); cast(b, G); expect(me(b).block).toBe(5); cast(b, A); expect(me(b).block).toBe(5); cast(b, G); expect(me(b).block).toBe(14); },
@@ -359,7 +360,7 @@ describe("パッシブを選ぶ", () =>
         const r = newRun(5, 1);
         for (let f = 1; f <= 3; f++) { expect(r.picks[0]).toEqual([f]); expect(pick(r, 0, 0).ok).toBe(true); if (f < 3) nextFloor(r); }
         expect(r.members[0]!.passives).toEqual([1, 2, 3].map(f => passiveOptions(r.members[0]!.char, f)[0]!.id));
-        startSoloBattle(r, 0); expect(battleOf(r, 0)!.st[0]!.pas).toEqual(r.members[0]!.passives);
+        plainFight(r, 0); expect(battleOf(r, 0)!.st[0]!.pas).toEqual(r.members[0]!.passives);
     });
     it("仲間は、自分の分を別々に選ぶ。先に選んだ人から歩ける", () =>
     {
@@ -383,7 +384,7 @@ describe("パッシブとセーブ（版7）", () =>
 {
     it("保存して読んでも、選んだもの・選んでいない階・戦いの途中の数えが戻る", () =>
     {
-        const r = run1(["kiri-2B", "zanku-1B"]); r.picks = { 0: [2] }; startSoloBattle(r, 0);
+        const r = run1(["kiri-2B", "zanku-1B"]); r.picks = { 0: [2] }; plainFight(r, 0);
         const b = battleOf(r, 0)!; b.enemy.hp = 300; b.st[0]!.hand = [{ ...A }, { ...A }]; act(r, { t: "card", i: 0 });
         const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
         expect(back.run).toEqual(r);
@@ -391,7 +392,7 @@ describe("パッシブとセーブ（版7）", () =>
     });
     it("版6（パッシブが無い）のセーブは、いまの階までの分を選べる形で読める。戦いの途中なら、終わってから選ぶ", () =>
     {
-        const r = run1([]); r.floorIndex = 1; startSoloBattle(r, 0);
+        const r = run1([]); r.floorIndex = 1; plainFight(r, 0);
         const old = JSON.parse(serialize(r)); delete old.picks; old.v = 6; for (const m of Object.values(old.members) as { passives?: unknown }[]) delete m.passives;
         const back = parseSave(JSON.stringify(old)); if (!back.ok) throw new Error(back.reason);
         expect(back.run.v).toBe(SAVE_VERSION); expect(back.run.picks[0]).toEqual([1, 2]); expect(sceneOf(back.run, 0)).toBe("battle");
@@ -405,7 +406,7 @@ describe("ボタンで使うパッシブ", () =>
     it("どのキャラのどれがボタンか。構えたものは、もう一度押すとやめられ、使ったことにならない", () =>
     {
         expect(PASSIVES.flatMap(d => activesOf([d.id]).map(x => x.k)).sort()).toEqual([...ACTIVES].sort());
-        const r = run1(["zanku-2B"]); startSoloBattle(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 300;
+        const r = run1(["zanku-2B"]); plainFight(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 300;
         act(r, { t: "skill", k: "actDouble" }); expect(b.st[0]!.pst!.arm).toEqual(["actDouble"]);
         act(r, { t: "skill", k: "actDouble" }); expect(b.st[0]!.pst!.arm).toEqual([]);
         b.st[0]!.hand = [{ ...A }]; act(r, { t: "card", i: 0 }); expect(b.enemy.hp).toBe(294);
@@ -434,7 +435,7 @@ describe("亡霊（1人で戦うときの蘇生カード）", () =>
     });
     it("操作として出すと、亡霊が現れたと知らせる", () =>
     {
-        const r = run1([]); startSoloBattle(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 300; b.st[0]!.hand = [card("k196")];
+        const r = run1([]); plainFight(r, 0); const b = battleOf(r, 0)!; b.enemy.hp = 300; b.st[0]!.hand = [card("k196")];
         expect(act(r, { t: "card", i: 0 }).note.msg).toBe("墓守の祈り：亡霊が現れた。いっしょに戦ってくれる。");
         const back = parseSave(serialize(r)); expect(back.ok && back.run).toEqual(r);
     });

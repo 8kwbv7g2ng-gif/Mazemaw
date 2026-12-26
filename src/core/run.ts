@@ -52,10 +52,14 @@ import type { EventStep } from "./events";
  * 15 …… ボスに勝つと、その戦いで合成したカードを1枚だけデッキに残せるようにした（2026-12-25 ユーザー決定）。挑戦に keep（人ごとの、残すカードの候補。選んだら消える）、
  *        戦いに merged（ボス戦で合成したカードの記録。無くてもよい項目）が増えた。
  *        （14 → 15 の変換：keep を空の表にする。ボス戦の途中のセーブは、読んだあとに合成した分から記録する）
+ * 16 …… 1階の敵を、1体ずつ強みのある30体と、ボス3体（挑戦ごとに1体）に入れかえた（2026-12-26 ユーザー決定）。戦いの敵に block（敵の守り）・pw（攻撃の上がり下がり）・t（強みの、いまの数）・
+ *        ate（飲みこんだカード）・gone（くっついて、いなくなった）、戦いに news（直前の操作で起きたこと）、カードに lock（鍵がかかっている）が増えた。どれも、無ければ項目ごと無い。じゃまな札（id が junk）が、山札にまざることもある。
+ *        （15 → 16 の変換：版の番号だけ。前の版で戦っていた敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。1階のボスは、次にいどむときから新しい3体の1体になる。
+ *         前に負けて減っていたボスの体力 bossHp は、そのまま使う。新しいボスの体力より多ければ、満タンから）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -411,6 +415,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
     },
+    15: old => ({ ...old, v: 16 }),
     14: old => ({ ...old, v: 15, keep: {} }),
     13: old => ({ ...old, v: 14 }),
     12: old =>

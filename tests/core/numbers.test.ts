@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
 import gear from "../../data/gear.json";
+import { plainFight } from "./fights";
 import {
-    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
+    type ActExtra, type EnemySpec, type FoeDef, CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, allFoeDefs, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, newRun, priceFor, rarityOf, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle,
 } from "../../src/core/index";
 
 /*
@@ -56,7 +56,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     {
         expect(CARD_DEFS.map(d => doneText(d.text)).filter(t => /[{}]/.test(t) || !t.endsWith("。"))).toEqual([]);
         const run = newRun(5, 1), k8 = CARD_DEFS.find(d => d.id === "k8")!; run.picks = {};
-        const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
+        const s = plainFight(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
         const res = applyAction(run, 0, { t: "card", i: 0 });
         expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
     });
@@ -93,8 +93,11 @@ describe("強さが、極端にならない", () =>
     });
     it("ふつうの敵の攻撃は、階が長引いて強くなっても、体力が満タンの人を一撃では倒せない。階が進むほど、敵は強くなる", () =>
     {
-        const most = enemyPercent(999), top = (s: { pat: (string | number)[][] }): number => Math.max(...s.pat.map(x => Number(x[0])));
-        for (const s of [...floors.floors.map(f => f.solo), ...enemies.floors.flat()]) expect(top(s) * most / 100).toBeLessThan(floors.player.hp);
+        const most = enemyPercent(999), top = (s: EnemySpec): number => Math.max(...s.pat.map(x => Number(x[0]) * ((x[2] as ActExtra | undefined)?.n ?? 1)));
+        /** 強みで変わる攻撃（鐘が鳴った番・お触れをやぶった番・体力が減ったあと・番ごとに増える分）も入れた、いちばん強い攻撃。増え続ける敵は、出会ってから6番目まで */
+        const worst = (e: FoeDef): number => { const t = e.trait; return Math.max(top(e) + (t?.k === "grow" ? 5 * (t.up ?? 0) : t?.k === "melt" ? ((t.turns ?? 1) - 1) * (t.up ?? 0) : 0), t?.k === "flames" ? top(e) * (t.n ?? 1) : 0, t?.k === "swarm" ? top(e) * (t.n ?? 1) : 0, t?.k === "bell" ? t.dmg ?? 0 : 0, t?.ng ?? 0, ...(t?.more ?? []).map(m => m.dmg * m.n)); };
+        for (const s of floors.floors.map(f => f.solo)) expect(top(s) * most / 100).toBeLessThan(floors.player.hp);
+        for (const e of allFoeDefs()) expect(worst(e) * most / 100, e.name).toBeLessThan(floors.player.hp);
         for (const f of floors.floors) expect(top(f.boss)).toBeLessThan(floors.player.hp);
         for (let i = 1; i < floors.floors.length; i++) for (const k of ["solo", "boss"] as const) { const a = floors.floors[i - 1]![k], b = floors.floors[i]![k]; expect(b.max).toBeGreaterThan(a.max); expect(top(b)).toBeGreaterThan(top(a)); }
     });

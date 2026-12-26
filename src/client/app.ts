@@ -1,7 +1,7 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeHps, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
+    bossSpec, merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeHps, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
@@ -1009,11 +1009,13 @@ function setBar(e: Element | null, hp: number): void
 /** 見せるのをやめて、いまの状態の画面へ進む */
 function endFall(): void { clearTimeout(falling); falling = 0; stageEl.classList.remove("won"); render(); }
 
-/** 最後の敵が倒れるのを見せる。見せる物が無ければ（ボス・「動きを減らす」設定）false。画面を押せば、すぐ進む（onClick） */
+/** 最後の敵が倒れるのを見せる。見せる物が無ければ（まだ動く絵の無いボス・「動きを減らす」設定）false。画面を押せば、すぐ進む（onClick） */
 function showFall(): boolean
 {
     const run = app.run;
-    if (stageEl.dataset.screen !== "battle" || !run || sceneOf(run, ME) !== "event" || run.ev[ME]?.type !== "reward") return false;
+    if (stageEl.dataset.screen !== "battle" || !run) return false;
+    const sc = sceneOf(run, ME);
+    if (sc === "event" ? run.ev[ME]?.type !== "reward" : !(run.floor.cleared && (sc === "keep" || sc === "floorclear"))) return false;      // ふつうの戦いか、ボスに勝ったとき
     const sec = foesFall(showFx().own);
     if (!sec) return false;
     stageEl.querySelectorAll(".hp.foe").forEach(e => setBar(e, 0));
@@ -1193,7 +1195,7 @@ function render(): void
     else if (sc === "floorclear")
     {
         const run = app.run as Run, waiting = run.ready.includes(ME);
-        h = mapHtml() + overlay("勝利！", run.floorIndex + 1 + " 階のボスを倒した！" + (waiting ? "<br>ほかの人を待っている…" : ""), "next", waiting ? "待っている…" : "次の階へ");
+        h = mapHtml() + overlay("勝利！", run.floorIndex + 1 + " 階のボス「" + esc(bossSpec(run).name) + "」を倒した！" + (waiting ? "<br>ほかの人を待っている…" : ""), "next", waiting ? "待っている…" : "次の階へ");
     }
     else
     {
@@ -1201,7 +1203,7 @@ function render(): void
         const again = app.room ? "" : '<button class="btn flow go" data-act="again">もう一度</button>';      // 仲間と遊んだあとは、部屋から始めなおす
         h = overlay(won ? "クリア！" : "全滅…", won ? "3つの階をぬけて、大ボスを倒した。" : "体力が0になった。", "leave", "タイトルへ", again);
     }
-    if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！</div></div>'; }
+    if (app.run && app.view === "play" && app.run.floor.bossFinder !== null && app.bossAnnounced !== app.run.floorIndex) { app.bossAnnounced = app.run.floorIndex; h += '<div class="bossflash"><div>ボス発見！<small>' + esc(bossSpec(app.run).name) + "</small></div></div>"; }
     if (app.run && app.run.floor.bossFinder === null) app.bossAnnounced = -1;
     if (app.inv && app.run && app.view === "play") h += inventoryHtml();
     if (app.look && app.run && app.view === "play" && (app.inv || sc === "event" || app.watch !== null)) h += lookHtml(app.look.kind, app.look.id, app.look.sid);
@@ -1220,7 +1222,7 @@ function render(): void
     if (sc === "chars") PLAYABLE.forEach(c => { preloadHero(c.id); preloadCardArt(ownCards(c.id)); });      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
-    if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); preloadShops(app.run.floorIndex); }
+    if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex, bossSpec(app.run).id); preloadItems(); preloadGear(); preloadShops(app.run.floorIndex); }
     if (sc === "map" && app.run) prepareArt(Object.keys(app.run.members).length - 1);
     if (app.run) for (const row of app.run.floor.map.tiles) for (const t of row) if (t.eid && !t.done?.includes(ME)) preloadEventArt(t.eid, app.run.floorIndex);      // 仲間が先に踏んだマスは、次に自分が踏むと、同じイベントが起きる
     const mine = app.run?.members[ME];

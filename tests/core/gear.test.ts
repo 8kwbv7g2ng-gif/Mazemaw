@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
     Battle, CHARACTERS, Carry, GearDef, atkBonus, maxHpOf, restAmount, summonAtk, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
-    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
+    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, tierOf, trapHit, applyAction,
 } from "../../src/core";
 import gear from "../../data/gear.json";
+import { plainFight } from "./fights";
 
 const WEAR: readonly GearDef[] = [...gearList("weapon"), ...gearList("armor")];
 const STORY = WEAR.filter(g => g.from);                       // キャラが持っていたと考えられる装備
@@ -14,7 +15,7 @@ function fight(id: string, hp = 40): { r: Run; b: Battle }
 {
     const r = newRun(3, 1), m = r.members[0]!; m.hp = hp;
     if (gearDef("weapon", id)) m.weapon = id; else m.armor = id;
-    const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[10, "self"]];
+    const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 200; b.enemy.pat = [[10, "self"]];
     return { r, b };
 }
 const hand = (b: Battle, ...c: { a: number; g: number; id?: string }[]): void => { const s = b.st[0]!; s.hand = c.map(x => ({ n: 0, ...x })); s.energy = 9; };
@@ -133,7 +134,7 @@ describe("装備の特殊効果（戦い）", () =>
     });
     it("何も着けていなければ、戦いの形は前と同じ（余計な項目が増えない）", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!;
+        const r = newRun(3, 1), b = plainFight(r, 0), s = b.st[0]!;
         expect(s.first).toBeUndefined(); expect(s.pwx?.lowAtk).toBeUndefined(); expect(b.gAll).toBeUndefined(); expect(b.luck).toBeUndefined(); expect(b.summons).toBeUndefined();
     });
     it("ボス戦に途中から入った人にも、最初の番の効果が付く。2番目からは付かない", () =>
@@ -169,9 +170,9 @@ describe("もとの持ち主が装備したとき", () =>
     });
     it("戦いのダメージと守りに、本当に入る", () =>
     {
-        const hit = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.weapon = "w4"; const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 200; hand(b, { a: 5, g: 0 }); playCard(b, 0, 0); return 200 - b.enemy.hp; };
+        const hit = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.weapon = "w4"; const b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 200; hand(b, { a: 5, g: 0 }); playCard(b, 0, 0); return 200 - b.enemy.hp; };
         expect(hit("kiri")).toBe(5 + bonus("w4") + gear.owner.weapon); expect(hit("noa")).toBe(5 + bonus("w4"));
-        const wall = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.armor = "a6"; const b = startSoloBattle(r, 0); hand(b, { a: 0, g: 5 }); playCard(b, 0, 0); return b.st[0]!.block; };
+        const wall = (char: string): number => { const r = newRun(3, 1, [char]); r.members[0]!.armor = "a6"; const b = plainFight(r, 0); hand(b, { a: 0, g: 5 }); playCard(b, 0, 0); return b.st[0]!.block; };
         expect(wall("noa")).toBe(5 + bonus("a6") + gear.owner.armor); expect(wall("kiri")).toBe(5 + bonus("a6"));
     });
     it("買ったときの知らせで、持ち主だと分かる。ほかの人には、何も言わない", () =>
@@ -195,7 +196,7 @@ describe("装備の特殊効果（地図・店）", () =>
         m.relics = ["r10"]; expect(trapHit(r, 0)).toBe(0); m.relics = [];                          // 幸運の硬貨と合わせて100％。マイナスにはならない
         m.armor = "a28"; expect(priceFor(m, 40)).toBe(34);
         m.armor = "a27"; m.weapon = "w28"; m.hp = 20; m.coin = 0;
-        const b = startSoloBattle(r, 0); b.enemy.hp = 1; hand(b, { a: 5, g: 0 });
+        const b = plainFight(r, 0); b.enemy.hp = 1; hand(b, { a: 5, g: 0 });
         expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true);
         expect(m.hp).toBe(20 + amt("a27", "winHeal")); expect(m.coin).toBe(10 + amt("w28", "winCoin"));
     });
@@ -221,7 +222,7 @@ describe("装備の特殊効果（地図・店）", () =>
     it("前からあった6種の id は、そのまま残っている（古いセーブが指している）。戦いの途中のセーブも、読んで続けられる", () =>
     {
         expect(["w1", "w2", "w3", "a1", "a2", "a3"].map(id => (gearDef("weapon", id) ?? gearDef("armor", id))!.name)).toEqual(["鉄の剣", "鋼の剣", "古びた短剣", "革の鎧", "鋼の鎧", "木の盾"]);
-        const r = newRun(3, 1); r.members[0]!.armor = "a15"; startSoloBattle(r, 0);
+        const r = newRun(3, 1); r.members[0]!.armor = "a15"; plainFight(r, 0);
         const l = parseSave(serialize(r)); expect(l.ok).toBe(true); if (!l.ok) return;
         const b = battleOf(l.run, 0)!, hp = b.enemy.hp; b.enemy.pat = [[5, "self"]]; endTurn(b, 0); endRound(b); expect(b.enemy.hp).toBe(hp - amt("a15", "counter"));
         beginRound(b, new Rng(1), {}); expect(b.counter![0]).toBe(amt("a15", "counter"));
@@ -236,7 +237,7 @@ describe("装備とパッシブを、いっしょに使う", () =>
         const g = STORY.find(x => x.effects?.some(e => e.effect === effect))!, r = newRun(3, 1), m = r.members[0]!;
         if (gearDef("weapon", g.id)) m.weapon = g.id; else m.armor = g.id;
         m.passives = passives; m.hp = hp;
-        const b = startSoloBattle(r, 0);
+        const b = plainFight(r, 0);
         return { r, b, n: g.effects!.find(e => e.effect === effect)!.amount };
     }
     it("装備の「最初の番のエネルギー」は、「前の番から持ち越したエネルギー」には数えない", () =>
@@ -250,7 +251,7 @@ describe("装備とパッシブを、いっしょに使う", () =>
     {
         const { b, n } = both("firstDraw", ["kiri-1B"]);
         const r2 = newRun(3, 1); r2.members[0]!.passives = ["kiri-1B"];
-        expect(b.st[0]!.hand.length).toBe(startSoloBattle(r2, 0).st[0]!.hand.length + n);
+        expect(b.st[0]!.hand.length).toBe(plainFight(r2, 0).st[0]!.hand.length + n);
         const g = both("startBlock", ["carlo-2A"]);
         expect(g.b.st[0]!.block).toBe(14 + g.n);
     });

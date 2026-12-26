@@ -2,8 +2,8 @@
 // 数字は、強さの調整で変わるので、できるだけデータから読む
 import { describe, expect, it } from "vitest";
 import {
-    type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, allFoeDefs, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
-    junkCard, liveFoes, mergeInHand, newBossBattle, newSoloBattle, pickFoe, playCard, previewHits, setBossLeft, skillNow, starterDeck, traitView,
+    type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, allFoeDefs, applyAction, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, enemiesFor, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
+    junkCard, liveFoes, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
 
 const rng = new Rng(7);
@@ -301,6 +301,42 @@ describe("1階のボス", () =>
     {
         const b = boss("z13"), t = T("z13"); upTo(b, 3); expect(b.enemy.t?.fire).toBe(3); for (let k = 0; k < t.hitsBy![0]!; k++) hit(b, 1); expect(b.enemy.t?.fire).toBe(2); use(b, { g: t.guardBy![0]! - 1 }); expect(b.enemy.t?.fire).toBe(2); use(b, { g: 1 }); expect(b.enemy.t?.fire).toBe(1);
         const h = b.hp[0]!; hit(b, b.enemy.hp - Math.floor(b.enemy.max / 2)); expect(b.hp[0]).toBe(h); hit(b, 1); expect(b.hp[0]).toBe(h - 1); b.hp[0] = 1; hit(b, 1); expect(b.hp[0]).toBe(1);
+    });
+});
+
+describe("だれが出るか", () =>
+{
+    it("1階のボスは、挑戦ごとに3体のうち1体（どれも同じくらい出る）。同じ挑戦なら、負けて挑み直しても、保存して読み直しても、同じボス", () =>
+    {
+        const seen: Record<string, number> = {};
+        for (let s = 1; s <= 600; s++) { const id = startBossBattle(newRun(s, 1), 0).enemy.id!; seen[id] = (seen[id] ?? 0) + 1; }
+        expect(Object.keys(seen).sort()).toEqual(["z11", "z12", "z13"]); for (const n of Object.values(seen)) expect(Math.abs(n - 200)).toBeLessThan(45);
+        for (const s of [1, 2, 3, 4, 5])
+        {
+            const r = newRun(s, 2), id = startBossBattle(r, 0).enemy.id; r.boss = null; r.floor.bossHp = 60; expect(startBossBattle(r, 1).enemy.id).toBe(id);
+            const back = parseSave(serialize({ ...r, boss: null })); expect(back.ok && startBossBattle(back.run, 0).enemy.id).toBe(id);
+        }
+    });
+    it("群れ：いつも1体の敵は、1体だけで出て、ほかの敵の群れにも入らない。なかまが要る敵は、必ず2体以上。歯ころは、歯ころどうし", () =>
+    {
+        const list = enemiesFor(0), many = new Set<string>();
+        for (const e of list) for (let s = 1; s <= 40; s++)
+        {
+            const b = startSoloBattle(newRun(s, 1), 0, true, [], e), ids = Array.from({ length: foeCount(b) }, (_, i) => foeHp(b, i).id!);
+            if (e.alone) expect(ids).toEqual([e.id]); else expect(ids.filter(id => D(id).alone)).toEqual([]);
+            if (e.pair) expect(ids.length, e.name).toBeGreaterThan(1);
+            if (e.pack) expect(ids).toEqual([e.id, e.pack]);
+            if (ids.length > 1) many.add(e.id);
+        }
+        expect(many.size).toBe(list.filter(e => !e.alone).length);
+        expect(list.filter(e => e.alone).map(e => e.id)).toEqual(["a16", "a21", "a29", "a30"]); expect(list.filter(e => e.pair).map(e => e.id)).toEqual(["a1", "a3", "a7"]);
+    });
+    it("使えない札を出そうとすると、理由を言う。手札もエネルギーも変わらない", () =>
+    {
+        const r = newRun(5, 1); r.picks = {}; const b = startSoloBattle(r, 0, false, [], D("a18")), s = st(b); r.floor.step[0] = "event";
+        s.hand = [{ a: 6, g: 0, n: 0, lock: true }, junkCard(), { a: 6, g: 0, n: 0 }]; s.energy = 3;
+        const why = (i: number): string => { const x = applyAction(r, 0, { t: "card", i }); return x.ok ? "出せた" : x.reason; };
+        expect(why(0)).toContain("鍵がかかっている"); expect(why(1)).toContain("くすくす"); expect(s.hand).toHaveLength(3); expect(s.energy).toBe(3); expect(why(2)).toBe("出せた");
     });
 });
 

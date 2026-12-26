@@ -1,7 +1,7 @@
 import floors from "../../data/floors.json";
 import { Battle, allDone, bossBody, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { MERGE_NO, canMerge, cardName, doneText, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
+import { MERGE_NO, canMerge, cardName, doneText, effDef, isStuck, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
 import type { Card } from "./cards";
 import { bossHpAfterLoss } from "./enemies";
 import { allDown } from "./run";
@@ -269,6 +269,8 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const s = b.st[p];
     if (!s || s.done) return no("この番は、もう終えている");
     const c = s.hand[i];
+    if (c?.lock) return no("鍵がかかっている。このカードは、この番は使えない。");      // 敵の強み（鍵番）。次の番には外れる
+    if (isStuck(c)) return no("じゃまな札「" + cardName(c as Card) + "」は、出せない。番が終わると、捨て札へ行く。");
     if (c && s.energy < cardCost(b, p, c)) return no("エネルギーが足りない。ターン終了を押そう。");
     const was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");

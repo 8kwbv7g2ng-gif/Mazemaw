@@ -1,10 +1,11 @@
 // 群れ（敵が2体・3体の戦闘）の決まり：大技が同じ番に重ならない（battle.ts の spreadSkills）、1体ずつの攻撃が弱い（run.ts の startSoloBattle）
 import { describe, expect, it } from "vitest";
 import data from "../../data/enemies.json";
-import { PASSIVES, type Battle, type EnemySpec, type Foe, type PlayerBattle, Rng, beginRound, endRound, foeCount, foeHp, groupRule, intentOf, joinBattle, newRun, newSoloBattle, previewHits, skillNow, starterDeck, startSoloBattle } from "../../src/core";
+import { PASSIVES, allFoeDefs, type FoeDef, type Battle, type EnemySpec, type Foe, type PlayerBattle, Rng, beginRound, endRound, foeCount, foeHp, groupRule, intentOf, joinBattle, newRun, newSoloBattle, previewHits, skillNow, starterDeck, startSoloBattle } from "../../src/core";
 
-type Spec = EnemySpec & { id: string; skill: { at: number } };
-const floors = data.floors as unknown as Spec[][], byId = (id: string): Spec => floors.flat().find(e => e.id === id) as Spec;
+type Spec = EnemySpec & { id: string; skill: { at: number }; alone?: boolean };
+/** s1〜s10 は、前の版の1階の敵（old）。強みが無いので、群れの決まりだけを確かめられる */
+const floors = data.floors as unknown as Spec[][], byId = (id: string): Spec => allFoeDefs().find((e: FoeDef) => e.id === id) as Spec;
 /** 敵の攻撃の並び（強さの調整で数字が変わっても、テストが壊れないように、データから読む） */
 const hits = (id: string): number[] => byId(id).pat.map(x => x[0] as number);
 /** 番を始める前の、群れとの戦い */
@@ -19,20 +20,25 @@ function pack(specs: Spec[], pas: string[] = []): Battle
 function watch(b: Battle, n: number): [number, boolean][][]
 {
     const rng = new Rng(1), size = 1 + (b.mobs?.length ?? 0);
-    return Array.from({ length: n }, () => { beginRound(b, rng, { 0: [] }); return Array.from({ length: size }, (_, i): [number, boolean] => [intentOf(b, i).dmg, skillNow(b, i) !== null]); });
+    return Array.from({ length: n }, () => { beginRound(b, rng, { 0: [] }); return Array.from({ length: size }, (_, i): [number, boolean] => [intentOf(b, i).dmg, foeHp(b, i).hp > 0 && skillNow(b, i) !== null]); });
 }
+
+/** くっついて1体になる敵が、2体いるか */
+const joins = (team: Spec[]): boolean => team.filter(e => e.id === "a1").length > 1;
 
 describe("群れの大技をずらす", () =>
 {
     it("どの組み合わせ（2体・3体）でも、大技は1番に1体まで。どの敵も、いつかは大技を出す", () =>
     {
-        for (const list of floors) for (const x of list) for (const y of list)
+        const rng = new Rng(7);
+        for (const all of floors)
         {
-            for (const team of [[x, y], ...list.map(z => [x, y, z])])
+            const list = all.filter(e => !e.alone), trios = Array.from({ length: 1000 }, (_, i) => (list.length > 10 ? [rng.pick(list), rng.pick(list), rng.pick(list)] : [list[Math.floor(i / 100)]!, list[Math.floor(i / 10) % 10]!, list[i % 10]!]));      // 1階は25種いて、全部の組み合わせは多すぎるので、くじで1000組
+            for (const team of [...list.flatMap(x => list.map(y => [x, y])), ...trios])
             {
-                const log = watch(pack(team), 16), name = team.map(e => e.name).join("・");
-                expect(Math.max(...log.map(t => t.filter(f => f[1]).length)), name).toBe(1);
-                team.forEach((_, i) => expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2));
+                const b = pack(team), log = watch(b, 16), name = team.map(e => e.name).join("・");
+                expect(Math.max(...log.map(t => t.filter(f => f[1]).length)), name).toBeLessThanOrEqual(1);
+                team.forEach((e, i) => { if (e.pat.length > 1 && !joins(team)) expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2); });      // 並びが1つだけの敵の大技は、強みしだい（けずられたとき、火がそろったときなど）
             }
         }
     });

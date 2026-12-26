@@ -1,6 +1,7 @@
 // 設定の画面と、プレイヤーの表記を、実際のブラウザで確かめる（1つずつ変えて、本当に効くかを見る）。仲間がいるときの設定は e2e-room.mjs。
 // 使い方：npm run build && node tools/e2e-settings.mjs   （CI の npm run check には含めない）
 import http from "node:http";
+import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -32,14 +33,11 @@ try
     const block = () => ev(() => Number(document.querySelector(".hp.big em b")?.textContent ?? 0));
     const energy = () => ev(() => Number(document.querySelector(".orb b").textContent.split("／")[0]));
 
-    // 隣のマスを全部「戦闘」にしたセーブを作って、戦いから始められるようにする
+    // 隣のマスを全部「戦闘」にしたセーブを作って、戦いから始められるようにする。相手は、カードにも番の流れにも手を出さない敵（石割り根）に決めておく
     await load(); await tap("[data-act=new]"); await tap("[data-act=char][data-id=noa]"); await tap("[data-act=charok]"); await tap("[data-act=pas]"); await tap("[data-act=pasok]");      // 階の最初に、パッシブを選ぶ
-    await ev(() =>
-    {
-        const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0];
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = r.floor.map.tiles[y + b]?.[x + a]; if (t && t.type !== "wall") t.type = "fight"; }
-        localStorage.setItem("mazemaw-save", JSON.stringify(s));
-    });
+    execFileSync("npx", ["esbuild", "tools/meet-save.ts", "--bundle", "--platform=node", "--format=esm", "--log-level=error", "--outfile=.tmp/meet-save.mjs"]);
+    const meet = execFileSync(process.execPath, [".tmp/meet-save.mjs", "a20"], { input: await ev(() => localStorage.getItem("mazemaw-save")), encoding: "utf8" });
+    await page.evaluate(t => localStorage.setItem("mazemaw-save", t), meet);
     const before = await ev(() => localStorage.getItem("mazemaw-save"));
     await load(); await tap("[data-act=resume]");
     ok("上の帯に、自分の名前・体力・コインが出る", await ev(() => { const t = document.querySelector(".pl.me").textContent; return t.includes("★自分") && t.includes("40／40") && document.querySelectorAll(".pl").length === 1; }));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
+import { plainFight } from "./fights";
+import { bossesFor, enemiesFor, newBossBattle, CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -226,7 +227,18 @@ describe("save（版つきのセーブ）", () =>
         expect(b.enemy.id).toBeDefined();
         const v8 = { ...old, v: 8, picks: {}, members: r.members }, reads = [old, { ...v8, v: 7 }, v8].map(x => parseSave(JSON.stringify(x)));
         for (const res of reads) if (!res.ok) throw new Error(res.reason); else { expect(res.run.v).toBe(SAVE_VERSION); expect([res.run.solo[0]!.enemy.id, res.run.solo[0]!.mobs![0]!.id, res.run.solo[0]!.enemy.name]).toEqual(["s6", "s1", "石ネズミＡ"]); }
-        const boss = newRun(3, 1); startBossBattle(boss, 0); expect(boss.boss!.enemy.id).toBeUndefined(); const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 6 })); expect(again.ok && again.run.boss).toEqual(boss.boss);
+        const boss = newRun(3, 1); boss.boss = newBossBattle(0, 1, [0]); expect(boss.boss.enemy.id).toBeUndefined(); const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 6 })); expect(again.ok && again.run.boss).toEqual(boss.boss);
+    });
+    it("版15（1階の敵を入れかえる前）のセーブ：前の敵やボスと戦っている途中でも読めて、その戦いを最後まで続けられる。次に会うのは新しい敵", () =>
+    {
+        const r = newRun(3, 1), b = plainFight(r, 0), old = { ...JSON.parse(serialize(r)), v: 15 }; expect(b.enemy.id).toBe("s1");
+        const res = parseSave(JSON.stringify(old)); if (!res.ok) throw new Error(res.reason);
+        const q = res.run, f = battleOf(q, 0)!; expect(q.v).toBe(SAVE_VERSION); expect(f.enemy).toEqual(b.enemy);
+        for (let n = 0; n < 3; n++) { endTurn(f, 0); endRound(f); beginRound(f, new Rng(1), {}); }      // 前の敵も、並びどおりに動く
+        expect(f.hp[0]).toBeLessThan(q.members[0]!.hp); f.enemy.hp = 1; f.st[0]!.hand = [{ a: 6, g: 0, n: 0 }]; expect(playCard(f, 0, 0)).toBe(true); expect(defeated(f)).toBe(true);
+        const boss = newRun(3, 1); boss.boss = newBossBattle(0, 1, [0]);
+        const again = parseSave(JSON.stringify({ ...JSON.parse(serialize(boss)), v: 15 })); expect(again.ok && again.run.boss!.enemy.name).toBe(floors.floors[0]!.boss.name);
+        delete q.solo[0]; expect(enemiesFor(0).map(e => e.id)).toContain(startSoloBattle(q, 0).enemy.id); expect(bossesFor(0).map(e => e.id)).toContain(startBossBattle(q, 0).enemy.id);
     });
     it("版10（だれが踏んだかの記録が無い形）のセーブは、見えているマスを、全員が踏んだことにして読める", () =>
     {
