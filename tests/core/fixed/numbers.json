@@ -372,7 +372,7 @@
 "zanku-1A": {"lowAtk":2},
 "zanku-1B": {"rampAtk":1,"rampMax":5},
 "zanku-1C": {"startHurt":3,"battleAtk":3},
-"zanku-2A": {"lateEnergy":1,"lateNoBlock":1},
+"zanku-2A": {"firstEnergy":1,"lateEnergy":1,"turnDraw":1,"lateNoBlock":1},
 "zanku-2B": {"actDouble":1},
 "zanku-2C": {"rageMax":10},
 "zanku-3A": {"quarterMult":2},

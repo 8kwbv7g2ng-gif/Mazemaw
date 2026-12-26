@@ -133,7 +133,13 @@ const T: Record<string, () => void> = {
     "zanku-1A": () => { expect(hit(fight(["zanku-1A"], { hp: 20 }), A)).toBe(8); expect(hit(fight(["zanku-1A"], { hp: 21 }), A)).toBe(6); },
     "zanku-1B": () => { const b = fight(["zanku-1B"]); expect(seq(b, 7)).toEqual([6, 7, 8, 9, 10, 11, 11]); turn(b); expect(hit(b, A)).toBe(11); },
     "zanku-1C": hurtStart("zanku-1C"),
-    "zanku-2A": () => { const b = fight(["zanku-2A"]); expect(me(b).energy).toBe(P.energy); cast(b, G); expect(me(b).block).toBe(5); turn(b); expect(me(b).energy).toBe(P.energy + 1); cast(b, G); expect(me(b).block).toBe(0); },
+    "zanku-2A": () =>
+    {
+        // エネルギーと引く枚数は最初の番から、守りが付かないのは2番目の番から
+        const b = fight(["zanku-2A"], { keep: true });
+        expect([me(b).energy, me(b).hand.length]).toEqual([P.energy + 1, P.hand + 1]); cast(b, G); expect(me(b).block).toBe(5);
+        for (let k = 0; k < 2; k++) { turn(b, true); expect([me(b).energy, me(b).hand.length]).toEqual([P.energy + 1, P.hand + 1]); cast(b, G); expect(me(b).block).toBe(0); }
+    },
     "zanku-2B": () => { const b = fight(["zanku-2B"]); expect(usePassive(b, 0, "actDouble", MISS)).toBe(true); cast(b, G); expect(me(b).block).toBe(5); expect(hit(b, A)).toBe(12); expect(hit(b, A)).toBe(6); expect(usePassive(b, 0, "actDouble", MISS)).toBe(false); },
     "zanku-2C": () => { const b = fight(["zanku-2C"], { dmg: 7 }); turn(b); expect(hit(b, A)).toBe(13); expect(hit(b, A)).toBe(6); turn(b); turn(b); expect(hit(b, A)).toBe(16); },
     "zanku-3A": () => { expect(hit(fight(["zanku-3A"], { hp: 10 }), A)).toBe(12); expect(hit(fight(["zanku-3A"], { hp: 11 }), A)).toBe(6); },
