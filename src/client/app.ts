@@ -383,7 +383,7 @@ const PAWN = { right: 0.62, down: 0.86, step: 9 };
 const LOG_H = 294;
 const LEGEND: readonly [string, string][] = [["fog", "未知"], ["fight", "戦闘"], ["chest", "宝箱"], ["rest", "休憩"], ["trap", "罠"], ["mystery", "イベント"], ["pot", "釜"], ["shop", "商人"], ["boss", "ボス"], ["safe", "済み"]];
 
-/** 凡例と、この階のこと。ボスの一言は1行に収める（変更前「ボスは、どこかに隠れている」。2行になり、4人のとき枠からはみ出した）。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した） */
+/** 凡例と、この階のこと。ボスの一言は1行に収める（変更前「ボスは、どこかに隠れている」。2行になり、4人のとき枠からはみ出した）。仲間の行の下に置く。仲間が2人以上だと高さが足りないので、印を2列にする（デッキのボタンは、上の帯へ移した）。ボスの一言は、紙の文字色のまま（変更前は補助の色 SKIN.sub。紙の上で読めない） */
 function legendHtml(run: Run): string
 {
     const mates = Object.keys(run.members).length - 1, top = mates ? matesBottom(run) : SIDE.top;
@@ -464,7 +464,7 @@ function mapHtml(): string
         pawns += pawn(SKIN.allies[q] ?? SKIN.allies[0], s.cx + s.r * PAWN.right - k * PAWN.step, s.cy + s.r * PAWN.down);
     }
     const buttons = actionButtons(run), taps = (buttons.match(/data-act=/g) ?? []).length;
-    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * 0.05) + '">・' + esc(l) + "</div>").join("");
+    const logs = app.log.slice(-9).reverse().map((l, i) => '<div style="opacity:' + (1 - i * SIDE.logFade) + '">・' + esc(l) + "</div>").join("");
     return '<div id="mapart" class="abs"></div>' + notesHtml(Object.keys(run.members).map(Number).filter(p => p !== ME).sort((a, b) => a - b)) + hud() +
         legendHtml(run) +
         t + pawns + arrow +

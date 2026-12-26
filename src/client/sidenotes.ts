@@ -65,6 +65,12 @@ function drawNote(c: Ctx, { box: b, turn, pin }: Note, rand: Rand): void
     if (pin) drawPin(c, b.x + pin.x, b.y + pin.y, pin.color);
 }
 
+/** 紙の傾き（ラジアン）。row＝仲間の行（1枚ごとに交互）、key＝凡例、under・log＝出来事の下の紙と上の紙。文字は傾かないので、ずれて見えない大きさまで */
+const TURN = { row: [-0.01, 0.008], key: 0.004, under: 0.012, log: -0.004 } as const;
+/** びょうの位置。side・rowY＝仲間の行の右はしからと上から（名前と体力の棒を隠さない所）、y＝大きい紙の上から */
+const PIN = { side: 7, rowY: 5, y: 4 } as const;
+/** 仲間の行の高さ（style.css の .pl.mate と同じ） */
+const ROW_H = 46;
 /** 紙のまわりに空ける幅（影と傾きの分） */
 const PAD = 12;
 const kept = new Map<string, HTMLCanvasElement>();
@@ -90,9 +96,9 @@ export function mountNotes(): void
     const box = document.getElementById("notes");
     if (!box) return;
     const list = box.dataset.mates ?? "", mates = list ? list.split(",").map(Number) : [], w = HUD.mateW, keyTop = mates.length ? HUD.mateTop + mates.length * HUD.mateStep : SIDE.top;
-    const rows = mates.map((p, i): Note => ({ box: { x: HUD.mateLeft, y: HUD.mateTop + i * HUD.mateStep, w, h: HUD.mateStep - 6 }, turn: i % 2 ? 0.008 : -0.01, pin: { color: SKIN.allies[p] ?? SKIN.atk, x: w - 7, y: 5 } }));
+    const rows = mates.map((p, i): Note => ({ box: { x: HUD.mateLeft, y: HUD.mateTop + i * HUD.mateStep, w, h: ROW_H }, turn: TURN.row[i % 2] ?? 0, pin: { color: SKIN.allies[p] ?? SKIN.atk, x: w - PIN.side, y: PIN.rowY } }));
     const log = { x: SIDE.logLeft, y: SIDE.top, w: SIDE.logW, h: SIDE.end - SIDE.top };
     box.append(
-        column("left:" + list, HUD.mateLeft, w, [...rows, { box: { x: HUD.mateLeft, y: keyTop, w, h: SIDE.end - keyTop }, turn: 0.004, pin: { color: SKIN.atk, x: w / 2, y: 4 } }]),
-        column("right", log.x, log.w, [{ box: log, turn: 0.012 }, { box: log, turn: -0.004, pin: { color: SKIN.atk, x: log.w / 2, y: 4 } }]));      // 出来事は、書きためた紙の束に見せる
+        column("left:" + list, HUD.mateLeft, w, [...rows, { box: { x: HUD.mateLeft, y: keyTop, w, h: SIDE.end - keyTop }, turn: TURN.key, pin: { color: SKIN.atk, x: w / 2, y: PIN.y } }]),
+        column("right", log.x, log.w, [{ box: log, turn: TURN.under }, { box: log, turn: TURN.log, pin: { color: SKIN.atk, x: log.w / 2, y: PIN.y } }]));      // 出来事は、書きためた紙の束に見せる
 }
