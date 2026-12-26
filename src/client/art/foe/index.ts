@@ -59,6 +59,76 @@ import u9 from "./u9.json";
 import u9Url from "./u9.webp";
 import u10 from "./u10.json";
 import u10Url from "./u10.webp";
+import a1 from "./a1.json";
+import a1Url from "./a1.webp";
+import a1b from "./a1b.json";
+import a1bUrl from "./a1b.webp";
+import a2 from "./a2.json";
+import a2Url from "./a2.webp";
+import a3 from "./a3.json";
+import a3Url from "./a3.webp";
+import a4 from "./a4.json";
+import a4Url from "./a4.webp";
+import a5 from "./a5.json";
+import a5Url from "./a5.webp";
+import a6 from "./a6.json";
+import a6Url from "./a6.webp";
+import a7 from "./a7.json";
+import a7Url from "./a7.webp";
+import a8 from "./a8.json";
+import a8Url from "./a8.webp";
+import a9 from "./a9.json";
+import a9Url from "./a9.webp";
+import a10 from "./a10.json";
+import a10Url from "./a10.webp";
+import a11 from "./a11.json";
+import a11Url from "./a11.webp";
+import a12 from "./a12.json";
+import a12Url from "./a12.webp";
+import a13 from "./a13.json";
+import a13Url from "./a13.webp";
+import a14 from "./a14.json";
+import a14Url from "./a14.webp";
+import a15 from "./a15.json";
+import a15Url from "./a15.webp";
+import a16 from "./a16.json";
+import a16Url from "./a16.webp";
+import a17 from "./a17.json";
+import a17Url from "./a17.webp";
+import a18 from "./a18.json";
+import a18Url from "./a18.webp";
+import a19 from "./a19.json";
+import a19Url from "./a19.webp";
+import a20 from "./a20.json";
+import a20Url from "./a20.webp";
+import a21 from "./a21.json";
+import a21Url from "./a21.webp";
+import a22 from "./a22.json";
+import a22Url from "./a22.webp";
+import a23 from "./a23.json";
+import a23Url from "./a23.webp";
+import a24 from "./a24.json";
+import a24Url from "./a24.webp";
+import a25 from "./a25.json";
+import a25Url from "./a25.webp";
+import a26 from "./a26.json";
+import a26Url from "./a26.webp";
+import a27 from "./a27.json";
+import a27Url from "./a27.webp";
+import a28 from "./a28.json";
+import a28Url from "./a28.webp";
+import a29 from "./a29.json";
+import a29Url from "./a29.webp";
+import a30 from "./a30.json";
+import a30Url from "./a30.webp";
+import z11 from "./z11.json";
+import z11Url from "./z11.webp";
+import z12 from "./z12.json";
+import z12Url from "./z12.webp";
+import z12h from "./z12h.json";
+import z12hUrl from "./z12h.webp";
+import z13 from "./z13.json";
+import z13Url from "./z13.webp";
 
 export const FOE_ART = {
     s6: { ...s6, url: s6Url },
@@ -91,4 +161,39 @@ export const FOE_ART = {
     u8: { ...u8, url: u8Url },
     u9: { ...u9, url: u9Url },
     u10: { ...u10, url: u10Url },
+    a1: { ...a1, url: a1Url },
+    a1b: { ...a1b, url: a1bUrl },
+    a2: { ...a2, url: a2Url },
+    a3: { ...a3, url: a3Url },
+    a4: { ...a4, url: a4Url },
+    a5: { ...a5, url: a5Url },
+    a6: { ...a6, url: a6Url },
+    a7: { ...a7, url: a7Url },
+    a8: { ...a8, url: a8Url },
+    a9: { ...a9, url: a9Url },
+    a10: { ...a10, url: a10Url },
+    a11: { ...a11, url: a11Url },
+    a12: { ...a12, url: a12Url },
+    a13: { ...a13, url: a13Url },
+    a14: { ...a14, url: a14Url },
+    a15: { ...a15, url: a15Url },
+    a16: { ...a16, url: a16Url },
+    a17: { ...a17, url: a17Url },
+    a18: { ...a18, url: a18Url },
+    a19: { ...a19, url: a19Url },
+    a20: { ...a20, url: a20Url },
+    a21: { ...a21, url: a21Url },
+    a22: { ...a22, url: a22Url },
+    a23: { ...a23, url: a23Url },
+    a24: { ...a24, url: a24Url },
+    a25: { ...a25, url: a25Url },
+    a26: { ...a26, url: a26Url },
+    a27: { ...a27, url: a27Url },
+    a28: { ...a28, url: a28Url },
+    a29: { ...a29, url: a29Url },
+    a30: { ...a30, url: a30Url },
+    z11: { ...z11, url: z11Url },
+    z12: { ...z12, url: z12Url },
+    z12h: { ...z12h, url: z12hUrl },
+    z13: { ...z13, url: z13Url },
 };

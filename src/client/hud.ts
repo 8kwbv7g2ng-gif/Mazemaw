@@ -33,11 +33,11 @@ export function face(char: string, p: number, size: number): string
         (faceHtml(char, size) || '<svg width="' + size * 0.6 + '" height="' + size * 0.8 + '" viewBox="-9 -23 18 25">' + pawnMark(color) + "</svg>") + "</i>";
 }
 
-/** 体力の棒。自分・仲間・敵で同じ形にし、敵だけ中を赤くする（foe）。守りがあるときは、左に盾と数字を付け、ふちを青くする */
-export function hpBar(hp: number, max: number, style: string, o: { block?: number; big?: boolean; foe?: boolean } = {}): string
+/** 体力の棒。自分・仲間・敵で同じ形にし、敵だけ中を赤くする（foe）。守りがあるときは、左に盾と数字を付け、ふちを青くする。slot＝何番目の敵の棒か（敵が減っても、取りちがえないように） */
+export function hpBar(hp: number, max: number, style: string, o: { block?: number; big?: boolean; foe?: boolean; slot?: number } = {}): string
 {
     const now = Math.max(0, hp), block = o.block ?? 0, big = o.big ?? false;
-    return '<span class="hp' + (big ? " big" : "") + (o.foe ? " foe" : "") + (block > 0 ? " blk" : "") + '" style="' + style + '"><i style="width:' + Math.min(100, now / max * 100) + '%"></i><span>' + now + "／" + max + "</span>" +
+    return '<span class="hp' + (big ? " big" : "") + (o.foe ? " foe" : "") + (block > 0 ? " blk" : "") + '"' + (o.slot === undefined ? "" : ' data-slot="' + o.slot + '"') + ' style="' + style + '"><i style="width:' + Math.min(100, now / max * 100) + '%"></i><span>' + now + "／" + max + "</span>" +
         (block > 0 ? '<em title="守り">' + uiIcon("shield", big ? HUD.shield : HUD.shieldMini) + "<b>" + block + "</b></em>" : "") + "</span>";
 }
 

@@ -24,12 +24,12 @@ uniform int uPart;        // −1＝全部、0〜＝その番号の部品だけ�
 #define XA uJ[18]
 #define XB uJ[19]
 // R＝手前（画面の右）、L＝奥（画面の左）
-const int BACK = 0, ARML = 1, FOREL = 2, ITEML = 3, THL = 4, SHL = 5, THR = 6, SHR = 7, TORSO = 8, HEADP = 9, ARMR = 10, ITEMR = 11, FORER = 12, EXTRA = 13;
+const int BACK = 0, ARML = 1, FOREL = 2, ITEML = 3, THL = 4, SHL = 5, THR = 6, SHR = 7, TORSO = 8, HEADP = 9, ARMR = 10, ITEMR = 11, FORER = 12, EXTRA = 13, MORE = 14, MORE2 = 15, MORE3 = 16, MORE4 = 17, MORE5 = 18;
 
 vec2 R; float rP, rMark, rGroove;                      // 固い物（骨・鉄・布など）の、いちばん近い所
 float S, sRaw, sP, sMark, sGroove, sMat;               // はだ（つなぎ目をなめらかに溶かす）
 float gK;                                              // いま扱っている部品の大きさ（頭などを縮めて使うとき）
-int gHead;                                             // 小鬼の頭を付ける部品（頭が2つある敵は、2つ目を別の部品にする）
+int gHead;                                             // 小鬼の頭・兜を付ける部品（頭が2つある敵は、2つ目を別の部品にする）
 
 bool on(int k) { return uPart < 0 || uPart == k; }
 void begin() { R = vec2(9.0, 0.0); S = 9.0; sRaw = 9.0; sMat = 13.0; rP = rMark = rGroove = sP = sMark = sGroove = 0.0; gK = 1.0; gHead = HEADP; }
@@ -275,14 +275,14 @@ void headSkull(vec3 h, float jaw)
 /** かぶと。kind：0＝つつ形、1＝とさか付き、2＝とがった顔当て */
 void headHelm(vec3 h, int kind, float mt)
 {
-    if (!on(HEADP) || far(length(h) - 0.62, HEADP)) return;
+    if (!on(gHead) || far(length(h) - 0.62, gHead)) return;
     vec3 m = vec3(abs(h.x), h.yz); float w = 0.160 - 0.15 * max(h.y - 0.06, 0.0), z = kind == 2 ? h.z + 0.30 * max(0.06 - m.x, 0.0) * step(h.z, 0.0) : h.z + 0.12 * max(0.05 - m.x, 0.0);
     float d = max(length(vec2(h.x, z * 0.93)) - w, abs(h.y + 0.01) - 0.185) - 0.012; d = smax(d, ell(h - vec3(0.0, -0.05, 0.0), vec3(0.23, 0.26, 0.25)), 0.03);
-    float full = d; float slit = max(abs(h.y - 0.028 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.019, max(h.z + 0.02, 0.012 - m.x)); d = max(d, -slit); put(full + 0.040, 7.0, HEADP); glow(m, vec3(0.062, 0.030 + (kind == 2 ? 0.02 : 0.0), -0.118), 0.026, HEADP);
+    float full = d; float slit = max(abs(h.y - 0.028 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.019, max(h.z + 0.02, 0.012 - m.x)); d = max(d, -slit); put(full + 0.040, 7.0, gHead); glow(m, vec3(0.062, 0.030 + (kind == 2 ? 0.02 : 0.0), -0.118), 0.026, gHead);
     float bar = min(max(abs(h.x) - 0.014, abs(h.y + 0.05) - 0.13), abs(h.y + 0.004 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.010); d -= 0.010 * smoothstep(0.004, -0.004, bar) * step(h.z, 0.0);
     d += 0.012 * smoothstep(0.009, 0.005, length(vec2(mod(m.x - 0.02, 0.034) - 0.017, mod(h.y + 0.17, 0.034) - 0.017))) * step(h.y, -0.055) * step(-0.14, h.y) * step(h.z, -0.06) * step(0.03, m.x);
-    if (put(d * 0.8, mt, HEADP)) rGroove = smoothstep(0.006, 0.0, abs(h.y + 0.175));
-    if (kind == 1) put(max(max(abs(h.x) - 0.012, abs(length(h.yz - vec2(0.02, 0.0)) - 0.205) - 0.045 - 0.012 * sin(atan(h.y, h.z) * 40.0)), -h.y + 0.05) * 0.7, 17.0, HEADP);
+    if (put(d * 0.8, mt, gHead)) rGroove = smoothstep(0.006, 0.0, abs(h.y + 0.175));
+    if (kind == 1) put(max(max(abs(h.x) - 0.012, abs(length(h.yz - vec2(0.02, 0.0)) - 0.205) - 0.045 - 0.012 * sin(atan(h.y, h.z) * 40.0)), -h.y + 0.05) * 0.7, 17.0, gHead);
 }
 /** けものの頭。len＝鼻づらの長さ、m0＝13 はだ・6 骨、gape＝口の開き */
 void headBeast(vec3 h, float len, float ear, float m0, float gape, int part)

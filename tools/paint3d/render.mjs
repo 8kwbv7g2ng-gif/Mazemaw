@@ -101,15 +101,18 @@ export function paint3d(page, job)
  * だから、動かさずに重ねると全体の絵と同じになり、動かしても穴があかない。
  * ups[k]＝その部品が付いている親の番号（無ければ −1）、low＝足もとの幅を測る高さ（絵の高さの割合）。
  * grips＝にぎられている部品の番号。手（奥に重ねる部品）に隠れた所は、上の絵に入らないので、手の奥に重ねる別の部品（番号は N＋k）として書き出す。手から落ちたときに、2つに切れて見えない
- * marks[k]＝その部品の軸と先の場所 [x, y, x, y]（書き出す絵の中の割合 0〜1。つなぎ目に線を描かないために使う）
+ * marks[k]＝その部品の軸と先の場所 [x, y, x, y]（書き出す絵の中の割合 0〜1。つなぎ目に線を描かないために使う）。null＝使わない番号。そこに絵があれば、表の書きもらしなので止まる
+ * still＝床に散らばった石など、体といっしょに動かない部品の番号（無ければ −1）。足もとの幅を測るときに、数えない
+ * rear＝体の奥にある部品 [番号, 明るさ]（背負った鐘・のどの光など）。下の数え方では手前にされてしまうので、いちばん先に描く。体の影が焼きついていると、揺れたときに変に見えるので、その部品だけの絵を使う
  */
 export function paintParts(page, job)
 {
-    return page.evaluate(async ({ shape, paint, ints, vals, colors, marks, ups, grips = [], low, w, h, ss, q }) =>
+    return page.evaluate(async ({ shape, paint, ints, vals, colors, marks, ups, grips = [], rear = [], still = -1, low, w, h, ss, q }) =>
     {
         const W = Math.round(w * ss), H = Math.round(h * ss), N = marks.length, P = globalThis.openGl(W, H, shape, paint, ints), size = W * H;
         await P.shape(vals, { uPart: -1 }); P.paint({ ...colors, uJoint: [-9, -9, -9, -9] });
         const all = P.pixels(), own = Int8Array.from(P.mats(), v => Math.floor(v / 32) - 1);      // その点に見えている部品
+        const lost = new Set(own.filter(k => k >= 0 && !marks[k])); if (lost.size) throw new Error("部品の表に無い番号に、絵がある：" + [...lost].join("・"));
         // 体の外にはみ出した線は、いちばん近い部品のものにする
         let edge = []; for (let i = 0; i < size; i++) if (own[i] < 0 && all[i * 4 + 3] > 0) edge.push(i);
         const around = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
@@ -119,6 +122,7 @@ export function paintParts(page, job)
         const solo = [], behind = marks.map(() => new Float64Array(N));      // behind[a][b]＝部品 a が、部品 b を隠している点の数
         for (let k = 0; k < N; k++)
         {
+            if (!marks[k]) { solo.push(null); continue; }
             await P.shape(vals, { uPart: k }, where); const m = P.mats(); P.paint({ ...colors, uJoint: marks[k] });
             const px = P.pixels(); let any = false;
             for (let i = 0; i < size; i++) if (px[i * 4 + 3] > 0) { any = true; const o = own[i]; if (o >= 0 && o !== k && m[i] > 0) behind[o][k]++; }
@@ -126,8 +130,12 @@ export function paintParts(page, job)
         }
         // 重ねる順番：ほかの部品を隠していないものから先に描く。親が子の付け根を隠しているのは、つなぎ目が重なっているだけなので、ほとんど数えない（数えると、腕が胴より奥になり、腕を動かしたときに胴が欠ける）
         const over = (a, b) => { for (let u = ups[b]; u >= 0; u = ups[u]) if (u === a) return 0.05; return 1; };
-        const order = [], rest = new Set(marks.map((_, i) => i).filter(i => solo[i] || own.includes(i)));
+        const order = rear.map(r => r[0]).filter(k => solo[k]), rest = new Set(marks.map((_, i) => i).filter(i => !order.includes(i) && (solo[i] || own.includes(i))));
         while (rest.size) { let best = -1, low = Infinity; for (const a of rest) { let s = 0; for (const b of rest) if (b !== a) s += behind[a][b] * over(a, b) - behind[b][a] * over(b, a) * 0.001; if (s < low) { low = s; best = a; } } order.push(best); rest.delete(best); }
+        // 奥の部品が体に食いこんで、体より手前に見えている所は、体の方を見せる（奥の部品が揺れたときに、体に穴があいて見えないように）
+        const deep = new Set(rear.map(r => r[0])), swap = new Uint8Array(size);
+        if (rear.length) for (let i = 0; i < size; i++) if (deep.has(own[i])) { let k = own[i]; for (const c of order) if (!deep.has(c) && solo[c] && solo[c][i * 4 + 3] > 200) k = c; own[i] = k; swap[i] = 1; }
+        for (const [k, dim] of rear) for (let i = 0; i < size * 4; i++) if (i % 4 < 3 && solo[k]) solo[k][i] *= dim;
         const rank = marks.map((_, i) => order.indexOf(i)), near = Math.ceil(ss * 2), full = document.createElement("canvas"), small = document.createElement("canvas");
         full.width = W; full.height = H; small.width = w; small.height = h;
         const fc = full.getContext("2d", { willReadFrequently: true }), sc = small.getContext("2d", { willReadFrequently: true }); sc.imageSmoothingQuality = "high";
@@ -139,7 +147,7 @@ export function paintParts(page, job)
             // k のすぐ外がわ（手前の部品の下）まで、全体の絵の色を少しだけのばす。縮めたときに、継ぎ目がすけない
             const mine = new Uint8Array(size); for (let i = 0; i < size; i++) if (own[i] === k) mine[i] = 1;
             for (let n = 0; n < near; n++) { const add = []; for (let i = W; i < size - W; i++) if (!mine[i] && own[i] >= 0 && rank[own[i]] > rank[k] && (mine[i - 1] || mine[i + 1] || mine[i - W] || mine[i + W])) add.push(i); for (const i of add) mine[i] = 1; }
-            put(i => own[i] === k ? all : own[i] >= 0 && rank[own[i]] > rank[k] && solo[k]?.[i * 4 + 3] ? solo[k] : mine[i] ? all : null);
+            put(i => own[i] === k ? (swap[i] ? solo[k] : all) : own[i] >= 0 && rank[own[i]] > rank[k] && solo[k]?.[i * 4 + 3] ? solo[k] : mine[i] ? all : null);
             const c = cut(); if (c) cuts.push({ k, ...c });
         }
         for (const k of grips)
@@ -152,7 +160,8 @@ export function paintParts(page, job)
             put(i => hid[i] ? solo[k] : null);
             const c = cut(), at = cuts.findIndex(d => d.k < N && rank[d.k] >= first); if (c) cuts.splice(at < 0 ? 0 : at, 0, { k: N + k, ...c });
         }
-        put(() => all); const whole = small.toDataURL("image/png"), foot = sc.getImageData(0, Math.round(low * h), w, h - Math.round(low * h)).data; let l = w, r = 0; for (let i = 0; i < foot.length / 4; i++) if (foot[i * 4 + 3] > 100) { l = Math.min(l, i % w); r = Math.max(r, i % w); }
+        put(() => all); const whole = small.toDataURL("image/png"); if (still >= 0) put(i => own[i] === still ? null : all);
+        const foot = sc.getImageData(0, Math.round(low * h), w, h - Math.round(low * h)).data; let l = w, r = 0; for (let i = 0; i < foot.length / 4; i++) if (foot[i * 4 + 3] > 100) { l = Math.min(l, i % w); r = Math.max(r, i % w); }
         P.close();
         // 1枚の紙に、背の高い順に並べる
         const gap = 2, room = [...cuts].sort((a, b) => b.c.height - a.c.height), area = cuts.reduce((s, c) => s + (c.c.width + gap) * (c.c.height + gap), 0), sheetW = Math.max(Math.ceil(Math.sqrt(area) * 1.08), ...cuts.map(c => c.c.width + gap));

@@ -62,6 +62,8 @@ const part = (f: Foe, n: number): number => Math.max(1, Math.ceil(f.max / Math.m
 const byHp = (f: Foe, d: FoeDef, n: number): number => Math.max(1, roundHalfUp(n * f.max / d.max));
 /** ねずみなどの、残りの数 */
 const heads = (f: Foe, tr: Trait): number => Math.max(0, Math.ceil(f.hp / part(f, tr.n ?? 1)));
+/** 数で押す敵の、残りの数（ほかの敵は 1）。絵の数を合わせるため */
+export const headsOf = (f: Foe): number => { const tr = traitOf(f); return tr?.k === "swarm" ? heads(f, tr) : 1; };
 /** 現れてから、何番たったか（現れた番は 0） */
 const age = (b: Battle, f: Foe): number => Math.max(0, b.turn - (f.t?.born ?? 1));
 
@@ -527,8 +529,11 @@ export function afterTurn(b: Battle, i: number, did: number): void
 
 // ---- 画面に出す ----
 
-/** 強みの、いまの見せ方。mark＝印の絵、count＝印の横の短い数や文字（無ければ印だけ）、text＝説明（いまの数を入れたもの）、hot＝いま気をつける時か */
-export interface TraitView { k: string; name: string; text: string; count?: string; hot?: boolean }
+/**
+ * 強みの、いまの見せ方。name＝名前、count＝名前の横の短い数や文字（無ければ名前だけ）、text＝説明（いまの数を入れたもの）、hot＝いま気をつける時か、goal＝いま、みんなでめざすこと（かがり火の巨像の、火の消し方。1行ずつ）。
+ * 敵が並んでいるときは、せまくて count だけを出すことがあるので、count だけでも意味が分かる言葉にする
+ */
+export interface TraitView { k: string; name: string; text: string; count?: string; hot?: boolean; goal?: string[] }
 export function traitView(b: Battle, i: number): TraitView | null
 {
     const f = foeHp(b, i), d = foeDef(f.id), tr = d?.trait;
@@ -543,28 +548,32 @@ export function traitView(b: Battle, i: number): TraitView | null
     {
         case "join": { const left = (tr.at ?? 0) - 1 - age(b, f), two = liveFoes(b).filter(k => traitOf(foeHp(b, k))?.k === "join").length > 1; return two && left > 0 ? v("あと" + left, left <= 1) : v(); }
         case "bite": return now.do === "open" ? v(num(scaled(f, tr.dmg ?? 0)), true) : v();
-        case "sleep": return (t.sleep ?? tr.turns ?? 0) > 0 ? v("あと" + Math.max(1, (tr.hits ?? 0) - (t.hits ?? 0)) + "回", (tr.hits ?? 0) - (t.hits ?? 0) <= 1) : v();
-        case "melt": return v("－" + part(f, tr.turns ?? 1));
+        case "sleep": return (t.sleep ?? tr.turns ?? 0) > 0 ? v("あと" + Math.max(1, (tr.hits ?? 0) - (t.hits ?? 0)) + "回で起きる", (tr.hits ?? 0) - (t.hits ?? 0) <= 1) : v();
+        case "melt": return v("毎番 －" + part(f, tr.turns ?? 1));
         case "lamp": case "grow": return v("＋" + scaled(f, tr.up ?? 0));
         case "dodge": return v(num(t.dodge), (t.dodge ?? 0) > 0);
         case "flames": return v(num(t.fire));
         case "smoke": return v(undefined, hiddenNow(b));
-        case "eat": return f.ate?.length ? v(num(f.ate.length), true) : v();
+        case "eat": return f.ate?.length ? v(f.ate.length + "枚食べた", true) : v();
         case "lock": return (t.lock ?? 0) >= 3 ? v("外れた") : v((t.lock ?? 0) + "／3");
         case "mirror": return v(num(Math.min(f.pat[0]?.[0] ?? 0, t.top ?? 0)));
         case "burst": return v(num(scaled(f, tr.dmg ?? 0)), f.hp * 3 <= f.max);
         case "mend": return v("＋" + Math.floor((t.took ?? 0) * (tr.pct ?? 0) / 100));
         case "swarm": return v(heads(f, tr) + "匹");
-        case "perch": return stepOf(b, i) === 0 ? v("半分") : v("1.5倍", true);
+        case "perch": return stepOf(b, i) === 0 ? v("ダメージ半分") : v("ダメージ1.5倍", true);
         case "shell": return v(num(tr.min));
         case "cap": return v("あと" + Math.max(0, (tr.n ?? 0) - (t.took ?? 0)), (t.took ?? 0) >= (tr.n ?? 0));
-        case "grab": return (t.hold ?? 0) > 0 ? v("あと" + t.hold, true) : v();
+        case "grab": return (t.hold ?? 0) > 0 ? v("あと" + t.hold + "で放す", true) : v();
         case "light": return v(undefined, now.do === "light");
         case "bell": return t.ring ? v("鳴る", true) : v("あと" + Math.max(0, (tr.n ?? 0) - (t.cards ?? 0)) + "枚", (tr.n ?? 0) - (t.cards ?? 0) <= 2);
-        case "order": return v(undefined, !orderKept(b, tr));
-        case "jaw": return (t.hold ?? 0) > 0 ? v("あと" + t.hold, true) : now.do === "open" ? v("1.5倍", true) : v(f.ate?.length ? f.ate.length + "枚" : undefined);
-        case "fires": return v((t.fire ?? 0) + "／" + (tr.n ?? 0), (t.fire ?? 0) >= (tr.n ?? 0) - 1);
-        case "duo": case "head": return t.back ? v("あと" + t.back) : v();
+        case "order": return v(orderNow(b, tr)?.text, !orderKept(b, tr));
+        case "jaw": return (t.hold ?? 0) > 0 ? v("あと" + t.hold + "で放す", true) : now.do === "open" ? v("ダメージ1.5倍", true) : v(f.ate?.length ? f.ate.length + "枚飲みこんだ" : undefined);
+        case "fires":
+        {
+            const hits = Math.max(1, (tr.hitsBy?.[ps] ?? 0) - (t.beat ?? 0)), wall = Math.max(1, (tr.guardBy?.[ps] ?? 0) - (t.wall ?? 0));
+            return { ...v((t.fire ?? 0) + "／" + (tr.n ?? 0), (t.fire ?? 0) >= (tr.n ?? 0) - 1), ...((t.fire ?? 0) > 0 ? { goal: ["火を1つ消す", "攻撃 あと" + hits + "回", "または", "守り あと" + wall] } : {}) };
+        }
+        case "duo": case "head": return t.back ? v("あと" + t.back + "番でもどる", true) : v();
         default: return v();
     }
 }

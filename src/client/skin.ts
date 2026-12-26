@@ -112,21 +112,25 @@ export const HAND = { w: 104, h: 136, rest: 0.8, big: 1.3, mid: 384, y: 355, foo
 
 /**
  * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
+ * two＝次の番に2つのことをする敵の、印の倍率（横に並べて出すので、小さくする）、guard＝盾の中の数字の大きさ（盾に対する割合）
  * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
  */
-export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, two: 0.8, guard: 0.5, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
 
 /**
  * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
  * left・w＝敵が複数のときに並べる範囲／one＝1体のとき（x＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限。INTENT.foe を掛ける）／
  * many＝複数のとき（foot＝足もと、maxH＝高さの上限、pull＝右端の敵を左へ寄せる幅。変更前は、絵の上端 78・大きさ 120 まで）／
  * boss＝ボスの絵の [左, 上, 幅, 高さ]（変更前 530, 66, 170, 150。頭の上に次の行動の印を出す場所を空けた）、horn＝ボスの角の先、bossHit＝飛ばした物が当たる所（絵の幅と高さに対する割合）、bossFoot＝足もとの幅の半分（絵の幅に対する割合。ユノの光の柱の太さ）／
- * dead＝倒れた敵の濃さ／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * oneBar＝1体のときの体力の棒の高さの位置（many.bar は、複数のとき）／
+ * big＝部品に分けた絵のあるボス（1階）。foot・bar＝足もとと体力の棒の高さの位置、one＝1つの体のボス、body・head＝2つの体のボスの体と首（mid＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限、bar＝棒の幅、mark＝次の行動の印の [まん中, 下の端]。顔や炎を隠さないように、体の左に出す。null なら頭の上）、goal＝みんなでめざすこと（火の消し方）の札、mini＝ボスから落ちた小さな敵（w＝1体の幅。左から並べる）／
+ * dead＝倒れた敵の濃さ、away＝倒れていて、あとでもどる敵の濃さ（首なし騎士）／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
  * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
-    left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12 },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
+    left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12, bar: 184 }, oneBar: 221,
+    big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240 }, goal: { left: 496, w: 96, top: 142 } },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, touch: { x: 520, w: 190, gap: 3 },
     fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */

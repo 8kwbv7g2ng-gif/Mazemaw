@@ -2,7 +2,6 @@
 // 載せる物は 2026-12-24 にユーザーが決めた（docs/shared-decisions.md）。見た目はタイトルだけが決まっていて、ほかの3つは仮。
 // 画面の部品（HTML の文字）を返すだけにして、保存や部屋の操作は app.ts に置く。見た目が決まったら、このファイルだけを直せばよい。
 import { Card, cardsStarter, mergeCard, Run } from "../core";
-import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
 import { foeHtml, foeTop } from "./foe";
 import { attackMark, markSvg } from "./intent";
@@ -47,9 +46,8 @@ const GUIDE_LEFT = 4;
 /** あそびかたの1つめの絵：1階の敵と、頭の上の印。戦闘と同じ部品で描くので、戦闘の見た目が変わると、ここも変わる */
 function guideFoe(hit: number): string
 {
-    const first = enemies.floors[0] ?? [], name = (first.find(e => e.name === "小鬼") ?? first[0])?.name ?? "",      // 小鬼は縦長で、印と一緒に枠に収まる（ネズミは、しっぽが枠に触れる）
-        spot = { x: 101, foot: 138, left: 8, right: 194, maxH: 84 }, head = foeTop(name, spot), s = INTENT.one;
-    return "<div>" + foeHtml({ slot: 0, name, hp: 1, acts: false, skill: null }, spot) +
+    const id = "s1", spot = { x: 101, foot: 138, left: 8, right: 194, maxH: 84 }, head = foeTop(id, spot), s = INTENT.one;      // 小鬼は縦長で、印と一緒に枠に収まる（ネズミは、しっぽが枠に触れる）
+    return "<div>" + foeHtml({ slot: 0, hp: 1, fight: "guide", look: { id, stance: "idle", hide: [], act: "", call: "" } }, spot) +
         '<div class="intent" style="left:' + head.x.toFixed(1) + "px;top:" + Math.max(0, head.y - s.icon - INTENT.gap).toFixed(1) + 'px"><div>' + markSvg(attackMark(hit), s.icon) + '<b style="font-size:' + s.num + 'px">' + hit + "</b></div></div></div>";
 }
 /** あそびかた（1枚）。守りと合成を知らないと勝てないので、その2つにしぼる（docs/tutorial.md）。数字は、ゲームの最初のカードと同じ計算で出す */

@@ -1,5 +1,4 @@
-// 敵99体の案（下絵）だけが使う部品。tools/enemy/parts.glsl のうしろに足して使う（draw.mjs）。
-// 足した材質：21＝真ちゅう・金 22＝ガラス・氷 23＝ろう 24＝白い焼き物 25＝紙 26＝ぬれた血 27＝影 28＝苔
+// 2026-12-26 に作り直した敵（floor1.mjs）と、敵99体の案の下絵（Tools/style-samples/foe-look/）が使う部品。parts.glsl のうしろに足して使う
 
 // ---- 曲がった線 ----
 vec3 bezAt(vec3 a, vec3 b, vec3 c, float t) { return mix(mix(a, b, t), mix(b, c, t), t); }
@@ -221,12 +220,14 @@ void drum(vec3 p, vec3 a, vec3 b, float r0, float r1, float n, int part)
     if (!on(part) || far(capsule(p, a, b, max(r0, r1) * 1.2, max(r0, r1) * 1.2), part)) return; vec3 u = normalize(b - a), s = normalize(cross(u, vec3(0.13, 0.21, 1.0))), t = cross(u, s), q = p - a; float L = length(b - a), h = dot(q, u), an = atan(dot(q, t), dot(q, s)), k = clamp(h / L, 0.0, 1.0), r = mix(r0, r1, k), f = fract(k * n), j = min(f, 1.0 - f) * L / n;
     float d = max(length(q - u * h) - r + 0.012 * pow(abs(sin(an * 6.0)), 3.0) + 0.030 * smoothstep(0.028, 0.0, j), max(-h, h - L)) - 0.010 - 0.018 * (fbm(p * 7.0) - 0.5); if (put(d * 0.8, 16.0, part)) rGroove = smoothstep(0.020, 0.004, j) + crack(p * 1.7 + n, 0.024) * 0.8;
 }
+/** 火皿の炎だけ。皿と別の部品にすると、火だけを消せる */
+void bowlFire(vec3 p, vec3 c, float r, float fire, int part) { flame(p, c + vec3(0.0, 0.02, 0.0), vec3(0.05, 1.0, 0.0), fire, part); flame(p, c + vec3(-r * 0.45, 0.0, -r * 0.2), vec3(-0.20, 1.0, 0.0), fire * 0.62, part); flame(p, c + vec3(r * 0.45, 0.0, -r * 0.1), vec3(0.22, 1.0, 0.0), fire * 0.55, part); }
 /** 火皿。c＝ふちのまん中、r＝半径、fire＝炎の高さ（0 なら消えている） */
 void bowl(vec3 p, vec3 c, float r, float fire, int part)
 {
     if (!on(part) || far(length(p - c) - r * 1.3 - fire * 1.15, part)) return; vec3 q = p - c; float a = atan(q.z, q.x), l = length(q.xz);
     put(max(abs(ell(q, vec3(r, r * 0.62, r))) - 0.020, q.y - 0.010), 21.0, part); put(length(vec2(l - r, q.y)) - 0.030, 21.0, part); put(length(q + vec3(0.0, r * 0.68, 0.0)) - r * 0.26, 21.0, part); if (put(max(ell(q + vec3(0.0, 0.02, 0.0), vec3(r * 0.93, r * 0.20, r * 0.93)) - 0.03 * noise(q * 17.0), -q.y - 0.05), fire > 0.0 ? 27.0 : 27.0, part)) rGroove = 0.0;
-    if (fire > 0.0) { flame(p, c + vec3(0.0, 0.02, 0.0), vec3(0.05, 1.0, 0.0), fire, part); flame(p, c + vec3(-r * 0.45, 0.0, -r * 0.2), vec3(-0.20, 1.0, 0.0), fire * 0.62, part); flame(p, c + vec3(r * 0.45, 0.0, -r * 0.1), vec3(0.22, 1.0, 0.0), fire * 0.55, part); }
+    if (fire > 0.0) bowlFire(p, c, r, fire, part);
     else for (int i = 0; i < 3; i++) { float t = float(i); if (put(tubeD(p, c + vec3(0.05 * t - 0.05, 0.05, 0.0), c + vec3(0.10 - 0.08 * t, 0.22, 0.0), c + vec3(-0.04 + 0.06 * t, 0.36 + 0.05 * t, 0.0), 0.016, 0.005), 27.0, part)) rGroove = 0.0; }
 }
 /** 棺のかつぎ手（探検隊のがい骨）。c＝足もと、k＝大きさ、st＝歩幅の向き */

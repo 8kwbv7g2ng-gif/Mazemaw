@@ -1,26 +1,26 @@
-// 敵30体の、1体ずつの専用の動き：大技（力をためる構え ready と、技 skill）と、倒れ方（2026-12-24 ユーザー決定。形と数値は仮）。
+// 敵30体（2026-12-26 からの1階の33体は foe-moves1.ts）の、1体ずつの専用の動き：大技（力をためる構え ready と、技 skill）と、倒れ方（2026-12-24 ユーザー決定。形と数値は仮）。
 // 書き方は foes.ts の FoeMotion と同じ。技の名前と、何番目に出すかは data/enemies.json の skill。
 // 腕と武器は to（向ける方向。0＝右、90＝下、180＝左＝プレイヤーの側、270＝上）で書くと、構えに関係なく同じ向きになる。
 import type { Ease } from "./ease";
 import type { FoeKey, FoeMotion, FoePose, Fx, Loose, Move } from "./foes";
 
-const at = (t: number, ease: Ease, p: FoePose): FoeKey => ({ t, ease, p });
-const step = (x: number, y = 0): Move => ({ x, y });      // 足の行き先。y が−なら、持ち上げている
-const QUICK = { foreR: 0.02, itemR: 0.03, foreL: 0.02, itemL: 0.04, head2: 0.05, back: 0.09, wingL: 0.05, wingR: 0.07, tail: 0.08 };
+export const at = (t: number, ease: Ease, p: FoePose): FoeKey => ({ t, ease, p });
+export const step = (x: number, y = 0): Move => ({ x, y });      // 足の行き先。y が−なら、持ち上げている
+export const QUICK = { foreR: 0.02, itemR: 0.03, foreL: 0.02, itemL: 0.04, head2: 0.05, back: 0.09, wingL: 0.05, wingR: 0.07, tail: 0.08 };
 
 /** 構えのまま、力をこめてふるえる姿勢（ready の、くり返しの山） */
 const swell = (p: FoePose): FoePose => Object.fromEntries(Object.entries<Move>({ torso: {}, head: {}, ...p }).map(([n, v]): [string, Move] =>
     [n, n === "torso" ? { ...v, y: (v.y ?? 0) + 2.5, r: (v.r ?? 0) + 1.5 } : n === "head" ? { ...v, r: (v.r ?? 0) - 3 } : v.to !== undefined ? { ...v, to: v.to + 3 } : v.r !== undefined ? { ...v, r: v.r + 3 } : v]));
 /** 技から立ち姿へ戻る途中の姿勢。足は、引きずらずに持ち上げて運ぶ */
 const half = (p: FoePose): FoePose => Object.fromEntries(Object.entries(p).map(([n, v]): [string, Move] =>
-    [n, { ...(v.r !== undefined && Math.abs(v.r) < 180 ? { r: v.r * 0.45 } : {}), x: (v.x ?? 0) * 0.45, y: /^(foot|hand)/.test(n) && v.x ? -6 : n === "root" && v.x ? -7 : (v.y ?? 0) * 0.45, s: 1 + ((v.s ?? 1) - 1) * 0.45, h: 1 + ((v.h ?? 1) - 1) * 0.45 }]));
+    [n, { ...(v.r !== undefined && Math.abs(v.r) < 180 ? { r: v.r * 0.45 } : {}), x: (v.x ?? 0) * 0.45, y: /^(foot|hand)/.test(n) && v.x ? -6 : n === "root" && v.x ? -7 : (v.y ?? 0) * 0.45, s: 1 + ((v.s ?? 1) - 1) * 0.45, h: 1 + ((v.h ?? 1) - 1) * 0.45, w: 1 + ((v.w ?? 1) - 1) * 0.45 }]));
 
-/** 大技1つ。hit＝当たる瞬間、ready＝前の番から取っている構え、keys＝構えから技の終わりまで（立ち姿へ戻る分は、自動で足す） */
-function skill(hit: number, ready: FoePose, keys: FoeKey[], fx: Fx[], lag: Record<string, number> = QUICK): { ready: FoeMotion; skill: FoeMotion }
+/** 大技1つ。hit＝当たる瞬間、ready＝前の番から取っている構え、keys＝構えから技の終わりまで（立ち姿へ戻る分は、自動で足す）。shake＝構えのまま力をこめてふるえる姿勢（人の形でない敵は、1体ずつ書く）、beat＝ふるえの1回の秒数 */
+export function skill(hit: number, ready: FoePose, keys: FoeKey[], fx: Fx[], lag: Record<string, number> = QUICK, shake: FoePose = swell(ready), beat = 1.1): { ready: FoeMotion; skill: FoeMotion }
 {
     const last = keys[keys.length - 1] as FoeKey, end = last.t;
     return {
-        ready: { len: 1.1, loop: true, blend: 0.3, base: ready, keys: [at(0.55, "both", swell(ready)), at(1.1, "both", ready)] },
+        ready: { len: beat, loop: true, blend: 0.3, base: ready, keys: [at(beat / 2, "both", shake), at(beat, "both", ready)] },
         skill: { len: end + 0.44, hit, base: ready, lag, fx, keys: [...keys.map(k => k.ease === "in" ? { ...k, ease: "swing" as const } : k), at(end + 0.2, "both", half(last.p)), at(end + 0.44, "both", {})] },
     };
 }
@@ -267,15 +267,15 @@ export const SKILLS: Record<string, { ready: FoeMotion; skill: FoeMotion }> = {
     ], [{ k: "rings", t: 0.12, d: 0.5, c: "ember", on: "self", y: -10, s: 1.4, n: 3 }, { k: "shock", t: 0.66, d: 0.8, c: "ember", s: 1.2 }, { k: "pillar", t: 0.76, d: 1.0, c: "ember", s: 1.6 }, { k: "impact", t: 0.8, d: 0.44, c: "ember", s: 1.6 }, { k: "chips", t: 0.8, d: 0.7, c: "ember", n: 14 }]),
 };
 
-const LIMP = { head: 0.05, foreL: 0.05, foreR: 0.05, itemL: 0.08, itemR: 0.07, back: 0.1, wingL: 0.08, wingR: 0.08, head2: 0.08, tail: 0.1, headL: 0.06, headR: 0.09 };
+export const LIMP = { head: 0.05, foreL: 0.05, foreR: 0.05, itemL: 0.08, itemR: 0.07, back: 0.1, wingL: 0.08, wingR: 0.08, head2: 0.08, tail: 0.1, headL: 0.06, headR: 0.09 };
 /** 倒れ方1つ。thud＝床に着く瞬間（ほこりが立つ）。loose＝外れて落ちる部品 */
-function down(thud: number, keys: FoeKey[], loose: Record<string, Loose> = {}, dust = 7, lag: Record<string, number> = LIMP): FoeMotion
+export function down(thud: number, keys: FoeKey[], loose: Record<string, Loose> = {}, dust = 7, lag: Record<string, number> = LIMP): FoeMotion
 {
     const last = keys[keys.length - 1] as FoeKey, { x = 0, r = 0 } = last.p.root ?? {}, side = Math.abs(r) > 30 && Math.abs(r) < 150 ? Math.sign(r) * 45 : 0;      // ほこりは、体が倒れた側に立てる
     return { len: last.t, stay: true, lie: true, lag, keys, loose, fx: [{ k: "dust", t: thud, d: 0.5, c: "dust", on: "self", x: x + side + (last.p.torso?.x ?? 0) * 0.7, n: dust }] };
 }
 /** ばらばらにくずれるときの、体の部品の落ち方 */
-const fallApart = (t: number, o: Record<string, Loose>): Record<string, Loose> => ({ torso: { t, x: 0, r: 8 }, armL: { t: t - 0.06, x: -26, r: -70 }, armR: { t: t - 0.03, x: 26, r: 80 }, foreL: { t: t + 0.02, x: -18, r: -40 }, foreR: { t: t + 0.03, x: 16, r: 50 }, thighL: { t: t + 0.05, x: -18, r: -60 }, thighR: { t: t + 0.06, x: 18, r: 60 }, shinL: { t: t + 0.04, x: -22, r: -80 }, shinR: { t: t + 0.05, x: 24, r: 80 }, ...o });
+export const fallApart = (t: number, o: Record<string, Loose>): Record<string, Loose> => ({ torso: { t, x: 0, r: 8 }, armL: { t: t - 0.06, x: -26, r: -70 }, armR: { t: t - 0.03, x: 26, r: 80 }, foreL: { t: t + 0.02, x: -18, r: -40 }, foreR: { t: t + 0.03, x: 16, r: 50 }, thighL: { t: t + 0.05, x: -18, r: -60 }, thighR: { t: t + 0.06, x: 18, r: 60 }, shinL: { t: t + 0.04, x: -22, r: -80 }, shinR: { t: t + 0.05, x: 24, r: 80 }, ...o });
 
 /** 敵の id → 倒れ方 */
 export const DOWNS: Record<string, FoeMotion> = {

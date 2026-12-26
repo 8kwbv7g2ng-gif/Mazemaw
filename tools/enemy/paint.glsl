@@ -75,14 +75,26 @@ void main()
         float moss = smoothstep(0.50, 0.64, f3(P * 4.2 + 11.0) + max(n.y, 0.0) * 0.12) * smoothstep(0.30, 0.55, noise(P * 24.0)); mid = mix(mid, vec3(0.275, 0.335, 0.235), moss * 0.75); light = mix(light, vec3(0.50, 0.58, 0.40), moss * 0.6);
         v *= 1.0 - 0.75 * m.w;
     }
+    // 21〜28＝2026-12-26 に作り直した敵のために足した材質
+    if (mt == 21.0) { v *= 1.0 - 0.6 * m.w; sh = vec3(0.09, 0.05, 0.03); mid = mix(vec3(0.46, 0.31, 0.12), vec3(0.24, 0.25, 0.18), smoothstep(0.48, 0.66, f3(P * 17.0 * big + 2.0)) * 0.75); light = vec3(0.97, 0.80, 0.45); }
+    else if (mt == 22.0) { sh = uGlow * 0.16; mid = mix(uGlow * 0.42, uMouth * 0.80, clamp(m.z, 0.0, 1.0)); light = mix(uGlow * 1.02, uMouth * 1.25 + 0.10, clamp(m.z, 0.0, 1.0)); v = 0.22 + 0.68 * v; v *= 1.0 - 0.8 * m.w; }
+    else if (mt == 23.0) { sh = vec3(0.26, 0.14, 0.09); mid = vec3(0.70, 0.56, 0.38); light = vec3(0.98, 0.91, 0.74); v = 0.16 + 0.80 * v; }
+    else if (mt == 24.0) { sh = vec3(0.17, 0.14, 0.19); mid = mix(vec3(0.62, 0.59, 0.63), vec3(0.52, 0.43, 0.42), smoothstep(0.55, 0.78, blot) * 0.6); light = vec3(0.97, 0.95, 0.93); v = min(v * 1.08 + 0.03, 1.0) * (1.0 - 0.75 * m.w); }
+    else if (mt == 25.0) { sh = vec3(0.20, 0.12, 0.08); mid = mix(vec3(0.62, 0.50, 0.33), vec3(0.45, 0.31, 0.18), smoothstep(0.50, 0.75, blot) * 0.7); light = vec3(0.92, 0.83, 0.64); v = (0.10 + 0.86 * v) * (1.0 - 0.72 * m.w); }
+    else if (mt == 26.0) { sh = vec3(0.10, 0.01, 0.03); mid = mix(vec3(0.46, 0.05, 0.09), vec3(0.30, 0.03, 0.08), blot); light = vec3(0.90, 0.24, 0.24); v *= 1.0 - 0.6 * m.w; }
+    else if (mt == 27.0) { sh = vec3(0.025, 0.020, 0.040); mid = vec3(0.085, 0.070, 0.120); light = vec3(0.22, 0.19, 0.29); }
+    else if (mt == 28.0) { sh = vec3(0.05, 0.08, 0.06); mid = mix(vec3(0.22, 0.34, 0.17), vec3(0.34, 0.36, 0.16), smoothstep(0.40, 0.70, blot)); light = vec3(0.62, 0.73, 0.40); }
     vec3 col = v < 0.5 ? mix(sh, mid, v * 2.0) : mix(mid, light, (v - 0.5) * 2.0);
 
     // 灯りと奥の光（その階の色が、体にのる）
     col += uLamp * lit.z * keep * (0.10 + 0.45 * v) * (uFloor == 0 ? 0.75 : 1.6);
     col += uGlow * lit.y * (0.10 + 0.55 * rim) * mix(0.5, 1.0, ao);
 
+    // 真ちゅう・ガラス・ろうなどの、つや
+    if (mt == 21.0 || mt == 22.0 || mt == 26.0 || mt == 23.0 || mt == 24.0) { float sp = max(dot(reflect(rd, normalize(mix(n, nb, 0.25))), normalize(vec3(-0.60, 0.72, -0.62))), 0.0), wet = mt == 26.0 || mt == 22.0 ? 0.85 : mt == 21.0 ? 0.55 : 0.22; col += vec3(1.0, 0.95, 0.90) * pow(sp, mt == 26.0 || mt == 22.0 ? 26.0 : 12.0) * wet * smoothstep(0.0, 0.25, lit.x); }
+
     // 細かい傷としわ：面に沿った短い線
-    if (mt != 14.0 && mt != 7.0 && mt != 10.0 && mt != 18.0)
+    if (mt != 14.0 && mt != 7.0 && mt != 10.0 && mt != 18.0 && mt != 22.0 && mt != 23.0 && mt != 26.0)
     {
         vec3 t1 = (abs(n.y) > 0.6 ? P.xzy : vec3(abs(n.x) > 0.6 ? P.z : P.x, P.y, P.z)) * 4.2 * big;
         float s1 = noise(vec3(t1.x * 9.0 + t1.y * 4.0, t1.y * 46.0 - t1.x * 9.0, 1.0)), s2 = noise(vec3(t1.x * 52.0 + t1.y * 14.0, t1.y * 8.0, 7.0));

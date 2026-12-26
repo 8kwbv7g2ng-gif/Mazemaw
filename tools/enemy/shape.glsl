@@ -6,11 +6,12 @@ uniform int uFloor;      // 0=石の回廊 1=あばらの通路 2=心臓の間�
 uniform int uX, uY, uW, uH;      // 絵の枠。左の端（敵のまん中から）、上の端（舞台の y）、幅、高さ
 uniform float uTurn, uSize;      // 敵の向き（自分のキャラのほうへ何ラジアンか）と、大きさ
 uniform vec3 uAt;                // 敵の立つ場所（z は 6 からのずれ）
+uniform int uWide;               // 1＝ボスのような大きな敵。調べる範囲を広くする
 uniform vec2 uRes;
 layout(location = 0) out vec4 oGeo;    // 向き xyz、奥行き（光線の長さ。何も無い所は 0）
 layout(location = 1) out vec4 oMat;    // 材質＋32×（部品の番号＋1）、陰、目やのどの印、しわ・目地
 layout(location = 2) out vec4 oLit;    // x=手前からの光（影つき）、y=奥の光、z=たいまつ・ランタン、w=床に近いほど1
-// 材質：6=骨・角・つめ・歯 7=口の中 10=火 11=鉄 12=革・木 13=はだ 14=目 15・17=布 16=石 18=光る肉 19=鎧 20=翼の膜
+// 材質：6=骨・角・つめ・歯 7=口の中 10=火 11=鉄 12=革・木 13=はだ 14=目 15・17=布 16=石 18=光る肉 19=鎧 20=翼の膜 21=真ちゅう・金 22=ガラス・氷 23=ろう 24=白い焼き物 25=紙 26=ぬれた血 27=影 28=苔
 
 const float EYE = 1.10, FOCAL = 520.0, HORIZON = 118.0, Z = 6.0;
 
@@ -28,7 +29,7 @@ vec2 scene(vec3 w)
     R.x *= uSize;
     return R;
 }
-float around(vec3 p) { return box(p - uAt - vec3(0.0, 0.95, Z), vec3(1.75, 1.10, 1.45)); }
+float around(vec3 p) { return uWide == 1 ? box(p - uAt - vec3(0.0, 1.30, Z), vec3(2.55, 1.48, 1.75)) : box(p - uAt - vec3(0.0, 0.95, Z), vec3(1.75, 1.10, 1.45)); }
 float dist(vec3 p) { float b = around(p); return b > 0.10 ? b : scene(p).x; }
 
 float shadow(vec3 p, vec3 L, float far)
@@ -48,7 +49,7 @@ void main()
     vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * (float(uW) / uRes.x) + vec2(uX, uY);
     vec3 ro = vec3(0.0, EYE, 0.0), rd = normalize(vec3(px.x / FOCAL, (HORIZON - px.y) / FOCAL, 1.0));
     oGeo = oMat = oLit = vec4(0.0);
-    float t = 3.8, d = 1.0; vec2 h;
+    float t = uWide == 1 ? 3.3 : 3.8, d = 1.0; vec2 h;
     for (int i = 0; i < 190; i++) { vec3 p = ro + rd * t; float b = around(p); if (b > 0.10) { t += b; } else { h = scene(p); d = h.x; if (d < 0.0009) break; t += d * 0.62; } if (t > 10.0) break; }
     if (t > 10.0 || d > 0.006) return;
     vec3 p = ro + rd * t; h = scene(p); float groove = rGroove, mark = rMark, part = rP;

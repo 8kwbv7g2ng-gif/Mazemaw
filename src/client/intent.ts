@@ -1,12 +1,34 @@
 // 敵が次に何をするかを、頭の上の印と数字で出す（2026-12-24 ユーザーが選んだ形）。くわしい説明は、敵をさわった（PCはマウスを乗せた）ときだけ出す。
 // ここは文字列を作るだけで、画面（document）にさわらない。ダメージの計算もしない（core から受け取る）
-import { fxName, fxText, type Skill, type SkillKind } from "../core/skills";
+import type { ActDo } from "../core/enemies";
+import { fxName, fxText, type SkillFx, type SkillKind } from "../core/skills";
+import type { TraitView } from "../core/traits";
 import { INTENT, SKIN } from "./skin";
 
-/** 出したい中身。dmg＝守りを引く前のダメージ、stun＝しびれて動けない、hits＝この画面の人に当たるか、who＝だれをねらうか（自分しかいない戦いでは空。名前は、画面に出せる形にしてから渡す） */
-export interface IntentView { dmg: number; stun: boolean; hits: boolean; who: string; skill: Skill | null; block: number; take: number }
-/** 印の種類。a1〜a4＝攻撃（強いほど大きな武器）、rest＝休み、あとは大技の効果 */
-export type Mark = "a1" | "a2" | "a3" | "a4" | "rest" | SkillKind;
+/** 敵の行動1つ。dmg＝1回のダメージ（守りを引く前）、n＝当てる回数、g＝行動のあとに付く守り、big＝大技か、fx＝守りきれないと付く効果、does＝強みに合わせてすること、rest＝何もしない番、hits＝この画面の人に当たるか、who＝だれをねらうか（自分しかいない戦いでは空。名前は、画面に出せる形にしてから渡す） */
+export interface ActView { name: string; dmg: number; n: number; g: number; big: boolean; fx?: SkillFx; does?: ActDo; rest: boolean; hits: boolean; who: string }
+/** 出したい中身。acts＝次の番にすること（ふつうは1つ）、stun＝しびれて動けない、hidden＝けむりで見えない、block＝この画面の人の守り、take＝全部の攻撃から、守りなどを引いたあとに受けるダメージ、trait＝その敵の強み、hint＝倒し方のヒント（空なら出さない） */
+export interface IntentView { acts: ActView[]; stun: boolean; hidden: boolean; block: number; take: number; trait: TraitView | null; hint: string }
+/** 攻撃でない行動の印。shine・light は同じ「火」、eat・suck は同じ「かじったカード」。crush（かみ砕く）は、ただの攻撃に見える */
+type DoMark = "open" | "flame" | "smoke" | "bitten" | "puff" | "junk" | "tongue" | "broom" | "lock";
+/** 印の種類。a1〜a4＝攻撃（強いほど大きな武器）、rest＝休み、guard＝守り、hidden＝見えない、trait＝強み、あとは大技の効果と、強みに合わせてすること */
+export type Mark = "a1" | "a2" | "a3" | "a4" | "rest" | "guard" | "hidden" | "trait" | DoMark | SkillKind;
+
+/** 強みに合わせてすること：印と、何が起きるか（敵をさわったときの説明）。数は、強みの説明のほうに出るので、ここには書かない */
+const DOES: Record<ActDo, { m?: DoMark; text: string }> = {
+    open: { m: "open", text: "口を開けて、待っている" },
+    shine: { m: "flame", text: "ほかの敵を照らして、攻撃を強くしている" },
+    light: { m: "flame", text: "敵に火をともす。ともされた敵は、次の番に2回行動する" },
+    smoke: { m: "smoke", text: "次の番、敵みんなの行動が見えなくなる" },
+    eat: { m: "bitten", text: "番の終わりに、手札に残ったカードを1枚食べる" },
+    suck: { m: "bitten", text: "番の終わりに、手札に残ったカードを1枚飲みこむ" },
+    crush: { text: "飲みこんだカードの分だけ、強くなる。カードはもどる" },
+    swell: { m: "puff", text: "ふくらんでいるだけで、攻撃してこない" },
+    giggle: { m: "junk", text: "じゃまな札「くすくす」を、山札に1枚まぜる" },
+    grab: { m: "tongue", text: "つかまれると、番の始まりのエネルギーが1減る" },
+    sweep: { m: "broom", text: "敵みんなの毒・出血・弱体を消し、あなたの守りを半分にしてから攻撃する" },
+    padlock: { m: "lock", text: "次の番、数字のいちばん大きいカードに、鍵をかける" },
+};
 
 const M = SKIN.mark;
 /** 暗いふちどりを先に描いて、明るい背景の前でも形が分かるようにする */
@@ -19,6 +41,10 @@ const blade = (w: number, l: number): string =>
     '<path d="M' + (20 - w) + " 34 H" + (28 + w) + '" stroke="' + SKIN.gold + '" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M24 36 V43" stroke="' + SKIN.woodLight + '" stroke-width="4.5" fill="none" stroke-linecap="round"/>';
 const BURST = "M24 0 L29 10 L40 4 L38 16 L48 20 L39 27 L45 38 L33 37 L29 48 L22 39 L10 45 L12 33 L0 29 L10 22 L3 11 L16 12Z";
 
+/** 札（じゃまな札と、かじられた札）。bite＝右上をかじられているか */
+const CARD = (bite: boolean): string => bite ? "M11 5 H27 a6 6 0 0 0 5 9 a6 6 0 0 0 6 7 V43 H11Z" : "M11 5 H37 V43 H11Z";
+/** 5つの角の星 */
+const STAR = "M24 3 L30 17 L45 18.5 L33.7 28.5 L37 43.5 L24 35.7 L11 43.5 L14.3 28.5 L3 18.5 L18 17Z";
 /** 鎖の輪1つ（ななめの長丸）。x・y＝まん中 */
 const CHAIN = (x: number, y: number): string => "M" + (x - 8.5) + " " + (y + 2.8) + " a8 8 0 0 1 0 -11.3 a8 8 0 0 1 11.3 0 l5.7 5.7 a8 8 0 0 1 0 11.3 a8 8 0 0 1 -11.3 0Z";
 
@@ -37,6 +63,18 @@ const MARKS: Record<Mark, string> = {
     snare: lined(CHAIN(18, 19), M.blade, 5) + lined(CHAIN(31, 32), M.bladeDark, 5),
     drain: edged('<path d="M24 43 C6 30 5 20 8 14 C12 6 21 7 24 15 C27 7 36 6 40 14 C43 20 42 30 24 43Z" fill="' + SKIN.ail.bleed + '"/>') + '<path d="M24 19 V33 M17 26 H31" stroke="' + SKIN.text + '" stroke-width="4.5" stroke-linecap="round"/>',
     burn: edged('<path d="M25 3 C28 13 39 18 39 31 A15 14 0 0 1 9 31 C9 24 14 21 15 14 C19 16 20 19 20 22 C25 17 26 10 25 3Z" fill="' + SKIN.fire + '"/>') + '<path d="M24 25 C26 30 31 31 31 36 A7 7 0 0 1 17 36 C17 32 22 30 24 25Z" fill="' + M.flame + '"/>',
+    guard: edged('<path d="M24 3 L43 9 V24 C43 35 34 42 24 46 C14 42 5 35 5 24 V9Z" fill="' + SKIN.def + '"/>') + '<path d="M24 3 L43 9 V24 C43 35 34 42 24 46Z" fill="' + SKIN.dark + '" opacity=".22"/>',
+    hidden: lined("M15 16 a9 9 0 1 1 13 9 c-3 2 -4 3.5 -4 7 M24 41 v.5", SKIN.text, 5.5),
+    trait: edged('<path d="' + STAR + '" fill="' + SKIN.gold + '"/>'),
+    open: edged('<path d="M5 20 C5 8 14 4 24 4 C34 4 43 8 43 20Z M5 30 C5 40 14 44 24 44 C34 44 43 40 43 30Z" fill="' + SKIN.boss + '"/>') + '<path d="M7 20 L12 27 L17 20Z M19 20 L24 27 L29 20Z M31 20 L36 27 L41 20Z M12 30 L17 23 L21 30Z M27 30 L31 23 L36 30Z" fill="' + SKIN.text + '" stroke="' + SKIN.dark + '" stroke-width="1.5"/>',
+    flame: edged('<path d="M25 2 C28 13 40 19 40 31 A16 14 0 0 1 8 31 C8 24 14 21 15 13 C19 16 20 19 20 22 C25 17 26 10 25 2Z" fill="' + SKIN.gold + '"/>') + '<path d="M24 40 V27 M18 32 L24 26 L30 32" stroke="' + SKIN.dark + '" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    smoke: edged('<path d="M13 40 a9.5 9.5 0 0 1 -1 -19 a11 11 0 0 1 19 -9 a10 10 0 0 1 8 11 a8.5 8.5 0 0 1 -3 17Z" fill="' + SKIN.stone + '"/>') + '<path d="M17 31 a6 6 0 1 1 9 -5 M31 22 a5 5 0 0 1 4 7" stroke="' + SKIN.stoneDark + '" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    bitten: edged('<path d="' + CARD(true) + '" fill="' + SKIN.text + '"/>') + '<path d="M17 29 H32 M17 36 H27" stroke="' + SKIN.stoneDark + '" stroke-width="3.5" stroke-linecap="round"/>',
+    puff: edged('<path d="' + BURST + '" fill="' + SKIN.ail.poison + '" transform="translate(3 3) scale(.88)"/>') + '<circle cx="24" cy="25" r="9" fill="' + SKIN.text + '" opacity=".85"/>',
+    junk: edged('<path d="' + CARD(false) + '" fill="' + SKIN.boss + '"/>') + '<path d="M16 21 q2.5 -4 5 0 M27 21 q2.5 -4 5 0 M16 28 q8 10 16 0Z" stroke="' + SKIN.text + '" stroke-width="2.6" fill="' + SKIN.text + '" stroke-linecap="round" stroke-linejoin="round"/>',
+    tongue: lined("M42 8 C22 6 7 16 8 29 C9 41 25 44 29 35 C32 27 22 23 19 30", SKIN.atk, 8),
+    broom: edged('<path d="M20 22 L30 28 L25 45 L5 34Z" fill="' + SKIN.woodLight + '"/><path d="M26 24 L42 4" stroke="' + SKIN.wood + '" stroke-width="5" fill="none" stroke-linecap="round"/>') + '<path d="M18 27 L12 36 M24 30 L19 40" stroke="' + SKIN.stoneDark + '" stroke-width="2.4" stroke-linecap="round"/>',
+    lock: lined("M15 23 V15 a9 9 0 0 1 18 0 V23", SKIN.steel, 5) + edged('<path d="M8 22 H40 V44 H8Z" fill="' + SKIN.gold + '"/>') + '<circle cx="24" cy="31" r="3.6" fill="' + SKIN.dark + '"/><path d="M24 32 V38" stroke="' + SKIN.dark + '" stroke-width="3.4" stroke-linecap="round"/>',
 };
 /** 線だけの印。暗い太い線の上に、色の線を重ねる */
 function lined(d: string, color: string, w: number): string
@@ -49,32 +87,62 @@ export const markSvg = (m: Mark, size: number): string => '<svg width="' + size 
 /** ダメージの大きさで、武器の絵を変える */
 export const attackMark = (dmg: number): Mark => (["a1", "a2", "a3", "a4"] as const)[INTENT.tiers.filter(t => dmg >= t).length] ?? "a4";
 
+/** 続けて2回する、同じ攻撃は、回数にまとめる（数字が横に並びすぎないように） */
+function packed(acts: readonly ActView[]): ActView[]
+{
+    const out: ActView[] = [];
+    for (const a of acts)
+    {
+        const was = out.at(-1);
+        if (was && was.dmg > 0 && was.dmg === a.dmg && was.who === a.who && !was.fx && !a.fx && !was.does && !a.does && !was.g && !a.g) out[out.length - 1] = { ...was, n: was.n + a.n };
+        else out.push(a);
+    }
+    return out;
+}
+/** 1つの行動の、印と数字の並び。s＝大きさ */
+function actHtml(a: ActView, s: { icon: number; num: number; fx: number }): string
+{
+    const does = a.does ? DOES[a.does].m : undefined, hit = a.dmg > 0;
+    const inner = (hit ? markSvg(attackMark(a.dmg * a.n), s.icon) + '<b style="font-size:' + s.num + 'px">' + a.dmg + (a.n > 1 ? "<i>×" + a.n + "</i>" : "") + "</b>" : "") +
+        (does ? markSvg(does, hit ? s.fx : s.icon) : "") + (a.g > 0 ? '<span class="gd" style="--gd:' + ((hit || does ? s.fx : s.icon) * INTENT.guard).toFixed(1) + 'px">' + markSvg("guard", hit || does ? s.fx : s.icon) + "<b>" + a.g + "</b></span>" : "") + (a.fx ? markSvg(a.fx.k, s.fx) : "");
+    return (inner || markSvg("rest", s.icon)) + (hit && a.who ? "<small>" + a.who + "</small>" : "");
+}
 /** 頭の上の印。x＝まん中、top＝頭のてっぺんの高さ（舞台の座標）。many＝敵が複数のとき（小さく出す） */
 export function intentHtml(v: IntentView, x: number, top: number, many: boolean): string
 {
-    const s = many ? INTENT.many : INTENT.one, y = Math.max(INTENT.top, top - s.icon - INTENT.gap);
-    const inner = v.dmg > 0 ? markSvg(attackMark(v.dmg), s.icon) + '<b style="font-size:' + s.num + 'px">' + v.dmg + "</b>" + (v.skill?.fx ? markSvg(v.skill.fx.k, s.fx) : "") + (v.who ? "<small>" + v.who + "</small>" : "") : markSvg("rest", s.icon);
+    const acts = packed(v.acts), one = many ? INTENT.many : INTENT.one, k = acts.length > 1 ? INTENT.two : 1, s = { icon: one.icon * k, num: one.num * k, fx: one.fx * k }, y = Math.max(INTENT.top, top - s.icon - INTENT.gap);
+    const inner = v.stun ? markSvg("rest", s.icon) : v.hidden ? markSvg("hidden", s.icon) : acts.map(a => actHtml(a, s)).join("");
     return '<div class="intent" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px"><div>' + inner + "</div></div>";
 }
 
 /** 効果が付くかどうかを、いまの守りに合わせて言う。守りくずしは、もう「守り N で M に減る」の計算に入っているので、言わない */
-function untilGuarded(v: IntentView, k: SkillKind): string
+function untilGuarded(v: IntentView, a: ActView): string
 {
-    if (!v.hits || k === "pierce") return "";
-    return "。<br>" + (v.take > 0 ? "守りきれば、" : "守りきれるので、") + (k === "drain" ? "回復しない" : "付かない");
+    if (!a.hits || !a.fx || a.fx.k === "pierce") return "";
+    return "。<br>" + (v.take > 0 ? "守りきれば、" : "守りきれるので、") + (a.fx.k === "drain" ? "回復しない" : "付かない");
 }
-/** 敵をさわったときの説明。[印, 見出し, 文] の並び */
+/** 敵をさわったときの説明。[印, 見出し, 文] の並び。強みは、いつも最後 */
 export function tipsOf(v: IntentView): [Mark, string, string][]
 {
-    if (v.dmg <= 0) return [["rest", v.stun ? "しびれ" : "休み", v.stun ? "しびれて、動けない" : "攻撃してこない"]];
-    const num = (n: number): string => "<i>" + n + "</i>";
-    const guard = !v.hits || v.take >= v.dmg ? "" : (v.block > 0 ? "守り " + v.block + " で" : "") + (v.take > 0 ? (v.block > 0 ? " " : "") + num(v.take) + " に減る" : (v.block > 0 ? "、" : "") + "全部防げる");      // 守りが無くても、パッシブや受け流しで減ることがある
-    const out: [Mark, string, string][] = [[attackMark(v.dmg), v.skill ? "大技：" + v.skill.name : "攻撃", (v.who ? v.who + "に " : "") + num(v.dmg) + " ダメージ" + (guard ? "。<br>" + guard : "")]];
-    const fx = v.skill?.fx;
-    if (fx) out.push([fx.k, fxName(fx.k), fxText(fx) + untilGuarded(v, fx.k)]);
+    const num = (n: number | string): string => "<i>" + n + "</i>", out: [Mark, string, string][] = [];
+    if (v.stun) out.push(["rest", "しびれ", "しびれて、動けない"]);
+    else if (v.hidden) out.push(["hidden", "見えない", "けむりで、次の行動が見えない"]);
+    else
+    {
+        const hits = v.acts.filter(a => a.dmg > 0), all = hits.reduce((n, a) => n + a.dmg * a.n, 0), mine = hits.some(a => a.hits);
+        // 守りが無くても、パッシブや受け流しで減ることがある。攻撃が2つの番は、最後の攻撃に、合わせた数を書く
+        const guard = !mine || v.take >= all ? "" : (hits.length > 1 ? "合わせて、" : "") + (v.block > 0 ? "守り " + v.block + " で" : "") + (v.take > 0 ? (v.block > 0 ? " " : "") + num(v.take) + " に減る" : (v.block > 0 ? "、" : "") + "全部防げる");
+        for (const a of v.acts)
+        {
+            const lines = [a.dmg > 0 ? (a.who ? a.who + "に " : "") + num(a.dmg) + " ダメージ" + (a.n > 1 ? "を " + num(a.n) + " 回" : "") : a.rest ? "攻撃してこない" : "", a.does ? DOES[a.does].text : "", a.g > 0 ? "守り " + a.g + " を得る" : "", a.dmg > 0 && a === hits.at(-1) ? guard : ""].filter(x => x);
+            out.push([a.dmg > 0 ? attackMark(a.dmg * a.n) : a.does && DOES[a.does].m ? DOES[a.does].m as Mark : a.g > 0 ? "guard" : "rest", a.big ? "大技：" + a.name : a.name || (a.dmg > 0 ? "攻撃" : "休み"), lines.join("。<br>")]);
+            if (a.fx) out.push([a.fx.k, fxName(a.fx.k), fxText(a.fx) + untilGuarded(v, a)]);
+        }
+    }
+    if (v.trait) out.push(["trait", "強み：" + v.trait.name, v.trait.text + (v.hint ? "<em>ヒント：" + v.hint + "</em>" : "")]);
     return out;
 }
 export const tipsHtml = (v: IntentView, open: boolean): string =>
     '<div class="tips' + (open ? " open" : "") + '">' + tipsOf(v).map(([m, t, d]) => '<div class="tip"><b>' + markSvg(m, 22) + t + "</b>" + d + "</div>").join("") + "</div>";
 /** 読み上げ用の1行（印は絵なので、目で見ないと分からない） */
-export const intentLabel = (v: IntentView): string => tipsOf(v).map(([, t, d]) => t + "、" + d.replace(/<[^>]*>/g, "")).join("。");
+export const intentLabel = (v: IntentView): string => tipsOf(v).map(([, t, d]) => t + "、" + d.replace(/<[^>]*>/g, "").replace(/。$/, "")).join("。");

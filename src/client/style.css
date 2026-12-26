@@ -182,21 +182,25 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .intent>div{display:flex;align-items:center;white-space:nowrap;filter:drop-shadow(0 2px 3px var(--dark));animation:bob 2.6s ease-in-out infinite alternate}
 .intent svg{display:block;flex:none}
 .intent b{font-family:var(--font-head);font-weight:400;line-height:1;margin:0 2px 0 -2px;-webkit-text-stroke:5px var(--dark);paint-order:stroke fill}
+.intent b i{font-style:normal;font-size:.72em}
+.intent .gd{position:relative;display:block;flex:none}.intent .gd b{position:absolute;inset:0 0 3px;display:grid;place-items:center;margin:0;font-size:var(--gd,14px);-webkit-text-stroke-width:3px}
 .intent small{font-family:var(--font-head);font-size:15px;-webkit-text-stroke:4px var(--dark);paint-order:stroke fill;margin-left:4px;max-width:84px;overflow:hidden;text-overflow:ellipsis}
 .foe.near~.intent{opacity:0}
 @keyframes bob{to{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.intent>div{animation:none}}
 /* 敵の四すみの金のかぎ（仮）：狙っている敵は濃く、ほかの押せる敵（.off）はうすく */
 .aim.off{opacity:.35}
+.aim.far{display:none}       /* 通せんぼされていて、ねらえない敵 */
 .aim{position:absolute;top:62px;height:176px;pointer-events:none;--a:var(--gold) 0 0;background:linear-gradient(var(--a)) 0 0/14px 3px,linear-gradient(var(--a)) 0 0/3px 14px,linear-gradient(var(--a)) 100% 0/14px 3px,linear-gradient(var(--a)) 100% 0/3px 14px,linear-gradient(var(--a)) 0 100%/14px 3px,linear-gradient(var(--a)) 0 100%/3px 14px,linear-gradient(var(--a)) 100% 100%/14px 3px,linear-gradient(var(--a)) 100% 100%/3px 14px;background-repeat:no-repeat}
 /* 敵をさわる場所と、そのときに出す説明（仮）。変更前の押す場所：1体は左 510・上 66・幅 210・高さ 212、複数は上 72・高さ 200 */
 .foebtn{position:absolute;top:62px;height:210px;padding:0;border:0;background:none;cursor:pointer;z-index:3}
-.tips{position:absolute;left:298px;top:66px;width:204px;display:none;gap:4px;pointer-events:none;z-index:5}
+.tips{position:absolute;left:272px;top:62px;width:230px;display:none;gap:4px;pointer-events:none;z-index:5}
 .tips.open,.foebtn:focus-visible+.tips{display:grid}
 @media (hover:hover){.foebtn:hover+.tips{display:grid}}
 .tip{padding:5px 10px 7px;border:2px solid var(--ink);border-radius:6px;background:color-mix(in srgb,var(--panel) 96%,transparent);font-size:13px;line-height:1.45;word-break:auto-phrase}
 .tip b{display:flex;align-items:center;gap:5px;font:400 15px/1.35 var(--font-head);color:var(--gold)}
 .tip i{font-style:normal;color:var(--hurt)}
+.tip em{display:block;margin-top:3px;font-style:normal;font-size:12px;color:var(--sub)}
 #rot{display:none;position:fixed;top:0;left:0;right:0;background:var(--gold);color:var(--dark);font-size:13px;padding:6px;text-align:center;z-index:99}
 .card.t-mix .ds b{font-size:14px}
 .card.t-mix .ds{line-height:1.2}
@@ -420,6 +424,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .ail{display:flex;align-items:center;gap:3px;flex:none;height:24px;padding:0 6px 0 3px;border:1.5px solid;border-radius:6px;background:color-mix(in srgb,var(--dark) 86%,transparent);font-size:12px;line-height:1;white-space:nowrap}
 .ail b{font-family:var(--font-head);font-weight:400;font-size:16px;color:var(--text)}
 .ail small{font-size:12px;color:var(--sub)}
+/* 敵の強みの札（traitview.ts。仮の見た目）。気をつける時（.hot）は、赤くする */
+.trait{display:flex;align-items:center;gap:4px;flex:none;height:18px;padding:0 7px;border:1.5px solid color-mix(in srgb,var(--ink) 45%,transparent);border-radius:9px;background:color-mix(in srgb,var(--dark) 86%,transparent);font:400 12px/1 var(--font-head);color:var(--text);white-space:nowrap}
+.trait b{font-weight:400;color:var(--gold)}
+.trait.hot{border-color:var(--atk);background:color-mix(in srgb,var(--atk) 45%,var(--dark))}.trait.hot b{color:var(--text)}
+.foename{text-align:center;font-size:13px;white-space:nowrap}.foename.one{font-size:14px}
+.goal{padding:4px 0 5px;border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);border-radius:6px;background:color-mix(in srgb,var(--dark) 82%,transparent);text-align:center;font-size:12px;line-height:1.35;white-space:nowrap;pointer-events:none}
 /* 敵が複数のとき：マークだけにして、数字を右下に重ねる */
 .ails>.s+.s{margin-left:-1px}       /* 敵が3体で4つとも付いても、1体分の幅（96）に入る */
 .ails>.s.near{margin-left:-7px}       /* 敵が複数で、5つとも付いたときは、少し重ねる */
