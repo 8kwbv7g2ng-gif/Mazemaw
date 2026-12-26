@@ -295,6 +295,19 @@ void track(inout vec3 c, vec2 p, vec2 at, float s, float a)
     vec2 q = rot(a) * (p - at) / s; float d = length((q - vec2(0.0, 0.55)) * vec2(0.85, 1.1)) - 1.15; for (float i = 0.0; i < 4.0; i++) { float x = i - 1.5; d = min(d, length((q - vec2(x * 1.05, -1.55 + 0.42 * x * x * 0.8)) * vec2(1.25, 0.85)) - 0.58); }
     c += uPale * exp(-max(d, 0.0) * 1.6) * 0.18; c = mix(c, INK, S(0.50, 0.22, d) * 0.8); c = mix(c, mix(uRole * 1.4, uPale, 0.65), S(0.10, -0.10, d));
 }
+/** 光の玉（エネルギーの玉と同じ、金色の丸）。r＝半径 */
+void orb(inout vec3 c, vec2 p, vec2 at, float r, vec3 col)
+{
+    float d = length(p - at); c += col * exp(-d * d / (r * r * 7.0)) * 0.40; c = mix(c, INK, S(r + 0.9, r + 0.4, d) * 0.7);
+    c = mix(c, mix(col * vec3(0.92, 0.72, 0.62), vec3(1.0, 0.96, 0.82), S(r * 1.15, 0.0, length(p - at + vec2(0.30, 0.34) * r))), S(r + 0.2, r - 0.3, d));
+}
+/** 床に残った、足袋の足あと。a＝つま先の向き、sd＝左足 1・右足 −1、k＝明るさ（前の足あとほど暗い） */
+void sole(inout vec3 c, vec2 p, vec2 at, float s, float a, float sd, float k)
+{
+    vec2 q = p - at; q.y *= 1.45; q = rot(a) * q / s; q.x *= sd;      // 床に寝ているので、たてを縮めて見せる
+    float d = min(length((q - vec2(0.06, -1.25)) * vec2(1.0, 0.72)) - 1.02, length((q - vec2(-0.10, 1.55)) * vec2(1.15, 0.90)) - 0.82); d = min(d, seg(q, vec2(0.18, -0.6), vec2(0.02, 1.4)) - 0.56); d = max(d, 0.13 - seg(q, vec2(-0.46, -3.0), vec2(-0.40, -1.75)));
+    c += uPale * exp(-max(d, 0.0) * 1.1) * 0.24 * k; c = mix(c, INK, S(0.50, 0.20, d) * 0.75 * k); c = mix(c, mix(uRole * 1.35, uPale, 0.62), S(0.10, -0.12, d) * k);
+}
 /** 光が消えた闇。at から遠いほど暗い */
 void gloom(inout vec3 c, vec2 p, vec2 at, float R, float amt) { float d = length((p - at) * vec2(0.9, 1.0)) + (f2(p * 0.12) - 0.5) * 9.0; c = mix(c, vec3(0.025, 0.030, 0.050), S(R * 0.5, R * 1.5, d) * amt); }
 

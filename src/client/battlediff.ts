@@ -1,11 +1,11 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, cardCost, foeCount, foeHp, foeSt, mergeCard } from "../core";
+import { Battle, Card, canMerge, cardCost, cardDef, foeCount, foeHp, foeSt, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 
-/** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか */
-export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean }
+/** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
+export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
 /** ある瞬間の戦い。who＝画面の左にいる人（自分か、観戦している相手）。ails は「敵の番号:種類」→ 強さ */
 export interface Shot { who: number; turn: number; people: Record<number, Person>; ails: Record<string, number> }
 
@@ -16,7 +16,7 @@ export function snap(b: Battle, who: number): Shot
     for (const p of b.ps)
     {
         const s = b.st[p];
-        if (s) people[p] = { hand: [...s.hand], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false };
+        if (s) people[p] = { hand: [...s.hand], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false, auto: [...(s.pst?.auto ?? [])], stay: s.pst?.keepHand ?? false };
     }
     for (let i = 0; i < foeCount(b); i++) for (const a of ailsOf(foeSt(b, i))) ails[i + ":" + a.k] = a.power;
     return { who, turn: b.turn, people, ails };
@@ -49,9 +49,17 @@ export function playedOf(prev: Shot, now: Shot, p: number): number
 {
     const a = prev.people[p], b = now.people[p];
     if (!a || !b || prev.turn !== now.turn || b.played !== a.played + 1) return -1;
+    if (b.auto.length) return a.hand.findIndex(c => cardDef(c.id)?.autoplay);              // 狂乱：脇に置かれるのは、山札から勝手に出たカード。手札から出したのは、狂乱そのもの
     const thrown = b.spent[a.spent.length];                                                // 出したカードは、番の終わりまで脇に置かれる（ほかの手札も減るカードがあるため、まずここを見る。変更前は捨て札を見ていた）
     const k = thrown ? a.hand.findIndex(c => same(c, thrown)) : -1;
     return k >= 0 ? k : a.hand.findIndex((c, i) => !same(c, b.hand[i]));                   // 脇に置かれない「1戦1回」のカード
+}
+
+/** 出したカードそのものが、脇（番の終わりに捨て札へ行く所）に置かれたか。「1戦1回」のカードは置かれず、その場で消える。狂乱で勝手に出たカードが置かれた分は、数えない */
+export function keptOf(prev: Shot, now: Shot, p: number): boolean
+{
+    const a = prev.people[p], b = now.people[p];
+    return !!a && !!b && b.spent.length - a.spent.length > b.auto.filter(c => !cardDef(c.id)?.once).length;
 }
 
 /**
@@ -88,10 +96,16 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
     const a = prev?.people[p], b = now.people[p], hand = b?.hand ?? [];
     if (!prev || !a) return { from: hand.map((_, i) => now.turn === 1 && b?.played === 0 ? DRAWN : i), gone: [], played: -1 };
     const all = a.hand.map((_, i) => i);
+    if (prev.turn !== now.turn && a.stay)                                                  // 軽い足取り：残した手札は、次の番の手札の左に、そのまま残る。引いたカードは、その右に足される
+    {
+        const from = hand.map((c, i) => same(a.hand[i], c) ? i : DRAWN);
+        return { from, gone: all.filter(i => !from.includes(i)), played: -1 };
+    }
     if (prev.turn !== now.turn || (b?.redrew && !a.redrew)) return { from: hand.map(() => DRAWN), gone: all, played: -1 };
     const m = mergeOf(prev, now, p);
     if (m) return { from: [...m.rest, MADE], gone: [m.main, m.sub], played: -1 };
     const played = playedOf(prev, now, p), from: number[] = [];
+    if (b && played >= 0 && [a.hand[played], ...b.auto].some(c => cardDef(c?.id)?.redraw)) return { from: hand.map(() => DRAWN), gone: all, played };      // 残りの手札も捨てて、引き直すカード（暴走の昂ぶり）
     let next = 0, drawing = false;
     for (const c of hand)
     {

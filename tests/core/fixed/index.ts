@@ -11,7 +11,7 @@ export function useFixedNumbers(): void
     for (const x of fixed.cards as unknown as Record<string, unknown>[])
     {
         const d = CARD_DEFS.find(c => c.id === x.id);
-        if (d) put(d as unknown as Record<string, unknown>, x, ["text", "name", "pair", "by"]);
+        if (d) put(d as unknown as Record<string, unknown>, x, ["text", "name", "pair", "by", "retired"]);
     }
     for (const p of PASSIVES) { const x = (fixed.passives as Record<string, Record<string, unknown>>)[p.id]; if (x) put(p.fx as Record<string, unknown>, x, []); }
     Object.assign(PUP, fixed.pup);

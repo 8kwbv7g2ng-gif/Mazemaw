@@ -5,6 +5,7 @@
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
  *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
+ * runs・cards に --build self を付けると、そのキャラのビルド（data/characters.json の build）のカードを先に取って、デッキを組む（--build kiri なら、だれでもキリのビルドを組む）。
  * どれも --patch ファイル で「数値を変えたら」を試せる（data/ は変えない）。--out ファイル で、細かい結果を JSON に書く。
  * 種が決まっているので、同じ指定なら、いつも同じ結果になる。
  */
@@ -14,10 +15,10 @@ import { cpus } from "node:os";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SKILLS, fight } from "./bot";
-import { Rating, RunLog, playRun, rate } from "./run";
+import { BUILD_FIRST, Rating, RunLog, buildSet, playRun, rate } from "./run";
 import { applyPatch, readPatch } from "./patch";
 import {
-    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
+    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, canPay, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
     GearDef, battlePerks, bonusOf, effectText, newRun, startSoloBattle, equipPerks, gearDef, gearList, tierOf, playCard, recipeFor, roleCardIds, roundHalfUp, starterDeck, upgradeCard,
 } from "../../src/core/index";
 
@@ -27,6 +28,8 @@ const num = (k: string, d: number): number => Number(opt(k, String(d)));
 const SCALE = [1, 1.4, 1.8];
 const RATING_FILE = "tools/balance/rating.json";
 const rating: Rating = existsSync(RATING_FILE) ? JSON.parse(readFileSync(RATING_FILE, "utf8")) as Rating : {};
+/** --build：そのキャラのビルドのカードを、先に取る（self＝自分のビルド、kiri など＝そのキャラのビルド）。ビルドで組んだときの強さを見るため */
+const BUILD = opt("build", "");
 const mean = (l: number[]): number => l.reduce((n, x) => n + x, 0) / Math.max(1, l.length);
 
 // ---- 挑戦を最初から最後まで ----
@@ -41,11 +44,11 @@ type Job = RunJob | FightJob;
 const PICKS = [3, 8, 13], WEAPON = [0, 2, 3], ARMOR = [0, 1, 2], UPS = [1, 3, 5], HP = [34, 32, 32];   // その階に来たころの、おおよその持ち物（通しの試算の平均から）
 function deckFor(char: string, floor: number, rng: Rng): Card[]
 {
-    const d = starterDeck(charDef(char)?.role);
+    const d = starterDeck(charDef(char)?.role), want = buildSet(char, BUILD), v = (c: Card, sc: number): number => rate(c, rating, sc) + (c.id !== undefined && want.has(c.id) ? BUILD_FIRST : 0);
     for (let k = 0; k < (PICKS[floor] as number); k++)
     {
         const f = k < 3 ? 0 : k < 8 ? Math.min(1, floor) : floor, sc = SCALE[f] as number;
-        const o = cardsForChar(char, 3, sc, rng).sort((x, y) => rate(y, rating, sc) - rate(x, rating, sc));
+        const o = cardsForChar(char, 3, sc, rng).sort((x, y) => v(y, sc) - v(x, sc));
         d.push(o[rng.int(4) ? 0 : 1] as Card);
     }
     for (let k = 0; k < (UPS[floor] as number); k++) upgradeCard(d);
@@ -110,7 +113,7 @@ if (PART)
     if (foe !== 100) applyPatch({ soloHp: [foe, foe, foe], soloHit: [foe, foe, foe], bossHp: [foe, foe, foe], bossHit: [foe, foe, foe] });
     process.on("message", (jobs: Job[]) =>
     {
-        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
+        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}), ...(BUILD ? { build: BUILD } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
         process.send!(out);
     });
 }
@@ -164,6 +167,7 @@ async function runs(): Promise<void>
 function ownersOf(d: CardDef): string[]
 {
     if (d.by) return [d.by];
+    if (BUILD) { const mine = CHARACTERS.filter(c => buildSet(c.id, "self").has(d.id)).map(c => c.id); if (mine.length) return mine; }      // ビルドで測るときは、そのカードをビルドに入れているキャラだけに持たせる
     const roles = [...new Set(CHARACTERS.map(c => c.role))];
     let r = roles.filter(x => roleCardIds(x).includes(d.id) || starterDeck(x).some(c => c.id === d.id));
     if (!r.length) r = roles.filter(x => { const ids = roleCardIds(x); return ids.some(a => ids.some(b => recipeFor({ a: 0, g: 0, n: 0, id: a }, { a: 0, g: 0, n: 0, id: b }) === d.id)); });
@@ -297,7 +301,7 @@ async function gearRuns(n: number): Promise<void>
 function engine(): void
 {
     applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
-    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + 1.1 * ((d.energy ?? 0) + (d.giveEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
+    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
     let worst = 0;
     for (const ch of CHARACTERS)
     {
@@ -313,7 +317,7 @@ function engine(): void
                 let k = 0;
                 for (; k < 300; k++)
                 {
-                    const st = b.st[0]!, c = st.hand.map((x, i) => ({ i, x, v: want(x), cost: cardCost(b, 0, x) })).filter(x => x.cost <= st.energy && !effDef(x.x)?.hpHits).sort((x, y) => y.v - y.cost * 0.5 - x.v + x.cost * 0.5)[0];
+                    const st = b.st[0]!, c = st.hand.map((x, i) => ({ i, x, v: want(x), cost: cardCost(b, 0, x) })).filter(x => canPay(b, 0, x.x) && !effDef(x.x)?.hpHits).sort((x, y) => y.v - y.cost * 0.5 - x.v + x.cost * 0.5)[0];
                     if (!c || !playCard(b, 0, c.i, rng)) break;
                 }
                 most = Math.max(most, k);

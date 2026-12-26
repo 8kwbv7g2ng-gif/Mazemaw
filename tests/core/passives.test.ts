@@ -133,7 +133,13 @@ const T: Record<string, () => void> = {
     "zanku-1A": () => { expect(hit(fight(["zanku-1A"], { hp: 20 }), A)).toBe(8); expect(hit(fight(["zanku-1A"], { hp: 21 }), A)).toBe(6); },
     "zanku-1B": () => { const b = fight(["zanku-1B"]); expect(seq(b, 7)).toEqual([6, 7, 8, 9, 10, 11, 11]); turn(b); expect(hit(b, A)).toBe(11); },
     "zanku-1C": hurtStart("zanku-1C"),
-    "zanku-2A": () => { const b = fight(["zanku-2A"]); expect(me(b).energy).toBe(P.energy); cast(b, G); expect(me(b).block).toBe(5); turn(b); expect(me(b).energy).toBe(P.energy + 1); cast(b, G); expect(me(b).block).toBe(0); },
+    "zanku-2A": () =>
+    {
+        // エネルギーと引く枚数は最初の番から、守りが付かないのは2番目の番から
+        const b = fight(["zanku-2A"], { keep: true });
+        expect([me(b).energy, me(b).hand.length]).toEqual([P.energy + 1, P.hand + 1]); cast(b, G); expect(me(b).block).toBe(5);
+        for (let k = 0; k < 2; k++) { turn(b, true); expect([me(b).energy, me(b).hand.length]).toEqual([P.energy + 1, P.hand + 1]); cast(b, G); expect(me(b).block).toBe(0); }
+    },
     "zanku-2B": () => { const b = fight(["zanku-2B"]); expect(usePassive(b, 0, "actDouble", MISS)).toBe(true); cast(b, G); expect(me(b).block).toBe(5); expect(hit(b, A)).toBe(12); expect(hit(b, A)).toBe(6); expect(usePassive(b, 0, "actDouble", MISS)).toBe(false); },
     "zanku-2C": () => { const b = fight(["zanku-2C"], { dmg: 7 }); turn(b); expect(hit(b, A)).toBe(13); expect(hit(b, A)).toBe(6); turn(b); turn(b); expect(hit(b, A)).toBe(16); },
     "zanku-3A": () => { expect(hit(fight(["zanku-3A"], { hp: 10 }), A)).toBe(12); expect(hit(fight(["zanku-3A"], { hp: 11 }), A)).toBe(6); },
@@ -168,8 +174,9 @@ const T: Record<string, () => void> = {
     "dario-3B": () => { const b = fight(["dario-3B"], { dmg: 5 }); cast(b, "k26"); turn(b, true); expect(me(b).hand.length).toBe(P.hand + 1); turn(b, true); expect(me(b).hand.length).toBe(P.hand); },
     "dario-3C": () => { const b = fight(["dario-3C"], { dmg: 5, foes: 2 }); cast(b, "k26"); turn(b); expect(me(b).energy).toBe(P.energy + 1); turn(b); expect(me(b).energy).toBe(P.energy); },
     // ---- ベルタ ----
-    "berta-1A": () => { const b = fight(["berta-1A"]); cast(b, G); turn(b); expect(me(b).energy).toBe(P.energy + 1); cast(b, G); cast(b, A); turn(b); expect(me(b).energy).toBe(P.energy); turn(b); turn(b); expect(me(b).energy).toBe(P.energy + 1); },
-    "berta-1B": () => { const b = fight(["berta-1B"], { hp: 20 }); cast(b, G); expect(b.hp[0]).toBe(21); },
+    "berta-1A": () => { const b = fight(["berta-1A"]); cast(b, G); turn(b); expect(me(b).energy).toBe(P.energy + 1); cast(b, G); cast(b, A); turn(b); expect(me(b).energy).toBe(P.energy); turn(b); expect(me(b).energy).toBe(P.energy + 1); turn(b); expect(me(b).energy).toBe(P.energy); },      // 3回目からは、1戦の上限（2回）を過ぎている
+    "berta-1B": () => { const b = fight(["berta-1B"], { hp: 20 }), l = [1, 2, 3, 4, 5].map(() => { cast(b, G); cast(b, G); const hp = b.hp[0]; turn(b); return hp; }); expect(l).toEqual([21, 22, 23, 23, 23]);
+        const full = fight(["berta-1B"]); cast(full, G); turn(full); full.hp[0] = 20; cast(full, G); expect(full.hp[0]).toBe(21); },      // 満タンで回復しなかった番は、上限に数えない
     "berta-1C": () => { const b = fight(["berta-1C"]); b.enemy.pat = [[3, "self"], [9, "self"], [9, "self"]]; const l = [1, 2, 3, 4].map(() => { turn(b); return me(b).block; }); expect(l).toEqual([5, 5, 0, 5]); b.stun = 2; turn(b); expect(me(b).block).toBe(0); expect(me(fight(["berta-1C"])).block).toBe(0); },
     "berta-2A": () => { const b = fight(["berta-2A"], { n: 2 }); cast(b, "k3"); expect(me(b).block).toBe(6); expect(me(b, 1).block).toBe(4); },
     "berta-2B": () => { const b = fight(["berta-2B"], { dmg: 20 }); cast(b, "k11"); expect(hurtBy(b)).toBe(9); expect(hurtBy(fight(["berta-2B"], { dmg: 20 }))).toBe(20); },

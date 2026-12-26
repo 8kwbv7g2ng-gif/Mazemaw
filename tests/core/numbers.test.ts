@@ -22,7 +22,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     {
         const bad = CARD_DEFS.flatMap(d =>
         {
-            const have = new Set([...numbers(d), d.g + (d.selfG ?? 0), 1, ...(d.evolve ? [2] : []), ...(KNOWN[d.id] ?? [])]);   // 1＝「1枚」「1回」など／守りの連鎖の「自分は」は、全員の分との合計／「2回で」は合成の回数
+            const have = new Set([...numbers(d), d.g + (d.selfG ?? 0), 1, (d.drawAll ?? 0) + (d.drawSolo ?? 0), ...(d.evolve ? [2] : []), ...(KNOWN[d.id] ?? [])]);   // 1＝「1枚」「1回」など／守りの連鎖の「自分は」と、世話焼きの「1人なら」は、全員の分との合計／「2回で」は合成の回数
             return inText(d.text).filter(n => !have.has(n)).map(n => d.id + " " + d.name + "：" + n + "「" + d.text + "」");
         });
         expect(bad.join("\n")).toBe("");
@@ -59,6 +59,9 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
         const res = applyAction(run, 0, { t: "card", i: 0 });
         expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
+        s.hand = [{ a: 0, g: 5, n: 0 }];                                                                                    // 効果つきでない、ふつうの「防御」でも、理由を出す
+        const plain = applyAction(run, 0, { t: "card", i: 0 });
+        expect(plain.ok && plain.note.msg).toBe("守りは得られなかった。");
     });
     it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
     {
@@ -98,9 +101,9 @@ describe("強さが、極端にならない", () =>
         for (const f of floors.floors) expect(top(f.boss)).toBeLessThan(floors.player.hp);
         for (let i = 1; i < floors.floors.length; i++) for (const k of ["solo", "boss"] as const) { const a = floors.floors[i - 1]![k], b = floors.floors[i]![k]; expect(b.max).toBeGreaterThan(a.max); expect(top(b)).toBeGreaterThan(top(a)); }
     });
-    it("何度でも出せるカードで、エネルギーが増え続けることは無い（増えるカードは、出した番のうちは引き直せないので、山札の枚数で止まる）／コスト0で引けるのは1枚まで", () =>
+    it("何度でも出せるカードで、エネルギーが増え続けることは無い（増えるカードは、出した番のうちは引き直せないので、山札の枚数で止まる）／コスト0で引けるのは1枚まで（代わりに守りを使うカードは除く）", () =>
     {
-        for (const d of CARD_DEFS) if ((d.cost ?? 1) === 0 && !d.once) expect((d.draw ?? 0) + (d.drawAttack ?? 0), d.name).toBeLessThanOrEqual(1);
+        for (const d of CARD_DEFS) if ((d.cost ?? 1) === 0 && !d.once && !d.payBlock) expect((d.draw ?? 0) + (d.drawAttack ?? 0), d.name).toBeLessThanOrEqual(1);
     });
     it("レアリティは3段階。コストは0〜3", () =>
     {

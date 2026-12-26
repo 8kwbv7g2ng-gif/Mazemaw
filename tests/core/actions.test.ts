@@ -1430,9 +1430,9 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは335種（最初のデッキだけの5種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは354種（最初のデッキだけの5種と、もう出ない31種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(335); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(335);
+        expect(CARD_DEFS.length).toBe(354); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(354);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
         expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
@@ -1570,7 +1570,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     {
         for (const d of CARD_DEFS)
         {
-            const { r, b } = duel(); b.hp[0] = 20; if (d.revive || d.reviveAll) { b.hp[1] = 0; b.down.push(1); } put(b, 0, d.id, d.a, d.g);
+            const { r, b } = duel(); b.hp[0] = 20; if (d.revive || d.reviveAll) { b.hp[1] = 0; b.down.push(1); } put(b, 0, d.id, d.a, d.g); b.st[0]!.block = d.payBlock ?? 0;
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok, d.id).toBe(true);
         }
     });
@@ -1607,10 +1607,10 @@ describe("攻めのカード（出血・手札で強くなる・守りなし）"
     it("出血：番の終わりごとにダメージ、3回で消える。重なる。出血で敵が倒れると、敵は行動せず、勝ちになる", () =>
     {
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 100; b.enemy.pat = [[5, "self"]];
-        b.st[0]!.hand = [{ a: 5, g: 0, n: 0, id: "k21" }, { a: 8, g: 0, n: 0, id: "k22" }]; b.st[0]!.energy = 3;
+        b.st[0]!.hand = [{ a: 5, g: 0, n: 0, id: "k21" }, { a: 8, g: 0, n: 0, id: "k21" }]; b.st[0]!.energy = 3;
         act(r, 0, { t: "card", i: 0 }); act(r, 0, { t: "card", i: 0 });
         expect(b.enemy.hp).toBe(100 - 5 - 8); expect(b.bleed!.length).toBe(2);
-        act(r, 0, { t: "end" }); expect(b.enemy.hp).toBe(87 - 7);                          // 出血 3+4
+        act(r, 0, { t: "end" }); expect(b.enemy.hp).toBe(87 - 6);                          // 出血 3+3
         act(r, 0, { t: "end" }); act(r, 0, { t: "end" });
         expect(b.bleed ?? []).toEqual([]);
         const q = newRun(3, 1); const c = startSoloBattle(q, 0); c.enemy.hp = 5; c.bleed = [{ dmg: 6, turns: 2 }];
@@ -1822,7 +1822,7 @@ describe("攻めのカード30案・1戦1回・強化・合成で成長", () =>
     });
 });
 
-const ATTACK_IDS = ["k1","k2","k15","k16","k17","k21","k22","k23","k24","k25","k53","k54","k55","k56","k57","k58","k59","k60","k61","k62","k63","k64","k65","k66","k67","k68","k69","k70","k71","k72","k73","k74","k75","k76","k77","k78","k79","k80","k81","k82","k83","k87","k88","k89","k90","k91","k92","k93","k94","k95"];
+const ATTACK_IDS = roleCardIds("attack");
 
 describe("攻めのカード追加・メインとサブの合成・レシピ", () =>
 {
@@ -1836,7 +1836,7 @@ describe("攻めのカード追加・メインとサブの合成・レシピ", (
     });
     it("百裂拳・刃の舞・守りなき刃・剣の極み・全力の構え", () =>
     {
-        let t = fresh(); hand(t.b, { id: "k78", a: 2 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(284);
+        let t = fresh(); hand(t.b, { id: "k78", a: 2 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(300 - 2 * 3 * 6);      // エネルギー6を全部使う
         t = fresh(); hand(t.b, { id: "k80", a: 3 }, { a: 6 }, { a: 6 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(300 - 9);
         t = fresh(); hand(t.b, { id: "k81", a: 8 }); act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(284);
         t = fresh(); hand(t.b, { id: "k81", a: 8 }); t.b.st[0]!.block = 3; act(t.r, 0, { t: "card", i: 0 }); expect(t.b.enemy.hp).toBe(292);
@@ -1939,7 +1939,7 @@ describe("合成で能力が変わるカード", () =>
 describe("Slayer のレシピ8つ", () =>
 {
     const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; r.members[0]!.hp = 40; b.hp[0] = 40; return { r, b }; };
-    const RECIPES: [string, string, string][] = [["k62", "k66", "k84"], ["k58", "k61", "k85"], ["k67", "k80", "k86"], ["k55", "k53", "k96"], ["k60", "k59", "k97"], ["k24", "k15", "k98"], ["k16", "k64", "k99"], ["k65", "k69", "k100"]];
+    const RECIPES: [string, string, string][] = [["k62", "k66", "k84"], ["k58", "k61", "k85"], ["k80", "k23", "k86"], ["k55", "k1", "k96"], ["k60", "k59", "k97"], ["k24", "k15", "k98"], ["k16", "k64", "k99"], ["k65", "k69", "k100"]];
     it("8つとも、どちらの順番でも、合成すると新しいカードになる。新しいカードは出せる", () =>
     {
         for (const [x, y, z] of RECIPES) for (const [m, s] of [[x, y], [y, x]] as const)
@@ -1966,21 +1966,21 @@ describe("Guardian の守りで攻撃するカード", () =>
     const give = (b: ReturnType<typeof fresh>, ...ids: string[]) => { b.st[0]!.hand = ids.map(id => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id })); };
     it("盾撃ち・破城の一撃・盾突進・重い一撃", () =>
     {
-        const b = fresh(); b.st[0]!.block = 12; give(b, "k101"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(288); expect(b.st[0]!.block).toBe(12);
-        const c = fresh(); c.st[0]!.block = 10; give(c, "k102"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(280); expect(c.st[0]!.block).toBe(0);
+        const b = fresh(); b.st[0]!.block = 12; give(b, "k101"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(285); expect(b.st[0]!.block).toBe(15);
+        const c = fresh(); c.st[0]!.block = 10; give(c, "k102"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(270); expect(c.st[0]!.block).toBe(0);
         const d = fresh(); d.st[0]!.block = 6; give(d, "k104"); playCard(d, 0, 0); expect(d.enemy.hp).toBe(295);
         const e = fresh(); e.st[0]!.block = 4; give(e, "k103"); playCard(e, 0, 0); expect(e.enemy.hp).toBe(288);
         const f = fresh(); f.st[0]!.block = 1; give(f, "k103"); playCard(f, 0, 0); expect(f.enemy.hp).toBe(300);
     });
     it("鉄壁の拳は番の終わりに、守りの半分を敵に与える／守りの力で攻撃が増える", () =>
     {
-        const b = fresh(); give(b, "k105", "k109"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.st[0]!.block).toBe(10); endRound(b); expect(b.enemy.hp).toBe(300 - 6 - 5);
+        const b = fresh(); give(b, "k105", "k109"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.st[0]!.block).toBe(13); endRound(b); expect(b.enemy.hp).toBe(300 - 6 - 6);
         const c = fresh(); c.st[0]!.block = 10; give(c, "k106", "k112"); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 5 - 3);
     });
     it("構えて撃つ・盾の嵐・守りを力に", () =>
     {
         const b = fresh(); give(b, "k107", "k112"); playCard(b, 0, 0); playCard(b, 0, 0); expect(b.enemy.hp).toBe(300 - 9);
-        const c = fresh(); give(c, "k111", "k114", "k114"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 10);
+        const c = fresh(); give(c, "k111", "k114", "k114"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 14);
         const d = fresh(); give(d, "k110", "k114", "k112"); playCard(d, 0, 0); playCard(d, 0, 0); playCard(d, 0, 0); expect(d.enemy.hp).toBe(300 - 7);
     });
     it("倍返し・返し技・怒りの盾・揺れる羽織・全体防御・かばう・城壁の砲撃", () =>
@@ -1990,7 +1990,7 @@ describe("Guardian の守りで攻撃するカード", () =>
         const d = fresh(); give(d, "k136"); playCard(d, 0, 0); endRound(d); expect(d.hp[0]).toBe(36);
         const e = fresh(); give(e, "k132"); playCard(e, 0, 0); endRound(e); expect(e.hp[0]).toBe(40);
         const f = fresh(); give(f, "k134"); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(0); f.hp[0] = 20; give(f, "k134"); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(10);
-        const g = fresh(); g.st[0]!.block = 7; g.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; give(g, "k108"); playCard(g, 0, 0); expect(g.enemy.hp).toBe(293); expect(g.mobs![0]!.hp).toBe(43);
+        const g = fresh(); g.st[0]!.block = 7; g.mobs = [{ name: "B", max: 50, hp: 50, pat: [[1, "self"]] }]; give(g, "k108"); playCard(g, 0, 0); expect(g.enemy.hp).toBe(282); expect(g.mobs![0]!.hp).toBe(32);
     });
     it("育つ盾は合成で守りが増える。専用カードは50枚", () =>
     {
@@ -2076,7 +2076,7 @@ describe("Guardian のレシピ8つ", () =>
     const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
     it("8つとも合成できて、できたカードは出せる", () =>
     {
-        const rs = ["盾撃ち|鉄壁の拳", "破城の一撃|城壁", "反撃の嵐|とげの盾", "倍返し|痛み分け", "団結の盾|絆の盾", "守護の咆哮|身代わり", "見切り|柳の舞", "空振り誘い|返し技"];
+        const rs = ["盾撃ち|鉄壁の拳", "破城の一撃|城壁", "反撃の嵐|とげの盾", "倍返し|痛み分け", "団結の盾|皆の盾", "守護の咆哮|身代わり", "見切り|柳の舞", "空振り誘い|返し技"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; b.st[0]!.block = 10;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: id("崩城") }]; playCard(b, 0, 0); expect(b.enemy.hp).toBe(270); expect(b.st[0]!.block).toBe(0);
@@ -2114,11 +2114,11 @@ describe("Wildcard の運まかせカード", () =>
         runChoice(r, 0, ch); expect(m.gx).toBe(true); m.coin = 0;                              // 賭けのイベントでなければ、使わない
         runChoice(r, 0, ch, { gamble: true } as EventDef); expect(m.gx).toBe(false); expect([0, 20]).toContain(m.coin);
     });
-    it("8つのレシピ。Wildcard の専用カードは50枚", () =>
+    it("8つのレシピ。Wildcard の専用カードは58枚", () =>
     {
         const rs = ["大当たり|乾坤一擲", "二度打ち|三連賭け", "願掛け|四つ葉の祈り", "幸運の鈴|笑う運命", "大儲け|金のさいころ・改", "賭場の常連|貯めて増やす", "仲間の命を賭ける|全員の運命", "運命の逆転|死中に活"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        expect(roleCardIds("luck").length).toBe(58); expect(roleCardIds("attack").length).toBe(58);
+        expect(roleCardIds("luck").length).toBe(58); expect(roleCardIds("attack").length).toBe(52);      // 攻めは、2026-12-25 の見直しで 58 → 52
     });
 });
 
@@ -2143,11 +2143,11 @@ describe("レアリティ：強いカードほど報酬に出にくい", () =>
 
 describe("引くカード（キャラごとに2枚）", () =>
 {
-    it("20キャラ×2枚。どれも1枚以上引く。どのキャラ用かが決まっている", () =>
+    it("20キャラ×2枚。どのキャラ用かが決まっている。どれも1枚以上引く（見直しで中身を変えた、紅の導き・怒りの呼吸＝エネルギー、鈍い目覚め＝攻撃のほかは）", () =>
     {
         const ds = CARD_DEFS.filter(c => c.by);
         expect(ds.length).toBe(40);
-        for (const c of ds) expect((c.draw ?? 0) + (c.drawAttack ?? 0) + (c.onHit?.draw ?? 0)).toBeGreaterThan(0);
+        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸"]);
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     Battle, CHARACTERS, Carry, GearDef, atkBonus, maxHpOf, restAmount, summonAtk, GearEffectKind, Rng, Run, TIER_NAMES, battleOf, beginRound, effectText, endRound, endTurn, gearDef, gearList, joinRunBattle, makeStock,
-    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
+    newRun, nextBattleRound, ownerPlus, buy, wornPlus, parseSave, passiveDef, perkSum, pickGear, playCard, priceFor, restHeal, serialize, startBossBattle, startSoloBattle, tierOf, trapHit, applyAction,
 } from "../../src/core";
 import gear from "../../data/gear.json";
 
@@ -276,7 +276,7 @@ describe("装備とパッシブを、いっしょに使う", () =>
     it("体力が半分以下の攻撃＋は足し合わさり、カードの絵に出す数（atkBonus）にも入る。半分は、パッシブで増えた上限で数える", () =>
     {
         const lo = both("lowHpAtk", ["zanku-1A"], 20);
-        expect(atkBonus(lo.b, 0)).toBe(lo.b.bonus![0]!.a + lo.n + 10);
+        expect(atkBonus(lo.b, 0)).toBe(lo.b.bonus![0]!.a + lo.n + passiveDef("zanku-1A")!.fx.lowAtk!);
         const up = both("lowHpAtk", ["carlo-1B"], 27);                                            // 上限54の半分
         expect(atkBonus(up.b, 0)).toBe(up.b.bonus![0]!.a + up.n);
         up.b.hp[0] = 28;

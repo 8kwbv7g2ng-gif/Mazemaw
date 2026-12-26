@@ -104,6 +104,14 @@ describe("増えたエネルギーを数える", () =>
         me.pst.free1 = true; before = snap(b, 0); playCard(b, 0, 0, rng);
         expect(energyGain(before, snap(b, 0), 0)).toBe(0);
     });
+    it("残りを全部使うカード（百裂拳）と、勝手に出たカード（狂乱）でも、増えた分だけを数える", () =>
+    {
+        const { b, rng, me } = fight([C("k78"), C("k16"), A(6)]);
+        let before = snap(b, 0); playCard(b, 0, 0, rng);
+        expect([playedOf(before, snap(b, 0), 0), energyGain(before, snap(b, 0), 0)]).toEqual([0, 0]);
+        me.energy = 3; before = snap(b, 0); playCard(b, 0, 0, rng);
+        expect([playedOf(before, snap(b, 0), 0), energyGain(before, snap(b, 0), 0)]).toEqual([0, 0]);
+    });
     it("途中から観戦したときは、数えない", () =>
     {
         const { b, rng, me } = fight([A(6)]);

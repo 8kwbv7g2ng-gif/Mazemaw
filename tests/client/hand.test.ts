@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAWN, MADE, handMoves, snap } from "../../src/client/battlediff";
+import { DRAWN, MADE, handMoves, keptOf, snap } from "../../src/client/battlediff";
 import { aimsOne, fan } from "../../src/client/handfan";
 import { HAND, HUD, SIZE } from "../../src/client/skin";
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard } from "../../src/core/battle";
@@ -68,11 +68,45 @@ describe("手札がどう動いたかを見つける", () =>
         expect(m.from.length).toBeGreaterThan(0);
         expect(m.from.every(k => k === DRAWN)).toBe(true);
     });
+    it("残した手札を捨てない番（軽い足取り）のあとは、残ったカードは動かず、そのあとのカードだけを引いたことにする。次の番は、いつもどおり", () =>
+    {
+        const { b, rng } = fight([C("k305"), A(6), G(5)], Array.from({ length: 20 }, (_, i) => A(i + 1))); playCard(b, 0, 0, rng);
+        const before = snap(b, 0), kept = before.people[0]!.hand.length; expect(before.people[0]?.stay).toBe(true);
+        endRound(b); beginRound(b, rng, {});
+        const now = snap(b, 0), m = handMoves(before, now, 0);
+        expect(m.from.slice(0, kept)).toEqual(before.people[0]!.hand.map((_, i) => i)); expect(m.from.slice(kept).length).toBe(5); expect(m.from.slice(kept).every(k => k === DRAWN)).toBe(true); expect(m.gone).toEqual([]);
+        expect(now.people[0]?.stay).toBe(false); endRound(b); beginRound(b, rng, {});
+        expect(handMoves(now, snap(b, 0), 0).from.every(k => k === DRAWN)).toBe(true);
+    });
     it("手札を全部引き直すパッシブを使ったら、前と同じカードを引いても、全部引いたことにする", () =>
     {
         const { b } = fight([A(6), G(5)]), before = snap(b, 0), now = snap(b, 0), me = now.people[0];
         if (me) me.redrew = true;
         expect(handMoves(before, now, 0)).toEqual({ from: [DRAWN, DRAWN], gone: [0, 1], played: -1 });
+    });
+    it("手札を引き直すカード（暴走の昂ぶり）を出したら、前と同じカードを引いても、残りは全部捨てて、全部引いたことにする", () =>
+    {
+        const { b, rng } = fight([G(5), C("k298"), A(6)], [A(6), G(5)]), before = snap(b, 0);
+        playCard(b, 0, 1, rng);
+        expect(handMoves(before, snap(b, 0), 0)).toEqual({ from: [DRAWN, DRAWN], gone: [0, 1, 2], played: 1 });
+    });
+    it("出したカードは捨て札へ飛び、「1戦1回」のカードはその場で消える。狂乱も、勝手に出たカードにつられて捨て札へ飛ばない", () =>
+    {
+        const kept = (c: Card, deck: Card[] = []): boolean => { const { b, rng } = fight([c, G(5)], deck), before = snap(b, 0); playCard(b, 0, 0, rng); return keptOf(before, snap(b, 0), 0); };
+        expect([kept(A(6)), kept(C("k336")), kept(C("k16"), [A(6), A(6)]), kept(C("k16"))]).toEqual([true, false, false, false]);
+    });
+    it("狂乱：山札から勝手に出たカードを、手札から出したカードと間違えない（同じカードが手札にあっても）", () =>
+    {
+        const { b, rng } = fight([A(6), C("k16"), G(5)], [A(6), A(6)]), before = snap(b, 0);
+        playCard(b, 0, 1, rng);
+        const now = snap(b, 0);
+        expect(now.people[0]?.auto).toEqual([A(6), A(6)]);
+        expect(handMoves(before, now, 0)).toEqual({ from: [0, 2], gone: [1], played: 1 });
+        playCard(b, 0, 0, rng);
+        expect(snap(b, 0).people[0]?.auto).toEqual([]);              // 次のカードを出したら、もう見せない
+        const re = fight([C("k16"), G(5)], [A(1), C("k298")]), was = snap(re.b, 0);
+        playCard(re.b, 0, 0, re.rng);
+        expect(handMoves(was, snap(re.b, 0), 0)).toMatchObject({ from: [DRAWN], gone: [0, 1], played: 0 });      // 勝手に出たカードが、手札を引き直したとき
     });
     it("何も変わらなければ、そのまま", () =>
     {
@@ -142,5 +176,7 @@ describe("敵1体をねらうカードか", () =>
         expect(aimsOne(C("k162"))).toBe(true);       // 痺れ薬（毒と、しびれ）
         expect(aimsOne(C("k163"))).toBe(false);      // 毒の霧（敵全体）
         expect(aimsOne(C("k115"))).toBe(false);      // 倍返し（受けた攻撃を返す）
+        expect(aimsOne(C("k101"))).toBe(true);       // 盾撃ち（守りの数で殴る。攻撃の数字は 0）
+        expect(aimsOne(C("k108"))).toBe(false);      // 城壁の砲撃（守りの数で、敵全体を殴る）
     });
 });
