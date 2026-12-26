@@ -7,7 +7,7 @@ import {
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HAND, HUD, INTENT, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, REEL, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -16,6 +16,7 @@ import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
 import { type Drawn, bandFor, drawnOf, foeTurnUnseen } from "./battlediff";
 import { mountBattleFx } from "./battlefx";
+import { beastsCouldWin, beastsStrike, mountBeasts, preloadBeasts } from "./beast";
 import { mountEventArt, preloadEventArt } from "./eventart";
 import { preloadCardArt } from "./cardart";
 import { sayHtml } from "./cardtext";
@@ -42,6 +43,8 @@ import { potHtml } from "./potview";
 import { potPick } from "./cardlist";
 import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
+import { preloadReel, startReel, stopReel } from "./reel";
+import { hasReel, missText, reelOf } from "./fightshow";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
 import { tagFit, type Tag } from "./tagfit";
@@ -194,6 +197,7 @@ function dispatch(a: Action): void
     const run = app.run as Run;
     app.ready = null; app.askEnd = false; app.mergeMode = false; app.sel = [];      // 手札の番号で覚えているので、何かしたら選び直してもらう（手札が変わると、別のカードを指してしまう）
     if (app.paused) return;
+    played = a.t === "card" ? battleOf(run, ME)?.st[ME]?.hand[a.i]?.id ?? "" : "";      // 出すと手札から無くなるので、先に覚える
     if (app.room && !app.room.isHost) { pendingBefore = sceneOf(run, ME); app.room.sendAct(a); return; }
     const before = sceneOf(run, ME);
     const r = applyAction(run, ME, a);
@@ -204,6 +208,7 @@ function dispatch(a: Action): void
 }
 
 let pendingBefore: Scene = "map";
+let played = "", luck: boolean | null = null;            // いま出したカードの id／これから見せる、くじの当たりはずれ（見せる物が無ければ null）
 
 /** 操作の結果（本人への知らせ）を、画面のひとことや記録に反映する */
 function afterAction(before: Scene, n: Note): void
@@ -214,7 +219,10 @@ function afterAction(before: Scene, n: Note): void
     if (after === "battle") app.bmsg = n.msg || app.bmsg;
     else if (n.msg) app.msg = n.msg;
     if (after === "event" && before === "event" && app.shop && n.msg) app.shop.msg = n.msg;      // 店の中では、売り買いの結果を、その場で知らせる
+    if (n.fx && played) luck = reelOf(played, n.fx.text);
+    played = "";
     if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
+    if (luck === false) { app.fx = missText(app.fx); app.fxSide = "me"; app.fxAct = null; }      // くじがはずれた：敵を攻撃する動きはせず、守りの数字は自分の所に出す（変更前は、敵に光が当たって「守り ＋8」と出ていた）
     if (n.ev) app.result = n.ev;
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
@@ -615,13 +623,13 @@ function heroSvg(): string
         "</svg>";
 }
 
-/** 召喚獣：画面の中央に、名前・やること・残り番数を並べる（敵には狙われない）。下のはしを、足もとの札のすぐ上にそろえ、増えたら上へ伸ばす（変更前は上から204で、2体以上いると、札や手札の1番上に重なった） */
+/** 召喚獣：画面の中央に、名前・やること・残り番数を並べる（敵には狙われない）。下のはしを、足もとの札のすぐ上にそろえ、増えたら上へ伸ばす（変更前は上から204で、2体以上いると、札や手札の1番上に重なった）。行の間をつめるのは、うしろに立つ霊（beast.ts）の足もとを隠さないため */
 function summonsHtml(b: Battle): string
 {
     const ss = b.summons ?? [];
     if (!ss.length) return "";
-    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + (m.turns >= 99 ? "ずっと" : "あと" + m.turns + "番"));
-    return '<div class="abs" style="left:296px;width:208px;bottom:' + (SIZE.stageH - TAGS.top + TAGS.gap) + 'px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
+    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + ((m.max ?? m.turns) >= 99 ? "ずっと" : "あと" + m.turns + "番"));
+    return '<div class="abs" style="left:296px;width:208px;bottom:' + (SIZE.stageH - TAGS.top + TAGS.gap) + 'px;text-align:center;font-size:12px;line-height:1.2;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
 /** 自分に付いている効果（敵の大技）を、足もとの札の言葉にする。short＝札が多いとき（2段になると手札に隠れるので、名前と数字だけにする）。何が起きるかは、付いたときに下の帯にも出す */
@@ -657,7 +665,7 @@ function battleHtml(pl: number = ME): string
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">' + (app.mergeMode ? "合成をやめる" : "合成") + '<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn ' + (s?.done ? "dim" : "go") + '" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px;font-size:15px;line-height:.9">' + (s?.done ? "待っている" : "ターン終了") + '<br><span style="font-size:12px;font-family:var(--font-body)">ラウンド ' + b.turn + "</span></button>" + (app.askEnd ? askEndHtml(b) : "")      // 何ラウンドめかを、いつでも見られるように（変更前は「ターン終了」だけの 16px・行の間 1.1 で、終えて仲間を待つ間も光っていた）
         )) +
-        '<div class="fx" id="fx" style="width:' + FX_W + 'px"></div><div class="call" id="call"></div>' +
+        '<div class="fx" id="fx" style="width:' + FIELD.fxW + 'px"></div><div class="call" id="call"></div>' +
         // 帯は、カードの足もとより手前に出す。文字だけなので、押す操作は通す（ふさぐと、40に広げてある山札・捨て札の押せる所の、下の端が押せなくなる）
         '<div class="bar" style="bottom:4px;height:26px;padding:3px 12px;font-size:12px;z-index:2;pointer-events:none">' + esc((ro ? esc(nameOf(pl)) + " の戦いを観戦中（見るだけ）" : app.bmsg || (s?.done ? "ほかの人を待っている" : (run.floorIndex + 1) + " 階　" + b.enemy.name + "との戦い"))) + "</div>" + (app.pile !== null ? pileHtml(b, pl, app.pile) : "");
 }
@@ -1016,23 +1024,40 @@ function showFall(): boolean
 {
     const run = app.run;
     if (stageEl.dataset.screen !== "battle" || !run || sceneOf(run, ME) !== "event" || run.ev[ME]?.type !== "reward") return false;
-    const sec = foesFall(showFx().own);
+    const beast = !app.fx && beastsCouldWin() ? beastsStrike(stageEl, markOf) : { hit: 0, last: 0, all: 0 };      // 番の終わりの召喚獣の攻撃で、勝った
+    const sec = Math.max(foesFall(showFx().own + beast.last), beast.all);
     if (!sec) return false;
-    stageEl.querySelectorAll(".hp.foe").forEach(e => setBar(e, 0));
+    const empty = (): void => stageEl.querySelectorAll(".hp.foe").forEach(e => setBar(e, 0));
+    if (beast.hit) window.setTimeout(() => { if (falling) empty(); }, beast.hit * 1000); else empty();
     stageEl.classList.add("won");                         // 手札・ボタン・敵の次の行動の印を消す（style.css）
     falling = window.setTimeout(endFall, sec * 1000);
     return true;
 }
 
-/** 浮かぶ数字の枠の幅 */
-const FX_W = 170;
+/** 運まかせの、くじを見せている間のタイマー。この間は、カードを出す前の画面のままにする（0＝見せていない） */
+let rolling = 0, rollingAt = 0;
+/** くじを見せ終わる（または、とばす）。結果の画面へ進む */
+function endReel(): void { clearTimeout(rolling); rolling = 0; stageEl.classList.remove("rolling"); stopReel(); render(); }
+/** 運まかせのカードを出したら、結果を画面に出す前に、くじを見せる。見せる物が無ければ false。画面を押せば、すぐ進む（onClick） */
+function showReel(): boolean
+{
+    const hit = luck;
+    luck = null;
+    if (hit === null || stageEl.dataset.screen !== "battle" || app.paused || app.view !== "play") return false;
+    const ms = startReel(stageEl, hit);
+    if (!ms) return false;
+    stageEl.classList.add("rolling");                     // 手札を押せなくする（style.css）
+    rollingAt = performance.now(); rolling = window.setTimeout(endReel, ms);
+    return true;
+}
+
 let drawn: Drawn | null = null;                        // いま画面に描いてある戦い（戦闘の画面でなければ null）
 /** 敵のターンを見せている間のタイマー。この間は、前のラウンドの画面のままにする（空＝見せていない） */
 let foeTurn: number[] = [], foeTurnAt = 0;
 let cut = false;                                       // 敵が動く前に、とばした（次の描画では、敵の動きは出さず、受けたダメージの数字だけを出す）
 
 /** 敵のターンを見せ終わる（または、とばす）。次のラウンドの画面へ進む */
-function endFoeTurn(): void { foeTurn.forEach(t => clearTimeout(t)); foeTurn = []; clearTimeout(hurtTimer); stageEl.classList.remove("foeturn"); render(); }
+function endFoeTurn(): void { foeTurn.forEach(t => clearTimeout(t)); foeTurn = []; clearTimeout(hurtTimer); stageEl.classList.remove("foeturn", "beastturn"); render(); }
 
 /**
  * ターンが終わったら、次のラウンドの画面にする前に、「敵のターン」の帯 → 敵の攻撃、の順に見せる。見せる物が無ければ false。画面を押せば、すぐ進む（onClick）。
@@ -1057,11 +1082,17 @@ function showFoeTurn(): boolean
     stageEl.querySelector(".ask")?.remove();              // 「ターンを終える？」の聞き返し
     stageEl.classList.add("foeturn");                     // 手札とボタンを消し、ふちを赤くする（style.css）
     const btn = stageEl.querySelector<HTMLElement>("[data-act=end]"), bar = stageEl.querySelector(".bar");
-    if (btn) { btn.className = "btn"; btn.textContent = "敵のターン"; mountStones(stageEl); }
-    if (bar && who === ME) bar.textContent = "敵のターン（画面を押すと、とばせる）";      // 観戦中は「観戦中」の文を残す
-    showBand(stageEl, "foe", prev.round);
-    if (sore) later(FOE_TURN.sore, hurtFoes);
-    later(FOE_TURN.strike + (sore ? FOE_TURN.soreMore : 0), () =>
+    const tell = (text: string): void =>
+    {
+        if (btn) { btn.className = "btn"; btn.textContent = text; mountStones(stageEl); }
+        if (bar && who === ME) bar.textContent = text + "（画面を押すと、とばせる）";      // 観戦中は「観戦中」の文を残す
+    };
+    // 召喚獣は、持ち主の番の終わりに動く。先に見せてから、「敵のターン」の帯を出す（いっしょに出すと、帯が霊の動きを隠す）
+    const beast = sore ? beastsStrike(stageEl, i => who === ME ? markOf(i) : foeMark(i)) : { hit: 0, last: 0, all: 0 }, first = beast.all * 1000;      // ボスの絵がまだ無いときの場所は、自分の戦いからしか分からない
+    const foeSide = (): void => { stageEl.classList.remove("beastturn"); tell("敵のターン"); showBand(stageEl, "foe", prev.round); };
+    if (first) { stageEl.classList.add("beastturn"); tell("召喚獣の番"); later(first, foeSide); } else foeSide();
+    if (sore) later(first ? beast.hit * 1000 : FOE_TURN.sore, hurtFoes);
+    later(first + FOE_TURN.strike + (sore && !first ? FOE_TURN.soreMore : 0), () =>
     {
         if (!app.fx && hp < prev.hp) { app.fx = "－" + (prev.hp - hp); app.fxSub = ""; app.fxSide = "me"; app.fxAct = null; }      // 自分の操作で終わったラウンドでなければ、数字は届かない。体力の差を出す
         const hit = app.fx ? showFx().foe : foesStrike("");
@@ -1101,7 +1132,7 @@ function showFx(): { own: number; foe: number }
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
     const foe = struck ? foesStrike(took) : 0;
     const marks = mine ? app.fxFoes.map(markOf).filter(m => m !== null) : [], mid = marks.reduce((n, m) => n + m.x, 0) / marks.length;      // 当たった敵の上に出す（何体にも当たったときは、そのまん中）
-    const at = marks.length ? { x: Math.min(SIZE.stageW - FX_W, mid - FX_W / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
+    const at = marks.length ? { x: Math.min(SIZE.stageW - FIELD.fxW, mid - FIELD.fxW / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
     e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (struck ? foe : hit) + "s";
     restart(e);
     return { own: hit, foe };
@@ -1168,7 +1199,8 @@ function render(): void
     if (!["rest", "upgrade"].includes(app.run?.ev[ME]?.type ?? "")) app.up = { open: false, pick: null };
     if (falling) { if (app.paused || app.view !== "play") endFall(); return; }
     if (foeTurn.length) { if (app.paused || app.view !== "play") endFoeTurn(); return; }
-    if (showFall() || showFoeTurn()) return;
+    if (rolling) { if (app.paused || app.view !== "play") endReel(); return; }
+    if (showReel() || showFall() || showFoeTurn()) return;
     const sc = currentScene();
     if (sc !== "battle") { app.ready = null; app.askEnd = false; if (app.watch === null) app.pile = null; }
     if (settingsOpen() && (app.view !== "play" || sc === "end" || app.paused)) closeSettings();
@@ -1228,7 +1260,7 @@ function render(): void
     const mine = app.run?.members[ME];
     if (sc === "chars") preloadCrests(passiveOptions(app.char, 1).map(d => d.id));
     if (mine && app.run) preloadCrests(passiveOptions(mine.char, app.run.floorIndex + 2).map(d => d.id));      // 次の階のはじめに選ぶ分（最後の階では空）
-    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); }
+    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); preloadBeasts(mine.deck); if (mine.deck.some(c => hasReel(c.id))) preloadReel(); }
     const loot = app.run?.ev[ME];
     if (loot?.type === "reward") preloadCardArt(loot.choices);      // ご褒美のカードは、開いた瞬間に絵が抜けて見えないように、床を見ている間に読んでおく
     mountHero();
@@ -1242,6 +1274,7 @@ function render(): void
     const hit = showFx().own;      // hit＝自分の攻撃が当たるまで（数字とダメージの動きは、当たる瞬間に出す）
     mountFoes(hit);
     const fight = inBattle ? battleOf(app.run as Run, seen) : null;
+    mountBeasts(stageEl, fight, seen);
     followRound(fight, seen);
     if (mountBattleFx(stageEl, fight, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
     mountHandFx(stageEl, fight, seen);
@@ -1308,6 +1341,7 @@ function leaveRoom(): void
 
 function onClick(ev: Event): void
 {
+    if (rolling) { if (performance.now() - rollingAt >= REEL.guard) endReel(); return; }      // くじを、とばす
     if (falling) { endFall(); return; }                   // 敵が倒れるのを、とばす
     const t = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null, tip = app.tip;
     if (foeTurn.length)                                   // 敵のターンを、とばす。「観戦をやめる」だけは、そのまま効かせる
@@ -1450,6 +1484,7 @@ function fit(): void
 /** Esc：いちばん手前に開いている物を閉じる。何も開いていなければ、設定を開く */
 function onEsc(): void
 {
+    if (rolling) { endReel(); return; }                                    // くじを、とばす（設定を開くと、その上にくじが重なる）
     if (cancelHand()) return;                                               // 持ち上げているカードを、手札に戻す
     if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
