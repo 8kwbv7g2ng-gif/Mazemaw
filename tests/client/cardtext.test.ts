@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { CARD_DEFS } from "../../src/core";
-import { cardLines, costHtml, sayHtml } from "../../src/client/cardtext";
+import { cardLines, costHtml, fromText, sayHtml } from "../../src/client/cardtext";
 
 /** 印（<b> など）を外した、画面に見える文 */
 const seen = (lines: string[]): string[] => lines.map(s => s.replace(/<[^>]*>/g, ""));
 
 describe("カードの文", () =>
 {
+    it("残すカードのもとは、同じ名前をまとめて、枚数を付ける", () =>
+    {
+        const atk = { a: 6, g: 0, n: 0 }, def = { a: 0, g: 5, n: 0 };
+        expect(fromText([atk, atk])).toBe("「斬撃」×2"); expect(fromText([atk, def])).toBe("「斬撃」と「防御」"); expect(fromText([atk, def, atk])).toBe("「斬撃」×2と「防御」");
+    });
     it("ふつうのカードは、守り・攻撃の順の文になる", () =>
     {
         expect(seen(cardLines({ a: 6, g: 0, n: 0 }))).toEqual(["6ダメージを与える。"]);

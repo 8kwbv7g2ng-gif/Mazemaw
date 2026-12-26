@@ -47,6 +47,22 @@ export const partnersOf = (hand: readonly Card[], i: number): number[] => { cons
 /** 合わない2枚を選んだときの理由 */
 export const MERGE_NO = "その2枚は合成できない。合わせられるのは、同じ種類のカードか、◇の相手だけ";
 
+/** 同じカードか（種類・数値・合成した回数） */
+export const sameCard = (x: Card, y: Card): boolean => x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
+
+/** 並びから、指定のカードを1枚ずつ抜いた残り。足りなければ null（元の並びは変えない） */
+export function without(deck: readonly Card[], cards: readonly Card[]): Card[] | null
+{
+    const rest = deck.slice();
+    for (const c of cards)
+    {
+        const k = rest.findIndex(d => sameCard(d, c));
+        if (k < 0) return null;
+        rest.splice(k, 1);
+    }
+    return rest;
+}
+
 /** 四捨五入（.5 は切り上げ）。他の言語の丸めの違いで結果がずれないように自前で書く */
 export const roundHalfUp = (x: number): number => Math.floor(x + 0.5);
 

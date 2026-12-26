@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import cardsData from "../../data/cards.json";
-import { Card, CardDef, canMerge, effDef, mergeCard, roundHalfUp } from "./cards";
+import { Card, CardDef, canMerge, effDef, mergeCard, roundHalfUp, sameCard } from "./cards";
 import { ActiveFx, PUP, PassiveFx, isBetCard, isBuffCard, isCounterCard, isDefBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, passiveMax, passiveSum } from "./passives";
 import { Rng } from "./rng";
 import { Skill, SkillFx, skillById, weaken } from "./skills";
@@ -61,6 +61,7 @@ export interface Pst
     crit?: boolean;                     // いま出した攻撃カードが、2倍の大当たりだったか。画面で知らせるため
     hurtN?: number;                     // この戦いで出した、体力を減らすカードの数（無ければ0）
     auto?: Card[];                      // いま出したカードの効果で、山札から勝手に出たカード（狂乱）。画面で知らせるため
+    full?: boolean;                     // 手札がいっぱいで、引くはずのカードを引けなかったか（カードを出すたびに消す）。画面で知らせるため
 }
 /**
  * 敵の大技で、人に付いた効果（戦いが終わると消える）。bleed・poison は番の終わりのダメージ。
@@ -70,6 +71,9 @@ export interface Ail { bleed?: { dmg: number; turns: number }[]; poison?: number
 /** その人の最初の番だけの効果（装備・レリック・イベントでもらった分の合計）。g＝守り／draw＝引く枚数／e＝エネルギー／c＝反撃（無ければ 0） */
 export interface FirstTurn { g: number; draw: number; e: number; c?: number }
 export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: FirstTurn }
+
+/** 戦いの中で合成したカード。from＝もとになった、デッキのカード（重ねて合成したら、その全部） */
+export interface Merged { from: Card[]; made: Card }
 
 /**
  * 1つの戦い。ただのデータ（JSON にできる）なので、保存・通信・照合ができる。
@@ -85,6 +89,7 @@ export interface Battle
     st: Record<number, PlayerBattle>;
     hp: Record<number, number>;         // 人ごとの体力
     hpPlus?: Record<number, number>;    // イベントで増減した、体力の上限の分（人ごと。無ければ 0）
+    merged?: Record<number, Merged[]>;  // ボス戦で合成したカード（人ごと）。勝つと、1枚だけデッキに残せる。ふつうの戦いでは残せないので、記録しない
     prize?: EventStep[];                // 勝ったときに、いつものごほうびに足すもの（イベントから始まった戦い）
     down: number[];                     // 体力が0になった人（手札を出せず、狙われない）
     bleed?: Bleed[];   // 敵の出血（番の終わりごとにダメージ。重なる）
@@ -166,10 +171,21 @@ export const totalFoeHp = (b: Battle): number => foeHps(b).reduce((n, x) => n + 
 /** 戦える人（入っていて、倒れていない） */
 export const alive = (b: Battle): number[] => b.ps.filter(p => isUp(b, p));
 
+/**
+ * 手札が上限（floors.json の handMax）か。いっぱいなら、それ以上は引かず、カードは山札に残る（2026-12-25 ユーザー決定。変更前は上限なし）。
+ * 引けるカードがあるのに引けなかったら、覚えておく。黙っていると、効果が出ない不具合に見えるので、doCard がひとことで知らせる
+ */
+function stopFull(s: PlayerBattle, can: (c: Card) => boolean): boolean
+{
+    if (s.hand.length < P.handMax) return false;
+    if (s.draw.some(can) || s.disc.some(can)) pstOf(s).full = true;
+    return true;
+}
 function drawN(s: PlayerBattle, n: number, rng: Rng): void
 {
     for (let i = 0; i < n; i++)
     {
+        if (stopFull(s, () => true)) break;                                       // 捨て札を混ぜる前に止まる
         if (s.draw.length === 0) { s.draw = rng.shuffle(s.disc); s.disc = []; }
         const c = s.draw.pop();
         if (!c) break;
@@ -623,7 +639,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     if (!canPay(b, p, c)) return false;
     if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, def)) return false;   // 蘇生する仲間がいない（1人なら、代わりに亡霊を呼ぶ）
     const armed = takeArms(b, p, c, def, cardCost(b, p, c, true));
-    if (s.pst) { delete s.pst.free1; delete s.pst.crit; delete s.pst.auto; }
+    if (s.pst) { delete s.pst.free1; delete s.pst.crit; delete s.pst.auto; delete s.pst.full; }
     s.hand.splice(idx, 1);
     s.energy -= cost;
     if (s.ail?.burn) loseHp(b, p, s.ail.burn);                               // やけど：カードを使うたびに（体力は1で止まる）
@@ -1010,18 +1026,27 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (rng) for (let k = 0; k < (def.autoplay ?? 0); k++) autoPlay(b, p, rng);
 }
 
-/** 山札から、攻撃カードだけを n 枚引く（無くなったら、捨て札を混ぜる） */
+/** 山札から、攻撃カードだけを n 枚引く（無くなったら、捨て札を混ぜる）。手札の上限は drawN と同じ */
 function drawAttacks(s: PlayerBattle, n: number, rng: Rng): void
 {
     for (let k = 0; k < n; k++)
     {
+        if (stopFull(s, x => x.a > 0)) break;
         if (!s.draw.some(x => x.a > 0) && s.disc.length) { s.draw = rng.shuffle(s.draw.concat(s.disc)); s.disc = []; }
         const i = s.draw.findIndex(x => x.a > 0);
         if (i >= 0) s.hand.push(...s.draw.splice(i, 1));
     }
 }
 
-/** 手札の2枚を合成する（エネルギーを使う。その戦いの間だけ）。できたら true */
+/** ボス戦の合成を記録する。合成したカードをもう一度合成したら、もとのカードを引きつぐ。先読み（tools/balance）が戦いを写して使うので、並びは書き換えずに作り直す */
+function noteMerge(b: Battle, p: number, x: Card, y: Card, made: Card): void
+{
+    const list = (b.merged?.[p] ?? []).slice();
+    const from = [x, y].flatMap(c => { const k = list.findIndex(m => sameCard(m.made, c)); return k < 0 ? [{ ...c }] : (list.splice(k, 1)[0] as Merged).from; });
+    b.merged = { ...b.merged, [p]: [...list, { from, made: { ...made } }] };
+}
+
+/** 手札の2枚を合成する（エネルギーを使う。その戦いの間だけ。ボス戦の分は、勝つと1枚だけ残せる）。できたら true */
 export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
 {
     const s = usable(b, p);
@@ -1029,8 +1054,10 @@ export function mergeInHand(b: Battle, p: number, i: number, j: number): boolean
     const x = s.hand[i], y = s.hand[j];
     if (!x || !y || !canMerge(x, y)) return false;
     s.hand = s.hand.filter((_, k) => k !== i && k !== j);
-    s.hand.push(mergeCard(x, y));
+    const made = mergeCard(x, y);
+    s.hand.push(made);
     s.energy -= P.mergeCost;
+    if (b.kind === "boss") noteMerge(b, p, x, y, made);
     return true;
 }
 

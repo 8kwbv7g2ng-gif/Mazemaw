@@ -1,3 +1,4 @@
+import floors from "../../data/floors.json";
 import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, canPay, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
 import { MERGE_NO, canMerge, cardName, doneText, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
@@ -10,9 +11,9 @@ import { fxName, fxText } from "./skills";
 import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
-import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { POT_ID } from "./map";
-import { MEMO_MARKS, MemoMark, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
+import { MEMO_MARKS, MemoMark, enterShop, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
  * 遊ぶ人の操作と、その結果。ルールはすべてここ（と battle・floor・run）にあり、画面は操作を渡して、状態を描くだけ。
@@ -31,9 +32,11 @@ export type Action =
     | { t: "use"; i: number; to?: number; x?: number; y?: number }   // マップでアイテムを使う（to＝指名する仲間、x・y＝行き先のマス）
     | { t: "carry"; to: number }    // 倒れた仲間（同じマスにいる）を運ぶ。運ぶ人が進むと、いっしょに動く
     | { t: "memo"; x: number; y: number; m: string | null }   // 地図のメモ（m が null なら消す）。いつでも書ける・全員に見える
+    | { t: "shop" }                 // いるマスの店に入る（来たことのある店は、通っただけでは開かない）
     | { t: "putdown" }              // 運んでいる仲間を、そのマスに降ろす
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
+    | { t: "keep"; i: number | null }   // ボスに勝ったあと、その戦いで合成したカードを1枚、デッキに残す（null なら残さない）
     | { t: "next" };
 
 /** 戦いで何が起きたか。画面が、キャラの動きを選ぶために使う。hit＝基本の攻撃カード（とアイテム）、cast＝名前の付いた攻撃カード、guard＝敵の攻撃を防ぎきった、hurt＝敵の攻撃で体力が減った */
@@ -100,9 +103,11 @@ function applyInner(run: Run, p: number, a: Action): ActResult
         case "passive": return doPassive(run, p, a.id);
         case "skill": return doSkill(run, p, a.k);
         case "event": return doEvent(run, p, a.c, a.i ?? (a.c === "up" || a.c === "merge" ? -1 : 0), a.j ?? -1);
+        case "keep": return doKeep(run, p, a.i);
         case "next": return doNext(run, p);
         case "use": return doUse(run, p, a);
         case "carry": return doCarry(run, p, a.to);
+        case "shop": return doShop(run, p);
         case "putdown": return doPutdown(run, p);
         case "memo": return doMemo(run, p, a.x, a.y, a.m);
         case "drop": return doDrop(run, p, a.i);
@@ -153,6 +158,7 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     }
     if (!e.event)
     {
+        if (e.tile === "shop") return yes({ msg: "来たことのある店。寄るなら「店に入る」、通るなら次のマスへ。", log: "来たことのある店に着いた。" });
         const msg = e.tile === "empty" ? "何もなかった。" : "来たことのあるマス。";
         return yes({ msg: msg + "次のマスへ進もう。", log: msg });
     }
@@ -204,6 +210,18 @@ function doMove(run: Run, p: number, x: number, y: number): ActResult
     run.ev[p] = ev;
     if (e.tile === "mystery") meet(run, p, x, y);
     return yes({ msg: "", log });
+}
+
+/** いるマスの店に、自分で入る */
+function doShop(run: Run, p: number): ActResult
+{
+    const fs = run.floor, [x, y] = fs.pos[p] as [number, number];
+    if ((run.members[p] as Member).hp <= 0) return no("倒れているので、店に入れない");
+    if (run.ev[p] || battleOf(run, p)) return no("いまは店に入れない");
+    if (!enterShop(fs, p)) return no("ここには店が無い");
+    openShop(run, fs.map.tiles[y]![x]!);
+    run.ev[p] = { type: "shop", choices: [], back: [x, y], at: [x, y] };
+    return yes({ msg: "", log: "店に入った。" });
 }
 
 /**
@@ -263,8 +281,9 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const crit = dealt > 0 && s.pst?.crit ? "大当たり！ " : "";           // 強運：ダメージが2倍になった
     const text = dealt > 0 ? crit + "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
     const foes = foeHps(b).flatMap((h, k) => h < (was[k] ?? 0) ? [k] : []).sort((x, y) => Number(y === aim) - Number(x === aim));
+    const full = s.pst?.full && !defeated(b) ? "手札がいっぱい（" + floors.player.handMax + "枚まで）　" : "";      // 頭に置く。後ろだと、説明の長いカードで帯からはみ出して読めない
     const out = s.pst?.auto ?? [], auto = !def?.autoplay ? "" : out.length ? out.map(x => "「" + cardLabel(x) + "」").join("") + "が出た！ " : "攻撃カードが、もう残っていなかった。";      // 狂乱：何が出たかを言う（狙いも中身も選べないので、言わないと何が起きたか分からない）
-    const note: Note = { msg: (def ? def.name + "：" : "") + auto + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : def && !auto ? doneText(def.text) : "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && c.a) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
+    const note: Note = { msg: full + (def ? def.name + "：" : "") + auto + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : def && !auto ? doneText(def.text) : "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && c.a) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
     if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + got; }
     return yes(note);
 }
@@ -279,7 +298,7 @@ function doMerge(run: Run, p: number, i: number, j: number): ActResult
     if (!x || !y || i === j || !canMerge(x, y)) return no(MERGE_NO);
     if (!mergeInHand(b, p, i, j)) return no("いまは合成できない（エネルギーが足りない）");
     const text = mergeText(x, y, s.hand[s.hand.length - 1] as Card);
-    return yes({ msg: "合成！ " + text, fx: { text, side: "me" } });
+    return yes({ msg: "合成！ " + text + (keepsMerged(run, b) ? "（ボスに勝つと、1枚だけデッキに残せる）" : ""), fx: { text, side: "me" } });
 }
 
 function doEnd(run: Run, p: number): ActResult
@@ -339,6 +358,7 @@ function win(run: Run, b: Battle): string
     {
         settleBattle(run, b, true);
         winPassives(run, b);
+        offerKeep(run, b);
         finishBoss(fs);
         for (const q of fs.players) for (const e of [run.ev[q], ...(run.after[q] ?? [])]) if (e?.type === "upgrade") upgradeCard((run.members[q] as Member).deck);      // もらった強化を選ぶ前に階が終わった人は、損をしないように、自動で強くする
         run.solo = {}; run.ev = {}; run.after = {};    // 階が終わった。途中だった出来事は、そのまま閉じる
@@ -613,9 +633,20 @@ function doSell(run: Run, p: number, slot: "weapon" | "armor" | "item", i: numbe
     return r.ok ? yes({ msg: r.msg, log: r.msg }) : no(r.reason);
 }
 
+/** ボスに勝ったあと、その戦いで合成したカードを1枚だけ、デッキに残す（2026-12-25 ユーザー決定） */
+function doKeep(run: Run, p: number, i: number | null): ActResult
+{
+    if (!run.keep[p]) return no("いまは、残すカードを選ぶときではない");
+    const c = keepMerged(run, p, i);
+    if (c === false) return no("そのカードは残せない");
+    const msg = c ? "「" + cardLabel(c) + "」" + (c.a || c.g ? "（" + (c.a && c.g ? c.a + "／" + c.g : c.a || c.g) + "）" : "") + "を、デッキに残した。" : "合成したカードは、残さなかった。";
+    return yes({ msg, log: msg });
+}
+
 function doNext(run: Run, p: number): ActResult
 {
     if (!run.floor.cleared) return no("まだ階が終わっていない");
+    if (run.keep[p]) return no("先に、デッキに残すカードを選ぼう");
     if (!run.ready.includes(p)) run.ready.push(p);
     if (!run.floor.players.every(q => run.ready.includes(q))) return yes({ msg: MIN_PLAYERS_NOTE });
     run.ready = [];
@@ -638,11 +669,11 @@ export function watchable(run: Run, p: number): number[]
 }
 
 /** 画面が見る場面。状態から決まる（保存・通信で状態を渡せば、画面も同じになる） */
-export type Scene = "end" | "floorclear" | "battle" | "event" | "passive" | "map";
+export type Scene = "end" | "keep" | "floorclear" | "battle" | "event" | "passive" | "map";
 export function sceneOf(run: Run, p: number): Scene
 {
     if (run.status !== "playing") return "end";
-    if (run.floor.cleared) return "floorclear";
+    if (run.floor.cleared) return run.keep[p] ? "keep" : "floorclear";
     if (battleOf(run, p)) return "battle";
     if (run.ev[p]) return "event";
     if (picking(run, p)) return "passive";

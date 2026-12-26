@@ -214,6 +214,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
                 });
                 if (kind === "shop") log.did.coin = (log.did.coin ?? 0) + coin - m.coin;
             }
+            else if (sc === "keep") { act(p)({ t: "keep", i: 0 }); moved = true; }      // いちばん強いものを残す（候補は強い順）
             else if (sc === "floorclear") { if (!run.ready.includes(p)) { if (!run.ready.length) log.rounds.push(run.floor.round); act(p)({ t: "next" }); moved = true; } }
             else if (sc === "battle")
             {

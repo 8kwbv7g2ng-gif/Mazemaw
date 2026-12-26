@@ -12,7 +12,7 @@ import argparse, random, statistics
 
 # ===== 設定（数値はここ） =====
 P = dict(
-    W=6, H=6, HP=40, ENERGY=3, HAND=5, MERGE_COST=1, MERGE_RATE=1.25,
+    W=6, H=6, HP=40, ENERGY=3, HAND=5, HAND_MAX=10, MERGE_COST=1, MERGE_RATE=1.25,
     TRAP=5, HEAL=12, FLOOR_HEAL=12,
     # マスの割合（スタートとボス以外）。地図の大きさは人数で変える（2人=6×6、3〜4人=7×7）。ボスの最小距離は 横+縦-5
     TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, mystery=3, empty=8),
@@ -27,7 +27,8 @@ P = dict(
 )
 # 人数ごとの、敵の体力の倍率（％）。変更前は、ふつうの敵は人数で変わらなかった（どれも 100）。ボスは、前の式（0.4 + 0.3 * 人数。70・100・130・160）から、2人以上だけ1.5倍にした（2026-12-25）
 # 2026-12-25 強くするカードを選べるのと、錬金の釜で易しくなった分、どの人数でも約30％になるように上げた（変更前 boss 70・150・195・240、solo 100・100・120・120）
-P["HP_PERCENT"] = dict(boss={1: 95, 2: 205, 3: 270, 4: 340}, solo={1: 130, 2: 150, 3: 180, 4: 215})
+# 2026-12-25 ボスに勝つと合成したカードを1枚残せるようにした分、もう一度約30％にそろえた（変更前 boss 95・205・270・340、solo 130・150・180・215）
+P["HP_PERCENT"] = dict(boss={1: 98, 2: 225, 3: 300, 4: 380}, solo={1: 138, 2: 172, 3: 210, 4: 250})
 P["SIZE_BY_PLAYERS"] = {2: 24, 3: 30, 4: 30}                 # 通れるマスの数（地図は、四角い箱の中に、枝分かれした通路として作る）
 P["BOX_BY_PLAYERS"] = {2: (8, 6), 3: (9, 7), 4: (9, 7)}   # 地図を作る箱の大きさ（横, 縦）
 P["SHOPS"] = (1, 3)                                         # 商人マスの数（各階、1〜3か所からランダム）。商人の効果は、この試算にはまだ入れていない
@@ -52,6 +53,7 @@ def new_st(deck, rng):
     d = list(deck); rng.shuffle(d); return dict(draw=d, disc=[], hand=[], energy=P["ENERGY"], block=0)
 def draw_n(st, n, rng):
     for _ in range(n):
+        if len(st["hand"]) >= P["HAND_MAX"]: break
         if not st["draw"]:
             st["draw"] = st["disc"]; st["disc"] = []; rng.shuffle(st["draw"])
         if not st["draw"]: break
@@ -204,7 +206,7 @@ def dump():
     import json
     fl = [dict(name=f["name"], cardScale=f["card_scale"], solo=dict(name=f["solo"].get("name", ""), max=f["solo"]["max"], pat=[list(x) for x in f["solo"]["pat"]]),
                boss=dict(name=f["boss"].get("name", ""), max=f["boss"]["max"], pat=[list(x) for x in f["boss"]["pat"]])) for f in P["FLOORS"]]
-    print(json.dumps(dict(player=dict(hp=P["HP"], energy=P["ENERGY"], hand=P["HAND"], mergeCost=P["MERGE_COST"], mergeRate=P["MERGE_RATE"], trap=P["TRAP"], heal=P["HEAL"], floorHeal=P["FLOOR_HEAL"]),
+    print(json.dumps(dict(player=dict(hp=P["HP"], energy=P["ENERGY"], hand=P["HAND"], handMax=P["HAND_MAX"], mergeCost=P["MERGE_COST"], mergeRate=P["MERGE_RATE"], trap=P["TRAP"], heal=P["HEAL"], floorHeal=P["FLOOR_HEAL"]),
         map=dict(tileRatio=P["TILE_RATIO"], sizeByPlayers={str(k): v for k, v in P["SIZE_BY_PLAYERS"].items()}, boxByPlayers={str(k): list(v) for k, v in P["BOX_BY_PLAYERS"].items()}, grow=P["GROW"], shopMin=P["SHOPS"][0], shopMax=P["SHOPS"][1], mysteryByPlayers={str(k): v for k, v in P["MYSTERY_BY_PLAYERS"].items()}),
         hpPercentByPlayers={k: {str(n): x for n, x in v.items()} for k, v in P["HP_PERCENT"].items()}, floors=fl), ensure_ascii=False, indent=1, sort_keys=True))
 
