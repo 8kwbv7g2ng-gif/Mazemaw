@@ -108,14 +108,25 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
 // ルール（core）は、ターンを終えると、敵の行動と次のラウンドの始まりまで一度に進める。画面では分けて見せたいので、間に敵の番があったかを、ここで見つける。
 /** だれの番か。mates＝自分は動けないが、仲間が動ける番（倒れている・観戦している） */
 export type Side = "me" | "mates" | "foe";
-/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣） */
-export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean }
+/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣）、foes＝描いた敵の種類と体力 */
+export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean; foes: { id: string | undefined; hp: number }[] }
 
 export function drawnOf(b: Battle, who: number): Drawn
 {
     const sick = Array.from({ length: foeCount(b) }, (_, i) => i).some(i => foeHp(b, i).hp > 0 && ((foeSt(b, i).bleed ?? []).length > 0 || (foeSt(b, i).poison ?? 0) > 0));
-    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0) };
+    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0),
+        foes: Array.from({ length: foeCount(b) }, (_, i) => ({ id: foeHp(b, i).id, hp: foeHp(b, i).hp })) };
 }
+
+/**
+ * 敵の番の間、前に描いた画面のまま見せる、敵ごとの体力（now＝次のラウンドの戦い）。undefined＝いまの棒と絵のままにして、次の画面まで待つ所：
+ * くっついた・分かれた敵は、別の敵になっているので、前の敵の棒に入れると「78／39」のようになる。倒れていてもどってきた敵も、もどる動きの前に棒だけ増えてしまう
+ */
+export const hpsMeanwhile = (prev: Drawn, now: Battle): (number | undefined)[] => Array.from({ length: foeCount(now) }, (_, i) =>
+{
+    const was = prev.foes[i], f = foeHp(now, i);
+    return was && was.hp > 0 && was.id === f.id && !f.gone ? f.hp : undefined;
+});
 
 /** 前に描いた戦いのあと、まだ見せていない敵の番があるか。now＝今の戦い（終わっていれば null）、lost＝見ている人が、その戦いで倒れて終わった */
 export const foeTurnUnseen = (prev: Drawn, now: Battle | null, lost: boolean): boolean => now ? now.turn > prev.foe : lost && prev.hp > 0 && prev.foe === prev.round;
