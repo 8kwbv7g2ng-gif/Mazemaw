@@ -127,7 +127,8 @@ async function solo(p)
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0], m = r.members[0], one = f => m.deck.find(f);
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = r.floor.map.tiles[y + b]?.[x + a]; if (t && t.type !== "wall") t.type = "fight"; }
         const atk = one(c => c.a > 0 && !c.id), def = one(c => c.g > 0 && !c.id);
-        m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));      // 手札に、攻撃と守りがほぼ必ず来るように
+        m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));
+        r.rngState = 1;      // 混ぜ方を決めておく。運にまかせると、攻撃か守りが1枚も来ない手札（それぞれ約1.3％）で、確かめが止まる
         localStorage.setItem("mazemaw-save", JSON.stringify(s));
     });
     await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F);

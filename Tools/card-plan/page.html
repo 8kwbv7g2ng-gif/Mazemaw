@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>カード見直しの案</title>
-<meta name="claude:search" content="デッキ構築ゲームのカード見直し案。20人のキャラごとに、ビルドで使う20枚を、絵・コスト・効果つきで見くらべるページ。残す・直す・新しい・合成専用の印と、外すカードの理由、決めてほしいこと3つの選択肢がある。暗い迷宮の色のカード一覧。">
+<meta name="claude:search" content="デッキ構築ゲームのカード見直し案。20人のキャラごとに、ビルドで使う20枚を、絵・コスト・効果つきで見くらべるページ。残す・直す・新しい・合成専用の印と、外すカードの理由、決まったこと3つ、遊んで確かめてほしいことがある。攻めの60種は作り終えたもの、ほかの4役割は案。暗い迷宮の色のカード一覧。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;700&display=swap">
 <style>
@@ -16,9 +16,9 @@ p{margin:0 auto 12px}.lead{font-size:17px}
 .deep{background:var(--deep)}
 .scroll{overflow-x:auto}
 .pick{display:flex;gap:8px;flex-wrap:wrap}
-.pick button,.copy{min-height:44px;padding:6px 16px;font-size:17px;border-radius:8px;border:1.5px solid #6c6272;background:var(--pan);color:var(--ink);cursor:pointer}
+.pick button{min-height:44px;padding:6px 16px;font-size:17px;border-radius:8px;border:1.5px solid #6c6272;background:var(--pan);color:var(--ink);cursor:pointer}
 .pick button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#3d3140}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 #chars{margin-top:10px}
 .about{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:4px 32px;margin-top:20px}
 .about h2{grid-column:1/-1;margin:0 0 6px}.about dl{margin:0;display:grid;grid-template-columns:7.5em 1fr;gap:4px 10px}.about dt{color:var(--sub)}.about dd{margin:0}
@@ -37,34 +37,33 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid #4a4254;white-space:nowrap}th{color:var(--sub);font-weight:400}td b{color:var(--gold)}
 details{border-top:1px solid #4a4254;padding:10px 0}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:400 19px "Yusei Magic",sans-serif}summary::before{content:"＋";color:var(--gold);width:1.4em;flex:none}details[open]>summary::before{content:"－"}
 .outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:0;margin:8px 0;list-style:none}.outs li{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;font-size:14px;line-height:1.5}.outs i{display:block;aspect-ratio:196/168;border-radius:5px;background-size:1000% auto;opacity:.75}.outs b{font:400 16px "Yusei Magic",sans-serif}
-fieldset{border:0;padding:0;margin:0 auto 26px}legend{font:400 21px/1.4 "Yusei Magic",sans-serif;padding:0;margin-bottom:6px}
-label{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;min-height:44px}label:has(:checked){background:#3d3140}label input{width:20px;height:20px;margin:4px 0;accent-color:var(--gold)}label em{font-style:normal;color:var(--gold)}
-.ans{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.ans output{color:var(--gold)}
-.copy{border-color:var(--gold);color:var(--gold)}
+.set{padding-left:1.6em;margin-block:0 14px}.set li{margin:6px 0}.set li::marker{color:var(--gold);font-family:"Yusei Magic",sans-serif}.lead b{color:var(--gold);font-weight:400}
 .job{color:var(--gold);font-size:13px}#list{margin-top:16px}#jobs{margin-top:18px;color:var(--sub);font-size:15px}#jobs b{color:var(--gold);font-weight:400}
 @media(max-width:600px){.grid{grid-template-columns:1fr;gap:10px}.card{flex-direction:row}.art{width:40%;flex:none;align-self:flex-start}.art.no{align-self:stretch;aspect-ratio:auto;min-height:130px;padding:42px 8px 10px;font-size:13px}.st{top:auto;bottom:6px;right:6px}.art.no .st{bottom:auto;top:8px}.facts b{font-size:30px}table{font-size:13px}th,td{padding-left:0!important;padding-right:7px!important}}
 </style></head><body>
-<header class="band"><h1>カードを、20人のビルドに組み直す案</h1>
-<p class="lead">役割ごとに60種、1人のビルドで使えるカードは20枚ちょうど。まだ決定ではなく、名前と数字はすべて仮です。ゲームの中身は、まだ何も変えていません。</p>
-<ul class="facts"><li><b>87枚</b>今の290枚のうち、効果が同じで数字だけちがう「余り」（守りが少し付くだけのちがいも、同じと数えました）</li><li><b>330→300種</b>84枚を外し、54枚を新しく作り、65枚の効果を直す</li><li><b>3〜5枚</b>どのビルドにもカードを引く手段。引き方は20人ともちがう</li><li><b>2枚ずつ</b>合成でしか手に入らないカード（今と同じ数）</li></ul></header>
+<header class="band"><h1>カードを、20人のビルドに組み直す</h1>
+<p class="lead">役割ごとに60種、1人のビルドで使えるカードは20枚ちょうど。<b>攻めの60種は、作り終えました</b>（下に出るのは、ゲームに入るカードそのもの）。守り・補助・回復・運まかせは、まだ案です。名前と数字は、どちらも仮で、遊びながら直します。</p>
+<ul class="facts"><li><b>87枚</b>前の290枚のうち、効果が同じで数字だけちがう「余り」（守りが少し付くだけのちがいも、同じと数えました）</li><li><b>330→300種</b>84枚を外し、54枚を新しく作り、65枚の効果を直す。攻めは、14枚を外し、8枚を新しく作り、8枚の効果を直した</li><li><b>3〜5枚</b>どのビルドにもカードを引く手段。引き方は20人ともちがう</li><li><b>2枚ずつ</b>合成でしか手に入らないカード（今と同じ数）</li></ul></header>
 <main class="band deep"><div class="pick" id="roles" role="group" aria-label="役割"></div><div class="pick" id="chars" role="group" aria-label="キャラ"></div><div class="about" id="about"></div>
 <p id="jobs"><b>仕込む</b> 土台を作る／<b>のばす</b> 土台があるほど強い／<b>決める</b> とどめの大技／<b>引く</b> 手札を増やす／<b>エネルギー</b> もう1枚出せる／<b>しのぐ</b> 生き残る／<b>合成専用</b> 2枚を合成するとできる</p><div class="pick"><button id="only" aria-pressed="false">直す・新しいカードだけ見る</button></div><div id="list"></div></main>
-<section class="band"><h2>20人の、今と案</h2><p>「引く」「エネルギー」は、そのビルドのカードのうち、手札やエネルギーを増やせる枚数。「外れ」は、戦いのご褒美3枚に、自分のビルドのカードが1枚も無い割合の計算です。</p><div class="scroll"><table id="sum"></table></div>
-<p style="margin-top:12px">「出やすく」は、自分のビルドのカードを3倍出やすくしたとき。守りの4人・回復の4人・運まかせの4人は、今、エネルギーを増やすカードがほとんどありません（マリンの2枚とジャックの1枚だけ）。引くカードだけ増やしても出せないので、案では必ずセットで入れました。</p></section>
+<section class="band"><h2>20人の、前と後</h2><p>左が前、右が後の数です。攻めの4人は、作り終えたカードの数。ほかの16人は、案の数。「引く」「エネルギー」は、そのビルドのカードのうち、手札やエネルギーを増やせる枚数。「外れ」は、戦いのご褒美3枚に、自分のビルドのカードが1枚も無い割合の計算です。</p><div class="scroll"><table id="sum"></table></div>
+<p style="margin-top:12px">「出やすく」は、自分のビルドのカードを3倍出やすくしたとき。守りの4人・回復の4人・運まかせの4人は、今、エネルギーを増やすカードがほとんどありません（マリンの2枚とジャックの1枚だけ）。引くカードだけ増やしても出せないので、必ずセットで入れます。ご褒美の出し方は「今のまま」に決まったので、「出やすく」は、あとで変えたくなったときの目安です。</p></section>
 <section class="band deep"><h2>見直しで見つけた、かみ合っていない所</h2>
 <p>ノアの「守りで殴る」カード（盾撃ち・破城の一撃など）は、ゲームの中で「攻撃カード」と数えられていません。そのため、ノアのパッシブ「守りの力」（最初の攻撃カードのコスト－1）が効きません。作り直すときに「攻撃」へ直します。</p>
 <p>1人で遊ぶと効果が消えるカードがありました。絆の盾・背中を預ける・世話焼きは仲間の守りの分が、弔いの刃・弔い火は「倒れた仲間がいれば」の分が、いつも働きません。案では、1人でも働く形に直すか、外しました。</p></section>
-<section class="band"><h2>外すカード84枚と、その理由</h2><p>絵は消さずに残します。このうち5枚の絵は、新しいカードに使い回します。</p><div id="outs"></div></section>
-<section class="band deep"><h2>決めてほしいこと</h2><p>選んでからボタンを押すと、答えをコピーできます。チャットに貼ってください。番号だけの返事でも大丈夫です。</p><div id="ask"></div><div class="ans"><button class="copy" id="copy">答えをコピー</button><output id="res"></output></div></section>
+<section class="band"><h2>外すカード84枚と、その理由</h2><p>攻めの14枚は、もう外しました（ご褒美や店に出ません）。ほかの70枚は、その役割を作るときに外します。絵は消さずに残し、このうち4枚の絵は、新しいカードに使い回します。</p><div id="outs"></div></section>
+<section class="band deep"><h2>決まったこと</h2><ol class="set"><li>攻めの60種を先に作り、遊んで確かめてから、ほかの役割へ進む</li><li>似たカード84枚は、ゲームから外す。絵は残し、合うものは使い回す</li><li>戦いのご褒美の出し方は、今のまま</li></ol>
+<h3>遊んで、確かめてほしいこと</h3><ol class="set"><li>キリで、連続攻撃のビルドが組めたと感じるか（攻めの4人のうち、今遊べるのはキリだけです）</li><li>「百裂拳」のコスト「X」が、残りのエネルギーを全部使う、と分かるか</li><li>「狂乱」で山札から勝手に出たカードが、何枚出て何が起きたか分かるか</li><li>新しい8枚の絵が、効果と合っているか</li></ol></section>
 <script>{
 const D=/*DATA*/null,$=i=>document.getElementById(i),J=["仕込む","のばす","決める","引く","エネルギー","しのぐ","合成専用"];
 const bg=(r,p,rows)=>`background-image:url(${r}.webp);background-position:${p[0]/9*100}% ${rows>1?p[1]/(rows-1)*100:0}%`;
-let R=D.roles[0],P=R.chars[0],only=false;
-const card=c=>`<article class="card t${c.s}"><div class="art${c.p?"":" no"}"${c.p?` style="${bg(R.id,c.p,R.rows)}"`:""}><span class="cost">${c.c}</span><span class="st">${c.s}</span>${c.p?"":"絵の案："+c.a}</div><div class="tx"><span class="job">${c.j}</span><h4>${c.n}</h4>${c.q.length?`<small>${c.q.join(" × ")}</small>`:""}<p>${c.t}</p>${c.o?`<small>今：${c.o}</small>`:""}<div class="tags"><span>${c.k}</span>${c.f.includes("o")?"<span>1戦1回</span>":""}${c.f.includes("d")?'<span class="d">引く</span>':""}${c.f.includes("e")?'<span class="e">エネルギー</span>':""}${c.w.length?`<span class="w">${c.w[0]=="all"?"4人とも使う":c.w.join("・")+"と兼用"}</span>`:""}</div></div></article>`;
+const ST={残す:"残した",直す:"直した"};let R=D.roles[0],P=R.chars[0],only=false;
+const card=c=>`<article class="card t${c.s}"><div class="art${c.p?"":" no"}"${c.p?` style="${bg(R.id,c.p,R.rows)}"`:""}><span class="cost">${c.c}</span><span class="st">${R.done&&ST[c.s]||c.s}</span>${c.p?"":"絵の案："+c.a}</div><div class="tx"><span class="job">${c.j}</span><h4>${c.n}</h4>${c.q.length?`<small>${c.q.join(" × ")}</small>`:""}<p>${c.t}</p>${c.o?`<small>今：${c.o}</small>`:""}<div class="tags"><span>${c.k}</span>${c.f.includes("o")?"<span>1戦1回</span>":""}${c.f.includes("d")?'<span class="d">引く</span>':""}${c.f.includes("e")?'<span class="e">エネルギー</span>':""}${c.w.length?`<span class="w">${c.w[0]=="all"?"4人とも使う":c.w.join("・")+"と兼用"}</span>`:""}</div></div></article>`;
 function draw(){
- $("roles").innerHTML=D.roles.map(r=>`<button data-r="${r.id}" aria-pressed="${r==R}">${r.ja}</button>`).join("");
+ const was=R.done?"前":"今";
+ $("roles").innerHTML=D.roles.map(r=>`<button data-r="${r.id}" aria-pressed="${r==R}">${r.ja}（${r.done?"作り終えた":"案"}）</button>`).join("");
  $("chars").innerHTML=R.chars.map(c=>`<button data-c="${c.id}" aria-pressed="${c==P}">${c.name}（${c.b[0]}）</button>`).join("");
- $("about").innerHTML=`<h2>${P.name}：${P.b[1]}</h2><dl><dt>引き方</dt><dd>${P.b[2]}</dd><dt>合うパッシブ</dt><dd>${P.b[3]}</dd></dl><dl><dt>効果の種類</dt><dd><s>今 ${P.now[1]}種（${P.now[0]}枚）→</s> 20種</dd><dt>引く</dt><dd><s>今 ${P.now[2]}枚 →</s> ${P.plan[2]}枚</dd><dt>エネルギー</dt><dd><s>今 ${P.now[3]}枚 →</s> ${P.plan[3]}枚</dd></dl>`;
+ $("about").innerHTML=`<h2>${P.name}：${P.b[1]}</h2><dl><dt>引き方</dt><dd>${P.b[2]}</dd><dt>合うパッシブ</dt><dd>${P.b[3]}</dd></dl><dl><dt>効果の種類</dt><dd><s>${was} ${P.now[1]}種（${P.now[0]}枚）→</s> 20種</dd><dt>引く</dt><dd><s>${was} ${P.now[2]}枚 →</s> ${P.plan[2]}枚</dd><dt>エネルギー</dt><dd><s>${was} ${P.now[3]}枚 →</s> ${P.plan[3]}枚</dd></dl>`;
  $("list").innerHTML=`<div class="grid">${J.flatMap(j=>P.cards.filter(c=>c.j==j&&(!only||c.s=="直す"||c.s=="新しい"))).map(card).join("")}</div>`;
 }
 const go=id=>{for(const r of D.roles)for(const c of r.chars)if(c.id==id){R=r;P=c}draw()};
@@ -73,11 +72,5 @@ $("chars").onclick=e=>{const b=e.target.closest("button");if(b){history.replaceS
 $("only").onclick=e=>{only=!only;e.currentTarget.setAttribute("aria-pressed",only);draw()};
 addEventListener("hashchange",()=>go(location.hash.slice(1)));go(location.hash.slice(1));
 $("sum").innerHTML="<thead><tr><th>キャラ</th><th>効果の種類</th><th>引く</th><th>エネルギー</th><th>外れ</th><th>出やすく</th></tr></thead><tbody>"+D.roles.flatMap(r=>r.chars.map(c=>`<tr><td>${c.name}</td><td>${c.now[1]} → <b>20</b></td><td>${c.now[2]} → <b>${c.plan[2]}</b></td><td>${c.now[3]} → <b>${c.plan[3]}</b></td><td>${c.seen[0]}％ → <b>${c.seen[1]}％</b></td><td><b>${c.seen[2]}％</b></td></tr>`)).join("")+"</tbody>";
-$("outs").innerHTML=D.out.map(r=>`<details><summary>${r.ja}　${r.cards.length}枚</summary><ul class="outs">${r.cards.map(c=>`<li><i style="${bg(r.id,c.p,r.rows)}"></i><span><b>${c.n}</b><br>${c.why}</span></li>`).join("")}</ul></details>`).join("");
-const Q=[["どこから作りますか？",["攻めの60種を先に作り、遊んで確かめてから、ほかの役割へ進む","今使える5人（キリ・ノア・ヴィオ・ユノ・ジャック）の分を先に作る","5役割を続けて全部作る","似たカード84枚を外すのだけ、先にする","作る前に、案を直したい（直したい所を書いてください）"]],["似たカード84枚は、どうしますか？",["ゲームから外す（絵は残し、合うものは使い回す）","外さず、とても出にくくする","合成専用の「もとのカード」に回す","残す・外すを、1枚ずつ自分で選ぶ","1枚も外さず、新しいカードを足すだけにする"]],["戦いのご褒美3枚に、自分のビルドのカードをどう出しますか？",["3枚のうち1枚は、必ず自分のビルドのカード","3枚のうち2枚は、必ず自分のビルドのカード","必ずではなく、3倍出やすくする","1階はばらばら、階が進むほど自分のビルドが増える","今のまま（同じ役割なら、同じ出やすさ）"]]];
-$("ask").innerHTML=Q.map((q,i)=>`<fieldset><legend>${i+1}．${q[0]}</legend>${q[1].map((o,k)=>`<label for="q${i}-${k}"><input type="radio" name="q${i}" id="q${i}-${k}" value="${k+1}"${k?"":" checked"}><span>${k+1}：${o}${k?"":" <em>★おすすめ</em>"}</span></label>`).join("")}</fieldset>`).join("");
-const ans=()=>Q.map((q,i)=>`質問${i+1}＝${document.querySelector(`[name=q${i}]:checked`).value}`).join("、");
-try{(localStorage.cardplan||"").split("").forEach((v,i)=>{const e=$(`q${i}-${v-1}`);if(e)e.checked=true})}catch{}
-$("ask").onchange=()=>{$("res").textContent=ans();try{localStorage.cardplan=ans().replace(/質問\d＝|、/g,"")}catch{}};$("res").textContent=ans();
-$("copy").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText("カード見直し："+ans());b.textContent="コピーした"}catch{b.textContent="下の文字を写してください"}};
+$("outs").innerHTML=D.out.map(r=>`<details><summary>${r.ja}　${r.cards.length}枚${r.done?"（外した）":""}</summary><ul class="outs">${r.cards.map(c=>`<li><i style="${bg(r.id,c.p,r.rows)}"></i><span><b>${c.n}</b><br>${c.why}</span></li>`).join("")}</ul></details>`).join("");
 }</script></body></html>
