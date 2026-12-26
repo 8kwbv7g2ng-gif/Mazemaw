@@ -52,16 +52,16 @@ const tests = {
     async call()
     {
         const p = await open("call"); let s = await look(p);
-        ok("呼ぶ前は、霊がいない", !s.beasts); await play(p); await p.waitForTimeout(900); s = await look(p);
+        ok("呼ぶ前は、霊がいない", !s.beasts); await play(p); await p.waitForTimeout(900); s = await until(p, x => x.ink > 3);
         ok("大鷲を呼ぶと、主人公のうしろに霊が立つ", s.beasts && s.behind && s.ink > 3, JSON.stringify(s)); ok("名前・攻・残り番数の札も残る", s.label); await shot(p, "call");
         await end(p); s = await until(p, x => x.strike); ok("番の終わりに、とびかかる", s.strike && s.atk.join() === "－10", JSON.stringify(s)); ok("当たるまでは、敵の体力は減らない", s.foe[0] === "60／60", s.foe[0]);
         for (let i = 0; i < 9; i++) { await shot(p, "strike"); await p.waitForTimeout(40); }
         s = await until(p, x => x.foe[0] !== "60／60", 3000); ok("当たると、敵の体力が10減る", s.foe[0] === "50／60", s.foe[0]);
-        s = await until(p, x => x.hand > 2 && !x.strike); await p.waitForTimeout(900); s = await look(p); ok("次の番に、また現れる", s.beasts && s.ink > 3, String(s.ink)); await shot(p, "again");
+        s = await until(p, x => x.hand > 2 && !x.strike); s = await until(p, x => x.ink > 3); ok("次の番に、また現れる", s.beasts && s.ink > 3, String(s.ink)); await shot(p, "again");
     },
     async three()
     {
-        const p = await open("three"); let s = await look(p); ok("3体でも立つ", s.beasts && s.ink > 5, String(s.ink)); await shot(p, "three");
+        const p = await open("three"); let s = await until(p, x => x.ink > 5); ok("3体でも立つ", s.beasts && s.ink > 5, String(s.ink)); await shot(p, "three");
         await end(p); s = await until(p, x => x.strike); ok("3体が順にとびかかる", s.atk.length === 3, String(s.atk)); await p.waitForTimeout(700); await shot(p, "three-strike");
         s = await until(p, x => x.hand > 2 && !x.strike); ok("3体分、敵の体力が減る", s.foe[0] === "30／60", s.foe[0]);
     },
@@ -75,7 +75,7 @@ const tests = {
     async aid()
     {
         const p = await open("aid"), blue = () => p.evaluate(() => { const c = document.querySelector(".beasts"), k = c.width / 500, d = c.getContext("2d").getImageData(205 * k, 70 * k, 30 * k, 100 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++; return n; });
-        let s = await look(p); ok("攻撃しない獣（亀・鳥）も、いっしょに立つ", s.ink > 3, String(s.ink)); await shot(p, "aid"); await end(p); s = await until(p, x => x.strike); ok("とびかかるのは、攻撃する獣だけ", s.atk.join() === "－14", String(s.atk));
+        let s = await until(p, x => x.ink > 3); ok("攻撃しない獣（亀・鳥）も、いっしょに立つ", s.ink > 3, String(s.ink)); await shot(p, "aid"); await end(p); s = await until(p, x => x.strike); ok("とびかかるのは、攻撃する獣だけ", s.atk.join() === "－14", String(s.atk));
         s = await until(p, x => x.hand > 2 && !x.strike, 8000); const was = await blue(); let most = 0; for (let i = 0; i < 14; i++) { await p.waitForTimeout(130); most = Math.max(most, await blue()); if (i === 10) await shot(p, "aid-light"); }
         ok("番の始まりに、主人公へ光を送る", most > was + 500, was + " → " + most); ok("ずっといる獣は、次の番も「ずっと」と出る", await p.$eval("#stage", e => /森の主[^番]*ずっと/.test(e.textContent)));
     },
@@ -95,6 +95,19 @@ const tests = {
     {
         const p = await open("lose"); await play(p); await p.waitForTimeout(950); await shot(p, "lose"); const s = await until(p, x => x.fx !== ""); ok("はずれ：回り終わると、守りが出る", s.fx.includes("守り ＋8"), s.fx); ok("はずれ：守りの数字は、自分の側に出る", await p.$eval("#fx", e => parseFloat(e.style.left) < 300)); ok("はずれ：敵の体力は減らない", s.foe[0] === "60／60");
     },
+    async big()
+    {
+        const p = await open("big"), hp = () => p.$eval(".pl.me .stat b", e => e.textContent), was = await hp(); await play(p); let s = await look(p); ok("命懸けの一撃：くじが回る間、体力はまだ減らない", s.reel && await hp() === was); await p.waitForTimeout(950); await shot(p, "big");
+        s = await until(p, x => x.fx !== ""); ok("命懸けの一撃：当たると、大きなダメージ", /－1\d\d/.test(s.fx), s.fx); ok("命懸けの一撃：体力が1になる", await hp() === "1", await hp()); await p.waitForTimeout(500); await shot(p, "big-hit");
+    },
+    async bigmiss()
+    {
+        const p = await open("bigmiss"); await play(p); let s = await look(p); ok("大当たり：くじが回る", s.reel); s = await until(p, x => x.fx !== ""); ok("「大当たり」がはずれたら、「はずれ…」と出る", s.fx === "はずれ…" && s.foe[0] === "200／200", s.fx); await p.waitForTimeout(150); await shot(p, "bigmiss");
+    },
+    async small()
+    {
+        const p = await open("small"); await play(p); const s = await until(p, x => x.foe[0] !== "60／60", 1500); ok("小さい運まかせ（賭けの一撃）は、くじを出さず、すぐ結果", !s.reel && s.foe[0] !== "60／60", JSON.stringify(s));
+    },
     async skip()
     {
         saves.skip = saves.win; const p = await open("skip"); await play(p); await p.waitForTimeout(300); await p.mouse.click(400, 20); await p.waitForTimeout(60); const s = await look(p); ok("画面を押すと、くじをとばせる", !s.reel && !s.rolling, JSON.stringify(s));
@@ -111,7 +124,7 @@ const tests = {
     async calm()
     {
         saves.calm = saves.win; let p = await open("calm", "reduce"); await play(p); const s = await look(p); ok("動きを減らす：くじは出ず、すぐ結果", !s.reel && s.foe[0] !== "60／60", s.foe[0]);
-        saves.calm2 = saves.three; p = await open("calm2", "reduce"); const a = await look(p); ok("動きを減らす：霊は、止まった姿で立つ", a.ink > 5, String(a.ink)); await shot(p, "calm"); await end(p); const t = await until(p, x => x.foe[0] !== "60／60" || x.strike); ok("動きを減らす：とびかからずに、体力が減る", !t.strike && t.foe[0] === "30／60", t.foe[0]);
+        saves.calm2 = saves.three; p = await open("calm2", "reduce"); const a = await until(p, x => x.ink > 5); ok("動きを減らす：霊は、止まった姿で立つ", a.ink > 5, String(a.ink)); await shot(p, "calm"); await end(p); const t = await until(p, x => x.foe[0] !== "60／60" || x.strike); ok("動きを減らす：とびかからずに、体力が減る", !t.strike && t.foe[0] === "30／60", t.foe[0]);
     },
 };
 const only = process.env.ONLY?.split(","), queue = Object.entries(tests).filter(([k]) => !only || only.includes(k));

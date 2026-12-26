@@ -26,5 +26,7 @@ console.log(JSON.stringify({
     aid: make("yuno", 1, b => { b.enemy.hp = b.enemy.max = 60; addSummon(b, 0, { name: "亀", g: 5, turns: 3 }); addSummon(b, 0, { name: "鳥", h: 2, turns: 3 }); addSummon(b, 0, { name: "森の主", a: 14, turns: 99 }); }),
     kill: make("yuno", 1, b => { addSummon(b, 0, EAGLE); b.enemy.hp = 7; }),
     win: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, hits), lose: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, j => !hits(j)),
+    big: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("命懸けの一撃")); }, hits), bigmiss: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("大当たり")); }, j => !hits(j)),
+    small: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; b.st[0]!.hand.unshift(card("賭けの一撃")); }, hits),
     last: make("jack", 1, b => { b.enemy.hp = 9; trick(b); }, hits),
 }));

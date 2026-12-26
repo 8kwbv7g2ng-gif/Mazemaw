@@ -43,7 +43,7 @@ import { potPick } from "./cardlist";
 import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
 import { preloadReel, startReel, stopReel } from "./reel";
-import { reelOf } from "./fightshow";
+import { hasReel, missText, reelOf } from "./fightshow";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
 import { AFTER_BOSS, FOE_TURN, hideBand, showBand } from "./turnband";
@@ -220,7 +220,7 @@ function afterAction(before: Scene, n: Note): void
     if (n.fx && played) luck = reelOf(played, n.fx.text);
     played = "";
     if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
-    if (luck === false) { app.fxSide = "me"; app.fxAct = null; }      // くじがはずれた：敵を攻撃する動きはせず、守りの数字は自分の所に出す（変更前は、敵に光が当たって「守り ＋8」と出ていた）
+    if (luck === false) { app.fx = missText(app.fx); app.fxSide = "me"; app.fxAct = null; }      // くじがはずれた：敵を攻撃する動きはせず、守りの数字は自分の所に出す（変更前は、敵に光が当たって「守り ＋8」と出ていた）
     if (n.ev) app.result = n.ev;
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
@@ -1253,7 +1253,7 @@ function render(): void
     const mine = app.run?.members[ME];
     if (sc === "chars") preloadCrests(passiveOptions(app.char, 1).map(d => d.id));
     if (mine && app.run) preloadCrests(passiveOptions(mine.char, app.run.floorIndex + 2).map(d => d.id));      // 次の階のはじめに選ぶ分（最後の階では空）
-    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); preloadBeasts(mine.deck); if (mine.deck.some(c => reelOf(c.id ?? "", "") !== null)) preloadReel(); }
+    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); preloadBeasts(mine.deck); if (mine.deck.some(c => hasReel(c.id))) preloadReel(); }
     const loot = app.run?.ev[ME];
     if (loot?.type === "reward") preloadCardArt(loot.choices);      // ご褒美のカードは、開いた瞬間に絵が抜けて見えないように、床を見ている間に読んでおく
     mountHero();

@@ -1,6 +1,6 @@
 // 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
 import { describe, expect, it } from "vitest";
-import { BEASTS, aims, beastSpot, reelOf, stopsAt } from "../../src/client/fightshow";
+import { BEASTS, aims, beastSpot, hasReel, missText, reelOf, stopsAt } from "../../src/client/fightshow";
 import { BEAST } from "../../src/client/skin";
 import cards from "../../data/cards.json";
 import events from "../../data/events.json";
@@ -46,7 +46,18 @@ describe("運まかせの、くじ", () =>
         expect(reelOf("k259", "守り ＋8")).toBe(false);
         expect(reelOf("k259", "手品")).toBe(false);
     });
-    it("ほかのカードでは、くじを出さない", () => expect(reelOf("k1", "－6")).toBeNull());
+    it("手品のほかは、攻撃50以上の運まかせのカードだけに、くじを付ける", () =>
+    {
+        const named = cards.cards.filter(c => hasReel(c.id)).map(c => c.name);
+        expect(named).toEqual(expect.arrayContaining(["手品", "大当たり", "大博打", "命懸けの一撃", "起死回生"]));
+        expect(cards.cards.filter(c => hasReel(c.id) && c.name !== "手品").every(c => "gamble" in c && c.a >= 50)).toBe(true);
+        for (const n of ["賭けの一撃", "一点張り", "幸運の五連"]) expect(named).not.toContain(n);
+        expect(hasReel(undefined)).toBe(false); expect(reelOf("k13", "－29")).toBeNull();
+    });
+    it("はずれたら、カードの名前ではなく「はずれ…」と出す。守りが付いたときは、その数字を出す", () =>
+    {
+        expect(missText("大当たり")).toBe("はずれ…"); expect(missText("守り ＋8")).toBe("守り ＋8");
+    });
     it("くじを出すカードは、運まかせのカード", () => expect(cards.cards.find(c => c.id === "k259")).toMatchObject({ name: "手品", gamble: {} }));
     it("当たりは3つそろい、はずれは最後だけちがう", () =>
     {

@@ -141,10 +141,10 @@ export const BEAST = {
     alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, after: 0.4, leapW: 300, fxH: 290, numY: 112, top: 53, px: 1.5,
 };
 /**
- * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／
+ * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／
  * win・lose＝当たり・はずれを見せ終わるまで（秒）／guard＝押してもとばさない間（ミリ秒。カードを出した指の2度押しで、消えないように）／icon＝絵1つの幅（まわりの空きを含む）／speed＝1秒に流れる絵の数
  */
-export const REEL = { x: 250, y: 38, w: 300, h: 180, stops: [0.45, 0.65, 0.85], win: 1.3, lose: 1.2, guard: 250, icon: 106, speed: 11, px: 2 } as const;
+export const REEL = { big: 50, x: 250, y: 38, w: 300, h: 180, stops: [0.45, 0.65, 0.85], win: 1.3, lose: 1.2, guard: 250, icon: 106, speed: 11, px: 2 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
 export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 
