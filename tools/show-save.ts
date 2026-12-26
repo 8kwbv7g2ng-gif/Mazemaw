@@ -1,0 +1,32 @@
+// e2e-show.mjs 用：召喚獣と「手品」を試せる、戦闘中のセーブを作って、JSON で出す
+import { CARD_DEFS, addSummon, applyAction, foeCount, newRun, parseSave, serialize, startSoloBattle, type Battle, type Run } from "../src/core/index";
+const EAGLE = { name: "大鷲", a: 10, turns: 3 }, card = (name: string): { a: number; g: number; n: number; id: string } => { const d = CARD_DEFS.find(c => c.name === name)!; return { a: d.a, g: d.g, n: 0, id: d.id }; };
+/** 種 seed で、キャラ ch の戦闘中の状態を作る。foes＝敵の数 */
+function make(ch: string, foes: number, change: (b: Battle, r: Run) => void, good: (json: string) => boolean = () => true): string
+{
+    for (let s = 1; s < 3000; s++)
+    {
+        const r = newRun(s, 1, [ch]); r.picks = {};
+        const b = startSoloBattle(r, 0, true);
+        if (foeCount(b) !== foes) continue;
+        r.floor.step[0] = "event";
+        Object.assign(b.st[0]!, { hand: [{ a: 6, g: 0, n: 0 }, { a: 0, g: 5, n: 0 }], energy: 3 });
+        change(b, r);
+        const json = serialize(r);
+        if (good(json)) return json;
+    }
+    throw new Error("条件に合う戦いが無い");
+}
+/** 手札の1枚目を出した結果が、当たりか */
+const hits = (json: string): boolean => { const r = parseSave(json); if (!r.ok) throw new Error(r.reason); const x = applyAction(r.run, 0, { t: "card", i: 0, e: 0 }); return x.ok && /－\d/.test(x.note.fx?.text ?? ""); };
+const trick = (b: Battle): void => { b.st[0]!.hand.unshift(card("手品")); }, beasts = (n: number) => (b: Battle): void => { b.enemy.hp = b.enemy.max = 60; for (let i = 0; i < n; i++) addSummon(b, 0, EAGLE); };
+console.log(JSON.stringify({
+    call: make("yuno", 1, b => { b.enemy.hp = b.enemy.max = 60; b.st[0]!.hand.unshift(card("大鷲を呼ぶ")); }),
+    three: make("yuno", 1, beasts(3)), mobs: make("yuno", 2, b => { addSummon(b, 0, EAGLE); addSummon(b, 0, EAGLE); b.enemy.hp = 8; b.mobs![0]!.hp = b.mobs![0]!.max = 60; }),
+    aid: make("yuno", 1, b => { b.enemy.hp = b.enemy.max = 60; addSummon(b, 0, { name: "亀", g: 5, turns: 3 }); addSummon(b, 0, { name: "鳥", h: 2, turns: 3 }); addSummon(b, 0, { name: "森の主", a: 14, turns: 99 }); }),
+    kill: make("yuno", 1, b => { addSummon(b, 0, EAGLE); b.enemy.hp = 7; }),
+    win: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, hits), lose: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, j => !hits(j)),
+    big: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("命懸けの一撃")); }, hits), bigmiss: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("大当たり")); }, j => !hits(j)),
+    small: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; b.st[0]!.hand.unshift(card("賭けの一撃")); }, hits),
+    last: make("jack", 1, b => { b.enemy.hp = 9; trick(b); }, hits),
+}));

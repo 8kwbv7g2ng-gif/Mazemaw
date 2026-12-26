@@ -1,0 +1,141 @@
+// 見せ方の確かめ：召喚獣の霊（beast.ts）と、運まかせのくじ（reel.ts）を、本物のブラウザで調べる
+// 使い方：npm run build && node tools/e2e-show.mjs   （CI の npm run check には含めない。画面を残すなら SHOTS=フォルダ）
+import http from "node:http";
+import { readFileSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
+
+const tmp = mkdtempSync(join(tmpdir(), "mazemaw-show-"));
+await build({ entryPoints: ["tools/show-save.ts"], bundle: true, platform: "node", format: "esm", outfile: join(tmp, "s.mjs"), logLevel: "error" });
+const saves = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8" }));
+const PORT = 8192, types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
+const web = http.createServer((req, res) =>
+{
+    const u = req.url.split("?")[0], p = "dist" + (u === "/" ? "/index.html" : u);
+    if (!existsSync(p)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
+}).listen(PORT, "127.0.0.1");
+
+const out = [], errors = [], ok = (n, c, x = "") => out.push([n, !!c, x]), browser = await chromium.launch(), F = { force: true };
+async function open(name, reducedMotion = "no-preference")
+{
+    const page = await (await browser.newContext({ viewport: { width: 800, height: 450 }, reducedMotion })).newPage();
+    page.setDefaultTimeout(15000); page.on("pageerror", e => errors.push(name + ":" + e.message));
+    await page.addInitScript(s => localStorage.setItem("mazemaw-save", s), saves[name]);
+    await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: "load" });
+    await page.click("[data-act=resume]", F); await page.waitForSelector(".card.hand");
+    await page.waitForTimeout(700);
+    return page;
+}
+let n = 0;
+const shot = async (p, name) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/" + String(++n).padStart(2, "0") + "-" + name + ".png" }); };
+/** いまの画面。ink＝うしろの霊の、色の付いた画素の割合（％）、atk＝手前に出ている、当たった数字、foe＝敵の体力の表示 */
+const look = p => p.evaluate(() =>
+{
+    const c = document.querySelector(".beasts"), px = c ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
+    let on = 0; for (let i = 3; i < px.length; i += 16) if (px[i] > 20) on++;
+    return { beasts: !!c, ink: Math.round(on / Math.max(1, px.length / 16) * 100), behind: !c || !!(c.compareDocumentPosition(document.querySelector(".hero")) & 4), strike: !!document.querySelector(".beastfx"), atk: [...document.querySelectorAll(".fx.on:not(#fx)")].map(e => e.textContent), reel: !!document.querySelector(".reel:not(.out)"), rolling: document.querySelector("#stage").classList.contains("rolling"),
+        foe: [...document.querySelectorAll(".hp.foe")].map(e => e.textContent.trim()), fx: document.querySelector("#fx.on")?.textContent ?? "", hand: document.querySelectorAll(".card.hand").length, screen: document.querySelector("#stage").dataset.screen, label: document.querySelector("#stage").textContent.includes("召喚獣") };
+});
+/** すぐ出す設定でも、2回押す設定でも出せるように、出るまで押す */
+const play = async p => { const now = (await look(p)).hand; for (let i = 0; i < 2; i++) { await p.click(".card.hand >> nth=0", F); const s = await look(p); if (s.reel || s.hand !== now) return; } };
+const end = async p => { await p.click("[data-act=end]", F); if (await p.$("[data-act=endyes]")) await p.click("[data-act=endyes]", F); };
+/** cond になるまで待って、そのときの画面を返す。来なければ最後の画面 */
+const until = async (p, cond, ms = 5000) => { const t = Date.now(); let s; do { s = await look(p); if (cond(s)) return s; await p.waitForTimeout(30); } while (Date.now() - t < ms); return s; };
+
+const tests = {
+    async call()
+    {
+        const p = await open("call"); let s = await look(p);
+        ok("呼ぶ前は、霊がいない", !s.beasts); await play(p); await p.waitForTimeout(900); s = await until(p, x => x.ink > 3);
+        ok("大鷲を呼ぶと、主人公のうしろに霊が立つ", s.beasts && s.behind && s.ink > 3, JSON.stringify(s)); ok("名前・攻・残り番数の札も残る", s.label); await shot(p, "call");
+        await end(p); s = await until(p, x => x.strike); ok("番の終わりに、とびかかる", s.strike && s.atk.join() === "－10", JSON.stringify(s)); ok("当たるまでは、敵の体力は減らない", s.foe[0] === "60／60", s.foe[0]);
+        for (let i = 0; i < 9; i++) { await shot(p, "strike"); await p.waitForTimeout(40); }
+        s = await until(p, x => x.foe[0] !== "60／60", 3000); ok("当たると、敵の体力が10減る", s.foe[0] === "50／60", s.foe[0]);
+        s = await until(p, x => x.hand > 2 && !x.strike); s = await until(p, x => x.ink > 3); ok("次の番に、また現れる", s.beasts && s.ink > 3, String(s.ink)); await shot(p, "again");
+    },
+    async three()
+    {
+        const p = await open("three"); let s = await until(p, x => x.ink > 5); ok("3体でも立つ", s.beasts && s.ink > 5, String(s.ink)); await shot(p, "three");
+        await end(p); s = await until(p, x => x.strike); ok("3体が順にとびかかる", s.atk.length === 3, String(s.atk)); await p.waitForTimeout(700); await shot(p, "three-strike");
+        s = await until(p, x => x.hand > 2 && !x.strike); ok("3体分、敵の体力が減る", s.foe[0] === "30／60", s.foe[0]);
+    },
+    async mobs()
+    {
+        const p = await open("mobs"), was = await look(p); await shot(p, "mobs"); await end(p); let s = await until(p, x => x.strike); ok("敵が2体：2つの霊が攻撃する", s.atk.length === 2);
+        const x = await p.$$eval(".fx.on:not(#fx)", l => l.map(e => parseFloat(e.style.left))); ok("1体目を倒したら、次の霊は、となりの敵へ", x[0] !== x[1], String(x)); await p.waitForTimeout(650); await shot(p, "mobs-strike");
+        s = await until(p, x => x.hand > 2 && !x.strike); ok("2体とも体力が減る", s.foe.join() !== was.foe.join(), was.foe + " → " + s.foe);
+        await p.waitForTimeout(400); await end(p); await until(p, x => x.strike); await p.waitForTimeout(400); await p.mouse.click(400, 20); s = await look(p); ok("画面を押すと、とばせる", !s.strike && s.hand > 2, JSON.stringify(s));
+    },
+    async aid()
+    {
+        const p = await open("aid"), blue = () => p.evaluate(() => { const c = document.querySelector(".beasts"), k = c.width / 500, d = c.getContext("2d").getImageData(205 * k, 70 * k, 30 * k, 100 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++; return n; });
+        let s = await until(p, x => x.ink > 3); ok("攻撃しない獣（亀・鳥）も、いっしょに立つ", s.ink > 3, String(s.ink)); await shot(p, "aid"); await end(p); s = await until(p, x => x.strike); ok("とびかかるのは、攻撃する獣だけ", s.atk.join() === "－14", String(s.atk));
+        s = await until(p, x => x.hand > 2 && !x.strike, 8000); const was = await blue(); let most = 0; for (let i = 0; i < 14; i++) { await p.waitForTimeout(130); most = Math.max(most, await blue()); if (i === 10) await shot(p, "aid-light"); }
+        ok("番の始まりに、主人公へ光を送る", most > was + 500, was + " → " + most); ok("ずっといる獣は、次の番も「ずっと」と出る", await p.$eval("#stage", e => /森の主[^番]*ずっと/.test(e.textContent)));
+    },
+    async kill()
+    {
+        const p = await open("kill"); await end(p); let s = await until(p, x => x.strike, 1500); ok("霊の攻撃で勝つときも、とびかかる", s.strike && s.screen === "battle"); await p.waitForTimeout(550); await shot(p, "kill");
+        s = await until(p, x => x.screen === "event", 6000); ok("そのあと、ご褒美の画面へ進む", s.screen === "event");
+    },
+    async win()
+    {
+        const p = await open("win"); await play(p); let s = await look(p); ok("手品：くじが回る。結果は、まだ出ない", s.reel && s.rolling && s.foe[0] === "60／60" && s.fx === "", JSON.stringify(s));
+        for (let i = 0; i < 9; i++) { await shot(p, "win"); await p.waitForTimeout(60); }
+        s = await until(p, x => x.fx !== ""); ok("回り終わると、ダメージが出る", s.fx.includes("－") && !s.rolling, s.fx); s = await until(p, x => x.foe[0] !== "60／60"); ok("敵の体力が減る", s.foe[0] !== "60／60", s.foe[0]); await p.waitForTimeout(400); await shot(p, "win-hit");
+        const at = Date.now(), gone = await p.waitForFunction(() => !document.querySelector(".reel"), null, { timeout: 3000 }).then(() => true, () => false); ok("くじは消える", gone, (Date.now() - at) + "ミリ秒待った");      // 消えるまで 0.25 秒。ほかの確かめと同時に動かすと、遅れることがある
+    },
+    async lose()
+    {
+        const p = await open("lose"); await play(p); await p.waitForTimeout(950); await shot(p, "lose"); const s = await until(p, x => x.fx !== ""); ok("はずれ：回り終わると、守りが出る", s.fx.includes("守り ＋8"), s.fx); ok("はずれ：守りの数字は、自分の側に出る", await p.$eval("#fx", e => parseFloat(e.style.left) < 300)); ok("はずれ：敵の体力は減らない", s.foe[0] === "60／60");
+    },
+    async big()
+    {
+        const p = await open("big"), hp = () => p.$eval(".pl.me .stat b", e => e.textContent), was = await hp(); await play(p); let s = await look(p); ok("命懸けの一撃：くじが回る間、体力はまだ減らない", s.reel && await hp() === was); await p.waitForTimeout(950); await shot(p, "big");
+        s = await until(p, x => x.fx !== ""); ok("命懸けの一撃：当たると、大きなダメージ", /－1\d\d/.test(s.fx), s.fx); ok("命懸けの一撃：体力が1になる", await hp() === "1", await hp()); await p.waitForTimeout(500); await shot(p, "big-hit");
+    },
+    async bigmiss()
+    {
+        const p = await open("bigmiss"); await play(p); let s = await look(p); ok("大当たり：くじが回る", s.reel); s = await until(p, x => x.fx !== ""); ok("「大当たり」がはずれたら、「はずれ…」と出る", s.fx === "はずれ…" && s.foe[0] === "200／200", s.fx); await p.waitForTimeout(150); await shot(p, "bigmiss");
+    },
+    async small()
+    {
+        const p = await open("small"); await play(p); const s = await until(p, x => x.foe[0] !== "60／60", 1500); ok("小さい運まかせ（賭けの一撃）は、くじを出さず、すぐ結果", !s.reel && s.foe[0] !== "60／60", JSON.stringify(s));
+    },
+    async skip()
+    {
+        saves.skip = saves.win; const p = await open("skip"); await play(p); await p.waitForTimeout(300); await p.mouse.click(400, 20); await p.waitForTimeout(60); const s = await look(p); ok("画面を押すと、くじをとばせる", !s.reel && !s.rolling, JSON.stringify(s));
+    },
+    async esc()
+    {
+        saves.esc = saves.win; const p = await open("esc"); await play(p); await p.waitForTimeout(100); await p.keyboard.press("Escape"); await p.waitForTimeout(60); const s = await look(p); ok("くじの間に Esc を押すと、くじをとばすだけで、設定は開かない", !s.reel && !await p.$(".settings"));
+        await p.keyboard.press("Escape"); await p.waitForTimeout(100); ok("くじのあとの Esc では、設定が開く", !!await p.$(".settings"));
+    },
+    async last()
+    {
+        const p = await open("last"); await play(p); let s = await look(p); ok("とどめの手品でも、くじが先", s.reel && s.screen === "battle"); s = await until(p, x => x.screen === "event", 8000); ok("とどめのあと、ご褒美の画面へ進む", s.screen === "event");
+    },
+    async drag()
+    {
+        saves.drag = saves.win; const p = await open("drag"), b = await (await p.$(".card.hand")).boundingBox(); await p.mouse.move(b.x + 25, b.y + 60); await p.mouse.down(); await p.mouse.move(400, 250, { steps: 6 }); await p.mouse.move(610, 150, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(500); await shot(p, "drag");
+        let s = await look(p); ok("持ち上げて出しても、くじが回る", s.reel); s = await until(p, x => x.fx !== ""); await p.waitForTimeout(500); ok("持ち上げて出しても、最後に手から離れる", await p.$$eval(".holding", l => l.length === 0) && s.hand === 2, String(s.hand));
+    },
+    async calm()
+    {
+        saves.calm = saves.win; let p = await open("calm", "reduce"); await play(p); const s = await look(p); ok("動きを減らす：くじは出ず、すぐ結果", !s.reel && s.foe[0] !== "60／60", s.foe[0]);
+        saves.calm2 = saves.three; p = await open("calm2", "reduce"); const a = await until(p, x => x.ink > 5); ok("動きを減らす：霊は、止まった姿で立つ", a.ink > 5, String(a.ink)); await shot(p, "calm"); await end(p); const t = await until(p, x => x.foe[0] !== "60／60" || x.strike); ok("動きを減らす：とびかからずに、体力が減る", !t.strike && t.foe[0] === "30／60", t.foe[0]);
+    },
+};
+const only = process.env.ONLY?.split(","), queue = Object.entries(tests).filter(([k]) => !only || only.includes(k));
+/** 2本ずつ、同時に進める（増やすと、画面の動きが遅くなって、動きの途中を見のがす） */
+try { await Promise.all([0, 1].map(async () => { for (let t; (t = queue.shift());) try { await t[1](); } catch (e) { ok(t[0] + "：最後まで進む", false, e.message.split("\n")[0]); } })); }
+finally { await browser.close(); web.close(); }
+ok("ページのエラーが無い", !errors.length, errors.join(" / "));
+for (const [name, good, more] of out) console.log((good ? "OK  " : "NG  ") + name + (good ? "" : "  " + more));
+process.exit(out.every(x => x[1]) ? 0 : 1);
