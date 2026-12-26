@@ -122,7 +122,7 @@ export function inspect(c, name = "") {
     for (const [k, r] of [["haR", .035], ["haL", .035], ["elR", .035], ["elL", .035], ["head", .10], ["hip", .09], ["chest", .09]]) note("床" + k, r - J[k][1], t, .035, `${k} が床に ${((r - J[k][1]) * 100).toFixed(0)}cm めりこむ`);
     for (const k of ["R", "L"]) if (!(p.o2 > .02 && p.o2 < .98 && k === J.off)) note("届" + k, J.over[k], t, .07, `${k}手が ${(J.over[k] * 100).toFixed(0)}cm 届かない`);
     for (const k of ["fR", "fL"]) note("足" + k, J.over[k], t, .04, `${k} が ${(J.over[k] * 100).toFixed(0)}cm 届かない`);
-    for (const [it, o, d, sd] of [[c.C.item, J.item, J.dir, J.side], [c.C.item2, J.item2, J.dir2, J.side2]]) for (const [x, y] of TIPS[it] ?? []) { const q = v.add(v.add(o, d, y), sd, x)[1]; if (p.hide > .5 && it === c.C.item) continue; note("物" + it, -q, t, .06, `${it} が床に ${(-q * 100).toFixed(0)}cm めりこむ`); }
+    for (const [it, o, d, sd, no] of [[c.C.item, J.item, J.dir, J.side, p.hide], [c.C.item2, J.item2, J.dir2, J.side2, p.hide2]]) for (const [x, y] of no > .5 ? [] : TIPS[it] ?? []) { const q = v.add(v.add(o, d, y), sd, x)[1]; note("物" + it, -q, t, .06, `${it} が床に ${(-q * 100).toFixed(0)}cm めりこむ`); }
     note("腰", J.drop, t, .14, `腰が自動で ${(J.drop * 100).toFixed(0)}cm 下がった`);
     if (was) for (const k of ["knR", "knL", "elR", "elL"]) { const d = v.len(v.sub(v.sub(J[k], J.hip), v.sub(was[k], was.hip))); note("飛" + k, d, t, .24, `${k} が1こまで ${(d * 100).toFixed(0)}cm 飛ぶ`); }
     was = J;

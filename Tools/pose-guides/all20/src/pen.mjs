@@ -6,7 +6,9 @@ export const V = a => new T.Vector3(a[0], a[1], a[2]);
 const UP3 = new T.Vector3(0, 1, 0), INK = "#1b1520";
 const ramp = new T.DataTexture(new Uint8Array([128, 128, 205, 255]), 4, 1, T.RedFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
 const mats = new Map(), memo = (k, make) => { let m = mats.get(k); if (!m) mats.set(k, m = make()); return m; }, q20 = a => Math.round(a * 25) / 25;
-const paint = (c, o = {}) => memo(`${c}|${o.flat ? 1 : 0}|${q20(o.a ?? 1)}|${o.add ? 1 : 0}`, () => { const a = q20(o.a ?? 1), base = { color: c, side: T.DoubleSide, transparent: a < 1 || !!o.add, opacity: a, depthWrite: a >= 1 && !o.add, blending: o.add ? T.AdditiveBlending : T.NormalBlending }; return o.flat || o.add ? new T.MeshBasicMaterial(base) : new T.MeshToonMaterial({ ...base, gradientMap: ramp }); });
+const paint = (c, o = {}) => memo(`${c}|${o.flat ? 1 : 0}|${q20(o.a ?? 1)}|${o.add ? 1 : 0}|${o.gh ?? 0}`, () => { const a = q20(o.a ?? 1), base = { color: c, side: T.DoubleSide, transparent: a < 1 || !!o.add || !!o.gh, opacity: a, depthWrite: a >= 1 && !o.add && !o.gh, blending: o.add ? T.AdditiveBlending : T.NormalBlending };
+  // gh＝影の番号。1つの影の中では、手足が重なった所も同じ濃さにする（型ぬきの機能を使う）
+  if (o.gh) Object.assign(base, { stencilWrite: true, stencilRef: o.gh, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp }); return o.flat || o.add ? new T.MeshBasicMaterial(base) : new T.MeshToonMaterial({ ...base, gradientMap: ramp }); });
 const line = w => memo("line" + w, () => new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: w }, c: { value: new T.Color(INK) } }, vertexShader: "uniform float w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);p.xyz+=normalize(normalMatrix*normal)*w;gl_Position=projectionMatrix*p;}", fragmentShader: "uniform vec3 c;void main(){gl_FragColor=linearToOutputTexel(vec4(c,1.));}" }));
 const SPH = new T.SphereGeometry(1, 24, 16), CONE = new T.ConeGeometry(1, 1, 14).translate(0, .5, 0), BOX = new T.BoxGeometry(1, 1, 1), CYL = new Map(), TOR = new Map(), PLATE = new Map();
 /** ふちがぼけた丸（光・けむり用） */

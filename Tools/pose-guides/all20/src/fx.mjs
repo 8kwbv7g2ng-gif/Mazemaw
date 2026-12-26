@@ -1,5 +1,5 @@
 // 光・けむり・当たりの印。場所は、描く大きさにした後のメートル（体の関節は F.w(…) で直す）。同じ秒なら、いつも同じ形になる
-import { D, v, clamp, joints, sample } from "./body.mjs";
+import { D, v, clamp, clipOf, joints, sample } from "./body.mjs";
 import { INK, mixc } from "./pen.mjs";
 import { ITEMS, card, GOLD } from "./items.mjs";
 export const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -8,6 +8,8 @@ export class FX {
   constructor(o) { Object.assign(this, o); }
   /** 体の場所 → 舞台の場所 */
   w(p) { return v.mul(p, this.s); }
+  /** ほかの動きを、影に踊らせるときの、動きの形。k＝種類（attack など） */
+  clip(k) { const m = this.C.moves.find(q => q.k === k); return clipOf(this.C, m); }
   /** t0〜t1 の間に 0→1 */
   k(t0, t1) { return clamp((this.t - t0) / (t1 - t0)); }
   /** t0〜t1 の間だけ、山形に 0→1→0。r＝立ち上がり・消えるのにかける割合 */
@@ -25,6 +27,13 @@ export class FX {
   }
   /** 当たった印。[秒, 場所, 大きさ, 色] */
   star([t0, p, n = 1, c = "#ffd27a"]) { const k = (this.t - t0) / .26; if (k < 0 || k > 1 || !p) return; const a = 1 - k * k, r = .16 * n * (.55 + ease(k)); this.glow(p, .34 * n * (1 - k * .4), c, .85 * a); const pts = []; for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, l = i % 2 ? .38 : 1 + .35 * rnd(i + t0 * 9); pts.push([Math.cos(q) * l, Math.sin(q) * l]); } this.world.poly([p[0], p[1], .55], pts, c, .92 * a, false, 7, t0 * 90, r); this.world.poly([p[0], p[1], .56], pts, "#fffdf2", a, false, 8, t0 * 90, r * .58); for (let i = 0; i < 7; i++) { const q = i / 7 * 6.283 + t0, r0 = .16 * n + .34 * n * ease(k), r1 = r0 + .13 * n * a; this.dash([p[0] + Math.cos(q) * r0, p[1] + Math.sin(q) * r0, .5], [p[0] + Math.cos(q) * r1, p[1] + Math.sin(q) * r1, .5], .014 * n, .002, c, a, false, 7); } }
+  /** 残像・分身。動き c の τ 秒の姿を、平たい影で描く。dx, dy＝ずらす（舞台のメートル）、z＝奥行き、i＝影の番号（1〜。同時に出す影は、番号を変える）、eye＝光る目の色 */
+  ghost(c, τ, { dx = 0, dy = 0, z = -.35, c: col = "#3b3a55", a = .5, i = 1, eye, flip = 1 } = {}) {
+    if (a <= .02) return; const C = this.C, P = sample(c, τ), J = joints(P, C), W = J.W, H = C.head ?? 1, s = this.s, o = { flat: 1, a, gh: i }, w = this.world, m = q => [q[0] * s * flip + dx, q[1] * s + dy, q[2] * s * .2 + z], L = (a0, b, r0, r1) => w.limb(m(a0), m(b), r0 * s, r1 * s, col, o);
+    for (const k of ["R", "L"]) { const yd = J["yd" + k], an = J["an" + k]; L(J["hj" + k], J["kn" + k], .072, .054); L(J["kn" + k], an, .052, .038); L(v.add(an, [0, -.036, 0]), v.add(v.add(an, yd, .145), [0, -.044, 0]), .042, .032); L(J["sh" + k], J["el" + k], .056, .044); L(J["el" + k], J["ha" + k], .042, .040); }
+    L(J.hip, J.chest, .125 * W, .135 * W); L(J.chest, J.neck, .135 * W, .06); w.ball(m(J.head), .132 * H * s, col, o); if (C.hat?.k === "hood") L(v.add(J.head, J.hf, -.05), v.add(v.add(J.head, J.hf, -.17), J.hu, .02), .11, .02); if (C.cape) L(v.add(J.neck, J.cf, -.06), v.add(v.add(J.neck, J.cf, -.30), J.up, -.34), .09, .03);
+    if (C.item && !(P.hide > .5)) L(v.add(J.item, J.dir, -.08), v.add(J.item, J.dir, .24), .020, .004); if (C.item2 && !(P.hide2 > .5)) L(v.add(J.item2, J.dir2, -.08), v.add(J.item2, J.dir2, .24), .020, .004); if (eye) for (const k of [-.02, .045]) this.glow(m(v.add(v.add(J.head, J.hf, .11), J.hr, k)), .030, eye, Math.min(1, a * 1.6));
+  }
   /** 武器の軌跡。{ y0, y1＝武器のどこからどこまで, x＝刃の側へのずれ, c＝色, n＝長さ（1/160秒の数）, two＝2つ目の持ち物, from/to＝出す時間 } */
   trail(o) {
     for (const q of Array.isArray(o) ? o : [o]) {

@@ -1,5 +1,5 @@
 // マネキン1体を描く。骨（body.mjs）の上に、決まった立ち絵の色・服・持ち物を付ける。ゆれる物は soft.mjs にまかせる
-import { D, v, clamp, clipOf, joints, sample } from "./body.mjs";
+import { D, v, clamp, clipOf, dirOf, joints, sample } from "./body.mjs";
 import { Pen, T, INK, shade, mixc } from "./pen.mjs";
 import { ITEMS, card, GOLD } from "./items.mjs";
 import { Chain, Sheet, Swing } from "./soft.mjs";
@@ -40,7 +40,7 @@ export class Doll {
   /** ゆれる物を、dt 秒だけ進める */
   step(J, P, dt, t, L) {
     const legs = this.caps(J), body = this.body(J); for (const s of this.sheets) s.s.step(dt, s.f(J, P, s.o), s.legs ? legs : [], t);
-    for (const c of this.chains) { const [r, d] = this.root(J, c.o); if (c.s.o.windBase === undefined) c.s.o.windBase = c.s.o.wind; c.s.o.wind = c.s.o.windBase * (P.wind ?? 1); c.s.step(dt, r, d, c.o.free ? [] : body, t, L); }
+    for (const c of this.chains) { const [r, d] = this.root(J, c.o); if (c.s.o.windBase === undefined) c.s.o.windBase = c.s.o.wind; c.s.o.wind = c.s.o.windBase * (P.wind ?? 1); c.s.step(dt, r, d, c.o.free ? [] : body, t, L, c.o.behind === undefined ? null : { p: J.head, n: J.hf, d: c.o.behind }); }
     for (const k of ["R", "L"]) { const h = J["ha" + k], q = this.was ? v.mul(v.sub(h, this.was["ha" + k]), 1 / dt) : [0, 0, 0], want = v.norm(v.add([0, -1, 0], q, -.35)); this.sv[k] = v.lerp(this.sv[k], want, clamp(dt * 11)); }
     for (const [k, len] of Object.entries(this.C.swing ?? {})) { const s = this.swing[k] ??= new Swing(len); s.step(dt, J["ha" + k]); }
     this.was = J;
@@ -91,7 +91,7 @@ export class Doll {
   head(p, J, P, H) {
     const C = this.C, hood = C.hat?.k === "hood" && !P.nohat, at = (x, y, z) => headAt(J, H, x + (hood && x > .06 ? .024 : 0), y, z), dir = (x, y, z) => headDir(J, x, y, z), hu = J.hu, hr = J.hr;
     p.egg(J.head, hu, hr, [.096 * H, .124 * H, .108 * H], C.face === "plague" ? "#2b2a30" : C.face === "skull" ? "#e6e0cf" : C.white ? "#f2ece2" : C.skin);
-    if (C.hair && !(C.hat?.k === "full")) this.hair(p, J, H, at, dir); if (C.hat && !P.nohat) this.hat(p, J, P, H, at, dir);
+    if (C.hair && !(C.hat?.k === "full")) this.hair(p, J, H, at, dir); if (C.hat && !P.nohat) { if ((P.hk ?? 0) > .004) this.loose(p, J, P, H); else this.hat(p, J, P, H, at, dir); }
     if (C.face === "plague") { p.sweep([at(.075, -.010, 0), at(.17, -.022, 0), at(.27, -.065, 0), at(.35, -.150, 0)], [.062 * H, .050 * H, .032 * H, .008], "#3a383f"); for (const s of [-1, 1]) { p.torus(at(.082, .020, s * .058), dir(.75, 0, s), .030, .009, "#6b6470", { w: .003 }); p.ball(at(.078, .020, s * .054), .026, mixc("#8a4be0", "#e3c4ff", clamp(P.eye ?? 0)), { bare: 1 }); if ((P.eye ?? 0) > .05) p.glow(at(.10, .020, s * .07), .10 + .10 * P.eye, "#b06cff", .7 * P.eye); } return; }
     if (C.face === "skull") { p.egg(at(.030, -.082 - .030 * (P.jaw ?? 0), 0), hu, hr, [.062 * H, .036 * H, .072 * H], "#ddd6c3", { w: .006 }); for (const s of [-1, 1]) { p.egg(at(.086, .004, s * .040), hu, hr, [.026, .029, .018], INK, { bare: 1 }); p.ball(at(.098, .004, s * .040), .008 + .008 * (P.eye ?? 0), "#7fd8ff", { flat: 1 }); if ((P.eye ?? 0) > .05) p.glow(at(.11, .004, s * .04), .08 + .08 * P.eye, "#4db8ff", .8 * P.eye); } p.spike(at(.100, -.048, 0), dir(.3, 1, 0), .032, .012, INK, { bare: 1 }); for (let i = -2; i <= 2; i++) p.box(at(.080 - Math.abs(i) * .006, -.070, i * .015), [.009, .014, .009], "#f5f0e2", { w: .003 }); return; }
     if (C.face === "helm") { p.egg(at(.0, .012, 0), hu, hr, [.112 * H, .142 * H, .128 * H], C.hatC); p.egg(at(.052, .010, 0), hu, hr, [.090, .026, .082], "#171420", { bare: 1 }); for (const s of [-1, 1]) p.ball(at(.128, .010, s * .034), .010, "#8fd0ff", { flat: 1 }); p.limb(at(.10, -.03, 0), at(.085, -.10, 0), .012, .010, shade(C.hatC, .8), { w: .004 }); p.torus(at(-.01, .055, 0), hu, .122 * H, .012, shade(C.hatC, .85), { w: .004 }); return; }
@@ -101,7 +101,7 @@ export class Doll {
     const sm = P.smile ?? C.smile ?? 0; if (P.mouth > .25) p.egg(at(.092, -.074, 0), hu, hr, [.022, .010 + .016 * P.mouth, .012], "#6d1f24", { bare: 1 }); else if (sm) p.sweep([at(.086, -.066 + .012 * (sm - 1), -.034), at(.098, -.080, 0), at(.084, -.060 + .012 * (sm - 1), .038)], .005, "#7d2b2b", { bare: 1 });
     if (C.maskC) p.egg(at(.030, -.052, 0), hu, hr, [.086 * H, .062 * H, .090 * H], C.maskC, { w: .006 });
     if (C.beard) { p.egg(at(.040, -.084, 0), hu, hr, [.074 * H, .050 * H, .068 * H], C.beard, { w: .006 }); p.egg(at(.002, -.045, 0), hu, hr, [.103 * H, .056 * H, .040 * H], C.beard, { w: .005 }); }
-    if (C.specs) { const dn = (P.spec ?? 0), g = (x, y, z) => at(x + dn * .02, y - dn * .045, z); for (const s of C.specs === "mono" ? [1] : [-1, 1]) p.torus(g(.112, -.004, s * .042), J.hf, .034, .006, C.specC ?? "#2a2630", { bare: 1 }); if (C.specs !== "mono") p.limb(g(.105, .002, .075), g(.0, .002, .102), .005, .005, C.specC ?? "#2a2630", { bare: 1, cut: 1 }); }
+    if (C.specs) { const dn = (P.spec ?? 0), sk = clamp(P.sk ?? 0), u0 = dirOf(P.sa ?? 90), f0 = v.norm(v.add(dirOf((P.sa ?? 90) - 90), [0, 0, 1], .7)), L0 = sk > .004 ? this.frame(J, sk, v.add(P.SP, f0, -.11), u0, f0) : J, g = (x, y, z) => headAt(L0, H, x + dn * .02, y - dn * .045, z); for (const s of C.specs === "mono" ? [1] : [-1, 1]) p.torus(g(.112, -.004, s * .042), L0.hf, .034, .006, C.specC ?? "#2a2630", { bare: 1 }); if (C.specs !== "mono") p.limb(g(.105, .002, .075), g(.0, .002, .102), .005, .005, C.specC ?? "#2a2630", { bare: 1, cut: 1 }); }
     if (C.ear) p.ball(at(-.005, -.085, .105), .018, C.ear, { w: .005 });
   }
   hair(p, J, H, at, dir) {
@@ -116,6 +116,10 @@ export class Doll {
     if (o.band) { p.torus(at(-.008, .050, 0), v.add(J.hu, J.hf, -.18), .118 * H, .020, o.band, { w: .005 }); }
     if (o.braid) p.limb(at(.0, -.01, .105), at(-.05, -.09, .10), .028, .032, c, { w: .006 });
   }
+  /** 頭と、別の場所の間（k＝0 頭の上、1＝場所 c）の向きと場所。帽子・眼鏡が頭から外れるときに使う */
+  frame(J, k, c, hu, hf) { const u = v.norm(v.lerp(J.hu, hu, k)), f = v.norm(v.perp(v.lerp(J.hf, hf, k), u)); return { ...J, head: v.lerp(J.head, c, k), hu: u, hf: f, hr: v.norm(v.cross(f, u)) }; }
+  /** 頭から外れた帽子。hk＝離れた度合い、HA＝つばのまん中の場所、ha＝てっぺんの向き（90＝上。回すときは 360 を足す）、haz＝手前への傾き */
+  loose(p, J, P, H) { const hu = dirOf(P.ha ?? 90, P.haz ?? 0), L = this.frame(J, clamp(P.hk), v.add(P.HA, hu, -.077 * H), hu, dirOf((P.ha ?? 90) - 90)); this.hat(p, L, {}, H, (x, y, z) => headAt(L, H, x, y, z), (x, y, z) => headDir(L, x, y, z)); }
   hat(p, J, P, H, at, dir) {
     const o = this.C.hat, sk = this.C.skin; let lift = [0, 0, 0]; if (P.hatU) lift = v.mul(J.hu, P.hatU); const g = (x, y, z) => v.add(at(x, y, z), lift);
     if (o.k === "hood") { p.egg(g(-.030, .018, 0), J.hu, J.hr, [.138 * H, .158 * H, .138 * H], o.c); p.sweep([g(-.09, .09, 0), g(-.16, .07, 0), g(-.20, -.01, 0)], [.075, .050, .018], o.c); if (this.C.face !== "skull") { p.egg(at(.058, -.014, 0), J.hu, J.hr, [.092 * H, .112 * H, .068 * H], sk); } else p.egg(at(.058, -.018, 0), J.hu, J.hr, [.094 * H, .118 * H, .066 * H], "#ece6d6"); if (o.rim) p.torus(at(.020, .004, 0), J.hf, .116 * H, .014, o.rim, { w: .004 }); }
@@ -139,7 +143,7 @@ export class Doll {
 /** 舞台：カメラ・明かり・床・的（まと）・光 */
 export class Stage {
   constructor() {
-    this.gl = new T.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true }); this.scene = new T.Scene(); this.scene.add(new T.HemisphereLight("#ffffff", "#9a8fa0", 1.75)); const s = new T.DirectionalLight("#fff4e0", 2.1); s.position.set(-1.5, 4, 5); this.scene.add(s); this.cam = new T.PerspectiveCamera(12, 1, .1, 60);
+    this.gl = new T.WebGLRenderer({ antialias: true, alpha: false, stencil: true, preserveDrawingBuffer: true }); this.scene = new T.Scene(); this.scene.add(new T.HemisphereLight("#ffffff", "#9a8fa0", 1.75)); const s = new T.DirectionalLight("#fff4e0", 2.1); s.position.set(-1.5, 4, 5); this.scene.add(s); this.cam = new T.PerspectiveCamera(12, 1, .1, 60);
     const c = document.createElement("canvas"); c.width = 8; c.height = 256; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256); for (const [k, q] of [[0, "#857c90"], [.62, "#a49bab"], [.845, "#aea5b3"], [.847, "#8a8093"], [1, "#6f6679"]]) g.addColorStop(k, q); x.fillStyle = g; x.fillRect(0, 0, 8, 256); this.bg = new T.CanvasTexture(c); this.bg.colorSpace = T.SRGBColorSpace; this.scene.background = this.bg;
   }
   /** cast＝人、c＝clip。使う前に呼ぶ */
