@@ -12,11 +12,16 @@ import { HAND } from "./skin";
 
 /**
  * 時間（ミリ秒）。引く：fly＝1枚が飛ぶ時間、gap＝次の1枚までの間、始めるまでの待ちは start＝戦いの始まり、turn＝番の始まり（前の手札が捨て札へ行ってから）、more＝番の途中（出したカードが離れてから）。
- * 出す：out。捨てる：toss と、次の1枚までの間 tossGap。詰める：slide。山札から勝手に出る（狂乱）：auto と、次の1枚までの間 autoGap。何が出たか読めるように、ふつうに出すより長く止める
+ * 出す：out。捨てる：toss と、次の1枚までの間 tossGap。詰める：slide
  */
-const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200, auto: 1300, autoGap: 160 } as const;
+const T = { fly: 400, gap: 85, start: 350, turn: 400, more: 240, out: 620, toss: 300, tossGap: 35, slide: 200 } as const;
+/**
+ * 山札から勝手に出たカード（狂乱）の見せ方（仮の見た目）。中身も狙いも選べないので、何が出たかを読めるように、ふつうに出すより長く止める。
+ * mid＝並びのまん中（ふつうに出すカードの通り道 PASS より左上。自分と敵の体力の数字に重ならない所）。size＝大きさの倍率（1より小さいと、説明の文字が 10 を下回って読めない）。side＝横に並べる間（カードの幅は 104）。
+ * 時間（ミリ秒）：wait＝出てくるまでの待ち（狂乱のカードが、まん中を離れ始めてから）、gap＝次の1枚までの間、ms＝山札を出てから、捨て札に着くまで。stay＝そのうち、まん中で止まり終わる割合。hurry＝敵のターンに入ったら、残りを何倍の速さで飛ばすか
+ */
+const AUTO = { mid: [372, 152], size: 1, side: 106, wait: 370, gap: 160, ms: 1300, stay: 0.75, hurry: 2 } as const;
 const PASS: Pt = [400, 176];        // 出したカードが通る所（自分と敵の間）
-const SIDE = 100;                   // 勝手に出たカードを、横に並べる間（カードの幅は 104×0.92）
 const SMALL = 0.2;                  // 束の中にあるときの大きさ（もとの大きさに対する倍率）
 const BOW = { deal: 86, out: 24, toss: 56 } as const;          // 道が上へふくらむ量
 const TURN = { deal: -58, out: 74, toss: 80 } as const;        // 束にあるときの傾き（度）。飛びながら、まっすぐになる・傾いていく
@@ -30,6 +35,7 @@ interface Place extends Slot { rot: number; down: number }
 interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide" }
 
 let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null, swept = false;      // swept＝手札は、もう捨て札へ飛ばした
+let autos: { el: HTMLElement; leave: number }[] = [];          // まん中に並べている、勝手に出たカード。leave＝まん中を離れる時刻（動き始めてからのミリ秒）
 
 /** 次に無くなるカードは、手札の場所ではなく、ここから飛ばす（handdrag.ts が、離した直後に呼ぶ）。null で取り消す */
 export function leaveFrom(o: Origin | null): void { origin = o; }
@@ -89,6 +95,7 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
  */
 export function sweepHand(stage: HTMLElement): void
 {
+    hurryAuto();
     if (calm() || !places.length) return;
     const start = performance.now(), heap = pileOf(stage, "disc"), count = stage.querySelector('[data-pile="disc"] b');
     showLayer();
@@ -96,6 +103,13 @@ export function sweepHand(stage: HTMLElement): void
     bump(stage, "disc", places.length * T.tossGap, start, T.toss * 0.8);
     if (count) count.textContent = String(Number(count.textContent) + places.length);
     swept = true;
+}
+
+/** まん中に並べているカードを、すぐ捨て札へ飛ばす。「敵のターン」の帯と同じ場所なので、残っていると帯の文字が読めない */
+function hurryAuto(): void
+{
+    for (const x of autos) for (const a of x.el.getAnimations()) { a.currentTime = Math.max(Number(a.currentTime), x.leave); a.playbackRate = AUTO.hurry; }
+    autos = [];
 }
 
 const spanOf = (m: Move): number => m.kind === "deal" ? T.fly : T.slide;
@@ -123,27 +137,33 @@ function plain(p: Slot): HTMLElement
 }
 const pose = (p: Slot, at: Pt, rot: number, size: number): string => { const c = middle(p); return "translate(" + (at[0] - c[0]).toFixed(1) + "px," + (at[1] - c[1]).toFixed(1) + "px) rotate(" + rot.toFixed(1) + "deg) scale(" + size.toFixed(3) + ")"; };
 
-/** 出したカード：まん中へ上がって一瞬止まり、捨て札へ飛ぶ。「1戦1回」のカードは、捨て札へ行かない（heap が null）ので、その場で光って消える */
-function out(p: Slot, from: Origin | null, heap: Pt | null, start: number, by: { pass: Pt; at: number; ms: number; stay: number } = { pass: PASS, at: 0, ms: T.out, stay: 0.5 }): void
+/** 出したカードの、まん中での見せ方。pass＝止まる所、size＝止まったときの倍率、at＝始めるまでの待ち、ms＝始めてから終わるまで、stay＝そのうち、まん中で止まり終わる割合（残りで、捨て札へ飛ぶ） */
+interface Stop { pass: Pt; size: number; at: number; ms: number; stay: number }
+const PLAYED: Stop = { pass: PASS, size: SHOW, at: 0, ms: T.out, stay: 0.5 };
+
+/** 出したカード：まん中へ上がって一瞬止まり、捨て札へ飛ぶ。「1戦1回」のカードは、捨て札へ行かない（heap が null）ので、その場で光って消える。返すのは、動かしている写し */
+function out(p: Slot, from: Origin | null, heap: Pt | null, start: number, by: Stop = PLAYED): HTMLElement
 {
-    const { pass, at, ms, stay } = by, g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3 * T.out / ms;
-    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], pass, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, SHOW, t)) }));
-    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, pass, 0, SHOW), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [pass[0], pass[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, at, ms); return; }
-    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(pass, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(SHOW, SMALL, t ** 0.8)) }));
+    const { pass, size, at, ms, stay } = by, g = plain(p), c = middle(p), a: Origin = from ?? { x: c[0], y: HAND.foot - HAND.h * HAND.big / 2, size: HAND.big, rot: 0 }, rise = 0.3 * T.out / ms;      // rise＝まん中へ着くまでの割合。長く止めるカードも、着くまでの速さは同じにする
+    const up = sample(t => ({ offset: t * rise, transform: pose(p, curve([a.x, a.y], pass, 0, 1 - (1 - t) ** 3), mix(a.rot, 0, t), mix(a.size, size, t)) }));
+    if (!heap) { play(g, [...up, { offset: stay, transform: pose(p, pass, 0, size), filter: "brightness(1)" }, { opacity: 0, transform: pose(p, [pass[0], pass[1] - RISE], 0, FLASH), filter: "brightness(2.4)" }], start, at, ms); return g; }
+    const down = sample(t => ({ offset: mix(stay, 1, t), opacity: t > 0.9 ? 0.5 : 1, transform: pose(p, curve(pass, heap, BOW.out, t ** 1.7), mix(0, TURN.out, t), mix(size, SMALL, t ** 0.8)) }));
     play(g, [...up, ...down], start, at, ms);
+    return g;
 }
 
-/** 山札から勝手に出たカード（狂乱）：山札から1枚ずつ、まん中に並んで出てきて、捨て札へ飛ぶ。中身も狙いも選べないので、何が出たかを見せる（仮の見た目） */
+/** 山札から勝手に出たカード（狂乱）：山札から1枚ずつ、まん中に並んで出てきて、捨て札へ飛ぶ */
 function showAuto(stage: HTMLElement, b: Battle, who: number, me: Person, deck: Pt, heap: Pt, start: number): void
 {
-    const ba = atkBonus(b, who), bg = grdBonus(b, who), n = me.auto.length;
-    me.auto.forEach((c, k) =>
+    const ba = atkBonus(b, who), bg = grdBonus(b, who), weak = !!b.st[who]?.ail?.weak, n = me.auto.length;      // 手札のカードと同じ数字を出す
+    autos = autos.filter(x => x.el.isConnected).concat(me.auto.map((c, k) =>      // 続けて2枚めの狂乱を出したときは、まだ飛んでいる前の分も覚えておく
     {
-        const box = document.createElement("div"), pass: Pt = [PASS[0] + (k - (n - 1) / 2) * SIDE, PASS[1]];
-        box.innerHTML = cardHtml(c, -1, false, { left: 0, top: 0, act: "noop", ba, bg });
-        out({ el: box.firstElementChild as HTMLElement, x: pass[0] - HAND.w / 2, y: pass[1] - HAND.h / 2 }, { x: deck[0], y: deck[1], size: SMALL, rot: TURN.deal }, effDef(c)?.once ? null : heap, start, { pass, at: T.out * 0.6 + k * T.autoGap, ms: T.auto, stay: 0.75 });
-    });
-    if (me.auto.some(c => !effDef(c)?.once)) bump(stage, "disc", (n - 1) * T.autoGap, start, T.out * 0.6 + T.auto * 0.94);
+        const box = document.createElement("div"), pass: Pt = [AUTO.mid[0] + (k - (n - 1) / 2) * AUTO.side, AUTO.mid[1]], at = AUTO.wait + k * AUTO.gap;
+        box.innerHTML = cardHtml(c, -1, false, { left: 0, top: 0, act: "noop", ba, bg, weak });
+        const slot: Slot = { el: box.firstElementChild as HTMLElement, x: pass[0] - HAND.w / 2, y: pass[1] - HAND.h / 2 };
+        return { el: out(slot, { x: deck[0], y: deck[1], size: SMALL, rot: TURN.deal }, effDef(c)?.once ? null : heap, start, { pass, size: AUTO.size, at, ms: AUTO.ms, stay: AUTO.stay }), leave: at + AUTO.ms * AUTO.stay };
+    }));
+    if (me.auto.some(c => !effDef(c)?.once)) bump(stage, "disc", (n - 1) * AUTO.gap, start, AUTO.wait + AUTO.ms * 0.94);
 }
 
 /** 捨てるカード：手札の場所から、捨て札へ、小さくなりながら飛ぶ */

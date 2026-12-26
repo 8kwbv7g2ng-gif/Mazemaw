@@ -1,4 +1,4 @@
-// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動きを、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
+// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動き・山札から勝手に出るカード（狂乱）の見せ方を、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
 // 使い方：npm run build && node tools/e2e-hand.mjs   （CI の npm run check には含めない。画面を残すなら SHOTS=フォルダ）
 import http from "node:http";
 import { readFileSync, existsSync, mkdtempSync } from "node:fs";
@@ -118,19 +118,48 @@ async function touch(p, who)
     ok(who + "短く押しても、いままでどおり出る", (await look(p)).hand === s0.hand - 2, (await look(p)).hand + "枚");
 }
 
-/** ひとり用で、最初の戦いに入る */
-async function solo(p)
+/** 山札から勝手に出るカード（狂乱）：まん中に並べて見せる間も、そのうちに番を終えても、大事な文字を隠さない */
+async function frenzy(p)
+{
+    await wait(p, 1300);
+    const play = async name => p.mouse.click(...at(...await p.evaluate(n => { const e = [...document.querySelectorAll(".card.hand")].find(c => c.querySelector(".nm").textContent === n); return [e.offsetLeft + 28, e.offsetTop + 90]; }, name)));
+    await play("斬撃"); await wait(p, 900);          // エネルギーを使い切るように、先に1枚。残っていると、「ターンを終える？」の聞き返しで、並んだカードが先に消える
+    // 1こまずつ記録する。font＝3枚とも読めるときの説明の文字の大きさ、rest＝3枚が止まっていたこま数、over＝そのとき体力の数字に重なったこま数、band・hid＝敵のターンの帯が見えていたこま数と、その文字に重なったこま数
+    await p.evaluate(() =>
+    {
+        const log = window.log = { font: 0, rest: 0, over: 0, band: 0, hid: 0 }, words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        const near = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, dense = e => Number(getComputedStyle(e).opacity);
+        const frame = () =>
+        {
+            const ghosts = [...document.querySelectorAll(".ghost.hand")].filter(g => dense(g) > 0.3), at = ghosts.map(g => g.firstElementChild.getBoundingClientRect()), band = document.querySelector(".turnband.foe");
+            const fonts = ghosts.map(g => { const m = new DOMMatrix(getComputedStyle(g).transform); return parseFloat(getComputedStyle(g.querySelector(".ln")).fontSize) * Math.hypot(m.a, m.b); }), least = fonts.length === 3 ? Math.min(...fonts) : 0;
+            if (!band && least > 9) { log.font = Math.max(log.font, least); log.rest++; if ([...document.querySelectorAll(".hp")].some(h => at.some(r => near(r, words(h.querySelector("span") ?? h))))) log.over++; }
+            if (band && dense(band) > 0.5) { log.band++; if (at.some(r => near(r, words(band.querySelector("b"))))) log.hid++; }
+            requestAnimationFrame(frame);
+        };
+        frame();
+    });
+    await play("狂乱"); await p.waitForFunction(() => window.log.rest > 2, null, { polling: "raf" }); await shot(p, "frenzy");
+    await p.click("[data-act=end]", F); await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
+    const log = await p.evaluate(() => window.log), x = JSON.stringify(log);
+    ok("勝手に出たカードは、3枚が並び、説明の文字が 10 以上で読める", log.font > 9.95, x);
+    ok("並んだカードは、自分と敵の体力の数字を隠さない", log.rest > 2 && log.over === 0, x);
+    ok("並んでいるうちに番を終えても、「敵のターン」の帯の文字を隠さない", log.band > 2 && log.hid === 0, x);
+}
+
+/** ひとり用で、最初の戦いに入る。デッキは、攻撃と、守り（half を渡せば、そのカード）が半分ずつ */
+async function solo(p, half = null)
 {
     await p.click("[data-act=new]", F); await p.click("[data-act=char][data-id=noa]", F); await p.click("[data-act=charok]", F); await p.click("[data-act=pas]", F); await p.click("[data-act=pasok]", F);
-    await p.evaluate(() =>
+    await p.evaluate(half =>
     {
         const s = JSON.parse(localStorage.getItem("mazemaw-save")), r = s.run ?? s, [x, y] = r.floor.pos[0], m = r.members[0], one = f => m.deck.find(f);
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = r.floor.map.tiles[y + b]?.[x + a]; if (t && t.type !== "wall") t.type = "fight"; }
-        const atk = one(c => c.a > 0 && !c.id), def = one(c => c.g > 0 && !c.id);
+        const atk = one(c => c.a > 0 && !c.id), def = half ?? one(c => c.g > 0 && !c.id);
         m.deck = Array.from({ length: 16 }, (_, i) => ({ ...(i % 2 ? atk : def) }));
         r.rngState = 1;      // 混ぜ方を決めておく。運にまかせると、攻撃か守りが1枚も来ない手札（それぞれ約1.3％）で、確かめが止まる
         localStorage.setItem("mazemaw-save", JSON.stringify(s));
-    });
+    }, half);
     await p.reload({ waitUntil: "load" }); await p.click("[data-act=resume]", F);
     // 引く動きは1秒ほどで終わるので、画面が変わった瞬間に、動いているかを記録する（あとから見に行くと、同時に走らせて遅いとき、終わっていることがある）
     await p.evaluate(() => { window.dealt = false; new MutationObserver(() => { window.dealt ||= document.getAnimations().some(x => x.effect.target.matches(".card.hand") && x.effect.getKeyframes().length > 8); }).observe(document.getElementById("stage"), { childList: true, subtree: true }); });
@@ -153,12 +182,13 @@ async function duo()
 
 try
 {
-    // 3つは別々の画面なので、同時に進める
+    // 4つは別々の画面なので、同時に進める
     const run = (name, f) => f().catch(e => ok(name + "が最後まで動く", false, String(e).slice(0, 300)));
     await Promise.all([
         run("マウスの確かめ", async () => { const p = await open("マウス", false); await solo(p); await mouse(p); }),
         run("指の確かめ", async () => { const p = await open("指", true); await solo(p); await touch(p, ""); }),
         run("2人の確かめ", duo),
+        run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); }),
     ]);
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
