@@ -72,6 +72,13 @@ const tests = {
         s = await until(p, x => x.hand > 2 && !x.strike); ok("2体とも体力が減る", s.foe.join() !== was.foe.join(), was.foe + " → " + s.foe);
         await p.waitForTimeout(400); await end(p); await until(p, x => x.strike); await p.waitForTimeout(400); await p.mouse.click(400, 20); s = await look(p); ok("画面を押すと、とばせる", !s.strike && s.hand > 2, JSON.stringify(s));
     },
+    async aid()
+    {
+        const p = await open("aid"), blue = () => p.evaluate(() => { const c = document.querySelector(".beasts"), k = c.width / 500, d = c.getContext("2d").getImageData(205 * k, 70 * k, 30 * k, 100 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++; return n; });
+        let s = await look(p); ok("攻撃しない獣（亀・鳥）も、いっしょに立つ", s.ink > 3, String(s.ink)); await shot(p, "aid"); await end(p); s = await until(p, x => x.strike); ok("とびかかるのは、攻撃する獣だけ", s.atk.join() === "－14", String(s.atk));
+        s = await until(p, x => x.hand > 2 && !x.strike, 8000); const was = await blue(); let most = 0; for (let i = 0; i < 14; i++) { await p.waitForTimeout(130); most = Math.max(most, await blue()); if (i === 10) await shot(p, "aid-light"); }
+        ok("番の始まりに、主人公へ光を送る", most > was + 500, was + " → " + most); ok("ずっといる獣は、次の番も「ずっと」と出る", await p.$eval("#stage", e => /森の主[^番]*ずっと/.test(e.textContent)));
+    },
     async kill()
     {
         const p = await open("kill"); await end(p); let s = await until(p, x => x.strike, 1500); ok("霊の攻撃で勝つときも、とびかかる", s.strike && s.screen === "battle"); await p.waitForTimeout(550); await shot(p, "kill");

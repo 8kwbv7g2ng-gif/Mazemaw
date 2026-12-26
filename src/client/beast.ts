@@ -1,33 +1,49 @@
 // 召喚獣の霊（2026-12-26 ユーザーが見本 A3 を選んだ。Tools/style-samples/summon-look）：主人公のうしろに、すける大きな姿で立つ。
-// 番の終わりに、敵をすりぬけて消え、次の番に、また現れる。絵は tools/make-summon-art.mjs で作る。絵がまだ無い召喚獣は、札（app.ts の summonsHtml）だけを出す。
+// 番の終わりに、敵をすりぬけて消え、次の番に、また現れる。絵は tools/make-summon-art.mjs で作る。名前・攻・守・残り番数の札（app.ts の summonsHtml）は、別に出る。守りや回復の獣は、番の始まりに、主人公へ光を送る。
 // ルールには関わらない（攻撃は core が計算し終えている）。「動きを減らす」設定の端末では、止まった姿だけを出す
+import bird from "./art/summon/bird.webp";
 import eagle from "./art/summon/eagle.webp";
+import fox from "./art/summon/fox.webp";
+import guard from "./art/summon/guard.webp";
+import king from "./art/summon/king.webp";
+import lord from "./art/summon/lord.webp";
+import phantom from "./art/summon/phantom.webp";
+import pup from "./art/summon/pup.webp";
+import turtle from "./art/summon/turtle.webp";
 import { Battle, Card, effDef, foeHps, foeSt, summonAtk } from "../core";
 import { calm } from "./backdrop";
-import { aims, beastSpot } from "./fightshow";
+import { type Beast, aims, beastSpot } from "./fightshow";
 import { BEAST, SIZE, SKIN } from "./skin";
 import type { Mark } from "./spells";
 
-/** 絵のある召喚獣。コマは横に5つずつ。0〜8＝羽を上げてから下げるまで、9＝とびかかる姿（tools/make-summon-art.mjs の frames と同じ） */
-const ART: Record<string, string> = { "大鷲": eagle };
-const COLS = 5, ROWS = 2, FLY = 9, LEAP = 9;
+/**
+ * 召喚獣の名前（data の summon・ghost）と絵。コマは横に5つずつで、はじめの idle 個が待っている動き（行って戻る）、その次がとびかかる姿（tools/make-summon-art.mjs の flier・walker と同じ）。
+ * rows＝段の数／size＝立つ場所の幅に掛ける大きさ／foot＝足もとが、コマの上から何割の所か（0＝飛んでいる：足もとをそろえない）／beat＝1秒に動く回数
+ */
+interface Look { url: string; idle: number; rows: number; size: number; foot: number; beat: number }
+const flier = (url: string, size: number): Look => ({ url, idle: 9, rows: 2, size, foot: 0, beat: BEAST.flap }), walker = (url: string, rows: number, size: number, foot: number): Look => ({ url, idle: 5, rows, size, foot, beat: BEAST.breath });
+const ART: Record<Beast, Look> & Record<string, Look | undefined> = {
+    "大鷲": flier(eagle, 1), "天翔ける王": flier(king, 1.12), "子狼": walker(pup, 2, 0.80, 0.87), "笛の獣": walker(fox, 2, 0.88, 0.90), "森の主": walker(lord, 2, 0.96, 0.92), "亡霊": walker(phantom, 2, 0.92, 0.94),
+    "守護獣": walker(guard, 1, 0.92, 0.84), "亀": walker(turtle, 1, 0.82, 0.78), "鳥": walker(bird, 1, 0.60, 0.80),
+};
+const COLS = 5;
 
 const images = new Map<string, HTMLImageElement>();
 /** 絵を読む */
 function load(name: string): void
 {
-    const url = ART[name];
+    const url = ART[name]?.url;
     if (!url || images.has(name)) return;
     const im = new Image();
     im.onload = () => { if (back?.isConnected) draw(performance.now()); };      // 「動きを減らす」設定では描き直さないので、読み終わったときに1回描く
     im.src = url; images.set(name, im);
 }
 /** そのデッキで呼べる召喚獣の絵を、読んでおく */
-export function preloadBeasts(deck: readonly Card[]): void { for (const c of deck) load(effDef(c)?.summon?.name ?? ""); }
+export function preloadBeasts(deck: readonly Card[]): void { for (const c of deck) { const d = effDef(c); load(d?.summon?.name ?? d?.ghost?.name ?? ""); } }
 
-/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、born＝現れ始めた時刻 */
-interface Ghost { key: string; name: string; atk: number; born: number }
-let ghosts: Ghost[] = [], raf = 0, last = 0, who = -1;
+/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻 */
+interface Ghost { key: string; name: string; atk: number; aid: "" | "guard" | "heal"; born: number }
+let ghosts: Ghost[] = [], raf = 0, last = 0, who = -1, turn = 0, aided = 0;      // turn＝最後に描いたラウンド、aided＝助ける獣が、光を送り始めた時刻（0＝送っていない）
 let hps: number[] = [], sick = false;                    // 最後に描いたときの、敵の残り体力と、毒や出血があるか
 /** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所 */
 let leap: { start: number; marks: Mark[] } | null = null;
@@ -46,11 +62,13 @@ export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p:
 {
     const now = performance.now(), count: Record<string, number> = {}, old = p !== who ? [] : leap ? ghosts.filter(g => g.atk <= 0) : ghosts;      // とびかかって消えた霊は、また現れる所から
     leap = null; front?.remove();
-    who = b ? p : -1;
+    const same = b !== null && b !== undefined && p === who;
+    if (!same) aided = 0; else if (b.turn > turn && (b.summons ?? []).some(m => m.g > 0 || m.h > 0)) aided = now + BEAST.aidWait * 1000;      // 守りは番の始まり、回復は番の終わりに付く。どちらも、新しいラウンドの画面で見せる
+    who = b ? p : -1; turn = b?.turn ?? 0;
     ghosts = (b?.summons ?? []).filter(m => ART[m.name]).map(m =>
     {
         const base = m.owner + ":" + m.name, k = (count[base] = (count[base] ?? 0) + 1), key = base + ":" + k;
-        return { key, name: m.name, atk: summonAtk(b as Battle, m), born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
+        return { key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
     });
     if (!b || !ghosts.length) { back?.remove(); return; }
     ghosts.forEach(g => load(g.name));
@@ -95,13 +113,21 @@ function sprite(g: CanvasRenderingContext2D, name: string, f: number, x: number,
 {
     const im = images.get(name);
     if (!im?.complete || !im.naturalWidth || alpha <= 0) return;
-    const sw = im.naturalWidth / COLS, sh = im.naturalHeight / ROWS, h = w * sh / sw, k = Math.floor(f), q = f - k;
+    const { idle, rows } = ART[name] as Look, sw = im.naturalWidth / COLS, sh = im.naturalHeight / rows, h = w * sh / sw, k = Math.floor(f), q = f - k;
     const put = (i: number, a: number): void => { if (a > 0) { g.globalAlpha = a; g.drawImage(im, (i % COLS) * sw, Math.floor(i / COLS) * sh, sw, sh, x - w / 2, y, w, h); } };
-    put(k, alpha); put(k + 1, q > 0 && k + 1 < FLY ? alpha * q : 0);
+    put(k, alpha); put(k + 1, q > 0 && k + 1 < idle ? alpha * q : 0);
     g.globalAlpha = 1;
 }
-/** 羽ばたきのコマ。0 → 8 → 0 と行って戻る */
-const flap = (sec: number): number => (1 - Math.cos(sec * BEAST.flap * Math.PI * 2)) / 2 * (FLY - 1);
+/** 待っている動きのコマ。始めから終わりまで、行って戻る */
+const pose = (a: Look, sec: number): number => (1 - Math.cos(sec * a.beat * Math.PI * 2)) / 2 * (a.idle - 1);
+/** 絵の縦と横の比。読み終わるまでは、だいたいの値 */
+const tall = (name: string): number => { const im = images.get(name), a = ART[name]; return im?.naturalWidth && a ? im.naturalHeight / a.rows / (im.naturalWidth / COLS) : 0.857; };
+/** i 番目の霊の場所 [まん中 x, 上の端 y, 幅]。地面に立つ獣は、足もとを床にそろえる */
+function placeOf(i: number): [number, number, number]
+{
+    const x = ghosts[i] as Ghost, a = ART[x.name] as Look, [cx, y, w0] = beastSpot(i, ghosts.length), w = w0 * a.size;
+    return a.foot ? [cx + (ghosts.length > 1 ? 0 : BEAST.walkX), BEAST.stand[Math.min(ghosts.length, 3) - 1]![i]! - w * tall(x.name) * a.foot, w] : [cx, y + (w0 - w) * 0.45, w];
+}
 
 function draw(now: number): void
 {
@@ -112,10 +138,12 @@ function draw(now: number): void
     const t = leap ? (now - leap.start) / 1000 : 0;
     ghosts.forEach((x, i) =>
     {
-        const [cx, y, w] = beastSpot(i, ghosts.length), come = still ? 1 : ease((now - x.born) / 1000 / BEAST.come), order = striking.indexOf(x);
+        if (!images.get(x.name)?.naturalWidth) x.born = now;                          // 絵を読み終わってから、現れる
+        const a = ART[x.name] as Look, [cx, y, w] = placeOf(i), come = still ? 1 : ease((now - x.born) / 1000 / BEAST.come), order = striking.indexOf(x);
         if (leap && order >= 0 && t > order * BEAST.gap) return;                      // とびかかっている霊は、手前の canvas に描く
-        const size = w * (still ? 1 : mix(0.8, 1, come) * (1 + 0.025 * Math.sin(sec * 2.6 + i)));
-        sprite(g, x.name, still ? 4 : flap(sec + i * 0.37), cx, y + (w - size) * 0.45, size, BEAST.alpha * come);
+        const size = w * (still ? 1 : mix(0.8, 1, come) * (a.foot ? 1 : 1 + 0.025 * Math.sin(sec * 2.6 + i)));
+        sprite(g, x.name, still ? Math.floor(a.idle / 2) : pose(a, sec + i * 0.37), cx, y + (w - size) * (a.foot ? tall(x.name) * a.foot : 0.45), size, BEAST.alpha * come);
+        if (aided && x.aid && !still) light(g, (now - aided) / 1000, cx, y + w * 0.45, x.aid, i);
         if (come < 1) { g.globalAlpha = 1 - come; g.strokeStyle = SKIN.foeFx.soul[1]; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, BEAST.floor, 16 + 60 * come, 5 + 17 * come, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     });
     g.restore();
@@ -126,13 +154,26 @@ function draw(now: number): void
     const { marks } = leap;
     striking.forEach((x, i) =>
     {
-        const q = t - i * BEAST.gap, [cx, y, w] = beastSpot(ghosts.indexOf(x), ghosts.length), mark = marks[i];
+        const q = t - i * BEAST.gap, [cx, y, w] = placeOf(ghosts.indexOf(x)), a = ART[x.name] as Look, mark = marks[i];
         if (q <= 0 || !mark) return;
-        const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / 0.32), big = mix(w, BEAST.leapW, go);
-        sprite(f, x.name, LEAP, mix(cx, mark.x + 46, go), mix(y, mark.foot - big * 0.70, go) - Math.sin(Math.PI * go) * 14, big, 0.8 * (1 - gone));
+        const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / 0.32), big = mix(w, a.foot ? BEAST.leapW * 0.72 * a.size : BEAST.leapW, go);
+        sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, 0.8 * (1 - gone));
         cut(f, q - BEAST.hit, mark, i);
     });
     f.restore();
+}
+
+/** 助ける獣：主人公へ光の粒を送り、主人公のうしろを光らせる。守りは青、回復は緑 */
+function light(g: CanvasRenderingContext2D, t: number, x: number, y: number, aid: "guard" | "heal", n: number): void
+{
+    if (t < 0 || t > BEAST.aid) return;
+    const [hx, hy] = BEAST.hero, color = aid === "guard" ? SKIN.defText : SKIN.foeFx.moss[0], halo = ease((t - 0.35) / 0.25) * (1 - ease((t - 0.75) / (BEAST.aid - 0.75)));
+    g.save();
+    if (halo > 0) { const s = g.createRadialGradient(hx, hy, 10, hx, hy, 92); s.addColorStop(0, color); s.addColorStop(1, "transparent"); g.globalAlpha = 0.6 * halo; g.fillStyle = s; g.fillRect(hx - 92, hy - 92, 184, 184); }
+    if (halo > 0 && aid === "guard") { g.globalAlpha = halo; g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, 70 + 8 * ease(t / BEAST.aid), 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = color;
+    for (let i = 0; i < 16; i++) { const q = (t - 0.03 * i) / 0.45; if (q <= 0 || q >= 1) continue; const e = ease(q), s = seed(i + n * 17); g.globalAlpha = Math.sin(Math.PI * q); g.beginPath(); g.arc(mix(x + (s - 0.5) * 60, hx, e), mix(y + (seed(i * 5 + 2) - 0.5) * 50, hy, e) - Math.sin(Math.PI * e) * 34 * s, 2 + 2 * s, 0, 7); g.fill(); }
+    g.restore();
 }
 
 /** 当たった瞬間の、つめあと3本と、散る光 */

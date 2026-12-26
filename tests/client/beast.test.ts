@@ -1,11 +1,25 @@
 // 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
 import { describe, expect, it } from "vitest";
-import { aims, beastSpot, reelOf, stopsAt } from "../../src/client/fightshow";
+import { BEASTS, aims, beastSpot, reelOf, stopsAt } from "../../src/client/fightshow";
 import { BEAST } from "../../src/client/skin";
 import cards from "../../data/cards.json";
+import events from "../../data/events.json";
+import gear from "../../data/gear.json";
+import passives from "../../data/passives.json";
 
 describe("召喚獣の霊", () =>
 {
+    it("データに出てくる召喚獣は、どれも絵がある", () =>
+    {
+        const names = new Set<string>(), walk = (x: unknown): void =>
+        {
+            if (Array.isArray(x)) x.forEach(walk);
+            else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { if (["summon", "ghost", "pup"].includes(k) && v && typeof v === "object" && "name" in v) names.add(String(v.name)); walk(v); }
+        };
+        [cards, events, gear, passives].forEach(walk);
+        expect(names.size).toBeGreaterThanOrEqual(9);
+        expect([...names].filter(n => !(BEASTS as readonly string[]).includes(n))).toEqual([]);
+    });
     it("倒れている敵はねらわず、倒しきったら、次の敵へ向かう", () =>
     {
         expect(aims([10, 10, 10], [0, 12, 30])).toEqual([1, 1, 2]);
