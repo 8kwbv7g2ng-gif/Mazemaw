@@ -279,11 +279,11 @@ python3 Tools/draw-stand/redraw.py line --out 見る絵.png                     
 
 ### 答えに合わせた直し・4回目
 
-2026-12-26 の答え（`docs/shared-decisions.md`）に合わせた絵。ヨハンの仮面は3通りあり、どれにするかは、まだ決まっていない。
+2026-12-26 の答え（`docs/shared-decisions.md`）に合わせた絵。ヨハンの仮面は3通りあり、ユーザーが「つば広の帽子」（`yohan2hat.webp`）に決めた。選ばれなかった2枚も残してある。
 
 | 人 | やり方 |
 |---|---|
-| ヨハン（案2） | 頭ぜんぶを覆う革の仮面に替えた。頭のまわり（全身の絵の x312〜696・y24〜408）を2倍にした下絵（`under/yohanmask.webp`・`yohanmaskhat.webp`）を Claude がコードで描き、画像AIで仕上げて（`again.json` の `yohanmask`・`yohanmaskhat`）、首もと（476,312）を中心に93%に縮めて重ねた。`yohan2.webp`＝革の仮面だけ（おすすめ）、`yohan2hood.webp`＝革の頭巾つき、`yohan2hat.webp`＝つば広の帽子つき。首から下は、3枚とも3回目の絵と同じ |
+| ヨハン（案2） | 頭ぜんぶを覆う革の仮面に替えた。頭のまわり（全身の絵の x312〜696・y24〜408）を2倍にした下絵（`under/yohanmask.webp`・`yohanmaskhat.webp`）を Claude がコードで描き、画像AIで仕上げて（`again.json` の `yohanmask`・`yohanmaskhat`）、首もと（476,312）を中心に93%に縮めて重ねた。`yohan2.webp`＝革の仮面だけ、`yohan2hood.webp`＝革の頭巾つき、**`yohan2hat.webp`＝つば広の帽子つき（決まり）**。首から下は、3枚とも3回目の絵と同じ |
 | ネロ | 1回目の直しの絵（`c3f24df`）に戻し、片眼鏡だけ2回目の物にした。本は、筒のように丸く見えていた左の表紙を平らな板にし、下のまん中に立っていた三角の金具を消した。舞う紙2枚は、形はそのままで、模様と字を描き直した |
 
 3回目の絵は `git show 608b953:Tools/character-src/redraw/yohan2.webp > 前の絵.webp` のように取り出せる。
