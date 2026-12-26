@@ -68,6 +68,12 @@ export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cb
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
 
+/**
+ * 地図の画面の左右のバー「冒険の書きつけ」（sidenotes.ts）の色。明るい紙に、暗い色で書く（金や、うすい補助の文字は、紙の上では読めない）。
+ * paper＝紙、stain＝焼けたふちとしみ、fold＝折り目とすじ／ink＝文字、head＝見出し、go＝進行中など動いている人の状態、sub＝待っている人の状態、down＝倒れている・運ばれている
+ */
+export const NOTE = { paper: "#c4b18b", stain: "#927455", fold: "#3a2c2e", ink: "#14111a", head: "#6b2f2c", go: "#5a3512", sub: "#3f3a40", down: "#701512" } as const;
+
 /** 筆で描く絵（inkart.ts：宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
     light: "#f4ead2",                                             // つや・紙
@@ -101,6 +107,9 @@ export const UNWATCH_TOP = 368;
  * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
  */
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
+
+/** 地図の画面の左右のバー。top・end＝上と下の高さ（上は、上の帯のすぐ下。変更前 70）、logLeft・logW＝右の「出来事」、logFade＝古い文ほど薄くする量（1つごと。変更前 0.09。紙の上では、薄い文字が読みにくい）。左の位置と幅は HUD の mateLeft・mateW */
+export const SIDE = { top: 58, end: 396, logLeft: 652, logW: 136, logFade: 0.05 } as const;
 
 /**
  * 自分の足もとの札（この番だけの効果）の置き場所。w＝ふだんの幅、gap＝札の間（style.css の .tags と同じ）、from〜to＝札が多いときに広げてよい範囲（仮）。
@@ -142,6 +151,7 @@ export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
+    for (const [k, v] of Object.entries(NOTE)) root.style.setProperty("--note-" + k, v);
     root.style.setProperty("--hand-rest", String(HAND.rest));
     root.style.setProperty("--hand-big", String(HAND.big));
     root.style.setProperty("--hand-pick", HAND.pickUp + "px");
