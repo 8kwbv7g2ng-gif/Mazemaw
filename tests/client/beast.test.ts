@@ -1,0 +1,42 @@
+// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
+import { describe, expect, it } from "vitest";
+import { aims, beastSpot, reelOf, stopsAt } from "../../src/client/fightshow";
+import { BEAST } from "../../src/client/skin";
+import cards from "../../data/cards.json";
+
+describe("召喚獣の霊", () =>
+{
+    it("倒れている敵はねらわず、倒しきったら、次の敵へ向かう", () =>
+    {
+        expect(aims([10, 10, 10], [0, 12, 30])).toEqual([1, 1, 2]);
+        expect(aims([10], [5])).toEqual([0]);
+    });
+    it("全部倒したあとの霊も、場所が無くならない（最初の敵の所へ向かう）", () => expect(aims([10, 10], [5])).toEqual([0, 0]));
+    it("1〜3体のどれでも、霊の全身が、描く範囲に入る", () =>
+    {
+        for (let n = 1; n <= 3; n++) for (let i = 0; i < n; i++)
+        {
+            const [x, y, w] = beastSpot(i, n);
+            expect(x - w / 2).toBeGreaterThanOrEqual(0); expect(x + w / 2).toBeLessThanOrEqual(BEAST.w);
+            expect(y).toBeGreaterThanOrEqual(0); expect(y + w * 353 / 412 * 0.87).toBeLessThanOrEqual(BEAST.h);
+        }
+    });
+});
+
+describe("運まかせの、くじ", () =>
+{
+    it("手品の数字の文から、当たりはずれが分かる。強運の2倍も当たり", () =>
+    {
+        expect(reelOf("k259", "－17")).toBe(true);
+        expect(reelOf("k259", "大当たり！ －34")).toBe(true);
+        expect(reelOf("k259", "守り ＋8")).toBe(false);
+        expect(reelOf("k259", "手品")).toBe(false);
+    });
+    it("ほかのカードでは、くじを出さない", () => expect(reelOf("k1", "－6")).toBeNull());
+    it("くじを出すカードは、運まかせのカード", () => expect(cards.cards.find(c => c.id === "k259")).toMatchObject({ name: "手品", gamble: {} }));
+    it("当たりは3つそろい、はずれは最後だけちがう", () =>
+    {
+        expect([0, 1, 2].map(i => stopsAt(i, true))).toEqual([0, 0, 0]);
+        expect([0, 1, 2].map(i => stopsAt(i, false))).toEqual([0, 0, 1]);
+    });
+});

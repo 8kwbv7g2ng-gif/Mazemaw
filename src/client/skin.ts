@@ -129,6 +129,20 @@ export const FIELD = {
     boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, touch: { x: 520, w: 190, gap: 3 },
     fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
+/**
+ * 召喚獣の霊（beast.ts。2026-12-26 ユーザーが見本 A3 を選んだ。数字は Code の案で、仮）。
+ * w・h＝霊を描く範囲／spots＝1体・2体・3体のときの [まん中 x, 上の端 y, 幅]／alpha＝こさ／floor＝現れるときの輪の高さ／come＝現れるまでの秒数／flap＝1秒に羽ばたく回数／frame＝待っている間に描き直す間（ミリ秒）
+ * hit＝とびかかってから当たるまで、gap＝次の霊が続くまで、after＝当たってから敵の番へ進むまで（秒）／leapW＝とびかかる姿の幅／fxH＝とびかかる霊を描く高さ／numY＝ダメージの数字の高さ／top＝上の帯の下のはし（羽は、帯のうしろを通る）／px＝こまかさ
+ */
+export const BEAST = {
+    w: 500, h: 262, spots: [[[268, 32, 240]], [[206, 34, 196], [322, 30, 196]], [[182, 52, 166], [262, 8, 166], [344, 48, 166]]] as [number, number, number][][],
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, after: 0.4, leapW: 300, fxH: 290, numY: 112, top: 53, px: 1.5,
+};
+/**
+ * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／
+ * win・lose＝当たり・はずれを見せ終わるまで（秒）／guard＝押してもとばさない間（ミリ秒。カードを出した指の2度押しで、消えないように）／icon＝絵1つの幅（まわりの空きを含む）／speed＝1秒に流れる絵の数
+ */
+export const REEL = { x: 250, y: 38, w: 300, h: 180, stops: [0.45, 0.65, 0.85], win: 1.3, lose: 1.2, guard: 250, icon: 106, speed: 11, px: 2 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
 export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 
