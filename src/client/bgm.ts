@@ -5,7 +5,7 @@ import lens from "./music/lens.json";
 import map from "./music/map.mp3";
 import shop from "./music/shop.mp3";
 import title from "./music/title.mp3";
-import { placeIn, Track, volumeOf } from "./music";
+import { levelOf, placeIn, Track, volumeOf } from "./music";
 import { prefs } from "./settings";
 
 const FILES: Readonly<Record<Track, string>> = { title, battle, map, shop };
@@ -65,7 +65,7 @@ async function swap(): Promise<void>
     const src = c.createBufferSource(), gain = c.createGain(), from = track === "map" ? mapAt : 0;
     src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + lens[track];
     gain.gain.setValueAtTime(0, c.currentTime);
-    gain.gain.linearRampToValueAtTime(1, c.currentTime + (track === "battle" ? FADE.battle : FADE.in));
+    gain.gain.linearRampToValueAtTime(levelOf(prefs, track), c.currentTime + (track === "battle" ? FADE.battle : FADE.in));
     src.connect(gain).connect(to);
     src.start(0, PAD + from);
     now = { track, src, gain, since: c.currentTime, from };
@@ -94,7 +94,16 @@ export function playMusic(track: Track): void
 }
 
 /** 設定の「音」を変えたとき */
-export const musicChanged = (): void => settle();
+export function musicChanged(): void
+{
+    if (ctx && now)
+    {
+        const g = now.gain.gain;
+        g.cancelScheduledValues(ctx.currentTime);
+        g.setTargetAtTime(levelOf(prefs, now.track), ctx.currentTime, FADE.hush / STEEP);
+    }
+    settle();
+}
 
 /** 最初に1回だけ呼ぶ。ブラウザは、画面を1度押すまで音を出させないので、押されるたびに確かめる */
 export function startMusic(): void

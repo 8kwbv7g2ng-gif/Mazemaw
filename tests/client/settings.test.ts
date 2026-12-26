@@ -30,10 +30,10 @@ describe("設定の表", () =>
     {
         expect(rows.flatMap(r => "key" in r ? [r.key] : []).sort()).toEqual(Object.keys(START).sort());
     });
-    it("5枚のカードに、多くても6項目（2列×3段に収まる数）", () =>
+    it("5枚のカードに、多くても8項目（2列×4段に収まる数）", () =>
     {
         expect(CATEGORIES).toHaveLength(5);
-        for (const c of CATEGORIES) expect(c.rows.length).toBeLessThanOrEqual(6);
+        for (const c of CATEGORIES) expect(c.rows.length).toBeLessThanOrEqual(8);
     });
     it("はじめの値は、まだ選べない番号ではない", () =>
     {
