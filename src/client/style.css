@@ -407,6 +407,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .picks button{flex:1 1 auto;height:40px;padding:0 4px;background:var(--cardBg);color:var(--text);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-head);font-size:14px;white-space:nowrap;cursor:pointer}
 .picks [aria-checked=true]{color:var(--gold);border-color:var(--gold);background:var(--goldBg2);transform:translateY(-3px)}
 .picks [aria-disabled=true]{opacity:.4}
+.setrows.many .picks button{transform:translateY(3px)}.setrows.many .picks [aria-checked=true]{transform:none}     /* 間が6しかないので、選んだ方を上げずに、選んでいない方を下げる */
 .fact{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}
 .settip{position:absolute;left:34px;top:249px;width:732px;height:26px;line-height:26px;white-space:nowrap;overflow:hidden}
 .setcard{position:absolute;top:296px;width:104px;height:136px;padding:8px 0 0;background:var(--cardBg);color:var(--text);border:3px solid var(--ink);border-radius:10px;transform-origin:50% 130%;transform:rotate(var(--r)) translateY(var(--y));transition:transform .15s;display:grid;justify-items:center;align-content:start;box-shadow:0 3px 6px var(--dark);cursor:pointer}
