@@ -1430,9 +1430,9 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは354種（最初のデッキだけの5種と、もう出ない31種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは365種（最初のデッキだけの5種と、もう出ない48種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(354); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(354);
+        expect(CARD_DEFS.length).toBe(365); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(365);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
         expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
@@ -2020,15 +2020,15 @@ describe("Tactician の補助カード", () =>
         const b = fresh(); give(b, id("援護射撃"), id("指揮棒")); playCard(b, 0, 0); expect(b.enemy.hp).toBe(294); playCard(b, 0, 0); expect(b.enemy.hp).toBe(294 - 4 - 3);
         const c = fresh(); give(c, id("追い風"), id("指揮棒"), id("指揮棒")); playCard(c, 0, 0); playCard(c, 0, 0); playCard(c, 0, 0); expect(c.enemy.hp).toBe(300 - 14);
         const d = fresh(); give(d, id("隙を突く"), id("隙を突く")); playCard(d, 0, 0); expect(d.enemy.hp).toBe(293); playCard(d, 0, 0); expect(d.enemy.hp).toBe(293 - 14);
-        const e = fresh(); give(e, id("指揮棒"), id("合わせ技")); playCard(e, 0, 0); playCard(e, 0, 0); expect(e.enemy.hp).toBe(300 - 4 - 18);
+        const e = fresh(); give(e, id("援護射撃"), id("指揮棒"), id("合わせ技")); for (let i = 0; i < 3; i++) playCard(e, 0, 0); expect(e.enemy.hp).toBe(300 - 6 - (4 + 3) - (8 + 3 + 3));      // 合わせ技には、先に出た追撃3が足される
     });
     it("エネルギー付与・次の番のエネルギー", () =>
     {
         const b = fresh(); give(b, id("満月の祈り")); const e0 = b.st[0]!.energy; playCard(b, 0, 0); expect(b.st[0]!.energy).toBe(e0 - 3 + 2 + 2); expect(b.st[0]!.charge).toBe(8);
     });
-    it("8つのレシピと、Tactician の専用カード50枚", () =>
+    it("8つのレシピ", () =>
     {
-        const rs = ["士気高揚|堅陣の号令", "勝負どころ|作戦指示", "蓄える手|満ちる刻", "天啓|満月の祈り", "毒針|腐食の薬", "痺れ薬|混合薬", "援護射撃|追い風", "合わせ技|剣の舞"];
+        const rs = ["鼓舞|守りの号令", "勝負どころ|作戦指示", "力をためる|満ちる刻", "天啓|満月の祈り", "毒針|腐食の薬", "痺れ薬|混合薬", "援護射撃|追い風", "合わせ技|剣の舞"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
         expect(CARD_DEFS.filter(c => c.mergeOnly).length).toBe(40);
     });
@@ -2143,31 +2143,31 @@ describe("レアリティ：強いカードほど報酬に出にくい", () =>
 
 describe("引くカード（キャラごとに2枚）", () =>
 {
-    it("20キャラ×2枚。どのキャラ用かが決まっている。どれも1枚以上引く（見直しで中身を変えた、紅の導き・怒りの呼吸＝エネルギー、鈍い目覚め＝攻撃のほかは）", () =>
+    it("20キャラ×2枚。どのキャラ用かが決まっている。どれも1枚以上引く（見直しで中身を変えた、紅の導き・怒りの呼吸＝エネルギー、鈍い目覚め＝攻撃、毒見役＝守りのほかは）", () =>
     {
         const ds = CARD_DEFS.filter(c => c.by);
         expect(ds.length).toBe(40);
-        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸"]);
+        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard || c.drawPerBuff || c.drawPerEnergy || c.drawPerStatus || c.drawPerFollow)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸", "毒見役"]);
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
-        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "戦況分析")!;
-        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(3);
+        const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "情報収集")!;
+        b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(c.draw);
     });
     it("手札がいっぱいで引けなかったときは、ひとことで知らせる。全部引けたときは出さない", () =>
     {
-        const c = CARD_DEFS.find(x => x.name === "戦況分析")!, max = floors.player.handMax;
+        const c = CARD_DEFS.find(x => x.name === "情報収集")!, n = c.draw ?? 0, max = floors.player.handMax;
         const say = (others: number): string =>
         {
             const r = newRun(3, 1), s = startSoloBattle(r, 0).st[0]!, plain = (n: number) => Array.from({ length: n }, () => ({ a: 1, g: 0, n: 0 }));
             s.energy = 5; s.hand = [{ a: 0, g: 0, n: 0, id: c.id }, ...plain(others)]; s.draw = plain(9);
             const res = applyAction(r, 0, { t: "card", i: 0 });
             if (!res.ok) throw new Error(res.reason);
-            expect(s.hand).toHaveLength(Math.min(max, others + (c.draw ?? 0)));
+            expect(s.hand).toHaveLength(Math.min(max, others + n));
             return res.note.msg;
         };
-        expect(c.draw).toBe(3);
-        expect(say(max - 1)).toMatch(/^手札がいっぱい（10枚まで）　戦況分析：/);       // 頭に出す（長い説明の後ろだと、帯からはみ出す）
-        expect(say(max - 2)).toContain("手札がいっぱい");
-        expect(say(max - 3)).not.toContain("手札がいっぱい");                          // ちょうど10枚。全部引けた
+        expect(n).toBeGreaterThan(1);
+        expect(say(max - 1)).toMatch(/^手札がいっぱい（10枚まで）　情報収集：/);       // 頭に出す（長い説明の後ろだと、帯からはみ出す）
+        expect(say(max - n + 1)).toContain("手札がいっぱい");
+        expect(say(max - n)).not.toContain("手札がいっぱい");                          // ちょうど10枚。全部引けた
     });
     it("パッシブで引く分や、2回出したときの2回目が、いっぱいで引けなかったときも知らせる", () =>
     {

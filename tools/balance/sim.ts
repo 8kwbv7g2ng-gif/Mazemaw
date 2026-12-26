@@ -301,7 +301,7 @@ async function gearRuns(n: number): Promise<void>
 function engine(): void
 {
     applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
-    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
+    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + ((d.drawPerBuff ?? 0) + (d.drawPerEnergy ?? 0) + (d.drawPerStatus ?? 0) + (d.drawPerFollow ?? 0)) * 0.7 + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) + (d.energyPerSkill ?? 0) * 0.7 + (d.buffLess ?? 0) * 0.5 - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
     let worst = 0;
     for (const ch of CHARACTERS)
     {

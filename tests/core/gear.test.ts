@@ -241,10 +241,10 @@ describe("装備とパッシブを、いっしょに使う", () =>
     }
     it("装備の「最初の番のエネルギー」は、「前の番から持ち越したエネルギー」には数えない", () =>
     {
-        const { b, n } = both("firstEnergy", ["kuroe-2B"]);                      // 番の始まりの持ち越しが1以上なら、攻撃＋12
+        const { b, n } = both("firstEnergy", ["kuroe-2B"]);                      // 番の始まりの持ち越しが1以上なら、攻撃が上がる
         expect(n).toBeGreaterThan(0);
         expect(b.st[0]!.energy).toBe(3 + n);
-        expect(atkBonus(b, 0)).toBe(b.bonus![0]!.a);                             // 持ち越しに数えると、ここが12多くなる
+        expect(atkBonus(b, 0)).toBe(b.bonus![0]!.a);                             // 持ち越しに数えると、ここが、その分だけ多くなる
     });
     it("最初の番の守りと、引く枚数は、足し合わさる", () =>
     {
@@ -257,7 +257,7 @@ describe("装備とパッシブを、いっしょに使う", () =>
     it("「付ける毒＋」は、装備の最初の毒にも効く", () =>
     {
         const { b, n } = both("startPoison", ["yohan-1A"]);
-        expect(b.poison).toBe(n + 3);
+        expect(b.poison).toBe(n + (passiveDef("yohan-1A")!.fx.poisonPlus ?? 0));
     });
     it("「召喚獣が戦う番＋」は、装備の獣にも効く", () =>
     {

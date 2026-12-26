@@ -638,12 +638,14 @@ vec3 hourglass(vec3 q, float t)
     float g = R - (0.045 + 0.36 * sqrt(smoothstep(0.02, 0.62, y))); vec3 r = vec3(max(g, y - 0.76) * 0.7, 20.0, q.y); if ((q.y > 0.0 && q.y < 0.06 + 0.52 * t) || q.y < -0.70 + 0.52 * (1.0 - t) - 0.35 * R) r.y = 24.0;
     r = U(r, vec3(cyl(vec3(q.x, y - 0.84, q.z), 0.52, 0.055) - 0.02, 15.0, 0.0)); r = U(r, vec3(cyl(vec3(q.x, y - 0.77, q.z), 0.44, 0.03), 2.0, 0.0)); return U(r, vec3(length(vec3(u.x - 0.45, max(y - 0.80, 0.0), u.y)) - 0.042 - 0.016 * smoothstep(0.12, 0.0, y), 2.0, 0.0));
 }
-/** 丸い薬びん。m＝中の薬の材質 */
-vec3 flask(vec3 q, float m)
+/** 丸い薬びん（ふたの無いもの）。m＝中の薬の材質 */
+vec3 oflask(vec3 q, float m)
 {
     float R = length(q.xz), b = length(q - vec3(0.0, -0.26, 0.0)) - 0.54, n = max(R - 0.16, max(-0.1 - q.y, q.y - 0.66)); vec3 r = vec3(max(smin(b, n, 0.14), -0.76 - q.y) * 0.9, 20.0, q.y); if (q.y < -0.10 + 0.03 * sin(q.x * 9.0)) r.y = m;
-    r = U(r, vec3(length(vec2(R - 0.17, q.y - 0.64)) - 0.055, 20.0, q.y)); r = U(r, vec3(length(vec2(R - 0.175, q.y - 0.36)) - 0.038, 2.0, 0.0)); return U(r, vec3(cyl(q - vec3(0.0, 0.78, 0.0), 0.125 + 0.03 * (q.y - 0.7), 0.12) - 0.02, 15.0, 0.0));
+    r = U(r, vec3(length(vec2(R - 0.17, q.y - 0.64)) - 0.055, 20.0, q.y)); return U(r, vec3(length(vec2(R - 0.175, q.y - 0.36)) - 0.038, 2.0, 0.0));
 }
+/** 丸い薬びん。コルクのふたつき */
+vec3 flask(vec3 q, float m) { return U(oflask(q, m), vec3(cyl(q - vec3(0.0, 0.78, 0.0), 0.125 + 0.03 * (q.y - 0.7), 0.12) - 0.02, 15.0, 0.0)); }
 /** 細い薬びん */
 vec3 vial(vec3 q, float m)
 {
@@ -761,6 +763,35 @@ vec3 needle(vec3 q, float m)
 {
     vec3 r = vec3(cap(q, vec3(-0.95, 0.0, 0.0), vec3(1.25, 0.0, 0.0), 0.105, 0.006), 1.0, 0.0); if (q.x > 0.15 + 0.20 * n3(q * 7.0)) r.y = m;
     r = U(r, vec3(torus(q - vec3(-1.08, 0.0, 0.0), 0.15, 0.052), 2.0, 0.0)); r = U(r, vec3(cylX(q - vec3(-0.86, 0.0, 0.0), 0.125, 0.07), 2.0, 0.0)); return U(r, vec3(min(cap(q, vec3(-1.18, 0.0, 0.0), vec3(-1.62, -0.20, 0.02), 0.03, 0.09), cap(q, vec3(-1.18, 0.0, 0.0), vec3(-1.66, 0.06, -0.02), 0.03, 0.075)), 22.0, 0.0));
+}
+
+/** 銀の皿（真上から見た向き）。毒にふれた所の色が変わっている */
+vec3 plate(vec3 q)
+{
+    float R = length(q.xy), z = q.z + 0.20 * smoothstep(0.50, 0.95, R); vec3 r = vec3(max(R - 0.93, abs(z) - 0.030) * 0.8, 29.0, 0.0); r = U(r, vec3(length(vec2(R - 0.94, z)) - 0.050, 1.0, 0.0)); r = U(r, vec3(max(abs(R - 0.54) - 0.022, abs(z + 0.02) - 0.035) * 0.8, 1.0, 0.0));
+    if (length(q.xy - vec2(0.12, -0.06)) < 0.36 + 0.34 * n3(vec3(q.xy * 3.6, 4.0))) r.y = 21.0; return r;
+}
+/** さじ。すくう所が +x。中に毒が残っている */
+vec3 spoon(vec3 q)
+{
+    vec3 b = q - vec3(0.74, 0.0, 0.0); vec3 r = vec3(max(ell(b, vec3(0.36, 0.25, 0.13)), -ell(b + vec3(0.0, 0.0, 0.08), vec3(0.30, 0.19, 0.11))), 2.0, 0.0); r = U(r, vec3(ell(b - vec3(0.0, 0.0, 0.03), vec3(0.27, 0.17, 0.06)), 21.0, 0.0));
+    r = U(r, vec3(cap(q, vec3(-0.95, 0.0, -0.06), vec3(0.42, 0.0, 0.02), 0.060, 0.040), 2.0, 0.0)); return U(r, vec3(ell(q - vec3(-1.05, 0.0, -0.07), vec3(0.20, 0.11, 0.05)), 2.0, 0.0));
+}
+/** 書きこみだらけの地図。丸・矢じるし・ばつ・文字の行が、余白まで入っている */
+vec3 notedmap(vec3 q)
+{
+    vec3 r = chart(q); vec2 p = q.xy; float z = q.z + 0.07 * sin(q.x * 3.2 + 0.8) - 0.16 * smoothstep(0.85, 1.25, abs(q.x)) + 0.02, d = abs(length((p - vec2(0.80, 0.18)) * vec2(1.0, 1.12)) - 0.31) - 0.026;
+    d = min(d, abs(length((p - vec2(-0.62, -0.26)) * vec2(1.0, 1.25)) - 0.23) - 0.024); d = min(d, cap(vec3(p, 0.0), vec3(-0.36, 0.42, 0.0), vec3(0.34, 0.46, 0.0), 0.024, 0.024)); d = min(d, min(cap(vec3(p, 0.0), vec3(0.34, 0.46, 0.0), vec3(0.18, 0.58, 0.0), 0.024, 0.024), cap(vec3(p, 0.0), vec3(0.34, 0.46, 0.0), vec3(0.20, 0.33, 0.0), 0.024, 0.024)));
+    r = U(r, vec3(max(d, abs(z) - 0.014) * 0.7, 16.0, 0.0));
+    vec2 g = vec2(fract(p.x * 5.5) - 0.5, fract(p.y * 9.0) - 0.5); bool in_ = (p.x < -0.42 && p.x > -1.06 && p.y > 0.16 && p.y < 0.60) || (p.x > 0.02 && p.x < 1.04 && p.y < -0.27 && p.y > -0.62);
+    if (in_) r = U(r, vec3(max(max(abs(g.y + 0.16 * sin(p.x * 60.0)) / 9.0 - 0.017, (abs(g.x) - 0.36) / 5.5), abs(z) - 0.014) * 0.6, 13.0, 0.0)); return r;
+}
+/** 刃先に毒をぬった剣。切っ先が +x */
+vec3 dipped(vec3 q) { vec3 r = greatsword(q); if (r.y == 1.0 && q.x > 1.55 - 0.75 * n3(vec3(q.y * 9.0, 2.0, 5.0))) { r.y = 21.0; r.x -= 0.014; } return r; }
+/** 2人の足首を結ぶ布。はば広の輪と、手前の結び目 */
+vec3 tie(vec3 q)
+{
+    float R = length(q.xz * vec2(0.50, 1.0)); vec3 r = vec3(max(abs(R - 0.36) - 0.040, abs(q.y + 0.04 * sin(q.x * 6.0)) - 0.12) * 0.6, 16.0, 0.0); vec3 k = clothknot((q - vec3(0.0, 0.0, -0.44)) / 0.62); return U(r, vec3(k.x * 0.62, 16.0, 0.0));
 }
 
 // ---- 癒し・弔い・獣・呪いの道具（Cleric） ----

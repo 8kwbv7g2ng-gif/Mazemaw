@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -680,7 +680,7 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (next > 0) tag("次の攻撃＋" + next, SKIN.gold);
     const shade = b.st[pl]?.pwx;
     if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tag("次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold);      // 残影の型：数えが見えないと、いつ引けるか分からない
-    if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk);
+    if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk, (b.counterAll?.includes(pl) ? "全体反撃 " : "反撃 ") + b.counter[pl]);
     if (b.parry?.includes(pl)) tag("受け流し", SKIN.def);
     if (b.taunt === pl) tag("かばい中", SKIN.def);
     // 守りの見直しで足した、番だけの効果。カードを出したあとは、どこにも残らないので、札で知らせる
@@ -690,6 +690,14 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.skillLess) tag("次のスキル コスト－" + t.skillLess, SKIN.gold, "スキル コスト－" + t.skillLess);
     if (t?.keepHand) tag("手札を残す", SKIN.gold);
     if (t?.calm && t.atk === 0) tag("攻撃しなければ、次の番＋" + t.calm + "枚", SKIN.gold, "攻撃なしで次の番＋" + t.calm + "枚");
+    // 補助の見直しで足した分。追撃は、いくつ出るかが、ほかのどこにも出ない（変更前は、追い風を出しても、画面では何も変わらなかった）
+    const chase = assistOf(b, pl);
+    if (chase) tag("追撃 " + chase, SKIN.atk);
+    if (shade?.echo && !t?.echoed) tag("最初の攻撃をくり返す", SKIN.atk, "くり返す");
+    if (t?.hitPoison) tag("攻撃で毒" + t.hitPoison, SKIN.atk);
+    if (t?.atkGuard) tag("攻撃で守り＋" + t.atkGuard, SKIN.def);
+    if (t?.buffLess) tag("次のバフ コスト－" + t.buffLess, SKIN.gold, "バフ コスト－" + t.buffLess);
+    if (t?.folDraw) tag("追撃で引く（あと" + t.folDraw + "枚）", SKIN.gold, "追撃で引く");
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }
 

@@ -1,4 +1,4 @@
-"""カード見直しの案（2026-12-25）。ユーザーの決定：攻めを先に作り、次に守り、そのあとほかの役割へ進む（docs/shared-decisions.md）。
+"""カード見直しの案（2026-12-25）。ユーザーの決定：攻めを先に作り、次に守り、補助と進む（docs/shared-decisions.md）。
 
 1行＝1枚。書き方：
   K(id, だれの, 役目, しるし)                              … 今のカードをそのまま残す（効果・数値・絵とも）
@@ -11,9 +11,10 @@
 DONE＝もう data/ に入れた役割。中身（文・コスト・効果・しるし）は data/cards.json が正なので、ここには「だれの・役目」だけを残す（check.py が data から読む）。
 BEFORE＝作り直す前の、キャラごとの［枚数・効果の種類・引く・エネルギー・ご褒美の外れ％］。data からはもう数えられないので、書き残す。
 """
-DONE = {"attack", "defense"}
+DONE = {"attack", "defense", "support"}
 BEFORE = {"kiri": [19, 11, 3, 1, 40], "zakuro": [14, 12, 2, 0, 62], "kanna": [15, 13, 4, 3, 63], "zanku": [11, 11, 2, 1, 78],
-          "noa": [17, 13, 2, 0, 47], "dario": [20, 15, 2, 0, 54], "berta": [17, 12, 2, 0, 49], "rei": [13, 11, 3, 0, 74]}
+          "noa": [17, 13, 2, 0, 47], "dario": [20, 15, 2, 0, 54], "berta": [17, 12, 2, 0, 49], "rei": [13, 11, 3, 0, 74],
+          "vio": [17, 10, 2, 1, 59], "kuroe": [19, 14, 3, 9, 43], "yohan": [16, 15, 2, 0, 53], "tomoe": [11, 9, 2, 0, 69]}
 CARDS = []
 ROLE = [None]
 def role(r): ROLE[0] = r
@@ -52,38 +53,12 @@ M("k239", "berta", "k3", "k121"); M("k240", "berta", "k124", "k123"); M("k241", 
 
 # ───────── 補助 ─────────
 role("support")
-K("k31", "vio", SET); K("k32", "vio", SET); K("k140", "vio", PAY)
-F("k148", "vio", PAY, "", "攻撃", 2, "12ダメージを与える。この戦いで出したバフカード1枚につき、さらに＋3。", "A buffCount")
-K("k146", "vio", LIVE)
-F("k144", "vio", END, "o", "スキル", 2, "戦いの間に増えた、自分の攻撃と守りを2倍にする。", "doubleBuff")
-F("k308", "vio", DRAW, "d", "スキル", 1, "この番に出したバフカード1枚につき、カードを1枚引く（最大3枚）。", "drawPerBuff")
-N("軍旗", "vio", SET, "o", "強化", 2, "毎番、全員の攻撃＋1。", "power allyRamp", "外す「士気高揚」の、炎の前に立つ旗の絵を使う")
-N("采配の一突き", "vio", END, "", "攻撃", 1, "6ダメージを与える。戦いの間に増えた攻撃が、3倍でのる。", "A buffMult", "指揮棒の先から走る、剣の形の光")
-F("k145", "vio", ENE, "e", "攻撃", 1, "7ダメージを与える。この番、次に出すバフカードのコスト－1。", "A nextBuffCost")
-K("k33", "kuroe", SET); K("k151", "kuroe", SET); K("k156", "kuroe", PAY); K("k155", "kuroe", ENE, "eo"); K("k157", "kuroe", ENE, "eo"); K("k310", "kuroe", ENE, "de")
-F("k309", "kuroe", DRAW, "d", "スキル", 1, "残りのエネルギー1につき、カードを1枚引く（最大3枚）。", "drawPerEnergy")
-N("星降ろし", "kuroe", END, "", "攻撃", "X", "残りのエネルギーをすべて使う。使った1につき、敵全体に9ダメージを与える。", "X aoe", "夜空から落ちてくる、いくつもの星の柱")
-N("時の砂", "kuroe", PAY, "o", "強化", 1, "番の終わりに残ったエネルギー1につき、次の攻撃＋8。", "power restCharge", "器からあふれ、上へのぼっていく金の砂")
-N("月の帳", "kuroe", LIVE, "", "スキル", 1, "守り4を得る。ためた力の半分の守りを得る。", "guardByCharge", "三日月から垂れる、うすい布の幕")
-K("k159", "yohan", SET); K("k160", "yohan", SET); K("k161", "yohan", LIVE); K("k162", "yohan", LIVE, "o"); K("k163", "yohan", SET); K("k164", "yohan", SET); K("k165", "yohan", PAY)
-F("k166", "yohan", END, "o", "スキル", 2, "すべての敵の毒を使い切り、その2倍のダメージを敵全体に与える。", "poisonBurstAll")
-F("k311", "yohan", DRAW, "d", "スキル", 1, "敵に付いている状態異常の種類の数だけ、カードを引く（最低1枚）。", "drawPerStatus")
-N("毒見役", "yohan", LIVE, "o", "強化", 1, "敵が毒でダメージを受けるたび、守り3を得る。", "power poisonGuard", "小さなさじと、色の変わった銀の皿")
-K("k168", "tomoe", SET)
-F("k169", "tomoe", SET, "", "攻撃", 1, "6ダメージを与える。この番、敵が受けるダメージ＋3。", "A vulnNow")
-K("k170", "tomoe", SET, "o"); K("k171", "tomoe", PAY); K("k172", "tomoe", PAY); F("k173", "tomoe", END, "", "攻撃", 2, "12ダメージを与える。この番に出た追撃の合計を、もう1回与える。", "A assistSum")
-F("k174", "tomoe", LIVE, "", "スキル", 1, "守り5を得る。この番、攻撃カードを出すたび、守り2を得る。", "guardPerAtk")
-K("k313", "tomoe", DRAW, "d")
-F("k314", "tomoe", DRAW, "d", "攻撃", 1, "6ダメージを与える。この番、追撃が出るたび、カードを1枚引く（最大2枚）。", "A drawPerAssist")
-N("二人三脚", "tomoe", PAY, "o", "強化", 2, "毎番、最初の攻撃カードを、半分の強さでもう1回くり返す。", "power echo", "並んで走る2つの影。足首が1本のひもで結ばれている")
-K("k149", "vio+kuroe", ENE, "eo"); K("k150", "vio+kuroe", DRAW, "d"); K("k147", "vio+tomoe", SET)
-N("段取り上手", "vio+yohan", ENE, "e", "スキル", 0, "この番、スキルカードを2枚以上出していれば、エネルギー2を得る。", "energyIfSkills", "順番どおりに並べた小瓶と、旗のこま")
-K("k158", "kuroe+tomoe", ENE, "e")
-N("凶星", "kuroe+yohan", PAY, "", "スキル", 1, "ためた力をすべて使い、その半分の数の毒を敵に与える。", "chargeToPoison", "緑に光る星が、瓶の中へ落ちる")
-K("k167", "yohan+tomoe", PAY)
-N("毒塗りの剣", "yohan+tomoe", SET, "", "スキル", 1, "この番、攻撃が当たるたび、敵に毒2を与える。", "poisonPerHit", "細い剣の刃先から、緑のしずくが落ちる")
-K("k307", "all", DRAW, "d"); K("k10", "all", ENE, "e"); K("k20", "all", DRAW, "d")
-N("書きこんだ地図", "all", LIVE, "", "スキル", 1, "守り6を得る。合成1回で、カードを1枚引く。2回で、エネルギー1も得る。", "evolve mapDraw", "余白まで書きこみで埋まった地図")
+K("k31", "vio", SET); K("k32", "vio", SET); K("k140", "vio", PAY); F("k148", "vio", PAY); K("k146", "vio", LIVE); F("k144", "vio", END); F("k308", "vio", DRAW); N("軍旗", "vio", SET); N("采配の一突き", "vio", END); F("k145", "vio", ENE)
+K("k33", "kuroe", SET); K("k151", "kuroe", SET); K("k156", "kuroe", PAY); K("k155", "kuroe", ENE); K("k157", "kuroe", ENE); K("k310", "kuroe", ENE); F("k309", "kuroe", DRAW); N("星降ろし", "kuroe", END); N("時の砂", "kuroe", PAY); N("月の帳", "kuroe", LIVE)
+K("k159", "yohan", SET); K("k160", "yohan", SET); K("k161", "yohan", LIVE); K("k162", "yohan", LIVE); K("k163", "yohan", SET); F("k164", "yohan", SET); K("k165", "yohan", PAY); F("k166", "yohan", END); F("k311", "yohan", DRAW); N("毒見役", "yohan", LIVE)
+K("k168", "tomoe", SET); F("k169", "tomoe", SET); K("k170", "tomoe", SET); F("k171", "tomoe", PAY); K("k172", "tomoe", PAY); F("k173", "tomoe", END); F("k174", "tomoe", LIVE); F("k313", "tomoe", DRAW); F("k314", "tomoe", DRAW); N("二人三脚", "tomoe", PAY)
+K("k149", "vio+kuroe", ENE); K("k150", "vio+kuroe", DRAW); K("k147", "vio+tomoe", SET); N("段取り上手", "vio+yohan", ENE); K("k158", "kuroe+tomoe", ENE); N("凶星", "kuroe+yohan", PAY); K("k167", "yohan+tomoe", PAY); N("毒塗りの剣", "yohan+tomoe", SET)
+K("k307", "all", DRAW); K("k10", "all", ENE); K("k20", "all", DRAW); N("書きこんだ地図", "all", LIVE)
 M("k177", "vio", "k31", "k32"); M("k178", "vio", "k140", "k148"); M("k179", "kuroe", "k33", "k151"); M("k180", "kuroe", "k155", "k157")
 M("k181", "yohan", "k160", "k165"); M("k182", "yohan", "k162", "k164"); M("k183", "tomoe", "k168", "k170"); M("k184", "tomoe", "k171", "k173")
 
@@ -211,5 +186,5 @@ BUILD = {
  "noel": ("大博打", "体力を賭けて大きく当て、減った体力でさらに強くなる", "体力を賭けて引く", "豹変・大胆・賭け事の才"),
 }
 
-# 新しいカード・直すカードのうち、外すカードの絵を使い回すもの（絵と効果が合うもの）
-REUSE = {"炊き出し": "k304", "軍旗": "k141", "あふれる光": "k188", "勝ち癖": "k261", "イカサマ札": "k252"}
+# 新しいカード・直すカードのうち、外すカードの絵を使い回すもの（絵と効果が合うもの。作り終えた役割の分は、新しく描いたので消した）
+REUSE = {"あふれる光": "k188", "勝ち癖": "k261", "イカサマ札": "k252"}

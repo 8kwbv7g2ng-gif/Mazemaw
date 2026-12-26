@@ -174,7 +174,9 @@ describe("敵1体をねらうカードか", () =>
         expect(aimsOne(G(5))).toBe(false);
         expect(aimsOne(C("k37"))).toBe(true);        // 足止め（弱体だけ）
         expect(aimsOne(C("k162"))).toBe(true);       // 痺れ薬（毒と、しびれ）
+        expect(aimsOne(C("k169"))).toBe(true);       // 並び立つ（守りと、敵1体が受けるダメージ＋）
         expect(aimsOne(C("k163"))).toBe(false);      // 毒の霧（敵全体）
+        expect(aimsOne(C("k174"))).toBe(false);      // 背中を預ける（自分の守りだけ）
         expect(aimsOne(C("k115"))).toBe(false);      // 倍返し（受けた攻撃を返す）
         expect(aimsOne(C("k101"))).toBe(true);       // 盾撃ち（守りの数で殴る。攻撃の数字は 0）
         expect(aimsOne(C("k108"))).toBe(false);      // 城壁の砲撃（守りの数で、敵全体を殴る）

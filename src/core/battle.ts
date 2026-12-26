@@ -19,6 +19,10 @@ export interface Pwx { endAtk?: number; gAtk?: { min: number; a: number }; grow?
     hurtAoe?: number;                                                // 痛みの輪：体力を減らすカードを出すたび、敵みんなに
     rampHurt?: number; rampAtk?: number;                             // 修羅道：毎番の始まりに、減る体力と、増える攻撃
     blockEnergy?: number;                                            // 根を張る：番の始まりに、前の番の守りが残っていれば、エネルギー＋
+    allyRamp?: number;                                               // 軍旗：毎番の始まりに、全員の攻撃＋
+    restCharge?: number;                                             // 時の砂：番の終わりに残ったエネルギー1につき、次の攻撃＋
+    poisonGuard?: number;                                            // 毒見役：番の終わりに、毒のダメージを受けた敵1体につき、守り＋
+    echo?: number;                                                   // 二人三脚：毎番、最初の攻撃カードのダメージの何％を、もう1回与えるか
 }
 /**
  * 装備とレリックの、戦いに効く分の合計（gear.ts の battlePerks が作る）。0 は、効果なし。
@@ -67,7 +71,16 @@ export interface Pst
     back?: number;                      // この戦いで、敵に返したダメージの合計（反撃・倍返し・とげなど）
     tauntN?: number;                    // この戦いで出した「かばう」カードの数（無ければ0）
     maxUp?: number;                     // この戦いの間だけの、体力の上限の＋
-    // ここから4つは、この番の間だけ
+    g0?: number;                        // 戦いの始まりの守りの＋（防具）。a0 と同じで、戦いの中で増えた分を知るため（無ければ0）
+    bufN?: number;                      // この戦いで出したバフカードの数（無ければ0）
+    // ここから下は、この番の間だけ（beginRound の先頭で消す）
+    skl?: number;                       // 出したスキルカードの数（段取り上手）
+    buffLess?: number;                  // 次に出すバフカードのコスト－（指揮棒）
+    hitPoison?: number;                 // 攻撃が当たるたびに付ける毒（毒塗りの剣）
+    atkGuard?: number;                  // 攻撃カードを出すたびに得る守り（背中を預ける）
+    fol?: number;                       // 出た追い打ち・追撃のダメージの合計（合わせ技）
+    folDraw?: number;                   // 追い打ち・追撃が出たら引く、残りの枚数（足並みそろえ）
+    echoed?: boolean;                   // 最初の攻撃カードを、もうくり返したか（二人三脚）
     guardPct?: number;                  // これから得る守りが、何％になるか（盾役）
     skillLess?: number;                 // 次に出すスキルカードのコスト－（すり足）
     calm?: number;                      // 攻撃カードを出さずに番を終えると、次の番に多く引く数（引き際）
@@ -312,6 +325,23 @@ export const summonAtk = (b: Battle, m: Summon): number => (m.a > 0 ? (m.a + pv(
 /** 同じ戦いにいる人みんなの攻撃の＋（作戦会議）。あとから入った仲間にも効くように、そのつど数える */
 const auraAtk = (b: Battle): number => b.ps.reduce((n, q) => n + pv(b, q, "auraAtk"), 0);
 
+/** 戦いの中で増えた攻撃と守り（武器・防具・レリックで、はじめから付いている分は入れない。作戦会議の分は入れる） */
+const grownAtk = (b: Battle, p: number): number => Math.max(0, (b.bonus?.[p]?.a ?? 0) - (b.st[p]?.pst?.a0 ?? 0) + auraAtk(b));
+const grownDef = (b: Battle, p: number): number => Math.max(0, (b.bonus?.[p]?.g ?? 0) - (b.st[p]?.pst?.g0 ?? 0));
+
+/** 追い打ち・追撃の強さ（体力が減るほど強く・2倍）。もとが0でも、体力の分だけは働く */
+function followAtk(b: Battle, p: number, base: number): number
+{
+    const per = pv(b, p, "followLostPer");
+    return (base + (per ? Math.floor(Math.max(0, maxHpIn(b, p) - (b.hp[p] ?? 0)) / per) : 0)) * Math.max(1, pv(b, p, "followMult"));
+}
+/** 仲間（1人のときは自分）が攻撃するたびに出る、この人の追撃の強さ。追撃が無い人は0。画面の札にも出す */
+export function assistOf(b: Battle, p: number): number
+{
+    const o = b.st[p]?.pwx, n = (o?.assist ?? 0) + (o?.assistT ?? 0) + pv(b, p, "assist");
+    return n > 0 ? followAtk(b, p, n) : 0;
+}
+
 /** 「手札が全部攻撃なら」のカード（剣の山）が、そのときに出す攻撃。強くした分も同じ割合で増える。ほかのカードは undefined */
 export function allAttackOf(c: Card): number | undefined
 {
@@ -325,11 +355,19 @@ export function handAttack(b: Battle, p: number, i: number): number
     const s = b.st[p], hand = s?.hand ?? [], c = hand[i], d = effDef(c);
     if (!s || !c) return 0;
     const base = hand.every(isAttack) ? allAttackOf(c) ?? c.a : c.a;
-    return base + (d?.perHurt ?? 0) * (s.pst?.hurtN ?? 0) + countAttack(s, d)            // 鈍い目覚めなど：何回数えたかは、ほかに出す所が無いので、数に入れて見せる
+    return base + (d?.perHurt ?? 0) * (s.pst?.hurtN ?? 0) + countAttack(b, p, d)         // 鈍い目覚めなど：何回数えたかは、ほかに出す所が無いので、数に入れて見せる
         + (d?.blockAtk ? Math.floor((s.block + (c.g > 0 && !s.noBlock ? guardOf(s, c.g + grdBonus(b, p) + (d.growG ?? 0) * c.n) : 0)) * d.blockAtk) : 0);       // 盾撃ちなど：このカードで得る守りも足してから殴る
 }
-/** この戦いで数えたことで強くなる分（恨みの一撃＝敵に返したダメージ、守りの槍＝かばった回数） */
-const countAttack = (s: PlayerBattle, d: CardDef | undefined): number => Math.floor((s.pst?.back ?? 0) * (d?.backPct ?? 0) / 100) + (d?.perTaunt ?? 0) * (s.pst?.tauntN ?? 0);
+/**
+ * 数えたことで強くなる分：恨みの一撃＝敵に返したダメージ、守りの槍＝かばった回数、勝負どころ＝出したバフカードの数、合わせ技＝この番の追い打ちと追撃、
+ * 采配の一突き＝戦いの間に増えた攻撃（1倍の分は atkBonus にもう入っているので、ここでは残りだけ）
+ */
+function countAttack(b: Battle, p: number, d: CardDef | undefined): number
+{
+    const t = b.st[p]?.pst;
+    return Math.floor((t?.back ?? 0) * (d?.backPct ?? 0) / 100) + (d?.perTaunt ?? 0) * (t?.tauntN ?? 0) + (d?.perBuff ?? 0) * (t?.bufN ?? 0) + (d?.followSum && !d.followEach ? t?.fol ?? 0 : 0)
+        + (d?.buffMult ? (d.buffMult - 1) * grownAtk(b, p) : 0);
+}
 
 /** 攻撃カードに、いつも足される数（武器・強化・パッシブ）。カードの絵にも、この数を足して出す */
 export function atkBonus(b: Battle, p: number): number
@@ -351,8 +389,7 @@ export function atkBonus(b: Battle, p: number): number
 export function grdBonus(b: Battle, p: number): number
 {
     const g = b.bonus?.[p]?.g ?? 0, half = pv(b, p, "atkToDef");
-    const grown = Math.max(0, (b.bonus?.[p]?.a ?? 0) - (b.st[p]?.pst?.a0 ?? 0) + auraAtk(b));       // 戦いの中で増えた攻撃（武器・レリックの分は入れない）
-    return g + pv(b, p, "defCardG") + (b.st[p]?.pst?.last === "a" ? pv(b, p, "altPlus") : 0) + (half ? Math.floor(grown * half / 100) : 0);
+    return g + pv(b, p, "defCardG") + (b.st[p]?.pst?.last === "a" ? pv(b, p, "altPlus") : 0) + (half ? Math.floor(grownAtk(b, p) * half / 100) : 0);
 }
 /** 次の攻撃1回だけに足される数（ためた力・受けたダメージの分も入れる）。画面に出す */
 export const nextAtkOf = (b: Battle, p: number): number => { const s = b.st[p]; return s ? (s.pwx?.nextAtk ?? 0) + (s.charge ?? 0) + (s.pst?.rage ?? 0) : 0; };
@@ -374,11 +411,29 @@ export function cardCost(b: Battle, p: number, c: Card, noArm = false): number
     let n = base;
     if (t.atk === 0 && s.pas?.length && isAttack(c)) n -= v("firstAtkCost") + (s.block >= v("guardCostMin") ? v("guardCost") : 0);
     if (t.skillLess && cardKind(c) === "skill") n -= t.skillLess;                                    // すり足
-    if (isBuffCard(d) && t.buf === 0) n -= v("firstBuffCost");
+    if (isBuffCard(d)) n -= (t.buf === 0 ? v("firstBuffCost") : 0) + (t.buffLess ?? 0);               // 軍配・指揮棒
     if (isStatusCard(d)) n -= v("statusCost");
     n = Math.max(0, n);
     const less = (isHealCard(d) ? v("healCost") : 0) + (isReviveCard(d) ? v("reviveCost") : 0) + (isBetCard(d) ? v("betCost") : 0);
     return less > 0 && n > 1 ? Math.max(1, n - less) : n;                                             // この3つは、1より下がらない
+}
+
+/**
+ * 次の1枚だけコストが下がる効果（すり足・指揮棒）のうち、このカードで使った物を消す。cost＝構えたパッシブが無いときのコスト。
+ * 無くてもコストが同じなら、使ったことにしない（もとからコスト0のカードや、ほかの効果で0になったカードで、損をさせないため）
+ */
+function spendLess(b: Battle, p: number, c: Card, cost: number): void
+{
+    const t = b.st[p]?.pst, keep: ["skillLess" | "buffLess", number][] = [];
+    if (!t) return;
+    for (const k of ["skillLess", "buffLess"] as const)
+    {
+        const n = t[k];
+        if (!n) continue;
+        delete t[k];
+        if (cardCost(b, p, c, true) <= cost) keep.push([k, n]);                    // 消したまま次を見る（2つとも効いているときに、両方とも「使っていない」にならないように）
+    }
+    for (const [k, n] of keep) t[k] = n;
 }
 
 /** いま出せない理由（出せるなら空）。X のカードは、エネルギーが1つも無いと1回も当たらないので、出せないことにする（カードを無駄にしないように） */
@@ -400,7 +455,7 @@ export function joinBattle(b: Battle, p: number, deck: readonly Card[], rng: Rng
     if (!b.ps.includes(p)) b.ps.push(p);
     b.hp[p] = hp;
     b.st[p] = { draw: rng.shuffle(deck.map(c => ({ ...c }))), disc: [], hand: [], energy: P.energy, block: 0, done: b.turn > 0 };
-    if (pas.length) { const s = b.st[p] as PlayerBattle; s.pas = [...pas]; s.pst = newPst(b.bonus?.[p]?.a ?? 0, coin); }
+    if (pas.length) { const s = b.st[p] as PlayerBattle, g0 = b.bonus?.[p]?.g ?? 0; s.pas = [...pas]; s.pst = { ...newPst(b.bonus?.[p]?.a ?? 0, coin), ...(g0 ? { g0 } : {}) }; }
 }
 
 /** この番、どれかの敵が、その敵のいちばん強い攻撃をしてくるか（しびれて動けない敵は数えない） */
@@ -427,6 +482,7 @@ function openPassives(b: Battle, p: number, rng: Rng): void
     for (const i of liveFoes(b))
     {
         if (v("startPoison")) addPoison(b, p, i, v("startPoison"));
+        if (v("startWeak")) { const st = foeSt(b, i); st.weak = Math.max(st.weak ?? 0, v("startWeak")); }
         if (v("startBleedDmg")) addBleed(b, p, i, { dmg: v("startBleedDmg"), turns: v("startBleedTurns") });
     }
     for (let k = 0; k < v("startSummon"); k++) addSummon(b, p, PUP);
@@ -490,6 +546,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         const rooted = !first && rest > 0 ? s.pwx?.blockEnergy ?? 0 : 0;                                  // 根を張る
         t.carried = carry + Math.max(0, s.nextEnergy ?? 0);
         t.atk = 0; t.buf = 0; t.tu = []; t.soak = 0; delete t.grd; delete t.free1; delete t.last; delete t.guardPct; delete t.skillLess; delete t.calm; delete t.keepG;
+        delete t.skl; delete t.buffLess; delete t.hitPoison; delete t.atkGuard; delete t.fol; delete t.folDraw; delete t.echoed;
         // 引く分は、敵の大技「よろけ」
         s.energy = Math.max(0, P.energy + (s.nextEnergy ?? 0) + (s.powerEnergy ?? 0) + carry + (first ? v("firstEnergy") : v("lateEnergy")) + eq.e + rooted - (s.ail?.daze ?? 0)); s.nextEnergy = 0; s.block = 0; s.done = false; s.dbl = false; if (s.pwx) { s.pwx.cutUsed = false; s.pwx.assistT = 0; if (s.pwx.counter) addCounter(b, p, s.pwx.counter); } s.free = false; s.noBlock = !first && v("lateNoBlock") > 0;
         if (first) openPassives(b, p, rng);
@@ -497,6 +554,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (!first && !b.parry?.includes(p) && sameHitOn(b, p) && onceFight(b, p, "readParry")) (b.parry ??= []).push(p);   // 見切り：番の始まりに受け流しになる（守りの代わりに攻撃を選べるように、先に見せる）
         if (eq.c) addCounter(b, p, eq.c);
         if (v("turnCounter")) addCounter(b, p, v("turnCounter"));
+        if (v("turnPoison")) for (const i of liveFoes(b)) addPoison(b, p, i, v("turnPoison"));                // 毒の連鎖
         if (v("regen")) healHp(b, p, v("regen"));
         gainBlock(b, p, (b.gAll ?? 0) + eq.g + left + (first ? v("startBlock") : 0) + (v("bigHitBlock") && bigHitNow(b) ? v("bigHitBlock") : 0) + t.nextBlock
             + Math.floor(Math.max(0, maxHpIn(b, p) - (b.hp[p] ?? 0)) * v("lostBlock") / 100)
@@ -514,6 +572,7 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         if (px?.coinEach && isUp(b, p)) { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) + px.coinEach; }
         if (!px || !isUp(b, p)) continue;
         if (px.rampAtk) { loseHp(b, p, px.rampHurt ?? 0); addBonus(b, p, px.rampAtk); }                       // 修羅道
+        if (px.allyRamp) for (const q of alive(b)) addBonus(b, q, px.allyRamp);                               // 軍旗
         for (const q of alive(b))
         {
             if (px.regen) healHp(b, q, px.regen);
@@ -616,6 +675,13 @@ function onKills(b: Battle, was: FoeSnap, who: readonly number[]): void
 /** 状態異常の敵か（しびれの敵は、そもそも攻撃しないので見なくてよい） */
 const isSick = (st: { bleed?: Bleed[]; poison?: number; weak?: number }): boolean => (st.bleed?.length ?? 0) > 0 || (st.poison ?? 0) > 0 || (st.weak ?? 0) > 0;
 
+/** 敵みんなに付いている状態異常の種類の数（出血・毒・弱体・しびれ） */
+const statusKinds = (b: Battle): number =>
+{
+    const l = liveFoes(b).map(i => foeSt(b, i));
+    return [l.some(x => x.bleed?.length), l.some(x => x.poison), l.some(x => x.weak), l.some(x => x.stun)].filter(x => x).length;
+};
+
 /** 倒れていて、まだ蘇生できる仲間 */
 const revivable = (b: Battle, p: number): number[] => b.down.filter(q => q !== p && !(b.noRevive ?? []).includes(q));
 
@@ -672,9 +738,10 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     if (def?.hpHits && (b.hp[p] ?? 0) <= 1) return false;                                    // 体力が1しかないと出せない
     if (!canPay(b, p, c)) return false;
     if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, def)) return false;   // 蘇生する仲間がいない（1人なら、代わりに亡霊を呼ぶ）
-    const armed = takeArms(b, p, c, def, cardCost(b, p, c, true));
+    const plain = cardCost(b, p, c, true);                                   // 構えたパッシブ（軍師の知恵）が無いときのコスト。指揮棒などだけで0になるなら、パッシブのほうは使わずに残る
+    spendLess(b, p, c, plain);
+    const armed = takeArms(b, p, c, def, plain);
     if (s.pst) { delete s.pst.free1; delete s.pst.crit; delete s.pst.auto; delete s.pst.full; }
-    if (s.pst?.skillLess && cardKind(c) === "skill" && (def?.cost ?? 1) > 0) delete s.pst.skillLess;         // すり足：もとからコスト0のカードでは、使ったことにしない（損をさせないため）
     s.hand.splice(idx, 1);
     s.energy -= cost;
     if (def?.payBlock) s.block -= def.payBlock;                              // 踏みとどまる
@@ -705,8 +772,9 @@ function countPlayed(b: Battle, p: number, c: Card, def: CardDef | undefined, rn
             px.atkDrawK = (px.atkDrawK ?? 0) + 1;
             if (px.atkDrawK >= px.atkDraw) { px.atkDrawK = 0; if (rng) drawN(s, px.atkDrawN ?? 1, rng); }
         }
-        gainBlock(b, p, v("atkBlock"));
+        gainBlock(b, p, v("atkBlock") + (t.atkGuard ?? 0));                  // 横に立つ・背中を預ける
     }
+    if (cardKind(c) === "skill") t.skl = (t.skl ?? 0) + 1;
     if (c.g > 0)
     {
         t.grd = (t.grd ?? 0) + 1;
@@ -714,7 +782,7 @@ function countPlayed(b: Battle, p: number, c: Card, def: CardDef | undefined, rn
     }
     if (isBuffCard(def))
     {
-        t.buf++;
+        t.buf++; t.bufN = (t.bufN ?? 0) + 1;
         if (v("buffCountN") && t.buf === v("buffCountN")) s.energy += v("buffCountEnergy");
         if (v("buffNextAtk")) { const px = pwxOf(s); px.nextAtk = (px.nextAtk ?? 0) + v("buffNextAtk"); }
     }
@@ -762,21 +830,22 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (rel) { s.charge = 0; s.energy += v("chargeUseEnergy"); }
     const stance = !!def.ifStance && ((b.counter?.[p] ?? 0) > 0 || !!b.parry?.includes(p));            // 先の先
     const px = pwxOf(s);
-    const dnCount = b.down.filter(q => q !== p).length, alone = alive(b).length <= 1, atkdMe = (b.atkd ?? []).includes(p), atkdOthers = (b.atkd ?? []).some(q => q !== p);
+    const dnCount = b.down.filter(q => q !== p).length, alone = alive(b).length <= 1, bo = atkBonus(b, p);
     const extraA = (px.gAtk && s.block >= px.gAtk.min ? px.gAtk.a : 0) + (px.nextAtk ?? 0) + (def.perHandGuard ?? 0) * s.hand.filter(h => h.g > 0).length
         + (def.perSummon ?? 0) * (b.summons?.length ?? 0) + (def.perDown ?? 0) * dnCount + (def.ifDown && dnCount > 0 ? def.ifDown : 0)
-        + ((def.afterAlly && (atkdOthers || (alone && atkdMe))) ? def.afterAlly : 0) + ((def.bothAtk && atkdMe && (atkdOthers || alone)) ? def.bothAtk : 0);
-    let baseA = c.a + ((def.noBlockBonus ?? 0) > 0 && s.block === 0 ? def.noBlockBonus! : 0) + (def.blockAtk ? Math.floor(s.block * def.blockAtk) : 0) + countAttack(s, def0);
+        + (def.afterAlly && b.atkd?.length ? def.afterAlly : 0);              // 隙を突く：この番、もうだれかが攻撃していれば（変更前は、仲間だけ。1人のときだけ自分も数えたので、文と合わなかった）
+    let baseA = c.a + ((def.noBlockBonus ?? 0) > 0 && s.block === 0 ? def.noBlockBonus! : 0) + (def.blockAtk ? Math.floor(s.block * def.blockAtk) : 0) + countAttack(b, p, def0);
+    if (def.xSum) baseA += (c.a + bo) * (x - 1);                              // 星降ろし：使ったエネルギーの分だけ、ダメージと攻撃の＋を足して、1回で当てる（次の攻撃の＋・ためた力は、1回分だけ）
     if (s.hand.every(isAttack)) baseA = allAttackOf(c) ?? baseA;             // 手札が全部攻撃カード
     // 攻撃の回数
-    let hits = def.hpHits ? Math.max(0, hp0 - 1) : (def.xHits ? def.xHits * x : def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n + (stance ? def.ifStance?.hits ?? 0 : 0);
+    let hits = def.hpHits ? Math.max(0, hp0 - 1) : (def.xHits && !def.xSum ? def.xHits * x : def.hits ?? 1) + (def.handHits ?? 0) * others + (def.growHits ?? 0) * c.n + (stance ? def.ifStance?.hits ?? 0 : 0);
     if (atk) { if (c.n > 0 || def.mergeOnly) hits += v("mergedHits"); if (hits >= 2) hits += v("multiHits"); }
     // 運まかせの成功率（運の上乗せ込み）
     const basePct = def.gamble && def.lowPct && isLow(b, p) ? def.lowPct : (def.gamble?.pct ?? 100);
     const pct = !def.gamble || armed.includes("actHit") ? 100 : Math.min(95 + v("luckCap"), basePct + (b.luck?.[p] ?? 0) + (t.missed ? v("missLuck") : 0) + (hp0 === 1 ? v("oneLuck") : 0));
     const bet = isBetCard(def0);
     // ダメージ：足す数を全部足してから、倍率をかける。敵ごとに違う分（出血・毒など）があるので、敵ごとに出す
-    const flat = baseA + atkBonus(b, p) + (def.scaleHand ?? 0) * others + (def.lostHpAdd ?? 0) * Math.max(0, max - hp0) + (def.growA ?? 0) * c.n + (def.perHurt ?? 0) * (t.hurtN ?? 0) + rel + extraA + t.rage
+    const flat = baseA + bo + (def.scaleHand ?? 0) * others + (def.lostHpAdd ?? 0) * Math.max(0, max - hp0) + (def.growA ?? 0) * c.n + (def.perHurt ?? 0) * (t.hurtN ?? 0) + rel + extraA + t.rage
         + (hits >= 2 ? v("multiAtk") : 0) + (def.gamble ? Math.min(v("streakMax"), v("streakAtk") * t.streak) : 0);
     const nextMult = px.nextMult || 1;
     const mine = (n: number): number => (s.ail?.weak ? weaken(n) : n);       // 弱体（敵の大技）：自分のカードの攻撃が弱まる
@@ -790,7 +859,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     {
         if (!atk || (def.hpMax && hp0 > def.hpMax)) return 0;                 // 死中に活：体力が低いときだけ当たる
         const f = foeHp(b, q), st = foeSt(b, q), bled = st.bleed?.length ?? 0;
-        let n = flat + more + (def.perBleed ?? 0) * bled + (def.ifPoison && st.poison ? def.ifPoison : 0) + (bled ? v("vsBleed") : 0) + (st.poison ? v("vsPoison") : 0) + (st.stun ? v("vsStun") : 0);
+        let n = flat + more + (def.perBleed ?? 0) * bled + (def.ifPoison && st.poison ? def.ifPoison : 0) + (bled ? v("vsBleed") : 0) + (st.poison ? v("vsPoison") : 0) + (st.weak || st.stun ? v("vsWeak") : 0);      // 痺れ薬（パッシブ）は、弱体の敵にも効く（変更前は、しびれだけ。しびれるカードは1枚しか無く、めったに働かなかった）
         if (n <= 0) return n;
         if (def.lowHpMult && isLow(b, p)) n *= def.lowHpMult;
         if (def.halfMult && f.hp * 2 <= f.max) n *= def.halfMult;
@@ -817,17 +886,25 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         if (s.pwBleed) addBleed(b, p, q, s.pwBleed);
         if (s.splash && !def.aoe) for (const k of liveFoes(b)) if (k !== q) foeHp(b, k).hp -= Math.floor(total * s.splash / 100);
     };
-    /** 追い打ち・追撃の強さ（体力が減るほど強く・2倍）。もとが0でも、体力の分だけは働く */
-    const follow = (q: number, base: number): number => { const per = pv(b, q, "followLostPer"); return (base + (per ? Math.floor(Math.max(0, maxHpIn(b, q) - (b.hp[q] ?? 0)) / per) : 0)) * Math.max(1, pv(b, q, "followMult")); };
-    const assistHit = (): void =>                                            // アシスト：仲間（一人のときは自分）の攻撃のたびに追撃。攻撃した人も覚える
+    /** 追い打ち・追撃を1回当てる（q＝持ち主）。出た分は、持ち主が数える（合わせ技）。足並みそろえを出していれば、持ち主が引く */
+    const followHit = (q: number, n: number): void =>
     {
-        for (const q of alive(b))
-        {
-            const o = (b.st[q] as PlayerBattle).pwx, n = (o?.assist ?? 0) + (o?.assistT ?? 0) + pv(b, q, "assist");
-            if (n > 0 && (q !== p || alone) && liveFoes(b).length > 0) strike(pickFoe(b, tgt), follow(q, n));
-        }
-        b.atkd = b.atkd ?? []; if (!b.atkd.includes(p)) b.atkd.push(p);
+        if (n <= 0 || liveFoes(b).length === 0) return;
+        strike(pickFoe(b, tgt), n);
+        const o = b.st[q] as PlayerBattle, ot = pstOf(o);
+        ot.fol = (ot.fol ?? 0) + n;
+        if (!ot.folDraw || !rng) return;
+        if (--ot.folDraw <= 0) delete ot.folDraw;
+        if (o.done) ot.nextDraw++; else drawN(o, 1, rng);                    // もう番を終えていたら、次の番に多く引く
     };
+    /** 1回の攻撃のあと：自分の追い打ちと、仲間（1人のときは自分）の追撃。剣の舞は、2人以上でも自分の追撃が出る */
+    const followUps = (): void =>
+    {
+        if (v("followUp") || v("followLostPer")) followHit(p, followAtk(b, p, v("followUp")));
+        for (const q of alive(b)) if (q !== p || alone || def.followEach) followHit(q, assistOf(b, q));
+    };
+    if (def.drawPerFollow) t.folDraw = (t.folDraw ?? 0) + def.drawPerFollow;  // 足並みそろえ・毒塗りの剣は、このカードの攻撃から働く
+    if (def.poisonPerHit) t.hitPoison = (t.hitPoison ?? 0) + def.poisonPerHit;
     let paid = 0;                                                            // このカードで、自分が減らした体力
     const back: [number, number][] = [];                                     // 賭けた体力（人と量）。戻すパッシブのため
     const pay = (q: number, n: number): void => { const l = loseHp(b, q, n); if (q === p) paid += l; back.push([q, l]); };
@@ -869,13 +946,22 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         for (const q of targets)
         {
             if (v("atkPoison")) addPoison(b, p, q, v("atkPoison"));
+            if (t.hitPoison) for (let k = 0; k < eff; k++) addPoison(b, p, q, t.hitPoison);              // 毒塗りの剣：当たるたび
             if (v("vulnNext")) { const st = foeSt(b, q); st.vulnNext = (st.vulnNext ?? 0) + v("vulnNext"); }
         }
         if (onceTurn(b, p, "firstBleedDmg")) for (const q of targets) addBleed(b, p, q, { dmg: v("firstBleedDmg"), turns: v("firstBleedTurns") });
-        const fu = v("followUp") || v("followLostPer") ? follow(p, v("followUp")) : 0;
-        if (fu > 0 && liveFoes(b).length > 0) strike(pickFoe(b, tgt), fu);
-        assistHit();
+        if (px.echo && !t.echoed)                                            // 二人三脚：毎番、最初の攻撃カードのダメージの一部を、もう1回（狙った敵が倒れていたら、次の敵へ）
+        {
+            t.echoed = true;
+            const again = (q: number): number => roundHalfUp(sumOf(q, eff) * (px.echo ?? 0) / 100);
+            if (!def.aoe) { if (!defeated(b)) strike(pickFoe(b, tgt), again(tgt)); }
+            else for (const q of targets) if (foeHp(b, q).hp > 0) strike(q, again(q));
+        }
+        for (let k = 0; k < (def.followEach ? eff : 1); k++) followUps();
+        if (def.followEach && def.followSum && t.fol && !defeated(b)) strike(pickFoe(b, tgt), t.fol);        // 千の連携：出た分の合計を、最後にもう1回（ダメージに足すと、当たる回数だけ重なるので）
+        b.atkd = b.atkd ?? []; if (!b.atkd.includes(p)) b.atkd.push(p);      // この番、もう攻撃した人（隙を突く）
     }
+    if (def.vulnNow) for (const q of targets) { const st = foeSt(b, q); st.vuln = (st.vuln ?? 0) + def.vulnNow; }      // 並び立つ：このカードの攻撃が済んだあとから、敵が余分に受ける
     if (def.bleedBurst)
     {
         let sum = 0;
@@ -913,6 +999,10 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         if (def.power.atk) addBonus(b, p, up(def.power.atk));
         if (def.power.atkDraw) { px.atkDraw = def.power.atkDraw; px.atkDrawN = (px.atkDrawN ?? 0) + 1; }      // 2枚出したら、引く枚数がふえる
         if (def.power.hurtAoe) px.hurtAoe = (px.hurtAoe ?? 0) + def.power.hurtAoe;
+        if (def.power.allyRamp) { const n = up(def.power.allyRamp); px.allyRamp = (px.allyRamp ?? 0) + n; for (const q of alive(b)) addBonus(b, q, n); }      // 軍旗：出した番から増える
+        if (def.power.restCharge) px.restCharge = (px.restCharge ?? 0) + def.power.restCharge;
+        if (def.power.poisonGuard) px.poisonGuard = (px.poisonGuard ?? 0) + def.power.poisonGuard;
+        if (def.power.echo) px.echo = (px.echo ?? 0) + def.power.echo;
         if (def.power.ramp) { px.rampHurt = (px.rampHurt ?? 0) + def.power.ramp.hurt; px.rampAtk = (px.rampAtk ?? 0) + def.power.ramp.atk; }
     }
     if (def.guardToAttack && rng)
@@ -924,7 +1014,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.drawAttack && rng) drawOnly(s, def.drawAttack, rng, isAttack);
     if (!guardFirst) giveGuard();
     if (isCounterCard(def0)) gainBlock(b, p, v("counterCardG"));
-    if (isDefBuffCard(def0)) gainBlock(b, p, v("defBuffG"));
+    if (isBuffCard(def0) || isDefBuffCard(def0)) gainBlock(b, p, v("buffG"));      // 守りの号令（パッシブ）。変更前は、守りのバフカードだけ（いまは3枚しか無く、めったに働かなかった）
     if (def.selfG) gainBlock(b, p, def.selfG);
     if (def.othersG) for (const q of alive(b)) if (q !== p) gainBlock(b, q, def.othersG);
     if (grd > 0 && px.grow && (px.growN ?? 0) < px.grow) { px.growN = (px.growN ?? 0) + 1; addBonus(b, p, 1); }   // 守りを力に：守りカードを出すたび攻撃＋1（上限あり）
@@ -936,6 +1026,9 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.calmDraw) t.calm = (t.calm ?? 0) + def.calmDraw;
     if (def.retain) t.keepHand = true;
     if (def.skillLess) t.skillLess = (t.skillLess ?? 0) + def.skillLess;
+    if (def.buffLess) t.buffLess = (t.buffLess ?? 0) + def.buffLess;
+    if (def.guardPerAtk) t.atkGuard = (t.atkGuard ?? 0) + def.guardPerAtk;
+    if (def.guardByCharge) gainBlock(b, p, Math.floor((s.charge ?? 0) * def.guardByCharge / 100));       // 月の帳
     if (def.assist) px.assistT = (px.assistT ?? 0) + def.assist;
     const addNext = (q: number, n: number): void => { const o = pwxOf(b.st[q] as PlayerBattle); o.nextAtk = (o.nextAtk ?? 0) + n; };
     if (def.nextAtkAll) for (const q of alive(b)) addNext(q, up(def.nextAtkAll));
@@ -1052,6 +1145,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (rng && isReviveCard(def0) && v("reviveDraw")) drawN(s, v("reviveDraw"), rng);
     if (def.draw && rng) drawN(s, def.draw, rng);
     if (def.energy) s.energy += def.energy;
+    if (def.energyPerSkill) s.energy += Math.min(def.energyPerSkill, t.skl ?? 0);                         // 段取り上手（このカード自身は、まだ数えていない）
     if (def.energyIfBig && bigHitNow(b)) s.energy += def.energyIfBig;        // 見切り
     if (def.drawIfBleed && rng && (foeSt(b, tgt).bleed?.length ?? 0) > 0) drawN(s, def.drawIfBleed, rng);      // 攻撃のあとに見る（この攻撃でついた出血も数える）
     if (def.energyIfBleed || def.drawPerBleed)
@@ -1068,6 +1162,8 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         if (def.drawIfHit && t.hitN) drawN(s, def.drawIfHit, rng);
         if (def.drawIfTaunt && b.taunt === p) drawN(s, def.drawIfTaunt, rng);
         if (def.drawGuard) drawOnly(s, def.drawGuard, rng, x => x.g > 0);
+        if (def.drawPerBuff) drawN(s, Math.min(def.drawPerBuff, 1 + t.buf), rng);
+        if (def.drawPerEnergy) drawN(s, Math.min(def.drawPerEnergy, 1 + s.energy), rng);
         if (stance) drawN(s, def.ifStance?.draw ?? 0, rng);
         if (def.drawAll) for (const q of alive(b))
         {
@@ -1076,6 +1172,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         }
     }
     if (def.allyAtk || def.allyDef) for (const q of alive(b)) addBonus(b, q, up(def.allyAtk), up(def.allyDef));
+    if (def.doubleBuff) for (const q of alive(b)) addBonus(b, q, grownAtk(b, q), grownDef(b, q));         // 総力戦
     if (def.charge) s.charge = (s.charge ?? 0) + def.charge + v("chargePlus");
     if (def.nextEnergy) s.nextEnergy = (s.nextEnergy ?? 0) + def.nextEnergy;
     if (def.giveEnergy)
@@ -1084,10 +1181,13 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         if (v("giveSelf")) s.energy += def.giveEnergy;
     }
     if (def.poison) for (const q of targets) addPoison(b, p, q, def.poison);
+    if (def.poisonMult) for (const q of targets) { const st = foeSt(b, q); if (st.poison) st.poison = Math.floor(st.poison * def.poisonMult); }
+    if (def.chargeByPoison) s.charge = (s.charge ?? 0) + (foeSt(b, tgt).poison ?? 0) + v("chargePlus");  // 凶星：このカードで付けた毒も数える
     if (def.weak) for (const q of targets) { const st = foeSt(b, q); st.weak = Math.max(st.weak ?? 0, def.weak + v("weakPlus")); }
     const stuns = !!def.stun && b.kind !== "boss";
     if (stuns) for (const q of targets) { const st = foeSt(b, q); st.stun = Math.max(st.stun ?? 0, def.stun as number); }
-    if (v("statusCoin") && (((def.bleed || def.bleedPerHit) && hit) || def.poison || def.weak || stuns)) { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) + v("statusCoin"); }
+    if (v("statusCoin") && (((def.bleed || def.bleedPerHit || def.poisonPerHit) && hit) || def.poison || def.weak || stuns)) { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) + v("statusCoin"); }
+    if (def.drawPerStatus && rng) drawN(s, Math.min(def.drawPerStatus, statusKinds(b)), rng);             // 薬の調合：このカードの毒を付けてから数える
     if (def.counter) addCounter(b, p, def.counter);
     if (def.counterAll) { b.counterAll = b.counterAll ?? []; if (!b.counterAll.includes(p)) b.counterAll.push(p); }
     if (def.parryVuln) { b.parryVuln = b.parryVuln ?? {}; b.parryVuln[p] = (b.parryVuln[p] ?? 0) + def.parryVuln; }
@@ -1159,7 +1259,7 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
     };
     for (const p of b.ps) { const t = b.st[p]?.pst; if (t) { delete t.dice; delete t.hitN; delete t.parN; } }
     // 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない
-    let bled = 0, bleedOnly = 0;
+    let bled = 0, bleedOnly = 0, ill = 0;                                     // ill＝毒のダメージを受けた敵の数
     const was = foeSnap(b);
     for (let i = 0; i < foeCount(b); i++)
     {
@@ -1169,10 +1269,11 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
         if (d <= 0) continue;
         bled += d; bleedOnly += bl; f.hp -= d;
         for (const x of st.bleed ?? []) if (x.leech && x.by !== undefined && isUp(b, x.by)) healHp(b, x.by, Math.floor(x.dmg / 2));     // 血を吸う刃
-        if (st.poison) st.poison = Math.max(0, st.poison - 1);
+        if (st.poison) { ill++; st.poison = Math.max(0, st.poison - 1); }
         st.bleed = (st.bleed ?? []).map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
     }
     for (const p of alive(b)) { const r = pv(b, p, "bleedLeech"); if (r && bleedOnly > 0) healHp(b, p, Math.floor(bleedOnly * r / 100)); }   // 吸血
+    if (ill) for (const p of alive(b)) gainBlock(b, p, ill * (b.st[p]?.pwx?.poisonGuard ?? 0));             // 毒見役：敵が動く前なので、この番の攻撃から守れる
     onKills(b, was, alive(b));
     if (bled > 0 && defeated(b)) { dropHands(); return { damage: {}, fallen: [], lost: false, bled }; }
     for (const sm of b.summons ?? [])                                                                       // 召喚獣：持ち主の番の終わりに行動
@@ -1187,6 +1288,7 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
         const s = b.st[p] as PlayerBattle, rate = (s.pwx?.endAtk ?? 0) + pv(b, p, "endAtk"), keep = pv(b, p, "blockNextAtk");
         if (keep && isUp(b, p)) { const o = pwxOf(s); o.nextAtk = (o.nextAtk ?? 0) + Math.floor(s.block * keep / 100); }   // 鍛えられた腕：残った守りを、次の攻撃に
         if (rate && isUp(b, p) && s.block > 0 && !defeated(b)) foeHp(b, pickFoe(b)).hp -= Math.floor(s.block * rate / 100);
+        if (s.pwx?.restCharge && s.energy > 0 && isUp(b, p)) s.charge = (s.charge ?? 0) + s.pwx.restCharge * s.energy + pv(b, p, "chargePlus");      // 時の砂（エネルギーは減らないので、貯め上手とも合わせられる）
         if (!isUp(b, p) || !s.pst || s.pst.turn === 0) continue;                                            // 途中から入ったばかりの人は、まだ番が来ていない
         if (s.pst.atk === 0)                                                  // 母の盾・引き際：守りに専念した
         {
@@ -1237,6 +1339,7 @@ export function previewHits(b: Battle, p: number): number[]
     const out = Array.from({ length: foeCount(b) }, () => 0);
     if (!isUp(b, p)) return out;
     const c = JSON.parse(JSON.stringify(b)) as Battle;                       // 1戦に1回のものなどを使ってしまわないように、写しで計算する
+    gainBlock(c, p, (c.st[p]?.pwx?.poisonGuard ?? 0) * liveFoes(c).filter(i => foeSt(c, i).poison).length);      // 毒見役の守りは、敵が動く前に付く
     for (const i of liveFoes(c))
     {
         if (foeHp(c, i).hp <= 0) continue;

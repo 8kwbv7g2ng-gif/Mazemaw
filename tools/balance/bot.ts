@@ -65,7 +65,7 @@ export function makeCtx(b: Battle): Ctx
             if (d?.gamble) gam++;
             if (d?.heal || d?.healAll || d?.revHeal) heal++;
             if (isHurtCard(d)) hurt++;
-            const base = c.a + (d?.blockAtk ?? 0) * BLOCK;                     // 守りの数で殴るカードは、いつもの守りで見積もる
+            const base = c.a + (d?.blockAtk ?? 0) * BLOCK + (d?.perBuff ?? 0) * ((s.pst?.bufN ?? 0) + 1);      // 守りの数で殴るカードは、いつもの守りで見積もる。勝負どころは、もう1枚バフを出すとみる
             if (base > 0) { atk++; hits += d?.xHits ?? h; per.push((base + bo + rise) * h * (d?.gamble ? d.gamble.pct / 100 : 1 + passiveSum(s.pas, "critPct") / 100) / Math.max(1, cardCost(b, p, c))); }
         }
         per.sort((x, y) => y - x);
@@ -133,6 +133,9 @@ function worth(b: Battle, c: Ctx): number
         // 守りの見直しで足した効果：次の番まで残る守り（城壁）・次の番まで残した手札（軽い足取り）・根を張る
         if (s.pst?.keepG) save += Math.min(inc, Math.max(0, s.block - s.pst.soak)) * 0.8 / rough;
         once += s.hand.length * energy * 0.4; more += (x.blockEnergy ?? 0) * energy * 0.7;
+        // 補助の見直しで足した強化：軍旗（全員の攻撃が、毎番増える）・二人三脚・時の砂（使い残しは、番に1つくらい）・毒見役
+        more += (x.allyRamp ?? 0) * n0 * c.hits * apt * rough / 2 + (x.echo ?? 0) / 100 * c.dpt * 0.45 / n0 + (x.restCharge ?? 0) * 0.5;
+        save += (x.poisonGuard ?? 0) * live.filter(i => foeSt(b, i).poison).length * 0.8;
         v += (x.coinEach ?? 0) * rough * 0.25 + (s.pst?.nextBlock ?? 0) * 0.6;
     }
     save += (b.gAll ?? 0) * 0.7 * n0;
@@ -161,7 +164,7 @@ interface Node { b: Battle; path: Act[]; v: number; rank: number; rnd: number }
 
 /** 乱数が関わるカードか（引く・運まかせ）。出したら、見えたものを見て考え直す */
 const isRandom = (d: CardDef | undefined, pas: readonly string[] | undefined): boolean =>
-    !!(d?.gamble || d?.draw || d?.drawAttack || d?.guardToAttack || d?.drawIfBleed || d?.drawPerBleed || d?.redraw || d?.autoplay || d?.cliff || d?.drawIfBlock || d?.drawIfHit || d?.drawIfTaunt || d?.drawGuard || d?.drawAll || d?.ifStance) || passiveSum(pas, "atkDrawN") > 0 || passiveSum(pas, "hurtDraw") > 0 || passiveSum(pas, "reviveDraw") > 0;
+    !!(d?.gamble || d?.draw || d?.drawAttack || d?.guardToAttack || d?.drawIfBleed || d?.drawPerBleed || d?.redraw || d?.autoplay || d?.cliff || d?.drawIfBlock || d?.drawIfHit || d?.drawIfTaunt || d?.drawGuard || d?.drawAll || d?.ifStance || d?.drawPerBuff || d?.drawPerEnergy || d?.drawPerStatus || d?.drawPerFollow) || passiveSum(pas, "atkDrawN") > 0 || passiveSum(pas, "hurtDraw") > 0 || passiveSum(pas, "reviveDraw") > 0;
 
 /** 運まかせの成功率（battle.ts の計算と同じ考え方の、おおよその値） */
 function chanceOf(b: Battle, p: number, d: CardDef): number
@@ -200,7 +203,7 @@ function optionsOf(b: Battle, p: number): Act[]
         const k = (c.id ?? "") + "/" + c.a + "/" + c.g + "/" + c.n;
         if (seen.has(k) || !canPay(b, p, c)) return;
         seen.add(k);
-        const d = effDef(c), aimed = (isAttack(c) || d?.bleed || d?.poison || d?.weak || d?.stun || d?.revHeal || d?.poisonDmg || d?.bleedBurst || d?.extendBleed) && !d?.aoe;
+        const d = effDef(c), aimed = (isAttack(c) || d?.bleed || d?.poison || d?.weak || d?.stun || d?.revHeal || d?.poisonDmg || d?.bleedBurst || d?.extendBleed || d?.poisonMult) && !d?.aoe;
         if (!aimed || live.length < 2) out.push({ t: "card", i }); else for (const e of live) out.push({ t: "card", i, e });
     });
     if (s.energy >= 1)
@@ -231,7 +234,7 @@ function potential(b: Battle, p: number, c: Ctx): number
 const signature = (b: Battle, p: number): string =>
 {
     const s = b.st[p] as PlayerBattle;
-    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.pst?.last ?? "", s.charge ?? 0, s.pwx?.nextAtk ?? 0, s.pst?.guardPct ?? "", s.pst?.skillLess ?? "", b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, b.summons?.length ?? 0, b.taunt ?? "", s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
+    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.pst?.last ?? "", s.charge ?? 0, s.pwx?.nextAtk ?? 0, s.pst?.guardPct ?? "", s.pst?.skillLess ?? "", s.pst?.buffLess ?? "", s.pst?.buf ?? 0, s.pst?.skl ?? 0, s.pst?.hitPoison ?? 0, s.pst?.atkGuard ?? 0, s.pst?.folDraw ?? 0, liveFoes(b).map(i => foeSt(b, i).poison ?? 0).join("/"), b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, b.summons?.length ?? 0, b.taunt ?? "", s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
 };
 
 /** この番の出し方を考える。返すのは、続けて出してよい操作の並び（空なら、番を終える） */
@@ -251,7 +254,7 @@ export function plan(b: Battle, p: number, k: Skill, c: Ctx, rng: Rng): Act[]
             const id = signature(x, p);
             if (next.has(id)) continue;
             const v = ifEnd(x, p, c) + noise(), card = a.t === "card" ? (n.b.st[p] as PlayerBattle).hand[a.i] : undefined, d = effDef(card);
-            const rnd = n.rnd >= 0 ? n.rnd : (a.t === "card" && (isRandom(d, s0.pas) || (card !== undefined && isAttack(card) && passiveSum(s0.pas, "critPct") > 0))) || (a.t === "skill" && a.k === "actRedraw") ? n.path.length : -1;
+            const rnd = n.rnd >= 0 ? n.rnd : (a.t === "card" && (isRandom(d, s0.pas) || (card !== undefined && isAttack(card) && (passiveSum(s0.pas, "critPct") > 0 || !!(n.b.st[p] as PlayerBattle).pst?.folDraw)))) || (a.t === "skill" && a.k === "actRedraw") ? n.path.length : -1;
             next.set(id, { b: x, path: [...n.path, a], v, rank: defeated(x) ? v + 1000 : v + potential(x, p, c), rnd });
         }
         beam = [...next.values()].sort((x, y) => y.rank - x.rank).slice(0, k.beam);

@@ -308,6 +308,20 @@ describe("save（版つきのセーブ）", () =>
         expect(res.run.keep[0]).toEqual([{ from: [was("k123", 0, 8), was("k123", 0, 8)], made: was("k123", 0, 20, 1) }]);
         const old = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 15 })); expect(old.ok && old.run.members[0]!.deck.slice(0, 6)).toEqual(res.run.members[0]!.deck.slice(0, 6));      // 2つ前の版からも、続けて直る
     });
+    it("版17（補助のカードを見直す前）のセーブ：強くなった割合のまま、新しい数字に直して読める。攻撃が守りに変わったカード・守りが無くなったカードも、同じ決まりで直る", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0), was = (id: string, a: number, g: number, n = 0): Card => ({ id, a, g, n });
+        r.members[0]!.deck = [was("k173", 15, 0, 1), was("k169", 14, 0), was("k174", 0, 8), was("k32", 0, 12), was("k150", 0, 0), was("k161", 3, 0), was("k159", 0, 0), was("k129", 0, 0, 1), was("k34", 0, 5), { a: 0, g: 9, n: 1 }];
+        b.st[0]!.hand = [was("k171", 8, 0)]; const t = r.floor.map.tiles.flat().find(x => x.type !== "wall")!; t.stock = [{ sid: "c0", kind: "card", card: was("k308", 0, 4), price: 20 }];
+        r.keep = { 0: [{ from: [was("k31", 0, 3), was("k32", 0, 6)], made: was("k177", 0, 12, 1) }] };
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 17 })); if (!res.ok) throw new Error(res.reason);
+        expect(res.run.v).toBe(SAVE_VERSION);
+        // 期待する数字は、data から計算せずに書く（版16のテストと同じ理由）。数字が変わらなかったカード（k159）・守りのカード（k129）・やめたカード（k34）・ふつうのカードは、そのまま
+        expect(res.run.members[0]!.deck).toEqual([was("k173", 29, 0, 1), was("k169", 0, 14), was("k174", 0, 14), was("k32", 0, 0), was("k150", 0, 3), was("k161", 0, 0), was("k159", 0, 0), was("k129", 0, 0, 1), was("k34", 0, 5), { a: 0, g: 9, n: 1 }]);
+        expect(res.run.solo[0]!.st[0]!.hand).toEqual([was("k171", 12, 0)]); expect(res.run.floor.map.tiles.flat().find(x => x.stock)!.stock).toEqual([{ sid: "c0", kind: "card", card: was("k308", 0, 8), price: 20 }]);
+        expect(res.run.keep[0]).toEqual([{ from: [was("k31", 0, 3), was("k32", 0, 0)], made: was("k177", 0, 10, 1) }]);
+        const old = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 16 })); expect(old.ok && old.run.members[0]!.deck).toEqual(res.run.members[0]!.deck);      // 2つ前の版からも、続けて直る
+    });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {
         const base = JSON.parse(serialize(newRun(1, 2)));

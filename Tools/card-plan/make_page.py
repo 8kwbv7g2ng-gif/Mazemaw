@@ -21,8 +21,7 @@ for r in ROLES:
     for w in WHO[r]:
         cs = []
         for x in PLAN[w]:
-            moved = x["name"] == "世話焼き"                                                  # この絵は「炊き出し」へ移すので、新しく描く
-            art = REUSE.get(x["name"]) if x["name"] in REUSE else None if moved else x["id"]
+            art = x["id"] or REUSE.get(x["name"])                                             # 作り終えた役割は、ゲームに入っているそのカードの絵（使い回すつもりだった絵も、新しく描いたので）
             cs.append(dict(n=x["name"], k=x["kind"], c=x["cost"], t=x["text"], s=x["st"], j=x["job"], f=x["f"], p=pos.get(art), a=x["art"], w=[NAME[q] for q in x["whos"] if q != w] if x["who"] != "all" else ["all"],
                            o=(C[x["id"]]["text"].replace("{a}", str(C[x["id"]]["a"])).replace("{g}", str(C[x["id"]]["g"])) if x["st"] == "直す" and r not in DONE else ""), q=[C[i]["name"] if i != "k245" else "はずれるまで" for i in x.get("pair", [])]))
             if cs[-1]["q"]: cs[-1]["q"] = [next((y["name"] for y in CARDS if y["id"] == i), n) for i, n in zip(x["pair"], cs[-1]["q"])]

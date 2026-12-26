@@ -58,10 +58,14 @@ import type { EventStep } from "./events";
  * 17 …… 守りのカードを見直した（2026-12-26）。形は同じで、数字の基本が変わった守りのカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦いに counterAll・parryVuln と、half（敵の攻撃が半分になる残りの番の数）、
  *        戦っている人の pst に、守りの新しい効果の印（keepG・keepHand・calm・guardPct・skillLess など）が増えた。やめたカードは、版16と同じで、持っている分はそのまま使える。
  *        （16 → 17 の変換：版16と同じ所をたどって直す。攻撃と守りが入れかわったカードもあるので、前の数字がどれだけ強くなっていたか（割合）を、新しい攻撃と守りの両方に掛ける）
+ * 18 …… 補助のカードを見直した（2026-12-26）。形は同じで、数字の基本が変わった補助のカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦っている人の pst に、
+ *        戦いの始まりの守りの＋ g0・出したバフカードの数 bufN と、番の間だけの印（buffLess・hitPoison・atkGuard・fol・folDraw など）、pwx に allyRamp・restCharge・poisonGuard・echo が増えた。
+ *        やめたカードは、版16・17と同じで、持っている分はそのまま使える。
+ *        （17 → 18 の変換：版17と同じ直し方。g0・bufN が無い、戦いの途中のセーブは、0 として読む）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -439,6 +443,44 @@ const RENEWED17 = new Map<string, readonly [number, number, number, number]>([
     ["k304", [0, 3, 0, 2]]      // 世話焼き
 ]);
 
+/** 版18で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED18 = new Map<string, readonly [number, number, number, number]>([
+    ["k20", [8, 0, 9, 0]],      // 速攻
+    ["k32", [0, 6, 0, 0]],      // 守りの号令
+    ["k140", [7, 0, 10, 0]],      // 作戦指示
+    ["k144", [0, 5, 0, 12]],      // 総力戦
+    ["k145", [7, 0, 10, 0]],      // 指揮棒
+    ["k146", [0, 6, 0, 7]],      // 完璧な布陣
+    ["k147", [6, 0, 9, 0]],      // 戦術眼
+    ["k148", [15, 0, 20, 0]],      // 勝負どころ
+    ["k149", [0, 5, 0, 0]],      // 号令一下
+    ["k150", [0, 0, 0, 3]],      // 星読み
+    ["k155", [0, 4, 0, 7]],      // 天啓
+    ["k156", [12, 0, 17, 0]],      // 流星の一撃
+    ["k158", [8, 0, 11, 0]],      // 予言の矢
+    ["k160", [3, 0, 4, 0]],      // 毒針
+    ["k161", [3, 0, 0, 0]],      // 弱化の薬
+    ["k163", [0, 0, 0, 3]],      // 毒の霧
+    ["k164", [4, 0, 0, 0]],      // 混合薬
+    ["k166", [0, 5, 0, 6]],      // 毒爆発
+    ["k167", [8, 0, 10, 0]],      // 蝕む刃
+    ["k168", [7, 0, 10, 0]],      // 援護射撃
+    ["k169", [7, 0, 0, 7]],      // 並び立つ
+    ["k170", [0, 4, 0, 7]],      // 追い風
+    ["k171", [4, 0, 6, 0]],      // 剣の舞
+    ["k172", [8, 0, 10, 0]],      // 隙を突く
+    ["k173", [12, 0, 23, 0]],      // 合わせ技
+    ["k174", [0, 4, 0, 7]],      // 背中を預ける
+    ["k177", [0, 6, 0, 5]],      // 総司令の采配
+    ["k178", [15, 0, 20, 0]],      // 決戦の合図
+    ["k180", [0, 6, 0, 5]],      // 夜明けの祝福
+    ["k181", [7, 0, 8, 0]],      // 致死の毒
+    ["k183", [0, 6, 0, 7]],      // 共鳴する刃
+    ["k184", [6, 0, 8, 0]],      // 千の連携
+    ["k308", [0, 2, 0, 4]],      // 戦況分析
+    ["k314", [6, 0, 0, 8]]      // 足並みそろえ
+]);
+
 /**
  * セーブの中の、数字が変わったカードを直す。カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。
  * 書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す（fix が、直したカードを返す。直さないカードなら null）。
@@ -460,14 +502,15 @@ const renew16 = (old: unknown): unknown => renewCards(old, (id, a, g) =>
     return to ? { a: to[0] > 0 ? roundHalfUp(a * to[2] / to[0]) : a, g: to[1] > 0 ? roundHalfUp(g * to[3] / to[1]) : g } : null;
 });
 
-/** 版17：攻撃のカードが守りのカードに変わったもの（空振り誘いなど）もあるので、前の数字のどちらかから「何倍に強くなっていたか」を出し、新しい攻撃と守りの両方に掛ける */
-const renew17 = (old: unknown): unknown => renewCards(old, (id, a, g) =>
+/** 版17から：攻撃のカードが守りのカードに変わったもの（空振り誘いなど）もあるので、前の数字のどちらかから「何倍に強くなっていたか」を出し、新しい攻撃と守りの両方に掛ける */
+const renewBy = (table: ReadonlyMap<string, readonly [number, number, number, number]>) => (old: unknown): unknown => renewCards(old, (id, a, g) =>
 {
-    const to = RENEWED17.get(id);
+    const to = table.get(id);
     if (!to) return null;
     const up = to[0] > 0 ? a / to[0] : to[1] > 0 ? g / to[1] : 1;      // 前は数字が無かったカードは、強くなった割合が分からないので、もとの数字にする
     return { a: roundHalfUp(to[2] * up), g: roundHalfUp(to[3] * up) };
 });
+const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18);
 
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
@@ -505,6 +548,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     13: old => ({ ...old, v: 14 }),
     15: old => ({ ...(renew16(old) as Record<string, unknown>), v: 16 }),
     16: old => ({ ...(renew17(old) as Record<string, unknown>), v: 17 }),
+    17: old => ({ ...(renew18(old) as Record<string, unknown>), v: 18 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};
