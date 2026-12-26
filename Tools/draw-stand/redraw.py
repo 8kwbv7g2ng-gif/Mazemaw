@@ -2,7 +2,8 @@
 python3 redraw.py draw <モデルの場所> <作業の場所> [kiri,carlo2] [--seed 3]   下絵から描く。1枚 3〜5分。一部だけの描き直し（parts）も、続けて描く
 python3 redraw.py cut <作業の場所> [kiri,carlo2]                              背景を消して、Tools/character-src/redraw/ に書き出す
 python3 redraw.py line [--out 見る絵.png]                                     20人を、身長どおりに同じものさしで並べる
-中身（指示の文・番号・直し・頭と足の場所）は redraw.json。下絵は Tools/character-src/redraw/under/"""
+中身（指示の文・番号・直し・頭と足の場所）は redraw.json。下絵は Tools/character-src/redraw/under/
+2回目の直しの文と、いまの頭と足の場所は again.json（draw には yohan1・zanku2・beast のように書く）。2回目に手で直した人は、cut しても、いまの絵を消さないように、作業の場所へ書き出す"""
 import argparse
 import json
 from pathlib import Path
@@ -16,12 +17,16 @@ import puppet
 
 BOOK = json.loads((ideas.HERE / "redraw.json").read_text())
 PICS = BOOK["pics"]
+AGAIN = json.loads((ideas.HERE / "again.json").read_text())      # 2回目の直し。draw＝新しく描いた絵の文、now＝いまの絵の頭と足の場所
+ALL = PICS | AGAIN["draw"]
 OUT = ideas.SRC / "redraw"
 
 
 def under(name, v):
-    """下絵。look のある案は、確定した人の絵（絵柄と向きの見本）だけを渡す"""
-    return ideas.look(*v["look"]) if "look" in v else Image.open(OUT / "under" / f"{name}.webp").convert("RGB")
+    """下絵。look のある案は、確定した人の絵（絵柄と向きの見本）だけを渡す。face があれば、その人の前の絵から切り出した顔も渡す"""
+    def read(k):
+        return Image.open(OUT / "under" / f"{k}.webp").convert("RGB")
+    return [ideas.look(*v["look"]) if "look" in v else read(name)] + ([read(v["face"])] if "face" in v else [])
 
 
 def tone(im, gains):
@@ -53,17 +58,17 @@ def ground(im, was, to):
 
 def draw(model, work, names, seed):
     import draw as flux                                       # 画像AIの部品は、描くときだけ読む
-    jobs = {k: PICS[k] for k in names} | {p["name"]: p for k in names for p in PICS[k].get("parts", [])}
+    jobs = {k: ALL[k] for k in names} | {p["name"]: p for k in names for p in ALL[k].get("parts", [])}
     emb = flux.read(model, {k: v["say"] for k, v in jobs.items()})
     pipe = flux.pipe(model)
 
     def make(k, s=None):
         v = jobs[k]
-        return flux.run(pipe, [under(k, v)], emb[k], v["w"], v["h"], s or v["seed"]).convert("RGB")
+        return flux.run(pipe, under(k, v), emb[k], v["w"], v["h"], s or v["seed"]).convert("RGB")
     for k in names:
         im = make(k, seed)
         if not seed:                                          # 番号を変えると絵が変わるので、一部だけの描き直しは、決めた番号のときだけ
-            for p in PICS[k].get("parts", []):
+            for p in ALL[k].get("parts", []):
                 if "box" in p:
                     part = make(p["name"])
                     if "bg" in p:
@@ -174,12 +179,13 @@ def finish(raw, fix):
 
 
 def line(out):
-    """いまの20人：確定した人、選ばれた案（マリン）、描き直した絵（3案ある人は、おすすめ）"""
+    """いまの20人：確定した人と、描き直した絵（3案ある人は、おすすめか、決まった案）"""
     who, row = ideas.BOOK["tall"], []
     for i in sorted(who, key=lambda i: -who[i]["cm"]):
-        k = next((k for k in (i, f"{i}{BOOK['best'].get(i)}") if k in PICS), None)
+        best = f"{i}{BOOK['best'].get(i)}"
+        k = next(((k, a) for a in (AGAIN["now"], PICS) for k in (i, best) if k in a), None)
         if k:
-            row.append((i, OUT / f"{k}.webp", PICS[k]))
+            row.append((i, OUT / f"{k[0]}.webp", k[1][k[0]]))
         else:
             row.append((i, ideas.SRC / ideas.BOOK["now"][i]["src"], ideas.BOOK["now"][i]))
     ideas.shelf(row, out)
@@ -201,7 +207,8 @@ def main():
     if o.do == "draw":
         return draw(path[0], work, names, o.seed)
     for k in names:
-        finish(Image.open(work / f"{k}.png"), PICS[k].get("fix", {})).save(OUT / f"{k}.webp", quality=90, method=6)
+        to = work if k in AGAIN["now"] or k in AGAIN["draw"] else OUT
+        finish(Image.open(work / f"{k}.png"), ALL[k].get("fix", {})).save(to / f"{k}.webp", quality=90, method=6)
         print(k, flush=True)
 
 

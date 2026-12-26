@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """キャラのプロフィール一覧（docs/profiles.html）を作る。使い方：python3 tools/make-profiles.py
-文（性格・見た目・過去・つながり）は data/characters.json、身長と絵は Tools/draw-stand/ の ideas.json と redraw.json から読む。ここには書かない（二重に書くと、片方だけ古くなる）"""
+文（性格・見た目・過去・つながり）は data/characters.json、身長と絵は Tools/draw-stand/ の ideas.json・redraw.json・again.json から読む。ここには書かない（二重に書くと、片方だけ古くなる）"""
 import html, json, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 chars = json.loads((root / "data/characters.json").read_text(encoding="utf-8"))["characters"]
-book, redraw = (json.loads((root / f"Tools/draw-stand/{f}.json").read_text(encoding="utf-8")) for f in ("ideas", "redraw"))
+book, redraw, again = (json.loads((root / f"Tools/draw-stand/{f}.json").read_text(encoding="utf-8")) for f in ("ideas", "redraw", "again"))
 ROLE = {"attack": ("Slayer", "#b5473a"), "defense": ("Guardian", "#3f6fa8"), "support": ("Tactician", "#8a6bb0"), "heal": ("Cleric", "#4f9a7a"), "luck": ("Wildcard", "#c28f2c")}
 esc = html.escape
 
 
 def picture(i):
-    """決まった人は、いまの立ち絵。ほかの人は、答えに合わせて描き直した絵（3案ある人は、おすすめ）"""
-    return "../Tools/character-src/" + (book["now"][i]["src"] if i in book["fixed"] else f"redraw/{i}{redraw['best'].get(i, '')}.webp")
+    """答えに合わせて描き直した絵（3案ある人は、おすすめか、決まった案）。描き直していない人は、いまの立ち絵"""
+    name = f"{i}{redraw['best'].get(i, '')}"
+    return "../Tools/character-src/" + (f"redraw/{name}.webp" if name in again["now"] or name in redraw["pics"] else book["now"][i]["src"])
 
 
 cards = []
