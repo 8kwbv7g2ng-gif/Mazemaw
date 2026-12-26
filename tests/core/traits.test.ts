@@ -2,8 +2,8 @@
 // 数字は、強さの調整で変わるので、できるだけデータから読む
 import { describe, expect, it } from "vitest";
 import {
-    type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, allFoeDefs, applyAction, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, enemiesFor, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
-    junkCard, liveFoes, cardRefusal, parseMsg, PROTOCOL_VERSION, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
+    type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, addSummon, allFoeDefs, applyAction, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, enemiesFor, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
+    junkCard, liveFoes, cardRefusal, parseMsg, PROTOCOL_VERSION, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, previewPets, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
 
 const rng = new Rng(7);
@@ -385,6 +385,40 @@ describe("敵の強み：全体の決まり", () =>
     it("予告（previewHits）は、どの敵の、どの番でも、実際に受けるダメージと同じ", () =>
     {
         for (const e of all) { const b = meet(e.id); for (let k = 0; k < 9 && !defeated(b); k++) { hit(b, 4); if (defeated(b)) break; b.hp[0] = 40; st(b).block = 7; const want = previewHits(b, 0).reduce((n, x) => n + x, 0); expect(endRound(b, rng).damage[0] ?? 0, e.id + " " + b.turn).toBe(want); if (!defeated(b)) beginRound(b, rng, {}); } }
+    });
+    describe("召喚獣の番の予告（previewPets。画面が、霊の向かう先と数字に使う）", () =>
+    {
+        const pets = (b: Battle, ...atk: number[]): Battle => { for (const a of atk) addSummon(b, 0, { name: "大鷲", a, turns: 9 }); return b; };
+        it("かわす・守り・半分・通せんぼを入れた、本当に減る数。もとの戦いは変えない", () =>
+        {
+            const moth = pets(meet("a8"), 10, 10), was = JSON.stringify(moth); expect(previewPets(moth)).toEqual({ hits: [{ i: 0, n: 0, miss: true }, { i: 0, n: 10 }], won: false }); expect(JSON.stringify(moth)).toBe(was);
+            const knight = pets(upTo(meet("a12"), 2), 3, 9), g = knight.enemy.block!; expect(previewPets(knight).hits).toEqual([{ i: 0, n: 0 }, { i: 0, n: 12 - g }]);
+            expect(previewPets(pets(meet("a14"), 10)).hits).toEqual([{ i: 0, n: 5 }]);
+            expect(previewPets(pets(meet(["a8", "a3"]), 4)).hits).toEqual([{ i: 1, n: 4 }]);                                  // かみしめ扉が、前の敵をかばう
+        });
+        it("毒が先に入る。倒したら次の敵へ向かい、みんな倒れたあとの獣は、攻撃しない", () =>
+        {
+            const b = pets(meet(["a20", "a7"]), 10, 99, 99); b.enemy.hp = 12; b.poison = 5;
+            expect(previewPets(b)).toEqual({ hits: [{ i: 0, n: 10 }, { i: 1, n: 99 }], won: true });
+            b.enemy.hp = 5; expect(previewPets(b).hits.map(x => x.i)).toEqual([1, 1]);                                 // 毒で倒れた敵は、とばす
+            b.mobs![0]!.hp = 0; expect(previewPets(b)).toEqual({ hits: [], won: false });                                    // 毒だけで勝つときは、獣の攻撃は無い
+        });
+        it("どの敵でも、「勝つ」という予告と、かわされた数が、番の終わりに本当に起きることと同じ", () =>
+        {
+            for (const e of all)
+            {
+                const b = pets(meet(e.id), 7, 5); let wins = 0;
+                for (let k = 0; k < 40 && !defeated(b); k++)
+                {
+                    b.hp[0] = 40; st(b).block = 60; const want = previewPets(b), r = endRound(b, rng); wins += Number(want.won);
+                    if (want.won) { expect(defeated(b), e.id).toBe(true); expect(r.damage, e.id).toEqual({}); }              // 敵が行動する前に、戦いが終わる
+                    if (!want.won && defeated(b)) expect(["melt"], e.id).toContain(e.trait!.k);                              // 獣のほかで倒れるのは、自分でとける敵だけ
+                    expect((b.news ?? []).filter(x => x.k === "dodge").length, e.id).toBe(want.hits.filter(x => x.miss).length);
+                    if (!defeated(b)) beginRound(b, rng, {});
+                }
+                expect(wins, e.id).toBeLessThanOrEqual(1);
+            }
+        });
     });
     it("大技は、ほかの敵の大技と、同じ番に重ならない（どの2体・3体でも。何回か当てながら戦う）", () =>
     {

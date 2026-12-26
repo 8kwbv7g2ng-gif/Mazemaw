@@ -43,7 +43,7 @@ export const SKIN = {
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
     ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
-    foeFx: {                // 敵の大技の光やほこり（仮）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
+    foeFx: {                // 敵の大技の光やほこり（仮）。soul（霊の光）は召喚獣の霊のつめあとと粒、moss（こけの緑）は召喚獣が主人公を回復する光にも使う（beast.ts）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
         steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
@@ -67,6 +67,12 @@ export const SKIN = {
 export const MAP = { paper: ["#3a2c2e", "#927455"], line: "#ecdcb8", frame: "#cbb994", night: 0.80, art: 0.85 } as const;
 /** 地図の下絵にのせる、階ごとの淡い色。戦闘の背景の奥の光（tools/make-backdrops.mjs の glow）にそろえる */
 export const MAP_TINT: readonly string[] = ["#a9c2cc", "#86c6b2", "#fb9aae"];
+
+/**
+ * 地図の画面の左右のバー「冒険の書きつけ」（sidenotes.ts）の色。明るい紙に、暗い色で書く（金や、うすい補助の文字は、紙の上では読めない）。
+ * paper＝紙、stain＝焼けたふちとしみ、fold＝折り目とすじ／ink＝文字、head＝見出し、go＝進行中など動いている人の状態、sub＝待っている人の状態、down＝倒れている・運ばれている
+ */
+export const NOTE = { paper: "#c4b18b", stain: "#927455", fold: "#3a2c2e", ink: "#14111a", head: "#6b2f2c", go: "#5a3512", sub: "#3f3a40", down: "#701512" } as const;
 
 /** 筆で描く絵（inkart.ts：宝箱・敷き布）の色。迷宮の道具なので、鮮やかにせず、革・木・さび・真ちゅうの色にそろえる。光る所だけ、上の SKIN の色を使う。light＝つや */
 export const WARES = {
@@ -102,6 +108,9 @@ export const UNWATCH_TOP = 368;
  */
 export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
+/** 地図の画面の左右のバー。top・end＝上と下の高さ（上は、上の帯のすぐ下。変更前 70）、logLeft・logW＝右の「出来事」、logFade＝古い文ほど薄くする量（1つごと。変更前 0.09。紙の上では、薄い文字が読みにくい）。左の位置と幅は HUD の mateLeft・mateW */
+export const SIDE = { top: 58, end: 396, logLeft: 652, logW: 136, logFade: 0.05 } as const;
+
 /**
  * 戦闘の手札（handfan.ts・handfx.ts・handdrag.ts）。2026-12-25 ユーザーの指示で、ふだんは小さく並べ、持ち上げたときに大きく見せる形にした（Slay the Spire 2 を参考に。細かい数字は Code の案で、調整中）。
  * w・h＝カードのもとの大きさ（style.css の .card と同じ）／rest＝並んでいるときの倍率（変更前 1。画面の幅の 13％・高さの 30％を占めていた）／big＝持ち上げたときの倍率（変更前 1。説明の文字は 10→13 になる）／
@@ -125,19 +134,35 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, 
  * oneBar＝1体のときの体力の棒の高さの位置（many.bar は、複数のとき）／
  * big＝部品に分けた絵のあるボス（1階）。foot・bar＝足もとと体力の棒の高さの位置、one＝1つの体のボス、body・head＝2つの体のボスの体と首（mid＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限、bar＝棒の幅、mark＝次の行動の印の [まん中, 下の端]。顔や炎を隠さないように、体の左に出す。null なら頭の上）、goal＝みんなでめざすこと（火の消し方）の札、mini＝ボスから落ちた小さな敵（w＝1体の幅。左から並べる）／
  * dead＝倒れた敵の濃さ、away＝倒れていて、あとでもどる敵の濃さ（首なし騎士）／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
- * fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
+ * fxW＝浮かぶ数字の枠の幅／fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12, bar: 184 }, oneBar: 221,
     big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240 }, goal: { left: 496, w: 96, top: 142 } },
     boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, touch: { x: 520, w: 190, gap: 3 },
-    fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
+    fxW: 170, fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /**
  * 敵の強みが起こしたことを知らせる、浮かぶ言葉（newsfx.ts。仮）。up＝敵の足もとから、どれだけ上に出すか（頭のあたりは、ダメージの数字が出る）／step・stepSmall＝同じ敵に続けて出すとき、下へずらす量／max＝1体に出す数の上限／
  * after・apart＝攻撃が当たってから出すまでと、次の言葉までの秒数／band＝「自分のターン」の帯が出ているときに待つ秒数／boom＝最後の敵がはじけるまでに待つ秒数／right＝言葉のまん中を置いてよい右の端／meTop＝自分の側の高さ／bar＝下の帯に入る文字の数
  */
 export const NEWS = { up: 84, step: 24, stepSmall: 19, max: 3, after: 0.12, apart: 0.28, band: 0.95, boom: 0.45, right: 744, meTop: 128, bar: 58 } as const;
+/**
+ * 召喚獣の霊（beast.ts。2026-12-26 ユーザーが見本 A3 を選んだ。数字は Code の案で、仮）。
+ * w・h＝霊を描く範囲／spots＝1体・2体・3体のときの [まん中 x, 上の端 y, 幅]／alpha＝こさ／floor＝現れるときの輪の高さ／come＝現れるまでの秒数／flap＝1秒に羽ばたく回数／frame＝待っている間に描き直す間（ミリ秒）
+ * hit＝とびかかってから当たるまで、gap＝次の霊が続くまで、after＝当たってから敵の番へ進むまで（秒）／leapW＝とびかかる姿の幅／fxH＝とびかかる霊を描く高さ／leapWalk＝四つ足の獣の、その幅に掛ける大きさ／leapA＝とびかかる姿のこさ／gone＝当たってから消えるまで（秒）／numY・numStep＝ダメージの数字の高さと、同じ敵に続けて当たったときに上へずらす幅／top＝上の帯の下のはし（羽は、帯のうしろを通る）／px＝こまかさ
+ * stand＝地面に立つ獣の足もとの高さ（1体・2体・3体のとき）／walkX＝1体のとき、主人公に隠れないように右へずらす幅／breath＝1秒に息をする回数／hero＝光を送る先（主人公の胸）／aidWait・aid＝番が始まってから光を送るまで・送り終わるまで（秒）／halo・haloA・ring＝主人公のうしろの光の半径・こさと、守りの輪の半径／motes・sparks＝送る光の粒・当たって散る粒の数
+ */
+export const BEAST = {
+    w: 500, h: 262, spots: [[[268, 32, 240]], [[160, 34, 196], [326, 30, 196]], [[156, 48, 166], [290, 14, 166], [386, 48, 166]]] as [number, number, number][][],
+    stand: [[205], [205, 205], [204, 196, 205]] as [number[], number[], number[]], walkX: 34, hero: [221, 140] as [number, number], breath: 0.4, aidWait: 0.9, aid: 1.3,
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
+};
+/**
+ * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／
+ * win・lose＝当たり・はずれを見せ終わるまで（秒）／guard＝押してもとばさない間（ミリ秒。カードを出した指の2度押しで、消えないように）／icon＝絵1つの幅（まわりの空きを含む）／speed＝1秒に流れる絵の数／box・pane＝箱と窓の [幅, 高さ]、step＝窓の間隔／textY＝まん中から文字までの高さ、winText・loseText＝その大きさ
+ */
+export const REEL = { big: 50, x: 250, y: 38, w: 300, h: 180, stops: [0.45, 0.65, 0.85], win: 1.3, lose: 1.2, guard: 250, icon: 106, speed: 11, box: [196, 74], pane: [54, 58], step: 61, textY: 56, winText: 32, loseText: 20, px: 2 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
 export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 
@@ -145,6 +170,7 @@ export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 export function applySkin(root: { style: { setProperty(k: string, v: string): void } }): void
 {
     for (const [k, v] of Object.entries(SKIN)) if (typeof v === "string") root.style.setProperty("--" + k, v);
+    for (const [k, v] of Object.entries(NOTE)) root.style.setProperty("--note-" + k, v);
     root.style.setProperty("--hand-rest", String(HAND.rest));
     root.style.setProperty("--hand-big", String(HAND.big));
     root.style.setProperty("--hand-pick", HAND.pickUp + "px");

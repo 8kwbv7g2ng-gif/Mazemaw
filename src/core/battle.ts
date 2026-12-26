@@ -988,17 +988,9 @@ export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).len
 /** damage＝敵の攻撃で受けたダメージ、bled＝敵が出血・毒で受けたダメージ、hurt＝人が出血・毒で受けたダメージ、got＝大技で付いた効果、drained＝敵が吸い取って回復した体力の合計、attacked＝敵の攻撃を受けた人（守りで防ぎきった人も） */
 export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean; bled?: number; hurt?: Record<number, number>; got?: Record<number, SkillFx[]>; drained?: number; attacked?: number[] }
 
-/**
- * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
- * 体力が0になった人は down に入る。全員が倒れたら lost。次の番は beginRound で始める（敵が倒れていれば呼ばない）。
- * rng は、番の終わりのさいころ（勝負勘）のため。渡さなければ、振らない
- */
-export function endRound(b: Battle, rng?: Rng): RoundResult
+/** 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない。返すのは、減った体力の合計 */
+function foeDots(b: Battle): number
 {
-    const dropHands = (): void => { for (const p of b.ps) { const s = b.st[p] as PlayerBattle; toDisc(s, (s.spent ?? []).concat(s.hand)); s.hand = []; delete s.spent; } };
-    delete b.news;
-    for (const p of b.ps) delete b.st[p]?.pst?.dice;
-    // 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない
     let bled = 0, bleedOnly = 0;
     const was = foeSnap(b);
     for (let i = 0; i < foeCount(b); i++)
@@ -1014,14 +1006,55 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
     }
     for (const p of alive(b)) { const r = pv(b, p, "bleedLeech"); if (r && bleedOnly > 0) healHp(b, p, Math.floor(bleedOnly * r / 100)); }   // 吸血
     onKills(b, was, alive(b));
-    if (bled > 0 && defeated(b)) { dropHands(); return { damage: {}, fallen: [], lost: false, bled }; }
-    for (const sm of b.summons ?? [])                                                                       // 召喚獣：持ち主の番の終わりに行動
+    return bled;
+}
+
+/** 召喚獣の攻撃1回。i＝当たった敵、n＝減った体力（守りで全部止まったら 0）、miss＝かわされた */
+export interface PetHit { i: number; n: number; miss?: true }
+
+/** 召喚獣：持ち主の番の終わりに行動。返すのは、攻撃した獣の順の結果（敵がみんな倒れたあとの獣は、攻撃しないので入らない） */
+function petsAct(b: Battle): PetHit[]
+{
+    const hits: PetHit[] = [];
+    for (const sm of b.summons ?? [])
     {
-        if (!defeated(b) && sm.a > 0) hurtFoe(b, pickFoe(b), summonAtk(b, sm), "pet");
+        if (!defeated(b) && sm.a > 0)
+        {
+            const i = pickFoe(b), left = foeHp(b, i).t?.dodge ?? 0, n = hurtFoe(b, i, summonAtk(b, sm), "pet");
+            hits.push({ i, n, ...((foeHp(b, i).t?.dodge ?? 0) < left ? { miss: true as const } : {}) });
+        }
         if (sm.h > 0 && alive(b).length > 0) { const q = alive(b).reduce((m, k) => ((b.hp[k] ?? 0) < (b.hp[m] ?? 0) ? k : m), alive(b)[0] as number); healHp(b, q, sm.h); }
         sm.turns--;
     }
     if (b.summons) b.summons = b.summons.filter(m => m.turns > 0);
+    return hits;
+}
+
+/**
+ * いま番が終わったら、召喚獣が、どの敵の体力をいくつ減らすか。won＝それで、敵がみんな倒れるか。
+ * 画面が、霊の向かう先と数字を、このあと本当に起きるとおりに出すため（攻撃力のまま出すと、敵の守りや強みで減らなかった分が合わない）
+ */
+export function previewPets(b: Battle): { hits: PetHit[]; won: boolean }
+{
+    const c = JSON.parse(JSON.stringify(b)) as Battle;
+    foeDots(c);
+    const hits = petsAct(c);
+    return { hits, won: hits.length > 0 && defeated(c) };
+}
+
+/**
+ * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
+ * 体力が0になった人は down に入る。全員が倒れたら lost。次の番は beginRound で始める（敵が倒れていれば呼ばない）。
+ * rng は、番の終わりのさいころ（勝負勘）のため。渡さなければ、振らない
+ */
+export function endRound(b: Battle, rng?: Rng): RoundResult
+{
+    const dropHands = (): void => { for (const p of b.ps) { const s = b.st[p] as PlayerBattle; toDisc(s, (s.spent ?? []).concat(s.hand)); s.hand = []; delete s.spent; } };
+    delete b.news;
+    for (const p of b.ps) delete b.st[p]?.pst?.dice;
+    const bled = foeDots(b);
+    if (bled > 0 && defeated(b)) { dropHands(); return { damage: {}, fallen: [], lost: false, bled }; }
+    petsAct(b);
     for (const p of b.ps)                                                                                   // 鉄壁の拳・盾で殴る：番の終わりに、残った守りの一部を敵に
     {
         const s = b.st[p] as PlayerBattle, rate = (s.pwx?.endAtk ?? 0) + pv(b, p, "endAtk"), keep = pv(b, p, "blockNextAtk");

@@ -225,6 +225,7 @@ function onUp(e: PointerEvent): void
     leaveFrom({ x: h.x, y: h.y, size: h.size, rot: h.rot });
     const answered = host.play(p.i, h.foe);
     if (held !== h) return;                                                         // 出せた。作り直した画面に、もう同じカードが無い（mountHand）
+    if (stage.classList.contains("rolling")) return;                                // 運まかせの、くじを見せている間。カードはそのまま置いておき、結果の画面で手を離す（mountHand）
     if (stage.classList.contains("won")) { drop(); return; }                        // とどめを刺した。手札は消えていく
     if (answered) back(); else timer = window.setTimeout(() => { if (held === h) back(); }, WAIT);
 }
