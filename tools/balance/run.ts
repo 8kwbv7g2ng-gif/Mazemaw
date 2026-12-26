@@ -20,7 +20,7 @@ export interface RunLog
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[] }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[]; until?: number }      // until＝その階に着いたら終わる（1 なら、1階だけを速く測る）
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -183,7 +183,8 @@ export function playRun(seed: number, o: RunOpt): RunLog
         }
     };
     let idle = 0, floor = -1;
-    for (let step = 0; step < (o.maxSteps ?? 6000) && run.status === "playing"; step++)
+    const until = o.until ?? 99;
+    for (let step = 0; step < (o.maxSteps ?? 6000) && run.status === "playing" && run.floorIndex < until; step++)
     {
         if (run.floorIndex !== floor) { floor = run.floorIndex; log.hpAtFloor.push(run.floor.players.reduce((n, p) => n + (run.members[p] as Member).hp, 0) / o.players); }
         let moved = false;
@@ -237,7 +238,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
         idle = moved ? 0 : idle + 1;
         if (idle > 6) { log.stuck = true; break; }
     }
-    if (run.status === "playing") log.stuck = true;
+    if (run.status === "playing" && run.floorIndex < until) log.stuck = true;
     o.onEnd?.(run);
     log.won = run.status === "won"; log.floor = run.floorIndex; log.bossSeen = run.floor.bossFinder === null ? 0 : 1;
     for (let p = 0; p < o.players; p++) { const m = run.members[p] as Member; log.passives.push(m.passives); log.decks.push(m.deck.map(c => c.id ?? "")); log.coins.push(m.coin); log.wear.push([m.weapon, m.armor]); }

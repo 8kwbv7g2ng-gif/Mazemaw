@@ -41,8 +41,8 @@ export interface FoeState
 }
 /** 食べられたカード（だれの、どのカードか） */
 export interface Eaten { p: number; c: Card }
-/** 強みが起こしたこと（直前の操作の分だけ。画面で知らせるため）。i＝敵、p＝人、n＝数 */
-export interface News { k: NewsKind; i: number; p?: number; n?: number }
+/** 強みが起こしたこと（直前の操作の分だけ。画面で知らせるため）。i＝敵、p＝人、n＝数、lost＝はじけたときに、人が実際に失った体力（守りで減った分を引いた数。何人もいれば、いちばん大きい数） */
+export interface News { k: NewsKind; i: number; p?: number; n?: number; lost?: number }
 export type NewsKind = "dodge" | "bite" | "wake" | "split" | "join" | "open" | "shell" | "burst" | "free" | "grab" | "out" | "eat" | "back" | "junk" | "key" | "light" | "ring" | "mend" | "melt" | "sweep" | "heal" | "return" | "drop" | "half" | "floor" | "smoke" | "cap";
 /** 何によるダメージか。card＝カードと追撃、pet＝召喚獣、back＝反撃など、end＝番の終わりの効果、item＝アイテム、dot＝出血・毒、boom＝敵の破裂、self＝自分で減る分 */
 export type HurtBy = "card" | "pet" | "back" | "end" | "item" | "dot" | "boom" | "self";
@@ -130,7 +130,8 @@ function traitActs(b: Battle, i: number, one: FoeAct, tr: Trait, sk: Skill | nul
         case "flames": return (t.fire ?? tr.n ?? 0) > 0 ? main({ ...one, n: t.fire ?? tr.n ?? 0 }) : [{ ...REST, name: tr.restName ?? "" }];
         case "mirror":
         {
-            const back = Math.min(one.dmg, t.prev ?? 0);
+            // はじめの番は、まだ何も受けていないので、見ているだけ。次からは、弱い一撃しか受けていなくても、tr.dmg だけは返す（0 にすると、攻撃しなければ安全に居座れて、体力を回復し放題になる）
+            const back = age(b, f) > 0 ? Math.min(one.dmg, Math.max(scaled(f, tr.dmg ?? 0), t.prev ?? 0)) : 0;
             return back > 0 ? main({ ...one, dmg: back }) : [{ ...REST, name: tr.restName ?? "" }];
         }
         case "swarm": return main({ ...one, n: Math.max(1, heads(f, tr)) });
@@ -338,8 +339,9 @@ function die(b: Battle, i: number): void
     if (tr.k === "burst")
     {
         const n = scaled(f, tr.dmg ?? 0);
-        say(b, { k: "burst", i, n });
-        for (const p of alive(b)) nip(b, p, n);
+        const x: News = { k: "burst", i, n, lost: 0 };
+        say(b, x);
+        for (const p of alive(b)) x.lost = Math.max(x.lost ?? 0, nip(b, p, n));
         for (const k of liveFoes(b)) if (foeHp(b, k).hp > 0) hurtFoe(b, k, n, "boom");
     }
     if (tr.k === "jaw") for (const k of liveFoes(b)) { const x = foeHp(b, k); if (x.t?.minion) x.hp = 0; }           // 歯は、大あごといっしょに崩れる
@@ -373,7 +375,9 @@ export function foesBegin(b: Battle): void
         }
         else if (tr.k === "flames") t.fire = Math.min(tr.n ?? 0, (t.fire ?? 0) + (tr.back ?? 0));
         if (tr.k === "fires") { t.fire = Math.min(tr.n ?? 0, (t.fire ?? 0) + 1); t.beat = 0; t.wall = 0; }
-        if (tr.k === "dodge") t.dodge = tr.n ?? 0;
+        // かわしただけで、1回も当たらずに番が終わったら、つかれて、次はかわせない（当たると、またかわせるようになる）。
+        // 毎番かわすと、攻撃カードを1枚に合成しきった人は、いつまでも倒せない（2026-12-26 試し遊びで見つけた行き止まり）
+        if (tr.k === "dodge") t.dodge = fresh || (t.dodge ?? 0) > 0 || (t.hits ?? 0) > 0 ? tr.n ?? 0 : 0;
         if (tr.k === "lock" && (t.lock ?? 0) < 3) t.lock = 0;                                    // 1つの番のうちに、順番どおりに出さないと外れない
         t.prev = t.top ?? 0; t.top = 0; t.hits = 0; t.took = 0;
     }
@@ -473,10 +477,11 @@ export function beforeHit(b: Battle, i: number, a: FoeAct): void
 }
 
 const plain = (c: Card): Card => { const x = { ...c }; delete x.lock; return x; };
-/** 手札の左はしを食べる。食べられたら true */
+/** 手札の左はしを食べる。食べられたら true。さいごの攻撃カードは食べない（食べられると、もう攻撃できず、倒してカードを取りもどすこともできなくなる） */
 function swallow(b: Battle, i: number, p: number): boolean
 {
-    const s = b.st[p] as PlayerBattle, f = foeHp(b, i), at = s.hand.findIndex(c => !isJunk(c)), c = s.hand[at];
+    const s = b.st[p] as PlayerBattle, f = foeHp(b, i), few = s.hand.concat(s.draw, s.disc, s.spent ?? []).filter(c => c.a > 0).length <= 1;
+    const at = s.hand.findIndex(c => !isJunk(c) && !(few && c.a > 0)), c = s.hand[at];
     if (!c) return false;
     s.hand = s.hand.filter((_, k) => k !== at);
     f.ate = [...(f.ate ?? []), { p, c: plain(c) }];
@@ -551,14 +556,14 @@ export function traitView(b: Battle, i: number): TraitView | null
         case "sleep": return (t.sleep ?? tr.turns ?? 0) > 0 ? v("あと" + Math.max(1, (tr.hits ?? 0) - (t.hits ?? 0)) + "回で起きる", (tr.hits ?? 0) - (t.hits ?? 0) <= 1) : v();
         case "melt": return v("毎番 －" + part(f, tr.turns ?? 1));
         case "lamp": case "grow": return v("＋" + scaled(f, tr.up ?? 0));
-        case "dodge": return v(num(t.dodge), (t.dodge ?? 0) > 0);
+        case "dodge": return v((t.dodge ?? 0) > 0 ? "かわす" : "当たる", (t.dodge ?? 0) > 0);
         case "flames": return v(num(t.fire));
         case "smoke": return v(undefined, hiddenNow(b));
         case "eat": return f.ate?.length ? v(f.ate.length + "枚食べた", true) : v();
         case "lock": return (t.lock ?? 0) >= 3 ? v("外れた") : v((t.lock ?? 0) + "／3");
-        case "mirror": return v(num(Math.min(f.pat[0]?.[0] ?? 0, t.top ?? 0)));
+        case "mirror": return v(num(Math.min(f.pat[0]?.[0] ?? 0, Math.max(scaled(f, tr.dmg ?? 0), t.top ?? 0))));
         case "burst": return v(num(scaled(f, tr.dmg ?? 0)), f.hp * 3 <= f.max);
-        case "mend": return v("＋" + Math.floor((t.took ?? 0) * (tr.pct ?? 0) / 100));
+        case "mend": { const n = Math.floor((t.took ?? 0) * (tr.pct ?? 0) / 100); return n > 0 ? v("＋" + n) : v(); }
         case "swarm": return v(heads(f, tr) + "匹");
         case "perch": return stepOf(b, i) === 0 ? v("ダメージ半分") : v("ダメージ1.5倍", true);
         case "shell": return v(num(tr.min));

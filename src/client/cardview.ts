@@ -8,20 +8,24 @@ import { esc } from "./text";
 /** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、いまのコスト（cost。もとより下がっていれば色を変える）。a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mg＝合成できるか（can＝合わせられるカードが手札にある、mate＝選んだカードの相手、off＝合わない） */
 export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: boolean; weak?: boolean; a?: number; ba?: number; bg?: number; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
 
-/** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金） */
+/** 鍵（鍵番の強み）がかかったカードに重ねる絵：カードをしばる鎖と、まん中の南京錠。色は style.css の .lockart */
+const LOCK = '<svg class="lockart" viewBox="0 0 98 130" aria-hidden="true"><g class="ch">' + [[6, 22, 92, 92], [92, 22, 6, 92]].map(([x0 = 0, y0 = 0, x1 = 0, y1 = 0]) => Array.from({ length: 9 }, (_, i) => { const t = (i + 0.5) / 9; return '<ellipse cx="' + (x0 + (x1 - x0) * t).toFixed(1) + '" cy="' + (y0 + (y1 - y0) * t).toFixed(1) + '" rx="' + (i % 2 ? 6.6 : 5.6) + '" ry="' + (i % 2 ? 2 : 3.8) + '" transform="rotate(' + (Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI).toFixed(0) + " " + (x0 + (x1 - x0) * t).toFixed(1) + " " + (y0 + (y1 - y0) * t).toFixed(1) + ')"/>'; }).join("")).join("") +
+    '</g><path class="bow" d="M39 54 V46 C39 32 59 32 59 46 V54"/><path class="box" d="M32 53 Q49 50 66 53 L67 77 Q49 81 31 77Z"/><path class="hole" d="M49 60 a3.6 3.6 0 0 1 2.2 6.4 L52.6 73 H45.4 L46.8 66.4 A3.6 3.6 0 0 1 49 60Z"/></svg>';
+
+/** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金、敵がまぜたじゃまな札＝灰。じゃまな札は出せないので、費用も出さない）。鍵がかかっていれば（c.lock）、鎖と南京錠を重ねる */
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
     const atk = c.a > 0 && c.g === 0, mix = c.a > 0 && c.g > 0, kind = cardKind(c);
     const def = effDef(c), fxOnly = !!def && c.a === 0 && c.g === 0;
-    const name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御"));
+    const junk = !!def?.junk, name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御"));
     // 合成した回数の印。名前の後ろに「＋」を並べると、長い名前が枠からはみ出すので、費用の下に分けて出す（手札で重なっても隠れない左端）
     const up = c.n ? '<span class="up">＋' + (c.n > 1 ? c.n : "") + "</span>" : "";
     const base = def?.cost ?? 1, cost = pos.cost ?? base;
     // 数は文の中に入れ、効果ごとに行を分ける（変更前は、大きな数の行と、短い文を別々に出していた）
     const rows = cardLines(c, pos).map(s => '<div class="ln">' + s + "</div>").join("") + (def?.pair ? '<div class="p">◇' + esc(def.pair) + "</div>" : "");
     const st = "left:" + pos.left + "px;top:" + pos.top + "px;--r:" + (pos.rot ?? 0) + "deg;--y:" + (pos.y ?? 0) + "px;" + (pos.hand ? "--away:" + (pos.away ?? 0) + "px;--in:" + (pos.inward ?? 0) + "px;" : "") + "z-index:" + (pos.z ?? 1);
-    const kd = { attack: "攻撃", skill: "スキル", power: "強化" }[kind] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "");
-    return '<button class="card play ' + (mix || fxOnly ? "t-mix" : atk ? "t-atk" : "t-def") + (pos.hand ? " hand" : "") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + (pos.mg ? " mg-" + pos.mg : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="art"><img src="' + cardArtUrl(c) + '" alt="" draggable="false" decoding="sync"></span><span class="cost' + (cost < base ? " less" : "") + '">' + cost + "</span>" + up + '<span class="nm' + (name.length > 7 ? " xs tight" : name.length > 6 ? " xs" : name.length > 5 ? " s" : "") + '">' + name + '</span><span class="tx">' + rows + '</span><span class="kd ' + kind + (kd.length > 10 ? " s" : "") + '">' + kd + "</span></button>";
+    const kd = junk ? "じゃまな札" : { attack: "攻撃", skill: "スキル", power: "強化" }[kind] + (def?.once ? "・1戦1回" : "") + (rarityOf(c) > 1 ? "・" + RARITY_NAMES[rarityOf(c) - 1] : "");
+    return '<button class="card play ' + (junk ? "t-junk" : mix || fxOnly ? "t-mix" : atk ? "t-atk" : "t-def") + (c.lock ? " locked" : "") + (pos.hand ? " hand" : "") + (sel ? " sel" : "") + (pos.ready ? " rdy" : "") + (pos.mg ? " mg-" + pos.mg : "") + '" data-act="' + (pos.act ?? "card") + '" data-i="' + i + '" style="' + st + '"><span class="art"><img src="' + cardArtUrl(c) + '" alt="" draggable="false" decoding="sync"></span>' + (junk ? "" : '<span class="cost' + (cost < base ? " less" : "") + '">' + cost + "</span>") + up + '<span class="nm' + (name.length > 7 ? " xs tight" : name.length > 6 ? " xs" : name.length > 5 ? " s" : "") + '">' + name + '</span><span class="tx">' + rows + '</span><span class="kd ' + (junk ? "junk" : kind) + (kd.length > 10 ? " s" : "") + '">' + kd + "</span>" + (c.lock ? LOCK : "") + "</button>";
 }
 
 /** カードの一覧の画面で、動かさずに見える種類の数（7枚×2段） */

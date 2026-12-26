@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
     type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, allFoeDefs, applyAction, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, enemiesFor, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
-    junkCard, liveFoes, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
+    junkCard, liveFoes, cardRefusal, parseMsg, PROTOCOL_VERSION, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
 
 const rng = new Rng(7);
@@ -101,7 +101,14 @@ describe("敵の強み：かたい・しぶとい", () =>
     {
         const b = meet("a8"); hit(b, 10); expect(b.enemy.hp).toBe(D("a8").max); expect(b.news).toEqual([{ k: "dodge", i: 0 }]); hit(b, 4); expect(b.enemy.hp).toBe(D("a8").max - 4);
         next(b, 99); use(b, { id: "k1", a: 5 }); expect(b.enemy.hp).toBe(D("a8").max - 9);
+        next(b, 99); next(b, 99); hit(b, 9); expect(b.enemy.hp).toBe(D("a8").max - 9);                      // 攻撃されなかった番のあとも、かわせる
         const poison = meet("a8"); poison.poison = 3; next(poison, 99); expect(poison.enemy.hp).toBe(D("a8").max - 3);      // 毒は、かわせない
+    });
+    it("火食い蛾：1つの番に1回しか攻撃できない人でも、倒せる。かわしただけの番の次は、つかれて、かわせない。当たると、またかわす", () =>
+    {
+        const max = D("a8").max, b = meet("a8"); hit(b, 5); expect(b.enemy.hp).toBe(max); expect(traitView(b, 0)?.count).toBe("当たる");
+        next(b, 99); expect(traitView(b, 0)?.count).toBe("当たる"); next(b, 99); hit(b, 5); expect(b.enemy.hp).toBe(max - 5);      // 攻撃しなかった番をはさんでも、つかれたまま
+        next(b, 99); expect(traitView(b, 0)?.count).toBe("かわす"); hit(b, 5); expect(b.enemy.hp).toBe(max - 5);
     });
     it("鍵虫：受けるダメージが半分。1つの番に「攻撃→守り→攻撃」で錠が外れ、3枚めから、まるごと当たる。番が変わると、順番は始めから", () =>
     {
@@ -177,10 +184,11 @@ describe("敵の強み：手数・しかえし", () =>
         const n = T("a21").n!, b = meet("a21"), each = b.enemy.max / n, one = D("a21").pat[0]![0]; expect(actsOf(b, 0)[0]).toMatchObject({ dmg: one, n });
         hit(b, 30); expect(b.enemy.hp).toBe(b.enemy.max - each); expect(actsOf(b, 0)[0]!.n).toBe(n - 1); use(b, { id: "k1", a: 9 }); expect(actsOf(b, 0)[0]!.n).toBe(n - 3);
     });
-    it("ひび鏡：前の番に受けた、いちばん大きい一撃を返す（上限まで）。はじめの番は、何もしない", () =>
+    it("ひび鏡：前の番に受けた、いちばん大きい一撃を返す（下限から上限まで）。はじめの番は、何もしない", () =>
     {
-        const max = D("a15").pat[0]![0], b = meet("a15"); expect(actsOf(b, 0)[0]!.rest).toBe(true); hit(b, 4); hit(b, 9); next(b, 0); expect(b.hp[0]).toBe(40); expect(dmgOf(b)).toEqual([9]); expect(traitView(b, 0)?.count).toBe("0");
-        hit(b, 5); expect(dmgOf(b)).toEqual([9]); expect(traitView(b, 0)?.count).toBe("5"); next(b, 0); expect(b.hp[0]).toBe(31); expect(dmgOf(b)).toEqual([5]); b.enemy.hp = 40; hit(b, 30); next(b, 99); expect(dmgOf(b)).toEqual([max]);
+        const max = D("a15").pat[0]![0], min = T("a15").dmg!, b = meet("a15"); expect(actsOf(b, 0)[0]!.rest).toBe(true); hit(b, 4); hit(b, 9); next(b, 0); expect(b.hp[0]).toBe(40); expect(dmgOf(b)).toEqual([9]); expect(traitView(b, 0)?.count).toBe(String(min));
+        hit(b, min + 1); expect(dmgOf(b)).toEqual([9]); expect(traitView(b, 0)?.count).toBe(String(min + 1)); next(b, 0); expect(b.hp[0]).toBe(31); expect(dmgOf(b)).toEqual([min + 1]); b.enemy.hp = 40; hit(b, 30); next(b, 99); expect(dmgOf(b)).toEqual([max]);
+        next(b, 99); expect(dmgOf(b)).toEqual([min]);                                                              // 1回も攻撃しなくても、下限は返ってくる（安全に居座れない）
     });
     it("ふくれ胞子：倒れるとはじけて、みんなにダメージ（守りで減る。これだけでは倒れない）。ほかの胞子も、続けてはじける", () =>
     {
@@ -209,9 +217,16 @@ describe("敵の強み：じゃま・きまりを変える", () =>
         next(b, 99); st(b).hand = []; const m = all(); next(b, 99); expect(b.enemy.ate).toHaveLength(1); expect(all()).toBe(m);
         hit(b, 99); expect(b.enemy.ate).toBeUndefined(); expect(st(b).disc).toContainEqual({ a: 6, g: 0, n: 0 });
     });
+    it("腹ぺこ箱：さいごの攻撃カードは、食べない（食べられると、倒してカードを取りもどせなくなる）。ほかのカードを食べる", () =>
+    {
+        const only = { a: 45, g: 0, n: 3 }, b = meet("a11"), s = st(b); s.draw = []; s.disc = []; delete s.spent; s.hand = [only, { a: 0, g: 5, n: 0 }]; next(b, 99);
+        expect(b.enemy.ate).toEqual([{ p: 0, c: { a: 0, g: 5, n: 0 } }]);
+        const alone = meet("a11"), q = st(alone); q.draw = []; q.disc = []; delete q.spent; q.hand = [only]; hit(alone, 20); const hp = alone.enemy.hp; q.hand = [only]; delete q.spent; q.disc = []; next(alone, 99);
+        expect(alone.enemy.ate).toBeUndefined(); expect(alone.enemy.hp).toBe(hp);                                     // 食べなければ、回復もしない
+    });
     it("ほどけ縄：守りをぬけるたびに、次の番の手札が1枚減る（上限まで）。守りきれば、しばられない", () =>
     {
-        const b = meet("a13"); next(b, 0); expect(st(b).hand).toHaveLength(3); next(b, 0); expect(st(b).hand).toHaveLength(4); next(b, 4); expect(st(b).hand).toHaveLength(4); next(b, 99); expect(st(b).hand).toHaveLength(5);
+        const b = meet("a13"); next(b, 0); expect(st(b).hand).toHaveLength(3); next(b, 0); expect(st(b).hand).toHaveLength(4); next(b, D("a13").pat[0]![0]); expect(st(b).hand).toHaveLength(4); next(b, 99); expect(st(b).hand).toHaveLength(5);      // 1回分だけ守ると、1枚だけ減る
         const two = meet(["a13", "a13"]); next(two, 0); expect(st(two).hand).toHaveLength(5 - D("a13").pat[0]![2]!.fx!.max!);
     });
     it("笑いだけ：じゃまな札が山札に入る。引くとエネルギーが減り、出せず、合成もできない", () =>
@@ -336,7 +351,18 @@ describe("だれが出るか", () =>
         const r = newRun(5, 1); r.picks = {}; const b = startSoloBattle(r, 0, false, [], D("a18")), s = st(b); r.floor.step[0] = "event";
         s.hand = [{ a: 6, g: 0, n: 0, lock: true }, junkCard(), { a: 6, g: 0, n: 0 }]; s.energy = 3;
         const why = (i: number): string => { const x = applyAction(r, 0, { t: "card", i }); return x.ok ? "出せた" : x.reason; };
+        expect([0, 1, 2].map(i => cardRefusal(b, 0, i))).toEqual([why(0), why(1), ""]);                       // 画面が先に出すわけと、同じ文
         expect(why(0)).toContain("鍵がかかっている"); expect(why(1)).toContain("くすくす"); expect(s.hand).toHaveLength(3); expect(s.energy).toBe(3); expect(why(2)).toBe("出せた");
+        s.hand = [{ a: 6, g: 0, n: 0 }]; s.energy = 0; expect(cardRefusal(b, 0, 0)).toContain("エネルギー"); expect(why(0)).toContain("エネルギー");
+        s.energy = 3; s.done = true; expect(cardRefusal(b, 0, 0)).toContain("もう終えている"); expect(cardRefusal(b, 1, 0)).not.toBe("");
+    });
+    it("最後の敵がはじけたら、減った体力（守りきったら 0）と、わけの文を、結果に入れる。仲間の画面へも届く", () =>
+    {
+        const dmg = T("a17").dmg!, fight = (block: number, foe = "a17") => { const r = newRun(5, 1), b = startSoloBattle(r, 0, false, [], D(foe)), s = st(b); r.floor.step[0] = "event"; s.hand = [{ a: 6, g: 0, n: 0 }]; s.energy = 3; s.block = block; b.enemy.hp = 1; const hp = b.hp[0]!, x = applyAction(r, 0, { t: "card", i: 0 }); if (!x.ok) throw new Error(x.reason); return { note: x.note, lost: hp - r.members[0]!.hp }; };
+        const bare = fight(0), safe = fight(99), other = fight(0, "a5");
+        expect(bare.lost).toBe(dmg); expect(bare.note.boom).toBe(dmg); expect(bare.note.msg).toContain("はじけて " + dmg + " ダメージ"); expect(bare.note.log).toContain("はじけて " + dmg + " ダメージ");
+        expect(safe.lost).toBe(0); expect(safe.note.boom).toBe(0); expect(safe.note.msg).toContain("守りで防いだ"); expect(other.note.boom).toBeUndefined();
+        for (const { note } of [bare, safe, other]) { const m = parseMsg({ v: PROTOCOL_VERSION, t: "state", run: {}, note }); expect(m?.t === "state" ? m.note?.boom : -1).toBe(note.boom); }
     });
 });
 

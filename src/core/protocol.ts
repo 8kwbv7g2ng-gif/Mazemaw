@@ -100,6 +100,7 @@ function parseNote(x: unknown): Note | undefined
     }
     const ev = parseResult(x.ev);
     if (ev) n.ev = ev;
+    if (int(x.boom)) n.boom = Math.max(0, Math.min(999, x.boom as number));
     return n;
 }
 

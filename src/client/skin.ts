@@ -133,6 +133,11 @@ export const FIELD = {
     boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, touch: { x: 520, w: 190, gap: 3 },
     fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
+/**
+ * 敵の強みが起こしたことを知らせる、浮かぶ言葉（newsfx.ts。仮）。up＝敵の足もとから、どれだけ上に出すか（頭のあたりは、ダメージの数字が出る）／step・stepSmall＝同じ敵に続けて出すとき、下へずらす量／max＝1体に出す数の上限／
+ * after・apart＝攻撃が当たってから出すまでと、次の言葉までの秒数／band＝「自分のターン」の帯が出ているときに待つ秒数／boom＝最後の敵がはじけるまでに待つ秒数／right＝言葉のまん中を置いてよい右の端／meTop＝自分の側の高さ／bar＝下の帯に入る文字の数
+ */
+export const NEWS = { up: 84, step: 24, stepSmall: 19, max: 3, after: 0.12, apart: 0.28, band: 0.95, boom: 0.45, right: 744, meTop: 128, bar: 58 } as const;
 /** 敵の足もとの影（仮）。床に着いている幅に、scale を掛けて add を足した幅にする。up・h＝その幅に対する、上へのずらしと厚み */
 export const FOE_SHADE = { scale: 1.12, add: 14, up: 0.085, h: 0.17 } as const;
 

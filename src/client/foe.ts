@@ -502,7 +502,7 @@ function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
 function ouch(f: OnStage, wait: number): void
 {
     if (f.hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, wait * 1000);
-    else fell(f, wait, f.box.parentElement ?? f.box, FIELD.dead);      // 群れの1体。名前や体力の枠ごと、うすくする（app.ts の foesHtml と同じ濃さ）
+    else { const el = f.box.parentElement ?? f.box, o = Number(el.style.opacity); fell(f, wait, el, o > 0 && o < 1 ? o : FIELD.dead); }      // 群れの1体。名前や体力の枠ごと、うすくする。画面を作り直したあとなら、枠に、倒れたあとの濃さが付いている（app.ts の foesHtml。もどってくる敵は、「あと何番」を読めるように、うすくしすぎない）
 }
 /** 敵のターンの間に、出血・毒・反撃などで減った体力を、画面を作り直さずに見せる。hps＝敵ごとの、減ったあとの体力。枠の数も直すのは、次に作り直したとき（mountFoes）に、もう1度痛がらないように */
 export function foesHurt(hps: readonly number[]): void

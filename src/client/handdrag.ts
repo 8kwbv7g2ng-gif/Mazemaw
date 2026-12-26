@@ -7,6 +7,7 @@
 import type { Card } from "../core";
 import { calm } from "./backdrop";
 import { aimsOne } from "./handfan";
+import { WALL_NOTE } from "./traitview";
 import { leaveFrom } from "./handfx";
 import { HAND, SIZE, SKIN } from "./skin";
 
@@ -21,6 +22,8 @@ export interface HandHost
     refusal(i: number): string;
     /** 敵を選んでいないときに、ねらう敵 */
     target(): number;
+    /** 敵 i の上で離したとき、本当に当たる敵。通せんぼする敵がいると、その敵になる */
+    reach(i: number): number;
     /** 手札を並べる、まん中 */
     mid(): number;
     /** 手札の今の状態の印。カードを出すと変わる（同じカードが並んでいると、番号と中身だけでは、出せたか分からない） */
@@ -38,8 +41,8 @@ const LEAN = { max: 16, per: 1.1, ease: 0.7 };      // 動かした向きへの�
 const FOE_PAD = 10;                     // 敵の枠の上に足す、ねらえる所（頭の上の印のあたりで離しても、当たるように）
 const ARROW = { head: 24, wing: 15, root: 2, grow: 4.5, shake: 0.7, bow: 0.12, up: 12 };      // 矢印：先の長さと半分の幅・根元の太さ・先へ行くほど太くなる量・線のゆれ・曲がり具合・上へふくらむ量
 
-/** 持っているカード。x・y はカードのまん中（舞台の値）で、行き先（tx・ty・size）へなめらかに近づく。foe＝ねらっている敵、stamp＝出そうとしたときの、手札の印 */
-interface Held { box: HTMLElement; body: HTMLElement; x: number; y: number; tx: number; ty: number; size: number; to: number; rot: number; armed: boolean; aims: boolean; foe: number | null; state: "held" | "sent" | "back"; stamp: string }
+/** 持っているカード。x・y はカードのまん中（舞台の値）で、行き先（tx・ty・size）へなめらかに近づく。foe＝ねらっている敵、shut＝後ろの敵をねらおうとして、通せんぼされている、stamp＝出そうとしたときの、手札の印 */
+interface Held { box: HTMLElement; body: HTMLElement; x: number; y: number; tx: number; ty: number; size: number; to: number; rot: number; armed: boolean; aims: boolean; foe: number | null; shut: boolean; state: "held" | "sent" | "back"; stamp: string }
 /** 押している指（マウス）。i＝手札の番号、key＝その中身（作り直されたとき、同じカードかを見る） */
 interface Press { id: number; touch: boolean; i: number; key: string; x0: number; y0: number; x: number; y: number; at: number; moved: boolean; own: boolean }
 
@@ -133,7 +136,7 @@ function pickUp(p: Press, id: number): void
     box.append(body); stage.append(box); stage.classList.add("holding-on");
     unlift(); el.classList.add("out");
     const y = HAND.foot - HAND.h * HAND.big / 2;      // 大きく見えていた所から始める
-    held = { box, body, x: el.offsetLeft + HAND.w / 2 + (parseFloat(el.style.getPropertyValue("--in")) || 0), y, tx: p.x, ty: p.y, size: HAND.big, to: HAND.held, rot: 0, armed: false, aims: aimsOne(c), foe: null, state: "held", stamp: "" };
+    held = { box, body, x: el.offsetLeft + HAND.w / 2 + (parseFloat(el.style.getPropertyValue("--in")) || 0), y, tx: p.x, ty: p.y, size: HAND.big, to: HAND.held, rot: 0, armed: false, aims: aimsOne(c), foe: null, shut: false, state: "held", stamp: "" };
     aim(held); hint(held);
     before = performance.now(); raf = requestAnimationFrame(follow);
 }
@@ -141,13 +144,14 @@ function pickUp(p: Press, id: number): void
 /** 指の場所から、カードの行き先と、ねらう敵を決める */
 function aim(h: Held): void
 {
-    const p = press as Press, armed = p.y < HAND.line, was = h.armed, foe = h.foe, dock = armed && h.aims;
+    const p = press as Press, armed = p.y < HAND.line, was = h.armed, foe = h.foe, shut = h.shut, dock = armed && h.aims, over = dock ? foeAt(p.x, p.y) : null;
     h.armed = armed;
-    h.foe = dock ? foeAt(p.x, p.y) ?? host.target() : null;
+    h.foe = !dock ? null : over === null ? host.target() : host.reach(over);
+    h.shut = over !== null && over !== h.foe;
     h.tx = dock ? host.mid() : p.x;
     h.ty = dock ? HAND.dock : p.y - (p.touch ? HAND.thumb : 0);
     h.to = dock ? HAND.aimed : HAND.held;
-    if (was !== armed || foe !== h.foe) hint(h);
+    if (was !== armed || foe !== h.foe || shut !== h.shut) hint(h);
 }
 
 /** その場所にいる、生きている敵の番号 */
@@ -163,7 +167,7 @@ function hint(h: Held): void
     const why = host.refusal((press as Press).i), can = !why, mark = h.box.querySelector<HTMLElement>(".aim"), foe = h.foe === null ? null : stage.querySelector<HTMLElement>('.foebtn[data-i="' + h.foe + '"]');
     h.body.classList.toggle("armed", h.armed && can); h.body.classList.toggle("cant", !can);
     if (mark) { mark.hidden = !foe || !can; if (foe) { mark.style.left = foe.offsetLeft + "px"; mark.style.width = foe.offsetWidth + "px"; } }
-    host.tell(why ? why : !h.armed ? "上へ持ち上げて離すと、出す。手札に戻すと、やめる" : h.aims ? "ねらう敵の上で離すと、出す" : "ここで離すと、出す");
+    host.tell(why ? why : !h.armed ? "上へ持ち上げて離すと、出す。手札に戻すと、やめる" : h.shut ? WALL_NOTE : h.aims ? "ねらう敵の上で離すと、出す" : "ここで離すと、出す");
 }
 
 function follow(t: number): void

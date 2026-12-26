@@ -147,8 +147,14 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card .ds{display:block;font-size:12px;line-height:1.35;border-top:1px solid var(--ink);margin:2px 4px 0;padding-top:4px}
 .card .ds b{font-family:var(--font-head);font-weight:400;font-size:17px;color:var(--gold)}
 .fx{position:absolute;left:0;right:0;font-family:var(--font-head);font-size:30px;color:var(--gold);text-align:center;pointer-events:none;opacity:0;z-index:7;text-shadow:0 0 6px var(--dark),0 2px 2px var(--dark)}
+/* 敵の強みが起こしたことを知らせる、短い言葉（newsfx.ts。仮）：敵の上と、体力が減ったときは自分の上に浮かぶ。赤＝困ること、金（.good）＝よいこと。.s＝敵が並んでいて、せまいとき */
+.news{position:absolute;z-index:7;pointer-events:none;opacity:0;white-space:nowrap;font-family:var(--font-head);font-size:20px;line-height:1.15;padding:0 9px 1px;border-radius:12px;background:color-mix(in srgb,var(--dark) 80%,transparent);color:var(--hurt);transform:translateX(-50%);animation:news 1.7s}      /* 敵の絵の上に重なるので、暗い地を敷く */
+.news.s{font-size:15px;padding:0 6px 1px}.news.good{color:var(--gold)}
+@keyframes news{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.08)}20%,74%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-14px)}}
+@keyframes newsstill{0%,100%{opacity:0}12%,74%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.news{animation-name:newsstill}}
 /* 勝ったあと、敵が倒れるのを見せている間（app.ts の showFall） */
-.won .card,.won .btn,.won .mgprev,.won .foebtn,.won .aim,.won .tips,.won .intent{opacity:0!important;transition:opacity .2s;pointer-events:none}
+.won .card,.won .btn,.won .mgprev,.won .foebtn,.won .aim,.won .tips,.won .intent,.won .goal{opacity:0!important;transition:opacity .2s;pointer-events:none}
 .fx.on{animation:fx 1.1s}
 /* 敵の大技（仮）：名前を出す帯（.call）、技の光を描く canvas（.sky。キャラより手前、数字より奥） */
 .call{position:absolute;left:150px;width:500px;white-space:nowrap;top:58px;height:34px;line-height:34px;font-family:var(--font-head);font-size:20px;color:var(--text);text-align:center;pointer-events:none;opacity:0;z-index:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--atk) 82%,var(--dark)) 25%,color-mix(in srgb,var(--atk) 82%,var(--dark)) 75%,transparent)}
@@ -232,6 +238,13 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .ln{display:block;word-break:auto-phrase;overflow-wrap:anywhere}      /* 文節が枠より長いときだけ、途中で折る */
 .play .kd{position:absolute;left:0;right:0;bottom:2px;font-size:10px;line-height:12px;white-space:nowrap}
 .play .kd.s{font-size:9px;letter-spacing:-.4px}
+/* 敵の強みで使えないカード（仮）：じゃまな札（.t-junk）は枠を灰色にし、鍵がかかったカード（.locked）は暗くして、鎖と南京錠（cardview.ts の LOCK）を重ねる */
+.card.t-junk{border-color:var(--sub)}.play .kd.junk{color:var(--sub)}
+.card.locked>:not(.lockart){filter:saturate(.35) brightness(.55)}
+.lockart{position:absolute;left:0;top:0;width:98px;height:130px;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px var(--dark))}
+.lockart .ch ellipse{fill:none;stroke:var(--sub);stroke-width:1.8}
+.lockart .bow{fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.lockart .box{fill:var(--gold);stroke:var(--dark);stroke-width:2;stroke-linejoin:round}.lockart .hole{fill:var(--dark)}
 .play .kd.attack{color:var(--atk)}.play .kd.skill{color:var(--def)}.play .kd.power{color:var(--cyan)}
 /* 戦闘の手札（.hand）。ふだんは小さく並べ、乗せる・押す（.lift）と、まっすぐになって大きく見え、隣が左右によける。倍率と高さは skin.ts の HAND（変更前は、もとの大きさで並べ、乗せると 18 上がるだけ） */
 .card.hand{transform-origin:50% 50%;transform:translate(var(--push,0px),var(--y,0px)) rotate(var(--r,0deg)) scale(var(--hand-rest));transition:transform .14s cubic-bezier(.2,.8,.3,1),box-shadow .14s;touch-action:none;-webkit-touch-callout:none}

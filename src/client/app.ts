@@ -3,11 +3,11 @@
 import {
     bossSpec, merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeHps, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
+    handAttack, canEnterShop, cardRefusal, isStuck, junkCard, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HAND, HUD, INTENT, SKIN, SIZE, UNWATCH_TOP } from "./skin";
+import { FIELD, HAND, HUD, INTENT, NEWS, SKIN, SIZE, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { canPlay, hasHero, heroTake, mountHero, playHero, preloadHero, tryShake } from "./hero";
@@ -24,7 +24,9 @@ import { keepHtml } from "./keepview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { foeHit, foeHtml, foeId, foesAttack, foeMark, foesFall, type FoeSpot, foesHurt, mountFoes, preloadFoes } from "./foe";
 import { bossDrawn, cellOf, type FoeCell, shownFoes } from "./foefield";
-import { traitHtml } from "./traitview";
+import { traitHtml, WALL_NOTE } from "./traitview";
+import { mountNews, tellBoom } from "./newsfx";
+import { newsLine } from "./newsplan";
 import { lookOf } from "./foelook";
 import { cancelHand, initHand, mountHand, type HandHost } from "./handdrag";
 import { fan } from "./handfan";
@@ -121,13 +123,14 @@ interface App
     fxSide: "me" | "enemy";
     fxAct: Act | null;            // 何が起きたか（キャラの動きを選ぶ）
     fxFoes: number[];             // こちらの攻撃が当たった敵の番号
+    boom: number | undefined;     // 最後の敵が、倒れるときにはじけて、減った体力（守りきったら 0。はじけていなければ undefined）
 }
 
 const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
+const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], boom: undefined, shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -212,11 +215,13 @@ function afterAction(before: Scene, n: Note): void
     const run = app.run as Run;
     if (n.log) app.log.push(n.log);
     const after = sceneOf(run, ME);
-    if (after === "battle") app.bmsg = n.msg || app.bmsg;
+    const now = after === "battle" ? battleOf(run, ME) : null;
+    if (now) app.bmsg = newsLine(now, n.msg, callOf) || app.bmsg;      // 敵の強みが起こしたことも、1文ずつ足す
     else if (n.msg) app.msg = n.msg;
     if (after === "event" && before === "event" && app.shop && n.msg) app.shop.msg = n.msg;      // 店の中では、売り買いの結果を、その場で知らせる
     if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
     if (n.ev) app.result = n.ev;
+    app.boom = n.boom;
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
     app.keep = null;
@@ -266,11 +271,11 @@ const handHost: HandHost = {
     movable: () => !app.mergeMode,
     refusal: i =>
     {
-        const b = battleOf(app.run as Run, ME), s = b?.st[ME], c = s?.hand[i];
-        if (!b || !s || s.done) return "この番は、もう終えている";      // 仲間を待っている間。actions.ts と同じ言い方にする
-        return c && cardCost(b, ME, c) <= s.energy ? "" : "エネルギーが足りない";
+        const b = battleOf(app.run as Run, ME);
+        return b ? cardRefusal(b, ME, i) : "この番は、もう終えている";      // 理由の文は、出そうとして断られたとき（actions.ts）と同じ
     },
     target: () => { const b = battleOf(app.run as Run, ME); return b ? targetFoe(b) : 0; },
+    reach: i => { const b = battleOf(app.run as Run, ME); return b ? pickFoe(b, i) : i; },
     mid: () => handMid(),
     stamp: () => { const b = battleOf(app.run as Run, ME), s = b?.st[ME]; return JSON.stringify([b?.turn, s?.played, s?.hand]); },
     play: (i, foe) =>
@@ -290,7 +295,7 @@ function asksBeforeEnd(): boolean
 {
     const b = battleOf(app.run as Run, ME), s = b?.st[ME];
     if (!b || !s || s.done || prefs.end === END.never) return false;
-    return prefs.end === END.always || s.hand.some(c => cardCost(b, ME, c) <= s.energy);
+    return prefs.end === END.always || s.hand.some(c => !isStuck(c) && cardCost(b, ME, c) <= s.energy);      // 鍵のかかったカードと、じゃまな札は、出せない
 }
 function onMerge(): void
 {
@@ -320,6 +325,8 @@ function mergePreview(b: Battle, pl: number): string
 // ---------- 表示 ----------
 
 const nameOf = (p: number): string => app.names[p] ?? (p === ME ? "自分" : "P" + (p + 1));
+/** 文の中での呼び方。自分は、名前ではなく「あなた」 */
+const callOf = (p: number): string => (p === ME ? "あなた" : nameOf(p));
 
 /** 全員の表記（上の帯＝自分、左＝仲間）。fight＝いま画面に出している戦い */
 const hud = (fight: Battle | null = null): string => hudHtml(beforeLoot(app.run as Run), ME, nameOf, fight);
@@ -1016,9 +1023,16 @@ function showFall(): boolean
     if (stageEl.dataset.screen !== "battle" || !run) return false;
     const sc = sceneOf(run, ME);
     if (sc === "event" ? run.ev[ME]?.type !== "reward" : !(run.floor.cleared && (sc === "keep" || sc === "floorclear"))) return false;      // ふつうの戦いか、ボスに勝ったとき
-    const sec = foesFall(showFx().own);
+    const hit = showFx().own, foot = markOf(app.struck), sec = foesFall(hit);
     if (!sec) return false;
     stageEl.querySelectorAll(".hp.foe").forEach(e => setBar(e, 0));
+    if (app.boom !== undefined)                           // 倒れるときに、はじける敵（ふくれ胞子）。自分の体力も減るので、わけを見せる
+    {
+        const bar = stageEl.querySelector(".bar"), hp = run.members[ME]?.hp ?? 0, top = stageEl.querySelector(".pl.me .stat b");
+        tellBoom(stageEl, app.struck, app.boom, hit, foot); app.boom = undefined;
+        window.setTimeout(() => { if (!falling) return; setBar(stageEl.querySelector(".hp.big:not(.foe)"), hp); if (top) top.textContent = String(hp); }, (hit + NEWS.after + NEWS.boom) * 1000);
+        if (bar) bar.textContent = app.msg;
+    }
     stageEl.classList.add("won");                         // 手札・ボタン・敵の次の行動の印を消す（style.css）
     falling = window.setTimeout(endFall, sec * 1000);
     return true;
@@ -1228,7 +1242,7 @@ function render(): void
     const mine = app.run?.members[ME];
     if (sc === "chars") preloadCrests(passiveOptions(app.char, 1).map(d => d.id));
     if (mine && app.run) preloadCrests(passiveOptions(mine.char, app.run.floorIndex + 2).map(d => d.id));      // 次の階のはじめに選ぶ分（最後の階では空）
-    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); }
+    if (mine) { preloadHero(mine.char, true); preloadCardArt([...mine.deck, junkCard()]); }      // じゃまな札は、敵が戦いの途中でまぜる
     const loot = app.run?.ev[ME];
     if (loot?.type === "reward") preloadCardArt(loot.choices);      // ご褒美のカードは、開いた瞬間に絵が抜けて見えないように、床を見ている間に読んでおく
     mountHero();
@@ -1242,6 +1256,7 @@ function render(): void
     mountFoes(hit);
     const fight = inBattle ? battleOf(app.run as Run, seen) : null;
     followRound(fight, seen);
+    mountNews(stageEl, fight, seen, seen + (fight?.kind ?? "") + app.run?.floorIndex, Math.max(hit, stageEl.querySelector(".turnband") ? NEWS.band : 0), markOf, callOf);
     if (mountBattleFx(stageEl, fight, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
     mountHandFx(stageEl, fight, seen);
     mountHand();
@@ -1390,6 +1405,7 @@ function onClick(ev: Event): void
     {
         const b = battleOf(app.run as Run, ME), note = b ? ailsText(foeSt(b, i)) : "";      // 狙うついでに、付いているマークの意味を、下の帯で説明する
         app.target = i; if (b && note) app.bmsg = foeHp(b, i).name + "　" + note;
+        if (b && pickFoe(b, i) !== i && foeHp(b, i).hp > 0) app.bmsg = WALL_NOTE;      // 通せんぼする敵がいて、ねらえない
         if ((ev as PointerEvent).pointerType !== "mouse" && tip !== i) app.tip = i;      // 指なら、押すたびに「次の行動」の説明を出し入れする
         render();
     }
