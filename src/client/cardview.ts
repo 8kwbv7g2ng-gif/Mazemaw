@@ -11,7 +11,7 @@ export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: 
 /** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金） */
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string
 {
-    const hit = isAttack(c), atk = hit && c.g === 0, mix = hit && c.g > 0, kind = cardKind(c);      // 守りの数で殴るカード（盾撃ちなど）も、攻撃の色にする
+    const hit = isAttack(c), atk = hit && c.g === 0, mix = hit && c.g > 0, kind = cardKind(c);      // 守りの数で殴るカード（盾撃ちなど）も、攻撃カードとして色を決める（守りも得る物は「両方」の色）
     const def = effDef(c), fxOnly = !!def && !hit && c.g === 0;
     const name = (def ? def.name : mix ? "反撃" : atk ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御"));
     // 合成した回数の印。名前の後ろに「＋」を並べると、長い名前が枠からはみ出すので、費用の下に分けて出す（手札で重なっても隠れない左端）

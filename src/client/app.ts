@@ -44,7 +44,7 @@ import { preloadShops } from "./shopart";
 import { mountShopFx } from "./shopfx";
 import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
-import { tagBox, tagRows } from "./tagfit";
+import { tagFit, type Tag } from "./tagfit";
 import { AFTER_BOSS, FOE_TURN, hideBand, showBand } from "./turnband";
 import { mountStones } from "./stone";
 import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
@@ -519,7 +519,7 @@ function lookHtml(kind: Wear, id: string, sid: string | null): string
 }
 
 /** 手札のまん中と、合成・ターン終了のボタンの左。設定の「左きき用の並び」では、左右を入れかえる */
-const handMid = (): number => prefs.left ? SIZE.stageW - HAND.mid : HAND.mid, ACT_LEFT = 652, ACT_W = 136, ORB_LEFT = 28;
+const handMid = (): number => prefs.left ? SIZE.stageW - HAND.mid : HAND.mid, ACT_LEFT = 652, ACT_W = 136;
 
 /** 手札を、扇のように並べる（並べ方は handfan.ts）。数とコストは、いまの強化・パッシブを入れたものを出す */
 function handHtml(b: Battle, pl: number, ro = false): string
@@ -615,20 +615,20 @@ function heroSvg(): string
         "</svg>";
 }
 
-/** 召喚獣：画面の中央に、名前・やること・残り番数を並べる（敵には狙われない） */
+/** 召喚獣：画面の中央に、名前・やること・残り番数を並べる（敵には狙われない）。下のはしを、足もとの札のすぐ上にそろえ、増えたら上へ伸ばす（変更前は上から204で、2体以上いると、札や手札の1番上に重なった） */
 function summonsHtml(b: Battle): string
 {
     const ss = b.summons ?? [];
     if (!ss.length) return "";
     const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + (m.turns >= 99 ? "ずっと" : "あと" + m.turns + "番"));
-    return '<div class="abs" style="left:296px;width:208px;top:204px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
+    return '<div class="abs" style="left:296px;width:208px;bottom:' + (SIZE.stageH - TAGS.top + TAGS.gap) + 'px;text-align:center;font-size:12px;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="font-size:11px;color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
 /** 自分に付いている効果（敵の大技）を、足もとの札の言葉にする。short＝札が多いとき（2段になると手札に隠れるので、名前と数字だけにする）。何が起きるかは、付いたときに下の帯にも出す */
-function ailTags(a: Ail | undefined, short: boolean): [string, string][]
+function ailTags(a: Ail | undefined, short: boolean): Tag[]
 {
     if (!a) return [];
-    const tags: [string, string][] = [], add = (k: SkillKind, more: string, color: string, less = ""): void => { tags.push([fxName(k) + (short ? less : more), color]); };
+    const tags: Tag[] = [], add = (k: SkillKind, more: string, color: string, less = ""): void => { const text = fxName(k) + (short ? less : more); tags.push({ text, short: text, color }); };
     const bleed = " －" + (a.bleed ?? []).reduce((n, x) => n + x.dmg, 0);
     if (a.bleed?.length) add("bleed", bleed + "（あと" + Math.max(...a.bleed.map(x => x.turns)) + "）", SKIN.ail.bleed, bleed);
     if (a.poison) add("poison", " －" + a.poison, SKIN.ail.poison, " －" + a.poison);
@@ -647,7 +647,7 @@ function battleHtml(pl: number = ME): string
     const multi = foeCount(b) > 1, boss = b.kind === "boss", s = b.st[pl], blk = s?.block ?? 0, en = s?.energy ?? 0, myHp = b.hp[pl] ?? 0;
     const v = viewOf(b, 0, pl), spot = foeSpot(b, 0), head = boss ? FIELD.horn : foeTop(b.enemy.name, spot);
     const actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
-    const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT;
+    const orbX = prefs.left ? SIZE.stageW - HUD.orbLeft - HUD.orb : HUD.orbLeft;
     return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (multi ? "" : "<div>" + (boss ? bossSvg() : foeHtml({ slot: 0, name: b.enemy.name, hp: b.enemy.hp, acts: v.dmg > 0, skill: v.skill?.name ?? null }, spot)) + intentHtml(v, head.x, head.y, false) + "</div>" + touchHtml(v, 0, b.enemy.name, FIELD.touch.x, FIELD.touch.w)) +
         selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
         (ro ? "" : skillHtml(b, pl)) + (multi ? foesHtml(b, pl) : foeFeet(b)) +
@@ -665,27 +665,24 @@ function battleHtml(pl: number = ME): string
 /** 自分（観戦中は、見ている人）の足もと：体力の棒・名前・かかっている効果 */
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
-    const tags: [string, string][] = [], ail = b.st[pl]?.ail, t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
-    if (t?.turn === 1 && t.flip) tags.push([t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold]);      // コイン投げは、最初の番だけ知らせる
-    if (t?.dice !== undefined) tags.push([t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold]);
-    if (t?.free1) tags.push(["最初の1枚はコスト0", SKIN.gold]);
-    if (next > 0) tags.push(["次の攻撃＋" + next, SKIN.gold]);
+    const tags: Tag[] = [], tag = (text: string, color: string, short = text): void => { tags.push({ text, short, color }); }, ail = b.st[pl]?.ail, t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
+    if (t?.turn === 1 && t.flip) tag(t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold);      // コイン投げは、最初の番だけ知らせる
+    if (t?.dice !== undefined) tag(t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold);
+    if (t?.free1) tag("最初の1枚はコスト0", SKIN.gold);
+    if (next > 0) tag("次の攻撃＋" + next, SKIN.gold);
     const shade = b.st[pl]?.pwx;
-    if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tags.push(["次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold]);      // 残影の型：数えが見えないと、いつ引けるか分からない
-    if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk]);
-    if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
-    if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
+    if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tag("次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold);      // 残影の型：数えが見えないと、いつ引けるか分からない
+    if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk);
+    if (b.parry?.includes(pl)) tag("受け流し", SKIN.def);
+    if (b.taunt === pl) tag("かばい中", SKIN.def);
     // 守りの見直しで足した、番だけの効果。カードを出したあとは、どこにも残らないので、札で知らせる
-    if (t?.guardPct) tags.push(["得る守り " + t.guardPct / 100 + "倍", SKIN.def]);
-    if (t?.keepG) tags.push(["守りが残る", SKIN.def]);
-    if (b.half) tags.push(["敵の攻撃 半分" + (b.half > 1 ? "（あと" + b.half + "番）" : ""), SKIN.def]);
-    if (t?.skillLess) tags.push(["次のスキル コスト－" + t.skillLess, SKIN.gold]);
-    if (t?.keepHand) tags.push(["手札を残す", SKIN.gold]);
-    if (t?.calm && t.atk === 0) tags.push(["攻撃しなければ、次は＋" + t.calm + "枚", SKIN.gold]);
-    const all = [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags];
-    const texts = all.map(([t]) => t), two = tagRows(texts, TAGS.w) > 1;      // 2段めは、左きき用の並びの合成のボタンと、召喚獣の枠の横に来る
-    const box = tagBox(texts, HUD.heroMid, two && prefs.left ? TAGS.fromLeft : TAGS.from, two && (b.summons?.length ?? 0) > 1 ? TAGS.toSummons : TAGS.to);
-    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, all, box);
+    if (t?.guardPct) tag("得る守り " + t.guardPct / 100 + "倍", SKIN.def);
+    if (t?.keepG) tag("守りが残る", SKIN.def);
+    if (b.half) tag("敵の攻撃 半分" + (b.half > 1 ? "（あと" + b.half + "番）" : ""), SKIN.def, "敵の攻撃 半分");
+    if (t?.skillLess) tag("次のスキル コスト－" + t.skillLess, SKIN.gold, "スキル コスト－" + t.skillLess);
+    if (t?.keepHand) tag("手札を残す", SKIN.gold);
+    if (t?.calm && t.atk === 0) tag("攻撃しなければ、次の番＋" + t.calm + "枚", SKIN.gold, "攻撃なしで次の番＋" + t.calm + "枚");
+    return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }
 
 /** 敵（1体のとき）の足もと。形は、自分と同じ。かかっている効果は、絵のマークで出す（ailmarks.ts）。押したときの説明は touchHtml */
@@ -696,11 +693,12 @@ function foeFeet(b: Battle): string
 }
 
 const barAt = (mid: number): string => "left:" + (mid - HUD.bar / 2) + "px;top:221px;width:" + HUD.bar + "px";
-/** 足もとの並び：体力の棒・名前・かかっている効果。box＝札の場所（tagfit.ts。変更前は幅290のまま横へずらすだけで、札が5枚ほどになると3段めが手札に隠れた）。名前の大きさは、棒の下に入れたので 14（変更前 16） */
-function feetHtml(mid: number, bar: string, name: string, tags: [string, string][] = [], box = { left: 0, width: 0 }): string
+/** 足もとの並び：体力の棒・名前・かかっている効果の札（置き方は tagfit.ts。変更前は幅290のまま横へずらすだけで、札が5枚ほどになると3段めが手札に隠れた）。名前の大きさは、棒の下に入れたので 14（変更前 16） */
+function feetHtml(mid: number, bar: string, name: string, tags: Tag[] = []): string
 {
+    const at = tagFit(tags, mid, prefs.left ? TAGS.fromLeft : TAGS.from, TAGS.to);
     return bar + '<div class="abs hd" style="left:' + (mid - 100) + 'px;width:200px;top:241px;text-align:center;font-size:14px">' + esc(name) + "</div>" +
-        (tags.length ? '<div class="abs tags" style="left:' + box.left + "px;width:" + box.width + 'px;top:260px">' + tags.map(([t, c]) => '<span style="border-color:' + c + '">' + t + "</span>").join("") + "</div>" : "");
+        (tags.length ? '<div class="abs tags" style="left:' + at.left + "px;width:" + at.width + "px;top:" + TAGS.top + 'px">' + tags.map((t, i) => '<span style="border-color:' + t.color + '">' + at.texts[i] + "</span>").join("") + "</div>" : "");
 }
 
 /** 捨て札として見せるカード。この番に出したカードは、ルールの上では番の終わりまで脇（spent）にあるが、画面では捨て札に入れる（どこにも数えられないと、カードが消えたように見えるため） */
