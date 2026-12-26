@@ -59,6 +59,9 @@ describe("説明文の数字と、効果の数字が合っている", () =>
         const s = startSoloBattle(run, 0).st[0]!; s.noBlock = true; s.hand = [{ id: k8.id, a: k8.a, g: k8.g, n: 0 }];      // ザンクの「暴走」の2番目の番と同じ、守りを得られない状態
         const res = applyAction(run, 0, { t: "card", i: 0 });
         expect(res.ok && res.note.msg).toBe("ひと息：守りは得られなかった。カードを1枚引く。");
+        s.hand = [{ a: 0, g: 5, n: 0 }];                                                                                    // 効果つきでない、ふつうの「防御」でも、理由を出す
+        const plain = applyAction(run, 0, { t: "card", i: 0 });
+        expect(plain.ok && plain.note.msg).toBe("守りは得られなかった。");
     });
     it("レリック・道具：文に出てくる数字と、効果の数値が合っている", () =>
     {
