@@ -485,7 +485,7 @@ export class Puppet
             const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V)) - s.pa * smooth((Math.abs(s.pa) - 30) / 40)) * d.push[1] : 0;      // 寝たときは、体ごと回った分を引く（引かないと、布が2倍回って、上へつき出る）
             const [p, base] = this.root(d, c.knots[0] as V, s);
             if (d.swing !== undefined) { c.hang(dt, p, s.now[d.swing] ?? 0, this.floor - 1); continue; }
-            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1, d.grow ? Math.max(0.03, s.now[d.grow] ?? 1) : 1, d.lay ? smooth((Math.abs(s.ca) - 40) / 35) : 0);
+            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1, d.grow ? Math.max(0.03, d.grow.startsWith("-") ? 1 - (s.now[d.grow.slice(1)] ?? 0) : s.now[d.grow] ?? 1) : 1, d.lay ? smooth((Math.abs(s.ca) - 40) / 35) : 0);
             const hold = d.grab ? s.now[d.grab[1]] ?? 0 : 0;
             if (d.grab && hold > 0) c.pull(p, s.arm[d.grab[0]].g, hold);
         }

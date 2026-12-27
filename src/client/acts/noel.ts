@@ -6,7 +6,7 @@ import { SKIN } from "../skin";
 const C = SKIN.act, HEART = C.crimson, LUCK = C.sun;
 /** 長いえり巻きのたれ2本。立ち絵では、うしろへ流れている */
 const LONG: Drape = { from: "body", a: [440, 246], b: [146, 366], via: [[400, 262], [350, 254], [300, 220], [250, 188], [200, 190], [152, 214], [122, 262], [124, 318]], points: 9, stiff: 150, drag: 6, wind: 80, flutter: 1, limit: 13, lay: true };
-const LOW: Drape = { from: "body", a: [440, 300], b: [160, 492], via: [[392, 384], [330, 410], [270, 426], [214, 452]], points: 5, stiff: 150, drag: 6, wind: 75, flutter: 1, limit: 13, late: 0.12, lay: true, grow: "tb" };
+const LOW: Drape = { from: "body", a: [440, 300], b: [160, 492], via: [[392, 384], [330, 410], [270, 426], [214, 452]], points: 5, stiff: 150, drag: 6, wind: 75, flutter: 1, limit: 13, late: 0.12, lay: true, grow: "-tb" };
 /** 防ぐとき、手前の手がつかんで引き出した、えり巻きのはし */
 const STRAP: Drape = { from: "body", a: [600, 296], b: [600, 466], points: 4, stiff: 220, drag: 9, wind: 20, grab: ["R", "spin"] }, pulled = (q: Pose): boolean => (q.spin ?? 0) > 0.03;
 /** 前にたれた、えり巻きのはし */
@@ -24,8 +24,8 @@ const PICK: Free = { free: "cr", at: [880, 320], from: "handR" }, held = (q: Pos
 const out = (q: Pose): boolean => (q.Rout ?? 0) > 0.5, still = (q: Pose): boolean => !out(q);
 /** 眼鏡がずれている間は、眼鏡の無い顔と、眼鏡だけの絵に分ける */
 const slip = (q: Pose): boolean => Math.abs(q.spec ?? 0) > 0.05, worn = (q: Pose): boolean => !slip(q);
-/** えり巻きのはしを引き出して回している間は、うしろの短いたれが、首の方へ引かれて短くなる（tb＝長さ） */
-const free = (q: Pose): boolean => (q.tb ?? 0) > 0.05 || (q.spin ?? 0) < 0.02;
+/** えり巻きのはしを引き出して回している間は、うしろの短いたれが、首の方へ引かれて短くなる（tb＝短くなった割合） */
+const free = (q: Pose): boolean => (q.tb ?? 0) < 0.95;
 
 /** 飛んでいる札。回りながら、表と裏が入れかわる（turn＝縦の軸の回り。ラジアン） */
 const fly = (f: Lamp, i: number, p: P3, ang: number, s: number, turn = 0): void => { const c = Math.cos(turn); f.prop(c < 0 ? BACK : FACE[i % 5] as string, p, ang, s, { sx: Math.max(0.1, Math.abs(c)) }); };
@@ -78,7 +78,7 @@ export const NOEL: Cast = {
     always: (f, b) =>
     {
         const red = b.now.red ?? 0, heat = b.now.fr ?? 0, e = b.mark("eye"), h = b.hand("L", 0.05, 0.08);
-        if (red > 0.02) { f.glow([e[0], e[1], 0.7, 1], 0.1, HEART, red * 0.9); f.dash([e[0], e[1], 0.7, 1], [e[0] - 0.24, e[1] + 0.03, 0.7, 1], 0.016, 0.001, C.ember, red * 0.8); }
+        if (red > 0.02) { f.glow([e[0], e[1], 0.7, 1], 0.055, HEART, red * 0.6); f.dash([e[0], e[1], 0.7, 1], [e[0] - 0.2, e[1] + 0.03, 0.7, 1], 0.009, 0.001, C.ember, red * 0.75); }
         if (heat > 0.02) f.glow([h[0], h[1], -0.2, 1], 0.27, HEART, heat);
     },
     acts: {
@@ -133,7 +133,7 @@ export const NOEL: Cast = {
                 const T = f.t, g = f.on(0.16, 0.62, 0.25), k = f.k(1.04, 1.2), q = f.k(1.2, 1.95);
                 if (g > 0) { const u = f.k(0.46, 0.62), c = b.chest(0.12, 0), h = b.hand("L", 0.05, 0.08), p: P3 = [lerp(c, h, u)[0], lerp(c, h, u)[1], 0.5, 1]; f.glow(p, 0.24 + 0.04 * Math.sin(T * 22), HEART, g, false); f.flame(p, 0.062, HEART, g, 3); }
                 f.shock(0.66, 0.45, b.at(0.05, 1, -0.4), 1.3, HEART); f.aura(HEART, f.on(0.62, 1.95, 0.12) * 0.9, 0.62, 1.6, b.hip()[0]);
-                if (k > 0 && k < 1) { const p: P3 = [0.92 + 0.98 * k, 1.2 - 0.1 * k, 0.5]; f.wave(1.04, 1.2, [0.92, 1.2, 0.4], [1.9, 1.1, 0.4], 0.52, C.ember, 0.18, 1); f.glow(p, 0.34, HEART, 0.9, false); fly(f, 4, p, 8, 1.9); }
+                if (k > 0 && k < 1) { const p: P3 = [0.92 + 0.98 * k, 1.2 - 0.1 * k, 0.5]; f.wave(1.04, 1.2, [0.92, 1.2, -0.1], [1.9, 1.1, -0.1], 0.52, C.ember, 0.18, 1); f.glow([p[0], p[1], -0.1], 0.34, HEART, 0.9, false); fly(f, 4, p, 8, 1.9); }
                 if (q > 0 && q < 1) { f.glow([1.92, 1, 0.3], 1.1 * (0.5 + q), C.hurt, (1 - q) * 0.95, false); f.smoke([1.94, 0.95 + 0.25 * q, 0.4], 0.34 + 0.5 * q, C.brick, (1 - q) * 0.8, 9, 11); f.motes([1.92, 1.02, 0.5], 18, 0.15, 1.2, q, C.gold, 0.035, 3); }
                 f.shock(1.2, 0.55, [1.92, 1.05, 0.5], 1.5, C.ember); f.shock(1.28, 0.55, [1.92, 1.05, 0.5], 1.1, LUCK); f.crack(1.2, 1.96, 1.2);
             } },
