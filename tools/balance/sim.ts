@@ -301,7 +301,7 @@ async function gearRuns(n: number): Promise<void>
 function engine(): void
 {
     applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
-    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + ((d.drawPerBuff ?? 0) + (d.drawPerEnergy ?? 0) + (d.drawPerStatus ?? 0) + (d.drawPerFollow ?? 0) + (d.drawPerHeal ?? 0) + (d.drawPerSummon ?? 0) + (d.drawIfDisc?.n ?? 0) + (d.drawIfPoison ?? 0)) * 0.7 + (d.drawHeal ?? 0) + (d.fromDisc ?? 0) + (d.revive ? 0.5 : 0) + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) + (d.energyPerSkill ?? 0) * 0.7 + ((d.buffLess ?? 0) + (d.onceLess ?? 0) + +!!d.healFree) * 0.5 + (d.energyPerSummon ?? 0) * 0.7 - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
+    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + ((d.drawPerBuff ?? 0) + (d.drawPerEnergy ?? 0) + (d.drawPerStatus ?? 0) + (d.drawPerFollow ?? 0) + (d.drawPerHeal ?? 0) + (d.drawPerSummon ?? 0) + (d.drawIfDisc?.n ?? 0) + (d.drawIfPoison ?? 0) + (d.drawIfGamble ?? 0) + (d.drawIfLuck?.n ?? 0) + (d.onHit?.draw ?? 0)) * 0.7 + (d.onMiss?.draw ?? 0) * 0.4 + (d.drawHeal ?? 0) + (d.fromDisc ?? 0) + (d.revive ? 0.5 : 0) + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) + (d.energyPerSkill ?? 0) * 0.7 + ((d.buffLess ?? 0) + (d.onceLess ?? 0) + +!!d.healFree) * 0.5 + ((d.energyPerSummon ?? 0) + (d.onHit?.energy ?? 0)) * 0.7 + (d.onMiss?.energy ?? 0) * 0.4 + (d.power?.missEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
     let worst = 0;
     for (const ch of CHARACTERS)
     {
@@ -311,7 +311,7 @@ function engine(): void
             const rng = new Rng(s * 31 + 7), deck = starterDeck(ch.role);
             for (let k = 0; k < num("picks", 20); k++) deck.push(cardsForChar(ch.id, 3, 1.4, rng).sort((x, y) => want(y) - want(x))[0] as Card);
             const b = newBattle("boss", { name: "的", max: 1e7, pat: [[1, "one"]] }, [0]);
-            joinBattle(b, 0, deck, rng, 40, [1, 2, 3].map(f => rng.pick(passiveOptions(ch.id, f)).id)); beginRound(b, rng, {});
+            joinBattle(b, 0, deck, rng, 40, [1, 2, 3].map(f => rng.pick(passiveOptions(ch.id, f)).id), 60); beginRound(b, rng, {});      // コイン60＝コインを払うカード（ロッタ）も、出せるように
             for (let t = 0; t < 8; t++)
             {
                 let k = 0;

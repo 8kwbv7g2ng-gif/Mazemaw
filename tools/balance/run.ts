@@ -4,11 +4,11 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
+    ownerPlus, costOf, passiveSum, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
 } from "../../src/core/index";
 import gearRating from "./gear-rating.json";
 import characters from "../../data/characters.json";
-import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
+import { boostFor, choiceBlock, choicesFor, luckFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
 export type Rating = Record<string, number>;
@@ -25,7 +25,7 @@ export interface RunLog
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[]; build?: string }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; build?: string }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -106,8 +106,9 @@ function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boole
 }
 
 /** イベントの効果の、おおよその値打ち（体力1＝1点）。体力が少ないときは、減る選択肢と戦いを避ける */
-function stepsWorth(steps: readonly EventStep[], m: Member): number
+function stepsWorth(steps: readonly EventStep[], m: Member, luck = 0, gamble = false): number
 {
+    const v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(m.passives, k), wins = gamble && (m.gx || v("betTile2")) ? 2 : 1, back = gamble ? v("betTileBack") / 100 : 0;
     const hurt = m.hp < 18, list = (l: readonly EventStep[]): number => l.reduce((n, st) => n + one(st), 0), next: Record<string, number> = { atk: 1.5, def: 1, block: 0.6, draw: 2, energy: 3, counter: 0.5, luck: 0.1, poison: 1, weak: 2, foeAtk: -3 };
     const one = (st: EventStep): number =>
     {
@@ -121,7 +122,11 @@ function stepsWorth(steps: readonly EventStep[], m: Member): number
         if ("relic" in st) return st.relic * 8;
         if ("item" in st) return 3;
         if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
-        if ("chance" in st) return (list(st.then) * st.chance + list(st.else ?? []) * (100 - st.chance)) / 100;
+        if ("chance" in st)                                                   // 勝率の上乗せ・勝ちの2倍・はずれの戻りも見る（変更前は見ず、ロッタも、ほかの人と同じ選び方をしていた）
+        {
+            const pct = Math.min(95, st.chance + luck), lose = (st.else ?? []).reduce((n, x) => n + one(x) * ("coin" in x && x.coin < 0 ? 1 - back : 1), 0);
+            return (list(st.then) * wins * pct + lose * (100 - pct)) / 100;
+        }
         if ("next" in st) return Object.entries(st.next).reduce((n, [k, v]) => n + (typeof v === "number" && next[k] !== undefined ? next[k] * v : 4), 0);
         return 0;
     };
@@ -165,7 +170,8 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     if (!def) return;
     // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
     const good = choicesFor(def, m).filter(x => !choiceBlock(m, x.c))
-        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m) })).sort((x, y) => y.v - x.v)[0];
+        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m, luckFor(m, x.c, def), def.gamble) })).sort((x, y) => y.v - x.v)[0];
+    o.onEvent?.(ev.eid ?? "");
     act({ t: "event", c: "opt", i: good?.i ?? 0 });
 }
 

@@ -291,7 +291,7 @@ describe("装備とパッシブを、いっしょに使う", () =>
         m.passives = ["kanna-1B"];
         expect(restAmount(m)).toBe(base + 18 + rest.effects!.find(e => e.effect === "restPlus")!.amount);
         const o = newRun(3, 1).members[0]!; if (gearDef("weapon", off.id)) o.weapon = off.id; else o.armor = off.id; o.passives = ["lotta-2C"];
-        expect(priceFor(o, 100)).toBe(100 - 20 - off.effects!.find(e => e.effect === "shopDiscount")!.amount);
+        expect(priceFor(o, 100)).toBe(100 - 30 - off.effects!.find(e => e.effect === "shopDiscount")!.amount);
         const top = floors.player.hp + passiveDef("carlo-1B")!.fx.hpMax!, w = both("winHeal", ["carlo-1B"], top - 2), me = w.r.members[0]!;
         w.b.enemy.hp = 1; w.b.mobs = [];
         hand(w.b, { a: 5, g: 0 });

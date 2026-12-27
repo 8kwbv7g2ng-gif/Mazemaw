@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { useFixedNumbers } from "./fixed";
 import floors from "../../data/floors.json";
-import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, endRound, endTurn, grdBonus, joinBattle, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
+import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, chanceNow, endRound, endTurn, grdBonus, joinBattle, luckOf, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
 
 useFixedNumbers();
 /*
@@ -284,7 +284,7 @@ const T: Record<string, () => void> = {
     "jack-1A": () => { const b = fight(["jack-1A"]); expect([hit(b, A, { rng: roll(29) }), me(b).pst!.crit]).toEqual([12, true]); expect([hit(b, A, { rng: roll(30) }), me(b).pst!.crit]).toEqual([6, undefined]); expect(hit(b, "k13", { rng: roll(29) })).toBe(14); expect(hit(b, A)).toBe(6); },
     "jack-1B": () => { const flip = (n: number): Battle => { const b = newBattle("solo", { name: "まと", max: 500, pat: [[0, "self"]] }, []); joinBattle(b, 0, [A, A, A], new Rng(3), P.hp, ["jack-1B"]); beginRound(b, roll(n), {}); return b; }; const x = flip(49), y = flip(50); expect([me(x).pst!.flip, hit(x, A), me(x).block]).toEqual(["atk", 9, 0]); expect([me(y).pst!.flip, hit(y, A), me(y).block]).toEqual(["def", 6, 8]); turn(x); expect(hit(x, A)).toBe(9); turn(y); expect(me(y).block).toBe(0); },
     "jack-1C": () => { const go = (n?: number): unknown[] => { const b = fight(["jack-1C"]), h = b.enemy.hp; endTurn(b, 0); endRound(b, n === undefined ? undefined : roll(n)); const lost = h - b.enemy.hp; beginRound(b, new Rng(5), {}); return [lost, me(b).hand.length - P.hand, me(b).pst!.dice]; }; expect([go(49), go(50), go()]).toEqual([[6, 0, true], [0, 1, false], [0, 0, undefined]]); },
-    "jack-2A": () => { const b = fight(["jack-2A"]); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); expect(hit(b, "k13", { rng: roll(69) })).toBe(14); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); },
+    "jack-2A": () => { const b = fight(["jack-2A"]); const n = (): number => me(b).hand.length; let was = n(); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); expect(n()).toBe(was + 1); was = n(); expect(hit(b, "k13", { rng: roll(69) })).toBe(14); expect(n()).toBe(was); expect(hit(b, "k13", { rng: roll(69) })).toBe(0); },
     "jack-2B": () => { const b = fight(["jack-2B"]); cast(b, "k13", { rng: roll(0) }); expect(me(b).block).toBe(0); cast(b, "k13", { rng: MISS }); expect(me(b).block).toBe(3); },
     "jack-2C": () => { const b = fight(["jack-2C"]); expect([1, 2, 3, 4, 5, 6].map(() => hit(b, "k13", { rng: roll(0) }))).toEqual([14, 16, 18, 20, 22, 22]); cast(b, "k13", { rng: MISS }); expect(hit(b, "k13", { rng: roll(0) })).toBe(14); },
     "jack-3A": () => { const f = (ids: string[]): number => { const b = fight(ids); b.luck = { 0: 90 }; return hit(b, "k13", { rng: MISS }); }; expect(f(["jack-3A"])).toBe(14); expect(f([])).toBe(0); },
@@ -305,7 +305,11 @@ const T: Record<string, () => void> = {
     "lotta-1B": () => { const base = chest([]); expect(base).toBeGreaterThan(0); expect(chest(["lotta-1B"])).toBe(Math.floor(base * 1.3 + 0.5)); },
     "lotta-1C": () => { expect(me(fight(["lotta-1C"], { coin: 35 })).block).toBe(3); const b = fight(["lotta-1C"], { coin: 100 }); expect(me(b).block).toBe(5); turn(b); expect(me(b).block).toBe(5); },
     "lotta-2A": () => { const w0 = gamble([]).win, w1 = gamble(["lotta-2A"]).win; expect(w1 - w0).toBeGreaterThan(400 * 0.08); expect(w1 - w0).toBeLessThan(400 * 0.22); },
-    "lotta-2B": () => { expect(gamble(["lotta-2B"]).diffs).toEqual([-10, 20]); },
+    "lotta-2B": () =>
+    {
+        expect(gamble(["lotta-2B"]).diffs).toEqual([-10, 20]);
+        const b = fight(["lotta-2B"], { coin: 30 }), up = cardDef("k264")!.coin! + 2; cast(b, "k264"); expect(b.coinGain![0]).toBe(up); cast(b, "k381"); expect(b.coinGain![0]).toBe(up - cardDef("k381")!.payCoin!);      // 戦いの中で増えるたび＋2。払うときは、多くならない
+    },
     "lotta-2C": () => { expect(priceFor({ weapon: null, armor: null, items: [], relics: [], passives: ["lotta-2C"] }, 100)).toBe(90); expect(priceFor({ weapon: null, armor: null, items: [], relics: [], passives: ["lotta-2C"] }, 0)).toBe(0); },
     "lotta-3A": () => { expect(hit(fight(["lotta-3A"], { coin: 35 }), A)).toBe(9); expect(hit(fight(["lotta-3A"], { coin: 500 }), A)).toBe(14); },
     "lotta-3B": () =>
@@ -318,17 +322,22 @@ const T: Record<string, () => void> = {
         act(r, { t: "event", c: "heal" }); expect(m.hp).toBe(Math.min(P.hp, 30 + P.heal));
         expect(restPay({ ...m, passives: [], coin: 50, hp: 5 })).toBeNull();
     },
-    "lotta-3C": () => { expect(gamble(["lotta-3C"]).diffs).toEqual([-5, 10]); },
+    "lotta-3C": () =>
+    {
+        expect(gamble(["lotta-3C"]).diffs).toEqual([-5, 10]); for (const [coin, luck] of [[1, 0], [9, 4], [35, 10]] as const) expect(luckOf(fight(["lotta-3C"], { coin }), 0), "コイン" + coin).toBe(luck);
+        const b = fight(["lotta-3C"], { coin: 7 }), pct = (): number => chanceNow(b, 0, card("k13")), base = cardDef("k13")!.gamble!.pct; expect(pct()).toBe(base + 3);      // いま持っているコインで決まる：増えると上がり、払うと下がる。ほかの上乗せとも、2回数えずに足される
+        cast(b, "k264"); expect(pct()).toBe(base + 4); cast(b, "k381"); expect(pct()).toBe(base + 2); cast(b, "k253"); expect(luckOf(b, 0)).toBe(2 + cardDef("k253")!.luck!);
+    },
     // ---- ノエル（k50＝成功率65％・体力10を賭けて攻撃30） ----
-    "noel-1A": () => { const b = fight(["noel-1A"]); cast(b, "k50"); expect(b.hp[0]).toBe(P.hp - 8); cast(b, "k15"); expect(b.hp[0]).toBe(P.hp - 13); },
+    "noel-1A": () => { const b = fight(["noel-1A"]); cast(b, "k50"); expect(b.hp[0]).toBe(P.hp - 8); expect(me(b).block).toBe(3); cast(b, "k15"); expect(b.hp[0]).toBe(P.hp - 13); expect(me(b).block).toBe(3); },
     "noel-1B": () => { expect(hit(fight(["noel-1B"], { hp: 20 }), "k13")).toBe(18); expect(hit(fight(["noel-1B"], { hp: 21 }), "k13")).toBe(14); expect(hit(fight(["noel-1B"], { hp: 20 }), A)).toBe(6); },
     "noel-1C": hurtStart("noel-1C"),
     "noel-2A": () => { const b = fight(["noel-2A"]); cast(b, "k50", { rng: roll(0) }); expect(b.hp[0]).toBe(P.hp); cast(b, "k50", { rng: MISS }); expect(b.hp[0]).toBe(P.hp - 10); },
     "noel-2B": () => { const b = fight(["noel-2B"]); expect(hit(b, "k50")).toBe(36); expect(hit(b, "k13")).toBe(14); },
-    "noel-2C": () => { const b = fight(["noel-2C"]); expect(spend(b, "k50")).toBe(1); expect(spend(b, "k14")).toBe(2); },
-    "noel-3A": () => { const b = fight(["noel-3A"]); cast(b, "k50"); expect(me(b).block).toBe(0); turn(b); expect(me(b).block).toBe(10); turn(b); expect(me(b).block).toBe(0); },
-    "noel-3B": () => { expect(hit(fight(["noel-3B"], { hp: 1 }), "k13", { rng: roll(79) })).toBe(14); expect(hit(fight(["noel-3B"], { hp: 2 }), "k13", { rng: roll(79) })).toBe(0); },
-    "noel-3C": () => { const b = fight(["noel-3C"]); cast(b, "k50", { rng: MISS }); expect(b.hp[0]).toBe(P.hp); cast(b, "k50", { rng: MISS }); expect(b.hp[0]).toBe(P.hp - 10); },
+    "noel-2C": () => { const b = fight(["noel-2C"]); expect(spend(b, "k50")).toBe(1); expect(cardCost(b, 0, card("k282"))).toBe(0); expect(spend(b, "k14")).toBe(2); },
+    "noel-3A": () => { const b = fight(["noel-3A"]); cast(b, "k50"); expect(me(b).block).toBe(0); turn(b); expect(me(b).block).toBe(20); turn(b); expect(me(b).block).toBe(0); },
+    "noel-3B": () => { expect(hit(fight(["noel-3B"], { hp: 20 }), "k13", { rng: roll(79) })).toBe(14); expect(hit(fight(["noel-3B"], { hp: 21 }), "k13", { rng: roll(79) })).toBe(0); },
+    "noel-3C": () => { const b = fight(["noel-3C"]); for (let i = 0; i < 2; i++) { cast(b, "k50", { rng: MISS }); expect(b.hp[0]).toBe(P.hp); } cast(b, "k50", { rng: roll(0) }); expect(b.hp[0]).toBe(P.hp - 10); },
 };
 
 describe("パッシブ：180個が、説明文のとおりに働く", () =>

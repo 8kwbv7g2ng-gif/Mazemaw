@@ -313,13 +313,17 @@ export function addBonus(b: Battle, p: number, a: number, g = 0): void
     x.a += a; x.g += g; b.bonus[p] = x;
 }
 /** 成功率の上乗せ（％） */
-export const luckOf = (b: Battle, p: number): number => b.luck?.[p] ?? 0;
+export function luckOf(b: Battle, p: number): number
+{
+    const per = pv(b, p, "coinLuckPer"), purse = per ? Math.min(pv(b, p, "coinLuckMax"), Math.floor(coinNow(b, p) / per)) : 0;      // 黄金の勘：いま持っているコインの分（払うと下がり、増えると上がる）
+    return Math.min(LUCK_MAX, (b.luck?.[p] ?? 0) + purse);
+}
 /** 成功率の上乗せを増やす（負なら減らす）。上限（LUCK_MAX）より上には行かない */
 export function addLuck(b: Battle, p: number, n: number): void
 {
     if (!n) return;
     b.luck = b.luck ?? {};
-    b.luck[p] = Math.min(LUCK_MAX, luckOf(b, p) + n);
+    b.luck[p] = Math.min(LUCK_MAX, (b.luck[p] ?? 0) + n);      // コインの分（luckOf が足す）は、ここには入れない。入れると、2回数えてしまう
 }
 /** いま持っているコイン（この操作で増えた・払った分も入れる） */
 export const coinNow = (b: Battle, p: number): number => Math.max(0, (b.st[p]?.pst?.coin ?? 0) + (b.coinGain?.[p] ?? 0));
@@ -328,6 +332,7 @@ function addCoin(b: Battle, p: number, n: number): void
 {
     const s = b.st[p];
     if (!n || !s) return;
+    if (n > 0) n += pv(b, p, "coinPlus");                                     // 儲け話
     b.coinGain = b.coinGain ?? {};
     b.coinGain[p] = (b.coinGain[p] ?? 0) + n;
     if (n > 0) { const t = pstOf(s); t.coinUp = (t.coinUp ?? 0) + n; }
@@ -464,7 +469,7 @@ export function chanceNow(b: Battle, p: number, c: Card, sure = b.st[p]?.pst?.ar
     const d = effDef(c), t = b.st[p]?.pst, v = (k: PassiveFx): number => pv(b, p, k);
     if (!d?.gamble || sure) return 100;
     const base = (d.lowPct && isLow(b, p) ? d.lowPct : d.gamble.pct) + (d.growPct ?? 0) * c.n + (d.pctPerMiss ?? 0) * (t?.missN ?? 0);
-    return Math.max(0, Math.min(LUCK_CAP + v("luckCap"), base + luckOf(b, p) + (t?.luckNext ?? 0) + (t?.missed ? v("missLuck") : 0) + ((b.hp[p] ?? 0) === 1 ? v("oneLuck") : 0)));
+    return Math.max(0, Math.min(LUCK_CAP + v("luckCap"), base + luckOf(b, p) + (t?.luckNext ?? 0) + (t?.missed ? v("missLuck") : 0) + (isLow(b, p) ? v("lowLuck") : 0)));
 }
 /**
  * 手札にある、捨て札から戻すカード（弔いの静けさ）を、いま出したら、手札に戻ってくるカード（戻る順）。name＝そのカードの名前。持っていなければ null。
@@ -575,8 +580,7 @@ export function cardCost(b: Battle, p: number, c: Card, noArm = false): number
     if (t.onceLess && d?.once) n -= t.onceLess;                                                       // 育つ祈り
     if (t.healFree && isHealCard(d)) n = 0;                                                           // 呪いの囁き
     n = Math.max(0, n - (isHealCard(d) ? v("healCost") : 0) - Math.max(isReviveCard(d) ? v("reviveCost") : 0, d?.once ? v("onceCost") : 0));      // 祈りの手・静かな手（「1戦1回」の蘇生カードを、2回は下げない）
-    const less = isBetCard(d) ? v("betCost") : 0;
-    return less > 0 && n > 1 ? Math.max(1, n - less) : n;                                             // 体力を賭けるカードは、1より下がらない
+    return Math.max(0, n - (isBetCard(d) ? v("betCost") : 0));                                        // 眼鏡の奥（変更前は最低1。体力を賭けるカードは、ほとんどがコスト1なので、効く相手がいなかった）
 }
 
 /**
@@ -1118,6 +1122,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         {
             gainBlock(b, p, v("missBlock")); t.streak = 0; t.missN = (t.missN ?? 0) + 1;
             addLuck(b, p, v("missLuckUp"));
+            if (rng && v("missDraw")) drawN(s, v("missDraw"), rng);              // 二度目の正直
             if (px.missEnergy) s.nextEnergy = (s.nextEnergy ?? 0) + px.missEnergy;
         }
         t.missed = !hit;
@@ -1259,8 +1264,9 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (bet)
     {
         const staked = back.reduce((n, [, x]) => n + x, 0);
-        if (v("betNextBlock")) t.nextBlock += paid;
-        if (staked > 0 && (hit ? v("betRefund") > 0 : onceFight(b, p, "betSafe"))) for (const [q, n] of back) healHp(b, q, n);   // 賭けた体力が戻る
+        gainBlock(b, p, v("betBlock"));                                     // 度胸
+        t.nextBlock += paid * v("betNextBlock");                            // 全てを賭ける：賭けた体力の、何倍か
+        if (staked > 0 && v(hit ? "betRefund" : "betSafe")) for (const [q, n] of back) healHp(b, q, n);   // 賭けた体力が戻る（不敗は、変更前は1戦に1回だけ）
         if (hit && def.onHit?.heal) for (const [q] of back) healBy(b, p, q, def.onHit.heal);      // 仲間の命を賭ける：当たれば、体力を賭けた人が回復
     }
     if (lucky)
