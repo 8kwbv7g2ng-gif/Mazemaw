@@ -7,11 +7,11 @@ import { esc } from "./text";
 const wide = (s: string): number => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.55 : 1), 0);
 /** 敵が並んでいるとき、札に入る幅（12px の文字で、敵1体の幅 96 に収まる長さ） */
 const NARROW = 7;
-/** 強みの札。narrow＝敵が並んでいて、せまいとき。名前と数が入りきらなければ、数だけにする（くわしいことは、敵をさわると出る） */
+/** 強みの札。narrow＝敵が並んでいて、せまいとき。名前と数が入りきらなければ、数だけにする（くわしいことは、敵をさわると出る）。数だけでは何のことか分からない強みは、短い言い方（brief）を使う */
 export function traitHtml(t: TraitView, narrow: boolean): string
 {
     const both = !t.count || !narrow || wide(t.name + t.count) <= NARROW;
-    return '<span class="trait' + (t.hot ? " hot" : "") + '">' + (both ? esc(t.name) : "") + (t.count ? "<b>" + esc(t.count) + "</b>" : "") + "</span>";
+    return '<span class="trait' + (t.hot ? " hot" : "") + '">' + (both ? esc(t.name) : "") + (t.count ? "<b>" + esc(both ? t.count : t.brief ?? t.count) + "</b>" : "") + "</span>";
 }
 
 /** 通せんぼする敵（かみしめ扉）がいるとき、後ろの敵をねらおうとした人に見せる文 */

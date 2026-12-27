@@ -46,7 +46,7 @@ describe("2階の敵の強み：手を読む・ためる", () =>
     });
     it("息ぶくろ：吸う番に受けたダメージの半分だけ、次の「はく」攻撃が強くなる（上限まで）。はく番に攻めても、増えない", () =>
     {
-        const b = meet("b6"), t = T("b6"), blow = D("b6").pat[1]![0]; expect(dmgOf(b)).toEqual([0]); hit(b, 21); expect(traitView(b, 0)!.count).toBe("＋10"); next(b, 99); expect(dmgOf(b)).toEqual([blow + 10]);
+        const b = meet("b6"), t = T("b6"), blow = D("b6").pat[1]![0]; expect(dmgOf(b)).toEqual([0]); hit(b, 21); expect(traitView(b, 0)!.count).toBe("攻撃＋10"); next(b, 99); expect(dmgOf(b)).toEqual([blow + 10]);
         hit(b, 30); expect(dmgOf(b)).toEqual([blow + 10]); next(b, 99); expect(dmgOf(b)).toEqual([0]); b.enemy.hp = 999; hit(b, 500); next(b, 99); expect(dmgOf(b)).toEqual([blow + t.n!]);
     });
     it("肺の花：使い残したエネルギー1つごとに、回復して、攻撃が増える。使いきれば、何も起きない", () =>

@@ -463,6 +463,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .setask{position:absolute;inset:0;z-index:5;display:grid;place-items:center}.setask .askbox{max-width:520px}
 /* 敵の状態異常のマーク（ails.ts。仮の見た目）。ふちの色は種類ごと（skin.ts の ail） */
 .ails{position:absolute;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.ails.foot{z-index:1}      /* ねらいの枠の角が、札の文字に重ならないように、札を手前に出す */
 .ail{display:flex;align-items:center;gap:3px;flex:none;height:24px;padding:0 6px 0 3px;border:1.5px solid;border-radius:6px;background:color-mix(in srgb,var(--dark) 86%,transparent);font-size:12px;line-height:1;white-space:nowrap}
 .ail b{font-family:var(--font-head);font-weight:400;font-size:16px;color:var(--text)}
 .ail small{font-size:12px;color:var(--sub)}

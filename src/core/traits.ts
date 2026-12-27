@@ -512,8 +512,8 @@ export function traitView(b: Battle, i: number): TraitView | null
         case "mend": { const n = Math.floor((t.took ?? 0) * (tr.pct ?? 0) / 100); return n > 0 ? v("＋" + n) : v(); }
         case "swarm": return v(heads(f, tr) + "匹");
         case "perch": return stepOf(b, i) === 0 ? v("ダメージ半分") : v("ダメージ1.5倍", true);
-        case "shell": return v(num(tr.min));
-        case "cap": return v("あと" + Math.max(0, (tr.n ?? 0) - (t.took ?? 0)), (t.took ?? 0) >= (tr.n ?? 0));
+        case "shell": return { ...v(num(tr.min)), brief: num(tr.min) + "以上でこもる" };
+        case "cap": { const n = Math.max(0, (tr.n ?? 0) - (t.took ?? 0)); return { ...v("あと" + n, n === 0), brief: n > 0 ? "減るのは" + n + "まで" : "もう減らない" }; }
         case "grab": return (t.hold ?? 0) > 0 ? v("あと" + t.hold + "で放す", true) : v();
         case "light": return v(undefined, now.do === "light");
         case "bell": return t.ring ? v("鳴る", true) : v("あと" + Math.max(0, (tr.n ?? 0) - (t.cards ?? 0)) + "枚", (tr.n ?? 0) - (t.cards ?? 0) <= 2);

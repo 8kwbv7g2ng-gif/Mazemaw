@@ -1,9 +1,9 @@
 // 敵の強みが起こしたことの知らせ（newsplan.ts・traitview.ts の newsOf）
 import { describe, expect, it } from "vitest";
-import { type Battle, type News, type NewsKind, Rng, allFoeDefs, beginRound, foeDef, joinBattle, newBossBattle, newSoloBattle, starterDeck } from "../../src/core";
+import { type Battle, type News, type NewsKind, Rng, allFoeDefs, beginRound, endRound, endTurn, foeDef, foeHps, joinBattle, liveFoes, newBossBattle, newSoloBattle, starterDeck, traitView } from "../../src/core";
 import { boomFloats, fledFloats, floatsOf, isFresh, ME_SIDE, newsLine, type Told } from "../../src/client/newsplan";
 import { NEWS } from "../../src/client/skin";
-import { newsOf } from "../../src/client/traitview";
+import { newsOf, traitHtml } from "../../src/client/traitview";
 
 const KINDS: readonly NewsKind[] = ["dodge", "bite", "wake", "split", "join", "open", "shell", "burst", "free", "grab", "out", "eat", "back", "junk", "key", "light", "ring", "mend", "melt", "sweep", "heal", "return", "drop", "half", "floor", "smoke", "cap"];
 const who = (p: number): string => p === 0 ? "あなた" : "ミナ";
@@ -30,6 +30,23 @@ describe("知らせの言葉", () =>
         const s = newsLine(b, "9 ダメージ！", who);
         expect(s.length).toBeLessThan(NEWS.bar); expect(s).toContain("あなたをつかんだ"); expect(s.startsWith("9 ダメージ！")).toBe(true);
         b.news = []; expect(newsLine(b, "9 ダメージ！", who)).toBe("9 ダメージ！");
+    });
+});
+
+describe("足もとの札", () =>
+{
+    it("敵が並んでせまいときも、数だけの札（「1／2」「＋6」など）にならない。名前か、読めば分かる言葉が残る", () =>
+    {
+        const words = (h: string): string => h.replace(/<[^>]*>/g, "");
+        for (const e of allFoeDefs().filter(d => d.trait))
+        {
+            const b = meet(e.id), rng = new Rng(9);
+            for (let t = 0; t < 7 && liveFoes(b).length > 0; t++)
+            {
+                foeHps(b).forEach((_, i) => { const v = traitView(b, i); if (v?.name) expect(words(traitHtml(v, true)), e.id + " " + v.name + "・" + b.turn + "番").toMatch(/[^\d＋－／]/); });
+                b.hp[0] = 40; b.st[0]!.block = 99; endTurn(b, 0); endRound(b, rng); beginRound(b, rng, {});
+            }
+        }
     });
 });
 

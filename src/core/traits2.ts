@@ -449,25 +449,25 @@ export function view2(b: Battle, i: number, tr: Trait, t: FoeState, v: (count?: 
             const now = x.k === "hits" ? t.hits ?? 0 : x.k === "cards" ? t.cards ?? 0 : Math.max(0, ...alive(b).map(p => st(b, p).block));
             return v({ guard: "守り", cards: "カード", hits: "当てる" }[x.k] + " " + now + "／" + x.n);
         }
-        case "heap": return v("あと" + lv + "番", true);
+        case "heap": return { ...v("あと" + lv + "番", true), brief: "あと" + lv + "番で起きる" };
         case "coil": return lv > 0 ? v("あと" + left + "でほどける") : v();
-        case "scavenge": case "dregs": return t.up ? v("＋" + t.up) : v();
+        case "scavenge": case "dregs": return t.up ? v("攻撃＋" + t.up) : v();
         case "flute": return v("音" + lv + "／" + (tr.n ?? 0), lv >= (tr.n ?? 1) - 1);
-        case "bellows": { const n = breath(f, tr, one.dmg > 0 ? t.was ?? 0 : t.took ?? 0); return n > 0 ? v("＋" + n, n * 2 >= scaled(f, tr.n ?? 0)) : v(); }
+        case "bellows": { const n = breath(f, tr, one.dmg > 0 ? t.was ?? 0 : t.took ?? 0); return n > 0 ? v("攻撃＋" + n, n * 2 >= scaled(f, tr.n ?? 0)) : v(); }
         case "link": return v(mateOf(b, i) === undefined ? undefined : "半分ずつ");
         case "mist": return v((tr.n ?? 0) + "未満は" + (tr.dmg ?? 0));
         case "fluff": return v("わた" + lv);
-        case "cocoon": { const n = Math.max(1, (tr.turns ?? 1) - age(b, f)); return v("あと" + n + "番", n <= 1); }
+        case "cocoon": { const n = Math.max(1, (tr.turns ?? 1) - age(b, f)); return { ...v("あと" + n + "番", n <= 1), brief: "あと" + n + "番で起きる" }; }
         case "shieldall": return v("守り" + (tr.g ?? 0));
         case "medic": return v(lv > 0 ? "薬" + lv : "薬なし");
         case "riposte": return v(String(scaled(f, tr.dmg ?? 0)));
         case "engrave": { const name = t.nameAt === b.turn ? Object.values(t.name ?? {})[0] : undefined; return name === undefined ? v() : v("「" + name + "」", true); }
-        case "coffin": return v(young(b).length + "／" + (tr.n ?? 0));
+        case "coffin": return v((foeDef(tr.to ?? "")?.name ?? "") + young(b).length + "／" + (tr.n ?? 0));
         case "bully": return alive(b).some(p => isLow(b, p)) ? v("いま1.5倍", true) : v();
         case "charge": return t.trip === b.turn ? v("ころんだ") : t.trip === b.turn - 1 ? v("ころばない") : v("あと" + left + "でころぶ");
         case "thief": { const n = Math.max(0, (tr.turns ?? 1) - 1 - age(b, f)); return n > 0 ? v("あと" + n + "番で逃げる", n <= 1) : v("逃げる！", true); }
         case "antler": return v("灯" + lv);
-        case "fade": { const n = hardOf(b, i); return n > 0 ? v("－" + n) : v("やわらかい", true); }
+        case "fade": { const n = hardOf(b, i); return n > 0 ? v("ダメージ－" + n) : v("やわらかい", true); }
         case "lure": return v(undefined, alive(b).some(p => !st(b, p).pst?.n));
         case "cage": return t.caged?.length ? v("あと" + (t.bars ?? 0) + "で開く", true) : v();
         case "march": { const n = roadOf(b, tr) - lv; return withTrait(b, "bearer").length === 0 || f.hp * 2 <= f.max ? v("起きる！", true) : v("あと" + n + "歩", n <= 1); }

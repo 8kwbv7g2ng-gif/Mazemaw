@@ -138,6 +138,6 @@ export const plain = (c: Card): Card => { const x = { ...c }; delete x.lock; del
 
 /**
  * 強みの、いまの見せ方。name＝名前、count＝名前の横の短い数や文字（無ければ名前だけ）、text＝説明（いまの数を入れたもの）、hot＝いま気をつける時か、goal＝いま、みんなでめざすこと（かがり火の巨像の、火の消し方。1行ずつ）。
- * 敵が並んでいるときは、せまくて count だけを出すことがあるので、count だけでも意味が分かる言葉にする
+ * 敵が並んでいるときは、せまくて count だけを出すことがあるので、count だけでも意味が分かる言葉にする。名前と続けて読むとくどくなるなら、せまいときの言い方を brief に書く
  */
-export interface TraitView { k: string; name: string; text: string; count?: string; hot?: boolean; goal?: string[] }
+export interface TraitView { k: string; name: string; text: string; count?: string; brief?: string; hot?: boolean; goal?: string[] }
