@@ -4,8 +4,8 @@ import type { Body, Cast, Drape, Pose } from "../puppet";
 import { SKIN } from "../skin";
 
 const C = SKIN.act;
-/** 刀を抜いている間 */
-const bared = (q: Pose): boolean => (q.hide ?? 1) < 0.5, kept = (q: Pose): boolean => !bared(q);
+/** 刀を抜いている間。inside＝刃の先が、さやの中（出し入れしている途中） */
+const inside = (q: Pose): boolean => (q.slide_f ?? 0) > 0.01, bared = (q: Pose): boolean => (q.hide ?? 1) < 0.5, kept = (q: Pose): boolean => !bared(q);
 /** 奥の腕は、立ち絵では、体のうしろ。構えから動いたら、手前の腕と同じ絵で出す。near＝1なら手だけ、2なら袖ごと、体の手前へ来ている */
 const REST = [142.6, 198.6] as const, out = (q: Pose): boolean => Math.hypot((q.Lwx ?? 0) - REST[0], (q.Lwy ?? 0) - REST[1]) > 5, near = (q: Pose): boolean => out(q) && (q.near ?? 0) > 0.5, front = (q: Pose): boolean => out(q) && (q.near ?? 0) > 1.5;
 const COAT: Drape = { from: "hip", a: [312, 520], b: [288, 880], points: 4, stiff: 170, drag: 7, wind: 55, flutter: 0.8, limit: 12, push: ["fR", 0.35], flat: true };
@@ -32,8 +32,8 @@ export const TOMOE: Cast = {
         ["cord", { on: { from: "head", a: [276, 94], b: [268, 226], points: 3, stiff: 150, drag: 6, wind: 90, flutter: 1.2, limit: 18 } }],
         ["tie", { on: "head" }],
         ["collar", { on: "body", fabric: 0.3 }],
-        ["blade", { on: { free: "hilt", at: [391, 553], from: "world" }, when: q => kept(q) && (q.draw ?? 0) > 0.004 }],
-        ["blade", { on: "item", when: bared }],
+        ["slide", { on: { free: "slide", at: [60, 1040], from: "world" }, when: inside }],
+        ["blade", { on: "item", when: q => bared(q) && !inside(q) }],
         ["saya", { on: "item2" }],
         ["hilt", { on: { free: "hilt", at: [391, 553], from: "world" }, when: kept }],
         ["hilt", { on: "item", when: bared }],

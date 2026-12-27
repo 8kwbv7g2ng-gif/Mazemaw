@@ -134,7 +134,7 @@ class Cloth
             const s0 = this.seg[i - 1] as V, o = rot([s0[0] * side, s0[1]], turn), L = this.L[i - 1] as number, q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
             for (const a of [0, 1] as const)
             {
-                q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45) - blow * d.wind * (a ? 0.5 : 1.7) * (0.8 + 0.2 * Math.sin(t * 7 - i))) * dt;
+                q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45) - blow * d.wind * (a ? 0.9 : 3.2) * (0.8 + 0.2 * Math.sin(t * 7 - i))) * dt;
                 q.p[a] += q.v[a] * dt;
             }
             const r = sub(q.p, prev), l = len(r) || 1;                                      // 布は伸びない
@@ -533,6 +533,8 @@ export class Puppet
             const { fix, cloth, spots } = part, hide = (part.n === "lids" && !(live && shut)) || (fix.when !== undefined && !fix.when(o, s));
             let i = part.first * 2, j = part.first * 4;
             if (hide) { for (const _ of spots) { out[i++] = -9999; out[i++] = -9999; } continue; }
+            // 布は、床より下へは行かない。足は、立ち絵の靴の底まで（ひざをついたときに、ズボンが床へめり込まないように）
+            const deep = cloth || fix.sleeve !== undefined ? this.floor : fix.on === "fR" || fix.on === "fL" ? Math.max(this.floor, part.im.y + part.im.h - 10) : 9999;      // 10＝絵のまわりの余白（make-rig-art.py の PAD）
             const l = cloth ? live ? cloth.line() : this.still(cloth, s) : part.line ? this.lineOf(part.line, s) : null, solid = l || part.legs ? null : this.rigid(fix, s), across = live ? cloth?.across : undefined, flutter = cloth?.d.flutter ?? 0, slack = live ? this.slack.get(part) : undefined;
             if (part.legs) { this.robe(part, s, out, live); this.fall(part, s, o, out); continue; }
             const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7, sag = live ? this.sag.get(part)?.a ?? 0 : 0;
@@ -558,7 +560,7 @@ export class Puppet
                         push = (slack.o[0] + slack.o[1] * 0.6) * f;
                     }
                 }
-                if ((cloth || fix.sleeve !== undefined) && r[1] > this.floor) r[1] = this.floor;   // 布は、床より下へは行かない
+                if (r[1] > deep) r[1] = deep;
                 out[i++] = r[0]; out[i++] = r[1];
                 if (live) { this.mat[j++] = l && (slack || flutter) ? q[0] : -9999; this.mat[j++] = q[2]; this.mat[j++] = squeeze; this.mat[j++] = push; }
             }

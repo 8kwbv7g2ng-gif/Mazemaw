@@ -38,10 +38,20 @@ export const EXTRA = {
     const to = wh > hold ? add(hand("R"), d, ((Q.wl ?? .3) + .05) * per) : add(mix(hand("R"), hand("L"), .5), [.05 * per, -.02 * per]), p = sub(mix(belt, to, k), home), up = wh > hold ? mix([0, -1], [-d[0], -d[1]], k) : [0, -1];
     return { purse_x: p[0], purse_y: p[1], purse_a: Math.atan2(up[0], -up[1]) * 180 / Math.PI + o.pa * (1 - k), purse_s: 1 + ((Q.ws ?? 1.3) * 1.08 - 1) * k, purse_k: k };
   },
-  // トモエの刀。柄（hilt）は、さやに納めている間、さやの口に付いている（draw＝少しだけ抜いた長さ）。still＝さやが、立ち絵の場所にある（着物に落ちる影を描く）
-  tomoe: ({ Q, per, o, hand, at }) => {
-    const grip = at([300, 645]), rest = way(sub(at([430, 492]), grip)), g = add(hand("R"), [o.item2x, o.item2y]), a = o.item2a - rest, home = at([391, 553]), p = sub(add(add(g, rot(sub(home, grip), a)), rot([1, 0], o.item2a), (Q.draw ?? 0) * per), home), off = sub(g, grip);
-    return { hilt_x: p[0], hilt_y: p[1], hilt_a: a, still: Math.hypot(off[0], off[1]) < 5 && Math.abs(a) < 8 ? 1 : 0 };
+  // トモエの刀。柄（hilt）は、さやに納めている間、さやの口に付いている（draw＝少しだけ抜いた長さ）。slide＝さやから出ている分の刃（さやの中の分は描かない）。still＝さやが、立ち絵の場所にある（着物に落ちる影を描く）
+  // 奥の手は、柄やさやの、にぎる所へ吸い付ける。さやを床に立てたときは、先が床に着くように、にぎる所をずらす
+  tomoe: ({ Q, J, per, o, hand, world, at }) => {
+    const grip = at([300, 645]), hilt = at([432, 493]), home = at([391, 553]), rest = way(sub(at([430, 492]), grip)), a = o.item2a - rest, u = rot([1, 0], o.item2a), put = (q, g) => add(g, rot(sub(q, grip), a)), long = 434 * (home[0] - grip[0]) / 91, out = {};
+    let g = add(hand("R"), [o.item2x, o.item2y]);
+    const foot = v.add(J.item2, J.dir2, -.62)[1], tip = put(at([82, 868]), g), stand = smooth((.12 - foot) / .1); if (stand) { const k = (world([0, Math.max(0, foot), 0])[1] - tip[1]) / Math.min(-.5, u[1]) * stand; g = add(g, u, k); out.item2x = o.item2x + u[0] * k; out.item2y = o.item2y + u[1] * k; }
+    const mouth = put(home, g), bare = Q.hide < .5, tsuba = bare ? add(add(hand("L"), [o.itemx, o.itemy]), rot(sub(home, hilt), o.itema - way(sub(at([154, 917]), hilt)))) : add(mouth, u, (Q.draw ?? 0) * per), gap = sub(mouth, tsuba), d = Math.hypot(gap[0], gap[1]);
+    const inside = d < long && (bare ? Math.abs(((way(gap) - o.itema) % 360 + 540) % 360 - 180) < 14 : d > .6), p = sub(tsuba, home), s = sub(tsuba, at([60, 1040])), off = sub(g, grip), l = hand("L");
+    Object.assign(out, { hilt_x: p[0], hilt_y: p[1], hilt_a: a, slide_x: s[0], slide_y: s[1], slide_a: bare ? o.itema : o.item2a + 180, slide_f: inside ? Math.min(1, (d + 7) / long) : 0, still: Math.hypot(off[0], off[1]) < 5 && Math.abs(a) < 8 ? 1 : 0 });
+    if (!bare) {
+      const e = sub(l, g), t = (e[0] * u[0] + e[1] * u[1]) / per, side = sub(e, [u[0] * t * per, u[1] * t * per]), h = add(put(hilt, g), u, (Q.draw ?? 0) * per), far = sub(h, l), k = Math.max(smooth((.17 - Math.hypot(far[0], far[1]) / per) / .05), 0), w = t < .05 ? smooth((.15 - Math.hypot(side[0], side[1]) / per) / .06) : 0, m = k ? [far[0] * k, far[1] * k] : [-side[0] * w, -side[1] * w];
+      if (k || w) Object.assign(out, { Lwx: o.Lwx + m[0], Lwy: o.Lwy + m[1], Lex: o.Lex + m[0] * .5, Ley: o.Ley + m[1] * .5 });
+    }
+    return out;
   },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };
