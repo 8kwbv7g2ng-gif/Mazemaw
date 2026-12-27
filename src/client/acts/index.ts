@@ -1,0 +1,12 @@
+// 人形（puppet.ts）で動く人の一覧
+import type { Cast } from "../puppet";
+import { BERTA } from "./berta";
+import { DARIO } from "./dario";
+import { KANNA } from "./kanna";
+import { KIRI } from "./kiri";
+import { NOA } from "./noa";
+import { REI } from "./rei";
+import { ZAKURO } from "./zakuro";
+import { ZANKU } from "./zanku";
+
+export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI };

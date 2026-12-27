@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """決まった立ち絵を部品に切り分けて、骨組みで動かすための詰め合わせを作る。
-使い方：python3 tools/make-rig-art.py kiri [部品を並べた絵の出力先.png] （要 Pillow・NumPy・SciPy。約10秒）
-もとの絵：Tools/character-src/ の、決まった立ち絵（art）と、腕・マント・刀のうしろを描き足した絵（under。Tools/draw-stand/under.py が作る）。2枚は同じ場所・同じ大きさ
-出力：src/client/art/<id>_rig.webp（部品）、<id>_glow.webp（後ろの光。半分の細かさ）、<id>_rig.json
+使い方：python3 tools/make-rig-art.py <id> [部品を並べた絵の出力先.png] （要 Pillow・NumPy・SciPy。約10秒）
+もとの絵：Tools/character-src/ の、決まった立ち絵（art）と、腕・マント・刀のうしろを描き足した絵。2枚は同じ場所・同じ大きさ
+キリは、切り分ける線をこの中に書いてある（CHARS）。ほかの人は、Tools/puppet/cut.py が作った部品の番号の絵と、Tools/puppet/parts/<id>.json を使う
+出力：src/client/art/puppet/<id>.webp（部品）、<id>_rig.json（部品の場所）。読むのは src/client/puppet.ts
 切り分ける線は、立ち絵の画素の座標。出力の座標は 260×380 の枠で、立ち絵（stands.ts）とまったく同じ場所・同じ大きさになる（部品を曲げずに重ねると、立ち絵に戻る）"""
 import json
 import pathlib
@@ -13,11 +14,11 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "Tools/draw-stand"))
+sys.path[:0] = [str(ROOT / "Tools/draw-stand"), str(ROOT / "Tools/puppet")]
 import game                        # 立ち絵を置く場所と大きさ（身長どおり）
+import layers                      # 部品の番号の絵から、部品を作る
 
 PAD, WIDTH, FINE = 10, 1024, 2.55  # PAD＝光がはみ出す分の余白（出力の座標）、FINE＝出力の座標1あたりの画素数
-GLOW_BLUR, GLOW_ALPHA = 4, 0.6
 CLEAN = 3                          # 隠れた所をうめるとき、重なっている部品のふちから何画素はなれた所の色を使うか（ふちの黒い線を広げない）
 
 # 部品の書き方（座標は立ち絵の画素。奥から手前へ重ねる順番は src/client/rigs.ts の order）
@@ -30,14 +31,17 @@ ARM = [(300, 270), (306, 262), (318, 253), (330, 247), (350, 244), (370, 247), (
        (373, 394), (363, 410), (352, 418), (354, 430), (359, 446), (360, 460), (365, 468), (366, 480), (363, 492), (363, 508), (367, 530), (370, 548), (373, 562), (368, 569), (345, 573), (322, 571), (317, 560),
        (311, 530), (304, 500), (296, 478), (302, 468), (297, 442), (292, 424), (299, 408), (303, 390), (286, 379), (276, 366), (272, 352), (286, 332), (299, 318), (303, 300)]
 WRIST = [(324, 576), (326, 548), (364, 548), (366, 576)]                                                            # 巻き布の下にある、手首
-HAND = [(274, 616), (311, 598), (315, 585), (320, 574), (322, 566), (345, 570), (366, 566), (380, 584), (387, 600), (387, 619), (398, 633), (413, 633), (428, 648), (452, 681), (474, 710), (476, 728), (474, 748),
-        (466, 746), (441, 726), (398, 681), (364, 650), (352, 646), (338, 641), (318, 630), (288, 640)]
+# 手とクナイは、別の部品（クナイを指で回すとき、手は回さない）。クナイは、手の下に隠れた柄を描き足しておく
+FIST = [(325, 566), (321, 584), (316, 602), (314, 615), (318, 624), (326, 634), (335, 638), (340, 643), (350, 644), (357, 649), (363, 650), (369, 647), (371, 636), (373, 622), (375, 614), (381, 618), (387, 623), (389, 612), (385, 599), (379, 587), (372, 575), (367, 566), (345, 570)]
+KNIFE = [[(274, 616), (311, 598), (330, 590), (330, 640), (318, 630), (288, 640)],
+         [(366, 606), (387, 600), (387, 619), (398, 633), (413, 633), (428, 648), (452, 681), (474, 710), (476, 728), (474, 748), (466, 746), (441, 726), (398, 681), (364, 650), (352, 646)]]
+HAFT = [{"pts": [(309, 599), (340, 590), (372, 603), (384, 617)], "wide": 5, "color": "#09090c"}, {"pts": [(312, 629), (336, 634), (366, 651)], "wide": 5, "color": "#09090c"}, {"poly": [(309, 599), (340, 590), (372, 603), (386, 620), (366, 651), (336, 634), (312, 629)], "color": "#262628"}]
 BACK = (160, 30)                                                                                                    # 手前の肩から、奥の肩までの、ずれ
 BAND = [(297, 268), (300, 261), (318, 246), (328, 239), (331, 235), (337, 224), (343, 221), (345, 216), (352, 209), (366, 206), (385, 208), (400, 213)]
 BAND2 = [(400, 283), (390, 272), (382, 264), (374, 256), (362, 249), (350, 246), (340, 246), (330, 249), (318, 255), (308, 264), (300, 270)]
 
 CHARS = {"kiri": {
-    "glow": "#e0a048", "art": "redraw/kiri.webp", "under": "repaint/kiri_under.webp",
+    "art": "redraw/kiri.webp", "under": "repaint/kiri_under.webp",
     "parts": {
         "sword": {"poly": [(186, 62), (212, 42), (230, 46), (344, 204), (360, 198), (370, 206), (352, 218), (344, 224), (333, 240), (318, 248), (302, 266), (296, 270), (276, 248), (306, 231)], "below": ["band", "cape-out"],
                   "fill": [{"poly": [(312, 258), (344, 218), (374, 236), (374, 282), (336, 290)], "color": "#1c1c20"}]},
@@ -86,11 +90,13 @@ CHARS = {"kiri": {
         "scarf": {"poly": [*BAND, (420, 225), (440, 242), (470, 259), (489, 271), (500, 271), (512, 265), (520, 258), (525, 248), (526, 236), (526, 222), (534, 220), (534, 256), (522, 270), (524, 290), (521, 302), (512, 313), (498, 321), (486, 323), (468, 320), (450, 313), (434, 306), (420, 301), (410, 292), *BAND2]},
         "band": {"poly": [*BAND, *BAND2]},                                                                      # えり布の、肩にかかる所。もう1枚、腕の上に重ねて、腕のつけ根をかくす
         "arm-front": {"poly": ARM, "below": ["band", "scarf"], "fill": [{"poly": SLEEVE, "color": CLOTH}]},
-        "hand-front": {"poly": HAND, "below": ["arm-front"], "fill": [{"poly": WRIST}]},
+        "knife-front": {"poly": KNIFE, "below": ["fist-front"], "fill": HAFT},
+        "fist-front": {"poly": FIST, "below": ["arm-front"], "fill": [{"poly": WRIST}]},
         # 奥の手が小刀を抜いたとき：手前の腕の絵の、巻き布と手袋を、奥の腕と同じ紺色に変えて使う
         "arm-back": {"poly": ARM, "below": ["band", "scarf"], "fill": [{"pts": SLEEVE[:-1], "wide": 5, "color": INK}, {"poly": SLEEVE, "color": CLOTH}], "dim": 0.86, "shift": BACK,
                      "dye": [{"poly": [(290, 474), (304, 464), (330, 456), (366, 462), (380, 580), (300, 580)], "like": [(560, 402), (586, 388), (630, 372), (600, 446), (572, 450)]}]},
-        "hand-back": {"poly": HAND, "below": ["arm-front"], "fill": [{"poly": WRIST}], "dim": 0.86, "shift": BACK,
+        "knife-back": {"poly": KNIFE, "below": ["fist-front"], "fill": HAFT, "dim": 0.86, "shift": BACK},
+        "fist-back": {"poly": FIST, "below": ["arm-front"], "fill": [{"poly": WRIST}], "dim": 0.86, "shift": BACK,
                       "dye": [{"poly": [(312, 540), (390, 540), (386, 596), (372, 612), (354, 624), (330, 618), (314, 604)], "like": [(582, 322), (600, 330), (636, 334), (640, 350), (612, 362)]}]},
     },
 }}
@@ -168,12 +174,18 @@ def small(a, box, size):
 
 
 cid = sys.argv[1]
-C = CHARS[cid]
-SRC = {k: np.asarray(Image.open(ROOT / "Tools/character-src" / C[k]).convert("RGBA")).astype(np.float32) for k in ("art", "under")}
-HIGH, WIDE = SRC["art"].shape[:2]
+if cid in CHARS:                                                 # 切り分ける線を、ここに書いてある人（キリ）
+    C = CHARS[cid]
+    SRC = {k: np.asarray(Image.open(ROOT / "Tools/character-src" / C[k]).convert("RGBA")).astype(np.float32) for k in ("art", "under")}
+    HIGH, WIDE = SRC["art"].shape[:2]
+    full = {n: cut(p) for n, p in C["parts"].items()}
+else:                                                            # 部品の番号の絵がある人（Tools/puppet/cut.py。書き足しは Tools/puppet/parts/<id>.json）
+    spec, _, got = layers.pieces(cid)
+    C = {"parts": {n: {"shift": v[2]} for n, v in got.items()}}
+    full = {n: v[:2] for n, v in got.items()}
 _, z, left, top, _ = game.place(cid)
 scale, at = z / game.PX, (left / game.PX, top / game.PX)         # 立ち絵の画素 → 出力の座標
-full, parts, pad = {n: cut(p) for n, p in C["parts"].items()}, [], round(PAD * FINE)
+parts, pad = [], round(PAD * FINE)
 for name, (a, (left, top)) in full.items():
     ys, xs = np.where(a[..., 3] > 2)
     x0, y0, x1, y1 = max(0, int(xs.min()) - 1), max(0, int(ys.min()) - 1), min(a.shape[1], int(xs.max()) + 2), min(a.shape[0], int(ys.max()) + 2)
@@ -190,20 +202,15 @@ for p in sorted(parts, key=lambda p: -p["im"].height):           # 背の高い�
     x += p["im"].width
     row = max(row, p["im"].height)
 H = -(-(y + row) // 4) * 4
-sheet, glow = Image.new("RGBA", (WIDTH, H)), Image.new("L", (WIDTH, H))
+sheet = Image.new("RGBA", (WIDTH, H))
 for p in parts:
     sheet.paste(p["im"], p["at"])
-    glow.paste(p["im"].getchannel("A").filter(ImageFilter.GaussianBlur(GLOW_BLUR * FINE)), p["at"])
-out = ROOT / "src/client/art"
-sheet.save(out / f"{cid}_rig.webp", quality=88, method=6)
-g = Image.new("RGBA", (WIDTH, H), C["glow"])
-g.putalpha(glow.point(lambda v: int(v * GLOW_ALPHA)))
-g.resize((WIDTH // 2, H // 2), Image.LANCZOS).save(out / f"{cid}_glow.webp", quality=60, method=6)
+out = ROOT / "src/client/art/puppet"
+sheet.save(out / f"{cid}.webp", quality=88, method=6)
 info = {"scale": round(scale, 6), "at": [round(v, 3) for v in at], "parts": [{"n": p["n"], **{k: round(p[k], 2) for k in "xywh"},
         "uv": [round(v, 5) for v in (p["at"][0] / WIDTH, p["at"][1] / H, p["im"].width / WIDTH, p["im"].height / H)]} for p in parts]}
 (out / f"{cid}_rig.json").write_text(json.dumps(info, indent=1) + "\n")
-for f in ("rig.webp", "glow.webp", "rig.json"):
-    print(f, (out / f"{cid}_{f}").stat().st_size // 1024, "KB")
+print(cid + ".webp", (out / f"{cid}.webp").stat().st_size // 1024, "KB")
 print((WIDTH, H), [p["n"] for p in parts])
 if len(sys.argv) > 2:                                            # 確かめる絵：部品を1つずつ、もとの細かさで並べる（はみ出し・うめ残しを見る）
     ims = []

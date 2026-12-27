@@ -1,11 +1,6 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// キリは骨組み（rig.ts）、ノアは部品に分けたコマ送り（frames.ts）、ジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ユノは1秒に約60枚の、全部のこまの絵（cels.ts）で動く。ほかのキャラは、動きができるまで1枚の絵を揺らすだけ。
+// 動きは、部品に分けた立ち絵の人形（dolls.ts・puppet.ts）。まだ人形の無いジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ユノは1秒に約60枚の、全部のこまの絵（cels.ts）、ほかのキャラは1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
-import kiriRig from "./art/kiri_rig.webp";
-import kiriGlow from "./art/kiri_glow.webp";
-import kiriParts from "./art/kiri_rig.json";
-import noaFrames from "./art/noa_frames.webp";
-import noaSheet from "./art/noa_frames.json";
 import jackFrames from "./art/jack_frames.webp";
 import jackSheet from "./art/jack_frames.json";
 import yunoIdle from "./art/yuno_idle.webp";
@@ -16,11 +11,10 @@ import yunoHurt from "./art/yuno_hurt.webp";
 import yunoSheet from "./art/yuno_cels.json";
 import { STANDS } from "./art/stands";
 import { CEL_VIEW, celHits, CelHero, celShield, preloadCels } from "./cels";
+import { type Doll, dollOf, loadDoll } from "./dolls";
 import { FlipHero, JACK } from "./flip";
-import { FrameHero, NOA, type Quake } from "./frames";
+import type { Foe, Shake as Quake } from "./puppet";
 import { Relight } from "./relight";
-import { Rig } from "./rig";
-import { KIRI } from "./rigs";
 import { prefs, SHAKE } from "./settings";
 import type { Mark } from "./spells";
 
@@ -60,7 +54,7 @@ function boxOf(at: Stand["at"]): [number, number, number, number] { return [PLAC
 export function heroSpan(id: string): [number, number] | null
 {
     const h = STANDS[id];
-    if (!h || RIGS[id]) return null;
+    if (!h || RIGS[id]) return null;      // 人形は、立ち絵と同じ場所に立つので、寄せる
     const [x, , w] = boxOf(h.at);
     return [x, x + w];
 }
@@ -123,18 +117,29 @@ interface Actor
     mounted?(box: HTMLElement): void;   // 画面を作り直して、枠に入れたとき
     reset?(): void;                     // 別の戦いが始まったとき
     quake?: Quake[];                    // いま始めた動きの、画面の揺れ
+    hit?(name: string): number | undefined;      // その動きが当たるまでの秒数
 }
 /** hit＝動きの名前ごとの、当たるまでの秒数。later＝あとから読む、動きの大きい絵、shield＝盾の表の場所（画面の中の位置） */
 interface ActorDef { urls: string[]; later?: string[]; shield?: readonly [number, number]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
 const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const YUNO = { attack: yunoStrike, cast: yunoMagic, guard: yunoGuard, damage: yunoHurt };
 const RIGS: Record<string, ActorDef> = {
-    kiri: { urls: [kiriRig, kiriGlow], view: [-42.16, 0, 454.41, 375.31], px: 1.5, hit: hits(KIRI.motions), make: (cv, ims, view) => new Rig(cv, KIRI, kiriParts.parts, [ims[0] as HTMLImageElement, ims[1] as HTMLImageElement], view) },
-    noa: { urls: [noaFrames], view: [-215, -600, 925, 620], px: 1, hit: hits(NOA.motions), quake: Object.fromEntries(Object.entries(NOA.motions).map(([k, m]) => [k, m.quake ?? []])), make: (cv, ims, view) => new FrameHero(cv, NOA, noaSheet, ims[0] as HTMLImageElement, view) },
     jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
     yuno: { urls: [yunoIdle], later: Object.values(YUNO), shield: celShield(yunoSheet), view: CEL_VIEW, px: 1, hit: celHits(yunoSheet), make: (cv, ims) => new CelHero(cv, yunoSheet, ims[0] as HTMLImageElement, YUNO) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
+/** 人形を、ほかの動く絵と同じ使い方にする。人形の座標は、立ち絵の枠と同じ */
+const dollActor = (d: Doll): Actor => ({
+    canvas: d.canvas, get feet() { return d.feet; }, get busy() { return d.busy; }, get quake() { return d.quake; },
+    play: (name, aim, foes) => d.play(name, foesOf(aim, foes ?? [])), step: dt => d.step(dt), draw: () => d.draw(), has: name => d.has(name), hit: name => d.hit(name), mounted: box => d.mounted(box), reset: () => d.reset(),
+});
+/** 当たった敵の場所（舞台の値）を、人形の座標に直す。aim＝狙った敵の、当てる場所（もう直してある） */
+function foesOf(aim: [number, number] | undefined, marks: readonly Mark[]): Foe[]
+{
+    const x = (v: number): number => (v - PLACE.left) / PLACE.k, y = (v: number): number => (v - PLACE.top) / PLACE.k;
+    // 当たりの光は、マネキンの的のまん中より、こちら側（0.2m 手前）に書いてあるので、その分だけ奥を「的のまん中」とみなす
+    return marks.map((m, i) => { const half = m.half / PLACE.k, at = i === 0 && aim ? aim[0] : x(m.edge); return { x: at + Math.min(63, Math.max(32, half)), y: i === 0 && aim ? aim[1] : y(m.foot) - 160, foot: y(m.foot), half }; });
+}
 const made: Record<string, Actor> = {};            // 作った物は、使い回す。キャラ選択で切り替えるたびに作ると、ブラウザが持てる描画の数（16くらい）を超えて、古い物から止められる
 let rig: Actor | null = null, rigId = "", rigRaf = 0, rigLast = 0, gaps: number[] = [];
 const rigReady: Record<string, HTMLImageElement[]> = {};
@@ -181,18 +186,19 @@ const loaded = (r: ActorDef, ims: readonly HTMLImageElement[]): boolean => ims.l
 /** 骨組みの絵を枠に入れる。使えないときは false（1枚の絵に切りかえる） */
 function mountRig(box: HTMLElement, id: string): boolean
 {
-    const r = RIGS[id];
-    if (!r || rigFailed.has(id)) return false;
-    if (!loaded(r, rigReady[id] ?? [])) return true;      // 読み込み中。終わったら、もう一度呼ばれる
-    const next = makeRig(id);
+    const r = RIGS[id], doll = dollOf(id, () => { rig = null; mountHero(); });
+    if (doll === "wait") return true;                     // 読み込み中。終わったら、もう一度呼ばれる
+    if (!doll && (!r || rigFailed.has(id))) return false;
+    if (!doll && r && !loaded(r, rigReady[id] ?? [])) return true;
+    const same = rig !== null && rigId === id, next = doll ? same ? rig : dollActor(doll) : makeRig(id);
     if (!next) { rig = null; return false; }
-    if (!rigRaf || rig !== next) next.reset?.();          // 止まっていた＝前の戦いから離れていた
+    if (!rigRaf || !same) next.reset?.();                 // 止まっていた＝前の戦いから離れていた
     rig = next; rigId = id;
-    box.classList.add("rig"); box.style.cssText = "";     // 枠は、立ち絵の物から、動く絵の物（style.css の .hero.rig）に替わる
+    box.classList.add("rig"); box.classList.toggle("doll", !!doll); box.style.cssText = "";     // 枠は、立ち絵の物から、動く絵の物（style.css の .hero.rig。人形は .hero のまま）に替わる
     box.replaceChildren(rig.canvas);
     rig.mounted?.(box);
     rig.draw();
-    addShade(box, r.view);
+    addShade(box, doll ? [0, 0, W, H] : (r as ActorDef).view);
     moveShade(rig.feet);
     if (!calm() && !rigRaf) { rigLast = performance.now(); rigRaf = requestAnimationFrame(rigLoop); }
     return true;
@@ -213,19 +219,21 @@ function shake(q: Quake): void
 export function tryShake(): void { if (!calm()) shake({ t: 0, px: 7, sec: 0.4 }); }
 
 /** いま出ているキャラが、その動きをできるか（動きが無い・絵を読みこみ中・「動きを減らす」設定なら false） */
-export const canPlay = (name: string): boolean => !!rig?.canvas.isConnected && !calm() && RIGS[rigId]?.hit[name] !== undefined && (rig.has?.(name) ?? true);
+export const canPlay = (name: string): boolean => !!rig?.canvas.isConnected && !calm() && hitOf(name) !== undefined && (rig.has?.(name) ?? true);
+/** 動きを始めてから、当たるまでの秒数 */
+const hitOf = (name: string): number | undefined => rig?.hit ? rig.hit(name) : RIGS[rigId]?.hit[name];
 /** 敵の攻撃を受ける動き（guard・damage）の用意。sec＝始めてから当たるまでの秒数（動かないキャラは 0）、at＝盾で受ける場所（画面の中の位置。体で受けるなら無し） */
-export const heroTake = (name: string): { sec: number; at?: readonly [number, number] } => canPlay(name) ? { sec: RIGS[rigId]?.hit[name] ?? 0, at: name === "guard" ? RIGS[rigId]?.shield : undefined } : { sec: 0 };
+export const heroTake = (name: string): { sec: number; at?: readonly [number, number] } => canPlay(name) ? { sec: hitOf(name) ?? 0, at: name === "guard" ? RIGS[rigId]?.shield : undefined } : { sec: 0 };
 
 /** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所。相手に当たるまでの秒数を返す（動かないキャラは 0） */
 export function playHero(name: string, at?: [number, number], foes: readonly Mark[] = []): number
 {
     if (!rig || !canPlay(name)) return 0;
-    const box = rig.canvas.parentElement, [vx, vy, vw, vh] = (RIGS[rigId] as ActorDef).view;
+    const box = rig.canvas.parentElement, [vx, vy, vw, vh] = RIGS[rigId]?.view ?? [0, 0, W, H];
     rig.play(name, at && box ? [(at[0] - box.offsetLeft) / box.offsetWidth * vw + vx, (at[1] - box.offsetTop) / box.offsetHeight * vh + vy] : undefined, foes);
     shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
     for (const q of rig.quake ?? RIGS[rigId]?.quake?.[name] ?? []) shake(q);
-    return RIGS[rigId]?.hit[name] ?? 0;
+    return hitOf(name) ?? 0;
 }
 
 const playing = new Set<string>();                 // 自分が遊んでいるキャラ
@@ -237,6 +245,7 @@ export function preloadHero(id: string, mine = false): void
 {
     const h = STANDS[id];
     const r = RIGS[id];
+    loadDoll(id, mountHero);
     if (r && !rigReady[id]) rigReady[id] = r.urls.map(u => { const im = new Image(); im.onload = () => { warm(id); mountHero(); }; im.onerror = () => { rigFailed.add(id); mountHero(); }; im.src = u; return im; });
     if (mine && r?.later && !calm()) { playing.add(id); preloadCels(r.later); warm(id); }
     if (!h || images[id]) return;
