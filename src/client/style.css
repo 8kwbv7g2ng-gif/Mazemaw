@@ -168,7 +168,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes call{0%{opacity:0;transform:translateX(40px)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-16px)}}
 .fx small{display:block;font-size:17px;line-height:1.2;color:var(--text);white-space:nowrap}
 .play .tx b.low{color:var(--hurt)}
-.play .tx b.pct{font-size:11px;letter-spacing:-.8px}.play .tx b.more{color:var(--gold)}      /* 運まかせの成功率。攻撃の数と同じ大きさ（13px）だと、「70％で40ダメージを」が1行に入らない。上がっているときは金 */
+.play .tx b.pct{font-size:11px;letter-spacing:-.8px}.play .tx b.more{color:var(--gold)}      /* 運まかせの成功率。攻撃の数と同じ大きさ（13px）だと、「70％で40ダメージを」が1行に入らない。字の間は、2〜3けたの数だけなので、ほかの文（-.4px）よりつめても読める。もとの数より増えている数は金 */
 .sky{left:0;top:0;pointer-events:none;z-index:2}
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}

@@ -40,7 +40,7 @@ describe("カードの文", () =>
         for (const d of list) for (const n of [0, 1])
         {
             const c = { id: d.id, a: d.a, g: d.g, n }, base = effDef(c)!.revHeal!;
-            expect(cardLines(c).join(""), d.name).toContain("<b>" + base + "</b>"); expect(cardLines(c, { rev: 99 }).join(""), d.name).toContain("<b>99</b>"); expect(seen(cardLines(c, { rev: 99 })).join(""), d.name).not.toContain("、" + base + "ダメージ");
+            expect(cardLines(c).join(""), d.name).toContain("<b>" + base + "</b>"); expect(cardLines(c, { rev: 99 }).join(""), d.name).toContain('<b class="more">99</b>'); expect(cardLines(c, { rev: base }).join(""), d.name).toContain("<b>" + base + "</b>"); expect(seen(cardLines(c, { rev: 99 })).join(""), d.name).not.toContain("、" + base + "ダメージ");
         }
     });
     it("回復の数は、手札では、増える分を足して、倍にした数で出る", () =>
@@ -93,7 +93,7 @@ describe("カードの文", () =>
         expect(seen(cardLines({ a: 0, g: 5, n: 0 }, { bg: 2, gp: 150 }))).toEqual(["守り11を得る。"]);
         const grow = CARD_DEFS.find(d => d.growG)!, keen = CARD_DEFS.find(d => d.growA)!;
         expect(seen(cardLines({ a: 0, g: 10, n: 2, id: grow.id }, { bg: 1 }))[0]).toBe("守り" + (10 + grow.growG! * 2 + 1) + "を得る。");
-        expect(seen(cardLines({ a: 10, g: 0, n: 1, id: keen.id }, { a: 10, ba: 3 }))[0]).toBe(10 + keen.growA! + 3 + "ダメージを与える。");
+        expect(seen(cardLines({ a: 10, g: 0, n: 1, id: keen.id }, { ba: 3 }))[0]).toBe(10 + keen.growA! + 3 + "ダメージを与える。"); expect(seen(cardLines({ a: 10, g: 0, n: 1, id: keen.id }, { a: 21, ba: 3 }))[0]).toBe("24ダメージを与える。");      // 手札の数（a）は、育った分まで入れて渡される
     });
     it("エネルギーを全部使うカードのコストは「X」。コストが下がっても、X のままで、色も変えない。ほかのカードは、下がった数と色になる", () =>
     {

@@ -2,7 +2,7 @@
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
 import { Battle, PASSIVES, Rng, beginRound, canPay, cardCost, cardKind, endRound, endTurn, foeHp, foeSt, joinBattle, newRun, playCard, previewHits, startSoloBattle } from "../../src/core";
-import { grdBonus, handAttack } from "../../src/core/battle";
+import { grdBonus, handAttack, nextAtkOf } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -28,7 +28,7 @@ describe("補助の見直し：バフを重ねる（ヴィオ）", () =>
         const t = fight([{ id: "k148" }, { id: "k31" }, { id: "k32" }], { energy: 9 }); expect(handAttack(t.b, 0, 0)).toBe(10);
         t.play(1); t.play(1); expect(handAttack(t.b, 0, 0)).toBe(18); t.play(); expect(lost(t.b)).toBe(18 + 2);                        // 鼓舞の攻撃＋2も乗る
         const u = fight([{ id: "k31" }], { energy: 9 }); u.play(); u.next(); u.s.hand = [card({ id: "k148" })]; expect(handAttack(u.b, 0, 0)).toBe(14);
-        const v = fight([{ id: "k140" }, { id: "k33" }, { id: "k148" }], { energy: 9 }); v.play(); v.play(); expect(handAttack(v.b, 0, 0)).toBe(14);      // 全員の「次の攻撃＋」はバフカード。自分だけの「力をためる」は違う
+        const v = fight([{ id: "k140" }, { id: "k33" }, { id: "k148" }], { energy: 9 }); v.play(); v.play(); expect(handAttack(v.b, 0, 0) - nextAtkOf(v.b, 0)).toBe(14);      // 全員の「次の攻撃＋」はバフカード。自分だけの「力をためる」は違う（手札の数には、次の攻撃の＋も入る）
     });
     it("采配の一突き：戦いの間に増えた攻撃が、3倍でのる。武器などで、はじめから付いている分は、1倍のまま", () =>
     {

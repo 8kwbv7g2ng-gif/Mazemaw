@@ -14,6 +14,10 @@ const BUFF = tag("次のバフ コスト－1", "バフ コスト－1"), DRAWS = 
 const TOLL = tag("「1戦1回」を出すと全体に14", "「1戦1回」で全体に14"), LINK = tag("回復カードで引く（あと3枚）", "回復で引く"), SHELL = tag("回復カードで守り＋10", "回復で守り＋10"), FREE = tag("次の回復カード コスト0", "回復 コスト0"), PRAYER = tag("次の「1戦1回」 コスト－1", "1戦1回 コスト－1");
 const HEAL = [NEXT, HIT, TOLL, LINK, SHELL, FREE, PRAYER];
 const AID = [HELD, NEXT, HIT, CHASE, ECHO, VENOM, BACK, BUFF, DRAWS];
+// 運まかせのカードの札。はじめの1枚（コイン投げ・さいころ・道化の技）は、キャラと選んだパッシブで決まるので、どれか1つだけ。戻るカードは、1種類なら名前、2種類からは枚数
+const START = [tag("コインは表：攻撃アップ", "コイン表：攻撃"), tag("さいころはずれ：1枚追加", "さいころ：1枚追加"), tag("最初の1枚はコスト0", "1枚め コスト0")];
+const AGAIN = [tag("次の番に戻る「天運の一閃」", "戻る「天運の一閃」"), tag("次の番に戻る「天運の一閃」と「大当たり」", "戻るカード 2枚")];
+const luckTags = (first: Tag, back: Tag): Tag[] => [first, NEXT, tag("次の攻撃 2倍"), HIT, tag("成功率の上乗せ＋100％", "成功率＋100％"), tag("次だけ成功率＋95％", "次だけ＋95％"), tag("はずれたら、2回だけ振り直す", "振り直し×2"), back, tag("この戦いで得たコイン 40", "得たコイン 40")];
 const right = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.from, TAGS.to), left = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.fromLeft, TAGS.to);
 /** 札の組み合わせ全部（8枚なら255通り。並ぶ順は、画面と同じ） */
 const setsOf = (all: Tag[]): Tag[][] => Array.from({ length: 2 ** all.length - 1 }, (_, k) => all.filter((_, i) => (k + 1) >> i & 1)), SETS = setsOf(ALL);
@@ -52,6 +56,15 @@ describe("足もとの札の置き場所", () =>
         {
             const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
             expect(rows, name).toBeLessThanOrEqual(f === left && set.length === AID.length ? 3 : 2);
+            if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
+        }
+    });
+    it("運まかせのカードの札も、2段までに収まる。3段になるのは、9枚全部がそろったとき（左きき用の並びでは、7枚から）だけ", () =>
+    {
+        for (const [f, from, many] of [[right, TAGS.from, 9], [left, TAGS.fromLeft, 7]] as const) for (const first of START) for (const back of AGAIN) for (const set of setsOf(luckTags(first, back)))
+        {
+            const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
+            expect(rows, name).toBeLessThanOrEqual(set.length >= many ? 3 : 2);
             if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
         }
     });

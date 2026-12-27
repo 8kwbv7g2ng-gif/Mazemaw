@@ -18,7 +18,7 @@ describe("守りの見直し：守りの数で殴る・守りを使う（ノア�
     it("盾撃ち：このカードで得た守りも数えて、守りと同じダメージ。守りは減らない。攻撃カードなので、武器などの＋・ためた力も足される", () =>
     {
         const t = fight([{ id: "k101" }], { block: 12 }); expect(handAttack(t.b, 0, 0)).toBe(15); t.play(); expect([lost(t.b), t.s.block]).toEqual([15, 15]);
-        const u = fight([{ id: "k101" }], { block: 12 }); u.b.bonus = { 0: { a: 2, g: 1 } }; u.s.charge = 6; expect(handAttack(u.b, 0, 0)).toBe(16); u.play(); expect([lost(u.b), u.s.block, u.s.charge]).toEqual([16 + 2 + 6, 16, 0]);
+        const u = fight([{ id: "k101" }], { block: 12 }); u.b.bonus = { 0: { a: 2, g: 1 } }; u.s.charge = 6; expect(handAttack(u.b, 0, 0)).toBe(16 + 6); u.play(); expect([lost(u.b), u.s.block, u.s.charge]).toEqual([16 + 2 + 6, 16, 0]);
         expect([isAttack(card({ id: "k101" })), cardKind(card({ id: "k101" })), cardKind(card({ id: "k105" })), isAttack(card({ id: "k30" }))]).toEqual([true, "attack", "power", false]);
         expect(cardCost(fight([{ id: "k101" }], { block: 20, pas: ["noa-2B"] }).b, 0, card({ id: "k101" }))).toBe(0);      // 守りの力：守り20以上なら、最初の攻撃のコスト－1（変更前は、攻撃に数えず、下がらなかった）
     });

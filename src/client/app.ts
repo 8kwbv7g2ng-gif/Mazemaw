@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     backCards, cardNow, effDef, healUp, luckOf, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -674,14 +674,16 @@ function battleHtml(pl: number = ME): string
 function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string): string
 {
     const tags: Tag[] = [], tag = (text: string, color: string, short = text): void => { tags.push({ text, short, color }); }, ail = b.st[pl]?.ail, t = b.st[pl]?.pst, next = nextAtkOf(b, pl);
-    if (t?.turn === 1 && t.flip) tag(t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold);      // コイン投げは、最初の番だけ知らせる
-    if (t?.dice !== undefined) tag(t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold);
-    if (t?.free1) tag("最初の1枚はコスト0", SKIN.gold);
+    if (t?.turn === 1 && t.flip) tag(t.flip === "atk" ? "コインは表：攻撃アップ" : "コインは裏：守りアップ", SKIN.gold, t.flip === "atk" ? "コイン表：攻撃" : "コイン裏：守り");      // コイン投げは、最初の番だけ知らせる
+    if (t?.dice !== undefined) tag(t.dice ? "さいころ当たり" : "さいころはずれ：1枚追加", SKIN.gold, t.dice ? "さいころ当たり" : "さいころ：1枚追加");
+    if (t?.free1) tag("最初の1枚はコスト0", SKIN.gold, "1枚め コスト0");
     // ためた力は、月の帳や、クロエのパッシブが使うので、仲間からもらった分と分けて出す（変更前は、足した数だけ。どこまでが「ためた力」か、分からなかった）
     const held = b.st[pl]?.charge ?? 0;
     if (held > 0) tag("次の攻撃＋" + held + "（ためた力）", SKIN.gold, "ためた力＋" + held);
     if (next > held) tag("次の攻撃＋" + (next - held), SKIN.gold);
     const shade = b.st[pl]?.pwx;
+    if ((shade?.nextMult ?? 0) > 1) tag("次の攻撃 " + shade?.nextMult + "倍", SKIN.gold);      // 勝てば倍（変更前は、当たったあと、画面のどこにも出なかった）
+    if (b.st[pl]?.dbl) tag("この番の攻撃 2倍", SKIN.gold, "攻撃 2倍");                        // 狂戦士の咆哮（同じ）
     if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tag("次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold);      // 残影の型：数えが見えないと、いつ引けるか分からない
     if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk, (b.counterAll?.includes(pl) ? "全体反撃 " : "反撃 ") + b.counter[pl]);
     if (b.parry?.includes(pl)) tag("受け流し", SKIN.def);
@@ -708,11 +710,11 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.healFree) tag("次の回復カード コスト0", SKIN.gold, "回復 コスト0");
     if (t?.onceLess) tag("次の「1戦1回」 コスト－" + t.onceLess, SKIN.gold, "1戦1回 コスト－" + t.onceLess);
     // 運まかせの見直しで足した分。成功率の上乗せは、変更前は、画面のどこにも出なかった（カードの成功率にも入れて見せる。cardtext.ts）
-    const luck = luckOf(b, pl), back = b.st[pl]?.held ?? [];
+    const luck = luckOf(b, pl), only = nextLuckOf(b, pl), back = b.st[pl]?.held ?? [];
     if (luck > 0) tag("成功率の上乗せ＋" + luck + "％", SKIN.gold, "成功率＋" + luck + "％");
-    if (t?.luckNext) tag("次の運まかせ＋" + t.luckNext + "％", SKIN.gold);
+    if (only) tag("次だけ成功率＋" + only + "％", SKIN.gold, "次だけ＋" + only + "％");      // 幸運の鈴など＋二度目の正直（変更前の「次の運まかせ＋35％」は、ダメージの＋にも読めた）
     if (t?.reroll) tag("はずれたら、" + t.reroll + "回だけ振り直す", SKIN.gold, "振り直し" + (t.reroll > 1 ? "×" + t.reroll : ""));
-    if (back.length) tag("次の番に戻る" + fromText(back), SKIN.gold, "戻る" + fromText(back));
+    if (back.length) tag("次の番に戻る" + fromText(back), SKIN.gold, new Set(back.map(c => c.id)).size > 1 ? "戻るカード " + back.length + "枚" : "戻る" + fromText(back));
     if (b.st[pl]?.hand.some(c => { const d = effDef(c); return d?.coinSum || d?.coinDouble; })) tag("この戦いで得たコイン " + (t?.coinUp ?? 0), SKIN.gold, "得たコイン " + (t?.coinUp ?? 0));      // 使うカード（金貨の嵐・大儲け）を持っているときだけ
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }

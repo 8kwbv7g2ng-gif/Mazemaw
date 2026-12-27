@@ -2,7 +2,7 @@
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
 import { Battle, Card, Rng, addBonus, applyAction, atkBonus, beginRound, canPay, endRound, endTurn, foeHp, joinBattle, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle } from "../../src/core";
-import { LUCK_CAP, LUCK_MAX, addLuck, cardNow, chanceNow, handAttack, luckOf, payLack } from "../../src/core/battle";
+import { LUCK_CAP, LUCK_MAX, addLuck, cardNow, chanceNow, handAttack, luckOf, nextLuckOf, payLack } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -70,6 +70,17 @@ describe("運まかせの見直し：続けて当てる・はずれを力に変�
         cast(t, 0, LOSE, WIN); expect([lost(t.b), t.s.pst!.reroll, t.s.pst!.redo, t.s.pst!.missN]).toEqual([28, undefined, true, undefined]);
         cast(t, 0, LOSE, WIN); expect([lost(t.b), t.s.pst!.redo, t.s.pst!.missN]).toEqual([28, undefined, 1]);
         const u = fight([{ id: "k378" }], { draw: LONG }); cast(u, 0, WIN); u.next(); hold(u, BET); cast(u, 0, LOSE, WIN); expect(lost(u.b)).toBe(0);
+    });
+    it("イカサマ札が2回ぶんあるとき（合成すると増える）：残りの回数だけ、同じカードでも続けて振り直す。当たったところで止まり、残りは次のカードに使える", () =>
+    {
+        const two = (l: Put[]): Fight => { const f = fight(l, { energy: 9 }); f.s.pst!.reroll = 2; return f; }, t = two([BET, BET]);
+        cast(t, 0, LOSE, WIN); expect([lost(t.b), t.s.pst!.reroll]).toEqual([14, 1]); cast(t, 0, LOSE, LOSE, WIN); expect([lost(t.b), t.s.pst!.reroll, t.s.pst!.missN]).toEqual([14, undefined, 1]);
+        const u = two([BET]); cast(u, 0, LOSE, LOSE, WIN); expect([lost(u.b), u.s.pst!.reroll, u.s.pst!.missN]).toEqual([14, undefined, undefined]);
+    });
+    it("二度目の正直：はずれたあとの、次の1回だけの上乗せは、幸運の鈴と合わせて、札に出す数（nextLuckOf）になる", () =>
+    {
+        const t = fight([BET, BET, BET], { energy: 9, pas: ["jack-2A"] }), once = (): number => nextLuckOf(t.b, 0); expect(once()).toBe(0); cast(t, 0, LOSE); const more = once(); expect(more).toBeGreaterThan(0); expect(chanceNow(t.b, 0, card(BET))).toBe(Math.min(LUCK_CAP, 50 + more));
+        t.s.pst!.luckNext = 5; expect(once()).toBe(more + 5); cast(t, 0, WIN); expect(once()).toBe(0);
     });
     it("イカサマ札：振り直したことを、下の帯で知らせる", () =>
     {
@@ -216,11 +227,11 @@ describe("運まかせの見直し：体力を賭ける（ノエル）", () =>
 {
     beforeAll(useFixedNumbers);
 
-    it("死中に活：いつでも出せて45％。体力が半分以下なら90％", () =>
+    it("死中に活：いつでも出せて45％。体力が半分以下なら、＋45％", () =>
     {
         const pct = (hp: number): number => { const t = fight([{ id: "k281" }], { hp }); return chanceNow(t.b, 0, t.s.hand[0] as Card); }; expect([pct(40), pct(21), pct(20)]).toEqual([45, 45, 90]);
     });
-    it("背水の陣：失った体力1につき、ダメージ＋2", () => { const t = fight([{ id: "k278" }], { hp: 25 }); cast(t, 0, WIN); expect(lost(t.b)).toBe(8 + 30); });
+    it("背水の陣：失った体力1につき、ダメージ＋2。手札の数にも出る", () => { const t = fight([{ id: "k278" }], { hp: 25 }); expect(handAttack(t.b, 0, 0)).toBe(8 + 30); cast(t, 0, WIN); expect(lost(t.b)).toBe(8 + 30); });
     it("仲間の命を賭ける：当たっても、はずれても、いちばん元気な仲間の体力が4減る。1人なら自分", () =>
     {
         const duo = (v: number): (number | undefined)[] =>

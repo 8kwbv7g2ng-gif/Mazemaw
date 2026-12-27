@@ -68,7 +68,7 @@ function betDamage(b: Battle, p: number, c: Card, d: CardDef, base: number, h: n
     const t = b.st[p]?.pst, v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(b.st[p]?.pas, k);
     const a = base + luck * (d.aByLuck ?? 0) / 100 + (d.ifHitMult ? (d.ifHitMult - 1) * c.a * 0.5 : 0);
     if (!d.gamble) return a * h;
-    const pct = Math.min(LUCK_CAP + v("luckCap"), (d.lowPct && low ? d.lowPct : d.gamble.pct) + (d.growPct ?? 0) * c.n + (d.pctPerMiss ?? 0) * (t?.missN ?? 0) + luck), q = pct / 100;
+    const pct = Math.min(LUCK_CAP + v("luckCap"), d.gamble.pct + (low ? d.lowPct ?? 0 : 0) + (d.growPct ?? 0) * c.n + (d.pctPerMiss ?? 0) * (t?.missN ?? 0) + luck), q = pct / 100;
     let n = (d.discardHits ? 2.5 : h) * q;
     if (d.untilMiss) { n = 0; for (let k = 1, x = q; k <= d.untilMiss; k++, x *= q) n += x; }
     // 1戦1回の大技は、1番ごとに出せるダメージには少しだけ入れる（全部数えると「あと1番で終わる」と思いこみ、守りも準備もしなくなる）。体力を1にする大技は、もっと少なく

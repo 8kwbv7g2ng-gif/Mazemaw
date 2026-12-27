@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { useFixedNumbers } from "./fixed";
 import floors from "../../data/floors.json";
-import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, chanceNow, endRound, endTurn, grdBonus, joinBattle, luckOf, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
+import { ACTIVES, Action, Battle, Card, EnemySpec, PASSIVES, PassiveFx, Run, Rng, SAVE_VERSION, activesOf, addLuck, applyAction, atkBonus, battleOf, beginRound, cardCost, cardDef, chanceNow, endRound, endTurn, grdBonus, joinBattle, luckOf, maxHpOf, newBattle, newRun, nextAtkOf, nextFloor, parseAction, parseSave, passiveDef, passiveOptions, picking, playCard, previewHit, priceFor, restHeal, restPay, sceneOf, serialize, startSoloBattle, usePassive, viewFor } from "../../src/core";
 
 useFixedNumbers();
 /*
@@ -327,6 +327,7 @@ const T: Record<string, () => void> = {
         expect(gamble(["lotta-3C"]).diffs).toEqual([-5, 10]); for (const [coin, luck] of [[1, 0], [9, 4], [35, 10]] as const) expect(luckOf(fight(["lotta-3C"], { coin }), 0), "コイン" + coin).toBe(luck);
         const b = fight(["lotta-3C"], { coin: 7 }), pct = (): number => chanceNow(b, 0, card("k13")), base = cardDef("k13")!.gamble!.pct; expect(pct()).toBe(base + 3);      // いま持っているコインで決まる：増えると上がり、払うと下がる。ほかの上乗せとも、2回数えずに足される
         cast(b, "k264"); expect(pct()).toBe(base + 4); cast(b, "k381"); expect(pct()).toBe(base + 2); cast(b, "k253"); expect(luckOf(b, 0)).toBe(2 + cardDef("k253")!.luck!);
+        const c = fight(["lotta-3C"], { coin: 20 }); addLuck(c, 0, -8); expect(luckOf(c, 0)).toBe(2); me(c).pst!.coin = 5; expect(luckOf(c, 0)).toBe(0); addLuck(c, 0, 10); expect(luckOf(c, 0)).toBe(4);      // コインの分を「笑いの渦」で使ったあと、コインを払っても、もとの成功率より下がらない
     },
     // ---- ノエル（k50＝成功率65％・体力10を賭けて攻撃30） ----
     "noel-1A": () => { const b = fight(["noel-1A"]); cast(b, "k50"); expect(b.hp[0]).toBe(P.hp - 8); expect(me(b).block).toBe(3); cast(b, "k15"); expect(b.hp[0]).toBe(P.hp - 13); expect(me(b).block).toBe(3); },
