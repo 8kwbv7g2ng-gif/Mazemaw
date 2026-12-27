@@ -2,7 +2,8 @@
 // 動きの数字は Tools/puppet/bake.mjs が、ユーザーが選んだマネキンの動き（Tools/pose-guides/all20）から作る。ここでは、部品の絵を骨の線（bones.ts）に沿って曲げ、布・毛束・かばんを物理で遅れてついてこさせ、息と、服のシワを足す。
 // キャラごとの部品の付け方と、技の光は、acts/ に書く。座標は、立ち絵と同じ 260×380 の枠（右・下が＋）。角度は度で、＋が時計回り
 import { add, angle, clamp, follow, joint, len, type Line, limb, locate, mix, near, rot, smooth, spine, type Spot, sub, trackAt, type V, way } from "./bones";
-import { type Ghost, Lamp, M, type P3, type Prop } from "./lamp";
+import { type Ghost, Lamp, M, type P3, type Pet, type Prop } from "./lamp";
+import { Zoo } from "./pets";
 import { Relight } from "./relight";
 
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
@@ -180,7 +181,7 @@ void main(){
   gl_FragColor=c;
 }`;
 /** 体から離れて飛ぶ、部品の絵（投げた札・びんなど） */
-const SPRITE = "precision mediump float;varying vec2 v;uniform sampler2D tex;uniform vec4 color;void main(){gl_FragColor=texture2D(tex,v)*color.a;}";
+const SPRITE = "precision mediump float;varying vec2 v;uniform sampler2D tex;uniform vec4 color;void main(){vec4 c=texture2D(tex,v)*color.a;gl_FragColor=vec4(c.rgb*color.rgb,c.a);}";
 /** 残像・分身：形だけを、1色で塗る */
 const FLAT = "precision mediump float;varying vec2 v;varying float y;uniform sampler2D tex;uniform vec4 color;uniform float sink;void main(){if(y>sink||texture2D(tex,v).a<.5)discard;gl_FragColor=color;}";
 
@@ -240,13 +241,14 @@ export class Puppet
     private wide: boolean | null = null;
     private marks: Record<string, V>;
     private body: Body;
+    private zoo: Zoo | null = null;                  // 呼び出す獣（マリン）。初めて出るときに作る
     private foes: Foe[] = [];                        // 当てる敵（メートル。lamp.ts と同じ）
     /** 足の裏の場所（右・下が＋）と、床からの高さ。足もとの影を付けるために使う */
     feet: [number, number, number][] = [];
     /** 動きの名前ごとの、当たるまでの秒数 */
     readonly hits: Record<string, number>;
 
-    constructor(readonly canvas: HTMLCanvasElement, private cast: Cast, sheet: Sheet, private data: Moves, image: TexImageSource)
+    constructor(readonly canvas: HTMLCanvasElement, private cast: Cast, private sheet: Sheet, private data: Moves, image: TexImageSource)
     {
         const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: true, stencil: true });
         if (!g) throw new Error("WebGL が使えない");
@@ -768,11 +770,29 @@ export class Puppet
         this.drawProps(f.props.filter(h => h.front));
         f.draw(true, this.view);
     }
+    /** 獣（pets.ts）。体と同じ光が当たるように、drawBody の中で描く */
+    private drawPets(list: readonly Pet[]): void
+    {
+        if (!list.length) return;
+        const g = this.gl, zoo = this.zoo ??= new Zoo(this.images, this.sheet.scale, this.sheet.at), m = g.getAttribLocation(this.sprite, "m");
+        g.useProgram(this.sprite); g.bindTexture(g.TEXTURE_2D, this.tex); g.uniform4fv(g.getUniformLocation(this.sprite, "view"), this.view);
+        if (m >= 0) g.disableVertexAttribArray(m);      // 体の網だけの値。頂点の数が違うので、使わない
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf.s);
+        for (const [name, from] of [["p", 0], ["q", 8]] as const) { const l = g.getAttribLocation(this.sprite, name); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 16, from); }
+        for (const h of list) zoo.draw(h.kind, h.q, p => [this.origin + (h.x + p[0]) * M, this.floor - (h.y + p[1]) * M], (tris, shade) =>
+        {
+            g.bufferData(g.ARRAY_BUFFER, tris, g.STREAM_DRAW);
+            g.uniform4f(g.getUniformLocation(this.sprite, "color"), shade, shade, shade, 1); g.drawArrays(g.TRIANGLES, 0, tris.length / 4);
+        });
+    }
     private drawBody(x0: number, y0: number, x1: number, y1: number): void
     {
+        const pets = this.lamp.pets;
+        for (const h of pets) { const x = this.origin + h.x * M, y = this.floor - h.y * M; x0 = Math.min(x0, x - M * 1.1); x1 = Math.max(x1, x + M * 1.1); y0 = Math.min(y0, y - M * 2); y1 = Math.max(y1, y + M * 0.6); }
         const g = this.gl, c = this.canvas, im = (this.parts[0] as Part).im, all = this.parts.reduce((n, p) => n + p.count, 0), [vx, vy, vw, vh] = this.view, sx = c.width / vw, sy = c.height / vh, left = Math.floor((x0 - vx) * sx) - 8, low = Math.floor((vy + vh - y1) * sy) - 8;
         g.enable(g.SCISSOR_TEST); g.scissor(left, low, Math.ceil((x1 - x0) * sx) + 16, Math.ceil((y1 - y0) * sy) + 16);
         const lit = this.relight.begin();
+        this.drawPets(pets.filter(h => !h.front));
         this.use(this.prog, this.verts);
         const cut = (top: number, low: number): void => { g.uniform2f(g.getUniformLocation(this.prog, "cut"), top, low); }, dress = (this.pose.bn ?? 0) > 0.5 ? this.pose.dress ?? 0 : 0;
         g.uniform1f(g.getUniformLocation(this.prog, "t"), this.time); cut(-9999, this.shift[1] > 1 ? this.floor : 9999);      // 影に沈む間は、床より下を描かない
@@ -785,6 +805,7 @@ export class Puppet
             cut(-9999, line); g.drawElements(g.TRIANGLES, all - body, g.UNSIGNED_SHORT, body * 2);
         }
         else g.drawElements(g.TRIANGLES, all, g.UNSIGNED_SHORT, 0);
+        this.drawPets(pets.filter(h => h.front));
         if (lit) this.relight.end();
         g.disable(g.SCISSOR_TEST);
     }

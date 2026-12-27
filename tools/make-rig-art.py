@@ -183,11 +183,15 @@ else:                                                            # 部品の番�
     spec, _, got = layers.pieces(cid)
     C = {"parts": {n: {"shift": v[2]} for n, v in got.items()}}
     full = {n: v[:2] for n, v in got.items()}
+    if spec.get("pets"):                                         # 呼び出す獣の部品も、同じ束に入れる（Tools/puppet/pets.py）。光は付けないので、余白は少しでよい
+        import pets
+        full.update(pets.pieces())
+        C["parts"].update({n: {"pad": 3} for n in pets.bones()})
 _, z, left, top, _ = game.place(cid)
 scale, at = z / game.PX, (left / game.PX, top / game.PX)         # 立ち絵の画素 → 出力の座標
-parts, pad = [], round(PAD * FINE)
+parts = []
 for name, (a, (left, top)) in full.items():
-    ys, xs = np.where(a[..., 3] > 2)
+    ys, xs, pad = *np.where(a[..., 3] > 2), C["parts"][name].get("pad", round(PAD * FINE))
     x0, y0, x1, y1 = max(0, int(xs.min()) - 1), max(0, int(ys.min()) - 1), min(a.shape[1], int(xs.max()) + 2), min(a.shape[0], int(ys.max()) + 2)
     w, h = max(1, round((x1 - x0) * scale * FINE)), max(1, round((y1 - y0) * scale * FINE))
     box = Image.new("RGBA", (w + pad * 2, h + pad * 2))

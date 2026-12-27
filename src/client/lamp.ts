@@ -3,6 +3,7 @@
 // 場所はメートルで書く：x＝右が＋（0＝立っている場所のまん中）、y＝床からの高さ、z＝手前が＋（−なら体のうしろ）。1m が、枠の M
 // マネキンの動画では、的が目の前（1.4〜2m）にある。本物の敵は遠い（5m ほど）ので、的のまわりに書いた光は、敵の所へ移して描く（go）
 import { clamp, type V } from "./bones";
+import type { Beast, Gait } from "./pets";
 import { SKIN } from "./skin";
 
 const C = SKIN.act;
@@ -46,6 +47,8 @@ export interface Ring { ry?: number; rx?: number; from?: number; to?: number; ad
 export interface Ghost { sec: number; move?: string; dx: number; dy: number; front: boolean; color: string; alpha: number; eye?: string }
 /** 部品の絵を、体から離れた所に描く（投げた札・びん・獣など）。p＝まん中、a＝回す角度（度。＋が反時計回り）、s＝大きさ、sx＝横につぶす（回って見せる。−で裏返し） */
 export interface Prop { n: string; p: V; a: number; s: number; sx: number; alpha: number; front: boolean }
+/** 呼び出した獣（pets.ts）。x・y＝足もとの場所（鷹は、体のまん中） */
+export interface Pet { kind: Beast; x: number; y: number; q: Gait; front: boolean }
 /** 当てる敵。from＝マネキンの的の場所、x・y＝当てる場所、foot＝足もとの高さ、half＝はばの半分 */
 export interface Aim { from: number; x: number; y: number; foot: number; half: number }
 
@@ -55,6 +58,7 @@ export class Lamp
     t = 0;
     ghosts: Ghost[] = [];
     props: Prop[] = [];
+    pets: Pet[] = [];
     /** いま描いている敵。pass＝何体目か（2体目からは、敵のまわりの光だけを描く。体のまわりの光が、何重にもならないように） */
     aim: Aim | null = null;
     pass = 0;
@@ -69,7 +73,7 @@ export class Lamp
         this.prog = link(VERT, FRAG); this.buf = gl.createBuffer();
     }
     dispose(): void { this.gl.deleteBuffer(this.buf); }
-    clear(): void { for (const l of this.lists) l.length = 0; this.ghosts = []; this.props = []; }
+    clear(): void { for (const l of this.lists) l.length = 0; this.ghosts = []; this.props = []; this.pets = []; }
     get empty(): boolean { return this.lists.every(l => !l.length); }
 
     /** 集めた光を描く。front＝体の手前の分か、うしろの分か */
@@ -340,6 +344,15 @@ export class Lamp
     {
         const o = a > 0.02 ? this.go(p) : null;
         if (o) this.props.push({ n, p: [o[0], o[1]], a: ang, s, sx, alpha: Math.min(1, a), front: (p[2] ?? FRONT) >= 0 });
+    }
+
+    /** 呼び出した獣を描く。e＝敵の所へ移す割合（0＝書いた場所のまま、1＝的の所。かけて行くときは、0 から 1 へ増やす）。敵が何体いても、1頭だけ */
+    pet(kind: Beast, x: number, y: number, q: Gait, e = 0, z = FRONT): void
+    {
+        if (this.pass > 0) return;
+        const a = this.aim, px = x + (a ? e * (a.x - a.from) : 0), py = y + (a ? e * (a.foot + (a.y - CHEST - a.foot) * clamp(y / 0.5)) : 0), low = a ? e * a.foot : 0, w = kind === "wolf" ? 0.62 : kind === "bear" ? 0.70 : 0.30;
+        this.quad(-0.1, 0, px - w, low - w * 0.13, px + w, low + w * 0.13, 1, C.shade, 0.5 * clamp(1 - (py - low) * 0.6), false);
+        this.pets.push({ kind, x: px, y: py, q, front: z >= 0 });
     }
 
     /** 体のまわりの気。下から上へゆらめく */
