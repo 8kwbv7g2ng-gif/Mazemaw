@@ -522,4 +522,21 @@ export class Lamp
         const round = Array.from({ length: 24 }, (_, i): V => [Math.cos(i / 24 * TAU), Math.sin(i / 24 * TAU)]);
         this.poly(p, round, C.ink, a, false, 7, 0, r * 1.1); this.poly(p, round, c, a, false, 7, 0, r); this.whole(p, () => this.glow(move(p, -r * 0.28, r * 0.32), r * 0.6, light, a * 0.9, true, 1, 8));
     }
+    /** 紙ふぶきの玉：赤い玉に、黄と白の帯が回る。spin＝回った角度（ラジアン）。帯は、玉の丸みにそって、はしへ行くほど細く見せる */
+    party(p: P3, r: number, spin: number, a = 1): void
+    {
+        const round = Array.from({ length: 28 }, (_, i): V => [Math.cos(i / 28 * TAU), Math.sin(i / 28 * TAU)]), quarter = Math.PI / 2;
+        this.whole(p, () =>
+        {
+            this.poly(p, round, C.ink, a, false, 7, 0, r * 1.1); this.poly(p, round, C.paper[0] as string, a, false, 7, 0, r);
+            for (let i = 0; i < 4; i++)
+            {
+                const from = ((spin + i * quarter) % TAU + TAU) % TAU - Math.PI, lo = Math.sin(Math.max(-quarter, from)), hi = Math.sin(Math.min(quarter, from + 0.75));
+                if (from > quarter || from + 0.75 < -quarter) continue;
+                const path = Array.from({ length: 13 }, (_, j): P3 => { const u = (j / 6 - 1) * quarter; return move(p, Math.cos(u) * r * (lo + hi) / 2, Math.sin(u) * r); });
+                this.ribbon(path, k => Math.sin(k * Math.PI) * r * (hi - lo) / 2, C.paper[i % 2 ? 4 : 1] as string, a, false, 7);
+            }
+            this.moon(p, r * 1.02, -35, 200, r * 0.34, C.ink, a * 0.28, { add: false, z: 7 }); this.glow(move(p, -r * 0.34, r * 0.4), r * 0.42, C.core, a * 0.75, true, 1, 8);
+        });
+    }
 }

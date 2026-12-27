@@ -46,6 +46,8 @@ export interface Body
     /** 腰・胸のまん中からのずれ */
     hip(x?: number, y?: number): P3;
     chest(x?: number, y?: number): P3;
+    /** ひざ */
+    knee(k: Leg): P3;
     /** 体の目じるし（Cast の marks） */
     mark(name: string): P3;
     /** 体から離れて動く物（部品の名前）の、軸の場所。x・y＝そこから、その物の向きでのずれ。揺れる物（手にさげたランタンなど）なら、先の場所と、そこからの右・上へのずれ */
@@ -675,6 +677,7 @@ export class Puppet
             head: (x = 0, y = 0) => { const q = this.bone.skull?.[0] as V; return m(ahead(this.rigid({ on: "head" }, this.sk)([q[0], q[1], 0]), this.sk.ha, x, y)); },
             hip: (x = 0, y = 0) => m(ahead(this.sk.hip, this.sk.pa, x, y)),
             chest: (x = 0, y = 0) => m(ahead(this.sk.spine.p[27] as V, this.sk.ca, x, y)),
+            knee: k => m(this.sk.leg[k].k),
             thing: (n, x = 0, y = 0) =>
             {
                 const all = this.parts.filter(p => p.n === n), part = all.find(p => p.cloth || typeof p.fix?.on === "object" && "free" in p.fix.on) ?? all[0], fix = part?.fix, on = fix?.on;

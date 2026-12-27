@@ -2,7 +2,7 @@
 // 構えでは、_x・_y・_a は 0、_s と _f は 1＝立ち絵のまま。どこから数えるか（手・頭・床）は、acts/<id>.ts の from に書く
 // 渡される物：Q・S＝いまと構えの数字、J・J0＝いまと構えの関節（マネキン。m）、per＝1m が枠でいくつか、o＝ここまでに決まった数字、hand(腕)＝手のひらの場所、skull＝頭のまん中、world(点)＝マネキンの場所を枠の場所に、at(点)＝立ち絵の画素を枠の場所に、skull0＝構えの頭のまん中
 import { v } from "../pose-guides/all20/src/body.mjs";
-import { add, mix, rot, smooth, sub } from "../../src/client/bones.ts";
+import { add, clamp, mix, rot, smooth, sub } from "../../src/client/bones.ts";
 
 /**
  * 頭から外れる帽子（ジャック・ヴィオ）：cap_x・cap_y・cap_a。hk＝外れた度合い、HA＝つばのまん中の場所、ha＝てっぺんの向き（90＝上）、at0＝立ち絵での、つばのまん中（画素）
@@ -23,5 +23,14 @@ export const EXTRA = {
   jack: a => ({ ...cap(a, [276, 118]), coin_x: ((a.Q.cp ?? [.02, .135])[0] - .02) * a.per, coin_y: -((a.Q.cp ?? [.02, .135])[1] - .135) * a.per }),
   // カルロのあご（開くほど、下へ回る）
   carlo: ({ Q }) => ({ jaw_a: (Q.jaw ?? 0) * 16 }),
+  // トビの王さま人形。胴（kt）に、頭・腕・足・マントをつなぐ。場所は奥の手から数え、pabs が 1 の間は、床やトビの体の上に自分で立つ（PB）
+  // pp＝いつもの場所からのずれ、pr＝体の回り、pa・pb＝腕の上がり、pk＝足のけり、pu＝パンチ（腕がのびて、手が赤いグローブになる）、cw＝持ち手の傾き。立ち絵の人形は、もともと左の手を高く上げているので、腕は「どれだけ動いたか」で決める
+  tobi: ({ Q, S, per, hand, world, at }) => {
+    const h = sub(hand("L"), at([796, 286])), pa = Q.pa ?? .1, pb = Q.pb ?? pa, pk = Q.pk ?? 0, pu = Q.pu ?? 0, pp = Q.pp ?? [0, 0], a = -((Q.pr ?? 0) - (S.pr ?? 0)), sway = 10 * Math.sin(a * Math.PI / 180), kick = p => Math.atan2(-.21 + .16 * p, .05 + .22 * p) * 180 / Math.PI, mid = at([906, 625]);
+    const c = mix(add(add(mid, h), [pp[0] * per, -pp[1] * per]), Q.PB ? world(Q.PB) : mid, clamp(Q.pabs ?? 0)), lift = (v, up, down) => v > .1 ? (v - .1) * up : (v - .1) * down, armB = a - lift(pb, 62, 62) * (1 - .8 * pu), out = { cross_a: -((Q.cw ?? 0) - (S.cw ?? 0)) };
+    const put = (n, q, turn) => { const o = at(q), p = sub(add(c, rot(sub(o, mid), a)), add(o, h)); out[n + "_x"] = p[0]; out[n + "_y"] = p[1]; out[n + "_a"] = turn; };
+    put("kt", [906, 625], a); put("kh", [912, 578], a + sway); put("ka", [872, 590], a + lift(pa, 28, 85)); put("kb", [964, 606], armB); put("kl", [903, 722], a + (pk - .15) * 18); put("kr", [970, 705], a - (kick(pk) - kick(S.pk ?? .15))); put("kc", [858, 590], a - sway * 1.4 + pk * 4);
+    const reach = rot([(1042 - 964) * (1 + .8 * pu), 592 - 606], armB), g = add(add([out.kb_x, out.kb_y], [0, 0]), sub(at([964 + reach[0], 606 + reach[1]]), at([1042, 592]))); return { ...out, kb_f: 1 + .8 * pu, glove_x: g[0], glove_y: g[1], glove_a: armB, glove_s: pu };
+  },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };
