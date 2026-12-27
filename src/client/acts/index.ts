@@ -14,7 +14,8 @@ import { REI } from "./rei";
 import { TOBI } from "./tobi";
 import { TOMOE } from "./tomoe";
 import { YOHAN } from "./yohan";
+import { YUNO } from "./yuno";
 import { ZAKURO } from "./zakuro";
 import { ZANKU } from "./zanku";
 
-export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE, nero: NERO, jack: JACK, carlo: CARLO, tobi: TOBI, lotta: LOTTA, tomoe: TOMOE };
+export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE, nero: NERO, jack: JACK, carlo: CARLO, tobi: TOBI, lotta: LOTTA, tomoe: TOMOE, yuno: YUNO };

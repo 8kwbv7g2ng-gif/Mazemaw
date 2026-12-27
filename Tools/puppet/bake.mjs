@@ -85,7 +85,7 @@ export function bakeOne(id) {
       const [t0, t1, t2, t3] = h.t, w = smooth(sec < t1 ? (sec - t0) / (t1 - t0) : (t3 - sec) / (t3 - t2)), n = things.find(q => q.k === h.hand)?.n; if (w <= 0) continue;
       arm[h.hand].g = mix(arm[h.hand].g, add(hip, rot(h.at, pa)), w); arm[h.hand].same *= 1 - w; if (h.a !== undefined && n) tilt[n] = near(tilt[n], h.a) + (h.a - near(tilt[n], h.a)) * w;
     }
-    if (Q.o2 > 0 && bone.item) arm[off].g = mix(arm[off].g, add(arm[main].g, unit(tilt.item), Q.og * per * (def.long ?? 1) * o.itemk), Q.o2 * (1 - arm[off].same));             // もう一方の手も、同じ物をにぎる
+    if (Q.o2 > 0 && bone.item) arm[off].g = mix(arm[off].g, add(arm[main].g, unit(tilt.item), Q.og * (def.og ?? 1) * per * (def.long ?? 1) * o.itemk), Q.o2 * (1 - arm[off].same));             // もう一方の手も、同じ物をにぎる
     for (const k of [main, off]) {
       const r = arm[k], o2 = other[k], q = o2 && !(Q[o2.flag] > 0.5) ? { ...arm0[k], ...o2 } : arm0[k], l1 = Math.max(0.25, len(r.uv) / LEN.upper) * q.lu, l2 = Math.max(0.25, len(r.fv) / LEN.fore) * q.lf, side = bent(r.uv, r.fv), keep = Math.max(r.same, folded(r.s, r.g, l1 + l2)), e0 = mix(joint(r.s, r.g, l1, l2, side), r.e, keep), natural = way(sub(r.g, e0)) + q.wrist;
       let hand = natural; const pt = clamp(Q["pt" + k] ?? 0), pd = Q["pd" + k]; if (pt && pd) hand += clamp(near(way(flat(pd)) + q.point - natural, 0), -75, 75) * pt;
