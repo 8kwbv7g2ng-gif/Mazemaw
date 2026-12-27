@@ -121,8 +121,8 @@ class Cloth
         const p = add(at, [Math.sin(this.a) * L, Math.cos(this.a) * L]);
         this.pts = [{ p: [at[0], at[1]], v: [0, 0] }, { p: [p[0], Math.min(p[1], floor)], v: [0, 0] }];
     }
-    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪） */
-    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number): void
+    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪）、blow＝前から吹く風の強さ（0＝いつもの風） */
+    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number, blow = 0): void
     {
         this.base = base;
         const d = this.d, n = this.L.length, t = time + this.late, turn = d.down ? 0 : base + push, limit = (d.limit ?? 180) * RAD, most = this.L.reduce((x, l) => x + l, 0) / n;
@@ -134,7 +134,7 @@ class Cloth
             const s0 = this.seg[i - 1] as V, o = rot([s0[0] * side, s0[1]], turn), L = this.L[i - 1] as number, q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
             for (const a of [0, 1] as const)
             {
-                q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45)) * dt;
+                q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45) - blow * d.wind * (a ? 0.5 : 1.7) * (0.8 + 0.2 * Math.sin(t * 7 - i))) * dt;
                 q.p[a] += q.v[a] * dt;
             }
             const r = sub(q.p, prev), l = len(r) || 1;                                      // 布は伸びない
@@ -471,7 +471,7 @@ export class Puppet
             const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V)) - s.pa * smooth((Math.abs(s.pa) - 30) / 40)) * d.push[1] : 0;      // 寝たときは、体ごと回った分を引く（引かないと、布が2倍回って、上へつき出る）
             const [p, base] = this.root(d, c.knots[0] as V, s);
             if (d.swing !== undefined) { c.hang(dt, p, s.now[d.swing] ?? 0, this.floor - 1); continue; }
-            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1);
+            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1);
         }
         for (const part of this.parts)
         {

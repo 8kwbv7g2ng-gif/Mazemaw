@@ -2,7 +2,7 @@
 // 構えでは、_x・_y・_a は 0、_s と _f は 1＝立ち絵のまま。どこから数えるか（手・頭・床）は、acts/<id>.ts の from に書く
 // 渡される物：Q・S＝いまと構えの数字、J・J0＝いまと構えの関節（マネキン。m）、per＝1m が枠でいくつか、o＝ここまでに決まった数字、hand(腕)＝手のひらの場所、skull＝頭のまん中、world(点)＝マネキンの場所を枠の場所に、at(点)＝立ち絵の画素を枠の場所に、skull0＝構えの頭のまん中
 import { v } from "../pose-guides/all20/src/body.mjs";
-import { add, clamp, mix, rot, smooth, sub } from "../../src/client/bones.ts";
+import { add, clamp, mix, rot, smooth, sub, way } from "../../src/client/bones.ts";
 
 /**
  * 頭から外れる帽子（ジャック・ヴィオ）：cap_x・cap_y・cap_a。hk＝外れた度合い、HA＝つばのまん中の場所、ha＝てっぺんの向き（90＝上）、at0＝立ち絵での、つばのまん中（画素）
@@ -37,6 +37,11 @@ export const EXTRA = {
     const hold = clamp(Q.hold ?? 0), wh = clamp(Q.wh ?? 0), k = Math.max(hold, wh), home = at([387, 562]), belt = add([o.hx, o.hy], rot(sub(home, at([402, 556])), o.pa)), w = (Q.wa ?? -90) * Math.PI / 180, d = [Math.cos(w), -Math.sin(w)];
     const to = wh > hold ? add(hand("R"), d, ((Q.wl ?? .3) + .05) * per) : add(mix(hand("R"), hand("L"), .5), [.05 * per, -.02 * per]), p = sub(mix(belt, to, k), home), up = wh > hold ? mix([0, -1], [-d[0], -d[1]], k) : [0, -1];
     return { purse_x: p[0], purse_y: p[1], purse_a: Math.atan2(up[0], -up[1]) * 180 / Math.PI + o.pa * (1 - k), purse_s: 1 + ((Q.ws ?? 1.3) * 1.08 - 1) * k, purse_k: k };
+  },
+  // トモエの刀。柄（hilt）は、さやに納めている間、さやの口に付いている（draw＝少しだけ抜いた長さ）。still＝さやが、立ち絵の場所にある（着物に落ちる影を描く）
+  tomoe: ({ Q, per, o, hand, at }) => {
+    const grip = at([300, 645]), rest = way(sub(at([430, 492]), grip)), g = add(hand("R"), [o.item2x, o.item2y]), a = o.item2a - rest, home = at([391, 553]), p = sub(add(add(g, rot(sub(home, grip), a)), rot([1, 0], o.item2a), (Q.draw ?? 0) * per), home), off = sub(g, grip);
+    return { hilt_x: p[0], hilt_y: p[1], hilt_a: a, still: Math.hypot(off[0], off[1]) < 5 && Math.abs(a) < 8 ? 1 : 0 };
   },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };
