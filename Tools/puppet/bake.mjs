@@ -21,7 +21,7 @@ const FPS = 120, CLOSE = 0.24;                     // 計算する細かさと�
 const LOOSE = { place: 0.15, turn: 0.4, part: 0.004 };      // 間引いてよいずれ（場所・角度・割合）
 const unit = deg => rot([1, 0], deg), flat = a => [a[0], -a[1]];        // flat＝マネキンの向き（y が上）を、枠の向き（y が下）に
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
-// <id>.json：scale・at・bones（立ち絵の関節。画素）、grip（持ち物と手のつながり）、flip（軸まわりに返す刃）、shield（盾の、はばの変わり方）、thick（寝たときに、体の厚みの分だけ持ち上げる）、turn（ふり返る人。顔の絵を左右に返す）、depth（手の奥行きも出す）、moves（当たる秒など）
+// <id>.json：scale・at・bones（立ち絵の関節。画素）、grip（持ち物と手のつながり）、flip（軸まわりに返す刃）、shield（盾の、はばの変わり方）、thick（寝たときに、体の厚みの分だけ持ち上げる）、turn（ふり返る人。顔の絵を左右に返す）、depth（手の奥行きも出す）、moves（当たる秒など。keys＝その人だけの項目 { 名前: [[秒, 値], …] }）
 /** 腕や足が曲がっている側（−1〜1）。まっすぐに近いときは 0 に近づけて、向きが入れかわる瞬間に、ひじやひざが飛ばないようにする */
 const bent = (a, b) => clamp(-cross(a, b) / Math.max(1e-6, len(a) * len(b)) / 0.16, -1, 1);
 
@@ -110,12 +110,13 @@ export function bakeOne(id) {
   const three = q => +q.toFixed(3), frame = Object.fromEntries(Object.entries(bone).map(([k, q]) => [k, (typeof q[0] === "number" ? at(q) : q.map(at)).map(p => typeof p === "number" ? three(p) : p.map(three))]));
   const rest = pose(S, J0), tip = q => +Math.max(0.1, ...(TIPS[q] ?? []).map(p => p[1])).toFixed(3), out = { id, per: +per.toFixed(3), tip: { item: tip(C.item), item2: tip(C.item2) }, bones: frame, rest: Object.fromEntries(Object.entries(rest).map(([k, q]) => [k, +q.toFixed(3)])), moves: {} };
   if (main === "L") out.rest.main = 1;                     // 1つ目の持ち物を、奥の手で持つ人
-  for (const k of def.flags ?? []) out.rest[k] = S[k] ?? 0; delete out.rest.blink;
+  for (const k of def.flags ?? []) out.rest[k] = S[k] ?? 0; for (const m of Object.values(def.moves ?? {})) for (const k of Object.keys(m.keys ?? {})) out.rest[k] = 0; delete out.rest.blink;
   for (const m of C.moves) {
     const own = def.moves?.[m.k]; if (!own || (own.v && own.v !== m.v) || out.moves[m.k]) continue;      // v＝案が2つ以上ある動きの、選ばれた番号
     const c = clip(C, C.stand, m.keys, { loop: m.loop, breath: 0, rewind: m.rewind }), from = own.from ?? 0, to = own.to ?? c.len, n = Math.round((to - from) * FPS), rows = []; let was = rest;
     for (let i = 0; i <= n; i++) {
       const Q = sample(c, Math.min(c.len - (m.loop ? 1e-4 : 0), from + i / FPS)), o = pose(Q, joints(Q, C), own, i / FPS); for (const k of Object.keys(o)) if (turns(k)) o[k] = near(o[k], was[k]); was = o;
+      for (const [k, keys] of Object.entries(own.keys ?? {})) { const t = i / FPS, j = keys.findIndex(q => q[0] > t), a = keys[Math.max(0, (j < 0 ? keys.length : j) - 1)], b = keys[j < 0 ? keys.length - 1 : j]; o[k] = a === b || t < a[0] ? (t < a[0] ? 0 : a[1]) : a[1] + (b[1] - a[1]) * smooth((t - a[0]) / (b[0] - a[0])); }
       for (const k of def.flags ?? []) o[k] = Q[k] ?? 0; if (def.turn && o.blink) o.shut = 1; delete o.blink; rows.push(o);
     }
     const tracks = {}; for (const k of Object.keys(rows[0])) { const t = thin(rows.map(r => r[k]), turns(k) ? LOOSE.turn : /[xyz]$/.test(k) ? LOOSE.place : LOOSE.part); if (t.length > 4 || Math.abs(t[1] - out.rest[k]) > 0.02 || Math.abs(t[3] - out.rest[k]) > 0.02) tracks[k] = t; }

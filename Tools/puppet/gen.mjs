@@ -1,5 +1,6 @@
 // マネキンの光の式（three.js 用）を、ゲームの光（lamp.ts）の書き方に直して、acts/<id>.ts を作る：node Tools/puppet/gen.mjs <id,…>
 // もとは Tools/puppet/cast/<id>.ts（部品の付け方を手で書いた物。//ACTS// の所に、動きごとの光が入る）。acts/<id>.ts は上書きするので、手で直すなら cast の側か、いちばん最後に。
+// 作った後で直す所は、もとの終わりに「//FIX// 直す前 ==> 直した後」と書く（作り直すたびに、直す）。
 // kiri・zakuro は、はじめから手で書いた物なので、もとが無い
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -52,6 +53,7 @@ function convert(src, own, warn, help = null, need = new Set(), self = "") {
       if (ts.isParameter(n) && !n.type) return param(n, go);
       if (ts.isCallExpression(n)) {
         const e = txt(n.expression);
+        if (e === "F.item") { const [name, p, d, , , k] = n.arguments, ang = ts.isCallExpression(d) && txt(d.expression) === "dirOf" ? F.createBinaryExpression(ts.visitNode(d.arguments[0], go), K.MinusToken, num(90)) : num(0); return call("f.prop", [name, ts.visitNode(p, go), ang, ...(k ? [ts.visitNode(k, go)] : [])]); }      // 飛んでいく物の絵。マネキンの「上の向き」を、立ち絵からの回りに直す
         if (e === "F.thorn") return call("f.thorn", n.arguments.slice(0, 6).map(q => ts.visitNode(q, go)));
         if (e === "F.w" || (e === "v.add" && place(n))) {
           const a = e === "F.w" ? n.arguments[0] : n; if (ts.isConditionalExpression(a) && joint(a.whenTrue)?.startsWith("ha")) return call("b.hand", [F.createConditionalExpression(ts.visitNode(a.condition, go), undefined, F.createStringLiteral(joint(a.whenTrue)[2]), undefined, F.createStringLiteral(joint(a.whenFalse)[2]))]); if (ts.isArrayLiteralExpression(a)) return call("b.at", a.elements.map(q => ts.visitNode(q, go)));
@@ -69,7 +71,7 @@ function convert(src, own, warn, help = null, need = new Set(), self = "") {
         if (e === "clampf" || e === "clamp") { used.add("clamp"); return call("clamp", n.arguments.map(q => ts.visitNode(q, go))); }
         if (e === "smooth") used.add("smooth"); if (e === "rnd") used.add("rnd"); if (e === "mixc") { used.add("blend"); return call("blend", n.arguments.map(q => ts.visitNode(q, go))); }
       }
-      if (ts.isPropertyAccessExpression(n)) { const t = txt(n); if (t === "F.s") return id("b.s"); if (/^F\.P\.\w+$/.test(t)) { warn.push("こまの項目：" + t); return F.createParenthesizedExpression(id(`b.now.${n.name.text} ?? 0`)); } if (joint(n)) { const p = P[joint(n)]; if (p) return F.createParenthesizedExpression(call(p[0], p[1] ? [F.createStringLiteral(p[1])] : [])); warn.push("関節：" + t); } }
+      if (ts.isPropertyAccessExpression(n)) { const t = txt(n); if (t === "F.s") return id("b.s"); if (t === "F.P") return id("b.now"); if (/^F\.P\.\w+$/.test(t)) { warn.push("こまの項目：" + t); return F.createParenthesizedExpression(id(`b.now.${n.name.text} ?? 0`)); } if (joint(n)) { const p = P[joint(n)]; if (p) return F.createParenthesizedExpression(call(p[0], p[1] ? [F.createStringLiteral(p[1])] : [])); warn.push("関節：" + t); } }
       if (ts.isIdentifier(n) && n.text === "F") return id("f");
       if (ts.isIdentifier(n) && ["b", "f", "C"].includes(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n)) return id({ b: "bb", f: "ff", C: "cc" }[n.text]);
       if (ts.isIdentifier(n) && help && help[n.text] && n.text !== self) need.add(n.text);
@@ -100,5 +102,7 @@ for (const who of process.argv[2].split(",")) {
   t = t.replace("//IMPORT//\n", (bones.length ? `import { ${bones.join(", ")} } from "../bones";\n` : "") + (lamp.length ? `import { ${lamp.join(", ")} } from "../lamp";\n` : ""));
   t = t.replace(/\(f, b\) => \{([^\n]*)\} \}/g, (q, body) => /\bb\./.test(body) ? q : q.replace("(f, b)", "f"));
   t = t.split("\n").map(l => /^ *\/\//.test(l) ? l : l.replace(/(?<![\w.\])])\.(\d)/g, "0.$1").replace(/(\d\.\d*?[1-9])0+(?![\d.])/g, "$1").replace(/(\d)\.0+(?![\d])/g, "$1")).join("\n");
+  const fixes = [...t.matchAll(/^\/\/FIX\/\/ (.*?) ==> ?(.*)\n/gm)]; t = t.replace(/^\/\/FIX\/\/.*\n/gm, "");
+  for (const [, a, b] of fixes) { if (!t.includes(a)) warn.push("直す所が見つからない：" + a); t = t.replaceAll(a, () => b); }
   writeFileSync(`${ROOT}/src/client/acts/${who}.ts`, t); console.log(who, t.length, "字", warn.length ? "\n  手で直す：\n  " + [...new Set(warn)].join("\n  ") : "");
 }

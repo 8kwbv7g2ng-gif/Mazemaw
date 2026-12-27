@@ -20,10 +20,14 @@ type Item = "item" | "item2";
 
 /** 揺れる物（布・毛束・かばん・手にさげた物）。a・b＝根元と先（立ち絵の画素）、from＝どこに付くか、points＝曲がる所の数（1 なら、曲がらずに振れる）、down＝いつも真下へ垂れる、keep＝体の前へ回り込まない、limit＝1か所で曲がってよい角度。
  *  push＝足に押されて動く布（足の名前と、ももが上がった角度の何割だけ付いていくか）、late＝風の当たるずれ（秒）、flat＝横の線を回さずにずらす（上着のすそのように、幅の広い布）
- *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする） */
-export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL"; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean }
+ *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする）
+ *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
+export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL"; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string }
 /** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
-export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; flip?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; flip?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+/** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
+ *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
+export interface Veil { veil: string; a: V; b: V; foot: number; hang: [Arm, Arm]; long: number }
 /** 体から離れて動く物の、付け方 */
 export interface Free { free: string; at: V; from: "head" | "handR" | "handL" | "hip" | "body" | "world" }
 /** 技の光を書くときに使う、いまの体の場所（メートル。lamp.ts と同じ）。手・頭・持ち物の場所は、体に付いた場所なので、敵の所へは移らない */
@@ -44,7 +48,7 @@ export interface Body
     chest(x?: number, y?: number): P3;
     /** 体の目じるし（Cast の marks） */
     mark(name: string): P3;
-    /** 体から離れて動く物（部品の名前）の、軸の場所。x・y＝そこから、その物の向きでのずれ */
+    /** 体から離れて動く物（部品の名前）の、軸の場所。x・y＝そこから、その物の向きでのずれ。揺れる物（手にさげたランタンなど）なら、先の場所と、そこからの右・上へのずれ */
     thing(part: string, x?: number, y?: number): P3;
     /** 動きの数字を、そのまま読む */
     now: Pose;
@@ -89,6 +93,9 @@ class Cloth
     private pts: { p: V; v: V }[] = [];
     private was: V | null = null;
     private base = 0;
+    private a = 0;                                   // ふりこ（swing）の角度（ラジアン。0＝真下、＋＝前）と、その速さ、手の横の速さ
+    private w = 0;
+    private vx = 0;
     private readonly seg: V[];                       // 立ち絵での、点から点まで
     private readonly L: number[];
     private readonly round: number[];
@@ -97,6 +104,16 @@ class Cloth
     {
         this.seg = knots.slice(1).map((q, i) => sub(q, knots[i] as V)); this.L = this.seg.map(len);
         this.round = this.L.slice(1).map((l, i) => Math.min(l, this.L[i] as number) * 0.48);
+    }
+    /** ふりこ。揺れ方は、マネキンの Swing（soft.mjs）と同じ。lead＝振る向き（度。0 なら、重さにまかせる） */
+    hang(dt: number, at: V, lead: number, floor: number): void
+    {
+        const L = this.L[0] as number, long = L / M, vx = this.was ? (at[0] - this.was[0]) / M / dt : 0, ax = this.was ? clamp((vx - this.vx) / dt, -120, 120) : 0, k = Math.min(1, Math.abs(lead) / 30);
+        this.vx = vx; this.was = [at[0], at[1]];
+        this.w += ((-9.8 * Math.sin(this.a) - ax * Math.cos(this.a)) / long * (1 - k) - this.w * (2.6 + 60 * k) + (lead * RAD - this.a) * 2600 * k) * dt;
+        this.w = clamp(this.w, -14 - 40 * k, 14 + 40 * k); this.a = clamp(this.a + this.w * dt, -1.75, 1.75);
+        const p = add(at, [Math.sin(this.a) * L, Math.cos(this.a) * L]);
+        this.pts = [{ p: [at[0], at[1]], v: [0, 0] }, { p: [p[0], Math.min(p[1], floor)], v: [0, 0] }];
     }
     /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪） */
     step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number): void
@@ -241,7 +258,7 @@ export class Puppet
         {
             const im = sheet.parts.find(p => p.n === n);
             if (!im) throw new Error("部品の絵が無い：" + n);
-            const on = fix.on, drape = typeof on === "string" || "free" in on || "tilt" in on ? null : on;
+            const on = fix.on, drape = typeof on === "string" || "free" in on || "tilt" in on || "veil" in on ? null : on;
             if (drape && !drapes.has(drape))
             {
                 const a = px(drape.a), b = px(drape.b), knots = drape.via ? [a, ...drape.via.map(px), b] : Array.from({ length: drape.points + 1 }, (_, j) => mix(a, b, j / drape.points));
@@ -367,6 +384,16 @@ export class Puppet
             const n = on.free + "_", o = this.px(on.at), v = (k: string, d: number): number => s.now[n + k] ?? d, size = v("s", 1), turn = on.from === "head" ? s.ha : on.from === "hip" ? s.pa : on.from === "body" ? s.ca : 0;
             return move(o, add(this.base(on.from, o, s), [v("x", 0), v("y", 0)]), turn + v("a", 0), v("f", 1) * size * (on.from === "head" ? s.hf : 1), size);
         }
+        if (typeof on !== "string" && "veil" in on)
+        {
+            // 上のふちは、肩から手へまっすぐ張る。下へ行くほど、大きく波うつ
+            const a = this.px(on.a), b = this.px(on.b), foot = this.px([0, on.foot])[1], u = this.data.per, from = add(s.arm[on.hang[0]].s, [-0.1 * u, -0.06 * u]), to = add(s.arm[on.hang[1]].g, [0.05 * u, -0.02 * u]), k = (s.now[on.veil] ?? 0) * on.long * u, t = this.time;
+            return q =>
+            {
+                const w = (q[0] - a[0]) / (b[0] - a[0]), v = Math.max(0, (q[1] - a[1]) / (foot - a[1])), p = mix(from, to, w), top = Math.min(0, q[1] - a[1]) * u * on.long / (foot - a[1]);
+                return [p[0] + (0.05 * Math.sin(w * 8 + v * 3 + t * 9) * v - 0.06 * v * w) * u, Math.min(this.floor, p[1] + v * k * (0.93 + 0.07 * Math.sin(w * 9 + t * 5)) + top)];
+            };
+        }
         if (typeof on !== "string") throw new Error("布は、ここへは来ない");
         if (on === "hip") return move(b.hip?.[0] as V, s.hip, s.pa);
         if (on === "head") return move(b.pivot?.[0] as V, s.head, s.ha, s.hf);
@@ -432,8 +459,9 @@ export class Puppet
         const s = this.sk = this.shape(this.pose, this.sway()), lie = Math.abs(s.ca) > 50;
         for (const c of this.cloths)
         {
-            const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V))) * d.push[1] : 0;
+            const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V)) - s.pa * smooth((Math.abs(s.pa) - 30) / 40)) * d.push[1] : 0;      // 寝たときは、体ごと回った分を引く（引かないと、布が2倍回って、上へつき出る）
             const [p, base] = this.root(d, c.knots[0] as V, s);
+            if (d.swing !== undefined) { c.hang(dt, p, s.now[d.swing] ?? 0, this.floor - 1); continue; }
             c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1);
         }
         for (const part of this.parts)
@@ -610,7 +638,8 @@ export class Puppet
             chest: (x = 0, y = 0) => m(ahead(this.sk.spine.p[27] as V, this.sk.ca, x, y)),
             thing: (n, x = 0, y = 0) =>
             {
-                const fix = this.parts.find(p => p.n === n)?.fix, on = fix?.on;
+                const part = this.parts.find(p => p.n === n), fix = part?.fix, on = fix?.on;
+                if (part?.cloth) { const l = part.cloth.line(); return m(l.p[l.p.length - 1] as V, x, y); }
                 if (!fix || typeof on !== "object" || !("free" in on)) throw new Error("離れて動く物でない：" + n);
                 const q = this.px(on.at), u = this.data.per;
                 return m(this.rigid(fix, this.sk)([q[0] + x * u, q[1] - y * u, 0]));
