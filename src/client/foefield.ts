@@ -26,13 +26,14 @@ export function cellOf(b: Battle, i: number): FoeCell
     }
     const n = shown.length, w = Math.floor(FIELD.w / n), left = FIELD.left + k * w, pull = k === n - 1 ? FIELD.many.pull : 0;      // 右端の敵は少し左へ。大技を構えたとき、武器が画面の外へ出ないように
     const limit = groupLimit(shown.map(j => foeId(foeHp(b, j))), w, FIELD.many.maxH), spot = { x: left + w / 2, foot: FIELD.many.foot, left: left - pull, right: left + w - pull, maxH: FIELD.many.maxH, limit };
-    if (kindOf(b, i) === "ball" && k > 0) nudge(spot, -FIELD.many.push);
-    else if (kindOf(b, i) === "orb" && shown[k + 1] !== undefined)      // 骨玉は、ころがす敵に押されて見えるように、右の端を、その敵の左の端に付ける（玉が大きくなると、左へふくらむ）
+    const kind = kindOf(b, i), over = FIELD.many.over; let touch = touchOf(left, left + w);
+    if (kind === "ball" && k > 0) { nudge(spot, -FIELD.many.push); touch = touchOf(left + over, left + w); }
+    else if (kind === "orb" && shown[k + 1] !== undefined)      // 骨玉は、ころがす敵に押されて見えるように、右の端を、その敵の左の端に付ける（玉が大きくなると、左へふくらむ）
     {
         const next = cellOf(b, shown[k + 1] as number).spot, size = lookOf(b, i).size ?? 1, half = foeSpan(id, spot)[1] - spot.x;
-        nudge(spot, foeSpan(foeId(foeHp(b, shown[k + 1] as number)), next)[0] + FIELD.many.lap - half * size - spot.x);
+        nudge(spot, foeSpan(foeId(foeHp(b, shown[k + 1] as number)), next)[0] + FIELD.many.lap - half * size - spot.x); touch = touchOf(left, left + w + over);
     }
-    return { mid: left + w / 2, left, w, touch: touchOf(left, left + w), kind: "many", bar: { w: w - 12, top: FIELD.many.bar }, spot, mark: [spot.x, foeTop(id, spot).y] };
+    return { mid: left + w / 2, left, w, touch, kind: "many", bar: { w: w - 12, top: FIELD.many.bar }, spot, mark: [spot.x, foeTop(id, spot).y] };
 }
 
 /** 絵の場所だけを、横へずらす */
@@ -43,7 +44,7 @@ function marchCell(b: Battle, i: number): FoeCell
 {
     const M = FIELD.big.march, f = foeHp(b, 0), tr = traitOf(f) as Trait, x0 = M.from + (M.to - M.from) * Math.min(1, (f.t?.lv ?? 0) / roadOf(b, tr));
     const [sx, sy] = i > 0 ? M.sub[i - 1] ?? [0, 0] : [0, 0], spot = { x: x0 + sx * M.k, foot: M.foot + sy * M.k, left: -FIELD.w, right: FIELD.left + FIELD.w * 2, maxH: FIELD.w, limit: M.k };      // 大きさをそろえるために、枠では縮めない
-    const at = i === 0 ? 1 : i === 1 ? 0 : 2, [front, box, rear] = M.cols, mid = x0 + (M.cols[at] ?? 0), cut = [FIELD.big.body.left - 100, x0 + (front + box) / 2, x0 + (box + rear) / 2, FIELD.big.body.right] as const, left = cut[at] ?? 0, right = cut[at + 1] ?? 0, [mx, my] = M.marks[at] ?? [0, 0];
+    const at = i === 0 ? 1 : i === 1 ? 0 : 2, [front, box, rear] = M.cols, mid = x0 + (M.cols[at] ?? 0), cut = [FIELD.big.body.left - M.reach, x0 + (front + box) / 2, x0 + (box + rear) / 2, FIELD.big.body.right] as const, left = cut[at] ?? 0, right = cut[at + 1] ?? 0, [mx, my] = M.marks[at] ?? [0, 0];
     return { mid: i === 0 ? M.mid : mid, left, w: right - left, touch: touchOf(left, right), kind: i === 0 ? "march" : "mini", bar: i === 0 ? { w: FIELD.big.body.bar, top: M.bars[1] } : { w: M.barW, top: M.bars[0] }, spot, mark: [x0 + mx, my] };
 }
 
@@ -62,8 +63,8 @@ function bossCell(b: Battle, i: number, shown: number[]): FoeCell
         const left = B.mini.left + at * B.mini.w, mid = left + B.mini.w / 2, spot = { x: mid, foot: B.mini.foot, left, right: left + B.mini.w, maxH: B.mini.maxH };
         return { mid, left, w: B.mini.w, touch: touchOf(left, left + B.mini.w), kind: "mini", bar: { w: B.mini.w - B.mini.gap, top: B.mini.bar }, spot, mark: [mid, foeTop(id, spot).y] };
     }
-    // 落ちた敵が立っている間は、その右から先だけを、体の押す場所にする（変更前は36重なっていて、カードを離した所と、ちがう敵に当たった）
-    const free = small.reduce((x, j, k) => (foeHp(b, j).hp > 0 ? B.mini.left + (k + 1) * B.mini.w : x), 0);
+    // 落ちた敵や、棺の主が起きたあとに残ったかつぎ手が立っている間は、その右から先だけを、体の押す場所にする（変更前は、落ちた敵と36、かつぎ手と8重なっていて、カードを離した所と、ちがう敵に当たった）
+    const end = (list: number[], at: { left: number; w: number }): number => list.reduce((x, j, k) => (foeHp(b, j).hp > 0 ? at.left + (k + 1) * at.w : x), 0), free = Math.max(end(small, B.mini), end(aides, B.aide));
     const box = !foeDef(b.enemy.id)?.parts?.length && !aides.length ? B.one : f === b.enemy ? B.body : B.head, spot = { x: box.mid, foot: B.foot, left: box.left, right: box.right, maxH: box.maxH }, head = foeTop(id, spot);
     return { mid: box.mid, left: box.left, w: box.right - box.left, touch: touchOf(Math.max(box.left, free), box.right), kind: "one", bar: { w: box.bar, top: B.bar }, spot, mark: box.mark ? [box.mark[0], box.mark[1]] : [head.x, head.y] };
 }

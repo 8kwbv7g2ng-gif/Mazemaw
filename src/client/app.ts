@@ -606,13 +606,17 @@ function foesHtml(b: Battle, pl: number): string
     }
     return h;
 }
-/** 自分からは何もしない敵（骨玉・小さなきのこ）。頭の上に印を出しても、「休み」がずっと並ぶだけなので、出さない */
+/** 自分からは何もしない敵（骨玉・小さなきのこ）。頭の上に印を出しても、「休み」がずっと並ぶだけなので、出さない（Code の案・仮。ui-rules の「いつも敵の頭の上に出す」の、ただ1つの例外） */
 const STILL: readonly string[] = ["orb", "sprout"];
 /** 敵の足もと：名前と、強みの札（倒れた敵は、もどってくるときだけ）、状態異常のマーク。ボスから落ちた敵と、行列のかつぎ手は、せまいので出さない（さわると、説明に出る） */
 function feetOf(b: Battle, i: number, c: FoeCell, v: IntentView): string
 {
     if (c.kind === "mini") return "";
-    if (c.kind === "march") return '<div class="ails march" style="left:' + (c.mid - FIELD.feet.w / 2) + "px;width:" + FIELD.feet.w + "px;top:" + (c.bar.top + FIELD.feet.one) + 'px"><b class="hd">' + esc(foeHp(b, i).name) + "</b>" + (v.trait ? traitHtml(v.trait, false) : "") + ailsHtml(foeSt(b, i), i, true) + "</div>";      // 上に、かつぎ手の棒があって場所が無いので、名前と強みを1行に並べる
+    if (c.kind === "march")      // 上に、かつぎ手の棒があって場所が無いので、名前と強みを1行に並べる。状態異常のマークが付いたら、右の端を決めて、左へのばす（変更前は、2つめから画面の外へ出て切れた）
+    {
+        const marks = ailsHtml(foeSt(b, i), i, true), left = marks ? FIELD.big.march.end - FIELD.feet.w : c.mid - FIELD.feet.w / 2;
+        return '<div class="ails march' + (marks ? " full" : "") + '" style="left:' + left + "px;width:" + FIELD.feet.w + "px;top:" + (c.bar.top + FIELD.feet.one) + 'px"><b class="hd">' + esc(foeHp(b, i).name) + "</b>" + (v.trait ? traitHtml(v.trait, false) : "") + marks + "</div>";
+    }
     const one = c.kind === "one", st = foeSt(b, i), F = FIELD.feet, box = (top: number, cls: string, html: string): string => '<div class="' + cls + '" style="left:' + (one ? c.mid - F.w / 2 : c.left) + "px;width:" + (one ? F.w : c.w) + "px;top:" + top + 'px">' + html + "</div>";
     const t = foeHp(b, i).hp > 0 || foeHp(b, i).t?.back ? v.trait : undefined, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? F.one : F.many), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + F.tags;
     return one ? name + box(under, "ails foot", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails foot", traitHtml(t, true)) : "") + (ails ? box(under + (t ? F.row : 0), "ails foot", ails) : "");

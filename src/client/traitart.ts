@@ -19,10 +19,10 @@ export function toolsHtml(b: Battle, target: number, can: boolean): string
     const all = Array.from({ length: foeCount(b) }, (_, i) => i).filter(i => toolsOf(b, i).length > 1), i = all.includes(target) ? target : all[0];
     if (i === undefined) return "";
     const T = FIELD.tools, now = foeHp(b, i).t?.pick === 1 ? 1 : 0;
-    return '<div class="abs hd toolhd" style="left:' + T.left + "px;width:" + T.w + "px;top:" + (T.top - 20) + 'px">どっちを使わせる？</div>' + toolsOf(b, i).map((a, k) =>
+    return '<div class="abs hd toolhd" style="left:' + T.left + "px;width:" + T.w + "px;top:" + (T.top - T.head) + 'px">どっちを使わせる？</div>' + toolsOf(b, i).map((a, k) =>
     {
         const [m, what] = toolOf(a), on = k === now;      // 選んでいるほうは、色だけでなく、敵の側（右）へ寄せて示す
-        return '<button class="btn tool' + (on ? " go" : "") + '" data-act="' + (can ? "tool" : "noop") + '" data-i="' + i + '" data-k="' + k + '" aria-pressed="' + on + '" style="left:' + (T.left + (on ? T.shift : 0)) + "px;top:" + (T.top + k * (T.h + T.gap)) + "px;width:" + T.w + "px;height:" + T.h + 'px"><span class="in">' + markSvg(m, 26) + "<span>" + esc(a.name) + "<small>" + esc(what) + "</small></span></span></button>";
+        return '<button class="btn tool' + (on ? " go" : "") + '" data-act="' + (can ? "tool" : "noop") + '" data-i="' + i + '" data-k="' + k + '" aria-pressed="' + on + '" style="left:' + (T.left + (on ? T.shift : 0)) + "px;top:" + (T.top + k * (T.h + T.gap)) + "px;width:" + T.w + "px;height:" + T.h + 'px"><span class="in">' + markSvg(m, T.mark) + "<span>" + esc(a.name) + "<small>" + esc(what) + "</small></span></span></button>";
     }).join("");
 }
 
@@ -32,7 +32,7 @@ function rod(d: string, n: number, edge = 4): string
     const [light, bone, dark] = SKIN.foeFx.bone;
     return [[dark, n + edge], [bone, n], [light, n * 0.28]].map(([color, width]) => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round" stroke-linejoin="round"/>').join("");
 }
-/** 骨のおり（迷宮の大あばら）。あばら骨の棒が、中の人を囲む。手前の棒だけを描くので、人の絵のすぐあとに置く */
+/** 骨のおり（迷宮の大あばら）。あばら骨の棒が、中の人を囲む。いまは、人の絵のほうが手前（style.css の .hero.rig の z-index）なので、棒は人の奥に見える（見え方は仮） */
 export function cageHtml(mid: number): string
 {
     const { w, h, top } = FIELD.cage, c = w / 2;
