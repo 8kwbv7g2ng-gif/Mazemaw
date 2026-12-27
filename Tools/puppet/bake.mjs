@@ -116,7 +116,7 @@ export function bakeOne(id) {
   for (const k of def.flags ?? []) out.rest[k] = S[k] ?? 0; for (const m of Object.values(def.moves ?? {})) for (const k of Object.keys(m.keys ?? {})) out.rest[k] = 0; delete out.rest.blink;
   if (def.pieces) for (const k of ["bn", "dress", "heap", ...Object.keys(def.pieces).flatMap(n => ["_x", "_y", "_a"].map(q => "b-" + n + q))]) out.rest[k] = 0;
   for (const m of C.moves) {
-    const own = def.moves?.[m.k]; if (!own || (own.v && own.v !== m.v) || out.moves[m.k]) continue;      // v＝案が2つ以上ある動きの、選ばれた番号
+    const name = m.v && def.moves?.[m.k + m.v] ? m.k + m.v : m.k, own = def.moves?.[name]; if (!own || (own.v && own.v !== m.v) || out.moves[name]) continue;      // v＝案が2つ以上ある動きの、選ばれた番号。全部使うときは、special1・special2 のように、番号を付けて書く（マリンの獣）
     const c = clip(C, C.stand, m.keys, { loop: m.loop, breath: 0, rewind: m.rewind }), from = own.from ?? 0, to = own.to ?? c.len, n = Math.round((to - from) * FPS), rows = [], bc = m.bones && clip(C, C.stand, m.bones.keys); let was = rest, burst = rest;
     for (let i = 0; i <= n; i++) {
       const Q = sample(c, Math.min(c.len - (m.loop ? 1e-4 : 0), from + i / FPS)), o = pose(Q, joints(Q, C), own, i / FPS);
@@ -126,7 +126,7 @@ export function bakeOne(id) {
       for (const k of def.flags ?? []) o[k] = Q[k] ?? 0; if (def.turn && o.blink) o.shut = 1; delete o.blink; rows.push(o);
     }
     const tracks = {}; for (const k of Object.keys(rows[0])) { const t = thin(rows.map(r => r[k]), turns(k) ? LOOSE.turn : /[xyz]$/.test(k) ? LOOSE.place : LOOSE.part); if (t.length > 4 || Math.abs(t[1] - out.rest[k]) > 0.02 || Math.abs(t[3] - out.rest[k]) > 0.02) tracks[k] = t; }
-    out.moves[m.k] = { len: +(to - from).toFixed(3), ...(own.hit === undefined ? {} : { hit: own.hit }), ...(own.every ? { every: own.every } : {}), ...(m.loop && !own.every ? { loop: 1 } : {}), ...(m.foe ? { foe: m.foe } : {}), tracks };
+    out.moves[name] = { len: +(to - from).toFixed(3), ...(own.hit === undefined ? {} : { hit: own.hit }), ...(own.every ? { every: own.every } : {}), ...(m.loop && !own.every ? { loop: 1 } : {}), ...(m.foe ? { foe: m.foe } : {}), tracks };
   }
   return out;
 }

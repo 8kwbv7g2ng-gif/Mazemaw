@@ -26,7 +26,7 @@ const png = await page.evaluate(({ jobs, H, cols, only, room }) =>
     return sum.toDataURL("image/png");
     function one({ kind, own, list })
     {
-    const m = window.C.moves.find(q => q.k === kind && (!own.v || q.v === own.v)), s = window.C.cm / 170, p = window.make(), len = p.data.moves[kind].len, from = own.from ?? 0;
+    const m = window.C.moves.find(q => (q.k === kind || q.k + q.v === kind) && (!own.v || q.v === own.v)), s = window.C.cm / 170, p = window.make(), len = p.data.moves[kind].len, from = own.from ?? 0;
     const secs = list.startsWith("*") ? Array.from({ length: Number(list.slice(1)) }, (_, i) => len * i / (Number(list.slice(1)) - 1)) : list.split(",").map(Number);
     const zoom = (m.zoom ?? 1) * (window.C.zoom ?? 1), high = 2.6 * zoom, w = Math.round(H * (room || (m.wide ? 1.6 : 1.2))), cx = m.cx ?? (m.wide ? 0.42 : 0), rows = Math.ceil(secs.length / cols), each = only ? 1 : 2;
     const sheet = document.createElement("canvas"), g = sheet.getContext("2d"); sheet.width = cols * w; sheet.height = rows * (each * H + 6); g.fillStyle = "#222"; g.fillRect(0, 0, sheet.width, sheet.height); g.font = "12px sans-serif";

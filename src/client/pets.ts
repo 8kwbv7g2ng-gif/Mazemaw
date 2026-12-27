@@ -179,7 +179,7 @@ function pup(q: Gait): Bit[]
 
 const KINDS: Record<Beast, (q: Gait) => Bit[]> = { wolf, bear, hawk, pup };
 /** 獣ごとの、体の前後の長さの半分（ふり返るときに使う） */
-const HALF: Record<Beast, number> = { wolf: 0.72, bear: 0.72, hawk: 0.38, pup: 0.36 };
+const HALF: Record<Beast, number> = { wolf: 0.72, bear: 0.78, hawk: 0.38, pup: 0.36 };
 
 /** 獣の部品の網。1つの人形に1つ */
 export class Zoo

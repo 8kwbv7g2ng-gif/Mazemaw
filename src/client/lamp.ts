@@ -110,10 +110,11 @@ export class Lamp
     }
 
     /** いくつもの形でできた物を、形をくずさずに、まるごと敵の所へ移す（1つずつ移すと、体と敵の間で引きのばされる）。p＝その物のまん中 */
-    private whole(p: P3, draw: () => void): void
+    private whole(p: P3, draw: () => void, e?: number): void
     {
         if (this.held) { draw(); return; }
-        const o = this.go(p);
+        if (e !== undefined && this.pass > 0) return;
+        const a = this.aim, o = e === undefined ? this.go(p) : a ? [p[0] + e * (a.x - a.from), p[1] + e * a.foot] as const : p;
         if (!o) return;
         this.held = [o[0] - p[0], o[1] - p[1]]; draw(); this.held = null;
     }
@@ -235,8 +236,8 @@ export class Lamp
             }
         });
     }
-    /** 床のほこり。x＝場所、n＝大きさ */
-    dust(t0: number, x: number, n = 1, c: string = C.dust): void
+    /** 床のほこり。x＝場所、n＝大きさ。e＝獣と同じ移し方にするとき（pet と同じ数字） */
+    dust(t0: number, x: number, n = 1, c: string = C.dust, e?: number): void
     {
         const k = this.k(t0, t0 + 0.55);
         if (k <= 0 || k >= 1) return;
@@ -247,7 +248,7 @@ export class Lamp
                 const u = (0.12 + 0.5 * rnd(i + t0 * 7)) * n * (1 - (1 - k) ** 2) * (i % 2 ? 1 : -1);
                 this.glow([x + u, 0.05 + 0.16 * n * k * rnd(i + 5)], (0.07 + 0.10 * k) * n, c, (1 - k) * 0.65, false);
             }
-        });
+        }, e);
     }
     /** けむり。3つに1つは、少し明るくする */
     smoke(p: P3, r: number, c: string, a: number, seed = 0, n = 7): void
@@ -346,13 +347,14 @@ export class Lamp
         if (o) this.props.push({ n, p: [o[0], o[1]], a: ang, s, sx, alpha: Math.min(1, a), front: (p[2] ?? FRONT) >= 0 });
     }
 
-    /** 呼び出した獣を描く。e＝敵の所へ移す割合（0＝書いた場所のまま、1＝的の所。かけて行くときは、0 から 1 へ増やす）。敵が何体いても、1頭だけ */
-    pet(kind: Beast, x: number, y: number, q: Gait, e = 0, z = FRONT): void
+    /** 呼び出した獣を描く。e＝敵の所へ移す割合（0＝書いた場所のまま、1＝的の所。かけて行くときは、0 から 1 へ増やす）。敵が何体いても、1頭だけ。返す値＝移したあとの場所 */
+    pet(kind: Beast, x: number, y: number, q: Gait, e = 0, z = FRONT): readonly [number, number]
     {
-        if (this.pass > 0) return;
-        const a = this.aim, px = x + (a ? e * (a.x - a.from) : 0), py = y + (a ? e * (a.foot + (a.y - CHEST - a.foot) * clamp(y / 0.5)) : 0), low = a ? e * a.foot : 0, w = kind === "wolf" ? 0.62 : kind === "bear" ? 0.70 : 0.30;
+        const a = this.aim, px = x + (a ? e * (a.x - a.from) : 0), py = y + (a ? e * (a.foot + (a.y - CHEST - a.foot) * clamp(y / 0.5)) : 0), low = a ? e * a.foot : 0, w = kind === "wolf" ? 0.62 : kind === "bear" ? 0.76 : 0.30;
+        if (this.pass > 0) return [px, py];
         this.quad(-0.1, 0, px - w, low - w * 0.13, px + w, low + w * 0.13, 1, C.shade, 0.5 * clamp(1 - (py - low) * 0.6), false);
         this.pets.push({ kind, x: px, y: py, q, front: z >= 0 });
+        return [px, py];
     }
 
     /** 体のまわりの気。下から上へゆらめく */

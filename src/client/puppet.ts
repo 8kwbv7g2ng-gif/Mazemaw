@@ -41,6 +41,8 @@ export interface Body
     at(x: number, y: number, z?: number): P3;
     /** 手のひら。x・y＝そこからのずれ */
     hand(k: Arm, x?: number, y?: number): P3;
+    /** 前腕の上の場所。u＝ひじ 0 〜 手首 1。y＝そこからの高さ */
+    fore(k: Arm, u: number, y?: number): P3;
     /** 持ち物の上の場所。y＝にぎった所からの長さ（マネキンの武器での m。先までの長さは Moves の tip） */
     item(y: number, k?: Item): P3;
     /** 頭のまん中から、前へ x、上へ y */
@@ -680,6 +682,7 @@ export class Puppet
         return {
             s: size, at: (x, y, z) => [x * size, y * size, z],
             hand: (k, x, y) => m(this.sk.arm[k].g, x, y),
+            fore: (k, u, y = 0) => m(mix(this.sk.arm[k].e, this.sk.arm[k].w, u), 0, y),
             item: (y, k = "item") => { const g = this.sk.item[k], q = this.bone[k] as V[]; return m(add(g.p, rot([len(sub(q[1] as V, q[0] as V)) * g.k * y / (this.data.tip[k] ?? 1), 0], g.a))); },
             head: (x = 0, y = 0) => { const q = this.bone.skull?.[0] as V; return m(ahead(this.rigid({ on: "head" }, this.sk)([q[0], q[1], 0]), this.sk.ha, x, y)); },
             hip: (x = 0, y = 0) => m(ahead(this.sk.hip, this.sk.pa, x, y)),
