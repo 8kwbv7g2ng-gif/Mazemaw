@@ -713,7 +713,7 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.luckNext) tag("次の運まかせ＋" + t.luckNext + "％", SKIN.gold);
     if (t?.reroll) tag("はずれたら、" + t.reroll + "回だけ振り直す", SKIN.gold, "振り直し" + (t.reroll > 1 ? "×" + t.reroll : ""));
     if (back.length) tag("次の番に戻る" + fromText(back), SKIN.gold, "戻る" + fromText(back));
-    if (b.st[pl]?.hand.some(c => { const d = effDef(c); return d?.coinSum || d?.coinDouble; })) tag("この戦いで増やしたコイン " + (t?.coinUp ?? 0), SKIN.gold, "増やしたコイン " + (t?.coinUp ?? 0));      // 使うカード（金貨の嵐・大儲け）を持っているときだけ
+    if (b.st[pl]?.hand.some(c => { const d = effDef(c); return d?.coinSum || d?.coinDouble; })) tag("この戦いで得たコイン " + (t?.coinUp ?? 0), SKIN.gold, "得たコイン " + (t?.coinUp ?? 0));      // 使うカード（金貨の嵐・大儲け）を持っているときだけ
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }
 

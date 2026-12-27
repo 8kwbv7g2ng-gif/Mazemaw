@@ -1267,7 +1267,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         gainBlock(b, p, v("betBlock"));                                     // 度胸
         t.nextBlock += paid * v("betNextBlock");                            // 全てを賭ける：賭けた体力の、何倍か
         if (staked > 0 && v(hit ? "betRefund" : "betSafe")) for (const [q, n] of back) healHp(b, q, n);   // 賭けた体力が戻る（不敗は、変更前は1戦に1回だけ）
-        if (hit && def.onHit?.heal) for (const [q] of back) healBy(b, p, q, def.onHit.heal);      // 仲間の命を賭ける：当たれば、体力を賭けた人が回復
+        if (hit && def.onHit?.heal) for (const [q] of back) healBy(b, p, q, def.onHit.heal);      // 運命の逆転・起死回生：当たれば、体力を賭けた人が回復
     }
     if (lucky)
     {

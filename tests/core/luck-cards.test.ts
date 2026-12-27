@@ -221,15 +221,19 @@ describe("運まかせの見直し：体力を賭ける（ノエル）", () =>
         const pct = (hp: number): number => { const t = fight([{ id: "k281" }], { hp }); return chanceNow(t.b, 0, t.s.hand[0] as Card); }; expect([pct(40), pct(21), pct(20)]).toEqual([45, 45, 90]);
     });
     it("背水の陣：失った体力1につき、ダメージ＋2", () => { const t = fight([{ id: "k278" }], { hp: 25 }); cast(t, 0, WIN); expect(lost(t.b)).toBe(8 + 30); });
-    it("仲間の命を賭ける：いちばん元気な仲間の体力が4減り、当たれば、その人が8回復する。1人なら自分。はずれたら回復しない", () =>
+    it("仲間の命を賭ける：当たっても、はずれても、いちばん元気な仲間の体力が4減る。1人なら自分", () =>
     {
         const duo = (v: number): (number | undefined)[] =>
         {
             const r = newRun(3, 2), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; delete b.mobs; b.ps = [0, 1]; joinBattle(b, 1, [], new Rng(1), 30); b.hp[0] = 20; b.hp[1] = 30; b.st[0]!.hand = [card({ id: "k275" })]; b.st[0]!.energy = 9;
             cast({ b }, 0, v); return [b.hp[0], b.hp[1], 300 - foeHp(b, 0).hp];
         };
-        expect(duo(WIN)).toEqual([20, 34, 20]); expect(duo(LOSE)).toEqual([20, 26, 0]);
-        const t = fight([{ id: "k275" }, { id: "k275" }], { hp: 20, energy: 9 }); cast(t, 0, WIN); expect(t.b.hp[0]).toBe(24); cast(t, 0, LOSE); expect(t.b.hp[0]).toBe(20);
+        expect(duo(WIN)).toEqual([20, 26, 20]); expect(duo(LOSE)).toEqual([20, 26, 0]);
+        const t = fight([{ id: "k275" }, { id: "k275" }], { hp: 20, energy: 9 }); cast(t, 0, WIN); expect(t.b.hp[0]).toBe(16); cast(t, 0, LOSE); expect(t.b.hp[0]).toBe(12);
+    });
+    it("運命の逆転：体力が1になる。当たれば、そこから8回復する。はずれたら回復しない", () =>
+    {
+        for (const [v, hp, dmg] of [[WIN, 9, 90], [LOSE, 1, 0]] as const) { const t = fight([{ id: "k280" }], { hp: 20, energy: 9 }); cast(t, 0, v); expect([t.b.hp[0], lost(t.b)]).toEqual([hp, dmg]); }
     });
     it("静かな思案・運命の読み：当たりとはずれで、引く枚数・エネルギーが変わる。どちらだったかと、何が起きたかを、下の帯で言う", () =>
     {
