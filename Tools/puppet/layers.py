@@ -67,7 +67,7 @@ def pieces(who):
     parts/<id>.json の over・body の名前が、そのまま部品になる（over のうち、体のうしろを通る物には behind を付ける）。make に、部品ごとの書き足しを書く：
       of＝絵を借りる部品（いくつでも。書かなければ同じ名前）、clip・cut＝残す・消す多角形、src＝別の絵から取る（場所は poly）
       grow＝手前の部品の下へ、何画素まで色をのばすか（初めは 6）、pen＝手前の部品に隠れていたふちに引く、黒い線の太さ（初めは、いちばん上の pen か 5。0 で引かない）
-      fill＝かくれた所の描き足し（面は poly、線は pts と wide。color を書かなければ、近くの色。from＝[横, 縦] を書けば、その分だけずれた所の絵を写す。柄のように、同じ形が続く物に使う）。先に書いた物ほど上
+      fill＝かくれた所の描き足し（面は poly、線は pts と wide。color を書かなければ、近くの色。from＝[横, 縦] を書けば、その分だけずれた所の絵を写す。柄のように、同じ形が続く物や、手前のそでを奥のそでに使うとき。dim＝写した所だけ暗くする）。先に書いた物ほど上
       line＝上に足す線（poly なら面。inside を付けると、部品の中だけ、soft＝ふちのぼけ）、dim＝暗くする、shift＝同じ絵を別の場所の部品として使うときの、ずらす画素数、skip＝部品にしない"""
     spec = json.loads((HERE / "parts" / f"{who}.json").read_text())
     art = Image.open(SRC / spec["art"]).convert("RGBA")
@@ -123,7 +123,7 @@ def pieces(who):
             k = _poly(size, f["poly"]) if "poly" in f else _line(size, f["pts"], f["wide"])
             if "from" in f:                                     # ずれた所の絵を写す（透けた所は、写さない）
                 a2 = nd.shift(a, (-f["from"][1], -f["from"][0], 0), order=1)
-                out = over(out, np.dstack([a2[..., :3] * a2[..., 3:] / 255, a2[..., 3:]]) * k[..., None])
+                out = over(out, np.dstack([a2[..., :3] * a2[..., 3:] / 255 * f.get("dim", 1), a2[..., 3:]]) * k[..., None])
                 continue
             c = hexa(f["color"]) if "color" in f else near
             out = over(out, np.dstack([np.broadcast_to(c, (*k.shape, 3)), np.full(k.shape, 255, np.float32)]) * k[..., None])

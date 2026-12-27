@@ -15,7 +15,7 @@ export interface Moves { id: string; per: number; tip: Record<string, number>; b
 /** 1つの瞬間の、関節の数字（項目の名前は bake.mjs） */
 export type Pose = Record<string, number>;
 type Arm = "R" | "L";
-type Leg = "fR" | "fL";
+export type Leg = "fR" | "fL";
 type Item = "item" | "item2";
 
 /** 揺れる物（布・毛束・かばん・手にさげた物）。a・b＝根元と先（立ち絵の画素）、from＝どこに付くか、points＝曲がる所の数（1 なら、曲がらずに振れる）、down＝いつも真下へ垂れる、keep＝体の前へ回り込まない、limit＝1か所で曲がってよい角度。
@@ -568,12 +568,14 @@ export class Puppet
         const R = this.lineOf("fR", s), L = this.lineOf("fL", s), hip = this.rigid({ on: "hip" }, s), turn = s.pa * smooth((Math.abs(s.pa) - 25) / 40), slack = live ? this.slack.get(part) : undefined, t = this.time;
         // 床まで届くすそは、ひざをつくと、足に付いていかずに、腰から床まで、つり鐘の形にたまる（足に付けたままだと、折れたひざといっしょに、板のようにつぶれる）
         const h0 = this.bone.hip?.[0] as V, lie = smooth((Math.abs(s.pa) - 45) / 35), long = part.im.y + part.im.h > this.floor - 30, bent = (["fR", "fL"] as const).map(k => { const q = s.leg[k], r = this.bone[k] as V[]; return smooth((0.9 - len(sub(q.a, q.h)) / len(sub(r[2] as V, r[0] as V))) / 0.3); }) as [number, number];
-        const fold = long ? (bent[0] + bent[1]) / 2 * (1 - lie) : 0, sum = (at: (k: Leg) => V[]): number => (["fR", "fL"] as const).reduce((n, k) => at(k).reduce((m, q) => m + q[0] / 4, n), 0);
-        const lead = fold ? clamp(sum(k => [s.leg[k].k, s.leg[k].a]) - s.hip[0] - sum(k => (this.bone[k] as V[]).slice(1, 3)) + h0[0], -36, 36) : 0, flat = long ? 1 - 0.38 * lie : 1;
+        // 足を前へ出してすわったときは、布を足の向きに回して、足の上にかける（回さないと、床にうすくつぶれる）
+        const ankle = (at: (k: Leg) => V): V => mix(at("fR"), at("fL"), 0.5), ahead = near(way(sub(ankle(k => s.leg[k].a), s.hip)) - way(sub(ankle(k => (this.bone[k] as V[])[2] as V), h0)), 0), sit = long ? smooth((-ahead - 38) / 34) * (1 - lie) : 0, turned = turn * (1 - sit) + ahead * sit;
+        const fold = long ? (bent[0] + bent[1]) / 2 * (1 - lie) * (1 - sit) : 0, sum = (at: (k: Leg) => V[]): number => (["fR", "fL"] as const).reduce((n, k) => at(k).reduce((m, q) => m + q[0] / 4, n), 0);
+        const lead = fold ? clamp(sum(k => [s.leg[k].k, s.leg[k].a]) - s.hip[0] - sum(k => (this.bone[k] as V[]).slice(1, 3)) + h0[0], -36, 36) : 0, flat = long ? 1 - 0.38 * Math.max(lie, sit) : 1;
         let i = part.first * 2, j = part.first * 4;
         for (const q of part.legs as LegSpot[])
         {
-            const p = mix(hip(q.q), mix(follow(R, q.R, q.a + turn), follow(L, q.L, q.b + turn), q.k), q.h), far = q.h * q.h, wave = live ? Math.sin(t * 1.9 - q.q[1] * 0.03 + q.q[0] * 0.02) * far : 0;
+            const p = mix(hip(q.q), mix(follow(R, q.R, q.a + turned), follow(L, q.L, q.b + turned), q.k), q.h), far = q.h * q.h, wave = live ? Math.sin(t * 1.9 - q.q[1] * 0.03 + q.q[0] * 0.02) * far : 0;
             if (fold > 0.01) { const w = fold * Math.min(1, q.h * 3); p[0] += (s.hip[0] + (q.q[0] - h0[0]) * 1.08 + lead * q.h - p[0]) * w; p[1] += (s.hip[1] + (q.q[1] - h0[1]) * (this.floor - s.hip[1]) / (this.floor - h0[1]) - p[1]) * w; }
             if (flat < 1) p[1] = this.floor - (this.floor - p[1]) * (1 - (1 - flat) * q.h);      // 寝たときは、重さで平たくなる
             if (slack) { p[0] += slack.o[0] * 1.6 * far; p[1] += slack.o[1] * 0.5 * far; }

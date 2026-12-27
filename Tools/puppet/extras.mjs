@@ -5,5 +5,7 @@ export const EXTRA = {
   // クロエの水晶玉（手前の手からのずれ）
   kuroe: ({ Q, S, per }) => ({ orb_x: (Q.orb[0] - S.orb[0]) * per, orb_y: -(Q.orb[1] - S.orb[1]) * per }),
   // ヨハンの毒のびん（奥の手にさげている。va＝かたむき）
+  // ネロの本（奥の手の上。本のまん中を軸に回る。ba＝本の背の向き）と、ずれる片眼鏡
+  nero: ({ Q, S, per }) => ({ book_a: -(Q.ba - S.ba), mono_x: (Q.spec ?? 0) * 0.02 * per, mono_y: (Q.spec ?? 0) * 0.045 * per }),
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };

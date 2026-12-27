@@ -116,7 +116,7 @@ export function sample(c, time) {
 function finish(c, p, t) { if (c.breath) { const q = (1 - Math.cos(t / (c.period ?? 3.2) * Math.PI * 2)) / 2 * c.breath * (p.br ?? 1); p.lean -= 1.5 * q; p.hp += .8 * q; p.y -= .004 * q; for (const h of ["R", "L"]) if (!p[h + "w"]) p[h] = v.add(p[h], [-.004 * q, .011 * q, 0]); } return p; }
 
 /** 持ち物の、いちばん遠い所（[刃の側, 先の側]）。床へのめりこみの点検に使う */
-export const TIPS = { scythe: [[0, 1.36], [1.10, 1.02], [.8, 1.3], [0, -.30]], heavy: [[0, 1.74], [0, -.22]], great: [[0, 1.24], [0, -.18]], hammer: [[.12, .46], [-.12, .46], [0, -.2]], spear: [[0, 1.02], [0, -.98]], shovel: [[0, 1.31], [0, -.32]], sword: [[0, 1.04], [0, -.16]], staff: [[0, -.98], [0, .86]], kunai: [[0, .25]], katana: [[0, .93]], sheathed: [[0, -.62], [0, .2]], sheath: [[0, -.62], [0, .2]], flute: [[0, .4]], maps: [[0, .32], [0, -.32]] };
+export const TIPS = { scythe: [[0, 1.36], [1.10, 1.02], [.8, 1.3], [0, -.30]], heavy: [[0, 1.74], [0, -.22]], great: [[0, 1.24], [0, -.18]], hammer: [[.12, .46], [-.12, .46], [0, -.2]], spear: [[0, 1.02], [0, -.98]], shovel: [[0, 1.31], [0, -.32]], sword: [[0, 1.04], [0, -.16]], staff: [[0, -.98], [0, .86]], kunai: [[0, .25]], katana: [[0, .93]], sheathed: [[0, -.62], [0, .2]], sheath: [[0, -.62], [0, .2]], flute: [[0, .4]], wand: [[0, .34]], maps: [[0, .32], [0, -.32]] };
 /** 点検：床へのめりこみ、届かない手、関節の急な飛び、支える足のすべり。注意だけを返す */
 export function inspect(c, name = "") {
   const out = [], N = Math.round(c.len * 60), worst = {}, note = (k, x, t, lim, text) => { if (x > lim && x > (worst[k]?.x ?? 0)) worst[k] = { x, t, text }; }; let was;

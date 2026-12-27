@@ -5,10 +5,11 @@ import { DARIO } from "./dario";
 import { KANNA } from "./kanna";
 import { KIRI } from "./kiri";
 import { KUROE } from "./kuroe";
+import { NERO } from "./nero";
 import { NOA } from "./noa";
 import { REI } from "./rei";
 import { YOHAN } from "./yohan";
 import { ZAKURO } from "./zakuro";
 import { ZANKU } from "./zanku";
 
-export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE };
+export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE, nero: NERO };
