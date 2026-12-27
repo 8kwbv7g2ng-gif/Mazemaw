@@ -154,10 +154,10 @@ function aim(h: Held): void
     if (was !== armed || foe !== h.foe || shut !== h.shut) hint(h);
 }
 
-/** その場所にいる、生きている敵の番号 */
+/** その場所にいる、生きている敵の番号。重なっているときは、手前の（あとに描いた）敵。押したときに当たる敵と、同じにする */
 function foeAt(x: number, y: number): number | null
 {
-    for (const el of Array.from(stage.querySelectorAll<HTMLElement>(".foebtn"))) if (x >= el.offsetLeft && x <= el.offsetLeft + el.offsetWidth && y >= el.offsetTop - FOE_PAD && y <= el.offsetTop + el.offsetHeight) return Number(el.dataset.i);
+    for (const el of Array.from(stage.querySelectorAll<HTMLElement>(".foebtn")).reverse()) if (x >= el.offsetLeft && x <= el.offsetLeft + el.offsetWidth && y >= el.offsetTop - FOE_PAD && y <= el.offsetTop + el.offsetHeight) return Number(el.dataset.i);
     return null;
 }
 

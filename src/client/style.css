@@ -133,15 +133,16 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.mg-can{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent),0 3px 6px color-mix(in srgb,var(--dark) 50%,transparent)}
 #stage>.card.mg-mate:not(.sel){border-color:var(--cyan)!important;box-shadow:0 0 14px 2px var(--cyan)}
 /* 手札は重なるので、透けさせずに暗くする。文は読める明るさを残す（変更前 .42。文が読みにくかった） */
-.card.mg-off{filter:brightness(.6)}
+.card.mg-off:not(.locked){filter:brightness(.6)}      /* 鍵のかかったカードは、もう暗くしてある（.locked）。重ねると .33 になり、文が読めない */
 .upbag .card.mg-can[data-act]{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent)}.upbag .card.mg-mate[data-act]:not(.sel){box-shadow:0 0 14px 2px var(--cyan)}.upbag .card.sel[data-act=potpick]{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 0 14px 2px var(--cyan)}
-/* できあがりの見本：自分の体力の棒（右はし294）と、いちばん左の敵の棒（516から）の間に入れる（変更前 left 276・幅248で、両方に少しかかった）。敵の説明（.tips は 5）と、持ち物などの画面より奥（変更前 31） */
+/* できあがりの見本：自分の体力の棒（右はし294）と、いちばん左の敵の棒（516から）の間に入れる（変更前 left 276・幅248で、両方に少しかかった）。敵の説明（.tips は 5）と、持ち物などの画面より奥（変更前 31）。ボス戦（.slim）は、左に首・歯ころ・火の消し方の札（496から）が立つので、幅を縮める */
 .mgprev{position:absolute;left:298px;top:60px;width:214px;height:186px;z-index:4;border:2px solid var(--cyan);border-radius:8px;background:color-mix(in srgb,var(--dark) 94%,transparent)}
 .mgprev .hd{position:absolute;left:10px;top:5px;font-size:16px;line-height:22px;color:var(--gold)}
 .mgprev .card,.mgprev .card:hover{transform:none;cursor:default;z-index:1!important}
 .mgprev .mgtx{position:absolute;left:118px;top:7px;width:90px;font-size:12px;line-height:1.4}
 .mgprev .mgtx b{display:block;font-family:var(--font-head);font-weight:400;font-size:14px;line-height:1.3;color:var(--gold);margin-bottom:3px}
 .mgprev .btn{left:116px;top:132px;width:92px;height:46px}
+.mgprev.slim{width:194px}.mgprev.slim .mgtx{left:118px;width:72px}.mgprev.slim .mgtx b{font-size:12px}.mgprev.slim .btn{left:115px;width:73px;font-size:14px}
 /* ボスに勝ったあと、残すカードを選ぶ画面（keepview.ts）。5枚からは手札の大きさで、7枚からは2段に縮めて並べる（--k） */
 .keept{width:600px;text-align:center;font-size:22px;color:var(--gold);z-index:3}
 .keeps .card{transform:scale(var(--k));transform-origin:50% 50%;z-index:3}
@@ -213,7 +214,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .aim{position:absolute;top:62px;height:176px;pointer-events:none;--a:var(--gold) 0 0;background:linear-gradient(var(--a)) 0 0/14px 3px,linear-gradient(var(--a)) 0 0/3px 14px,linear-gradient(var(--a)) 100% 0/14px 3px,linear-gradient(var(--a)) 100% 0/3px 14px,linear-gradient(var(--a)) 0 100%/14px 3px,linear-gradient(var(--a)) 0 100%/3px 14px,linear-gradient(var(--a)) 100% 100%/14px 3px,linear-gradient(var(--a)) 100% 100%/3px 14px;background-repeat:no-repeat}
 /* 敵をさわる場所と、そのときに出す説明（仮）。変更前の押す場所：1体は左 510・上 66・幅 210・高さ 212、複数は上 72・高さ 200 */
 .foebtn{position:absolute;top:62px;height:210px;padding:0;border:0;background:none;cursor:pointer;z-index:3}
-.tips{position:absolute;left:272px;top:62px;width:230px;display:none;gap:4px;pointer-events:none;z-index:5}
+/* 説明の左は、自分の体力の棒（右はし294）にかからない所から。上は、文が長い敵でも手札に重なる分を減らすために、上の帯のすぐ下まで上げた（変更前 66） */
+.tips{position:absolute;left:298px;top:62px;width:204px;display:none;gap:4px;pointer-events:none;z-index:5}
 .tips.open,.foebtn:focus-visible+.tips{display:grid}
 @media (hover:hover){.foebtn:hover+.tips{display:grid}}
 .tip{padding:5px 10px 7px;border:2px solid var(--ink);border-radius:6px;background:color-mix(in srgb,var(--panel) 96%,transparent);font-size:13px;line-height:1.45;word-break:auto-phrase}
@@ -254,6 +256,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 敵の強みで使えないカード（仮）：じゃまな札（.t-junk）は枠を灰色にし、鍵がかかったカード（.locked）は暗くして、鎖と南京錠（cardview.ts の LOCK）を重ねる */
 .card.t-junk{border-color:var(--sub)}.play .kd.junk{color:var(--sub)}
 .card.locked>:not(.lockart){filter:saturate(.35) brightness(.55)}
+/* 鎖の影は飾りではなく、暗くしたカードの絵や文の上で、鎖の形が見分けられるようにするため */
 .lockart{position:absolute;left:0;top:0;width:98px;height:130px;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px var(--dark))}
 .lockart .ch ellipse{fill:none;stroke:var(--sub);stroke-width:1.8}
 .lockart .bow{fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round}

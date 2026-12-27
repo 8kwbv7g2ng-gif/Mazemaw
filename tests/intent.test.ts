@@ -38,9 +38,13 @@ describe("敵の次の行動の印", () =>
     it("2つの行動は、小さくして並べる。同じ攻撃を2回するなら、回数にまとめる", () =>
     {
         const two = show(view([{ dmg: 16 }, { dmg: 11, who: "全員" }]));
-        expect(two).toContain(">16</b>"); expect(two).toContain(">11</b>"); expect(two).toContain(markSvg("a4", INTENT.one.icon * INTENT.two));
+        expect(two).toContain(">16</b>"); expect(two).toContain(">11</b>"); expect(two).toContain(markSvg("a4", INTENT.one.icon * INTENT.one.two));
         expect(show(view([{ dmg: 5 }, { dmg: 5 }]))).toContain(">5<i>×2</i></b>");
-        expect(show(view([{ dmg: 5, fx: BLEED }, { dmg: 5, fx: BLEED }]))).not.toContain("×");
+        // 効果や守りが付いていても、同じ行動なら1つにまとめる（並べると、となりの敵の印と重なった）。守りは合計、効果の印は1つ
+        const bleed = show(view([{ dmg: 5, fx: BLEED }, { dmg: 5, fx: BLEED }])), guard = show(view([{ dmg: 7, g: 7 }, { dmg: 7, g: 7 }]));
+        expect(bleed).toContain(">5<i>×2</i></b>"); expect(bleed.split(markSvg("bleed", INTENT.one.fx)).length).toBe(2);
+        expect(guard).toContain(">7<i>×2</i></b>"); expect(guard).toContain(">14</b>");
+        expect(show(view([{ dmg: 5, fx: BLEED }, { dmg: 5 }]))).not.toContain("×");
     });
     it("守りは盾の中の数字。強みに合わせてすることは、その印。けむりで見えない番は「？」だけ", () =>
     {

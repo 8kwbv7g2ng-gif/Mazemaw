@@ -87,14 +87,14 @@ export const markSvg = (m: Mark, size: number): string => '<svg width="' + size 
 /** ダメージの大きさで、武器の絵を変える */
 export const attackMark = (dmg: number): Mark => (["a1", "a2", "a3", "a4"] as const)[INTENT.tiers.filter(t => dmg >= t).length] ?? "a4";
 
-/** 続けて2回する、同じ攻撃は、回数にまとめる（数字が横に並びすぎないように） */
+/** 続けて2回する、同じ行動は、1つにまとめる（回数と、守りの合計にする）。別々に並べると、敵1体の幅（96）からはみ出して、となりの敵の印と重なる */
 function packed(acts: readonly ActView[]): ActView[]
 {
-    const out: ActView[] = [];
+    const out: ActView[] = [], same = (a: ActView, c: ActView): boolean => a.dmg === c.dmg && a.who === c.who && a.does === c.does && a.fx?.k === c.fx?.k && a.fx?.n === c.fx?.n && (a.g > 0) === (c.g > 0) && (a.dmg > 0 || a.g > 0);
     for (const a of acts)
     {
         const was = out.at(-1);
-        if (was && was.dmg > 0 && was.dmg === a.dmg && was.who === a.who && !was.fx && !a.fx && !was.does && !a.does && !was.g && !a.g) out[out.length - 1] = { ...was, n: was.n + a.n };
+        if (was && same(was, a)) out[out.length - 1] = { ...was, n: was.n + a.n, g: was.g + a.g };
         else out.push(a);
     }
     return out;
@@ -102,15 +102,15 @@ function packed(acts: readonly ActView[]): ActView[]
 /** 1つの行動の、印と数字の並び。s＝大きさ */
 function actHtml(a: ActView, s: { icon: number; num: number; fx: number }): string
 {
-    const does = a.does ? DOES[a.does].m : undefined, hit = a.dmg > 0;
+    const does = a.does ? DOES[a.does].m : undefined, hit = a.dmg > 0, shield = Math.max(hit || does ? s.fx : s.icon, INTENT.guardMin / INTENT.guard);      // 盾は、中の数字が読める大きさより小さくしない
     const inner = (hit ? markSvg(attackMark(a.dmg * a.n), s.icon) + '<b style="font-size:' + s.num + 'px">' + a.dmg + (a.n > 1 ? "<i>×" + a.n + "</i>" : "") + "</b>" : "") +
-        (does ? markSvg(does, hit ? s.fx : s.icon) : "") + (a.g > 0 ? '<span class="gd" style="--gd:' + ((hit || does ? s.fx : s.icon) * INTENT.guard).toFixed(1) + 'px">' + markSvg("guard", hit || does ? s.fx : s.icon) + "<b>" + a.g + "</b></span>" : "") + (a.fx ? markSvg(a.fx.k, s.fx) : "");
+        (does ? markSvg(does, hit ? s.fx : s.icon) : "") + (a.g > 0 ? '<span class="gd" style="--gd:' + (shield * INTENT.guard).toFixed(1) + 'px">' + markSvg("guard", shield) + "<b>" + a.g + "</b></span>" : "") + (a.fx ? markSvg(a.fx.k, s.fx) : "");
     return (inner || markSvg("rest", s.icon)) + (hit && a.who ? "<small>" + a.who + "</small>" : "");
 }
 /** 頭の上の印。x＝まん中、top＝頭のてっぺんの高さ（舞台の座標）。many＝敵が複数のとき（小さく出す） */
 export function intentHtml(v: IntentView, x: number, top: number, many: boolean): string
 {
-    const acts = packed(v.acts), one = many ? INTENT.many : INTENT.one, k = acts.length > 1 ? INTENT.two : 1, s = { icon: one.icon * k, num: one.num * k, fx: one.fx * k }, y = Math.max(INTENT.top, top - s.icon - INTENT.gap);
+    const acts = packed(v.acts), one = many ? INTENT.many : INTENT.one, k = acts.length > 1 ? one.two : 1, s = { icon: one.icon * k, num: one.num, fx: one.fx * k }, y = Math.max(INTENT.top, top - s.icon - INTENT.gap);
     const inner = v.stun ? markSvg("rest", s.icon) : v.hidden ? markSvg("hidden", s.icon) : acts.map(a => actHtml(a, s)).join("");
     return '<div class="intent" style="left:' + x.toFixed(1) + "px;top:" + y.toFixed(1) + 'px"><div>' + inner + "</div></div>";
 }

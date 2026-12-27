@@ -43,7 +43,7 @@ export const SKIN = {
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
     ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
-    foeFx: {                // 敵の大技の光やほこり（仮）。soul（霊の光）は召喚獣の霊のつめあとと粒、moss（こけの緑）は召喚獣が主人公を回復する光にも使う（beast.ts）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
+    foeFx: {                // 敵の技（攻撃・大技・守りなどの行動）の光やほこり（仮）。soul（霊の光）は召喚獣の霊のつめあとと粒、moss（こけの緑）は召喚獣が主人公を回復する光にも使う（beast.ts）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
         steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
@@ -121,10 +121,11 @@ export const HAND = { w: 104, h: 136, rest: 0.8, big: 1.3, mid: 384, y: 355, foo
 
 /**
  * 敵の頭の上の印（intent.ts）。tiers＝武器の絵が変わるダメージ、one・many＝敵が1体・複数のときの大きさ（icon＝武器、num＝数字、fx＝効果の印）
- * two＝次の番に2つのことをする敵の、印の倍率（横に並べて出すので、小さくする）、guard＝盾の中の数字の大きさ（盾に対する割合）
+ * two＝次の番に2つのことをする敵の、印の絵の倍率（横に並べて出すので、小さくする。敵が並ぶと1体の幅が 96 なので、もっと小さく。数字は縮めない。変更前は、どちらも数字ごと 0.8 倍で、18 になっていた）、
+ * guard＝盾の中の数字の大きさ（盾に対する割合）、guardMin＝その数字の下限（ui-rules の「数字は 15〜20」。足りないときは、盾のほうを大きくする。変更前は、敵が並ぶと 12.5、2つのことをする番は 10）
  * top＝これより上へは出さない（上の帯にかからない）、gap＝頭とのすき間、foe＝1体のときの敵の絵の倍率（変更前 1。印の場所を空ける）、foot＝その足もとの高さ（変更前 211）
  */
-export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, many: { icon: 32, num: 23, fx: 25 }, two: 0.8, guard: 0.5, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
+export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34, two: 0.8 }, many: { icon: 32, num: 23, fx: 25, two: 0.65 }, guard: 0.5, guardMin: 15, top: 62, gap: 3, foe: 0.88, foot: 214 } as const;
 
 /**
  * 戦闘画面の、敵の置き場所（舞台の値。敵の絵は仮）。
@@ -134,12 +135,13 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34 }, 
  * oneBar＝1体のときの体力の棒の高さの位置（many.bar は、複数のとき）／
  * big＝部品に分けた絵のあるボス（1階）。foot・bar＝足もとと体力の棒の高さの位置、one＝1つの体のボス、body・head＝2つの体のボスの体と首（mid＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限、bar＝棒の幅、mark＝次の行動の印の [まん中, 下の端]。顔や炎を隠さないように、体の左に出す。null なら頭の上）、goal＝みんなでめざすこと（火の消し方）の札、mini＝ボスから落ちた小さな敵（w＝1体の幅。左から並べる）／
  * dead＝倒れた敵の濃さ、away＝倒れていて、あとでもどる敵の濃さ（首なし騎士）／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * feet＝体力の棒の下の文字（w＝幅、one・many＝棒の上のはしから名前まで（1体・複数）、tags＝強みの札と状態異常まで、row＝札が2段になるときの1段の高さ）／
  * fxW＝浮かぶ数字の枠の幅／fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12, bar: 184 }, oneBar: 221,
-    big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240 }, goal: { left: 496, w: 96, top: 142 } },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, touch: { x: 520, w: 190, gap: 3 },
+    big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240, gap: 6 }, goal: { left: 496, w: 96, top: 142 } },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, touch: { x: 520, w: 190, gap: 3 }, feet: { w: 290, one: 20, many: 21, tags: 38, row: 20 },
     fxW: 170, fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /**

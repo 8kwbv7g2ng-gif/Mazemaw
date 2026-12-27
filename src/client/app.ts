@@ -261,15 +261,17 @@ function onCard(i: number): void
     const b = battleOf(app.run as Run, ME); if (!b) return;
     if (app.mergeMode)
     {
-        const [main, sub] = app.sel, hand = b.st[ME]?.hand ?? [];
-        if (main === undefined) { if (partnersOf(hand, i).length) { app.sel = [i]; app.bmsg = "メインを選んだ。光っているカードを押すと、できあがりが見える"; } else app.bmsg = "このカードと合わせられるカードが、手札にない"; }
+        const [main, sub] = app.sel, hand = b.st[ME]?.hand ?? [], c = hand[i];
+        if (c && isStuck(c)) app.bmsg = cardRefusal(b, ME, i);                             // 鍵のかかったカードと、じゃまな札は、「合わせられるカードが無い」ではなく、使えないわけを言う
+        else if (main === undefined) { if (partnersOf(hand, i).length) { app.sel = [i]; app.bmsg = "メインを選んだ。光っているカードを押すと、できあがりが見える"; } else app.bmsg = "このカードと合わせられるカードが、手札にない"; }
         else if (i === main) { app.sel = []; app.bmsg = MERGE_START; }
         else if (i === sub) { mergeNow(); return; }                                      // 2枚目をもう一度押しても、決まる
         else if (!partnersOf(hand, main).includes(i)) app.bmsg = MERGE_NO;
         else { app.sel = [main, i]; app.bmsg = "できあがりを見て、よければ「合成する」。ほかのカードを押すと、相手をえらび直せる"; }
         render(); return;
     }
-    if (prefs.play === PLAY.twice && app.ready !== i) { app.ready = i; app.bmsg = "もう一度押すと、出す"; render(); return; }
+    // 出せないカードは、1回めで、わけを出す（下の dispatch が断る。変更前は、出せなくても「もう一度押すと、出す」と出ていた）
+    if (prefs.play === PLAY.twice && app.ready !== i && !cardRefusal(b, ME, i)) { app.ready = i; app.bmsg = "もう一度押すと、出す"; render(); return; }
     if (app.ready !== null) app.bmsg = "";
     app.struck = targetFoe(b);
     dispatch({ t: "card", i, e: app.struck });
@@ -327,7 +329,7 @@ function mergePreview(b: Battle, pl: number): string
     const hand = b.st[pl]?.hand ?? [], [i, j] = app.sel, x = hand[i ?? -1], y = hand[j ?? -1];
     if (!app.mergeMode || !x || !y || !canMerge(x, y)) return "";
     const made = mergeCard(x, y);
-    return '<div class="mgprev"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
+    return '<div class="mgprev' + (bossDrawn(b) ? " slim" : "") + '"><div class="hd">できあがり</div>' + cardHtml(made, -1, false, { left: 8, top: 36, act: "noop", ba: atkBonus(b, pl), bg: grdBonus(b, pl), cost: cardCost(b, pl, made), weak: !!b.st[pl]?.ail?.weak }) +
         '<div class="mgtx">' + (x.id !== y.id ? "<b>新しいカード<br>になる！</b>" : "") + 'この戦いの<br>間だけ。<br>' + (keepsMerged(app.run as Run, b) ? "ボスに勝つと<br>1枚だけ、<br>残せる。" : "終わると、<br>もとの2枚に<br>戻る。") + '</div><button class="btn go" data-act="mergeok">合成する</button></div>';
 }
 
@@ -588,7 +590,7 @@ function foesHtml(b: Battle, pl: number): string
     let h = many && !bossDrawn(b) ? '<div class="abs foeveil"></div>' : "";
     for (const i of shown)
     {
-        const f = foeHp(b, i), dead = f.hp <= 0, v = viewOf(b, i, pl, takes), c = cellOf(b, i), plain = plainBoss(b), touch = many ? { x: c.left + FIELD.touch.gap, w: c.w - FIELD.touch.gap * 2 } : { x: c.left, w: c.w };
+        const f = foeHp(b, i), dead = f.hp <= 0, v = viewOf(b, i, pl, takes), c = cellOf(b, i), plain = plainBoss(b), touch = c.touch;
         h += '<div style="opacity:' + (!dead ? 1 : f.t?.back ? FIELD.away : FIELD.dead) + '">' + (plain ? bossSvg() : foeArt(b, i, pl, c.spot)) + (dead ? "" : intentHtml(v, c.mark[0], c.mark[1], c.kind !== "one")) +
             hpBar(f.hp, f.max, "left:" + (c.mid - c.bar.w / 2) + "px;top:" + c.bar.top + "px;width:" + c.bar.w + "px", { big: c.kind !== "mini", foe: true, block: dead ? 0 : f.block ?? 0, slot: i }) + feetOf(b, i, c, v) + "</div>" +
             (dead ? "" : (many ? '<div class="aim' + (i === tg ? "" : wall !== undefined ? " far" : " off") + '" style="left:' + touch.x + "px;width:" + touch.w + 'px"></div>' : "") + touchHtml(v, i, f.name, touch.x, touch.w));
@@ -599,12 +601,10 @@ function foesHtml(b: Battle, pl: number): string
 function feetOf(b: Battle, i: number, c: FoeCell, v: IntentView): string
 {
     if (c.kind === "mini") return "";
-    const one = c.kind === "one", st = foeSt(b, i), box = (top: number, cls: string, html: string): string => '<div class="' + cls + '" style="left:' + (one ? c.mid - FEET / 2 : c.left) + "px;width:" + (one ? FEET : c.w) + "px;top:" + top + 'px">' + html + "</div>";
-    const t = v.trait, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? 20 : 21), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + (one ? 38 : 38);
-    return one ? name + box(under, "ails", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails", traitHtml(t, true)) : "") + (ails ? box(under + (t ? 20 : 0), "ails", ails) : "");
+    const one = c.kind === "one", st = foeSt(b, i), F = FIELD.feet, box = (top: number, cls: string, html: string): string => '<div class="' + cls + '" style="left:' + (one ? c.mid - F.w / 2 : c.left) + "px;width:" + (one ? F.w : c.w) + "px;top:" + top + 'px">' + html + "</div>";
+    const t = v.trait, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? F.one : F.many), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + F.tags;
+    return one ? name + box(under, "ails", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails", traitHtml(t, true)) : "") + (ails ? box(under + (t ? F.row : 0), "ails", ails) : "");
 }
-/** 敵の足もとの文字を置く幅 */
-const FEET = 290;
 
 /** 敵 i の次の行動を、pl の人から見た形にまとめる（計算は core） */
 function viewOf(b: Battle, i: number, pl: number, takes: readonly number[] = previewHits(b, pl)): IntentView

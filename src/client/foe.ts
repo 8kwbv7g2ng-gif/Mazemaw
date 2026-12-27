@@ -35,7 +35,7 @@ const AURA = 5;                                    // まわりのうすい光�
 const FRAME_MS = 33;                               // 約30コマ／秒（docs/quality-bar.md）
 const LOW = 6;                                     // 手前の足先が、足もとの線より下へ出てよい量。名前の文字にかからないように
 const BLEND = 0.09;                                // 前の動きの途中から、次の動きへつなぐ秒数
-const RISE = 0.6, POP = 0.3, FADE_PART = 0.3;     // 起き上がる・ふくらんで現れるのにかける秒数と、部品（火など）が消える・現れるのにかける秒数
+const RISE = 0.6, POP = 0.3, POP_FROM = 0.7, FADE_PART = 0.3;     // 起き上がる・ふくらんで現れるのにかける秒数、ふくらみ始めの大きさ（1がふだん）、部品（火など）が消える・現れるのにかける秒数
 type M = [number, number, number, number, number, number];
 type Pose = Record<string, Required<Omit<Move, "to">>>;
 type Spot = Pose[string];
@@ -201,7 +201,7 @@ export class FoeActor
     /** 見せない部品を決める（消えた火・まだ食べていないカードなど）。now＝少しずつでなく、すぐ変える */
     hide(names: readonly string[], now = false): void { this.hidden = new Set([...names, ...(styleOf(this.id).hide ?? [])]); if (now) this.shown = this.shown.map((_, i) => this.aim(i)); }
     /** 小さい所から、ふくらんで現れる（くっついた・分かれた敵） */
-    pop(): void { this.from = { root: { ...REST, s: 0.7 } }; this.bt = 0; this.soft = POP; }
+    pop(): void { this.from = { root: { ...REST, s: POP_FROM } }; this.bt = 0; this.soft = POP; }
     /** 倒れていた敵が、起き上がる（もどってくるボス） */
     rise(): void { this.next = null; this.start(this.motions[this.stance] ?? null); this.soft = RISE; }
     /** 倒れる。over＝もう倒れたあと（途中から画面に出したとき）。かかる秒数を返す */
