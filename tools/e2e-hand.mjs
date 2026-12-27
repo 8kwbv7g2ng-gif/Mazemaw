@@ -99,6 +99,11 @@ async function touch(p, who)
     const go = async (from, to) => { await send("touchStart", ...from); for (let i = 1; i <= 8; i++) await send("touchMove", from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8); await wait(p, 120); };
     await wait(p, 1300);
     const s0 = await look(p), a = await find(p, ".t-atk"), x = i => p.evaluate(i => document.querySelectorAll(".card.hand")[i].offsetLeft + 28, i);
+    // 敵を押して出した説明は、長いと手札の上までのびる（ここでは、わざとのばす）。閉じようとして押したとき、下のカードが出てはいけない
+    await p.touchscreen.tap(...at(...await foeSpot(p))); await wait(p, 300);
+    const over = await p.evaluate(() => { const t = document.querySelector(".tips.open"); if (!t) return null; t.lastElementChild.style.minHeight = "300px"; const r = t.getBoundingClientRect(), c = document.querySelectorAll(".card.hand")[2].getBoundingClientRect(); return [Math.max(r.left + 8, Math.min(r.right - 8, c.left + 20)), c.top + 40]; });
+    if (over) await p.touchscreen.tap(...over); await wait(p, 500);
+    ok(who + "敵の説明を押すと、閉じるだけ。下のカードは出ない", over && (await look(p)).hand === s0.hand && !(await p.$(".tips.open")), over ? (await look(p)).hand + "枚" : "説明が出ない");
     await send("touchStart", await x(1), 370); await grown(p); const s1 = await look(p); await send("touchMove", await x(3), 368); await wait(p, 60); const s2 = await look(p);
     ok(who + "指で押すと大きく見え、横へすべらせると、その下のカードに移る", s1.lift === "1" && s1.big > 130 && s2.lift === "3", s1.lift + " → " + s2.lift);
     await send("touchEnd"); await wait(p, 200); await send("touchStart", await x(2), 370); await wait(p, 450); await send("touchEnd"); await wait(p, 300);

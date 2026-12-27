@@ -159,9 +159,12 @@ export function tipsOf(v: IntentView): [Mark, string, string][]
         const guard = !mine || v.take >= all ? "" : (hits.length > 1 ? "合わせて、" : "") + (v.block > 0 ? "守り " + v.block + " で" : "") + (v.take > 0 ? (v.block > 0 ? " " : "") + num(v.take) + " に減る" : (v.block > 0 ? "、" : "") + "全部防げる");
         for (const a of v.acts)
         {
-            const lines = [a.dmg > 0 ? (a.who ? a.who + "に " : "") + num(a.dmg) + " ダメージ" + (a.n > 1 ? "を " + num(a.n) + " 回" : "") : a.rest ? "攻撃してこない" : "", a.does ? DOES[a.does].text : "", a.g > 0 ? "守り " + a.g + " を得る" : "", a.dmg > 0 && a === hits.at(-1) ? guard : ""].filter(x => x);
-            out.push([a.dmg > 0 ? attackMark(a.dmg * a.n) : a.does && DOES[a.does].m ? DOES[a.does].m as Mark : a.g > 0 ? "guard" : "rest", a.big ? "大技：" + a.name : a.name || (a.dmg > 0 ? "攻撃" : "休み"), lines.join("。<br>")]);
-            if (a.fx) out.push([a.fx.k, fxName(a.fx.k), fxText(a.fx) + untilGuarded(v, a)]);
+            const idle = a.dmg <= 0 && a.g <= 0 && !a.does && !a.fx;      // 何もしない番。強みの無い敵（3階）の休みは、rest の印を持たないので、中身で見る（変更前は、文の無い枠が出た）
+            const lines = [a.dmg > 0 ? (a.who ? a.who + "に " : "") + num(a.dmg) + " ダメージ" + (a.n > 1 ? "を " + num(a.n) + " 回" : "") : a.rest || idle ? "攻撃してこない" : "", a.does ? DOES[a.does].text : "", a.g > 0 ? "守り " + a.g + " を得る" : "", a.dmg > 0 && a === hits.at(-1) ? guard : ""].filter(x => x);
+            const title = a.big ? "大技：" + a.name : a.name || (a.dmg > 0 ? "攻撃" : "休み"), does = a.fx ? fxText(a.fx) + untilGuarded(v, a) : "";
+            if (a.fx && !lines.length) { out.push([a.fx.k, title, fxName(a.fx.k) + "：" + does]); continue; }      // 効果だけの行動（運び屋の道具・旗をふる）は、1つの枠にまとめる（変更前は、休みの印と、文の無い枠が出た）
+            out.push([a.dmg > 0 ? attackMark(a.dmg * a.n) : a.does && DOES[a.does].m ? DOES[a.does].m as Mark : a.g > 0 ? "guard" : "rest", title, lines.join("。<br>")]);
+            if (a.fx) out.push([a.fx.k, fxName(a.fx.k), does]);
         }
     }
     if (v.trait) out.push(["trait", "強み：" + v.trait.name, v.trait.text + (v.hint ? "<em>ヒント：" + v.hint + "</em>" : "")]);

@@ -1,11 +1,19 @@
 // 敵の強みが起こしたことの知らせ（newsplan.ts・traitview.ts の newsOf）
 import { describe, expect, it } from "vitest";
-import { type Battle, type News, type NewsKind, Rng, allFoeDefs, beginRound, endRound, endTurn, foeDef, foeHps, joinBattle, liveFoes, newBossBattle, newSoloBattle, starterDeck, traitView } from "../../src/core";
+import { type Battle, type News, type NewsKind, Rng, actsOf, allFoeDefs, beginRound, endRound, endTurn, foeDef, foeHp, foeHps, hiddenNow, joinBattle, liveFoes, newBossBattle, newSoloBattle, starterDeck, toolsOf, traitView } from "../../src/core";
+import { tipsOf } from "../../src/client/intent";
 import { boomFloats, fledFloats, floatsOf, isFresh, ME_SIDE, newsLine, type Told } from "../../src/client/newsplan";
 import { NEWS } from "../../src/client/skin";
 import { newsOf, traitHtml } from "../../src/client/traitview";
 
-const KINDS: readonly NewsKind[] = ["dodge", "bite", "wake", "split", "join", "open", "shell", "burst", "free", "grab", "out", "eat", "back", "junk", "key", "light", "ring", "mend", "melt", "sweep", "heal", "return", "drop", "half", "floor", "smoke", "cap"];
+/** 敵の強みが起こすことの全部。足りないと、型の検査で止まる（変更前は、1階の敵の分だけを並べていた） */
+const ALL: Record<NewsKind, 1> = {
+    dodge: 1, bite: 1, wake: 1, split: 1, join: 1, open: 1, shell: 1, burst: 1, free: 1, grab: 1, out: 1, eat: 1, back: 1, junk: 1, key: 1, light: 1,
+    ring: 1, mend: 1, melt: 1, sweep: 1, heal: 1, return: 1, drop: 1, half: 1, floor: 1, smoke: 1, cap: 1, win: 1, heap: 1, loose: 1, scrap: 1, note: 1,
+    hush: 1, lull: 1, sprout: 1, pass: 1, puff: 1, plant: 1, sip: 1, suckup: 1, tie: 1, cut: 1, hatch: 1, grow: 1, care: 1, lost: 1, slash: 1, name: 1,
+    spawn: 1, raise: 1, chain: 1, trip: 1, steal: 1, flee: 1, loot: 1, stand: 1, cage: 1, uncage: 1, shut: 1, step: 1, grave: 1, rise: 1, tune: 1,
+};
+const KINDS = Object.keys(ALL) as NewsKind[];
 const who = (p: number): string => p === 0 ? "あなた" : "ミナ";
 function meet(id: string, players = 1): Battle
 {
@@ -45,6 +53,31 @@ describe("足もとの札", () =>
             {
                 foeHps(b).forEach((_, i) => { const v = traitView(b, i); if (v?.name) expect(words(traitHtml(v, true)), e.id + " " + v.name + "・" + b.turn + "番").toMatch(/[^\d＋－／]/); });
                 b.hp[0] = 40; b.st[0]!.block = 99; endTurn(b, 0); endRound(b, rng); beginRound(b, rng, {});
+            }
+        }
+    });
+});
+
+describe("敵をさわったときの説明", () =>
+{
+    it("どの敵の、どの番でも、見出しと文がある。休みの印（月）が付くのは、本当に何もしない番だけ", () =>
+    {
+        // 前の版の敵（3階で使っている）も、運び屋の2つめの道具も、全部見る。効果だけの行動に、休みの印と、文の無い枠が出ていたことがある
+        for (const e of allFoeDefs()) for (const pick of [0, 1])
+        {
+            const b = meet(e.id), rng = new Rng(9);
+            if (pick === 1 && toolsOf(b, 0).length < 2) continue;
+            for (let t = 0; t < 7 && liveFoes(b).length > 0; t++)
+            {
+                if (pick === 1 && b.enemy.t) b.enemy.t.pick = 1;
+                for (const i of liveFoes(b))
+                {
+                    const acts = actsOf(b, i), at = foeHp(b, i).name + "・" + b.turn + "番", idle = acts.every(a => a.dmg <= 0 && a.g <= 0 && !a.fx && !a.do);
+                    const tips = tipsOf({ acts: acts.map(a => ({ name: a.name, dmg: a.dmg, n: a.n, g: a.g, big: a.big, ...(a.fx ? { fx: a.fx } : {}), ...(a.do ? { does: a.do } : {}), rest: a.rest ?? false, hits: a.dmg > 0, who: "" })), stun: false, hidden: hiddenNow(b), block: 0, take: 9, trait: traitView(b, i), hint: "" });
+                    expect(tips.length, at).toBeGreaterThan(0);
+                    for (const [mark, head, text] of tips) { expect(head, at).toMatch(/[^：]$/); expect(text, at + " " + head).toMatch(/./); if (mark === "rest") expect(idle, at + " " + head).toBe(true); }
+                }
+                b.hp[0] = 40; b.st[0]!.block = 99; endTurn(b, 0); endRound(b, rng); if (liveFoes(b).length > 0) beginRound(b, rng, {});
             }
         }
     });

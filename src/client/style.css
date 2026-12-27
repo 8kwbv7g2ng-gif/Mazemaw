@@ -219,6 +219,10 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 説明の左は、自分の体力の棒（右はし294）にかからない所から。上は、文が長い敵でも手札に重なる分を減らすために、上の帯のすぐ下まで上げた（変更前 66） */
 .tips{position:absolute;left:298px;top:62px;width:204px;display:none;gap:4px;pointer-events:none;z-index:5}
 .tips.open,.foebtn:focus-visible+.tips{display:grid}
+/* 運び屋の道具のボタン（skin.ts の FIELD.tools。左はし380）があるときは、重ならないように、その左に出す。重なると、指で説明を閉じたつもりで、下の道具を押してしまう */
+.tips:has(~.tool){left:170px}
+/* 指で開いた説明は、押しても、閉じるだけにする。強みの説明が長くなり、手札の上までのびるようになったので、すり抜けると、下のカードが出てしまう。:where で、.foeturn・.won の「押せない」には負けるようにしてある */
+.tips:where(.open){pointer-events:auto}
 @media (hover:hover){.foebtn:hover+.tips{display:grid}}
 .tip{padding:5px 10px 7px;border:2px solid var(--ink);border-radius:6px;background:color-mix(in srgb,var(--panel) 96%,transparent);font-size:13px;line-height:1.45;word-break:auto-phrase}
 .tip b{display:flex;align-items:center;gap:5px;font:400 15px/1.35 var(--font-head);color:var(--gold)}
