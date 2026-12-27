@@ -480,7 +480,8 @@ export class Lamp
     {
         const sx = Math.max(0.14, Math.abs(Math.cos(spin))), n = r > 0.2 ? 40 : 18, disc = (k: number, c: string, z: number): void => this.poly(p, Array.from({ length: n }, (_, i): V => [Math.cos(i / n * TAU) * (sx * k + (k > 1 ? 0 : -0.02)), Math.sin(i / n * TAU) * k]), c, a, false, z, 0, r);
         // ふちの線は、大きな金貨でも太くしすぎない
-        disc(1 + Math.min(0.18, 0.009 / r + 0.02), C.ink, 7); disc(1, C.gold, 7); disc(0.66, C.cream, 8);
+        disc(1 + Math.min(0.18, 0.009 / r + 0.02), C.ink, 7); disc(1, C.brass, 7); disc(0.74, C.sun, 8);      // 金貨。ふちを濃く、面を明るく（変更前は gold と cream。小さく描くと、白い玉に見えた）
+        this.whole(p, () => this.ring(move(p, 0, 0), r * 0.5, r * 0.16, C.cream, a * 0.95, { rx: sx, from: 100, to: 200, add: false, z: 8 }));
     }
     /** 札1枚。ang＝向き（度）、flip＝裏返り（ラジアン）、c＝面の色、mark＝印の色（なければ、裏の模様） */
     card(p: P3, s: number, ang: number, flip = 0, c: string = C.cream, mark: string = C.blood): void

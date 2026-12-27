@@ -32,5 +32,11 @@ export const EXTRA = {
     put("kt", [906, 625], a); put("kh", [912, 578], a + sway); put("ka", [872, 590], a + lift(pa, 28, 85)); put("kb", [964, 606], armB); put("kl", [903, 722], a + (pk - .15) * 18); put("kr", [970, 705], a - (kick(pk) - kick(S.pk ?? .15))); put("kc", [858, 590], a - sway * 1.4 + pk * 4);
     const reach = rot([(1042 - 964) * (1 + .8 * pu), 592 - 606], armB), g = add(add([out.kb_x, out.kb_y], [0, 0]), sub(at([964 + reach[0], 606 + reach[1]]), at([1042, 592]))); return { ...out, kb_f: 1 + .8 * pu, glove_x: g[0], glove_y: g[1], glove_a: armB, glove_s: pu };
   },
+  // ロッタの財布。いつもは帯に下がっている。hold＝両手で持つ、wh＝ひもでふり回す（wa＝手から見た向き、wl＝ひもの長さ）、ws＝ふくらみ
+  lotta: ({ Q, per, o, hand, at }) => {
+    const hold = clamp(Q.hold ?? 0), wh = clamp(Q.wh ?? 0), k = Math.max(hold, wh), home = at([387, 562]), belt = add([o.hx, o.hy], rot(sub(home, at([402, 556])), o.pa)), w = (Q.wa ?? -90) * Math.PI / 180, d = [Math.cos(w), -Math.sin(w)];
+    const to = wh > hold ? add(hand("R"), d, ((Q.wl ?? .3) + .05) * per) : add(mix(hand("R"), hand("L"), .5), [.05 * per, -.02 * per]), p = sub(mix(belt, to, k), home), up = wh > hold ? mix([0, -1], [-d[0], -d[1]], k) : [0, -1];
+    return { purse_x: p[0], purse_y: p[1], purse_a: Math.atan2(up[0], -up[1]) * 180 / Math.PI + o.pa * (1 - k), purse_s: 1 + ((Q.ws ?? 1.3) * 1.08 - 1) * k, purse_k: k };
+  },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };
