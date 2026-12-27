@@ -1,7 +1,7 @@
 // 回復のカードの見直し（2026-12-27）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, mergeCard, newRun, playCard, startSoloBattle, summonAtk, useBattleItem } from "../../src/core";
+import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle, summonAtk, useBattleItem } from "../../src/core";
 import { handAttack, handGuard } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
@@ -215,7 +215,8 @@ describe("回復の見直し：4人とも使うカード", () =>
     {
         const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; delete b.mobs; s.energy = 9; s.hand = [PRAY, { id: "k207" }, { id: "k369" }].map(card);
         for (let i = 0; i < 3; i++) expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true);
-        const c = JSON.parse(JSON.stringify(b)) as Battle; expect([c.st[0]!.pst!.healSum, c.st[0]!.pst!.onceN, c.summons![0]!.aoe, c.curse]).toEqual([4, 1, true, 5]);
+        const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
+        const c = back.run.solo[0]!; expect([c.st[0]!.pst!.healSum, c.st[0]!.pst!.onceN, c.summons![0]!.aoe, c.curse]).toEqual([4, 1, true, 5]);
         beginRound(c, new Rng(1), {}); expect(c.st[0]!.pst!.healSum).toBe(4);
     });
 });
