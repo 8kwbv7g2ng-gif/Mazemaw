@@ -104,12 +104,13 @@ class Cloth
     private vx = 0;
     private readonly seg: V[];                       // 立ち絵での、点から点まで
     private readonly L: number[];
+    private readonly most: number;                    // ふりこの、いちばん大きく振れる角度（ラジアン）
     private readonly round: number[];
     /** knots＝立ち絵での点（根元から先へ） */
     constructor(readonly d: Drape, readonly knots: V[], private late: number)
     {
         this.seg = knots.slice(1).map((q, i) => sub(q, knots[i] as V)); this.L = this.seg.map(len);
-        this.round = this.L.slice(1).map((l, i) => Math.min(l, this.L[i] as number) * 0.48);
+        this.round = this.L.slice(1).map((l, i) => Math.min(l, this.L[i] as number) * 0.48); this.most = d.swing !== undefined && d.limit !== undefined ? d.limit * RAD : 1.75;
     }
     /** ふりこ。揺れ方は、マネキンの Swing（soft.mjs）と同じ。lead＝振る向き（度。0 なら、重さにまかせる） */
     hang(dt: number, at: V, lead: number, floor: number): void
@@ -117,7 +118,7 @@ class Cloth
         const L = this.L[0] as number, long = L / M, vx = this.was ? (at[0] - this.was[0]) / M / dt : 0, ax = this.was ? clamp((vx - this.vx) / dt, -120, 120) : 0, k = Math.min(1, Math.abs(lead) / 30);
         this.vx = vx; this.was = [at[0], at[1]];
         this.w += ((-9.8 * Math.sin(this.a) - ax * Math.cos(this.a)) / long * (1 - k) - this.w * (2.6 + 60 * k) + (lead * RAD - this.a) * 2600 * k) * dt;
-        this.w = clamp(this.w, -14 - 40 * k, 14 + 40 * k); this.a = clamp(this.a + this.w * dt, -1.75, 1.75);
+        this.w = clamp(this.w, -14 - 40 * k, 14 + 40 * k); this.a = clamp(this.a + this.w * dt, -this.most, this.most);
         const p = add(at, [Math.sin(this.a) * L, Math.cos(this.a) * L]);
         this.pts = [{ p: [at[0], at[1]], v: [0, 0] }, { p: [p[0], Math.min(p[1], floor)], v: [0, 0] }];
     }

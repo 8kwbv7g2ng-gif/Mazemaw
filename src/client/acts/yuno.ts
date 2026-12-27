@@ -32,7 +32,7 @@ export const YUNO: Cast = {
         ["hair-b", { on: { from: "head", a: [132, 200], b: [102, 292], points: 2, stiff: 300, drag: 10, wind: 36, flutter: 0.6, limit: 8 } }],
         ["collar", { on: "body", fabric: 0.3 }],
         ["staff", { on: "item", when: front }],
-        ["drop", { on: { from: "item", a: [438, 157], b: [434, 236], points: 1, stiff: 300, drag: 5, wind: 0, swing: "drop" } }],
+        ["drop", { on: { from: "item", a: [438, 157], b: [434, 236], points: 1, stiff: 300, drag: 5, wind: 0, swing: "drop", limit: 38 } }],
         ["hand-b", { on: "handL" }],
         ["cuff-f", { on: "handR" }],
         ["hand-f", { on: "handR" }],
@@ -76,13 +76,13 @@ export const YUNO: Cast = {
         // よろけて、つえにすがる：うしろへよろけて、つえをついて体を支える。頭を下げて痛みをこらえ、また立ち直る
         damage: { light: (f, b) => { f.star(0.05, [0.16, 1.04, 0.6], 1.2, C.hurt); f.dust(0.3, -0.28, 0.5); } },
         // 静かに息をする：つえを持って、静かに息をする。髪もすそも、ほとんどゆれない。しずくだけが、ときどきキラッと光る
-        idle: { light: (f, b) => { f.twinkle(b.thing("drop"), 0.11, C.blush, f.on(1.45, 2.05, 0.4), 20 + f.t * 12); } },
+        idle: { light: (f, b) => { f.twinkle(b.thing("drop"), 0.11, C.white, f.on(1.45, 2.05, 0.4), 20 + f.t * 12); } },
         // 奇跡の手：つえを胸に抱いて祈ると、しずくに光が集まる。高くかかげると、光が2つぶずつ、仲間みんなに降りそそぐ。2回ぶんの癒やし
         special: {
             wide: true,
             light: (f, b) =>
             {
-                const d = b.thing("drop"), X = [-1.2, -0.66, 0.98], H = [1.75, 1.6, 1.68]; f.motes(d, 16, 0.85, 0.04, f.k(0.15, 1.25), C.lilac, 0.03, 2, 1); f.twinkle(d, 0.13 + 0.14 * f.k(1.3, 1.44), C.blush, f.on(1.05, 2.45, 0.25), f.t * 50);
+                const d = b.thing("drop"), X = [-1.2, -0.66, 0.98], H = [1.75, 1.6, 1.68]; f.motes(d, 16, 0.85, 0.04, f.k(0.15, 1.25), C.lilac, 0.03, 2, 1); f.twinkle(d, 0.13 + 0.14 * f.k(1.3, 1.44), C.white, f.on(1.05, 2.45, 0.25), f.t * 50);
                 f.shock(1.4, 0.5, d, 0.75, C.lilac); f.circle(-0.1, 1.75, C.fern, f.on(1.55, 2.6, 0.25), f.t * 0.6);
                 X.forEach((x: number, i: number) => { const t1 = 1.76 + i * 0.05, t2 = t1 + 0.24, on = f.k(t1, t1 + 0.14) * (1 - f.k(2.45, 2.8)); f.friend(x, (H[i] as number), 0.42 + 0.3 * on, on > 0.3 ? C.sprout : C.dust); if (on > 0.02) { f.glow([x, (H[i] as number) * 0.5, -0.35], (H[i] as number) * 0.56, C.fern, on * 0.5, false, 1.1); f.rise(x, 0.42, 9, (H[i] as number), C.sprout, on, 20 + i, 1.1); } [t1, t2].forEach((q: number, j: number) => { const k = f.k(q - 0.34, q); if (k > 0 && k < 1) { const to: P3 = [x, (H[i] as number) * 0.8, 0.2], p = f.arc(d, to, 0.35 + j * 0.22, k), o = f.arc(d, to, 0.35 + j * 0.22, Math.max(0, k - 0.16)); f.dash(p, o, 0.035, 0.004, C.cream, 0.95, false, 7); f.glow(p, 0.13, C.sprout, 0.95); } f.star(q, [x, (H[i] as number) * 0.8, 0.3], 0.75, C.sprout); f.shock(q, 0.34, [x, (H[i] as number) * 0.62, 0.2], 0.42 + j * 0.14, C.sprout); }); });
             },
@@ -93,7 +93,7 @@ export const YUNO: Cast = {
             shake: [{ t: 0.68, px: 3, sec: 0.19 }],
             light: (f, b) =>
             {
-                f.star(0.05, [0.16, 1.04, 0.6], 1.2, C.hurt); f.dust(0.46, 0, 0.9); f.dust(0.68, 0.55, 1.1); f.dust(0.69, 1.2, 0.8); const d = b.thing("drop"), a = f.on(1.6, 3.8, 0.22); f.twinkle(d, 0.16, C.blush, f.on(1.62, 2.6, 0.3), f.t * 40);
+                f.star(0.05, [0.16, 1.04, 0.6], 1.2, C.hurt); f.dust(0.46, 0, 0.9); f.dust(0.68, 0.55, 1.1); f.dust(0.69, 1.2, 0.8); const d = b.thing("drop"), a = f.on(1.6, 3.8, 0.22); f.twinkle(d, 0.16, C.white, f.on(1.62, 2.6, 0.3), f.t * 40);
                 for (let i = 0; i < 16; i++) { const q = (f.t * 0.8 + i / 16) % 1, to = b.at(0.05 + rnd(i) * 0.75, 0.06 + rnd(i + 4) * 0.3 + 0.5 * f.k(2.4, 3.6) * rnd(i + 9), 0.3); f.glow(lerp(d, to, q * q * (3 - 2 * q)), 0.055, C.lilac, a * Math.sin(q * 3.14)); }
                 f.revive(1.7, 3.8, C.lilac, 0.16);
                 if (f.t > 4.12 && f.t < 4.8) for (let i = 0; i < 3; i++) { const q = f.k(4.24 + i * 0.1, 4.56 + i * 0.1); if (q > 0 && q < 1) { const p = b.head(0.13, 0); f.glow([p[0] + 0.05 + q * 0.14 + i * 0.02, p[1] + 0.03 * Math.sin(q * 3.1) - q * q * 0.16, 0.4], 0.03, C.steel, 1 - q); } }

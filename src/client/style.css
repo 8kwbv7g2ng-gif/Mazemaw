@@ -265,12 +265,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .holding-on .tips{display:none!important}.holding-on>div>.aim,.holding-on>.aim{opacity:0}.holding-on>.holding>.aim{opacity:1}
 /* 戦闘の自分のキャラ。260×380 の絵を、足もとが体力の文字のすぐ上に来る大きさで置く。左に仲間の行が入るので、右へ寄せた（変更前 left 130・骨組み 88・ノア 66。まん中は skin.ts の HUD.heroMid） */
 .hero{left:166px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
-/* 骨組みで動くキャラは、踏み込みの分だけ枠が広い。立ち絵（.hero）とぴったり重なる場所と大きさ：hero.ts の view ＝（枠 − .hero の左上）÷ 111×260。枠は整数にする（ブラウザが、中の絵の枠を整数に丸めるため）（変更前 124・38・235・187） */
-.hero.rig{left:148px;top:62px;width:194px;height:160px;z-index:1}
-/* 人形で動くキャラ（puppet.ts）は、立ち絵と同じ枠のまま。描く範囲は、中の絵（canvas）のほうが、枠の外へ広げる */
-.hero.rig.doll{left:166px;top:62px;width:111px;height:162px}
-/* ユノ：全部のこまの絵（cels.ts）。枠は CEL_VIEW と同じ範囲。踏みこむ・下がるときは、中の絵だけが動く */
-.hero.rig:not(.doll)[data-char="yuno"]{left:174px;top:51px;width:152px;height:165px}   /* 立ち絵と同じ大きさ（変更前 166.3・19.3・182.6・198.4） */
+/* 人形で動くキャラ（puppet.ts）も、立ち絵と同じ枠のまま。描く範囲は、中の絵（canvas）のほうが、枠の外へ広げる */
+.hero.rig{z-index:1}
 /* ユノの光（spells.ts）。うしろの光は背景に重ね（足し合わせると、背景の明るい所で白くとぶ）、手前の光は足し合わせる（plus-lighter が使えないブラウザでは screen）。高さは spells.ts の HIGH と同じ */
 .spell{position:absolute;left:0;top:0;width:800px;height:330px;pointer-events:none}
 .hero~.spell{z-index:1;height:276px;mix-blend-mode:screen;mix-blend-mode:plus-lighter}

@@ -32,7 +32,7 @@ export const YUNO: Cast = {
         ["hair-b", { on: { from: "head", a: [132, 200], b: [102, 292], points: 2, stiff: 300, drag: 10, wind: 36, flutter: 0.6, limit: 8 } }],
         ["collar", { on: "body", fabric: 0.3 }],
         ["staff", { on: "item", when: front }],
-        ["drop", { on: { from: "item", a: [438, 157], b: [434, 236], points: 1, stiff: 300, drag: 5, wind: 0, swing: "drop" } }],
+        ["drop", { on: { from: "item", a: [438, 157], b: [434, 236], points: 1, stiff: 300, drag: 5, wind: 0, swing: "drop", limit: 38 } }],
         ["hand-b", { on: "handL" }],
         ["cuff-f", { on: "handR" }],
         ["hand-f", { on: "handR" }],
@@ -53,4 +53,5 @@ export const YUNO: Cast = {
 //FIX// dropAt(f) ==> b.thing("drop")
 //FIX// light: f => ==> light: (f, b) =>
 //FIX// H: P3 = [1.75, ==> H = [1.75,
+//FIX// C.blush ==> C.white
 //FIX// H[i] ==> (H[i] as number)

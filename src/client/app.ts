@@ -1250,7 +1250,7 @@ function render(): void
     const mine = app.run?.members[ME];
     if (sc === "chars") preloadCrests(passiveOptions(app.char, 1).map(d => d.id));
     if (mine && app.run) preloadCrests(passiveOptions(mine.char, app.run.floorIndex + 2).map(d => d.id));      // 次の階のはじめに選ぶ分（最後の階では空）
-    if (mine) { preloadHero(mine.char, true); preloadCardArt(mine.deck); preloadBeasts(mine.deck); if (mine.deck.some(c => hasReel(c.id))) preloadReel(); }
+    if (mine) { preloadHero(mine.char); preloadCardArt(mine.deck); preloadBeasts(mine.deck); if (mine.deck.some(c => hasReel(c.id))) preloadReel(); }
     const loot = app.run?.ev[ME];
     if (loot?.type === "reward") preloadCardArt(loot.choices);      // ご褒美のカードは、開いた瞬間に絵が抜けて見えないように、床を見ている間に読んでおく
     mountHero();

@@ -32,7 +32,6 @@ export function loadDoll(id: string, done: () => void): void
 export class Doll extends Puppet
 {
     constructor(readonly id: string, cv: HTMLCanvasElement, kit: Kit) { super(cv, CASTS[id] as (typeof CASTS)[string], kit.sheet, kit.moves, kit.art); }
-    override has(name: string): boolean { return super.has(NAMES[name] ?? name); }
     override play(name: string, foes: readonly Foe[] = []): void { super.play(NAMES[name] ?? name, foes); }
     /** 始めてから当たるまでの秒数。その動きが無ければ undefined */
     hit(name: string): number | undefined { return this.hits[NAMES[name] ?? name]; }
