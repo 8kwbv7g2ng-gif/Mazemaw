@@ -1,7 +1,7 @@
 // 敵の強みが起こしたことの知らせ（newsplan.ts・traitview.ts の newsOf）
 import { describe, expect, it } from "vitest";
 import { type Battle, type News, type NewsKind, Rng, allFoeDefs, beginRound, foeDef, joinBattle, newBossBattle, newSoloBattle, starterDeck } from "../../src/core";
-import { boomFloats, floatsOf, isFresh, ME_SIDE, newsLine, type Told } from "../../src/client/newsplan";
+import { boomFloats, fledFloats, floatsOf, isFresh, ME_SIDE, newsLine, type Told } from "../../src/client/newsplan";
 import { NEWS } from "../../src/client/skin";
 import { newsOf } from "../../src/client/traitview";
 
@@ -60,4 +60,5 @@ describe("浮かぶ言葉", () =>
     {
         expect(boomFloats(2, 12).map(f => [f.i, f.text])).toEqual([[2, "はじけた"], [ME_SIDE, "－12"]]); expect(boomFloats(0, 0).map(f => f.text)).toEqual(["はじけた"]);
     });
+    it("最後の敵が逃げたとき：逃げた敵の上に、1つずつ出す", () => expect(fledFloats([0, 2]).map(f => [f.i, f.text, f.row])).toEqual([[0, "逃げた", 0], [2, "逃げた", 0]]));
 });

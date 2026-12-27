@@ -11,7 +11,7 @@ export interface Patch
 {
     cards?: Record<string, Record<string, unknown>>; passives?: Record<string, Record<string, number | null>>;
     soloHp?: number[]; soloHit?: number[]; bossHp?: number[]; bossHit?: number[]; group?: Partial<typeof enemies.group>; pressure?: Partial<typeof pressure>; player?: Partial<typeof floors.player>; hpBoss?: Record<string, number>; hpSolo?: Record<string, number>; bossRecover?: number;   // 人数ごとの体力の倍率（％）
-    foes?: Record<string, { hp?: number; hit?: number; trait?: Record<string, unknown> }>;      // 敵1体ずつ：体力・攻撃の割合（％）と、強みの数の置きかえ
+    foes?: Record<string, { hp?: number; hit?: number; dmg?: number[]; trait?: Record<string, unknown> }>;      // 敵1体ずつ：体力・攻撃の割合（％）、行動ごとの攻撃の置きかえ（並びの順）、強みの数の置きかえ
     gear?: Record<string, Record<string, unknown>>; gearOnly?: string[];          // 武器・防具の数値を id ごとに変える／店に並ぶ武器・防具を、この id だけにする
 }
 type Hits = { dmg?: number; up?: number; upAll?: number; ok?: number; ng?: number };
@@ -51,6 +51,7 @@ export function applyPatch(p: Patch): void
         const s = [0, 1, 2].flatMap(i => [...soloOf(i), ...bossOfFloor(i)]).find(e => e.id === id);
         if (!s) throw new Error("敵がない " + id);
         grow(s, x.hp ?? 100, x.hit ?? 100); if (x.trait) Object.assign(s.trait ?? {}, x.trait);
+        x.dmg?.forEach((n, k) => { const a = s.pat[k]; if (a) a[0] = n; });
     }
     Object.assign(enemies.group, p.group ?? {}); Object.assign(pressure, p.pressure ?? {}); Object.assign(floors.player, p.player ?? {}); Object.assign(floors.hpPercentByPlayers.boss, p.hpBoss ?? {}); Object.assign(floors.hpPercentByPlayers.solo, p.hpSolo ?? {}); if (p.bossRecover !== undefined) enemies.boss.recoverPercent = p.bossRecover;
 }

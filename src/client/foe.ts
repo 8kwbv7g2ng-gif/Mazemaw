@@ -633,12 +633,29 @@ export function foesAttack(ready = 0, at?: FxPlace["hero"]): { hit: number; skil
     return { hit, skills: Array.from(new Set(on.map(f => f.call).filter(n => n !== ""))) };      // 同じ敵が2体いても、名前は1回
 }
 
-/** 戦いに勝った：残っていた敵を、wait 秒後に全部倒す。次の画面へ進んでよいまでの秒数を返す（見せる物が無ければ 0） */
-export function foesFall(wait: number): number
+/** 飛んで逃げる動きを、wait 秒後に始める。見えなくなるまでの秒数を返す（その動きが無い敵は 0） */
+function leave(f: OnStage, wait: number): number
+{
+    const sec = f.actor.motionLength("away");
+    if (sec) { f.hp = 0; settle(f); flash(f, f.actor.play("away", wait), wait); }
+    return sec ? wait + sec : 0;
+}
+/** slots 番の敵が、飛んで逃げて、戦いが終わった。見えなくなるまでの秒数を返す（見せる物が無ければ 0） */
+export function foesLeave(slots: readonly number[]): number
+{
+    const sec = calm() ? 0 : Math.max(0, ...slots.map(i => foes.get(i)).map(f => (f && f.hp > 0 && f.box.isConnected ? leave(f, 0) : 0)));
+    wake();
+    return sec;
+}
+/** その動きを見せられるか（絵がまだ無い・もういない・「動きを減らす」なら、見せない） */
+export const canLeave = (slots: readonly number[]): boolean => !calm() && slots.some(i => { const f = foes.get(i); return !!f && f.hp > 0 && f.box.isConnected && f.actor.motionLength("away") > 0; });
+
+/** 戦いに勝った：残っていた敵を、wait 秒後に全部倒す（away 番の敵は、倒れずに飛んで逃げる）。次の画面へ進んでよいまでの秒数を返す（見せる物が無ければ 0） */
+export function foesFall(wait: number, away: readonly number[] = []): number
 {
     if (calm()) return 0;
     let sec = 0;
-    for (const f of foes.values()) if (f.hp > 0 && f.box.isConnected) sec = Math.max(sec, fell(f, wait, f.box, 0) + FALL_HOLD);
+    for (const [i, f] of foes) if (f.hp > 0 && f.box.isConnected) sec = Math.max(sec, ((away.includes(i) && leave(f, wait)) || fell(f, wait, f.box, 0)) + FALL_HOLD);
     return sec;
 }
 

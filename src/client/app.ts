@@ -23,10 +23,10 @@ import { sayHtml } from "./cardtext";
 import { CardPos, cardGrid, cardHtml } from "./cardview";
 import { keepHtml } from "./keepview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
-import { foeHit, foeHtml, foeId, foesAttack, foeMark, foesFall, type FoeSpot, foesHurt, mountFoes, preloadFoes } from "./foe";
+import { canLeave, foeHit, foeHtml, foeId, foesAttack, foeMark, foesFall, type FoeSpot, foesHurt, foesLeave, mountFoes, preloadFoes } from "./foe";
 import { bossDrawn, cellOf, type FoeCell } from "./foefield";
 import { traitHtml, WALL_NOTE } from "./traitview";
-import { mountNews, tellBoom } from "./newsfx";
+import { mountNews, tellBoom, tellFled } from "./newsfx";
 import { newsLine } from "./newsplan";
 import { lookOf, shownFoes } from "./foelook";
 import { cageHtml, toolsHtml } from "./traitart";
@@ -129,13 +129,14 @@ interface App
     fxAct: Act | null;            // 何が起きたか（キャラの動きを選ぶ）
     fxFoes: number[];             // こちらの攻撃が当たった敵の番号
     boom: number | undefined;     // 最後の敵が、倒れるときにはじけて、減った体力（守りきったら 0。はじけていなければ undefined）
+    fled: number[];               // 飛んで逃げて、戦いを終わらせた敵の番号（見せ終わったら空）
 }
 
 const SAVE_KEY = "mazemaw-save";
 const SAVE_MP = "mazemaw-save-mp";
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
-const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], boom: undefined, shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
+const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], boom: undefined, fled: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
 let stageEl: HTMLElement, rotEl: HTMLElement;
 
 const TILE_BG: Record<string, string> = { fight: SKIN.tileFight, chest: SKIN.tileChest, rest: SKIN.tileRest, trap: SKIN.tileTrap, mystery: SKIN.tileMystery, shop: SKIN.tileShop };
@@ -231,7 +232,7 @@ function afterAction(before: Scene, n: Note): void
     if (n.fx) { app.fx = n.fx.text; app.fxSub = n.fx.sub ?? ""; app.fxSide = n.fx.side; app.fxAct = n.fx.act ?? null; app.fxFoes = n.fx.foes ?? [app.struck]; }
     if (luck === false) { app.fx = missText(app.fx); app.fxSide = "me"; app.fxAct = null; }      // くじがはずれた：敵を攻撃する動きはせず、守りの数字は自分の所に出す（変更前は、敵に光が当たって「守り ＋8」と出ていた）
     if (n.ev) app.result = n.ev;
-    app.boom = n.boom;
+    app.boom = n.boom; app.fled = n.fled ?? [];
     if (after === "battle" && before !== "battle") app.bmsg = "";
     if (after !== "battle") { app.mergeMode = false; app.sel = []; }
     app.keep = null;
@@ -607,14 +608,14 @@ function foesHtml(b: Battle, pl: number): string
 }
 /** 自分からは何もしない敵（骨玉・小さなきのこ）。頭の上に印を出しても、「休み」がずっと並ぶだけなので、出さない */
 const STILL: readonly string[] = ["orb", "sprout"];
-/** 敵の足もと：名前と、強みの札、状態異常のマーク。ボスから落ちた敵と、行列のかつぎ手は、せまいので出さない（さわると、説明に出る） */
+/** 敵の足もと：名前と、強みの札（倒れた敵は、もどってくるときだけ）、状態異常のマーク。ボスから落ちた敵と、行列のかつぎ手は、せまいので出さない（さわると、説明に出る） */
 function feetOf(b: Battle, i: number, c: FoeCell, v: IntentView): string
 {
     if (c.kind === "mini") return "";
     if (c.kind === "march") return '<div class="ails march" style="left:' + (c.mid - FIELD.feet.w / 2) + "px;width:" + FIELD.feet.w + "px;top:" + (c.bar.top + FIELD.feet.one) + 'px"><b class="hd">' + esc(foeHp(b, i).name) + "</b>" + (v.trait ? traitHtml(v.trait, false) : "") + ailsHtml(foeSt(b, i), i, true) + "</div>";      // 上に、かつぎ手の棒があって場所が無いので、名前と強みを1行に並べる
     const one = c.kind === "one", st = foeSt(b, i), F = FIELD.feet, box = (top: number, cls: string, html: string): string => '<div class="' + cls + '" style="left:' + (one ? c.mid - F.w / 2 : c.left) + "px;width:" + (one ? F.w : c.w) + "px;top:" + top + 'px">' + html + "</div>";
-    const t = v.trait, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? F.one : F.many), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + F.tags;
-    return one ? name + box(under, "ails", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails", traitHtml(t, true)) : "") + (ails ? box(under + (t ? F.row : 0), "ails", ails) : "");
+    const t = foeHp(b, i).hp > 0 || foeHp(b, i).t?.back ? v.trait : undefined, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? F.one : F.many), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + F.tags;
+    return one ? name + box(under, "ails foot", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails foot", traitHtml(t, true)) : "") + (ails ? box(under + (t ? F.row : 0), "ails foot", ails) : "");
 }
 
 /** 敵 i の次の行動を、pl の人から見た形にまとめる（計算は core） */
@@ -1039,15 +1040,16 @@ function endFall(): void { clearTimeout(falling); falling = 0; stageEl.classList
 /** 最後の敵が倒れるのを見せる。見せる物が無ければ（まだ動く絵の無いボス・「動きを減らす」設定）false。画面を押せば、すぐ進む（onClick） */
 function showFall(): boolean
 {
-    const run = app.run;
+    const run = app.run, off = app.fled;
+    app.fled = [];
     if (stageEl.dataset.screen !== "battle" || !run) return false;
     const sc = sceneOf(run, ME);
-    if (sc === "event" ? run.ev[ME]?.type !== "reward" : !(run.floor.cleared && (sc === "keep" || sc === "floorclear"))) return false;      // ふつうの戦いか、ボスに勝ったとき
+    if (sc === "event" ? run.ev[ME]?.type !== "reward" : !(run.floor.cleared && (sc === "keep" || sc === "floorclear"))) return sc !== "battle" && off.length > 0 && showEscape(off);      // 勝ったのは、ふつうの戦いのご褒美か、ボスのあとの画面へ進むとき。ご褒美が無ければ、逃げられた
     const beast = !app.fx && beastsCouldWin() ? beastsStrike(stageEl, markOf) : { hit: 0, last: 0, all: 0 };      // 番の終わりの召喚獣の攻撃で、勝った
-    const hit = showFx().own + beast.last, foot = markOf(app.struck), sec = Math.max(foesFall(hit), beast.all);
+    const hit = showFx().own + beast.last, foot = markOf(app.struck), sec = Math.max(foesFall(hit, off), beast.all);
     if (!sec) return false;
     stageEl.querySelector(".ask")?.remove();              // 「ターンを終える？」の聞き返し。毒や召喚獣で、番の終わりに勝ったとき、残っていると、倒れる敵を隠す
-    const empty = (): void => stageEl.querySelectorAll(".hp.foe").forEach(e => setBar(e, 0));
+    const empty = (): void => stageEl.querySelectorAll<HTMLElement>(".hp.foe").forEach(e => { if (!off.includes(Number(e.dataset.slot))) setBar(e, 0); });
     if (beast.hit) window.setTimeout(() => { if (falling) empty(); }, beast.hit * 1000); else empty();
     if (app.boom !== undefined)                           // 倒れるときに、はじける敵（ふくれ胞子）。自分の体力も減るので、わけを見せる
     {
@@ -1084,7 +1086,7 @@ let foeTurn: number[] = [], foeTurnAt = 0;
 let cut = false;                                       // 敵が動く前に、とばした（次の描画では、敵の動きは出さず、受けたダメージの数字だけを出す）
 
 /** 敵のターンを見せ終わる（または、とばす）。次のラウンドの画面へ進む */
-function endFoeTurn(): void { foeTurn.forEach(t => clearTimeout(t)); foeTurn = []; clearTimeout(hurtTimer); stageEl.classList.remove("foeturn", "beastturn"); render(); }
+function endFoeTurn(): void { foeTurn.forEach(t => clearTimeout(t)); foeTurn = []; clearTimeout(hurtTimer); stageEl.classList.remove("foeturn", "beastturn", "won", "fled"); render(); }
 
 /**
  * ターンが終わったら、次のラウンドの画面にする前に、「敵のターン」の帯 → 敵の攻撃、の順に見せる。見せる物が無ければ false。画面を押せば、すぐ進む（onClick）。
@@ -1108,16 +1110,10 @@ function showFoeTurn(): boolean
     sweepHand(stageEl);                                   // 手札が捨て札へ飛ぶのは、敵が動く前（変更前は、次のラウンドの画面になってから、敵の攻撃のあとに飛んでいた）
     stageEl.querySelector(".ask")?.remove();              // 「ターンを終える？」の聞き返し
     stageEl.classList.add("foeturn");                     // 手札とボタンを消し、ふちを赤くする（style.css）
-    const btn = stageEl.querySelector<HTMLElement>("[data-act=end]"), bar = stageEl.querySelector(".bar");
-    const tell = (text: string): void =>
-    {
-        if (btn) { btn.className = "btn"; btn.textContent = text; mountStones(stageEl); }
-        if (bar && who === ME) bar.textContent = text + "（画面を押すと、とばせる）";      // 観戦中は「観戦中」の文を残す
-    };
     // 召喚獣は、持ち主の番の終わりに動く。先に見せてから、「敵のターン」の帯を出す（いっしょに出すと、帯が霊の動きを隠す）
     const beast = sore ? beastsStrike(stageEl, i => who === ME ? markOf(i) : foeMark(i)) : { hit: 0, last: 0, all: 0 }, first = beast.all * 1000;      // ボスの絵がまだ無いときの場所は、自分の戦いからしか分からない
-    const foeSide = (): void => { stageEl.classList.remove("beastturn"); tell("敵のターン"); showBand(stageEl, "foe", prev.round); };
-    if (first) { stageEl.classList.add("beastturn"); tell("召喚獣の番"); later(first, foeSide); } else foeSide();
+    const foeSide = (): void => { stageEl.classList.remove("beastturn"); tellTurn("敵のターン", who); showBand(stageEl, "foe", prev.round); };
+    if (first) { stageEl.classList.add("beastturn"); tellTurn("召喚獣の番", who); later(first, foeSide); } else foeSide();
     if (sore) later(first ? beast.hit * 1000 : FOE_TURN.sore, hurtFoes);
     later(first + FOE_TURN.strike + (sore && !first ? FOE_TURN.soreMore : 0), () =>
     {
@@ -1132,6 +1128,35 @@ function showFoeTurn(): boolean
             if (top) top.textContent = String(Math.max(0, hp));
         });
         later(hit * 1000 + FOE_TURN.after, endFoeTurn);
+    });
+    return true;
+}
+
+/** ターン終了のボタンと、下の帯に、いま見せている番を書く。who＝見ている戦いの人（観戦中は「観戦中」の文を残す） */
+function tellTurn(text: string, who: number): void
+{
+    const btn = stageEl.querySelector<HTMLElement>("[data-act=end]"), bar = stageEl.querySelector(".bar");
+    if (btn) { btn.className = "btn"; btn.textContent = text; mountStones(stageEl); }
+    if (bar && who === ME) bar.textContent = text + "（画面を押すと、とばせる）";
+}
+
+/**
+ * 残っていた敵（off 番）が、敵の番に飛んで逃げて、戦いが終わった（あばら烏）。「敵のターン」の帯 → 飛んで行く動き、の順に見せてから、次の画面へ進む。
+ * 見せないと、ターンを終えたとたんに地図へ変わって、何が起きたか分からない。画面を押せば、すぐ進む（showFoeTurn と同じ。onClick）
+ */
+function showEscape(off: readonly number[]): boolean
+{
+    if (!canLeave(off)) return false;
+    const later = (ms: number, f: () => void): void => void foeTurn.push(window.setTimeout(f, ms));
+    foeTurnAt = performance.now();
+    cancelHand(); sweepHand(stageEl); stageEl.querySelector(".ask")?.remove();
+    stageEl.classList.add("foeturn"); tellTurn("敵のターン", ME); showBand(stageEl, "foe", drawn?.round ?? 1);
+    later(FOE_TURN.strike, () =>
+    {
+        const bar = stageEl.querySelector(".bar");
+        stageEl.classList.add("won", "fled"); tellFled(stageEl, off, foeMark);      // 敵の次の行動の印・ボタンと、敵の体力の棒・名前・札を消す（style.css）
+        if (bar) bar.textContent = app.msg;
+        later(foesLeave(off) * 1000 + FOE_TURN.guard, endFoeTurn);
     });
     return true;
 }

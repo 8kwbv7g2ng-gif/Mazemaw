@@ -31,7 +31,7 @@ URL：`https://raw.githubusercontent.com/8kwbv7g2ng-gif/mazemaw/main/docs/handof
 - 2026-12-24 #13 #11 戦闘に、合成の動き（錬金のように。レシピのカードは虹の光で格上に。ユーザーの希望）・エネルギーが増えたときの動き・敵の状態異常のマーク（出血・毒・弱体・しびれ・隙）を、Code が仮の見た目で入れた（動きは `src/client/battlefx.ts`、錬成陣は `alchemy.ts`、マークは `marks.ts`・`ailmarks.ts`、色は `skin.ts` の `ail`）。2026-12-25 ラウンドと、敵・自分のターンの区切りの帯も、仮の見た目で入れた（`turnband.ts`）。2026-12-25 #11 戦闘の手札を、ふだんは小さく、持ち上げると大きく見える形にした（ユーザーの指示。並べ方 `src/client/handfan.ts`、引く・出る動き `handfx.ts`、持ち上げる操作と矢印 `handdrag.ts`、数字は `skin.ts` の `HAND`）。見た目は仮。Design への依頼はまだ無い
 - 2026-12-24 #28 商人の店を「迷宮の露店」にし（`src/client/shopview.ts`）、布の奥に、商人5人のだれかが立つようにした（どちらもユーザーが見本から決定）。宝箱の画面も、同じ作りにそろえた（`chestview.ts`）。品物の絵は上の決まりのもの。敷き布・宝箱は Code がコードで描いた（`inkart.ts`）。商人の絵は仮：清書したら `src/client/art/shop_<商人>_<階>.webp`（1600×900。商人は左から3分の1の所）を同じ名前で差し替える
 - 2026-12-24 戦いのあとの報酬画面を、ユーザーが選んだ「床に落ちた物」で作った（絵は `src/client/loot.ts`、画面は `app.ts` の `rewardHtml`、見本は `Tools/style-samples/reward-look/` の E）。レリックの絵は、#28 のイラストを使う。2026-12-25 #76 ボスに勝ったあと、合成したカードを1枚残す画面も、モックなしの仮の見た目で足した（`src/client/keepview.ts`）
-- 2026-12-26 #10 #11 1階の敵を、新しい33体（ふつう30・ボス3）に作り直して入れた（案は `Tools/style-samples/foe-look/`。ユーザーが「絵はこのまま」と決定）。強みの札・知らせの言葉・使えないカードの見た目は、Code の仮（`src/client/traitview.ts`・`newsfx.ts`・`cardview.ts`）。Design への依頼は無し
+- 2026-12-26 #10 #11 1階の敵を、新しい33体（ふつう30・ボス3）に作り直して入れた（案は `Tools/style-samples/foe-look/`。ユーザーが「絵はこのまま」と決定）。2階も、2026-12-27 に33体へ作り直して入れた。強みの札・知らせの言葉・使えないカードの見た目・2つの道具を選ぶボタン・骨のおりは、Code の仮（`src/client/traitview.ts`・`newsfx.ts`・`cardview.ts`・`traitart.ts`）。Design への依頼は無し
 
 ## Code → ユーザー / Design → ユーザー（質問・報告）
 

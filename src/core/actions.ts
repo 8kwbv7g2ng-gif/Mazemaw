@@ -45,8 +45,8 @@ export type Action =
 export const ACTS = ["hit", "cast", "guard", "hurt"] as const;
 export type Act = typeof ACTS[number];
 /** 操作した本人に見せる知らせ（状態には入らない。画面のひとことと、ふわっと出る文字） */
-/** fx＝浮かぶ数字。sub＝数字の下に小さく出す文字（大技で付いた効果）。foes＝こちらの攻撃が当たった敵の番号（狙った敵が先） */
-export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy"; sub?: string; act?: Act; foes?: number[] }; ev?: EventResult; boom?: number }
+/** fx＝浮かぶ数字。sub＝数字の下に小さく出す文字（大技で付いた効果）。foes＝こちらの攻撃が当たった敵の番号（狙った敵が先）。戦いが終わると、戦いの記録ごと消えるので、そのとき見せる物も、ここで伝える：boom＝最後の敵がはじけて減った体力、fled＝飛んで逃げた敵の番号 */
+export interface Note { msg: string; log?: string; fx?: { text: string; side: "me" | "enemy"; sub?: string; act?: Act; foes?: number[] }; ev?: EventResult; boom?: number; fled?: number[] }
 /** ？イベントで選んだあとに見せる結果。id＝イベント、story＝結果の文、gains＝増えたり減ったりしたもの、fight＝このあと戦いになる。見せるのは本人の画面だけで、ほかの人は待たせない */
 export interface EventResult { id: string; story: string[]; gains: string[]; fight: boolean }
 export type ActResult = { ok: true; note: Note } | { ok: false; reason: string };
@@ -355,9 +355,9 @@ function resolveRound(run: Run, b: Battle, p: number): ActResult
     const rolled = dice === undefined ? "" : dice ? "さいころは当たり！ " : "さいころははずれ。次の番に1枚多く引く。";   // 勝負勘
     if (defeated(b))                                                 // 出血や反撃で、敵が倒れた
     {
-        const boom = boomOf(b), gone = allFled(b), got = win(run, b);
+        const boom = boomOf(b), gone = allFled(b), off = foeHps(b).map((_, i) => i).filter(i => foeHp(b, i).t?.fled), got = win(run, b);
         const t = rolled + (gone ? "敵に逃げられた。" : "敵が倒れた！") + (boom ? " " + boom.text + "。" : "") + (got ? " " + got : "");
-        return yes({ msg: t, log: t, ...(boom ? { boom: boom.n } : {}) });
+        return yes({ msg: t, log: t, ...(boom ? { boom: boom.n } : {}), ...(off.length ? { fled: off } : {}) });
     }
     const d = r.damage[p] ?? 0, hurt = r.hurt?.[p] ?? 0, got = r.got?.[p] ?? [], names = Array.from(new Set(got.map(f => fxName(f.k))));
     const tell = [rolled + (d ? "敵の攻撃！ " + d + " ダメージをくらった" : "守りで、攻撃を完全に防いだ！"), ...(hurt ? ["出血・毒で " + hurt + " ダメージ"] : []), ...(r.drained ? ["敵の体力が " + r.drained + " 回復した"] : []),

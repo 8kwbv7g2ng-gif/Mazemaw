@@ -1,7 +1,7 @@
 // 敵の強みが起こしたことを知らせる、短い言葉（「ひらり」「分かれた」など）を、その敵の上に浮かべる。強みのせいで体力が減ったときは、自分の上にも、数を浮かべる。
 // 何を出すかは newsplan.ts。ここは、画面に置くだけ。見た目は仮（2026-12-26）
 import type { Battle } from "../core";
-import { boomFloats, floatsOf, type Float, isFresh, ME_SIDE, type Told } from "./newsplan";
+import { boomFloats, fledFloats, floatsOf, type Float, isFresh, ME_SIDE, type Told } from "./newsplan";
 import { FIELD, HUD, NEWS } from "./skin";
 import type { Mark } from "./spells";
 
@@ -21,6 +21,12 @@ export function mountNews(stage: HTMLElement, b: Battle | null, who: number, pla
 export function tellBoom(stage: HTMLElement, i: number, n: number, wait: number, foot: Mark | null): void
 {
     for (const f of boomFloats(i, n)) drop(stage, f, wait + NEWS.boom, () => foot);
+}
+
+/** 飛んで逃げた敵（slots 番）の上に、「逃げた」を出す */
+export function tellFled(stage: HTMLElement, slots: readonly number[], at: (i: number) => Mark | null): void
+{
+    for (const f of fledFloats(slots)) drop(stage, f, 0, at);
 }
 
 function drop(stage: HTMLElement, f: Float, wait: number, at: (i: number) => Mark | null): void

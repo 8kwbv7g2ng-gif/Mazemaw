@@ -104,6 +104,8 @@ function parseNote(x: unknown): Note | undefined
     const ev = parseResult(x.ev);
     if (ev) n.ev = ev;
     if (int(x.boom)) n.boom = Math.max(0, Math.min(999, x.boom as number));
+    const fled = Array.isArray(x.fled) ? x.fled.filter(i => int(i) && (i as number) >= 0 && (i as number) < 10).slice(0, 10) as number[] : [];
+    if (fled.length) n.fled = fled;
     return n;
 }
 

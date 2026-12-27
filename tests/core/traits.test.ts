@@ -376,7 +376,7 @@ describe("敵の強み：全体の決まり", () =>
                 {
                     b.hp[0] = 40; st(b).block = 60; const want = previewPets(b), r = endRound(b, rng); wins += Number(want.won);
                     if (want.won) { expect(defeated(b), e.id).toBe(true); expect(r.damage, e.id).toEqual({}); }              // 敵が行動する前に、戦いが終わる
-                    if (!want.won && defeated(b)) expect(["melt"], e.id).toContain(e.trait!.k);                              // 獣のほかで倒れるのは、自分でとける敵だけ
+                    if (!want.won && defeated(b)) expect(["melt", "thief"], e.id).toContain(e.trait!.k);                              // 獣のほかで戦いが終わるのは、自分でとける敵と、飛んで逃げる敵だけ
                     expect((b.news ?? []).filter(x => x.k === "dodge").length, e.id).toBe(want.hits.filter(x => x.miss).length);
                     if (!defeated(b)) beginRound(b, rng, {});
                 }

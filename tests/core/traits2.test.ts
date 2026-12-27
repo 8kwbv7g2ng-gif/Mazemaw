@@ -2,7 +2,7 @@
 // 数字は、強さの調整で変わるので、できるだけデータから読む
 import { describe, expect, it } from "vitest";
 import {
-    type Battle, type Card, type Run, actsOf, applyAction, barsOf, cardRefusal, cardStop, cagedOf, defeated, enemiesFor, endRound, foeCount, foeHp, foeHps, goalOf, intentOf, isCaged, junkCard, liveFoes, mateOf, mergeInHand, newRun, orbOf, parseAction, parseSave,
+    type Battle, type Card, type Note, type Run, PROTOCOL_VERSION, actsOf, applyAction, barsOf, cardRefusal, cardStop, cagedOf, defeated, enemiesFor, endRound, foeCount, foeHp, foeHps, goalOf, intentOf, isCaged, junkCard, liveFoes, mateOf, mergeInHand, newRun, orbOf, parseAction, parseMsg, parseSave,
     previewHits, roadOf, serialize, setBossLeft, skillNow, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
 import { D, T, boss, dmgOf, hit, meet, next, news, rng, st, upTo, use } from "./meet";
@@ -157,6 +157,15 @@ describe("2階の敵の強み：手札にいたずら", () =>
         const back = JSON.parse(JSON.stringify(r)) as Run, bb = back.solo[0]!; st(bb).hand = [card(999)]; st(bb).energy = 3; expect(applyAction(back, 0, { t: "card", i: 0 }).ok).toBe(true); expect(back.members[0]!.coin).toBeGreaterThanOrEqual(100 + t.n!); expect(back.ev[0]?.type).toBe("reward");
         for (let k = 0; k < 9 && r.solo[0]; k++) pay(); expect(r.solo[0] ?? null).toBeNull(); expect(m.coin).toBe(100 - t.n! * (t.turns! - 2)); expect(r.ev[0]).toBeUndefined(); expect(b.turn).toBe(t.turns);
         const poor = fight("b27"); poor.b.purse = { 0: 3 }; poor.r.members[0]!.coin = 3; st(poor.b).block = 0; applyAction(poor.r, 0, { t: "end" }); expect(poor.b.enemy.t?.loot).toEqual({ 0: 3 });
+    });
+    it("あばら烏：逃げて戦いが終わったら、どの敵が逃げたかを、結果に付ける（飛んで行く所を、本人の画面で見せるため）。倒したときは付けない", () =>
+    {
+        const { r, b } = fight("b27"); let note: Note | null = null;
+        for (let k = 0; k < 9 && r.solo[0]; k++) { st(b).block = 99; const got = applyAction(r, 0, { t: "end" }); if (got.ok) note = got.note; }
+        expect(note!.msg).toContain("逃げられた"); expect(note!.fled).toEqual([0]);
+        const sent = (n: unknown): number[] | undefined => { const m = parseMsg({ v: PROTOCOL_VERSION, t: "state", run: {}, note: n }); return m?.t === "state" ? m.note?.fled : [-1]; };
+        expect(sent(note)).toEqual([0]); expect(sent({ msg: "", fled: [2, -1, 1.5, "0", 99] })).toEqual([2]); expect(sent({ msg: "", fled: "0" })).toBeUndefined();
+        const won = fight("b27"); st(won.b).hand = [card(999)]; st(won.b).energy = 3; const got = applyAction(won.r, 0, { t: "card", i: 0 }); expect(got.ok && got.note.fled).toBeUndefined();
     });
     it("あばら烏：戦いに入ったときのコインを覚える。ほかの敵のときは、覚えない", () =>
     {

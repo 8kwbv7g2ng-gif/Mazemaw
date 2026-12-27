@@ -115,6 +115,12 @@ function threat(b: Battle, i: number, turns: number): number
 }
 /** 番ごとに、どれくらいのダメージで、敵の強みが止まるか（ころぶ・ほどける）。届くなら、その分だけ来るダメージが減る */
 const calmed = (b: Battle, i: number, dpt: number): number => { const tr = foeDef(foeHp(b, i).id)?.trait, near = Math.min(1, dpt / Math.max(1, tr?.min ?? 1)); return tr?.k === "charge" ? 1 - near * 0.45 : tr?.k === "coil" ? 1 - near * 0.6 : 1; };
+/** 倒したあとに、もう1度起き上がってくる分の体力。これを戦いの長さに数えないと、「倒すと、敵の体力が増える」と見えて、あと一撃の敵を、いつまでも倒さない（2026-12-27。死化粧師と、5843番も続いた） */
+function again(b: Battle, i: number): number
+{
+    const f = foeHp(b, i), tr = foeDef(f.id)?.trait;
+    return tr?.k === "rebuild" ? foeDef(tr.to)?.max ?? 0 : tr?.k === "revive" && !f.t?.spent && foeCount(b) <= 1 ? f.max * (tr.pct ?? 50) / 100 : 0;
+}
 /** 倒しきるまでに要るダメージ（体力に、強みで余分にかかる分を足す）。each＝1回に当てるダメージの、おおよその大きさ */
 function toFell(b: Battle, i: number, dpt: number, each: number, rough: number): number
 {
@@ -131,12 +137,11 @@ function toFell(b: Battle, i: number, dpt: number, each: number, rough: number):
         case "swarm": return f.hp * Math.max(1, Math.min(2.5, each / part)) + wall;         // 1回で1匹までなので、大きい一撃はむだになる
         case "mend": return f.hp * 1.3 + wall;
         // ---- 2階 ----
-        case "rebuild": return f.hp + (foeDef(tr.to)?.max ?? 0) + wall;                     // 骨の山まで壊す
+        case "rebuild": case "revive": return f.hp + again(b, i) + wall;                    // 骨の山まで壊す／もう1度起き上がった分まで倒す
         case "mist": return f.hp * (each >= (tr.n ?? 0) * 1.4 ? 1.1 : each >= (tr.n ?? 0) ? 1.4 : 2.4) + wall;
         case "fluff": return f.hp + Math.min((f.t?.lv ?? tr.n ?? 0) * each * 0.5, f.hp) + wall;
         case "fade": return f.hp * each / Math.max(1, each - hardOf(b, i) * 0.5) + wall;
         case "antler": return f.hp + (f.t?.lv ?? tr.n ?? 0) * each * 0.6 + wall;
-        case "revive": return f.hp + (f.t?.spent || foeCount(b) > 1 ? 0 : f.max * (tr.pct ?? 50) / 100) + wall;
         case "medic": return f.hp + Math.min(f.t?.lv ?? tr.n ?? 0, rough) * (tr.heal ?? 0) * 0.6 + wall;
         case "melt": return Math.max(1, f.hp - Math.ceil(f.max / Math.max(1, tr.turns ?? 1)) * Math.min(4, rough) * 0.7);      // 待てば、ひとりでに減る
         default: return f.hp + wall;
@@ -198,7 +203,7 @@ function worth(b: Battle, c: Ctx): number
         return WON + v;
     }
     let left = 0, inc = 0, soft = 0;                                          // 残りの敵の体力／1番に来るダメージ／弱体・しびれで減る分
-    const rough = Math.max(1, Math.min(8, live.reduce((n, i) => n + foeHp(b, i).hp, 0) / c.dpt + 0.5));
+    const rough = Math.max(1, Math.min(8, live.reduce((n, i) => n + foeHp(b, i).hp + again(b, i), 0) / c.dpt + 0.5));
     const each = c.dpt / 3 / c.hits;                                          // 攻撃1回の、おおよその大きさ
     for (const i of live)
     {
@@ -250,6 +255,7 @@ function worth(b: Battle, c: Ctx): number
         left += 2 * to.max * f.max * (tr.toPct ?? 100) / ((foeDef(f.id)?.max ?? f.max) * 100); inc += 2 * to.pat.reduce((n, x) => n + x[0], 0) / to.pat.length;
     }
     if (live.every(i => foeDef(foeHp(b, i).id)?.trait?.k === "cap")) once = Math.min(once, 15);      // 1つの番に減る量に上限がある敵には、ためた一撃がむだになる（ためるほど、もうすぐ勝てると思いこんで、攻めなくなった）
+    once = Math.min(once, Math.max(...live.map(i => foeHp(b, i).hp + (foeHp(b, i).block ?? 0))));                                          // ためた一撃で減らせるのは、1体の、いまの体力まで（起き上がった後の分は減らせない。これが無いと、ためすぎた人が、もう勝った気になって、攻めなくなる）
     const need = Math.max(0, left - once) / (c.dpt + more), turns = Math.max(0.3, need) + need * Math.max(0, b.turn - 25) * 0.05;      // 25番をこえたら、少しずつあせる（人は、守るだけの番を何十回も続けない。変更前は、負けない相手の前で、いつまでも待つことがあった）
     const hurt = Math.max(inc * 0.12, c.dpt * 0.15, inc * 0.75 - save);        // 守りを足しても、長引けば少しは損をする
     // 「1度だけ立ち上がる」は、これから受けそうなダメージの分だけの値打ち。いつも同じ値打ちにすると、使わずに勝つのを惜しんで、弱い敵を残して待ち続ける

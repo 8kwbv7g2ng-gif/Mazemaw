@@ -44,6 +44,8 @@ export function floatsOf(b: Battle, who: number, whoOf: (p: number) => string): 
 
 /** 最後の敵（i 番）が、倒れるときにはじけた（ふくれ胞子）。戦いの記録はもう無いので、結果（Note の boom＝減った体力）から作る */
 export const boomFloats = (i: number, n: number): Float[] => stack([{ i, text: "はじけた", good: false, order: 0 }, ...(n > 0 ? [{ i: ME_SIDE, text: "－" + n, good: false, order: 0 }] : [])]);
+/** 飛んで逃げた敵（slots 番）で、戦いが終わった。はじけたときと同じく、結果（Note の fled）から作る */
+export const fledFloats = (slots: readonly number[]): Float[] => slots.map(i => ({ i, text: "逃げた", good: false, row: 0, order: 0 }));
 
 /** 知らせの文のうち、下の帯に足す分。長いと帯からはみ出すので、入るところまで。次にすることが変わる知らせ（must。つかまれたなど）を、先に入れる */
 export function newsLine(b: Battle, before: string, whoOf: (p: number) => string): string
