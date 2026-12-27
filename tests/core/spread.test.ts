@@ -28,18 +28,16 @@ const joins = (team: Spec[]): boolean => team.filter(e => e.id === "a1").length 
 
 describe("群れの大技をずらす", () =>
 {
-    it("どの組み合わせ（2体・3体）でも、大技は1番に1体まで。どの敵も、いつかは大技を出す", () =>
+    // 階ごと・2体と3体で、テストを分ける。まとめると、GitHub の遅い機械で、1つのテストの制限（5秒）ぎりぎりになった（変更前は、1つで全部）
+    for (const [n, all] of floors.entries()) for (const size of [2, 3]) it((n + 1) + "階のどの" + size + "体でも、大技は1番に1体まで。どの敵も、いつかは大技を出す", () =>
     {
-        const rng = new Rng(7);
-        for (const all of floors)
+        const rng = new Rng(7 + n), list = all.filter(e => !e.alone), pairs = list.flatMap(x => list.map(y => [x, y]));
+        const trios = Array.from({ length: 1000 }, (_, i) => (list.length > 10 ? [rng.pick(list), rng.pick(list), rng.pick(list)] : [list[Math.floor(i / 100)]!, list[Math.floor(i / 10) % 10]!, list[i % 10]!]));      // 1・2階は20種より多く、3体の全部の組み合わせは多すぎるので、くじで1000組
+        for (const team of size === 2 ? pairs : trios)
         {
-            const list = all.filter(e => !e.alone), trios = Array.from({ length: 1000 }, (_, i) => (list.length > 10 ? [rng.pick(list), rng.pick(list), rng.pick(list)] : [list[Math.floor(i / 100)]!, list[Math.floor(i / 10) % 10]!, list[i % 10]!]));      // 1階は25種いて、全部の組み合わせは多すぎるので、くじで1000組
-            for (const team of [...list.flatMap(x => list.map(y => [x, y])), ...trios])
-            {
-                const b = pack(team), log = watch(b, 16), name = team.map(e => e.name).join("・");
-                expect(Math.max(...log.map(t => t.filter(f => f[1]).length)), name).toBeLessThanOrEqual(1);
-                team.forEach((e, i) => { if (e.pat.length > 1 && !joins(team) && e.id !== "b27") expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2); });      // あばら烏は、5番めに逃げるので、出せないこともある。並びが1つだけの敵の大技は、強みしだい（けずられたとき、火がそろったときなど）
-            }
+            const b = pack(team), log = watch(b, 16), name = team.map(e => e.name).join("・");
+            expect(Math.max(...log.map(t => t.filter(f => f[1]).length)), name).toBeLessThanOrEqual(1);
+            team.forEach((e, i) => { if (e.pat.length > 1 && !joins(team) && e.id !== "b27") expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2); });      // あばら烏は、5番めに逃げるので、出せないこともある。並びが1つだけの敵の大技は、強みしだい（けずられたとき、火がそろったときなど）
         }
     });
     it("延ばした敵は、直前の行動をもう1回してから、次の番に大技を出す", () =>

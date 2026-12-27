@@ -384,10 +384,11 @@ describe("敵の強み：全体の決まり", () =>
             }
         });
     });
-    it("大技は、ほかの敵の大技と、同じ番に重ならない（どの2体・3体でも。何回か当てながら戦う）", () =>
+    // 階ごと・2体と3体で、テストを分ける。まとめると、GitHub の遅い機械で、1つのテストの制限（5秒）をこえた（変更前は、1つで全部）
+    for (const floor of [0, 1]) for (const size of [2, 3]) it("大技は、ほかの敵の大技と、同じ番に重ならない（" + (floor + 1) + "階の、どの" + size + "体でも。何回か当てながら戦う）", () =>
     {
-        let seed = 1;
-        for (const floor of [0, 1]) for (const list of [enemiesFor(floor).filter(e => !e.alone)]) for (const x of list) for (const y of list) for (const team of [[x, y], [x, y, list[(seed = seed * 7 % 31) % list.length]!]])
+        let seed = 1; const list = enemiesFor(floor).filter(e => !e.alone);
+        for (const x of list) for (const y of list) for (const team of [size === 2 ? [x, y] : [x, y, list[(seed = seed * 7 % 31) % list.length]!]])
         {
             const b = meet(team.map(e => e.id));
             for (let k = 0; k < 8 && !defeated(b); k++) { const n = liveFoes(b).filter(i => skillNow(b, i) !== null).length; expect(n, team.map(e => e.name).join("・") + " " + b.turn).toBeLessThanOrEqual(1); hit(b, 2, k % team.length); b.hp[0] = 40; if (!defeated(b)) next(b, 50); }
