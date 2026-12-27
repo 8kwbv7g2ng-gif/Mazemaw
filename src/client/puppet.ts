@@ -24,7 +24,7 @@ type Item = "item" | "item2";
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
 export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL"; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string }
 /** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
-export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; flip?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
 export interface Veil { veil: string; a: V; b: V; foot: number; hang: [Arm, Arm]; long: number }
@@ -75,7 +75,7 @@ export interface Cast
     always?: (f: Lamp, b: Body) => void;             // 動きの間も、待っている間も、いつも出ている光（水晶玉・灯火・びんのけむり）
 }
 
-const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）
+const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8, DRESS = 2.2;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）
 /** 枠を置く場所と大きさ（hero.ts の PLACE と同じ）。描く範囲は、舞台の整数の場所にする（ブラウザが、絵の枠を整数に丸めるため、半端だと立ち絵からずれる） */
 const PLACE = { left: 166, top: 62, k: 111 / 260 }, NEAR = [90, 10, 290, 230] as const, WIDE = [0, 0, 800, 264] as const;
 const PX = 3;                                      // 舞台の1px を、何画素で描くか
@@ -157,12 +157,12 @@ class Cloth
 }
 
 const VERT = "attribute vec2 p;attribute vec2 q;attribute vec4 m;uniform vec4 view;varying vec2 v;varying vec4 k;varying float y;void main(){v=q;k=m;y=p.y;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
-// k＝（根元からの距離, 中心線からの距離, 縮んだ度合い, たるみの向きと強さ）。服でない部品は、根元からの距離が -900 より小さい。sink＝この高さより下は描かない（影に沈むとき）
+// k＝（根元からの距離, 中心線からの距離, 縮んだ度合い, たるみの向きと強さ）。服でない部品は、根元からの距離が -900 より小さい。cut＝描く高さの、上と下（影に沈むときは、床より下を描かない。服を着せていくときは、線の上と下を分ける）
 // もとの絵のシワ（線）は、絵を読む所を少しずらして流す。曲げて縮んだ所と、たるんだ所には、新しいシワの線を足す
-const FRAG = `precision highp float;varying vec2 v;varying vec4 k;varying float y;uniform sampler2D tex;uniform float t,sink;uniform vec2 px;
+const FRAG = `precision highp float;varying vec2 v;varying vec4 k;varying float y;uniform sampler2D tex;uniform float t;uniform vec2 cut,px;
 float crease(float x,float w){return smoothstep(1.-w,1.,sin(x));}
 void main(){
-  if(y>sink)discard;
+  if(y<cut.x||y>cut.y)discard;
   if(k.x<-900.){gl_FragColor=texture2D(tex,v);return;}
   vec2 w=vec2(sin(k.x*.19+t*1.7+k.w*.8)+.6*sin(k.y*.33-t*1.1),.7*sin(k.y*.27+k.x*.11+t*1.3+k.w*.6))*(.45+.4*min(abs(k.w),2.5));
   vec4 c=texture2D(tex,v+w*px);
@@ -532,7 +532,7 @@ export class Puppet
             let i = part.first * 2, j = part.first * 4;
             if (hide) { for (const _ of spots) { out[i++] = -9999; out[i++] = -9999; } continue; }
             const l = cloth ? live ? cloth.line() : this.still(cloth, s) : part.line ? this.lineOf(part.line, s) : null, solid = l || part.legs ? null : this.rigid(fix, s), across = live ? cloth?.across : undefined, flutter = cloth?.d.flutter ?? 0, slack = live ? this.slack.get(part) : undefined;
-            if (part.legs) { this.robe(part, s, out, live); continue; }
+            if (part.legs) { this.robe(part, s, out, live); this.fall(part, s, o, out); continue; }
             const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7, sag = live ? this.sag.get(part)?.a ?? 0 : 0;
             for (const q of spots)
             {
@@ -560,7 +560,15 @@ export class Puppet
                 out[i++] = r[0]; out[i++] = r[1];
                 if (live) { this.mat[j++] = l && (slack || flutter) ? q[0] : -9999; this.mat[j++] = q[2]; this.mat[j++] = squeeze; this.mat[j++] = push; }
             }
+            this.fall(part, s, o, out);
         }
+    }
+    /** 中の人がばらばらになって、床へくずれ落ちる服（動きの数字の heap。0〜1） */
+    private fall(part: Part, s: Skeleton, o: Pose, out: Float32Array): void
+    {
+        const k = (o.dress ?? 0) > 0.01 ? 0 : o.heap ?? 0;
+        if (k <= 0.01 || part.fix.bare || part.fix.on === "item" || part.fix.on === "item2") return;
+        for (let i = part.first * 2; i < (part.first + part.spots.length) * 2; i += 2) { out[i] = s.hip[0] + ((out[i] as number) - s.hip[0]) * (1 + 0.42 * k); out[i + 1] = this.floor - (this.floor - (out[i + 1] as number)) * (1 - 0.865 * k); }
     }
     /** ローブや長いスカート：腰の近くは腰に、すそは両足に付ける。足を開くと、すそも広がる。横の向きは変えないので、すそは床と平らなまま（寝たときだけ、体といっしょに回す） */
     private robe(part: Part, s: Skeleton, out: Float32Array, live: boolean): void
@@ -758,9 +766,17 @@ export class Puppet
         g.enable(g.SCISSOR_TEST); g.scissor(left, low, Math.ceil((x1 - x0) * sx) + 16, Math.ceil((y1 - y0) * sy) + 16);
         const lit = this.relight.begin();
         this.use(this.prog, this.verts);
-        g.uniform1f(g.getUniformLocation(this.prog, "t"), this.time); g.uniform1f(g.getUniformLocation(this.prog, "sink"), this.shift[1] > 1 ? this.floor : 9999);      // 影に沈む間は、床より下を描かない
+        const cut = (top: number, low: number): void => { g.uniform2f(g.getUniformLocation(this.prog, "cut"), top, low); }, dress = (this.pose.bn ?? 0) > 0.5 ? this.pose.dress ?? 0 : 0;
+        g.uniform1f(g.getUniformLocation(this.prog, "t"), this.time); cut(-9999, this.shift[1] > 1 ? this.floor : 9999);      // 影に沈む間は、床より下を描かない
         g.uniform2f(g.getUniformLocation(this.prog, "px"), (im.uv[2] as number) / im.w, (im.uv[3] as number) / im.h);      // 枠の1あたりの、画像の中での長さ
-        g.drawElements(g.TRIANGLES, all, g.UNSIGNED_SHORT, 0);
+        if (dress > 0.01)
+        {
+            // 服を、床から上へ着せていく。線より下は服を着た体、上は骨（骨の部品は、並びの最後にまとめて書いてある）
+            const line = this.floor - DRESS * dress * this.data.per, body = this.parts.reduce((n, p) => n + (p.fix.bare ? 0 : p.count), 0);
+            cut(line, 9999); g.drawElements(g.TRIANGLES, body, g.UNSIGNED_SHORT, 0);
+            cut(-9999, line); g.drawElements(g.TRIANGLES, all - body, g.UNSIGNED_SHORT, body * 2);
+        }
+        else g.drawElements(g.TRIANGLES, all, g.UNSIGNED_SHORT, 0);
         if (lit) this.relight.end();
         g.disable(g.SCISSOR_TEST);
     }

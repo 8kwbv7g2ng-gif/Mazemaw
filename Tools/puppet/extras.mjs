@@ -21,5 +21,7 @@ export const EXTRA = {
   nero: ({ Q, S, per }) => ({ book_a: -(Q.ba - S.ba), mono_x: (Q.spec ?? 0) * 0.02 * per, mono_y: (Q.spec ?? 0) * 0.045 * per }),
   // ジャックの帽子と、コイン（奥の手の指先から、手の甲へ）
   jack: a => ({ ...cap(a, [276, 118]), coin_x: ((a.Q.cp ?? [.02, .135])[0] - .02) * a.per, coin_y: -((a.Q.cp ?? [.02, .135])[1] - .135) * a.per }),
+  // カルロのあご（開くほど、下へ回る）
+  carlo: ({ Q }) => ({ jaw_a: (Q.jaw ?? 0) * 16 }),
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };

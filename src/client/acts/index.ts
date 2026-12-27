@@ -2,6 +2,7 @@
 import type { Cast } from "../puppet";
 import { BERTA } from "./berta";
 import { DARIO } from "./dario";
+import { CARLO } from "./carlo";
 import { JACK } from "./jack";
 import { KANNA } from "./kanna";
 import { KIRI } from "./kiri";
@@ -13,4 +14,4 @@ import { YOHAN } from "./yohan";
 import { ZAKURO } from "./zakuro";
 import { ZANKU } from "./zanku";
 
-export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE, nero: NERO, jack: JACK };
+export const CASTS: Record<string, Cast> = { kiri: KIRI, zakuro: ZAKURO, kanna: KANNA, zanku: ZANKU, noa: NOA, dario: DARIO, berta: BERTA, rei: REI, yohan: YOHAN, kuroe: KUROE, nero: NERO, jack: JACK, carlo: CARLO };

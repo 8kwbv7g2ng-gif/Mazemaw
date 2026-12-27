@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { ALL } from "../pose-guides/all20/src/all.mjs";
 import { LEN, TIPS, clip, joints, sample, v as V3 } from "../pose-guides/all20/src/body.mjs";
 import { EXTRA } from "./extras.mjs";
+import { pieces } from "./pieces.mjs";
 import { add, clamp, follow, joint, len, locate, mix, near, rot, smooth, spine, sub, way } from "../../src/client/bones.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ART = join(HERE, "../../src/client/art/puppet");
@@ -96,14 +97,16 @@ export function bakeOne(id) {
     }
     for (const [{ n, k, slip, rest }, s, d, D] of [[things[0], Q.s, Q.d, Q.D], [things[1], Q.bs, Q.bd, Q.B]]) {
       const hand = [o[k + "wx"], o[k + "wy"]], g = add(hand, unit(o[k + "a"]), arm0[k].hold), slid = slip && s < 0 ? rot(slip, tilt[n] - rest).map(v => v * Math.min(1, -s * per / len(slip))) : unit(tilt[n]).map(v => v * -s * per), p = sub(mix(add(arm[k].g, slid), world(D), clamp(d)), g); o[n + "a"] = tilt[n]; o[n + "x"] = p[0]; o[n + "y"] = p[1]; }      // 場所は、手のひらからのずれ
+    const seen = { hip, neck, skull, ...Object.fromEntries([main, off].map(k => [k, [arm[k].s, [o[k + "ex"], o[k + "ey"]], [o[k + "wx"], o[k + "wy"]]]])) };
     for (const [k, s, f, f0] of [["fR", "R", Q.rf, S.rf], ["fL", "L", Q.lf, S.lf]]) {
       const q = leg0[k], hj = flat(V3.sub(J["hj" + s], J.hip)), dh = sub(hj, rot(q.hj, ca)).map(v => v * per * 0.6), h = add(add(hip, rot(sub(q.h, hip0), pa)), dh), an = J["an" + s], tv = flat(V3.sub(J["kn" + s], J["hj" + s])), sv = flat(V3.sub(an, J["kn" + s]));
       const stood = [q.a[0] + (an[0] - q.an[0]) * per, q.a[1] - (an[1] - q.an[1]) * per], free = add(add(h, tv, q.lt / LEN.thigh), sv, q.ls / LEN.shin), t = mix(mix(stood, free, kneel[s]), [free[0], Math.min(q.a[1], (stood[1] + free[1]) / 2)], lie);      // 立っている足は床の場所から、寝ている足とひざをついた足は、体から決める
       const l1 = Math.max(0.3, len(tv) / LEN.thigh) * q.lt, l2 = Math.max(0.3, len(sv) / LEN.shin) * q.ls, d = len(sub(t, h)), most = (l1 + l2) * 1.08, a = d > most ? add(h, sub(t, h), most / d) : t, same = Math.exp(-((Math.hypot(len(sub(tv, q.tv)), len(sub(sv, q.sv))) / CLOSE) ** 2));
       const n = add(mix(joint(h, a, l1, l2, bent(tv, sv), 1.08), add(h, tv, q.lt / LEN.thigh), folded(h, a, l1 + l2) * (1 - same)), q.fix, same);
-      Object.assign(o, { [k + "hx"]: dh[0], [k + "hy"]: dh[1], [k + "kx"]: n[0], [k + "ky"]: n[1], [k + "ax"]: a[0], [k + "ay"]: a[1], [k + "a"]: (f[4] ?? 0) - (f0[4] ?? 0) });
+      Object.assign(o, { [k + "hx"]: dh[0], [k + "hy"]: dh[1], [k + "kx"]: n[0], [k + "ky"]: n[1], [k + "ax"]: a[0], [k + "ay"]: a[1], [k + "a"]: (f[4] ?? 0) - (f0[4] ?? 0) }); seen[k] = [h, n, a];
     }
     if (EXTRA[id]) Object.assign(o, EXTRA[id]({ Q, S, J, J0, per, o, hand: k => add([o[k + "wx"], o[k + "wy"]], unit(o[k + "a"]), arm0[k].hold), skull, skull0, world, at }));      // その人だけの物（水晶玉・びん・帽子など）
+    Object.defineProperty(o, "joints", { value: seen });                                                                                                                          // 体の骨の場所（書き出さない。pieces.mjs が使う）
     return o;
   }
 
@@ -111,11 +114,14 @@ export function bakeOne(id) {
   const rest = pose(S, J0), tip = q => +Math.max(0.1, ...(TIPS[q] ?? []).map(p => p[1])).toFixed(3), out = { id, per: +per.toFixed(3), tip: { item: tip(C.item), item2: tip(C.item2) }, bones: frame, rest: Object.fromEntries(Object.entries(rest).map(([k, q]) => [k, +q.toFixed(3)])), moves: {} };
   if (main === "L") out.rest.main = 1;                     // 1つ目の持ち物を、奥の手で持つ人
   for (const k of def.flags ?? []) out.rest[k] = S[k] ?? 0; for (const m of Object.values(def.moves ?? {})) for (const k of Object.keys(m.keys ?? {})) out.rest[k] = 0; delete out.rest.blink;
+  if (def.pieces) for (const k of ["bn", "dress", "heap", ...Object.keys(def.pieces).flatMap(n => ["_x", "_y", "_a"].map(q => "b-" + n + q))]) out.rest[k] = 0;
   for (const m of C.moves) {
     const own = def.moves?.[m.k]; if (!own || (own.v && own.v !== m.v) || out.moves[m.k]) continue;      // v＝案が2つ以上ある動きの、選ばれた番号
-    const c = clip(C, C.stand, m.keys, { loop: m.loop, breath: 0, rewind: m.rewind }), from = own.from ?? 0, to = own.to ?? c.len, n = Math.round((to - from) * FPS), rows = []; let was = rest;
+    const c = clip(C, C.stand, m.keys, { loop: m.loop, breath: 0, rewind: m.rewind }), from = own.from ?? 0, to = own.to ?? c.len, n = Math.round((to - from) * FPS), rows = [], bc = m.bones && clip(C, C.stand, m.bones.keys); let was = rest, burst = rest;
     for (let i = 0; i <= n; i++) {
-      const Q = sample(c, Math.min(c.len - (m.loop ? 1e-4 : 0), from + i / FPS)), o = pose(Q, joints(Q, C), own, i / FPS); for (const k of Object.keys(o)) if (turns(k)) o[k] = near(o[k], was[k]); was = o;
+      const Q = sample(c, Math.min(c.len - (m.loop ? 1e-4 : 0), from + i / FPS)), o = pose(Q, joints(Q, C), own, i / FPS);
+      if (bc) { const t = i / FPS, B = sample(bc, t); if (t <= m.bones.out) burst = o; Object.assign(o, pieces(def, m.bones, t, { from: burst, to: pose(B, joints(B, C)), jaw: B.jaw, at, world, per })); }
+      for (const k of Object.keys(o)) if (turns(k)) o[k] = near(o[k], was[k] ?? 0); was = o;
       for (const [k, keys] of Object.entries(own.keys ?? {})) { const t = i / FPS, j = keys.findIndex(q => q[0] > t), a = keys[Math.max(0, (j < 0 ? keys.length : j) - 1)], b = keys[j < 0 ? keys.length - 1 : j]; o[k] = a === b || t < a[0] ? (t < a[0] ? 0 : a[1]) : a[1] + (b[1] - a[1]) * smooth((t - a[0]) / (b[0] - a[0])); }
       for (const k of def.flags ?? []) o[k] = Q[k] ?? 0; if (def.turn && o.blink) o.shut = 1; delete o.blink; rows.push(o);
     }

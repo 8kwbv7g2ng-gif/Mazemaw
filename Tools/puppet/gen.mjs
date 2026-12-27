@@ -93,7 +93,9 @@ function convert(src, own, warn, help = null, need = new Set(), self = "") {
 
 for (const who of process.argv[2].split(",")) {
   const C = ALL.find(c => c.id === who), def = JSON.parse(readFileSync(`${ROOT}/Tools/puppet/${who}.json`, "utf8")), own = colors(who), warn = [], used = new Set(), out = [], help = helpers(who), need = new Set(), done = {}, px = a => Math.max(2, Math.round(a * 4)), p3 = p => `[${n3(p[0])}, ${n3(p[1])}]`;
+  const tpl = readFileSync(`${HERE}/cast/${who}.ts`, "utf8"), byHand = new Set([...tpl.matchAll(/^ *\/\/OWN\/\/ (\w+)/gm)].map(m => m[1]));      // //OWN// 動き＝自分で書いた動きは、作らない
   for (const m of C.moves) {
+    if (byHand.has(m.k)) continue;
     const mine = def.moves[m.k]; if (!mine || mine.v && mine.v !== m.v || out.some(q => q.k === m.k)) continue;
     const a = []; if (m.wide) a.push("wide: true"); if (m.shake) a.push(`shake: [${m.shake.map(([t, q]) => `{ t: ${n3(t)}, px: ${px(q)}, sec: ${n3(.12 + .1 * q)} }`).join(", ")}]`);
     if (m.hits) a.push(`hits: [${m.hits.map(([t, p, n, c]) => "[" + [n3(t), p3(p), n ?? 1, ...(c ? ["C." + near(c)] : [])].join(", ") + "]").join(", ")}]`);
@@ -101,9 +103,9 @@ for (const who of process.argv[2].split(",")) {
     if (m.fx) { const w = [], r = convert(m.fx.toString(), own, w, help, need); for (const q of w) warn.push(m.k + "　" + q); for (const q of r.used) used.add(q); if (r.lines.length) a.push(r.lines.length === 1 && r.lines[0].length < 200 ? `light: (f, b) => { ${r.lines[0]} }` : `light: (f, b) =>\n            {\n                ${r.lines.join("\n                ")}\n            }`); }
     const say = `        // ${m.name}：${m.say}\n`, flat = a.join(", "); out.push({ k: m.k, s: say + (!a.length ? `        ${m.k}: {},` : !flat.includes("\n") && flat.length < 240 ? `        ${m.k}: { ${flat} },` : `        ${m.k}: {\n            ${a.join(",\n            ").replace(/,\n {12}(hits|trail)/g, ", $1")},\n        },`) });
   }
-  const tpl = readFileSync(`${HERE}/cast/${who}.ts`, "utf8"), mine = new Set([...tpl.matchAll(/^(?:const |\/\/SKIP\/\/ )(\w+)/gm)].map(m => m[1]));      // もとに自分で書いた関数と、//SKIP// 名前 と書いた物は、写さない
+  const mine = new Set([...tpl.matchAll(/^(?:const |\/\/SKIP\/\/ )(\w+)/gm)].map(m => m[1]));      // もとに自分で書いた関数と、//SKIP// 名前 と書いた物は、写さない
   for (const q of need) { if (mine.has(q)) continue; if (help[q].startsWith("[")) { done[q] = `const ${q}: [${"number, ".repeat(help[q].slice(2).split("]")[0].split(",").length).slice(0, -2)}][] = ${help[q].replace(/\s+/g, " ")};`; continue; } const w = [], r = convert(help[q], own, w, help, need, q); done[q] = `const ${q} = ${r.text};`; for (const e of w) warn.push(q + "　" + e); for (const e of r.used) used.add(e); }
-  let t = tpl.replace(/^\/\/SKIP\/\/.*\n/gm, "").replace(/^ *\/\/ACTS\/\/ *$/m, () => out.map(q => q.s).join("\n"));
+  let t = tpl.replace(/^ *\/\/(SKIP|OWN)\/\/.*\n/gm, "").replace(/^ *\/\/ACTS\/\/ *$/m, () => out.map(q => q.s).join("\n"));
   const bones = ["clamp", "smooth"].filter(q => used.has(q) && !new RegExp(`import \\{[^}]*\\b${q}\\b[^}]*\\} from "../bones"`).test(t)), lamp = ["blend", "Lamp", "lerp", "move", "P3", "rnd"].filter(q => used.has(q) || new RegExp(`\\b${q}\\b(?!:)`).test(tpl.replace(/^\/\/.*$/gm, ""))).map(q => /^(P3|Lamp)$/.test(q) ? "type " + q : q);
   t = t.replace(/^(export const [A-Z]+: Cast)/m, q => Object.values(done).reverse().map(e => e + "\n").join("") + (Object.keys(done).length ? "\n" : "") + q);
   t = t.replace("//IMPORT//\n", (bones.length ? `import { ${bones.join(", ")} } from "../bones";\n` : "") + (lamp.length ? `import { ${lamp.join(", ")} } from "../lamp";\n` : ""));
