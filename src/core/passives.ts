@@ -114,4 +114,5 @@ export const isStatusCard = (d: D): boolean => !!(d?.bleed || d?.bleedPerHit || 
 export const isHurtCard = (d: D): boolean => !!(d?.hurt || d?.hurtPct || d?.hurtAll || d?.hpHits);
 /** 体力を賭けるカード：体力が減る、運まかせのカード */
 export const isBetCard = (d: D): boolean => !!(d?.gamble && (d.hurt || d.hurtPct || d.hurtAll || d.hurtOther));
-export const isLuckCard = (d: D): boolean => !!(d?.luck || d?.power?.luckEach);
+/** 成功率を上げるカード（次の1回だけ上げる・上乗せを2倍にするカードも）。はずれたときにだけ上がるカード（福引き）は、上がったときに battle.ts が数える */
+export const isLuckCard = (d: D): boolean => !!(d?.luck || d?.luckNext || d?.luckDouble || d?.power?.luckEach);

@@ -4,8 +4,8 @@ import { Battle, Card, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foe
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 
-/** disc＝捨て札（いちばん上は、並びの最後）。spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
-export interface Person { hand: Card[]; disc: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
+/** disc＝捨て札（いちばん上は、並びの最後）。spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。held＝次の番の始まりに、手札に戻るカード（当たった「大当たり」など）。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
+export interface Person { hand: Card[]; disc: Card[]; spent: Card[]; held: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
 /** ある瞬間の戦い。who＝画面の左にいる人（自分か、観戦している相手）。ails は「敵の番号:種類」→ 強さ */
 export interface Shot { who: number; turn: number; people: Record<number, Person>; ails: Record<string, number> }
 
@@ -16,7 +16,7 @@ export function snap(b: Battle, who: number): Shot
     for (const p of b.ps)
     {
         const s = b.st[p];
-        if (s) people[p] = { hand: [...s.hand], disc: [...s.disc], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false, auto: [...(s.pst?.auto ?? [])], stay: s.pst?.keepHand ?? false };
+        if (s) people[p] = { hand: [...s.hand], disc: [...s.disc], spent: [...(s.spent ?? [])], held: [...(s.held ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false, auto: [...(s.pst?.auto ?? [])], stay: s.pst?.keepHand ?? false };
     }
     for (let i = 0; i < foeCount(b); i++) for (const a of ailsOf(foeSt(b, i))) ails[i + ":" + a.k] = a.power;
     return { who, turn: b.turn, people, ails };
@@ -62,6 +62,9 @@ export function keptOf(prev: Shot, now: Shot, p: number): boolean
     return !!a && !!b && b.spent.length - a.spent.length > b.auto.filter(c => !cardDef(c.id)?.once).length;
 }
 
+/** 出したカードそのものが、次の番に手札へ戻る所に置かれたか（当たった「大当たり」など）。捨て札には行かない */
+export const heldOf = (prev: Shot, now: Shot, p: number): boolean => prev.turn === now.turn && (now.people[p]?.held.length ?? 0) > (prev.people[p]?.held.length ?? 0);
+
 /**
  * その人のエネルギーが、いくつ増えたか（使った分は、引く前に戻して数える：コスト1で＋2のカードなら 2）。
  * 番の始まりは、いつもの数（data/floors.json）を超えた分だけを数える。毎番の回復は「増えた」に入れない
@@ -83,8 +86,8 @@ export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean
 }
 
 /** 今の手札が、どこから来たか */
-export const DRAWN = -1, MADE = -2, BACK = -3;
-/** 手札の動き。from は、今の手札1枚ずつの、前の手札での番号（DRAWN＝引いた、MADE＝合成でできた、BACK＝捨て札から戻した）。gone は、手札から無くなったカードの前の番号。played は、そのうち出したカード（無ければ -1） */
+export const DRAWN = -1, MADE = -2, BACK = -3, HELD = -4;
+/** 手札の動き。from は、今の手札1枚ずつの、前の手札での番号（DRAWN＝引いた、MADE＝合成でできた、BACK＝捨て札から戻した、HELD＝前の番に出したカードが戻った）。gone は、手札から無くなったカードの前の番号。played は、そのうち出したカード（無ければ -1） */
 export interface HandMoves { from: number[]; gone: number[]; played: number }
 
 /**
@@ -96,12 +99,12 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
     const a = prev?.people[p], b = now.people[p], hand = b?.hand ?? [];
     if (!prev || !a) return { from: hand.map((_, i) => now.turn === 1 && b?.played === 0 ? DRAWN : i), gone: [], played: -1 };
     const all = a.hand.map((_, i) => i);
-    if (prev.turn !== now.turn && a.stay)                                                  // 軽い足取り：残した手札は、次の番の手札の左に、そのまま残る。引いたカードは、その右に足される
+    if (prev.turn !== now.turn)                                                            // 番の始まり：左から、残した手札（軽い足取り）、前の番から戻ったカード（大当たり）、引いたカードの順に並ぶ
     {
-        const from = hand.map((c, i) => same(a.hand[i], c) ? i : DRAWN);
+        const left = a.stay ? a.hand.length : 0, from = hand.map((c, i) => i < left && same(a.hand[i], c) ? i : same(a.held[i - left], c) ? HELD : DRAWN);
         return { from, gone: all.filter(i => !from.includes(i)), played: -1 };
     }
-    if (prev.turn !== now.turn || (b?.redrew && !a.redrew)) return { from: hand.map(() => DRAWN), gone: all, played: -1 };
+    if (b?.redrew && !a.redrew) return { from: hand.map(() => DRAWN), gone: all, played: -1 };
     const m = mergeOf(prev, now, p);
     if (m) return { from: [...m.rest, MADE], gone: [m.main, m.sub], played: -1 };
     const played = playedOf(prev, now, p), from: number[] = [];

@@ -168,6 +168,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes call{0%{opacity:0;transform:translateX(40px)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-16px)}}
 .fx small{display:block;font-size:17px;line-height:1.2;color:var(--text);white-space:nowrap}
 .play .tx b.low{color:var(--hurt)}
+.play .tx b.pct{font-size:11px;letter-spacing:-.8px}.play .tx b.more{color:var(--gold)}      /* 運まかせの成功率。攻撃の数と同じ大きさ（13px）だと、「70％で40ダメージを」が1行に入らない。上がっているときは金 */
 .sky{left:0;top:0;pointer-events:none;z-index:2}
 @keyframes fx{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
 .over{position:absolute;inset:0;background:color-mix(in srgb,var(--dark) 90%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;text-align:center;font-size:15px}
@@ -634,7 +635,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .bigs .play .nm.s{font-size:18px}.bigs .play .nm.xs{font-size:16px}.bigs .play .nm.tight{font-size:15px;letter-spacing:0}
 .bigs .play .tx{min-height:78px;padding:12px 2px 23px;border-radius:0 0 9px 9px}
 /* 変更前は数（b）22px・左右の余白 6px（数だけの行が別にあったころ）。文の中では大きすぎて、「10ダメージを与える。」が2行に割れた */
-.bigs .play .tx b{font-size:17px}
+.bigs .play .tx b{font-size:17px}.bigs .play .tx b.pct{font-size:14.5px}
 .bigs .play .ln,.bigs .play .p{font-size:13px;line-height:1.25}
 .bigs .play .kd,.bigs .play .kd.s{bottom:4px;font-size:12px;line-height:16px;letter-spacing:0}
 @keyframes lootgone{to{transform:translateY(-46px) scale(.8);opacity:0}}

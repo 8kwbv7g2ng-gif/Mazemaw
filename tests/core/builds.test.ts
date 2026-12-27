@@ -1,4 +1,4 @@
-// カードの見直しが済んだ役割（攻め・守り・補助・回復）の、ビルドの確かめ。どのカードを入れたか・外したかを見る（強さの数字は見ない）
+// カードの見直し（2026-12-25〜27。5つの役割とも済み）の、ビルドの確かめ。どのカードを入れたか・外したかを見る（強さの数字は見ない）
 import { describe, expect, it } from "vitest";
 import cards from "../../data/cards.json";
 import characters from "../../data/characters.json";
@@ -8,20 +8,21 @@ import { card, fight } from "./one-fight";
 type Def = (typeof CARD_DEFS)[number];
 const raw = cards.cards as unknown as Def[], def = (id: string): Def => raw.find(c => c.id === id)!;
 const chars = characters.characters as { id: string; name: string; role: string; build?: string[] }[];
-/** 見直しが済んだ役割。ほかの役割も、済んだらここに足す */
+/** 見直した役割と、その4人 */
 const DONE = [
     { role: "attack", label: "攻め", names: ["キリ", "ザクロ", "カンナ", "ザンク"] },
     { role: "defense", label: "守り", names: ["ノア", "ダリオ", "ベルタ", "レイ"] },
     { role: "support", label: "補助", names: ["ヴィオ", "クロエ", "ヨハン", "トモエ"] },
     { role: "heal", label: "回復", names: ["ユノ", "カルロ", "マリン", "ネロ"] },
+    { role: "luck", label: "運まかせ", names: ["ジャック", "トビ", "ロッタ", "ノエル"] },
 ] as const;
 /** 効果の組み合わせ（数の大きさは見ない）。これが同じなら、数字だけが違う似たカード */
 const kinds = (o: object, at = ""): string[] => Object.entries(o).flatMap(([k, v]) => at === "" && ["id", "name", "a", "g", "text", "pair", "by", "cost", "mergeOnly", "retired"].includes(k) ? [] : v && typeof v === "object" ? kinds(v, at + k + ".") : [at + k]);
 /** 1回で引ける枚数（条件がそろったとき） */
 const drawsOf = (d: Def): number => Math.max(d.draw ?? 0, d.drawAttack ?? 0, d.drawIfBleed ?? 0, d.drawPerBleed ?? 0, d.cliff?.draw ?? 0, d.drawIfBlock?.n ?? 0, d.drawIfHit ?? 0, d.drawIfTaunt ?? 0, (d.drawAll ?? 0) + (d.drawSolo ?? 0), d.drawGuard ?? 0, d.calmDraw ?? 0, d.ifStance?.draw ?? 0, d.drawPerBuff ?? 0, d.drawPerEnergy ?? 0, d.drawPerStatus ?? 0, d.drawPerFollow ?? 0,
-    d.drawPerHeal ?? 0, d.drawHeal ?? 0, d.drawIfDisc?.n ?? 0, d.fromDisc ?? 0, d.drawPerSummon ?? 0, d.drawIfPoison ?? 0);
+    d.drawPerHeal ?? 0, d.drawHeal ?? 0, d.drawIfDisc?.n ?? 0, d.fromDisc ?? 0, d.drawPerSummon ?? 0, d.drawIfPoison ?? 0, (d.draw ?? 0) + (d.drawIfLuck?.n ?? 0) + (d.drawIfGamble ?? 0), d.onHit?.draw ?? 0);
 const draws = (d: Def): boolean => drawsOf(d) > 0 || !!(d.redraw || d.power?.atkDraw);
-const fuel = (d: Def): boolean => !!(d.energy || d.energyIfBleed || d.cliff?.energy || d.power?.energy || d.free || d.energyPerHit || d.skillLess || d.power?.blockEnergy || (d.nextEnergy ?? 0) > 0 || d.energyPerSkill || d.buffLess || d.energyPerSummon || d.healFree || d.onceLess);
+const fuel = (d: Def): boolean => !!(d.energy || d.energyIfBleed || d.cliff?.energy || d.power?.energy || d.free || d.energyPerHit || d.skillLess || d.power?.blockEnergy || (d.nextEnergy ?? 0) > 0 || d.energyPerSkill || d.buffLess || d.energyPerSummon || d.healFree || d.onceLess || d.onHit?.energy || d.onMiss?.energy || d.power?.missEnergy);
 
 describe.each(DONE)("カードの見直し：$label", ({ role, label, names }) =>
 {
@@ -61,9 +62,9 @@ describe.each(DONE)("カードの見直し：$label", ({ role, label, names }) =
 
 describe("カードの見直し：やめたカード", () =>
 {
-    it("やめた65枚（攻め14・守り17・補助17・回復17）は、どこからも出ない。持っていれば、いままでどおり使える", () =>
+    it("やめた84枚（攻め14・守り17・補助17・回復17・運まかせ19）は、どこからも出ない。持っていれば、いままでどおり使える", () =>
     {
-        const gone = raw.filter(c => c.retired).map(c => c.id); expect(gone.length).toBe(65);
+        const gone = raw.filter(c => c.retired).map(c => c.id); expect(gone.length).toBe(84);
         const lists = Object.values(characters.roles).flatMap(r => r.cards); expect(lists.filter(id => gone.includes(id))).toEqual([]);
         const seen = new Set<string>();
         for (let i = 0; i < 60; i++) { for (const c of characters.characters) for (const x of cardsForChar(c.id, 4, 1, new Rng(i * 97 + 5))) if (x.id) seen.add(x.id); }
@@ -71,12 +72,12 @@ describe("カードの見直し：やめたカード", () =>
         expect(gone.filter(id => seen.has(id))).toEqual([]); expect(seen.size).toBeGreaterThan(200);
         for (const id of gone) { const t = fight([{ id }], { energy: 9 }); expect(() => t.play(), def(id).name).not.toThrow(); }
     });
-    it("条件が合えば引けるカードは3枚まで。コスト0で2枚以上引けるものは、体力か守りが減る", () =>
+    it("条件が合えば引けるカードは3枚まで（はずれると1枚になる賭け「静かな思案」だけは、当たれば4枚）。コスト0で2枚以上引けるものは、体力か守りかコインが減る", () =>
     {
         for (const d of raw)
         {
-            const n = drawsOf(d); expect(n, d.name).toBeLessThanOrEqual(3);
-            if (n > 1 && (d.cost ?? 1) === 0) expect((d.hurt ?? 0) + (d.payBlock ?? 0), d.name).toBeGreaterThan(0);
+            const n = drawsOf(d); expect(n, d.name).toBeLessThanOrEqual(d.gamble && (d.onMiss?.draw ?? 0) <= 1 ? 4 : 3);
+            if (n > 1 && (d.cost ?? 1) === 0) expect((d.hurt ?? 0) + (d.payBlock ?? 0) + (d.payCoin ?? 0), d.name).toBeGreaterThan(0);
         }
         expect(cardCost(fight([{ id: "k342" }]).b, 0, card({ id: "k342" }))).toBe(0);
     });

@@ -48,6 +48,18 @@ describe("カードの文", () =>
         const d = CARD_DEFS.find(x => x.heal && !x.once)! ?? CARD_DEFS.find(x => x.heal)!, c = { id: d.id, a: d.a, g: d.g, n: 0 }, num = (x?: CardNums): number => Number(/(\d+)回復する/.exec(seen(cardLines(c, x)).join(""))?.[1]);
         expect([num(), num({ heal: { plus: 4, times: 1 } }), num({ heal: { plus: 4, times: 2 } })]).toEqual([d.heal, d.heal! + 4, (d.heal! + 4) * 2]);
     });
+    it("運まかせの成功率は、手札では、いまの数で出る（上がっていれば、色の印が付く）。手札の外では、カードの数（合成で育つカードは、育った数）。ほかのカードの％には、さわらない", () =>
+    {
+        const list = CARD_DEFS.filter(d => d.gamble); expect(list.length).toBeGreaterThan(20);
+        for (const d of list)
+        {
+            const c = { id: d.id, a: d.a, g: d.g, n: 0 }, pct = d.gamble!.pct, at = (x?: CardNums): string => cardLines(c, x).join("");
+            expect(at(), d.name).toContain('<b class="pct">' + pct + "</b>"); expect(at({ pct: 99 }), d.name).toContain('<b class="pct more">99</b>'); expect(at({ pct: 5 }), d.name).toContain('<b class="pct">5</b>');
+            expect(seen(cardLines(c, { pct: 99 })).join("").replace("99％で", pct + "％で"), d.name).toBe(seen(cardLines(c)).join(""));      // 変わるのは、成功率の1か所だけ
+        }
+        const grow = CARD_DEFS.find(d => d.growPct)!; expect(seen(cardLines({ id: grow.id, a: grow.a, g: 0, n: 2 }))[0]).toMatch(new RegExp("^" + (grow.gamble!.pct + 2 * grow.growPct!) + "％で"));
+        for (const d of CARD_DEFS.filter(x => !x.gamble && x.text.includes("％"))) expect(cardLines({ id: d.id, a: d.a, g: d.g, n: 0 }, { pct: 99 }).join(""), d.name).not.toContain("99");
+    });
     it("大事な言葉に色の印が付く。カードの種類の名前（守りカード）には付かない", () =>
     {
         expect(cardLines({ a: 0, g: 5, n: 0 })[0]).toContain('<i class="kw">守り</i>');

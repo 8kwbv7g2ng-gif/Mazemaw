@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { CARD_DEFS, Card, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
+import { applyAction, CARD_DEFS, Card, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -337,6 +337,22 @@ describe("save（版つきのセーブ）", () =>
         expect(res.run.keep[0]).toEqual([{ from: [was("k39", 0, 6), was("k193", 0, 0)], made: was("k228", 0, 20, 1) }]);
         const hp = s.enemy.hp; endTurn(s, 0); endRound(s, new Rng(1)); expect(hp - s.enemy.hp).toBe(8);      // 前の召喚獣は、前の強さのまま戦う
         const old = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 17 })); expect(old.ok && old.run.members[0]!.deck).toEqual(res.run.members[0]!.deck);      // 2つ前の版からも、続けて直る
+    });
+    it("版19（運まかせのカードを見直す前）のセーブ：強くなった割合のまま、新しい数字に直して読める。戦いの途中で、まだ財布に入っていないコインも、無くならない", () =>
+    {
+        const r = newRun(3, 1), b = startSoloBattle(r, 0), was = (id: string, a: number, g: number, n = 0): Card => ({ id, a, g, n });
+        r.members[0]!.deck = [was("k278", 42, 0, 1), was("k255", 10, 0), was("k256", 0, 8), was("k269", 0, 6), was("k329", 0, 9, 1), was("k264", 5, 0), was("k5", 0, 0, 1), was("k47", 20, 0), { a: 0, g: 9, n: 1 }];
+        b.st[0]!.hand = [was("k278", 28, 0), { a: 6, g: 0, n: 0 }]; b.st[0]!.energy = 9; b.enemy.hp = b.enemy.max = 300; b.coinGain = { 0: 7 };
+        const t = r.floor.map.tiles.flat().find(x => x.type !== "wall")!; t.stock = [{ sid: "c0", kind: "card", card: was("k265", 18, 0), price: 20 }];
+        r.keep = { 0: [{ from: [was("k269", 0, 6), was("k272", 0, 6)], made: was("k288", 0, 9, 1) }] };
+        const res = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 19 })); if (!res.ok) throw new Error(res.reason);
+        expect(res.run.v).toBe(SAVE_VERSION);
+        // 期待する数字は、data から計算せずに書く（版16のテストと同じ理由）。数字が変わらなかったカード（k264）・回復のカード（k5）・やめたカード（k47）・ふつうのカードは、そのまま
+        expect(res.run.members[0]!.deck).toEqual([was("k278", 12, 0, 1), was("k255", 30, 0), was("k256", 0, 0), was("k269", 0, 9), was("k329", 0, 0, 1), was("k264", 5, 0), was("k5", 0, 0, 1), was("k47", 20, 0), { a: 0, g: 9, n: 1 }]);
+        const s = res.run.solo[0]!; expect(s.st[0]!.hand[0]).toEqual(was("k278", 8, 0)); expect(res.run.floor.map.tiles.flat().find(x => x.stock)!.stock).toEqual([{ sid: "c0", kind: "card", card: was("k265", 10, 0), price: 20 }]);
+        expect(res.run.keep[0]![0]!.from).toEqual([was("k269", 0, 9), was("k272", 0, 6)]);
+        const purse = res.run.members[0]!.coin, x = applyAction(res.run, 0, { t: "card", i: 1 }); expect(x.ok).toBe(true); expect(res.run.members[0]!.coin).toBe(purse + 7);
+        const old = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 18 })); expect(old.ok && old.run.members[0]!.deck).toEqual(res.run.members[0]!.deck);      // 2つ前の版からも、続けて直る
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {

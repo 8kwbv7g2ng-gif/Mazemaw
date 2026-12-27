@@ -35,10 +35,10 @@ describe("説明文の数字と、効果の数字が合っている", () =>
             .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
         expect(bad.join("\n")).toBe("");
     });
-    it("「バフカード」「回復カード」の印は、補助・回復のカードのうち、その仲間に数える物だけに付いている（数え方を変えたら、印も直す）", () =>
+    it("「バフカード」「回復カード」「運まかせ」の印は、補助・回復・運まかせのカードのうち、その仲間に数える物だけに付いている（数え方を変えたら、印も直す）", () =>
     {
         const def = (id: string): CardDef => CARD_DEFS.find(d => d.id === id)!, seen: string[] = [];
-        for (const [role, is, mark] of [["support", isBuffCard, "バフカード"], ["heal", isHealCard, "回復カード"]] as const)
+        for (const [role, is, mark] of [["support", isBuffCard, "バフカード"], ["heal", isHealCard, "回復カード"], ["luck", (d: CardDef) => !!d.gamble, "運まかせ"]] as const)
         {
             const made = characters.characters.filter(c => c.role === role).flatMap(c => ("build" in c ? c.build : []) as string[]).filter(id => def(id).mergeOnly);
             const mine = [...roleCardIds(role), ...starterDeck(role).flatMap(c => c.id ?? []), ...made]; expect(made.length).toBe(8); seen.push(...mine);
@@ -114,9 +114,9 @@ describe("強さが、極端にならない", () =>
         for (const f of floors.floors) expect(top(f.boss)).toBeLessThan(floors.player.hp);
         for (let i = 1; i < floors.floors.length; i++) for (const k of ["solo", "boss"] as const) { const a = floors.floors[i - 1]![k], b = floors.floors[i]![k]; expect(b.max).toBeGreaterThan(a.max); expect(top(b)).toBeGreaterThan(top(a)); }
     });
-    it("何度でも出せるカードで、エネルギーが増え続けることは無い（増えるカードは、出した番のうちは引き直せないので、山札の枚数で止まる）／コスト0で引けるのは1枚まで（代わりに守りを使うカードは除く）", () =>
+    it("何度でも出せるカードで、エネルギーが増え続けることは無い（増えるカードは、出した番のうちは引き直せないので、山札の枚数で止まる）／コスト0で引けるのは1枚まで（代わりに守りかコインを使うカードは除く）", () =>
     {
-        for (const d of CARD_DEFS) if ((d.cost ?? 1) === 0 && !d.once && !d.payBlock) expect((d.draw ?? 0) + (d.drawAttack ?? 0), d.name).toBeLessThanOrEqual(1);
+        for (const d of CARD_DEFS) if ((d.cost ?? 1) === 0 && !d.once && !d.payBlock && !d.payCoin) expect((d.draw ?? 0) + (d.drawAttack ?? 0), d.name).toBeLessThanOrEqual(1);
     });
     it("レアリティは3段階。コストは0〜3", () =>
     {

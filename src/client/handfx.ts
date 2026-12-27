@@ -4,11 +4,11 @@
 // 手札に残る物は、作り直されたカードそのものを、始まった時刻から続けて動かす。無くなる物は、写しを battlefx.ts の重ねに置いて動かす。
 import { atkBonus, effDef, grdBonus, type Battle } from "../core";
 import { calm } from "./backdrop";
-import { BACK, DRAWN, MADE, handMoves, keptOf, snap, type Person, type Shot } from "./battlediff";
+import { BACK, DRAWN, HELD, MADE, handMoves, heldOf, keptOf, snap, type Person, type Shot } from "./battlediff";
 import { ghost, play, run, showLayer, spot, type Slot } from "./battlefx";
 import { cardHtml } from "./cardview";
 import type { Pt } from "./mapshape";
-import { HAND } from "./skin";
+import { HAND, HUD, TAGS } from "./skin";
 
 /**
  * 時間（ミリ秒）。引く：fly＝1枚が飛ぶ時間、gap＝次の1枚までの間、始めるまでの待ちは start＝戦いの始まり、turn＝番の始まり（前の手札が捨て札へ行ってから）、more＝番の途中（出したカードが離れてから）。
@@ -27,12 +27,13 @@ const BOW = { deal: 86, out: 24, toss: 56 } as const;          // 道が上へ�
 const TURN = { deal: -58, out: 74, toss: 80 } as const;        // 束にあるときの傾き（度）。飛びながら、まっすぐになる・傾いていく
 const SHOW = 0.92, FLASH = 1.12, RISE = 26;                    // 出したカードがまん中で止まるときの倍率と、「1戦1回」のカードが光って消えるときの倍率・上がる量
 const HEAPS = { draw: [58, 400], disc: [720, 400] } as const;  // 束の枠が無い画面での、束の場所
+const FEET: Pt = [HUD.heroMid, TAGS.top + 10];                 // 次の番に戻るカード（当たった「大当たり」など）が、行って、戻ってくる所。足もとの札「次の番に戻る」のあたり
 
 /** 持ち上げて出したカードの、離した所（カードのまん中・倍率・傾き） */
 export interface Origin { x: number; y: number; size: number; rot: number }
 interface Place extends Slot { rot: number; down: number }
-/** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす。pile＝引いたカードが出てくる束（捨て札から戻すカードもある） */
-interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide"; pile?: "draw" | "disc" }
+/** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす。pile＝引いたカードが出てくる所（捨て札から戻すカードや、前の番から戻るカードもある） */
+interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide"; pile?: "draw" | "disc" | "feet" }
 
 let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null, swept = false;      // swept＝手札は、もう捨て札へ飛ばした
 let autos: { el: HTMLElement; leave: number }[] = [];          // まん中に並べている、勝手に出たカード。leave＝まん中を離れる時刻（動き始めてからのミリ秒）
@@ -67,13 +68,13 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     m.from.forEach((k, i) =>
     {
         const was = old[k], to = places[i], kept = before[k];
-        if (k === DRAWN || k === BACK) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal", pile: k === BACK ? "disc" : "draw" };
+        if (k === DRAWN || k === BACK || k === HELD) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal", pile: k === BACK ? "disc" : k === HELD ? "feet" : "draw" };
         else if (kept && start < kept.start + kept.at + spanOf(kept)) moves[i] = kept;
         else moves[i] = was && to && !merged && was.x !== to.x ? { start, at: 0, dx: was.x - to.x, turn: was.rot - to.rot, kind: "slide" } : null;      // 合成のあとに詰まる動きは、battlefx.ts が見せる
     });
     const deck = pileOf(stage, "draw"), heap = pileOf(stage, "disc");
     for (const pile of ["draw", "disc"] as const) { const l = moves.filter(x => x?.pile === pile && x.start === start), one = l[0]; if (one) bump(stage, pile, T.gap * l.length, start, one.at); }
-    places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, mv.pile === "disc" ? heap : deck); });
+    places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, mv.pile === "disc" ? heap : mv.pile === "feet" ? FEET : deck); });
     if (merged || !prev || (fresh && gone)) return;
     const kept = keptOf(prev, now, who);
     let k = 0;
@@ -81,7 +82,7 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     {
         const p = old[i];
         if (!p) continue;
-        if (i === m.played) out(p, from, kept ? heap : null, start);
+        if (i === m.played) out(p, from, kept ? heap : heldOf(prev, now, who) ? FEET : null, start);
         else toss(p, heap, start, (m.played >= 0 ? T.out / 2 : 0) + k++ * T.tossGap);
     }
     if (m.played >= 0) { origin = null; if (now.people[who]?.auto.length) showAuto(stage, b as Battle, who, now.people[who] as Person, deck, heap, start); }

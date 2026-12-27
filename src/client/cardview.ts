@@ -5,8 +5,8 @@ import { groupCards } from "./cardlist";
 import { cardLines, costHtml } from "./cardtext";
 import { esc } from "./text";
 
-/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、この番に得る守りの割合（gp）、いまのコスト（cost。もとより下がっていれば色を変える）。a・g・rev・heal＝手札の様子やパッシブで変わった攻撃・守り・反転回復・回復（cardtext.ts の CardNums。省くと、カードの数のまま）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mg＝合成できるか（can＝合わせられるカードが手札にある、mate＝選んだカードの相手、off＝合わない） */
-export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: boolean; weak?: boolean; a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: HealUp; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
+/** 置く場所と、武器・防具・パッシブで増える分（ba・bg）、この番に得る守りの割合（gp）、いまのコスト（cost。もとより下がっていれば色を変える）。a・g・rev・heal・pct＝手札の様子やパッシブで変わった攻撃・守り・反転回復・回復・成功率（cardtext.ts の CardNums。省くと、カードの数のまま）。weak＝弱体で、攻撃が弱まっている。ready＝1回押して、出す前（設定の「2回押して出す」）。hand＝戦闘の手札（ふだんは小さく、持ち上げると大きくなる）。mg＝合成できるか（can＝合わせられるカードが手札にある、mate＝選んだカードの相手、off＝合わない） */
+export interface CardPos { hand?: boolean; mg?: "can" | "mate" | "off"; ready?: boolean; weak?: boolean; a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: HealUp; pct?: number; cost?: number; left: number; top: number; rot?: number; y?: number; away?: number; inward?: number; z?: number; act?: string }
 
 /** カードの見た目：上いっぱいの絵に、費用・名前・効果の説明を重ねる。説明が長いほど下から伸びて絵をおおう（どのカードにも絵が残るように）。種類で枠の色が変わる（攻撃＝赤、守り＝青、両方・効果だけ＝金） */
 export function cardHtml(c: Card, i: number, sel: boolean, pos: CardPos): string

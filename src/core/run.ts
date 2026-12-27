@@ -65,10 +65,14 @@ import type { EventStep } from "./events";
  * 19 …… 回復のカードを見直した（2026-12-27）。形は同じで、数字の基本が変わった回復のカードを、いまの効果に合う数字へ直す。無くてもよい項目として、敵に curse（呪いの刻印）、召喚獣に aoe・pack・poison・burst、
  *        戦っている人の pst に onceN（使った「1戦1回」のカードの数）・healSum（回復した量の合計）と、番の間だけの印（healT・healDraw・healG・healFree・onceLess）、pwx に onceAoe が増えた。やめたカードは、版16〜18と同じで、持っている分はそのまま使える。
  *        （18 → 19 の変換：版17と同じ直し方。onceN・healSum が無い、戦いの途中のセーブは、0 として読む。いま出ている召喚獣は、前の強さのまま、番が終わるまで戦う）
+ * 20 …… 運まかせのカードを見直した（2026-12-27）。形は同じで、数字の基本が変わった運まかせのカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦っている人に held（次の番の始まりに、手札に戻るカード）、
+ *        pst に coinUp（この戦いで増やしたコインの合計）・missN（はずれた運まかせの数）・luckNext（次の1回だけの成功率＋）と、番の間だけの印（reroll・redo）、pwx に hitUp・missEnergy・hurtG が増えた。やめたカードは、版16〜19と同じで、持っている分はそのまま使える。
+ *        カードで増えたコインは、勝ったときではなく、その場で財布に入れるようにした（戦いの coinGain は、操作のあとに空になる）。
+ *        （19 → 20 の変換：版17と同じ直し方。戦いの途中のセーブの coinGain にたまっているコインは、次の操作のときに、財布に入る）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -244,6 +248,23 @@ export function nextBattleRound(run: Run, b: Battle): void
 }
 
 /**
+ * 戦いの中で増えた・払ったコインを、財布に入れる。操作のたびに呼ぶ（actions.ts の applyAction）。
+ * 戦いの中の「持っているコイン」も、ここで財布とそろえる：戦っている間に、仲間からコインをもらうこともあるため。
+ * 変更前は、カードで増えたコインを戦いの間ためておき、勝ったときにだけ渡した。コインを払うカードができたので、いま使える数が、いつも財布に出るようにした。
+ */
+export function settleCoin(run: Run, b: Battle): void
+{
+    for (const p of b.ps)
+    {
+        const m = run.members[p], t = b.st[p]?.pst;
+        if (!m) continue;
+        m.coin = Math.max(0, m.coin + (b.coinGain?.[p] ?? 0));
+        if (t) t.coin = m.coin;
+    }
+    delete b.coinGain;
+}
+
+/**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
  * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
@@ -251,6 +272,7 @@ export function nextBattleRound(run: Run, b: Battle): void
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
+    settleCoin(run, b);
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = Math.min(maxHpOf(m), b.hp[p] ?? m.hp); }      // 戦いの間だけ上限が増えるカード（体を張る）があるので、もとの上限にもどす
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
@@ -512,6 +534,25 @@ const RENEWED19 = new Map<string, readonly [number, number, number, number]>([
     ["k322", [4, 0, 0, 0]]      // 呪いの囁き
 ]);
 
+/** 版20で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED20 = new Map<string, readonly [number, number, number, number]>([
+    ["k245", [18, 0, 14, 0]],      // はずれるまで
+    ["k248", [65, 0, 60, 0]],      // 大当たり
+    ["k251", [138, 0, 120, 0]],      // 乾坤一擲
+    ["k255", [10, 0, 30, 0]],      // 福引き
+    ["k256", [0, 8, 0, 0]],      // 四つ葉の祈り
+    ["k265", [18, 0, 10, 0]],      // 金貨の嵐
+    ["k269", [0, 6, 0, 9]],      // 賭場の常連
+    ["k275", [55, 0, 38, 0]],      // 仲間の命を賭ける
+    ["k278", [28, 0, 8, 0]],      // 背水の陣
+    ["k282", [13, 0, 14, 0]],      // 破れかぶれ
+    ["k323", [0, 8, 0, 0]],      // ツキの引き
+    ["k326", [0, 6, 0, 0]],      // 笑いの渦
+    ["k328", [0, 6, 0, 0]],      // 金の匂い
+    ["k329", [0, 6, 0, 0]],      // 静かな思案
+    ["k330", [0, 8, 0, 0]]      // 運命の読み
+]);
+
 /**
  * セーブの中の、数字が変わったカードを直す。カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。
  * 書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す（fix が、直したカードを返す。直さないカードなら null）。
@@ -541,7 +582,7 @@ const renewBy = (table: ReadonlyMap<string, readonly [number, number, number, nu
     const up = to[0] > 0 ? a / to[0] : to[1] > 0 ? g / to[1] : 1;      // 前は数字が無かったカードは、強くなった割合が分からないので、もとの数字にする
     return { a: roundHalfUp(to[2] * up), g: roundHalfUp(to[3] * up) };
 });
-const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18), renew19 = renewBy(RENEWED19);
+const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18), renew19 = renewBy(RENEWED19), renew20 = renewBy(RENEWED20);
 
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
@@ -581,6 +622,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     16: old => ({ ...(renew17(old) as Record<string, unknown>), v: 17 }),
     17: old => ({ ...(renew18(old) as Record<string, unknown>), v: 18 }),
     18: old => ({ ...(renew19(old) as Record<string, unknown>), v: 19 }),
+    19: old => ({ ...(renew20(old) as Record<string, unknown>), v: 20 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};

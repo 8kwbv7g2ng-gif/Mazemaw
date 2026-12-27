@@ -30,7 +30,7 @@ def sig(c):
 def plain(c): return c["text"].replace("{a}", str(c.get("a", 0))).replace("{g}", str(c.get("g", 0)))
 def kind(c): return "強化" if "power" in c else "攻撃" if c.get("a") or c.get("blockAtk") else "スキル"
 def draws(c): return bool(any(c.get(k) for k in ("draw", "drawAttack", "drawIfBleed", "drawPerBleed", "redraw", "drawIfBlock", "drawIfHit", "drawIfTaunt", "drawAll", "drawGuard", "calmDraw", "drawPerBuff", "drawPerEnergy", "drawPerStatus", "drawPerFollow", "drawHeal", "drawPerHeal", "drawIfDisc", "fromDisc", "drawPerSummon", "drawIfPoison")) or "draw" in c.get("onHit", {}) or "draw" in c.get("cliff", {}) or "atkDraw" in c.get("power", {}) or "draw" in c.get("ifStance", {}))
-def gives(c): return bool(c.get("energy", 0) > 0 or c.get("nextEnergy", 0) > 0 or any(c.get(k) for k in ("killEnergy", "free", "energyIfBleed", "energyPerHit", "skillLess", "buffLess", "energyPerSkill", "energyPerSummon", "onceLess", "healFree")) or {"energy", "blockEnergy"} & set(c.get("power", {})) or "energy" in c.get("onMiss", {}) or "energy" in c.get("cliff", {}))
+def gives(c): return bool(c.get("energy", 0) > 0 or c.get("nextEnergy", 0) > 0 or any(c.get(k) for k in ("killEnergy", "free", "energyIfBleed", "energyPerHit", "skillLess", "buffLess", "energyPerSkill", "energyPerSummon", "onceLess", "healFree")) or {"energy", "blockEnergy", "missEnergy"} & set(c.get("power", {})) or "energy" in c.get("onMiss", {}) or "energy" in c.get("onHit", {}) or "energy" in c.get("cliff", {}))
 BYNAME = {c["name"]: c["id"] for c in C.values()}
 
 err = []

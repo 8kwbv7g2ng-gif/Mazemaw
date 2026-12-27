@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACK, DRAWN, MADE, handMoves, keptOf, snap } from "../../src/client/battlediff";
+import { BACK, DRAWN, HELD, MADE, handMoves, heldOf, keptOf, snap } from "../../src/client/battlediff";
 import { aimsOne, fan } from "../../src/client/handfan";
 import { HAND, HUD, SIZE } from "../../src/client/skin";
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard } from "../../src/core/battle";
@@ -102,6 +102,17 @@ describe("手札がどう動いたかを見つける", () =>
     {
         const kept = (c: Card, deck: Card[] = []): boolean => { const { b, rng } = fight([c, G(5)], deck), before = snap(b, 0); playCard(b, 0, 0, rng); return keptOf(before, snap(b, 0), 0); };
         expect([kept(A(6)), kept(C("k336")), kept(C("k16"), [A(6), A(6)]), kept(C("k16"))]).toEqual([true, false, false, false]);
+    });
+    it("当たった「大当たり」は、捨て札へも行かず、消えもしない（足もとへ行く）。次の番に、引いたカードと見分けて、足もとから戻る。残した手札があるときは、その右に戻る。はずれたら、ふつうに捨て札へ", () =>
+    {
+        class Always extends Rng { constructor(private readonly v: number) { super(1); } override next(): number { return this.v; } }
+        const deck = Array.from({ length: 20 }, (_, i) => A(i + 1)), go = (hand: Card[], v: number): [boolean, boolean] => { const { b } = fight(hand, deck), x = snap(b, 0); playCard(b, 0, 0, new Always(v)); const y = snap(b, 0); return [keptOf(x, y, 0), heldOf(x, y, 0)]; };
+        expect(go([C("k248"), G(5)], 0)).toEqual([false, true]); expect(go([C("k248"), G(5)], 0.99)).toEqual([true, false]); expect(go([C("k336"), G(5)], 0)).toEqual([false, false]);
+        const { b, rng } = fight([C("k248"), G(5), A(6)], deck), first = snap(b, 0); playCard(b, 0, 0, new Always(0)); const before = snap(b, 0);
+        expect(handMoves(first, before, 0)).toEqual({ from: [1, 2], gone: [0], played: 0 });
+        endRound(b); beginRound(b, rng, {}); expect(handMoves(before, snap(b, 0), 0)).toEqual({ from: [HELD, DRAWN, DRAWN, DRAWN, DRAWN, DRAWN], gone: [0, 1], played: -1 });
+        const t = fight([C("k305"), C("k248"), A(6)], deck); playCard(t.b, 0, 0, rng); playCard(t.b, 0, 0, new Always(0)); const y = snap(t.b, 0), n = y.people[0]!.hand.length; endRound(t.b); beginRound(t.b, rng, {});
+        expect(handMoves(y, snap(t.b, 0), 0).from.slice(0, n + 2)).toEqual([...y.people[0]!.hand.map((_, i) => i), HELD, DRAWN]);
     });
     it("狂乱：山札から勝手に出たカードを、手札から出したカードと間違えない（同じカードが手札にあっても）", () =>
     {

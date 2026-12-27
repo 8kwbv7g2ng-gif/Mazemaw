@@ -4,12 +4,12 @@
 import json, os, sys
 from PIL import Image
 from check import CARDS, C, ROLES, WHO, NAME, JA, NOW, PLAN, root, err, ch, rar, seen
-from plan import BUILD, DONE, OUT_BY, REUSE
+from plan import BUILD, DONE, OUT_BY
 if err: sys.exit("\n".join(err))
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 W, H, COLS = 196, 168, 10; pos = {}
 for r in ROLES:
-    ids = [x["id"] or REUSE.get(x["name"]) for x in CARDS if x["role"] == r]; ids = [i for i in ids if i] + list(OUT_BY[r]); ids = list(dict.fromkeys(ids))
+    ids = [x["id"] for x in CARDS if x["role"] == r and x["id"]] + list(OUT_BY[r]); ids = list(dict.fromkeys(ids))
     im = Image.new("RGB", (W * COLS, H * -(-len(ids) // COLS)))
     for n, i in enumerate(ids):
         im.paste(Image.open(os.path.join(root, "src/client/art/cards", i + ".webp")).convert("RGB").resize((W, H), Image.LANCZOS), (n % COLS * W, n // COLS * H)); pos[i] = [n % COLS, n // COLS]
@@ -21,8 +21,7 @@ for r in ROLES:
     for w in WHO[r]:
         cs = []
         for x in PLAN[w]:
-            art = x["id"] or REUSE.get(x["name"])                                             # 作り終えた役割は、ゲームに入っているそのカードの絵（使い回すつもりだった絵も、新しく描いたので）
-            cs.append(dict(n=x["name"], k=x["kind"], c=x["cost"], t=x["text"], s=x["st"], j=x["job"], f=x["f"], p=pos.get(art), a=x["art"], w=[NAME[q] for q in x["whos"] if q != w] if x["who"] != "all" else ["all"],
+            cs.append(dict(n=x["name"], k=x["kind"], c=x["cost"], t=x["text"], s=x["st"], j=x["job"], f=x["f"], p=pos.get(x["id"]), a=x["art"], w=[NAME[q] for q in x["whos"] if q != w] if x["who"] != "all" else ["all"],
                            o=(C[x["id"]]["text"].replace("{a}", str(C[x["id"]]["a"])).replace("{g}", str(C[x["id"]]["g"])) if x["st"] == "直す" and r not in DONE else ""), q=[C[i]["name"] if i != "k245" else "はずれるまで" for i in x.get("pair", [])]))
             if cs[-1]["q"]: cs[-1]["q"] = [next((y["name"] for y in CARDS if y["id"] == i), n) for i, n in zip(x["pair"], cs[-1]["q"])]
         a = NOW[w]; mine = {x["name"] for x in PLAN[w]}

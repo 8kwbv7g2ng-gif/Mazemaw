@@ -985,11 +985,11 @@ describe("戦いのご褒美（カード3枚から1枚・コイン・レアド�
         act(r, 0, { t: "card", i: 0 });
         expect(r.ev[0]!.coin).toBe(10 + more); expect(r.members[0]!.coin).toBe(10 + more);
     });
-    it("カードで増えたコインも、画面に出す額に入る", () =>
+    it("戦いの中でカードが増やしたコインは、そのとき財布に入る。勝ったときの画面には、勝った分だけを出す（変更前は、勝ったときにまとめて入れた）", () =>
     {
         const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = 1; b.coinGain = { 0: 11 }; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 1;
         act(r, 0, { t: "card", i: 0 });
-        expect(r.ev[0]!.coin).toBe(10 + 11); expect(r.members[0]!.coin).toBe(10 + 11);
+        expect(r.ev[0]!.coin).toBe(10); expect(r.members[0]!.coin).toBe(10 + 11);
     });
     it("カードを1枚選ぶと、デッキが1枚増えて、地図にもどる。コインとレリックは、二重にもらえない", () =>
     {
@@ -1430,9 +1430,9 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは376種（最初のデッキだけの5種と、もう出ない65種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは389種（最初のデッキだけの5種と、もう出ない84種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(376); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(376);
+        expect(CARD_DEFS.length).toBe(389); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(389);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
         expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
@@ -1570,7 +1570,7 @@ describe("効果つきカードと、階ごとの敵10種", () =>
     {
         for (const d of CARD_DEFS)
         {
-            const { r, b } = duel(); b.hp[0] = 20; if (d.revive || d.reviveAll) { b.hp[1] = 0; b.down.push(1); } put(b, 0, d.id, d.a, d.g); b.st[0]!.block = d.payBlock ?? 0;
+            const { r, b } = duel(); b.hp[0] = 20; if (d.revive || d.reviveAll) { b.hp[1] = 0; b.down.push(1); } put(b, 0, d.id, d.a, d.g); b.st[0]!.block = d.payBlock ?? 0; b.luck = { 0: d.payLuck ?? 0 }; b.st[0]!.pst!.coin = d.payCoin ?? 0; if (d.discardHits) b.st[0]!.hand.push({ a: 5, g: 0, n: 0 });
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok, d.id).toBe(true);
         }
     });
@@ -1738,11 +1738,11 @@ describe("運まかせのカード（確率・成功率アップ・コイン・�
         expect(hit / N).toBeGreaterThan(0.6); expect(hit / N).toBeLessThan(0.8);
         expect(hitLuck / N).toBeGreaterThan(0.9); expect(hitLuck / N).toBeLessThan(1);                    // 95％で頭打ち
     });
-    it("金のさいころ・福の神：勝つとコインが増える（はずれても）", () =>
+    it("古い金のさいころ・福の神：コインが増える（はずれても）。勝つ前に、その場で財布に入る", () =>
     {
         const { r, b } = fresh(3); const c0 = r.members[0]!.coin;
         play(r, b, "k47", 8); b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: "k49" }]; act(r, 0, { t: "card", i: 0 });
-        expect(b.luck![0]).toBe(10); expect(b.coinGain![0]).toBe(11);
+        expect(b.luck![0]).toBe(10); expect(r.members[0]!.coin - c0).toBe(11);
         b.enemy.hp = 1; b.st[0]!.hand = [{ a: 5, g: 0, n: 0 }]; b.st[0]!.energy = 3; act(r, 0, { t: "card", i: 0 });
         expect(r.members[0]!.coin - c0).toBe(10 + 11);                                                   // 1階の勝ちの収入10 + カードの11
     });
@@ -2087,24 +2087,24 @@ describe("Wildcard の運まかせカード", () =>
     const fresh = () => { const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; b.st[0]!.energy = 9; return { r, b }; };
     const id = (name: string) => CARD_DEFS.find(c => c.name === name)!.id;
     const give = (b: ReturnType<typeof fresh>["b"], ...names: string[]) => { b.st[0]!.hand = names.map(n => ({ a: cardDef(id(n))!.a, g: cardDef(id(n))!.g, n: 0, id: id(n) })); };
-    it("複数回の賭けは1回ずつ当たりはずれ。体力が低いと確率が上がる。死中に活は体力が低いときだけ", () =>
+    it("複数回の賭けは1回ずつ当たりはずれ。体力が低いと確率が上がる（死中に活）", () =>
     {
         const { b } = fresh(); give(b, "二度打ち"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(286);
-        let tot = 0, runs = 60; for (let s = 1; s <= runs; s++) { const t = fresh(); give(t.b, "三連賭け"); playCard(t.b, 0, 0, new Rng(s)); tot += 300 - t.b.enemy.hp; } expect(tot / runs).toBeGreaterThan(9 * 3 * 0.5 * 0.7); expect(tot / runs).toBeLessThan(9 * 3 * 0.5 * 1.3);
-        const a = fresh(); a.b.hp[0] = 20; give(a.b, "死中に活"); playCard(a.b, 0, 0); expect(a.b.enemy.hp).toBe(300);
-        const c = fresh(); c.b.hp[0] = 8; give(c.b, "死中に活"); playCard(c.b, 0, 0); expect(c.b.enemy.hp).toBe(275);
+        let tot = 0, runs = 60; for (let s = 1; s <= runs; s++) { const t = fresh(); give(t.b, "破れかぶれ", "賭けの一撃", "賭けの一撃", "賭けの一撃"); playCard(t.b, 0, 0, new Rng(s)); tot += 300 - t.b.enemy.hp; } expect(tot / runs).toBeGreaterThan(10 * 3 * 0.6 * 0.7); expect(tot / runs).toBeLessThan(10 * 3 * 0.6 * 1.3);
+        const wins = (hp: number): number => { let n = 0; for (let s = 1; s <= 200; s++) { const a = fresh(); a.b.hp[0] = hp; give(a.b, "死中に活"); playCard(a.b, 0, 0, new Rng(s)); if (a.b.enemy.hp === 275) n++; } return n / 200; };
+        expect(wins(30)).toBeGreaterThan(0.35); expect(wins(30)).toBeLessThan(0.55); expect(wins(8)).toBeGreaterThan(0.83); expect(wins(8)).toBeLessThan(0.97);
     });
     it("当たり・はずれの追加効果／体力を賭ける／仲間の命（一人のときは自分）／全員", () =>
     {
         const a = fresh(); give(a.b, "勝負の目", "ツキの流れ"); const d0 = a.b.st[0]!.hand.length; playCard(a.b, 0, 0, new Rng(1)); expect(a.b.st[0]!.hand.length).toBeGreaterThanOrEqual(d0 - 1);
-        const b = fresh(); b.b.hp[0] = 40; give(b.b, "仲間の命を賭ける"); playCard(b.b, 0, 0); expect(b.b.hp[0]).toBe(34);
+        const b = fresh(); b.b.hp[0] = 40; give(b.b, "仲間の命を賭ける"); b.b.luck = { 0: -100 }; playCard(b.b, 0, 0, new Rng(1)); expect(b.b.hp[0]).toBe(36);
         const c = fresh(); c.b.hp[0] = 40; give(c.b, "全員の運命"); playCard(c.b, 0, 0); expect(c.b.hp[0]).toBe(35); expect(c.b.enemy.hp).toBe(245);
         const d = fresh(); d.b.hp[0] = 40; give(d.b, "勝てば倍", "当たりくじ"); playCard(d.b, 0, 0); playCard(d.b, 0, 0); expect(d.b.enemy.hp).toBe(300 - 20 - 24);
     });
     it("成功率アップ・毎番の成功率・コイン・ギャンブルマス強化", () =>
     {
         const a = fresh(); give(a.b, "笑う運命"); playCard(a.b, 0, 0); expect(a.b.st[0]!.pwx!.luckEach).toBe(5);
-        const b = fresh(); give(b.b, "賭場の常連", "胴元の目", "大儲け"); playCard(b.b, 0, 0); playCard(b.b, 0, 0); playCard(b.b, 0, 0); expect(b.b.gl![0]).toBe(10); expect(b.b.gx![0]).toBe(true); expect(b.b.coinGain![0]).toBe(30);
+        const b = fresh(); give(b.b, "賭場の常連", "胴元の目", "大儲け"); playCard(b.b, 0, 0); playCard(b.b, 0, 0); playCard(b.b, 0, 0); expect(b.b.gl![0]).toBe(10); expect(b.b.gx![0]).toBe(true); expect(b.b.coinGain![0]).toBe(16);
     });
     it("ギャンブルマス：確率の上乗せ（最大95％）と、報酬2倍は1回だけ", () =>
     {
@@ -2113,11 +2113,11 @@ describe("Wildcard の運まかせカード", () =>
         runChoice(r, 0, ch); expect(m.gx).toBe(true); m.coin = 0;                              // 賭けのイベントでなければ、使わない
         runChoice(r, 0, ch, { gamble: true } as EventDef); expect(m.gx).toBe(false); expect([0, 20]).toContain(m.coin);
     });
-    it("8つのレシピ。Wildcard の専用カードは58枚", () =>
+    it("8つのレシピ。Wildcard の専用カードは52枚", () =>
     {
-        const rs = ["大当たり|乾坤一擲", "二度打ち|三連賭け", "願掛け|四つ葉の祈り", "幸運の鈴|笑う運命", "大儲け|金のさいころ・改", "賭場の常連|貯めて増やす", "仲間の命を賭ける|全員の運命", "運命の逆転|死中に活"];
+        const rs = ["大当たり|乾坤一擲", "二度打ち|はずれるまで", "願掛け|四つ葉の祈り", "幸運の鈴|笑う運命", "大儲け|金のさいころ", "賭場の常連|貯めて増やす", "仲間の命を賭ける|全員の運命", "運命の逆転|死中に活"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
-        expect(roleCardIds("luck").length).toBe(58); expect(roleCardIds("attack").length).toBe(52);      // 攻めは、2026-12-25 の見直しで 58 → 52
+        expect(roleCardIds("luck").length).toBe(52);      // 2026-12-27 の見直しで 58 → 52（ほかの役割は、もう52）
     });
 });
 
@@ -2142,11 +2142,11 @@ describe("レアリティ：強いカードほど報酬に出にくい", () =>
 
 describe("引くカード（キャラごとに2枚）", () =>
 {
-    it("20キャラ×2枚。どのキャラ用かが決まっている。どれも1枚以上引く（見直しで中身を変えた、紅の導き・怒りの呼吸＝エネルギー、鈍い目覚め＝攻撃、毒見役＝守りのほかは）", () =>
+    it("20キャラ×2枚。どのキャラ用かが決まっている。どれも1枚以上引く（見直しで中身を変えた、紅の導き・怒りの呼吸・笑いの渦・小銭の勘定・運命の読み＝エネルギー、鈍い目覚め＝攻撃、毒見役＝守りのほかは）", () =>
     {
         const ds = CARD_DEFS.filter(c => c.by);
         expect(ds.length).toBe(40);
-        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard || c.drawPerBuff || c.drawPerEnergy || c.drawPerStatus || c.drawPerFollow || c.drawPerHeal || c.drawHeal || c.drawIfDisc || c.fromDisc || c.drawPerSummon || c.drawIfPoison)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸", "毒見役"]);
+        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard || c.drawPerBuff || c.drawPerEnergy || c.drawPerStatus || c.drawPerFollow || c.drawPerHeal || c.drawHeal || c.drawIfDisc || c.fromDisc || c.drawPerSummon || c.drawIfPoison)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸", "笑いの渦", "小銭の勘定", "運命の読み", "毒見役"]);
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "情報収集")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(c.draw);
@@ -2182,9 +2182,9 @@ describe("引くカード（キャラごとに2枚）", () =>
             if (!res.ok) throw new Error(res.reason);
             return res.note.msg.includes("手札がいっぱい");
         };
-        const hurt = CARD_DEFS.find(x => (x.hurt ?? 0) > 0 && x.draw === 2 && !x.gamble)!, twice = CARD_DEFS.find(x => x.a > 0 && x.draw === 2 && !x.gamble && !x.hurt && !x.hpHits && !x.mergeOnly)!;
-        expect(say("zanku-3C", hurt.name, max - 2)).toBe(true);                      // 狂戦士の血：先にパッシブで2枚引き、カードの2枚が引けない
-        expect(say("zanku-3C", hurt.name, max - 4)).toBe(false);                     // 4枚とも引けた
+        const hurt = CARD_DEFS.find(x => (x.hurt ?? 0) > 0 && (x.draw ?? 0) >= 2 && !x.gamble)!, twice = CARD_DEFS.find(x => x.a > 0 && x.draw === 2 && !x.gamble && !x.hurt && !x.hpHits && !x.mergeOnly)!;
+        expect(say("zanku-3C", hurt.name, max - 2)).toBe(true);                      // 狂戦士の血：先にパッシブで2枚引き、カードの分が引けない
+        expect(say("zanku-3C", hurt.name, max - 2 - hurt.draw!)).toBe(false);        // 全部引けた
         expect(say("zanku-2B", twice.name, max - 2, true)).toBe(true);               // 狂気の連打：2回目の2枚が引けない
         expect(say("zanku-2B", twice.name, max - 2)).toBe(false);
         expect(say("zanku-2B", twice.name, max - 1, false, 1)).toBe(false);          // 山札も捨て札も無くなって引けないのは、手札のせいではない

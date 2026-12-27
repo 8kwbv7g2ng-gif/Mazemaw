@@ -5,14 +5,14 @@ import { esc } from "./text";
 
 /**
  * a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）、g＝数えて増えた守り（手向けの花。省くと、カードの守りのまま）。武器・防具・パッシブで増える分（ba・bg）。gp＝この番に得る守りが何％になるか（盾役）。
- * rev＝反転回復の、いまのダメージ、heal＝回復カードの回復の増え方（癒し手・奇跡の手）。手札の数は、core の cardNow がまとめて返す。weak＝弱体で、攻撃が弱まっている
+ * rev＝反転回復の、いまのダメージ、heal＝回復カードの回復の増え方（癒し手・奇跡の手）、pct＝運まかせの、いまの成功率（省くと、カードの成功率のまま）。手札の数は、core の cardNow がまとめて返す。weak＝弱体で、攻撃が弱まっている
  */
-export interface CardNums { a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: HealUp; weak?: boolean }
+export interface CardNums { a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: HealUp; pct?: number; weak?: boolean }
 
 /** 色を付ける、大事な言葉。「守りカード」「攻撃カード」は、カードの種類の名前なので付けない */
 const KEYWORDS = /守り(?!カード)|反撃|受け流し|受け流す|かばう|かばって|追い打ち|追撃|出血|毒|弱体|吸血|エネルギー|反転回復|召喚獣|召喚|蘇生|亡霊|成功率|コイン(?!を投げ)/g;
 /** 途中で折り返すと読みにくい、言葉と数の組（出血4×3・コイン＋6・＋10％・{a}ダメージ・攻撃＋）。色を付ける言葉のほうは、style.css の .kw で、途中を切らないようにしている */
-const PAIRS = /(?:出血|毒|弱体|守り|反撃|追撃|エネルギー|コイン)?[＋－]?(?:\d+|\{[agr]\})(?:×\d+)?(?:％|ダメージ)?|(?:攻撃|守り)＋(?![\d{])/g;
+const PAIRS = /(?:出血|毒|弱体|守り|反撃|追撃|エネルギー|コイン)?[＋－]?(?:\d+|\{[agrp]\})(?:×\d+)?(?:％|ダメージ)?|(?:攻撃|守り)＋(?![\d{])/g;
 
 /** 左上に出すコスト（HTML）。now＝いまのコスト。もとより下がっていれば色を変える。エネルギーを全部使うカードは、いくつでも「X」のままなので、色も変えない */
 export const costHtml = (c: Card, now?: number): string =>
@@ -24,13 +24,15 @@ export const costHtml = (c: Card, now?: number): string =>
 /** 効果つきでない、ふつうのカードの文 */
 const plain = (c: Card): string => (c.g > 0 ? "守り{g}を得る。" : "") + (c.a > 0 ? "{a}ダメージを与える。" : "");
 
-/** 説明の文を、「。」ごとに分けて、色と折り返しの印を付ける（HTML）。1つの効果が1つの要素。put＝{a}・{g}・{r}（反転回復）に入れる物を返す */
-function decorate(text: string, put?: (k: "a" | "g" | "r") => string): string[]
+/** 数を入れる所：{a}＝攻撃、{g}＝守り、{r}＝反転回復、{p}＝成功率 */
+type Slot = "a" | "g" | "r" | "p";
+/** 説明の文を、「。」ごとに分けて、色と折り返しの印を付ける（HTML）。1つの効果が1つの要素。put＝数を入れる所に入れる物を返す */
+function decorate(text: string, put?: (k: Slot) => string): string[]
 {
     return text.split("。").filter(s => s !== "").map(s =>
         esc(s + "。")
             .replace(PAIRS, m => /^\d+$/.test(m) ? m : '<span class="nb">' + m + "</span>")
-            .replace(/\{([agr])\}/g, (m, k: "a" | "g" | "r") => put ? put(k) : m)
+            .replace(/\{([agrp])\}/g, (m, k: Slot) => put ? put(k) : m)
             .replace(KEYWORDS, m => '<i class="kw">' + m + "</i>")
             .replace(/、(?=.)/g, '<span class="cm">、</span><wbr>').replace(/(）?)。$/, (_, p: string) => (p ? '<span class="cm">）</span>' : "") + '<span class="cm">。</span>'));   // 「、」「。」の右の空きをつめる（行に入る字が増え、絵が広く残る）
 }
@@ -38,12 +40,14 @@ function decorate(text: string, put?: (k: "a" | "g" | "r") => string): string[]
 /** カードの文（HTML）。攻撃・守りの数は <b>、大事な言葉は <i> で囲む */
 export function cardLines(c: Card, x: CardNums = {}): string[]
 {
-    const def = effDef(c), all = allAttackOf(c), hit = (n: number): number => (x.weak ? weaken(n + (x.ba ?? 0)) : n + (x.ba ?? 0));
-    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
+    const def = effDef(c), all = allAttackOf(c), pct = (def?.gamble?.pct ?? 0) + (def?.growPct ?? 0) * c.n, hit = (n: number): number => (x.weak ? weaken(n + (x.ba ?? 0)) : n + (x.ba ?? 0));
+    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev, p: x.pct ?? pct };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
     const text = healText(def?.text ?? plain(c), def, x.heal).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m))      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
         .replace(/(反転回復で、(?:敵全体に)?)(\d+)/, (_, s: string, n: string) => { num.r ??= Number(n); return s + "{r}"; });      // 反転回復と回復も、攻撃と同じに、手札ではパッシブなどを入れた数にする（変更前は、カードの数のまま。ネロは、出る数の半分も書いていないことがあった）。数が渡されなければ、カードの数を、同じ大きさの字で出す
-    return decorate(all === undefined ? text : text.replace(String(def?.allAttackA), String(hit(all))),      // 「手札が全部攻撃なら20」の数字も、武器や強化の分を入れてそろえる
-        k => "<b" + (k === "a" && x.weak ? ' class="low"' : "") + ">" + num[k] + "</b>");
+    // 成功率は、手札では、上乗せなどを入れた、実際に振る数にする（変更前は、カードの数のまま。四つ葉などで上げても、どこにも出なかった）。もとより上がっていれば、色を変える
+    const line = def?.gamble ? text.replace(/\d+(?=％で)/, "{p}") : text;
+    return decorate(all === undefined ? line : line.replace(String(def?.allAttackA), String(hit(all))),      // 「手札が全部攻撃なら20」の数字も、武器や強化の分を入れてそろえる
+        k => "<b" + (k === "p" ? ' class="pct' + (num.p > pct ? " more" : "") + '"' : k === "a" && x.weak ? ' class="low"' : "") + ">" + num[k] + "</b>");
 }
 
 /** カード以外（パッシブ・道具・レリック・装備）の説明（HTML）。カードと同じ書き方なので、行の分け方と色もそろえる */
