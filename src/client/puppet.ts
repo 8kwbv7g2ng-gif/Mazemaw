@@ -21,9 +21,10 @@ type Item = "item" | "item2";
 /** 揺れる物（布・毛束・かばん・手にさげた物）。a・b＝根元と先（立ち絵の画素）、from＝どこに付くか、points＝曲がる所の数（1 なら、曲がらずに振れる）、down＝いつも真下へ垂れる、keep＝体の前へ回り込まない、limit＝1か所で曲がってよい角度。
  *  push＝足に押されて動く布（足の名前と、ももが上がった角度の何割だけ付いていくか）、late＝風の当たるずれ（秒）、flat＝横の線を回さずにずらす（上着のすそのように、幅の広い布）
  *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする）
+ *  grow＝長さが変わる布（巻物からほどけて垂れる地図）。書いた名前の動きの数字（0〜1）が、長さの割合
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
-export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string }
-/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
+export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string }
+/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
 export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
@@ -122,8 +123,8 @@ class Cloth
         const p = add(at, [Math.sin(this.a) * L, Math.cos(this.a) * L]);
         this.pts = [{ p: [at[0], at[1]], v: [0, 0] }, { p: [p[0], Math.min(p[1], floor)], v: [0, 0] }];
     }
-    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪）、blow＝前から吹く風の強さ（0＝いつもの風） */
-    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number, blow = 0): void
+    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪）、blow＝前から吹く風の強さ（0＝いつもの風）、grow＝長さの割合 */
+    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number, blow = 0, grow = 1): void
     {
         this.base = base;
         const d = this.d, n = this.L.length, t = time + this.late, turn = d.down ? 0 : base + push, limit = (d.limit ?? 180) * RAD, most = this.L.reduce((x, l) => x + l, 0) / n;
@@ -132,7 +133,7 @@ class Cloth
         this.was = [at[0], at[1]]; (this.pts[0] as { p: V }).p = [at[0], at[1]];
         for (let i = 1; i <= n; i++)
         {
-            const s0 = this.seg[i - 1] as V, o = rot([s0[0] * side, s0[1]], turn), L = this.L[i - 1] as number, q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
+            const s0 = this.seg[i - 1] as V, o = rot([s0[0] * side * grow, s0[1] * grow], turn), L = (this.L[i - 1] as number) * grow, q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
             for (const a of [0, 1] as const)
             {
                 q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45) - blow * d.wind * (a ? 0.9 : 3.2) * (0.8 + 0.2 * Math.sin(t * 7 - i))) * dt;
@@ -382,7 +383,7 @@ export class Puppet
     /** 曲がらない部品の、いまの場所 */
     private rigid(fix: Fix, s: Skeleton): (q: Spot) => V
     {
-        const b = this.bone, on = fix.on, move = (o: V, p: V, a: number, wide = 1, high = 1): ((q: Spot) => V) => { const c = Math.cos(a * RAD), n = Math.sin(a * RAD); return q => { const x = (q[0] - o[0]) * wide, y = (q[1] - o[1]) * high; return [p[0] + x * c - y * n, p[1] + x * n + y * c]; }; };
+        const b = this.bone, on = fix.on, move = (o: V, p: V, a: number, wide = 1, high = 1, skew = 0): ((q: Spot) => V) => { const c = Math.cos(a * RAD), n = Math.sin(a * RAD), c2 = Math.cos((a + skew) * RAD), n2 = Math.sin((a + skew) * RAD); return q => { const x = (q[0] - o[0]) * wide, y = (q[1] - o[1]) * high; return [p[0] + x * c - y * n2, p[1] + x * n + y * c2]; }; };
         if (typeof on !== "string" && "tilt" in on)
         {
             // 肩よろい：胸に付いて、腕を上げた分だけ、少し傾く。真うしろを向いたときに向きが飛ばないように、sin で丸める
@@ -392,7 +393,7 @@ export class Puppet
         if (typeof on !== "string" && "free" in on)
         {
             const n = on.free + "_", o = this.px(on.at), v = (k: string, d: number): number => s.now[n + k] ?? d, size = v("s", 1), turn = on.from === "head" ? s.ha : on.from === "hip" ? s.pa : on.from === "body" ? s.ca : 0;
-            return move(o, add(this.base(on.from, o, s), [v("x", 0), v("y", 0)]), turn + v("a", 0), v("f", 1) * size * (on.from === "head" ? s.hf : 1), size);
+            return move(o, add(this.base(on.from, o, s), [v("x", 0), v("y", 0)]), turn + v("a", 0), v("f", 1) * size * (on.from === "head" ? s.hf : 1), v("h", 1) * size, v("q", 0));
         }
         if (typeof on !== "string" && "veil" in on)
         {
@@ -472,7 +473,7 @@ export class Puppet
             const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V)) - s.pa * smooth((Math.abs(s.pa) - 30) / 40)) * d.push[1] : 0;      // 寝たときは、体ごと回った分を引く（引かないと、布が2倍回って、上へつき出る）
             const [p, base] = this.root(d, c.knots[0] as V, s);
             if (d.swing !== undefined) { c.hang(dt, p, s.now[d.swing] ?? 0, this.floor - 1); continue; }
-            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1);
+            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1, d.grow ? Math.max(0.03, s.now[d.grow] ?? 1) : 1);
         }
         for (const part of this.parts)
         {

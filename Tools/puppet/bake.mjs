@@ -44,8 +44,8 @@ export function bakeOne(id) {
     const e1 = add(s, uv, lu / LEN.upper), g1 = add(e1, fv, lf / LEN.fore);
     return [k, { s, e, w, g, lu, lf, hold: len(sub(g, w)), hand, wrist: near(hand - way(sub(g, e)), 0), chest: inChest(J0, J0["sh" + k]), spot: locate(line0, s), fix: { e: sub(e, e1), g: sub(g, g1) }, point: pd && S["pt" + k] ? near(hand - way(flat(pd)), 0) : 0 }];
   }));
-  // 手の絵が替わる腕（キリの奥の手：印を結ぶ手 ⇔ クナイを持つ手）。alt＝{ 腕: [持つときの関節の名前, 印の項目（1なら、持っていない）] }
-  const other = Object.fromEntries(Object.entries(def.alt ?? {}).map(([k, [name, flag]]) => { const [, e, w, g] = bone[name].map(at), hand = way(sub(g, w)); return [k, { flag, hand, wrist: near(hand - way(sub(g, e)), 0) }]; }));
+  // 手の絵が替わる腕（キリの奥の手：印を結ぶ手 ⇔ クナイを持つ手）。alt＝{ 腕: [持つときの関節の名前, 印の項目（1なら、持っていない）] }。3つ目に 1 を書くと逆で、印が 1 のときにその手になる（ヴィオの、指さす手）
+  const other = Object.fromEntries(Object.entries(def.alt ?? {}).map(([k, [name, flag, when]]) => { const [, e, w, g] = bone[name].map(at), hand = way(sub(g, w)); return [k, { flag, when, hand, wrist: near(hand - way(sub(g, e)), 0) }]; }));
   const leg0 = Object.fromEntries([["fR", "R"], ["fL", "L"]].map(([k, s]) => {
     const [h, n, a] = bone[k].map(at), tv = flat(V3.sub(J0["kn" + s], J0["hj" + s])), sv = flat(V3.sub(J0["an" + s], J0["kn" + s])), lt = len(sub(n, h)) / clamp(len(tv) / LEN.thigh, 0.85, 1), ls = len(sub(a, n)) / clamp(len(sv) / LEN.shin, 0.85, 1);
     return [k, { h, n, a, lt, ls, an: J0["an" + s], tv, sv, hj: flat(V3.sub(J0["hj" + s], J0.hip)), fix: sub(n, joint(h, a, len(tv) / LEN.thigh * lt, len(sv) / LEN.shin * ls, bent(tv, sv), 1.08)) }];
@@ -87,7 +87,7 @@ export function bakeOne(id) {
     }
     if (Q.o2 > 0 && bone.item) arm[off].g = mix(arm[off].g, add(arm[main].g, unit(tilt.item), Q.og * (def.og ?? 1) * per * (def.long ?? 1) * o.itemk), Q.o2 * (1 - arm[off].same));             // もう一方の手も、同じ物をにぎる
     for (const k of [main, off]) {
-      const r = arm[k], o2 = other[k], q = o2 && !(Q[o2.flag] > 0.5) ? { ...arm0[k], ...o2 } : arm0[k], l1 = Math.max(0.25, len(r.uv) / LEN.upper) * q.lu, l2 = Math.max(0.25, len(r.fv) / LEN.fore) * q.lf, side = bent(r.uv, r.fv), keep = Math.max(r.same, folded(r.s, r.g, l1 + l2)), e0 = mix(joint(r.s, r.g, l1, l2, side), r.e, keep), natural = way(sub(r.g, e0)) + q.wrist;
+      const r = arm[k], o2 = other[k], q = o2 && Q[o2.flag] > 0.5 === !!o2.when ? { ...arm0[k], ...o2 } : arm0[k], l1 = Math.max(0.25, len(r.uv) / LEN.upper) * q.lu, l2 = Math.max(0.25, len(r.fv) / LEN.fore) * q.lf, side = bent(r.uv, r.fv), keep = Math.max(r.same, folded(r.s, r.g, l1 + l2)), e0 = mix(joint(r.s, r.g, l1, l2, side), r.e, keep), natural = way(sub(r.g, e0)) + q.wrist;
       let hand = natural; const pt = clamp(Q["pt" + k] ?? 0), pd = Q["pd" + k]; if (pt && pd) hand += clamp(near(way(flat(pd)) + q.point - natural, 0), -75, 75) * pt;
       const thing = things.find(h => h.k === k && h.rest !== undefined), held = thing && !(Q[thing.n === "item" ? "hide" : "hide2"] > 0.5) && !(Q[thing.n === "item" ? "d" : "bd"] > 0.5) || (Q.o2 > 0.5 && k === off && things[0].rest !== undefined && def.grip?.both);
       // fixed＝手と持ち物が、いつもいっしょに回る、wrist＝手首は60度まで、roll＝持ち物を指で回す（手は、手首のひねりだけ）

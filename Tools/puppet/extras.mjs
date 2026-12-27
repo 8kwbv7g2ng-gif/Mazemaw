@@ -1,18 +1,20 @@
 // その人だけが持つ物（水晶玉・毒のびん・帽子など）の動き。マネキンの数字から、<名前>_x・_y（立ち絵からのずれ。枠の値で、右・下が＋）、_a（向き。度で、時計回りが＋）、_s（大きさ）、_f（左右の返り）を作る（読むのは src/client/puppet.ts の Free）
 // 構えでは、_x・_y・_a は 0、_s と _f は 1＝立ち絵のまま。どこから数えるか（手・頭・床）は、acts/<id>.ts の from に書く
 // 渡される物：Q・S＝いまと構えの数字、J・J0＝いまと構えの関節（マネキン。m）、per＝1m が枠でいくつか、o＝ここまでに決まった数字、hand(腕)＝手のひらの場所、skull＝頭のまん中、world(点)＝マネキンの場所を枠の場所に、at(点)＝立ち絵の画素を枠の場所に、skull0＝構えの頭のまん中
-import { v } from "../pose-guides/all20/src/body.mjs";
+import { dirOf, v } from "../pose-guides/all20/src/body.mjs";
 import { add, clamp, mix, rot, smooth, sub, way } from "../../src/client/bones.ts";
 
 /**
- * 頭から外れる帽子（ジャック・ヴィオ）：cap_x・cap_y・cap_a。hk＝外れた度合い、HA＝つばのまん中の場所、ha＝てっぺんの向き（90＝上）、at0＝立ち絵での、つばのまん中（画素）
+ * 頭から外れる物：<名前>_x・_y・_a。k＝外れた度合い、P＝その物のまん中の場所、turn＝てっぺんの向き（90＝上）、at0＝立ち絵での、まん中（画素）、[fore, up]＝マネキンの頭のまん中から、かぶっているときの場所まで（m）
  * 手で持っている間は、マネキンでなく、絵の手に合わせる（腕の長さがちがうので、そのままだと手から離れて見える）
  */
-const cap = ({ Q, J, J0, o, hand, skull, skull0, world, at }, at0) => {
-  const k = Q.hk ?? 0; if (!k) return { cap_x: 0, cap_y: 0, cap_a: 0 };
-  const home = at(at0), tilt = o.ca + o.ha, brim = world(v.add(J0.head, J0.hu, .077)), miss = sub(home, brim), side = ["R", "L"].map(q => [q, v.len(v.sub(Q.HA, J["ha" + q]))]).sort((a, b) => a[1] - b[1])[0], w = smooth((0.34 - side[1]) / 0.16);
-  const off = add(add(world(Q.HA), miss), sub(sub(hand(side[0]), world(J["ha" + side[0]])), miss), w), p = sub(mix(add(skull, rot(sub(home, skull0), tilt)), off, k), home); return { cap_x: p[0], cap_y: p[1], cap_a: tilt + (90 - (Q.ha ?? 90) - tilt) * k };
+const loose = (name, { J, J0, o, hand, skull, skull0, world, at }, at0, k, P, turn, [fore, up]) => {
+  if (!k) return { [name + "_x"]: 0, [name + "_y"]: 0, [name + "_a"]: 0 };
+  const home = at(at0), tilt = o.ca + o.ha, brim = world(v.add(v.add(J0.head, J0.hf, fore), J0.hu, up)), miss = sub(home, brim), side = ["R", "L"].map(q => [q, v.len(v.sub(P, J["ha" + q]))]).sort((a, b) => a[1] - b[1])[0], w = smooth((0.34 - side[1]) / 0.16);
+  const off = add(add(world(P), miss), sub(sub(hand(side[0]), world(J["ha" + side[0]])), miss), w), p = sub(mix(add(skull, rot(sub(home, skull0), tilt)), off, k), home); return { [name + "_x"]: p[0], [name + "_y"]: p[1], [name + "_a"]: tilt + (90 - (turn ?? 90) - tilt) * k };
 };
+/** 帽子（ジャック・ヴィオ）：cap_x・cap_y・cap_a。hk＝外れた度合い、HA＝つばのまん中の場所、ha＝てっぺんの向き */
+const cap = (a, at0) => loose("cap", a, at0, a.Q.hk ?? 0, a.Q.HA, a.Q.ha, [0, .077]);
 export const EXTRA = {
   // クロエの水晶玉（手前の手からのずれ）
   kuroe: ({ Q, S, per }) => ({ orb_x: (Q.orb[0] - S.orb[0]) * per, orb_y: -(Q.orb[1] - S.orb[1]) * per }),
@@ -52,6 +54,15 @@ export const EXTRA = {
       if (k || w) Object.assign(out, { Lwx: o.Lwx + m[0], Lwy: o.Lwy + m[1], Lex: o.Lex + m[0] * .5, Ley: o.Ley + m[1] * .5 });
     }
     return out;
+  },
+  // ヴィオの帽子と眼鏡（slip＝鼻の上でずり落ちた分、specs＝顔から外れた眼鏡。sk＝外れた度合い、SP＝場所、sa＝向き）と、両手で広げた地図
+  // 地図は、奥の手と手前の手の間に張る。手と手を結ぶ線が横、マネキンの紙の「上」（mt・mz）が縦。ななめから見るので、縦と横は直角にならない（_q）。手は、下のふちから少し上をつかむ
+  vio: a => {
+    const { Q, J, per, hand, at } = a, sk = Q.sk > .004 ? Math.min(1, Q.sk) : 0, low = Q.HA ? smooth((.5 - Q.HA[1]) / .4) : 0;      // low＝帽子が床に近い（絵の巻物はマネキンより太くて、帽子がうしろに隠れるので、右へずらす。つばが前へ下がっている分だけ、起こす）
+    const out = { ...loose("cap", a, [318, 132], Q.hk ?? 0, low ? [Q.HA[0] + .32 * low, Math.max(Q.HA[1], .06 * low), Q.HA[2]] : Q.HA, (Q.ha ?? 90) + 9 * low, [0, .077]), ...loose("specs", a, [350, 180], sk, Q.SP, Q.sa, [.11, -.004]), slip_x: (Q.spec ?? 0) * .02 * per, slip_y: (Q.spec ?? 0) * .045 * per, chart_x: 0, chart_y: 0, chart_a: 0, chart_q: 0, chart_f: 1, chart_h: 1 };
+    if (!(Q.mo > .5)) return out;
+    const L = hand("L"), R = hand("R"), d = sub(L, R), u3 = v.norm(v.perp(dirOf(Q.mt ?? 90, Q.mz ?? 0), v.norm(v.sub(J.haR, J.haL)))), u = [u3[0] * per, -u3[1] * per], mid = add(mix(L, R, .5), u, .16), home = at([232, 878]), box = sub(at([410, 996]), at([55, 760])), turn = way(d);
+    return { ...out, chart_x: mid[0] - home[0], chart_y: mid[1] - home[1], chart_a: turn, chart_f: Math.hypot(d[0], d[1]) / box[0], chart_h: Math.hypot(u[0], u[1]) * .42 / box[1], chart_q: ((way([-u[0], -u[1]]) - 90 - turn) % 360 + 540) % 360 - 180 };
   },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };
