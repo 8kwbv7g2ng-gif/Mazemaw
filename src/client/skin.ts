@@ -144,7 +144,7 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34, tw
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12, bar: 184, push: 14, lap: 6 }, oneBar: 221,
     big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240, gap: 6 }, march: { from: 708, to: 664, k: 0.66, foot: 217, cols: [-68, -5, 60], bars: [222, 243], barW: 52, mid: 672, sub: [[-97.4, 10.2], [79.7, -8.4]], marks: [[-122, 212], [16, 96], [-8, 215]] }, aide: { left: 498, w: 56, maxH: 112, bar: 50 }, goal: { left: 496, w: 96, top: 142 } },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, orb: 0.55, tools: { left: 388, w: 118, top: 92, h: 50, gap: 8, shift: 8 }, cage: { w: 140, h: 164, top: 58 }, touch: { x: 520, w: 190, gap: 3 }, feet: { w: 290, one: 20, many: 21, tags: 38, row: 20 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, orb: 0.55, tools: { left: 380, w: 126, top: 92, h: 50, gap: 8, shift: 8 }, cage: { w: 140, h: 164, top: 58 }, touch: { x: 520, w: 190, gap: 3 }, feet: { w: 290, one: 20, many: 21, tags: 38, row: 20 },
     fxW: 170, fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /**

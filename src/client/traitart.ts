@@ -10,7 +10,7 @@ import { esc } from "./text";
 function toolOf(a: FoeAct): [Mark, string]
 {
     if (a.dmg > 0) return [attackMark(a.dmg * a.n), a.dmg * a.n + "ダメージ"];
-    if (a.fx) return [a.fx.k, a.fx.k === "snare" ? "次の手札－" + (a.fx.n ?? 0) + "枚" : fxName(a.fx.k) + " " + (a.fx.n ?? "")];
+    if (a.fx) return [a.fx.k, a.fx.k === "snare" ? "次の手札－" + (a.fx.n ?? 0) : fxName(a.fx.k) + " " + (a.fx.n ?? "")];
     return ["guard", "敵の守り＋" + a.g];
 }
 /** 運び屋が出した2つの道具。押すと、使われるほうが替わる（番を終えるまで、選びなおせる）。target＝狙っている敵（運び屋が2体いるとき、その分を出す）、can＝いま選べるか */
