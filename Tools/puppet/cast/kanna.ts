@@ -21,6 +21,7 @@ export const KANNA: Cast = {
         ["sash-f", { on: { from: "hip", a: [1040, 440], via: [[985, 520]], b: [950, 655], points: 2, stiff: 220, drag: 7, wind: 90, limit: 18, push: ["fR", 0.2] } }],
         ["ribbons", { on: { from: "head", a: [985, 125], b: [765, 185], points: 5, stiff: 150, drag: 6, wind: 260, flutter: 3, limit: 26 } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["arm-b", { on: "L", fabric: 0.5, when: near }],
         ["hand-b", { on: "handL", when: near }],
         ["sword", { on: "item", flip: true }],

@@ -24,6 +24,7 @@ export const KUROE: Cast = {
         ["belt", { on: "hip" }],
         ["rope", { on: { from: "hip", a: [270, 484], via: [[262, 575]], b: [236, 682], points: 2, stiff: 170, drag: 5, wind: 70, limit: 14, push: ["fR", 0.2] } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["hair-f", { on: { from: "head", a: [326, 160], via: [[346, 245]], b: [398, 346], points: 2, stiff: 220, drag: 7, wind: 80, flutter: 1, limit: 10 } }],
         ["orb", { on: { free: "orb", at: [560.5, 313], from: "handR" } }],
         ["hand-f", { on: "handR" }],

@@ -22,6 +22,7 @@ export const REI: Cast = {
         ["obi", { on: "hip" }],
         ["hair", { on: { from: "head", a: [402, 60], b: [262, 125], points: 4, stiff: 150, drag: 6, wind: 260, flutter: 2.4, limit: 22 } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["hand-b", { on: "handL", when: near }],
         ["upper-b", { on: "L", seg: 0, fabric: 0.8, when: near }],
         ["fore-b", { on: "L", seg: 1, fabric: 0.8, when: near }],

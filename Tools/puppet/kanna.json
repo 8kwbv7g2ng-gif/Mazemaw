@@ -8,6 +8,6 @@
     "fL": [[1100, 475], [1120, 690], [1108, 895], [1170, 965]],
     "item": [[905, 540], [46, 966]]
   },
-  "flip": ["item"], "depth": true, "flags": ["shut"],
+  "flip": ["item"], "depth": true, "flags": ["shut", "wind"],
   "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.62 }, "guard": { "hit": 0.3 }, "damage": { "hit": 0.05 }, "idle": { "every": 13 }, "special": { "hit": 0.66 }, "revive": {} }
 }

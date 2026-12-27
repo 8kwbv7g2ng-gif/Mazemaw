@@ -13,6 +13,9 @@ const SPARK = Array.from({ length: 8 }, (_, i): [number, number] => { const u = 
 /** くつは、ひざをつくと、すその中にかくれる（足を前へ出してすわったときは、すそから出る） */
 const shown = (k: Leg) => (q: Pose, s: Skeleton): boolean => (q.hy ?? 0) < 258 || s.leg[k].a[0] > s.hip[0] + 40;
 
+/** 片眼鏡がずれている間は、片眼鏡の無い顔をかぶせて、輪とくさりを別に描く */
+const slip = (q: Pose): boolean => Math.abs(q.spec ?? 0) > 0.05;
+
 export const NERO: Cast = {
     parts: [
         ["upper-b", { on: "L", seg: 0, fabric: 0.5 }],
@@ -27,6 +30,10 @@ export const NERO: Cast = {
         ["strap", { on: BAG }],
         ["bag", { on: BAG }],
         ["head", { on: "head" }],
+        ["bare", { on: "head", when: slip }],
+        ["chain", { on: { free: "chain", at: [243, 196], from: "head" }, when: slip }],
+        ["lids", { on: "head" }],
+        ["mono", { on: { free: "mono", at: [308, 180], from: "head" }, when: slip }],
         ["fur", { on: "body" }],
         ["fore-b", { on: "L", seg: 1, fabric: 0.5, sleeve: 0.8 }],
         ["book", { on: { free: "book", at: [500, 470], from: "handL" }, when: wide }],

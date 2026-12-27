@@ -10,6 +10,6 @@
   },
   "depth": true,
   "thick": 8,
-  "flags": ["hide2", "nobook", "bo", "bg", "pg"],
+  "flags": ["shut", "spec", "hide2", "nobook", "bo", "bg", "pg"],
   "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.64 }, "guard": { "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 8 }, "special": { "hit": 1.2 }, "revive": {} }
 }

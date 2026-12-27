@@ -18,6 +18,7 @@ export const ZANKU: Cast = {
         ["belt", { on: "hip" }],
         ["pouch", { on: { from: "hip", a: [290, 500], b: [280, 630], points: 1, stiff: 340, drag: 6, wind: 12, down: true, limit: 14 } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["sword", { on: "item" }],
         ["hand-b", { on: "handL" }],
         ["hand-f", { on: "handR" }],

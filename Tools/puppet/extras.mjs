@@ -19,8 +19,8 @@ export const EXTRA = {
   // クロエの水晶玉（手前の手からのずれ）
   kuroe: ({ Q, S, per }) => ({ orb_x: (Q.orb[0] - S.orb[0]) * per, orb_y: -(Q.orb[1] - S.orb[1]) * per }),
   // ヨハンの毒のびん（奥の手にさげている。va＝かたむき）
-  // ネロの本（奥の手の上。本のまん中を軸に回る。ba＝本の背の向き）と、ずれる片眼鏡
-  nero: ({ Q, S, per }) => ({ book_a: -(Q.ba - S.ba), mono_x: (Q.spec ?? 0) * 0.02 * per, mono_y: (Q.spec ?? 0) * 0.045 * per }),
+  // ネロの本（奥の手の上。本のまん中を軸に回る。ba＝本の背の向き）と、ずれる片眼鏡（spec＝ずれた度合い）。くさりは、耳から片眼鏡まで、のびて付いていく
+  nero: ({ Q, S, per, o, at }) => { const k = (Q.spec ?? 0) * per, slid = [k * 0.012, k * 0.027], v0 = rot(sub(at([291, 191]), at([243, 196])), o.ca + o.ha), v1 = add(v0, slid); return { book_a: -(Q.ba - S.ba), mono_x: slid[0], mono_y: slid[1], chain_a: way(v1) - way(v0), chain_s: Math.hypot(...v1) / Math.hypot(...v0) }; },
   // ジャックの帽子と、コイン（奥の手の指先から、手の甲へ）
   jack: a => ({ ...cap(a, [276, 118]), coin_x: ((a.Q.cp ?? [.02, .135])[0] - .02) * a.per, coin_y: -((a.Q.cp ?? [.02, .135])[1] - .135) * a.per }),
   // カルロのあご（開くほど、下へ回る）

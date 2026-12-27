@@ -19,6 +19,7 @@ import { add, clamp, follow, joint, len, locate, mix, near, rot, smooth, spine, 
 const HERE = dirname(fileURLToPath(import.meta.url)), ART = join(HERE, "../../src/client/art/puppet");
 const CM = 1.757, FLOOR = 354;                     // 身長1cmぶんの枠の値と、足の裏の高さ（Tools/draw-stand/game.json と同じ）
 const FPS = 120, CLOSE = 0.24;                     // 計算する細かさと、「構えに近い」とみなす、手や足の離れ方（m）
+const REACH = 1.15;                                // 踏みこみで足が届かないとき、足をどこまでのばすか（変更前 1.08。うしろの足が、床から8cmほど浮いていた）
 const LOOSE = { place: 0.15, turn: 0.4, part: 0.004 };      // 間引いてよいずれ（場所・角度・割合）
 const unit = deg => rot([1, 0], deg), flat = a => [a[0], -a[1]];        // flat＝マネキンの向き（y が上）を、枠の向き（y が下）に
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
@@ -54,8 +55,8 @@ export function bakeOne(id) {
   // 手の絵が替わる腕（キリの奥の手：印を結ぶ手 ⇔ クナイを持つ手）。alt＝{ 腕: [持つときの関節の名前, 印の項目（1なら、持っていない）] }。3つ目に 1 を書くと逆で、印が 1 のときにその手になる（ヴィオの、指さす手）。印は、マネキンの項目か、その動きの keys。away と書くと、手が構えの場所から 3cm より離れている間（ノエルの、ポケットから出した手。Rout・Lout に書き出す）
   const other = Object.fromEntries(Object.entries(def.alt ?? {}).map(([k, [name, flag, when]]) => { const [, e, w, g] = bone[name].map(at), hand = way(sub(g, w)); return [k, { flag, when, hand, wrist: near(hand - way(sub(g, e)), 0) }]; }));
   const leg0 = Object.fromEntries([["fR", "R"], ["fL", "L"]].map(([k, s]) => {
-    const [h, n, a] = bone[k].map(at), tv = flat(V3.sub(J0["kn" + s], J0["hj" + s])), sv = flat(V3.sub(J0["an" + s], J0["kn" + s])), lt = len(sub(n, h)) / clamp(len(tv) / LEN.thigh, 0.85, 1), ls = len(sub(a, n)) / clamp(len(sv) / LEN.shin, 0.85, 1);
-    return [k, { h, n, a, lt, ls, an: J0["an" + s], tv, sv, hj: flat(V3.sub(J0["hj" + s], J0.hip)), fix: sub(n, joint(h, a, len(tv) / LEN.thigh * lt, len(sv) / LEN.shin * ls, bent(tv, sv), 1.08)) }];
+    const [h, n, a, toe] = bone[k].map(at), tv = flat(V3.sub(J0["kn" + s], J0["hj" + s])), sv = flat(V3.sub(J0["an" + s], J0["kn" + s])), lt = len(sub(n, h)) / clamp(len(tv) / LEN.thigh, 0.85, 1), ls = len(sub(a, n)) / clamp(len(sv) / LEN.shin, 0.85, 1);
+    return [k, { h, n, a, toe, lt, ls, an: J0["an" + s], tv, sv, hj: flat(V3.sub(J0["hj" + s], J0.hip)), fix: sub(n, joint(h, a, len(tv) / LEN.thigh * lt, len(sv) / LEN.shin * ls, bent(tv, sv), REACH)) }];
   }));
   const things = [["item", main, "a", "az"], ["item2", off, "b", "bz"]].map(([n, k, a, z]) => ({ n, k, a, z, rest: bone[n] && way(sub(at(bone[n][1]), at(bone[n][0]))), grip: def.grip?.[n] ?? "wrist", seen: !(S[n === "item" ? "hide" : "hide2"] > 0.5),
     slip: def.handle?.[n] && sub(at(bone[n][0]), at(def.handle[n])) }));      // seen＝構えで見えているか、slip＝柄のはしから、にぎる所まで（柄が刃に対して曲がっている物だけ）
@@ -107,10 +108,12 @@ export function bakeOne(id) {
     const seen = { hip, neck, skull, ...Object.fromEntries([main, off].map(k => [k, [arm[k].s, [o[k + "ex"], o[k + "ey"]], [o[k + "wx"], o[k + "wy"]]]])) };
     for (const [k, s, f, f0] of [["fR", "R", Q.rf, S.rf], ["fL", "L", Q.lf, S.lf]]) {
       const q = leg0[k], hj = flat(V3.sub(J["hj" + s], J.hip)), dh = sub(hj, rot(q.hj, ca)).map(v => v * per * 0.6), h = add(add(hip, rot(sub(q.h, hip0), pa)), dh), an = J["an" + s], tv = flat(V3.sub(J["kn" + s], J["hj" + s])), sv = flat(V3.sub(an, J["kn" + s]));
-      const stood = [q.a[0] + (an[0] - q.an[0]) * per, q.a[1] - (an[1] - q.an[1]) * per], free = add(add(h, tv, q.lt / LEN.thigh), sv, q.ls / LEN.shin), t = mix(mix(stood, free, kneel[s]), [free[0], Math.min(q.a[1], (stood[1] + free[1]) / 2)], lie);      // 立っている足は床の場所から、寝ている足とひざをついた足は、体から決める
-      const l1 = Math.max(0.3, len(tv) / LEN.thigh) * q.lt, l2 = Math.max(0.3, len(sv) / LEN.shin) * q.ls, d = len(sub(t, h)), most = (l1 + l2) * 1.08, a = d > most ? add(h, sub(t, h), most / d) : t, same = Math.exp(-((Math.hypot(len(sub(tv, q.tv)), len(sub(sv, q.sv))) / CLOSE) ** 2));
-      const n = add(mix(joint(h, a, l1, l2, bent(tv, sv), 1.08), add(h, tv, q.lt / LEN.thigh), folded(h, a, l1 + l2) * (1 - same)), q.fix, same);
-      Object.assign(o, { [k + "hx"]: dh[0], [k + "hy"]: dh[1], [k + "kx"]: n[0], [k + "ky"]: n[1], [k + "ax"]: a[0], [k + "ay"]: a[1], [k + "a"]: (f[4] ?? 0) - (f0[4] ?? 0) }); seen[k] = [h, n, a];
+      // 足首の高さ：かかとを上げた足は、絵の靴のつま先が、ちょうど床に着く高さにする（マネキンの足の長さで決めると、短く描いた手前の足が、8cmほど床から浮く）
+      const turned = (f[4] ?? 0) - (f0[4] ?? 0), sole = Math.max(...[-6, q.toe[0] - q.a[0]].map(x => rot([x, FLOOR - q.a[1]], turned)[1])), stood = [q.a[0] + (an[0] - q.an[0]) * per, FLOOR - (f[1] - f0[1]) * per - sole], high = q.a[1] - (an[1] - q.an[1]) * per;
+      const free = add(add(h, tv, q.lt / LEN.thigh), sv, q.ls / LEN.shin), t = mix([stood[0] + (free[0] - stood[0]) * kneel[s], stood[1]], [free[0], Math.min(q.a[1], (high + free[1]) / 2)], lie);      // 立っている足は床の場所から、寝ている足は体から決める。ひざをついた足は、前後だけ体から
+      const l1 = Math.max(0.3, len(tv) / LEN.thigh) * q.lt, l2 = Math.max(0.3, len(sv) / LEN.shin) * q.ls, d = len(sub(t, h)), most = (l1 + l2) * REACH, a = d > most ? add(h, sub(t, h), most / d) : t, same = Math.exp(-((Math.hypot(len(sub(tv, q.tv)), len(sub(sv, q.sv))) / CLOSE) ** 2));
+      const n = add(mix(joint(h, a, l1, l2, bent(tv, sv), REACH), add(h, tv, q.lt / LEN.thigh), folded(h, a, l1 + l2) * (1 - same)), q.fix, same);
+      Object.assign(o, { [k + "hx"]: dh[0], [k + "hy"]: dh[1], [k + "kx"]: n[0], [k + "ky"]: n[1], [k + "ax"]: a[0], [k + "ay"]: a[1], [k + "a"]: turned }); seen[k] = [h, n, a];
     }
     if (EXTRA[id]) Object.assign(o, EXTRA[id]({ Q, S, J, J0, per, o, hand: k => add([o[k + "wx"], o[k + "wy"]], unit(o[k + "a"]), arm0[k].hold), roll: k => near(o[k + "a"] - arm0[k].hand, 0), key: k => keyed(own, k, sec) ?? 0, skull, skull0, world, at }));      // その人だけの物（水晶玉・びん・帽子など）
     Object.defineProperty(o, "joints", { value: seen });                                                                                                                          // 体の骨の場所（書き出さない。pieces.mjs が使う）

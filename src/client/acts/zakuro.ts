@@ -23,6 +23,7 @@ export const ZAKURO: Cast = {
         ["sash", { on: { from: "hip", a: [905, 590], b: [925, 780], points: 3, stiff: 260, drag: 7, wind: 60, limit: 14, push: ["fL", 0.35], flat: true } }],
         ["hem-b", { on: { from: "hip", a: [945, 555], b: [985, 755], points: 3, stiff: 240, drag: 8, wind: 60, limit: 12, push: ["fL", 0.4], flat: true } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["blade", { on: "item", flip: true, when: swung }],
         ["scythe", { on: "item", when: swung }],
         ["hand-b", { on: "handL", when: swung }],
@@ -38,7 +39,7 @@ export const ZAKURO: Cast = {
         attack: { wide: true, shake: [{ t: 0.34, px: 4, sec: 0.2 }], hits: [[0.34, [1.74, 1.18], 1.2, C.hurt], [0.5, [1.62, 1], 0.9, C.ember]], trail: [{ item: "item", f: [0.62, 0.985], n: 18, c: C.blush }] },
         // 鎌をくるりと1回転させ、赤い三日月の刃を飛ばす
         magic: {
-            wide: true, shake: [{ t: 0.8, px: 4, sec: 0.2 }], hits: [[0.8, [1.92, 1.1], 1.35, C.crimson]], trail: [{ item: "item", f: [0.62, 0.985], n: 20, c: C.ember }],
+            wide: true, shake: [{ t: 0.8, px: 4, sec: 0.2 }], hits: [[0.8, [1.92, 1.1], 1.35, C.crimson]], trail: [{ item: "item", f: [0.62, 0.985], n: 20, c: C.crimson }],
             light: (f, b) =>
             {
                 f.glow(b.at(0.35, 1.3, 0.1), 0.55, C.blood, 0.5 * f.on(0.05, 0.6, 0.4)); f.motes(b.at(0.3, 1.25), 14, 0.9, 0.2, f.k(0.05, 0.55), C.blood, 0.03, 2);

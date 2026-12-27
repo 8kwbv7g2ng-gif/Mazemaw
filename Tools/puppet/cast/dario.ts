@@ -22,6 +22,7 @@ export const DARIO: Cast = {
         ["belt", { on: "hip" }],
         ["pauldron-b", { on: { tilt: "L", at: [745, 430], k: 0.25, slip: 0.3 } }],
         ["head", { on: "head" }],
+        ["lids", { on: "head" }],
         ["shield", { on: "item2", flip: true, when: near }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.4 }],
         ["pauldron", { on: { tilt: "R", at: [545, 430], k: 0.35 } }],
