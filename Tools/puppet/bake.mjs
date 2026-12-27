@@ -103,7 +103,7 @@ export function bakeOne(id) {
       const n = add(mix(joint(h, a, l1, l2, bent(tv, sv), 1.08), add(h, tv, q.lt / LEN.thigh), folded(h, a, l1 + l2) * (1 - same)), q.fix, same);
       Object.assign(o, { [k + "hx"]: dh[0], [k + "hy"]: dh[1], [k + "kx"]: n[0], [k + "ky"]: n[1], [k + "ax"]: a[0], [k + "ay"]: a[1], [k + "a"]: (f[4] ?? 0) - (f0[4] ?? 0) });
     }
-    if (EXTRA[id]) Object.assign(o, EXTRA[id]({ Q, S, J, J0, per, o, hand: k => add([o[k + "wx"], o[k + "wy"]], unit(o[k + "a"]), arm0[k].hold), skull, world }));      // その人だけの物（水晶玉・びん・帽子など）
+    if (EXTRA[id]) Object.assign(o, EXTRA[id]({ Q, S, J, J0, per, o, hand: k => add([o[k + "wx"], o[k + "wy"]], unit(o[k + "a"]), arm0[k].hold), skull, skull0, world, at }));      // その人だけの物（水晶玉・びん・帽子など）
     return o;
   }
 

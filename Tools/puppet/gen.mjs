@@ -18,7 +18,7 @@ const printer = ts.createPrinter({ removeComments: true });
 /** モジュールの中の、技の光で使う関数（F を受け取る物） */
 const helpers = who => { const mod = Object.keys(MOD).find(m => MOD[m].split(" ").includes(who)), o = {}; for (const text of [common, readFileSync(`${ROOT}/Tools/pose-guides/all20/src/moves/${mod}.mjs`, "utf8")]) { const sf = ts.createSourceFile("m.ts", text, ts.ScriptTarget.Latest, true); for (const s of sf.statements) if (ts.isVariableStatement(s)) for (const d of s.declarationList.declarations) if (d.initializer && ts.isIdentifier(d.name) && (ts.isArrowFunction(d.initializer) || ts.isArrayLiteralExpression(d.initializer) && /^\[\s*\[\s*-?[\d.]+\s*,/.test(d.initializer.getText(sf)))) o[d.name.text] = d.initializer.getText(sf); } return o; };
 function convert(src, own, warn, help = null, need = new Set(), self = "") {
-  const sf = ts.createSourceFile("x.ts", "const x = " + src, ts.ScriptTarget.Latest, true), fn = sf.statements[0].declarationList.declarations[0].initializer, txt = n => n.getText(sf), used = new Set(), lists = new Set();
+  const sf = ts.createSourceFile("x.ts", "const x = " + src, ts.ScriptTarget.Latest, true), fn = sf.statements[0].declarationList.declarations[0].initializer, txt = n => n.getText(sf), used = new Set(), lists = new Set(), local = new Set([...src.matchAll(/(?:const|let|,)\s*([A-Za-z_]\w*)\s*=(?![=>])/g)].map(m => m[1]));      // local＝この中で決めた名前（色の名前と同じでも、色にしない）
   const isJ = n => txt(n) === "F.J" || txt(n) === "J", joint = n => ts.isPropertyAccessExpression(n) && isJ(n.expression) ? n.name.text : null;
   const val = n => { const t = txt(n); return /^-?[\d.]+$/.test(t) ? +t : null; }, scale = (n, k) => k === null ? n : (a => a !== null && val(k) !== null ? num(a * val(k)) : F.createBinaryExpression(paren(n), K.AsteriskToken, paren(k)))(n.pos >= 0 ? val(n) : null);
   const paren = n => ts.isBinaryExpression(n) || ts.isConditionalExpression(n) ? F.createParenthesizedExpression(n) : n;
@@ -50,12 +50,14 @@ function convert(src, own, warn, help = null, need = new Set(), self = "") {
       if (ts.isVariableDeclaration(n) && !n.type && n.initializer && ts.isIdentifier(n.name) && pts(n.initializer)) { used.add("P3"); lists.add(n.name.text); return F.updateVariableDeclaration(n, ts.visitNode(n.name, go), undefined, F.createArrayTypeNode(F.createTypeReferenceNode("P3")), ts.visitNode(n.initializer, go)); }
       if (ts.isElementAccessExpression(n) && ts.isIdentifier(n.expression) && lists.has(n.expression.text)) return F.createParenthesizedExpression(F.createAsExpression(F.updateElementAccessExpression(n, n.expression, ts.visitNode(n.argumentExpression, go)), F.createTypeReferenceNode("P3")));
       if (ts.isStringLiteral(n) && /^#[0-9a-f]{6}$/.test(n.text)) return id("C." + near(n.text));
-      if (ts.isIdentifier(n) && own[n.text] && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) return id("C." + near(own[n.text]));
+      if (ts.isIdentifier(n) && own[n.text] && !local.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) return id("C." + near(own[n.text]));
       if (ts.isForOfStatement(n) && ts.isArrayLiteralExpression(n.expression)) return F.updateForOfStatement(n, n.awaitModifier, n.initializer, F.createAsExpression(ts.visitNode(n.expression, go), F.createTypeReferenceNode("const")), ts.visitNode(n.statement, go));
       if (ts.isParameter(n) && !n.type) return param(n, go);
       if (ts.isCallExpression(n)) {
         const e = txt(n.expression);
+        if (e === "F.world.poly") return call("f.poly", n.arguments.map(q => ts.visitNode(q, go)));
         if (e === "F.world.ball") { const a = n.arguments; return call("f.ball", [ts.visitNode(a[0], go), ts.visitNode(a[1], go), ts.visitNode(a[2], go), id("C.wisteria")]); }      // 黒い玉
+        if (e === "F.card") { const [p, s, ...a] = n.arguments; return call("f.card", [ts.visitNode(p, go), val(s) === null ? F.createBinaryExpression(paren(ts.visitNode(s, go)), K.AsteriskToken, num(.088)) : num(+(val(s) * .088).toFixed(3)), ...a.map(q => ts.visitNode(q, go))]); }      // 札（マネキンの札は、たて 0.13m）
         if (e === "F.item") { const [name, p, d, , , k] = n.arguments, ang = ts.isCallExpression(d) && txt(d.expression) === "dirOf" ? F.createBinaryExpression(ts.visitNode(d.arguments[0], go), K.MinusToken, num(90)) : num(0); return call("f.prop", [name, ts.visitNode(p, go), ang, ...(k ? [ts.visitNode(k, go)] : [])]); }      // 飛んでいく物の絵。マネキンの「上の向き」を、立ち絵からの回りに直す
         if (e === "F.thorn") return call("f.thorn", n.arguments.slice(0, 6).map(q => ts.visitNode(q, go)));
         if (e === "F.w" || (e === "v.add" && place(n))) {
@@ -99,9 +101,10 @@ for (const who of process.argv[2].split(",")) {
     if (m.fx) { const w = [], r = convert(m.fx.toString(), own, w, help, need); for (const q of w) warn.push(m.k + "　" + q); for (const q of r.used) used.add(q); if (r.lines.length) a.push(r.lines.length === 1 && r.lines[0].length < 200 ? `light: (f, b) => { ${r.lines[0]} }` : `light: (f, b) =>\n            {\n                ${r.lines.join("\n                ")}\n            }`); }
     const say = `        // ${m.name}：${m.say}\n`, flat = a.join(", "); out.push({ k: m.k, s: say + (!a.length ? `        ${m.k}: {},` : !flat.includes("\n") && flat.length < 240 ? `        ${m.k}: { ${flat} },` : `        ${m.k}: {\n            ${a.join(",\n            ").replace(/,\n {12}(hits|trail)/g, ", $1")},\n        },`) });
   }
-  for (const q of need) { if (help[q].startsWith("[")) { done[q] = `const ${q}: [${"number, ".repeat(help[q].slice(2).split("]")[0].split(",").length).slice(0, -2)}][] = ${help[q].replace(/\s+/g, " ")};`; continue; } const w = [], r = convert(help[q], own, w, help, need, q); done[q] = `const ${q} = ${r.text};`; for (const e of w) warn.push(q + "　" + e); for (const e of r.used) used.add(e); }
-  let t = readFileSync(`${HERE}/cast/${who}.ts`, "utf8").replace(/^ *\/\/ACTS\/\/ *$/m, () => out.map(q => q.s).join("\n"));
-  const bones = ["clamp", "smooth"].filter(q => used.has(q) && !new RegExp(`import \\{[^}]*\\b${q}\\b[^}]*\\} from "../bones"`).test(t)), lamp = ["blend", "Lamp", "lerp", "move", "P3", "rnd"].filter(q => used.has(q)).map(q => /^(P3|Lamp)$/.test(q) ? "type " + q : q);
+  const tpl = readFileSync(`${HERE}/cast/${who}.ts`, "utf8"), mine = new Set([...tpl.matchAll(/^(?:const |\/\/SKIP\/\/ )(\w+)/gm)].map(m => m[1]));      // もとに自分で書いた関数と、//SKIP// 名前 と書いた物は、写さない
+  for (const q of need) { if (mine.has(q)) continue; if (help[q].startsWith("[")) { done[q] = `const ${q}: [${"number, ".repeat(help[q].slice(2).split("]")[0].split(",").length).slice(0, -2)}][] = ${help[q].replace(/\s+/g, " ")};`; continue; } const w = [], r = convert(help[q], own, w, help, need, q); done[q] = `const ${q} = ${r.text};`; for (const e of w) warn.push(q + "　" + e); for (const e of r.used) used.add(e); }
+  let t = tpl.replace(/^\/\/SKIP\/\/.*\n/gm, "").replace(/^ *\/\/ACTS\/\/ *$/m, () => out.map(q => q.s).join("\n"));
+  const bones = ["clamp", "smooth"].filter(q => used.has(q) && !new RegExp(`import \\{[^}]*\\b${q}\\b[^}]*\\} from "../bones"`).test(t)), lamp = ["blend", "Lamp", "lerp", "move", "P3", "rnd"].filter(q => used.has(q) || new RegExp(`\\b${q}\\b(?!:)`).test(tpl.replace(/^\/\/.*$/gm, ""))).map(q => /^(P3|Lamp)$/.test(q) ? "type " + q : q);
   t = t.replace(/^(export const [A-Z]+: Cast)/m, q => Object.values(done).reverse().map(e => e + "\n").join("") + (Object.keys(done).length ? "\n" : "") + q);
   t = t.replace("//IMPORT//\n", (bones.length ? `import { ${bones.join(", ")} } from "../bones";\n` : "") + (lamp.length ? `import { ${lamp.join(", ")} } from "../lamp";\n` : ""));
   t = t.replace(/\(f, b\) => \{([^\n]*)\} \}/g, (q, body) => /\bb\./.test(body) ? q : q.replace("(f, b)", "f"));

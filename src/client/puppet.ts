@@ -669,7 +669,7 @@ export class Puppet
             chest: (x = 0, y = 0) => m(ahead(this.sk.spine.p[27] as V, this.sk.ca, x, y)),
             thing: (n, x = 0, y = 0) =>
             {
-                const part = this.parts.find(p => p.n === n), fix = part?.fix, on = fix?.on;
+                const all = this.parts.filter(p => p.n === n), part = all.find(p => p.cloth || typeof p.fix?.on === "object" && "free" in p.fix.on) ?? all[0], fix = part?.fix, on = fix?.on;
                 if (part?.cloth) { const l = part.cloth.line(); return m(l.p[l.p.length - 1] as V, x, y); }
                 if (!fix || typeof on !== "object" || !("free" in on)) throw new Error("離れて動く物でない：" + n);
                 const q = this.px(on.at), u = this.data.per;

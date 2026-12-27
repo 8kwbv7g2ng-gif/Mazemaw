@@ -1,8 +1,6 @@
 // 戦闘画面の自分のキャラの絵と、待機の動き（呼吸と、布・羽根・髪の揺れ）。
-// 動きは、部品に分けた立ち絵の人形（dolls.ts・puppet.ts）。まだ人形の無いジャックは1枚ずつのコマ送り（flip.ts。コインが敵まで飛ぶので、枠が広い）、ユノは1秒に約60枚の、全部のこまの絵（cels.ts）、ほかのキャラは1枚の絵を揺らすだけ。
+// 動きは、部品に分けた立ち絵の人形（dolls.ts・puppet.ts）。まだ人形の無いユノは1秒に約60枚の、全部のこまの絵（cels.ts）、ほかのキャラは1枚の絵を揺らすだけ。
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
-import jackFrames from "./art/jack_frames.webp";
-import jackSheet from "./art/jack_frames.json";
 import yunoIdle from "./art/yuno_idle.webp";
 import yunoStrike from "./art/yuno_strike.webp";
 import yunoMagic from "./art/yuno_magic.webp";
@@ -12,7 +10,6 @@ import yunoSheet from "./art/yuno_cels.json";
 import { STANDS } from "./art/stands";
 import { CEL_VIEW, celHits, CelHero, celShield, preloadCels } from "./cels";
 import { type Doll, dollOf, loadDoll } from "./dolls";
-import { FlipHero, JACK } from "./flip";
 import type { Foe, Shake as Quake } from "./puppet";
 import { Relight } from "./relight";
 import { prefs, SHAKE } from "./settings";
@@ -107,7 +104,7 @@ const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").match
 
 export const hasHero = (id: string): boolean => id in STANDS;
 
-/** 動きのあるキャラ（骨組みか、コマ送りか、全部のこまの絵）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
+/** 動きのあるキャラ（人形か、全部のこまの絵）。view は描く範囲で、踏み込みや武器の分だけ絵の枠より広い（style.css の .hero.rig と合わせる）。px は座標1あたりの画素数 */
 interface Actor
 {
     readonly canvas: HTMLCanvasElement; readonly feet: [number, number, number][]; busy: boolean;
@@ -121,10 +118,8 @@ interface Actor
 }
 /** hit＝動きの名前ごとの、当たるまでの秒数。later＝あとから読む、動きの大きい絵、shield＝盾の表の場所（画面の中の位置） */
 interface ActorDef { urls: string[]; later?: string[]; shield?: readonly [number, number]; view: [number, number, number, number]; px: number; hit: Record<string, number>; quake?: Record<string, Quake[]>; make(cv: HTMLCanvasElement, ims: HTMLImageElement[], view: [number, number, number, number]): Actor }
-const hits = (m: Record<string, { hit?: number }>): Record<string, number> => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.hit ?? 0]));
 const YUNO = { attack: yunoStrike, cast: yunoMagic, guard: yunoGuard, damage: yunoHurt };
 const RIGS: Record<string, ActorDef> = {
-    jack: { urls: [jackFrames], view: [-190, -560, 1980, 580], px: 1, hit: hits(JACK.motions), make: (cv, ims, view) => new FlipHero(cv, JACK, jackSheet, ims[0] as HTMLImageElement, view) },
     yuno: { urls: [yunoIdle], later: Object.values(YUNO), shield: celShield(yunoSheet), view: CEL_VIEW, px: 1, hit: celHits(yunoSheet), make: (cv, ims) => new CelHero(cv, yunoSheet, ims[0] as HTMLImageElement, YUNO) },
 };
 const SLOW_MS = 24;                                // こまの間隔が、予定（FRAME_MS）よりこれ以上のび続ける端末では、絵を粗くして軽くする
