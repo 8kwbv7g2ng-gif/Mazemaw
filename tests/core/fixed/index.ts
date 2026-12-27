@@ -1,5 +1,5 @@
 import fixed from "./numbers.json";
-import { CARD_DEFS, PASSIVES, PUP } from "../../../src/core/index";
+import { CARD_DEFS, PASSIVES, PUP, SPIRIT } from "../../../src/core/index";
 
 /**
  * ルールのテストのために、カードとパッシブの数字を「決まった数字」にそろえる（そのテストファイルの中だけ）。
@@ -14,5 +14,5 @@ export function useFixedNumbers(): void
         if (d) put(d as unknown as Record<string, unknown>, x, ["text", "name", "pair", "by", "retired"]);
     }
     for (const p of PASSIVES) { const x = (fixed.passives as Record<string, Record<string, unknown>>)[p.id]; if (x) put(p.fx as Record<string, unknown>, x, []); }
-    Object.assign(PUP, fixed.pup);
+    Object.assign(PUP, fixed.pup); Object.assign(SPIRIT, fixed.spirit);
 }

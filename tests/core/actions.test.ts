@@ -1430,9 +1430,9 @@ describe("効果つきカードと、階ごとの敵10種", () =>
         return { r, b };
     }
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
-    it("カードは365種（最初のデッキだけの5種と、もう出ない48種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは376種（最初のデッキだけの5種と、もう出ない65種を含む）、敵は3つの階に10種ずつ。全部、数値と文章がある", () =>
     {
-        expect(CARD_DEFS.length).toBe(365); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(365);
+        expect(CARD_DEFS.length).toBe(376); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(376);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
         const all = floors.floors.flatMap((_, i) => { const list = enemiesFor(i); expect(list.length).toBe(10); return list as (EnemySpec & { id: string; text: string })[]; });
         expect(all.length).toBe(30); expect(new Set(all.map(e => e.id)).size).toBe(30); expect(new Set(all.map(e => e.name)).size).toBe(30);
@@ -2042,16 +2042,15 @@ describe("Cleric の回復・蘇生・召喚獣・反転回復", () =>
     it("回復・反転回復（敵へのダメージ）・呪い返し・呪いの本", () =>
     {
         const b = fresh(); give(b, "癒しの祈り"); playCard(b, 0, 0); expect(b.hp[0]).toBe(28);
-        const c = fresh(); give(c, "呪いの注射"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(288); expect(c.hp[0]).toBe(20);
+        const c = fresh(); give(c, "呪いの注射"); playCard(c, 0, 0); expect(c.enemy.hp).toBe(288); expect(c.hp[0]).toBe(18);
         const d = fresh(); give(d, "呪い返し", "癒しの祈り"); playCard(d, 0, 0); playCard(d, 0, 0); expect(d.enemy.hp).toBe(297);
         const e = fresh(); give(e, "呪いの本", "反転の癒し"); playCard(e, 0, 0); playCard(e, 0, 0); expect(e.enemy.hp).toBe(288);
-        const f = fresh(); give(f, "反転の盾", "癒しの祈り"); playCard(f, 0, 0); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(9);
+        const f = fresh(); give(f, "反転の盾", "癒しの祈り"); playCard(f, 0, 0); playCard(f, 0, 0); expect(f.st[0]!.block).toBe(6 + 3);
     });
-    it("蘇生・倒れた仲間の数で強くなる", () =>
+    it("蘇生・倒れた仲間がいると強くなる", () =>
     {
-        const b = fresh(); b.down = [1]; b.hp[1] = 0; give(b, "墓掘りの一撃"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(286);
+        const b = fresh(); b.down = [1]; b.hp[1] = 0; give(b, "弔いの刃"); playCard(b, 0, 0); expect(b.enemy.hp).toBe(300 - 20);
         const c = fresh(); c.down = [1]; c.hp[1] = 0; give(c, "命の灯火"); playCard(c, 0, 0); expect(c.down.length).toBe(0); expect(c.hp[1]).toBe(4);
-        const d = fresh(); d.down = [1]; d.hp[1] = 0; give(d, "弔い火"); playCard(d, 0, 0); expect(d.st[0]!.block).toBe(16);
     });
     it("召喚獣：番の終わりに攻撃・守り・回復。残り番数がなくなると消える。最大3体", () =>
     {
@@ -2064,9 +2063,9 @@ describe("Cleric の回復・蘇生・召喚獣・反転回復", () =>
     {
         const b = fresh(); b.enemy.pat = [[99, "one"]]; give(b, "最後の灯"); playCard(b, 0, 0); endRound(b); expect(b.hp[0]).toBe(1); expect(b.down.length).toBe(0); endRound(b); expect(b.down.length).toBe(1);
     });
-    it("8つのレシピと、Cleric の専用カード50枚", () =>
+    it("8つのレシピ", () =>
     {
-        const rs = ["癒しの祈り|大いなる癒し", "みんなの癒し|聖なる雨", "還る魂|全員を起こす", "墓掘りの一撃|弔いの刃", "大鷲を呼ぶ|森の主", "守りの亀|癒しの鳥", "反転の癒し|呪いの注射", "呪い返し|呪いの本"];
+        const rs = ["手当て|大いなる癒し", "癒しの雨|加護", "還る魂|全員を起こす", "墓掘りの一撃|弔いの刃", "大鷲を呼ぶ|森の主", "守りの亀|癒しの鳥", "反転の癒し|呪いの注射", "呪い返し|呪いの本"];
         for (const r of rs) { const [x, y] = r.split("|") as [string, string]; expect(canMerge({ a: 0, g: 0, n: 0, id: id(x) }, { a: 0, g: 0, n: 0, id: id(y) })).toBe(true); }
     });
 });
@@ -2147,7 +2146,7 @@ describe("引くカード（キャラごとに2枚）", () =>
     {
         const ds = CARD_DEFS.filter(c => c.by);
         expect(ds.length).toBe(40);
-        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard || c.drawPerBuff || c.drawPerEnergy || c.drawPerStatus || c.drawPerFollow)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸", "毒見役"]);
+        expect(ds.filter(c => !(c.draw || c.drawAttack || c.onHit?.draw || c.drawIfBleed || c.redraw || c.drawIfBlock || c.drawIfHit || c.drawIfTaunt || c.drawAll || c.drawGuard || c.drawPerBuff || c.drawPerEnergy || c.drawPerStatus || c.drawPerFollow || c.drawPerHeal || c.drawHeal || c.drawIfDisc || c.fromDisc || c.drawPerSummon || c.drawIfPoison)).map(c => c.name)).toEqual(["紅の導き", "鈍い目覚め", "怒りの呼吸", "毒見役"]);
         for (const ch of CHARACTERS) expect(ds.filter(c => c.by === ch.id).length).toBe(2);
         const r = newRun(3, 1); const b = startSoloBattle(r, 0); b.st[0]!.energy = 5; const c = CARD_DEFS.find(x => x.name === "情報収集")!;
         b.st[0]!.hand = [{ a: 0, g: 0, n: 0, id: c.id }]; b.st[0]!.draw = Array.from({ length: 5 }, () => ({ a: 5, g: 0, n: 0 })); playCard(b, 0, 0, new Rng(1)); expect(b.st[0]!.hand.length).toBe(c.draw);

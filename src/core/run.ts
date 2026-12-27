@@ -62,10 +62,13 @@ import type { EventStep } from "./events";
  *        戦いの始まりの守りの＋ g0・出したバフカードの数 bufN と、番の間だけの印（buffLess・hitPoison・atkGuard・fol・folDraw など）、pwx に allyRamp・restCharge・poisonGuard・echo が増えた。
  *        やめたカードは、版16・17と同じで、持っている分はそのまま使える。
  *        （17 → 18 の変換：版17と同じ直し方。g0・bufN が無い、戦いの途中のセーブは、0 として読む）
+ * 19 …… 回復のカードを見直した（2026-12-27）。形は同じで、数字の基本が変わった回復のカードを、いまの効果に合う数字へ直す。無くてもよい項目として、敵に curse（呪いの刻印）、召喚獣に aoe・pack・poison・burst、
+ *        戦っている人の pst に onceN（使った「1戦1回」のカードの数）・healSum（回復した量の合計）と、番の間だけの印（healT・healDraw・healG・healFree・onceLess）、pwx に onceAoe が増えた。やめたカードは、版16〜18と同じで、持っている分はそのまま使える。
+ *        （18 → 19 の変換：版17と同じ直し方。onceN・healSum が無い、戦いの途中のセーブは、0 として読む。いま出ている召喚獣は、前の強さのまま、番が終わるまで戦う）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -481,6 +484,34 @@ const RENEWED18 = new Map<string, readonly [number, number, number, number]>([
     ["k314", [6, 0, 0, 8]]      // 足並みそろえ
 ]);
 
+/** 版19で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED19 = new Map<string, readonly [number, number, number, number]>([
+    ["k39", [0, 0, 0, 6]],      // 癒しの雨
+    ["k42", [0, 0, 0, 28]],      // 命の献上
+    ["k187", [0, 0, 0, 4]],      // 大いなる癒し
+    ["k194", [8, 0, 10, 0]],      // 光の槍
+    ["k195", [0, 0, 0, 5]],      // 癒しの連鎖
+    ["k201", [14, 0, 12, 0]],      // 墓掘りの一撃
+    ["k202", [21, 0, 13, 0]],      // 弔いの刃
+    ["k203", [0, 5, 0, 6]],      // 最後の灯
+    ["k204", [0, 7, 0, 5]],      // 弔い火
+    ["k205", [0, 0, 0, 5]],      // 灯守りの誓い
+    ["k212", [13, 0, 12, 0]],      // 獣の咆哮
+    ["k214", [0, 4, 0, 5]],      // 獣と共に
+    ["k216", [0, 5, 0, 3]],      // 呼び寄せ
+    ["k221", [7, 0, 9, 0]],      // 毒を含む薬
+    ["k222", [0, 4, 0, 6]],      // 呪い返し
+    ["k225", [0, 6, 0, 7]],      // 反転の盾
+    ["k226", [0, 5, 0, 8]],      // 呪いの本
+    ["k228", [0, 6, 0, 10]],      // 慈雨の園
+    ["k229", [0, 4, 0, 0]],      // 魂の帰還
+    ["k230", [42, 0, 28, 0]],      // 葬送の刃
+    ["k234", [0, 3, 0, 12]],      // 逆さの福音
+    ["k316", [0, 0, 0, 4]],      // 心を落ち着けて
+    ["k320", [0, 0, 0, 4]],      // 獣の勘
+    ["k322", [4, 0, 0, 0]]      // 呪いの囁き
+]);
+
 /**
  * セーブの中の、数字が変わったカードを直す。カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。
  * 書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す（fix が、直したカードを返す。直さないカードなら null）。
@@ -510,7 +541,7 @@ const renewBy = (table: ReadonlyMap<string, readonly [number, number, number, nu
     const up = to[0] > 0 ? a / to[0] : to[1] > 0 ? g / to[1] : 1;      // 前は数字が無かったカードは、強くなった割合が分からないので、もとの数字にする
     return { a: roundHalfUp(to[2] * up), g: roundHalfUp(to[3] * up) };
 });
-const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18);
+const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18), renew19 = renewBy(RENEWED19);
 
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
@@ -549,6 +580,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     15: old => ({ ...(renew16(old) as Record<string, unknown>), v: 16 }),
     16: old => ({ ...(renew17(old) as Record<string, unknown>), v: 17 }),
     17: old => ({ ...(renew18(old) as Record<string, unknown>), v: 18 }),
+    18: old => ({ ...(renew19(old) as Record<string, unknown>), v: 19 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};

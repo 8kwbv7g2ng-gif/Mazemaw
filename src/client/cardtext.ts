@@ -1,15 +1,18 @@
 // カードなどの説明の文を作る。data/cards.json の文にある {a}（攻撃）・{g}（守り）へ、いまの数を入れて、効果を1つずつの文に分ける。
 // 数を文の中に入れるのは、合成・武器・弱体で変わった数が、そのまま文に出るようにするため（数の行と文の2か所に書くと、文の数だけ古いまま残る）。
-import { allAttackOf, cardLabel, costText, effDef, roundHalfUp, weaken, type Card } from "../core";
+import { allAttackOf, cardLabel, costText, effDef, healText, roundHalfUp, weaken, type Card } from "../core";
 import { esc } from "./text";
 
-/** a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）。武器・防具・パッシブで増える分（ba・bg）。gp＝この番に得る守りが何％になるか（盾役）。weak＝弱体で、攻撃が弱まっている */
-export interface CardNums { a?: number; ba?: number; bg?: number; gp?: number; weak?: boolean }
+/**
+ * a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）、g＝数えて増えた守り（手向けの花。省くと、カードの守りのまま）。武器・防具・パッシブで増える分（ba・bg）。gp＝この番に得る守りが何％になるか（盾役）。
+ * rev＝反転回復の、いまのダメージ、heal＝回復カードの回復が増える分（癒し手）。weak＝弱体で、攻撃が弱まっている
+ */
+export interface CardNums { a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: number; weak?: boolean }
 
 /** 色を付ける、大事な言葉。「守りカード」「攻撃カード」は、カードの種類の名前なので付けない */
-const KEYWORDS = /守り(?!カード)|反撃|受け流し|受け流す|かばう|かばって|追い打ち|追撃|出血|毒|弱体|吸血|エネルギー|召喚獣|召喚|蘇生|亡霊|成功率|コイン(?!を投げ)/g;
+const KEYWORDS = /守り(?!カード)|反撃|受け流し|受け流す|かばう|かばって|追い打ち|追撃|出血|毒|弱体|吸血|エネルギー|反転回復|召喚獣|召喚|蘇生|亡霊|成功率|コイン(?!を投げ)/g;
 /** 途中で折り返すと読みにくい、言葉と数の組（出血4×3・コイン＋6・＋10％・{a}ダメージ・攻撃＋）。色を付ける言葉のほうは、style.css の .kw で、途中を切らないようにしている */
-const PAIRS = /(?:出血|毒|弱体|守り|反撃|追撃|エネルギー|コイン)?[＋－]?(?:\d+|\{[ag]\})(?:×\d+)?(?:％|ダメージ)?|(?:攻撃|守り)＋(?![\d{])/g;
+const PAIRS = /(?:出血|毒|弱体|守り|反撃|追撃|エネルギー|コイン)?[＋－]?(?:\d+|\{[agr]\})(?:×\d+)?(?:％|ダメージ)?|(?:攻撃|守り)＋(?![\d{])/g;
 
 /** 左上に出すコスト（HTML）。now＝いまのコスト。もとより下がっていれば色を変える。エネルギーを全部使うカードは、いくつでも「X」のままなので、色も変えない */
 export const costHtml = (c: Card, now?: number): string =>
@@ -21,13 +24,13 @@ export const costHtml = (c: Card, now?: number): string =>
 /** 効果つきでない、ふつうのカードの文 */
 const plain = (c: Card): string => (c.g > 0 ? "守り{g}を得る。" : "") + (c.a > 0 ? "{a}ダメージを与える。" : "");
 
-/** 説明の文を、「。」ごとに分けて、色と折り返しの印を付ける（HTML）。1つの効果が1つの要素。put＝{a}・{g} に入れる物を返す */
-function decorate(text: string, put?: (k: "a" | "g") => string): string[]
+/** 説明の文を、「。」ごとに分けて、色と折り返しの印を付ける（HTML）。1つの効果が1つの要素。put＝{a}・{g}・{r}（反転回復）に入れる物を返す */
+function decorate(text: string, put?: (k: "a" | "g" | "r") => string): string[]
 {
     return text.split("。").filter(s => s !== "").map(s =>
         esc(s + "。")
             .replace(PAIRS, m => /^\d+$/.test(m) ? m : '<span class="nb">' + m + "</span>")
-            .replace(/\{([ag])\}/g, (m, k: "a" | "g") => put ? put(k) : m)
+            .replace(/\{([agr])\}/g, (m, k: "a" | "g" | "r") => put ? put(k) : m)
             .replace(KEYWORDS, m => '<i class="kw">' + m + "</i>")
             .replace(/、(?=.)/g, '<span class="cm">、</span><wbr>').replace(/(）?)。$/, (_, p: string) => (p ? '<span class="cm">）</span>' : "") + '<span class="cm">。</span>'));   // 「、」「。」の右の空きをつめる（行に入る字が増え、絵が広く残る）
 }
@@ -36,8 +39,9 @@ function decorate(text: string, put?: (k: "a" | "g") => string): string[]
 export function cardLines(c: Card, x: CardNums = {}): string[]
 {
     const def = effDef(c), all = allAttackOf(c), hit = (n: number): number => (x.weak ? weaken(n + (x.ba ?? 0)) : n + (x.ba ?? 0));
-    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp((c.g + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100) };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
-    const text = (def?.text ?? plain(c)).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m));      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
+    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev ?? 0 };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
+    const text = healText(def?.text ?? plain(c), def, x.heal ?? 0).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m))      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
+        .replace(/(反転回復で、(?:敵全体に)?)\d+/, (m, s: string) => (x.rev !== undefined ? s + "{r}" : m));      // 反転回復と回復も、攻撃と同じに、手札ではパッシブなどを入れた数にする（変更前は、カードの数のまま。ネロは、出る数の半分も書いていないことがあった）
     return decorate(all === undefined ? text : text.replace(String(def?.allAttackA), String(hit(all))),      // 「手札が全部攻撃なら20」の数字も、武器や強化の分を入れてそろえる
         k => "<b" + (k === "a" && x.weak ? ' class="low"' : "") + ">" + num[k] + "</b>");
 }

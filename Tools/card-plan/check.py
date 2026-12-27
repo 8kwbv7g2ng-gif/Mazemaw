@@ -18,19 +18,19 @@ def sig(c):
     """効果の組（数字は見ない）。「守り○を得る」が付いただけのちがいは、同じと数える"""
     s = set()
     for k, v in c.items():
-        if k in ("id", "name", "text", "cost", "a", "g", "by", "pair", "once", "mergeOnly", "starter", "retired"): continue
+        if k in ("id", "name", "text", "cost", "a", "g", "by", "pair", "once", "mergeOnly", "starter", "retired", "mark"): continue
         if k == "evolve": s |= {"evolve." + p for st in v for p in st["set"]}
         elif k == "power": s |= {"power." + p for p in v}
         elif k in ("onHit", "onMiss"): s |= {k + "." + p for p in v}
-        elif k == "summon": s |= {"summon." + p for p in v if p in "agh"}
+        elif k in ("summon", "ghost"): s |= {k + "." + p for p in v if p not in ("name", "turns")}
         else: s.add(k)
     if c.get("a"): s.add("A")
     if c.get("g") and not s: s.add("G")
     return " ".join(sorted(s))
 def plain(c): return c["text"].replace("{a}", str(c.get("a", 0))).replace("{g}", str(c.get("g", 0)))
 def kind(c): return "強化" if "power" in c else "攻撃" if c.get("a") or c.get("blockAtk") else "スキル"
-def draws(c): return bool(any(c.get(k) for k in ("draw", "drawAttack", "drawIfBleed", "drawPerBleed", "redraw", "drawIfBlock", "drawIfHit", "drawIfTaunt", "drawAll", "drawGuard", "calmDraw", "drawPerBuff", "drawPerEnergy", "drawPerStatus", "drawPerFollow")) or "draw" in c.get("onHit", {}) or "draw" in c.get("cliff", {}) or "atkDraw" in c.get("power", {}) or "draw" in c.get("ifStance", {}))
-def gives(c): return bool(c.get("energy", 0) > 0 or c.get("nextEnergy", 0) > 0 or any(c.get(k) for k in ("killEnergy", "free", "energyIfBleed", "energyPerHit", "skillLess", "buffLess", "energyPerSkill")) or {"energy", "blockEnergy"} & set(c.get("power", {})) or "energy" in c.get("onMiss", {}) or "energy" in c.get("cliff", {}))
+def draws(c): return bool(any(c.get(k) for k in ("draw", "drawAttack", "drawIfBleed", "drawPerBleed", "redraw", "drawIfBlock", "drawIfHit", "drawIfTaunt", "drawAll", "drawGuard", "calmDraw", "drawPerBuff", "drawPerEnergy", "drawPerStatus", "drawPerFollow", "drawHeal", "drawPerHeal", "drawIfDisc", "fromDisc", "drawPerSummon", "drawIfPoison")) or "draw" in c.get("onHit", {}) or "draw" in c.get("cliff", {}) or "atkDraw" in c.get("power", {}) or "draw" in c.get("ifStance", {}))
+def gives(c): return bool(c.get("energy", 0) > 0 or c.get("nextEnergy", 0) > 0 or any(c.get(k) for k in ("killEnergy", "free", "energyIfBleed", "energyPerHit", "skillLess", "buffLess", "energyPerSkill", "energyPerSummon", "onceLess", "healFree")) or {"energy", "blockEnergy"} & set(c.get("power", {})) or "energy" in c.get("onMiss", {}) or "energy" in c.get("cliff", {}))
 BYNAME = {c["name"]: c["id"] for c in C.values()}
 
 err = []

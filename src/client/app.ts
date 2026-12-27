@@ -3,7 +3,7 @@
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    handAttack, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
+    effDef, handAttack, handGuard, handRev, passiveSum, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -19,7 +19,7 @@ import { mountBattleFx } from "./battlefx";
 import { beastsCouldWin, beastsStrike, mountBeasts, preloadBeasts } from "./beast";
 import { mountEventArt, preloadEventArt } from "./eventart";
 import { preloadCardArt } from "./cardart";
-import { sayHtml } from "./cardtext";
+import { fromText, sayHtml } from "./cardtext";
 import { CardPos, cardGrid, cardHtml } from "./cardview";
 import { keepHtml } from "./keepview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
@@ -536,7 +536,7 @@ function handHtml(b: Battle, pl: number, ro = false): string
     // 合成できるカードは、いつも光らせる（docs/tutorial.md）。1枚目を選んだら、その相手だけを強く光らせ、合わないカードは薄くする
     const st = b.st[pl], main = app.mergeMode ? app.sel[0] : undefined, on = !ro && !!st && !st.done && st.energy >= floors.player.mergeCost;
     const mark = (i: number): CardPos["mg"] => !on || i === main ? undefined : main !== undefined ? (partnersOf(hand, main).includes(i) ? "mate" : "off") : partnersOf(hand, i).length ? "can" : app.mergeMode ? "off" : undefined;
-    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i), gp: st?.pst?.guardPct })).join("");
+    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i), g: handGuard(b, pl, i), rev: handRev(b, pl, i), heal: passiveSum(st?.pas, "healPlus"), gp: st?.pst?.guardPct })).join("");
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -628,7 +628,7 @@ function summonsHtml(b: Battle): string
 {
     const ss = b.summons ?? [];
     if (!ss.length) return "";
-    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? "攻" + summonAtk(b, m) : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : ""].filter(x => x).join("・") + "　" + ((m.max ?? m.turns) >= 99 ? "ずっと" : "あと" + m.turns + "番"));
+    const rows = ss.map(m => esc(m.name) + "　" + [m.a > 0 ? (m.aoe ? "全体攻" : "攻") + summonAtk(b, m) : "", m.poison ? "毒" + m.poison : "", m.g > 0 ? "守" + m.g : "", m.h > 0 ? "回復" + m.h : "", m.burst ? "去ると全体" + m.burst : ""].filter(x => x).join("・") + "　" + ((m.max ?? m.turns) >= 99 ? "ずっと" : "あと" + m.turns + "番"));
     return '<div class="abs" style="left:296px;width:208px;bottom:' + (SIZE.stageH - TAGS.top + TAGS.gap) + 'px;text-align:center;font-size:12px;line-height:1.2;border:2px solid ' + SKIN.gold + ';border-radius:8px;background:' + SKIN.goldBg + ';padding:2px 0"><span style="color:' + SKIN.gold + '">召喚獣</span><br>' + rows.join("<br>") + "</div>";
 }
 
@@ -701,6 +701,12 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (t?.atkGuard) tag("攻撃すると守り＋" + t.atkGuard, SKIN.def, "攻撃で守り＋" + t.atkGuard);
     if (t?.buffLess) tag("次のバフ コスト－" + t.buffLess, SKIN.gold, "バフ コスト－" + t.buffLess);
     if (t?.folDraw) tag("追い打ち・追撃で引く（あと" + t.folDraw + "枚）", SKIN.gold, "追撃で引く");
+    // 回復の見直しで足した分
+    if (shade?.onceAoe) tag("1戦1回で全体に" + shade.onceAoe, SKIN.atk);
+    if (t?.healDraw) tag("回復カードで引く（あと" + t.healDraw + "枚）", SKIN.gold, "回復カードで引く");
+    if (t?.healG) tag("回復カードで守り＋" + t.healG, SKIN.def, "回復で守り＋" + t.healG);
+    if (t?.healFree) tag("次の回復カード コスト0", SKIN.gold, "回復 コスト0");
+    if (t?.onceLess) tag("次の「1戦1回」 コスト－" + t.onceLess, SKIN.gold, "1戦1回 コスト－" + t.onceLess);
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }
 
@@ -729,8 +735,11 @@ function pileHtml(b: Battle, pl: number, k: number): string
     const s = b.st[pl], piles = [s?.draw ?? [], discOf(s)], cards = piles[k] ?? [], grid = cardGrid(cards, { a: atkBonus(b, pl), g: grdBonus(b, pl) });
     const tabs = ["山札", "捨て札"].map((t, i) => '<button class="btn flow' + (i === k ? " go" : "") + '" data-act="pile" data-i="' + i + '" style="min-width:130px;height:40px;padding:0 14px;font-size:15px">' + t + "　" + (piles[i]?.length ?? 0) + "枚</button>").join("");
     const hint = k === 0 ? (cards.length ? "これから引くカード（引く順番ではなく、種類の順に並べている）" : "山札は空。次に引くときに、捨て札を混ぜて山札にもどす") : cards.length ? "使ったカードと、番の終わりに手札に残ったカード。山札が無くなると、山札にもどる（この番に使った分は、次の番から）" : "捨て札は、まだ無い";
+    // 弔いの静けさ（捨て札の上から戻す）を持っているときだけ、どのカードが戻るのかを知らせる。カードは種類の順に並べているので、順番が見えないため
+    const back = Math.max(0, ...(s?.hand ?? []).map(c => effDef(c)?.fromDisc ?? 0)), top = k === 1 && back ? (s?.disc ?? []).slice(-back).reverse() : [];
+    const tops = top.length ? "。「弔いの静けさ」で戻るのは、" + fromText(top) : "";
     const more = grid.more ? "。下へ動かすと、続きがある" : "";
-    return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '">' + grid.html + "</div>" +
+    return '<div class="over piles"><div class="tabs">' + tabs + "</div><div>" + (pl === ME ? "" : esc(nameOf(pl)) + "：") + hint + esc(tops) + more + '</div><div class="bag" data-scroll="' + pl + "/" + k + '">' + grid.html + "</div>" +
         '<button class="btn flow go" data-act="pileclose">戦いにもどる</button></div>';
 }
 

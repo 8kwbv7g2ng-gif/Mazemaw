@@ -1,4 +1,4 @@
-// カードの見直しが済んだ役割（攻め・守り・補助）の、ビルドの確かめ。どのカードを入れたか・外したかを見る（強さの数字は見ない）
+// カードの見直しが済んだ役割（攻め・守り・補助・回復）の、ビルドの確かめ。どのカードを入れたか・外したかを見る（強さの数字は見ない）
 import { describe, expect, it } from "vitest";
 import cards from "../../data/cards.json";
 import characters from "../../data/characters.json";
@@ -13,13 +13,15 @@ const DONE = [
     { role: "attack", label: "攻め", names: ["キリ", "ザクロ", "カンナ", "ザンク"] },
     { role: "defense", label: "守り", names: ["ノア", "ダリオ", "ベルタ", "レイ"] },
     { role: "support", label: "補助", names: ["ヴィオ", "クロエ", "ヨハン", "トモエ"] },
+    { role: "heal", label: "回復", names: ["ユノ", "カルロ", "マリン", "ネロ"] },
 ] as const;
 /** 効果の組み合わせ（数の大きさは見ない）。これが同じなら、数字だけが違う似たカード */
 const kinds = (o: object, at = ""): string[] => Object.entries(o).flatMap(([k, v]) => at === "" && ["id", "name", "a", "g", "text", "pair", "by", "cost", "mergeOnly", "retired"].includes(k) ? [] : v && typeof v === "object" ? kinds(v, at + k + ".") : [at + k]);
 /** 1回で引ける枚数（条件がそろったとき） */
-const drawsOf = (d: Def): number => Math.max(d.draw ?? 0, d.drawAttack ?? 0, d.drawIfBleed ?? 0, d.drawPerBleed ?? 0, d.cliff?.draw ?? 0, d.drawIfBlock?.n ?? 0, d.drawIfHit ?? 0, d.drawIfTaunt ?? 0, (d.drawAll ?? 0) + (d.drawSolo ?? 0), d.drawGuard ?? 0, d.calmDraw ?? 0, d.ifStance?.draw ?? 0, d.drawPerBuff ?? 0, d.drawPerEnergy ?? 0, d.drawPerStatus ?? 0, d.drawPerFollow ?? 0);
+const drawsOf = (d: Def): number => Math.max(d.draw ?? 0, d.drawAttack ?? 0, d.drawIfBleed ?? 0, d.drawPerBleed ?? 0, d.cliff?.draw ?? 0, d.drawIfBlock?.n ?? 0, d.drawIfHit ?? 0, d.drawIfTaunt ?? 0, (d.drawAll ?? 0) + (d.drawSolo ?? 0), d.drawGuard ?? 0, d.calmDraw ?? 0, d.ifStance?.draw ?? 0, d.drawPerBuff ?? 0, d.drawPerEnergy ?? 0, d.drawPerStatus ?? 0, d.drawPerFollow ?? 0,
+    d.drawPerHeal ?? 0, d.drawHeal ?? 0, d.drawIfDisc?.n ?? 0, d.fromDisc ?? 0, d.drawPerSummon ?? 0, d.drawIfPoison ?? 0);
 const draws = (d: Def): boolean => drawsOf(d) > 0 || !!(d.redraw || d.power?.atkDraw);
-const fuel = (d: Def): boolean => !!(d.energy || d.energyIfBleed || d.cliff?.energy || d.power?.energy || d.free || d.energyPerHit || d.skillLess || d.power?.blockEnergy || (d.nextEnergy ?? 0) > 0 || d.energyPerSkill || d.buffLess);
+const fuel = (d: Def): boolean => !!(d.energy || d.energyIfBleed || d.cliff?.energy || d.power?.energy || d.free || d.energyPerHit || d.skillLess || d.power?.blockEnergy || (d.nextEnergy ?? 0) > 0 || d.energyPerSkill || d.buffLess || d.energyPerSummon || d.healFree || d.onceLess);
 
 describe.each(DONE)("カードの見直し：$label", ({ role, label, names }) =>
 {
@@ -59,9 +61,9 @@ describe.each(DONE)("カードの見直し：$label", ({ role, label, names }) =
 
 describe("カードの見直し：やめたカード", () =>
 {
-    it("やめた48枚（攻め14・守り17・補助17）は、どこからも出ない。持っていれば、いままでどおり使える", () =>
+    it("やめた65枚（攻め14・守り17・補助17・回復17）は、どこからも出ない。持っていれば、いままでどおり使える", () =>
     {
-        const gone = raw.filter(c => c.retired).map(c => c.id); expect(gone.length).toBe(48);
+        const gone = raw.filter(c => c.retired).map(c => c.id); expect(gone.length).toBe(65);
         const lists = Object.values(characters.roles).flatMap(r => r.cards); expect(lists.filter(id => gone.includes(id))).toEqual([]);
         const seen = new Set<string>();
         for (let i = 0; i < 60; i++) { for (const c of characters.characters) for (const x of cardsForChar(c.id, 4, 1, new Rng(i * 97 + 5))) if (x.id) seen.add(x.id); }

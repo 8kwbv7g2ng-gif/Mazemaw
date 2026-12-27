@@ -24,5 +24,5 @@ export function fan(n: number, mid: number): Place[]
 export function aimsOne(c: Card): boolean
 {
     const d = effDef(c);
-    return !d?.aoe && (isAttack(c) || !!(d && (d.weak || d.stun || d.poison || d.poisonMult || d.poisonDmg || d.vulnNow || d.bleed || d.bleedBurst || d.extendBleed)));
+    return !d?.aoe && (isAttack(c) || !!(d && (d.weak || d.stun || d.poison || d.poisonMult || d.poisonDmg || d.vulnNow || d.bleed || d.bleedBurst || d.extendBleed || d.revHeal || d.curse || d.actNow)));
 }

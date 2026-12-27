@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import characters from "../../data/characters.json";
 import enemies from "../../data/enemies.json";
 import floors from "../../data/floors.json";
 import gear from "../../data/gear.json";
 import {
-    CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, isBuffCard, newRun, priceFor, rarityOf, roleCardIds, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle, starterDeck,
+    SPIRIT, CARD_DEFS, CardDef, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, isBuffCard, isHealCard, newRun, priceFor, rarityOf, roleCardIds, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle, starterDeck,
 } from "../../src/core/index";
 
 /*
@@ -34,18 +35,24 @@ describe("説明文の数字と、効果の数字が合っている", () =>
             .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
         expect(bad.join("\n")).toBe("");
     });
-    it("「バフカード」の印は、補助のカードのうち、バフカードに数える物だけに付いている（数え方を変えたら、印も直す）", () =>
+    it("「バフカード」「回復カード」の印は、補助・回復のカードのうち、その仲間に数える物だけに付いている（数え方を変えたら、印も直す）", () =>
     {
-        const mine = [...roleCardIds("support"), ...starterDeck("support").flatMap(c => c.id ?? []), ...CARD_DEFS.filter(d => d.mergeOnly && d.mark).map(d => d.id)];
-        for (const d of CARD_DEFS) if (mine.includes(d.id)) expect(d.mark, d.name).toBe(isBuffCard(d) ? "バフカード" : undefined); else if (d.mark) expect(isBuffCard(d), d.name).toBe(true);
-        expect(CARD_DEFS.filter(d => d.mergeOnly && d.mark).map(d => d.name)).toEqual(["総司令の采配", "決戦の合図"]);
+        const def = (id: string): CardDef => CARD_DEFS.find(d => d.id === id)!, seen: string[] = [];
+        for (const [role, is, mark] of [["support", isBuffCard, "バフカード"], ["heal", isHealCard, "回復カード"]] as const)
+        {
+            const made = characters.characters.filter(c => c.role === role).flatMap(c => ("build" in c ? c.build : []) as string[]).filter(id => def(id).mergeOnly);
+            const mine = [...roleCardIds(role), ...starterDeck(role).flatMap(c => c.id ?? []), ...made]; expect(made.length).toBe(8); seen.push(...mine);
+            for (const id of mine) expect(def(id).mark, def(id).name).toBe(is(def(id)) ? mark : undefined);
+        }
+        for (const d of CARD_DEFS) if (d.mark && !seen.includes(d.id)) expect(d.mark === "回復カード" ? isHealCard(d) : isBuffCard(d), d.name).toBe(true);      // もう出ないカードに残っている印も、合っている
     });
     it("パッシブ：文に出てくる数字と、効果の数値が合っている", () =>
     {
-        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/同じだけ|すべて戻る|1\.5倍/, 100]];
+        const words: [RegExp, number][] = [[/半分/, 50], [/1\.5倍/, 150], [/2倍/, 200], [/4割/, 40], [/3割/, 30], [/3分の1/, 33], [/同じだけ|すべて戻る|1\.5倍/, 100]];
         const bad = PASSIVES.flatMap(d =>
         {
-            const fx = numbers(d.fx), text = d.text.replace(/1\.5倍|4分の1|[34]割/g, ""), have = new Set([...fx, 0, 1, ...(/2回以上|2倍|2体|3番/.test(text) ? [2, 3] : []), 95, 100]);
+            const fx = numbers(d.fx), text = d.text.replace(/1\.5倍|[34]分の1|[34]割/g, "").replace("亡霊（攻撃" + SPIRIT.a + "・" + SPIRIT.turns + "番）", ""),      // 墓守の知恵の亡霊の強さは、効果でなく data の spirit にある
+                have = new Set([...fx, 0, 1, ...(/2回以上|2倍|2体|3番/.test(text) ? [2, 3] : []), 95, 100]);
             const miss = inText(text).filter(n => !have.has(n)).map(n => d.id + " " + d.name + "：文の " + n + " が効果に無い「" + d.text + "」");
             for (const n of fx) if (n >= 2 && !((d.text.match(/\d+/g) ?? []) as string[]).includes(String(n)) && !words.some(([r, v]) => v === n && r.test(d.text)) && !["tomoe-3C", "jack-2C", "lotta-3B", "jack-3A"].includes(d.id)) miss.push(d.id + " " + d.name + "：効果の " + n + " が文に無い「" + d.text + "」");
             return miss;

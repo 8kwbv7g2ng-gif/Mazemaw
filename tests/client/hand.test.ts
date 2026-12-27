@@ -178,6 +178,10 @@ describe("敵1体をねらうカードか", () =>
         expect(aimsOne(C("k163"))).toBe(false);      // 毒の霧（敵全体）
         expect(aimsOne(C("k174"))).toBe(false);      // 背中を預ける（自分の守りだけ）
         expect(aimsOne(C("k115"))).toBe(false);      // 倍返し（受けた攻撃を返す）
+        expect(aimsOne(C("k217"))).toBe(true);       // 反転の癒し（敵1体に、反転回復）
+        expect(aimsOne(C("k219"))).toBe(false);      // 逆流（敵全体に、反転回復）
+        expect(aimsOne(C("k369"))).toBe(true);       // 呪いの刻印（守りと、敵1体の印）
+        expect(aimsOne(C("k368"))).toBe(true);       // いっせいの合図（召喚獣に、敵1体を狙わせる）
         expect(aimsOne(C("k101"))).toBe(true);       // 盾撃ち（守りの数で殴る。攻撃の数字は 0）
         expect(aimsOne(C("k108"))).toBe(false);      // 城壁の砲撃（守りの数で、敵全体を殴る）
     });

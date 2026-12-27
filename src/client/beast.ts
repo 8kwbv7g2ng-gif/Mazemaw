@@ -9,10 +9,11 @@ import king from "./art/summon/king.webp";
 import lord from "./art/summon/lord.webp";
 import phantom from "./art/summon/phantom.webp";
 import pup from "./art/summon/pup.webp";
+import snake from "./art/summon/snake.webp";
 import turtle from "./art/summon/turtle.webp";
 import { Battle, Card, effDef, foeHps, foeSt, summonAtk } from "../core";
 import { calm } from "./backdrop";
-import { type Beast, aims, beastSpot } from "./fightshow";
+import { type Beast, beastSpot, strikes } from "./fightshow";
 import { BEAST, FIELD, HUD, SIZE, SKIN } from "./skin";
 import type { Mark } from "./spells";
 
@@ -24,7 +25,7 @@ interface Look { url: string; idle: number; rows: number; size: number; foot: nu
 const flier = (url: string, size: number): Look => ({ url, idle: 9, rows: 2, size, foot: 0, beat: BEAST.flap }), walker = (url: string, rows: number, size: number, foot: number): Look => ({ url, idle: 5, rows, size, foot, beat: BEAST.breath });
 const ART: Record<Beast, Look> & Record<string, Look | undefined> = {
     "大鷲": flier(eagle, 1), "天翔ける王": flier(king, 1.12), "子狼": walker(pup, 2, 0.80, 0.87), "笛の獣": walker(fox, 2, 0.88, 0.90), "森の主": walker(lord, 2, 0.96, 0.92), "亡霊": walker(phantom, 2, 0.92, 0.94),
-    "守護獣": walker(guard, 1, 0.92, 0.84), "亀": walker(turtle, 1, 0.82, 0.78), "鳥": walker(bird, 1, 0.60, 0.80),
+    "守護獣": walker(guard, 1, 0.92, 0.84), "亀": walker(turtle, 1, 0.82, 0.78), "鳥": walker(bird, 1, 0.60, 0.80), "子蛇": walker(snake, 2, 0.74, 0.86),
 };
 const COLS = 5;
 
@@ -41,12 +42,12 @@ function load(name: string): void
 /** そのデッキで呼べる召喚獣の絵を、読んでおく */
 export function preloadBeasts(deck: readonly Card[]): void { for (const c of deck) { const d = effDef(c); load(d?.summon?.name ?? d?.ghost?.name ?? ""); } }
 
-/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻 */
-interface Ghost { key: string; name: string; atk: number; aid: "" | "guard" | "heal"; born: number }
+/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、all＝敵全体に当たるか、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻 */
+interface Ghost { key: string; name: string; atk: number; all: boolean; aid: "" | "guard" | "heal"; born: number }
 let ghosts: Ghost[] = [], raf = 0, last = 0, who = -1, turn = 0, aided = 0;      // turn＝最後に描いたラウンド、aided＝助ける獣が、光を送り始めた時刻（0＝送っていない）
 let hps: number[] = [], sick = false, mates = false;                    // 最後に描いたときの、敵の残り体力と、毒や出血があるか。mates＝仲間がいるか
-/** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所 */
-let leap: { start: number; marks: Mark[] } | null = null;
+/** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所（敵全体に当たる霊は、敵の数だけ） */
+let leap: { start: number; marks: Mark[][] } | null = null;
 
 const make = (cls: string, x: number, y: number, w: number, h: number): HTMLCanvasElement =>
 {
@@ -68,7 +69,7 @@ export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p:
     ghosts = (b?.summons ?? []).filter(m => ART[m.name]).map(m =>
     {
         const base = m.owner + ":" + m.name, k = (count[base] = (count[base] ?? 0) + 1), key = base + ":" + k;
-        return { key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
+        return { key, name: m.name, atk: summonAtk(b as Battle, m), all: !!m.aoe, aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
     });
     if (!b || !ghosts.length) { back?.remove(); return; }
     ghosts.forEach(g => load(g.name));
@@ -80,25 +81,25 @@ export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p:
 }
 
 /** いま立っている霊の攻撃で、残りの敵を倒しきれたか。だれの攻撃で勝ったのかは届かないので、体力から考える（毒や出血があるときは、合わせて倒したとみなす）。もう見せたあとは false（くり返さない） */
-export const beastsCouldWin = (): boolean => !leap && ghosts.some(g => g.atk > 0) && (sick || ghosts.reduce((n, g) => n + g.atk, 0) >= hps.reduce((n, h) => n + h, 0));
+export const beastsCouldWin = (): boolean => !leap && ghosts.some(g => g.atk > 0) && (sick || strikes(ghosts.filter(g => g.atk > 0), hps).won);
 
 /**
  * 番の終わり：攻撃する霊が、順に敵をすりぬける。hit＝最初の1体が当たるまで、last＝最後の1体が当たるまで、all＝見せ終わるまでの秒数。見せる物が無ければ 0
  */
 export function beastsStrike(stage: HTMLElement, markOf: (foe: number) => Mark | null): { hit: number; last: number; all: number }
 {
-    const on = ghosts.filter(g => g.atk > 0), to = aims(on.map(g => g.atk), hps), marks = to.map(markOf).filter(m => m !== null);
-    if (!on.length || marks.length < on.length || !back?.isConnected || calm()) return { hit: 0, last: 0, all: 0 };
+    const on = ghosts.filter(g => g.atk > 0), { to } = strikes(on, hps), marks = to.map(l => l.map(markOf).filter(m => m !== null));
+    if (!on.length || marks.some(l => !l.length) || !back?.isConnected || calm()) return { hit: 0, last: 0, all: 0 };
     leap = { start: performance.now(), marks };
     front ??= make("abs beastfx", 0, 0, SIZE.stageW, BEAST.fxH);
     stage.append(front);
-    on.forEach((g, i) =>
+    on.forEach((g, i) => (marks[i] as Mark[]).forEach(({ x }, j) =>
     {
-        const e = document.createElement("div"), x = (marks[i] as Mark).x, k = to.slice(0, i).filter(n => n === to[i]).length;      // k＝同じ敵に、先に当たった数。数字が重ならないように、上へずらす
+        const e = document.createElement("div"), k = to.slice(0, i).filter(l => l.includes((to[i] as number[])[j] as number)).length;      // k＝同じ敵に、先に当たった数。数字が重ならないように、上へずらす
         e.className = "fx on"; e.textContent = "－" + g.atk;
         e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + (BEAST.hit + i * BEAST.gap) + "s";
         stage.append(e);
-    });
+    }));
     if (!raf) raf = requestAnimationFrame(loop);
     const end = BEAST.hit + (on.length - 1) * BEAST.gap;
     return { hit: BEAST.hit, last: end, all: end + BEAST.after };
@@ -155,14 +156,17 @@ function draw(now: number): void
     const { marks } = leap;
     striking.forEach((x, i) =>
     {
-        const q = t - i * BEAST.gap, [cx, y, w] = placeOf(ghosts.indexOf(x)), a = ART[x.name] as Look, mark = marks[i];
+        const q = t - i * BEAST.gap, [cx, y, w] = placeOf(ghosts.indexOf(x)), a = ART[x.name] as Look, hit = marks[i] ?? [], mark = middle(hit);
         if (q <= 0 || !mark) return;
         const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / BEAST.gone), big = mix(w, a.foot ? BEAST.leapW * BEAST.leapWalk * a.size : BEAST.leapW, go);
         sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, BEAST.leapA * (1 - gone));
-        cut(f, q - BEAST.hit, mark, i);
+        hit.forEach((m, j) => cut(f, q - BEAST.hit - j * 0.05, m, i));                // 敵全体に当たる霊は、手前から順に、つめあとを付ける
     });
     f.restore();
 }
+
+/** とびかかる先。敵全体に当たる霊は、まん中をすりぬける */
+const middle = (l: readonly Mark[]): Mark | null => (l.length ? { ...(l[0] as Mark), x: l.reduce((n, m) => n + m.x, 0) / l.length, foot: Math.max(...l.map(m => m.foot)) } : null);
 
 /** 助ける獣：主人公へ光の粒を送り、主人公のうしろを光らせる。守りは青、回復は緑 */
 function light(g: CanvasRenderingContext2D, t: number, x: number, y: number, aid: "guard" | "heal", n: number): void

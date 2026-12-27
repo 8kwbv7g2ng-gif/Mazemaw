@@ -28,12 +28,12 @@ import type { CardDef } from "./cards";
  *    counterDraw・counterEnergy＝反撃したら、次の番に引く・エネルギー＋（エネルギーは1番に1回）
  *  受け流し：parryHit＝受け流すたび敵にダメージ／parryEnergy＝次の番のエネルギー＋／parryReturn＝受け流した攻撃を返す／parryNextAtk＝次の攻撃＋（1番に1回）／parryDraw＝次の番に引く（1番に1回）／readParry＝前の番と同じ強さの攻撃が来る番に、受け流しの状態になる（1戦に1回）／startParry＝最初の番は、受け流しの状態
  *  エネルギー・手札：firstDraw・turnDraw＝最初の番・毎番の引く枚数＋／firstEnergy・lateEnergy＝最初の番・2番目以降のエネルギー＋／lateNoBlock＝2番目以降は守りが付かない／noAtkEnergy＝攻撃カードを出さなかった番の、次の番のエネルギー＋（1戦に noAtkEnergyMax 回まで）／carryEnergy＝余ったエネルギーをこの数まで次の番へ（いちばん大きい数だけ働く）
- *  コスト（－）：firstAtkCost・firstBuffCost＝毎番、最初の攻撃・バフ／guardCost＝守りが guardCostMin 以上なら、毎番の最初の攻撃／statusCost＝状態異常（ここまで最低0）／healCost・reviveCost・betCost＝回復・蘇生・体力を賭ける（最低1）／freeFirstPct＝毎番、この％で、最初に出すカードがコスト0（番の始まりに決まる）
+ *  コスト（－）：firstAtkCost・firstBuffCost＝毎番、最初の攻撃・バフ／guardCost＝守りが guardCostMin 以上なら、毎番の最初の攻撃／statusCost＝状態異常（ここまで最低0）／healCost・reviveCost・onceCost＝回復・蘇生・「1戦1回」（最低0。変更前は最低1で、回復カードのほとんどがコスト1になり、効かなくなっていた）／betCost＝体力を賭ける（最低1）／freeFirstPct＝毎番、この％で、最初に出すカードがコスト0（番の始まりに決まる）
  *  バフ・ためる：buffPlus＝バフの数値＋／buffNextAtk＝バフを出すたび次の攻撃＋／buffG＝バフを出すたび守り＋／buffCountN・buffCountEnergy＝1つの番にバフを N 枚出したらエネルギー＋／atkToDef＝戦いの中で増えた攻撃の何％を守りにも
  *    chargePlus＝ためる量＋／chargeUseEnergy＝ためた力を使うとエネルギー＋／chargeDmg＝ためた力を使う攻撃のダメージ（％）／giveSelf＝仲間に渡したエネルギーが自分にも入る／tauntEnergy＝かばうを出した番エネルギー＋
- *  回復・蘇生：healPlus＝回復量＋／healOtherSelf＝仲間を回復すると自分も回復／healBlock＝回復した人に守り／healNextAtk・healCardBlock＝回復カードを出すたび次の攻撃＋・守り＋／overHealBlock＝あふれた回復が守りになる
- *    revPlus＝反転回復＋／revPoison＝反転回復に、毒1つごとに＋／flipAll＝回復と反転回復の両方が起きる（反転回復からの回復は、この％）／revKillHeal＝反転回復で倒すと回復／revivePlus＝蘇生した人の体力＋／reviveBlock＝蘇生した人に守り／reviveDraw＝蘇生カードで引く／allyDownAtk＝仲間が倒れるたび攻撃＋
- *    1人のとき（蘇生カードで亡霊を呼ぶ）：ghostA＝亡霊の攻撃＋／ghostBlock＝亡霊を呼ぶと自分に守り／ghostAtk＝亡霊を呼ぶたび攻撃＋（ghostAtkMax まで。その戦いの間）
+ *  回復・蘇生：healPlus＝回復量＋／healBlock＝回復した人に守り／healNextAtk・healCardBlock・healAtkAll・healHit＝回復カードを出すたび次の攻撃＋・守り＋・戦いの間みんなの攻撃＋・敵1体にダメージ／overHealBlock＝あふれた回復が守りになる
+ *    revPoison＝反転回復に、毒1つごとに＋／flipAll＝回復と反転回復の両方が起きる（反転回復からの回復は、この％）／revKillHeal＝反転回復で倒すと回復／revivePlus＝蘇生した人の体力＋／reviveBlock＝蘇生した人に守り／reviveDraw＝蘇生カードで引く／allyDownAtk＝仲間が倒れるたび攻撃＋
+ *    1人のとき（蘇生カードで亡霊を呼ぶ）：startGhost＝最初からいる亡霊の数（data の spirit）／ghostBlock＝亡霊を呼ぶと自分に守り／ghostAtk＝亡霊を呼ぶたび攻撃＋（ghostAtkMax まで。その戦いの間）
  *  召喚獣：summonA＝攻撃＋／summonMult＝攻撃が何倍／summonLong＝戦う番＋／startSummon＝最初からいる数（data の pup）／summonCardEnergy＝召喚カードでエネルギー＋
  *  運まかせ：missLuck＝外れた次だけ＋／missLuckUp＝外れるたび＋（戦いの間）／oneLuck＝体力1のとき＋／startLuck＝戦いの最初に＋／luckCap＝上限（95％）＋／flipMiss＝外れを成功に（1戦に1回）／flipAtk・flipBlock＝戦いの最初にコイン投げ。表なら戦いの間ずっと攻撃＋、裏なら守り＋
  *    hitEnergy＝成功するたびエネルギー＋／missBlock＝外れたら守り／streakAtk＝続けて成功した数ごとにダメージ＋（streakMax まで）／luckDmg＝成功率が luckDmgMin 以上ならダメージ＋％／lowLuckDmg＝体力が半分以下ならダメージ＋％
@@ -49,11 +49,11 @@ export type PassiveFx =
     | "battleAtk" | "betCost" | "betDmg" | "betLess" | "betNextBlock" | "betRefund" | "betSafe" | "betTile" | "betTile2" | "betTileBack" | "bigHitBlock" | "bleedDmg" | "bleedKillCoin" | "bleedLeech" | "bleedMove" | "bleedTurns" | "blockHeal" | "blockHealMax" | "blockNextAtk" | "buffCountEnergy" | "buffCountN"
     | "buffG" | "buffNextAtk" | "buffPlus" | "carryAtk" | "carryAtkMin" | "carryBlock" | "carryEnergy" | "chainAtk" | "chainAtkMax" | "chargeDmg" | "chargePlus" | "chargeUseEnergy" | "chestCoinPct" | "coinAtkMax" | "coinAtkPer" | "coinBlockMax" | "coinBlockPer" | "counterCardG" | "counterDraw" | "counterEnergy" | "counterPlus"
     | "critDmg" | "critPct" | "deathReturn" | "defCardG" | "diceDraw" | "diceHit" | "dicePct" | "endAtk" | "endure" | "endureBlock" | "firstAtkCost" | "firstBleedDmg" | "firstBleedTurns" | "firstBuffCost" | "firstDraw" | "firstEnergy" | "flipAll" | "flipAtk" | "flipBlock"
-    | "flipMiss" | "followLostPer" | "followMult" | "followUp" | "freeFirstPct" | "fullBlockDraw" | "ghostA" | "ghostAtk" | "ghostAtkMax" | "ghostBlock" | "giveSelf" | "guardAllSelf" | "guardCost" | "guardCostMin" | "guardCountBlock" | "guardCountN"
-    | "halfMin" | "halfPct" | "healBlock" | "healCardBlock" | "healCost" | "healNextAtk" | "healOtherSelf" | "healPlus" | "hitAtk" | "hitAtkMax" | "hitEnergy" | "hitLess" | "hpMax" | "hurtBlock" | "hurtDraw" | "hurtEnergy" | "hurtLess" | "hurtNextAtk"
+    | "flipMiss" | "followLostPer" | "followMult" | "followUp" | "freeFirstPct" | "fullBlockDraw" | "ghostAtk" | "ghostAtkMax" | "ghostBlock" | "giveSelf" | "guardAllSelf" | "guardCost" | "guardCostMin" | "guardCountBlock" | "guardCountN"
+    | "halfMin" | "halfPct" | "healAtkAll" | "healBlock" | "healCardBlock" | "healCost" | "healHit" | "healNextAtk" | "healPlus" | "hitAtk" | "hitAtkMax" | "hitEnergy" | "hitLess" | "hpMax" | "hurtBlock" | "hurtDraw" | "hurtEnergy" | "hurtLess" | "hurtNextAtk"
     | "keepHandLess" | "keepHandN" | "lateEnergy" | "lateNoBlock" | "lostAtkMax" | "lostBlock" | "lowAtk" | "lowCounter" | "lowLuckDmg" | "luckCap" | "luckCardBlock" | "luckCardEnergy" | "luckCardPlus" | "luckDmg" | "luckDmgMin" | "mergedHits" | "missBlock" | "missLuck" | "missLuckUp" | "multiAtk"
-    | "multiHits" | "noAtkEnergy" | "noAtkEnergyMax" | "nullHit" | "nullRound" | "oneLuck" | "overHealBlock" | "parryDraw" | "parryEnergy" | "parryHit" | "parryNextAtk" | "parryReturn" | "poisonMove" | "poisonPlus" | "quarterMult" | "rageMax" | "rampAtk" | "rampMax" | "readParry" | "reflect" | "regen"
-    | "restPayCoin" | "restPayHeal" | "restPlus" | "revKillHeal" | "revPlus" | "revPoison" | "reviveBlock" | "reviveCost" | "reviveDraw" | "revivePlus" | "riseHp" | "shopOff" | "startBleedDmg" | "startBleedTurns" | "startBlock" | "startHurt" | "startLuck" | "startParry" | "startPoison" | "startSummon" | "startWeak"
+    | "multiHits" | "noAtkEnergy" | "noAtkEnergyMax" | "nullHit" | "nullRound" | "onceCost" | "oneLuck" | "overHealBlock" | "parryDraw" | "parryEnergy" | "parryHit" | "parryNextAtk" | "parryReturn" | "poisonMove" | "poisonPlus" | "quarterMult" | "rageMax" | "rampAtk" | "rampMax" | "readParry" | "reflect" | "regen"
+    | "restPayCoin" | "restPayHeal" | "restPlus" | "revKillHeal" | "revPoison" | "reviveBlock" | "reviveCost" | "reviveDraw" | "revivePlus" | "riseHp" | "shopOff" | "startBleedDmg" | "startBleedTurns" | "startGhost" | "startBlock" | "startHurt" | "startLuck" | "startParry" | "startPoison" | "startSummon" | "startWeak"
     | "statusCoin" | "statusCost" | "statusLess" | "streakAtk" | "streakMax" | "summonA" | "summonBlock" | "summonCardEnergy" | "summonLess" | "summonLong" | "summonMult" | "summonSelfAtk" | "tauntEnergy" | "tauntLess" | "thorns" | "turnCounter" | "turnDraw" | "turnPoison"
     | "vsBleed" | "vsPoison" | "vsWeak" | "vulnNext" | "weakPlus" | "winCoin" | "winGuardHeal" | "winHeal";
 
@@ -62,6 +62,8 @@ export interface PassiveDef { id: string; char: string; floor: number; slot: str
 export const PASSIVES: readonly PassiveDef[] = (data as unknown as { passives: PassiveDef[] }).passives;
 /** 最初から召喚獣がいるパッシブで、出てくる召喚獣 */
 export const PUP: { name: string; a: number; turns: number } = data.pup;
+/** 1人で戦うとき、最初から亡霊がいるパッシブで、出てくる亡霊（墓守の知恵） */
+export const SPIRIT: { name: string; a: number; turns: number } = data.spirit;
 
 // 戦いの計算で何度も引くので、はじめに表にしておく
 const BY_ID: Record<string, PassiveDef> = Object.fromEntries(PASSIVES.map(p => [p.id, p]));
@@ -99,7 +101,7 @@ export const activesOf = (ids: readonly string[] | undefined): { def: PassiveDef
 // ---- カードの仲間分け（パッシブの文にある「回復カード」「バフカード」などが、どのカードか） ----
 type D = CardDef | undefined;
 /** 回復カード（反転回復も含む） */
-export const isHealCard = (d: D): boolean => !!(d?.heal || d?.healAll || d?.healIfHurt || d?.healLost || d?.revHeal);
+export const isHealCard = (d: D): boolean => !!(d?.heal || d?.healAll || d?.healHalf || d?.healIfHurt || d?.healLost || d?.revHeal);
 export const isReviveCard = (d: D): boolean => !!(d?.revive || d?.reviveAll || d?.reviveIf);
 /** バフカード：自分や仲間の攻撃・守りを強くするカード */
 export const isBuffCard = (d: D): boolean => !!(d?.allyAtk || d?.allyDef || d?.nextAtkAll || d?.nextAtkOthers || d?.selfAtk || d?.healBuffAtk || d?.healBuffDef || d?.power?.atk || d?.power?.ramp || d?.power?.gAll || d?.doubleBuff || d?.power?.allyRamp);

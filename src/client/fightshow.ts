@@ -3,7 +3,7 @@ import { CARD_DEFS } from "../core";
 import { BEAST, REEL } from "./skin";
 
 /** 絵のある召喚獣の名前。data に新しい召喚獣を足したら、ここと beast.ts の絵にも足す（tests/client/beast.test.ts が、足し忘れを見つける） */
-export const BEASTS = ["子狼", "大鷲", "亀", "鳥", "森の主", "天翔ける王", "守護獣", "亡霊", "笛の獣"] as const;
+export const BEASTS = ["子狼", "大鷲", "亀", "鳥", "森の主", "天翔ける王", "守護獣", "亡霊", "笛の獣", "子蛇"] as const;
 export type Beast = typeof BEASTS[number];
 
 /** 何体いるかで、立つ場所と大きさを変える [まん中 x, 上の端 y, 幅] */
@@ -13,11 +13,19 @@ export function beastSpot(i: number, n: number): readonly [number, number, numbe
     return row[i] ?? row[0] ?? [0, 0, 0];
 }
 
-/** 攻撃する霊が、それぞれどの敵に当てるか（敵の番号）。core の endRound と同じく、生きている先頭の敵。倒したら、次の霊は次の敵へ */
-export function aims(atks: readonly number[], foes: readonly number[]): number[]
+/**
+ * 攻撃する霊を、順に敵へ当てる。core の summonAct と同じく、生きている先頭の敵（倒したら、次の霊は次の敵へ）。all＝敵全体に当たる霊（大鷲など。2026-12-27 に足した）。
+ * to＝霊ごとの、当たる敵の番号、won＝残りの敵を、全部倒しきるか
+ */
+export function strikes(beasts: readonly { atk: number; all?: boolean | undefined }[], foes: readonly number[]): { to: number[][]; won: boolean }
 {
-    const hp = [...foes];
-    return atks.map(a => { const i = Math.max(0, hp.findIndex(h => h > 0)); hp[i] = (hp[i] ?? 0) - a; return i; });
+    const hp = [...foes], to = beasts.map(g =>
+    {
+        const live = hp.flatMap((h, i) => (h > 0 ? [i] : [])), hit = g.all && live.length ? live : [live[0] ?? 0];
+        for (const i of hit) hp[i] = (hp[i] ?? 0) - g.atk;
+        return hit;
+    });
+    return { to, won: hp.every(h => h <= 0) };
 }
 
 /** くじを見せるカード：見本で選んだ「手品」と、運まかせの大技（もとの攻撃が REEL.big 以上）。小さい技にも出すと、毎回待たせてしまう */

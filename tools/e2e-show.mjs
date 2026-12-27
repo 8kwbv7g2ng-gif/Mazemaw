@@ -21,6 +21,7 @@ const web = http.createServer((req, res) =>
     res.writeHead(200, { "content-type": types[p.slice(p.lastIndexOf("."))] || "application/octet-stream" }); res.end(readFileSync(p));
 }).listen(PORT, "127.0.0.1");
 
+const EAGLE = JSON.parse(readFileSync("data/cards.json", "utf8")).cards.find(c => c.summon?.name === "大鷲").summon.a;      // 大鷲の攻撃（強さの調整で変わるので、data から読む）
 const out = [], errors = [], ok = (n, c, x = "") => out.push([n, !!c, x]), browser = await chromium.launch(), F = { force: true };
 async function open(name, reducedMotion = "no-preference")
 {
@@ -54,9 +55,9 @@ const tests = {
         const p = await open("call"); let s = await look(p);
         ok("呼ぶ前は、霊がいない", !s.beasts); await play(p); await p.waitForTimeout(900); s = await until(p, x => x.ink > 3);
         ok("大鷲を呼ぶと、主人公のうしろに霊が立つ", s.beasts && s.behind && s.ink > 3, JSON.stringify(s)); ok("名前・攻・残り番数の札も残る", s.label); await shot(p, "call");
-        await end(p); s = await until(p, x => x.strike); ok("番の終わりに、とびかかる", s.strike && s.atk.join() === "－10", JSON.stringify(s)); ok("当たるまでは、敵の体力は減らない", s.foe[0] === "60／60", s.foe[0]);
+        await end(p); s = await until(p, x => x.strike); ok("番の終わりに、とびかかる", s.strike && s.atk.join() === "－" + EAGLE, JSON.stringify(s)); ok("当たるまでは、敵の体力は減らない", s.foe[0] === "60／60", s.foe[0]);
         for (let i = 0; i < 9; i++) { await shot(p, "strike"); await p.waitForTimeout(40); }
-        s = await until(p, x => x.foe[0] !== "60／60", 3000); ok("当たると、敵の体力が10減る", s.foe[0] === "50／60", s.foe[0]);
+        s = await until(p, x => x.foe[0] !== "60／60", 3000); ok("当たると、出た数だけ、敵の体力が減る", s.foe[0] === (60 - EAGLE) + "／60", s.foe[0]);
         s = await until(p, x => x.hand > 2 && !x.strike); s = await until(p, x => x.ink > 3); ok("次の番に、また現れる", s.beasts && s.ink > 3, String(s.ink)); await shot(p, "again");
     },
     async three()
@@ -71,6 +72,12 @@ const tests = {
         const x = await p.$$eval(".fx.on:not(#fx)", l => l.map(e => parseFloat(e.style.left))); ok("1体目を倒したら、次の霊は、となりの敵へ", x[0] !== x[1], String(x)); await p.waitForTimeout(650); await shot(p, "mobs-strike");
         s = await until(p, x => x.hand > 2 && !x.strike); ok("2体とも体力が減る", s.foe.join() !== was.foe.join(), was.foe + " → " + s.foe);
         await p.waitForTimeout(400); await end(p); await until(p, x => x.strike); await p.waitForTimeout(400); await p.mouse.click(400, 20); s = await look(p); ok("画面を押すと、とばせる", !s.strike && s.hand > 2, JSON.stringify(s));
+    },
+    async all()
+    {
+        const p = await open("all"); let s = await until(p, x => x.ink > 3); ok("子蛇も、霊の絵で立つ", s.ink > 3, String(s.ink)); await shot(p, "all"); await end(p); s = await until(p, x => x.strike); ok("大鷲（全体）は敵2体に、子蛇は先頭の敵だけに当たる", s.atk.join() === "－8,－8,－5", String(s.atk));
+        await p.waitForTimeout(650); await shot(p, "all-strike"); s = await until(p, x => x.hand > 2 && !x.strike); ok("2体とも、当たった分だけ体力が減る", s.foe.join() === "47／60,52／60", s.foe.join());
+        ok("子蛇は、毒も付ける", await p.$eval("#stage", e => /毒\s*2/.test(e.textContent)));
     },
     async aid()
     {
