@@ -10,5 +10,5 @@
   "depth": true,
   "thick": 8,
   "flags": ["eye", "va", "lt", "vh", "cloak", "nosmoke", "wind"],
-  "moves": { "attack": { "hit": 0.31, "keys": {"lamp": [[0, 0], [0.12, 0], [0.2, -40], [0.25, -62], [0.31, 74], [0.42, 90], [0.56, 62], [0.8, 0]]} }, "magic": { "hit": 0.5 }, "guard": { "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 10 }, "special": { "hit": 1.56 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.31, "keys": {"lamp": [[0, 0], [0.12, 0], [0.2, -40], [0.25, -62], [0.31, 74], [0.42, 90], [0.56, 62], [0.8, 0]]} }, "magic": { "hit": 0.5 }, "guard": { "at": [0.53, 1.12], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 10 }, "special": { "hit": 1.56 }, "revive": { "take": 0.06, "down": 0.75 } }
 }

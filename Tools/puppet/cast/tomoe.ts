@@ -53,3 +53,4 @@ export const TOMOE: Cast = {
 //ACTS//
     },
 };
+//FIX// f.friend(-0.95, 1.72, 0.55); f.glow([-0.95, 1, -0.2], 0.8, C.sky, f.on(0.1, 0.6, 0.3) * 0.6, false, 1.1); ==> if (f.mates) { f.friend(-0.95, 1.72, 0.55); f.glow([-0.95, 1, -0.2], 0.8, C.sky, f.on(0.1, 0.6, 0.3) * 0.6, false, 1.1); }

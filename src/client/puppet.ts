@@ -9,10 +9,13 @@ import { Relight } from "./relight";
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 /** 部品の絵の一覧（tools/make-rig-art.py が作る）。scale・at＝立ち絵の画素から、枠の座標への直し方 */
 export interface Sheet { scale: number; at: number[]; parts: PartImage[] }
-/** 1つの動き。tracks＝項目ごとの [こまの番号（1/120秒）, 値, …]。書いていない項目は、構えのまま。every＝待っている間、何秒に1回するか、foe＝マネキンの的の場所（m） */
-export interface Move { len: number; hit?: number; every?: number; loop?: number; foe?: number; tracks: Record<string, number[]> }
+/** 1つの動き。tracks＝項目ごとの [こまの番号（1/120秒）, 値, …]。書いていない項目は、構えのまま。hit＝相手に当たる（受ける動きなら、受ける）秒、every＝待っている間、何秒に1回するか、foe＝マネキンの的の場所（m）、
+ *  at＝敵の攻撃を受ける場所（盾や武器。m。無ければ体）、take＝敵の攻撃を受ける秒（受けてから返す特技だけ。hit は、返した攻撃が当たる秒）、down＝倒れきって、動かなくなる秒（蘇生だけ） */
+export interface Move { len: number; hit?: number; at?: number[]; take?: number; down?: number; every?: number; loop?: number; foe?: number; tracks: Record<string, number[]> }
 /** キャラ1人の動き（Tools/puppet/bake.mjs が作る art/<名前>_moves.json の中身）。per＝マネキンの1m が枠でいくつか、tip＝マネキンの持ち物の先までの長さ（m）、bones＝立ち絵の関節、rest＝構え */
 export interface Moves { id: string; per: number; tip: Record<string, number>; bones: Record<string, number[] | number[][]>; rest: Pose; moves: Record<string, Move> }
+/** 敵の攻撃を受ける動きの用意。sec＝始めてから、受けるまでの秒数、down＝始めてから、倒れきるまでの秒数（倒れない動きは 0）、at＝受ける場所（枠の座標。盾や武器。体で受けるなら無し） */
+export interface Take { sec: number; down: number; at?: V }
 /** 1つの瞬間の、関節の数字（項目の名前は bake.mjs） */
 export type Pose = Record<string, number>;
 type Arm = "R" | "L";
@@ -245,6 +248,7 @@ export class Puppet
     private mt = 0;
     private rested = 0;                              // 何もしていない秒数（待っている間の動きを、ときどき入れるため）
     private from: Pose | null = null;                // 動きの途中で次の動きに入ったときの、始まりの姿勢
+    private stop = Infinity;                         // 動きを、この秒で止める（倒れたまま）
     private pose: Pose;
     private sk: Skeleton;
     private view: [number, number, number, number] = [0, 0, 260, 380];
@@ -326,7 +330,10 @@ export class Puppet
         for (const b of Object.values(this.buf)) g.deleteBuffer(b);
     }
     /** いましている動きの、画面の揺れ */
-    get quake(): Shake[] { return this.cast.acts[this.name]?.shake ?? []; }
+    get quake(): Shake[] { return (this.cast.acts[this.name]?.shake ?? []).flatMap(q => q.t >= this.mt && q.t < this.stop ? [{ ...q, t: q.t - this.mt }] : []); }
+    /** いっしょに戦っている仲間の数（光をもらう仲間の影を、この人数だけ出す）と、敵に攻撃されている所か（キリの特技の、赤い刃を出すか） */
+    set mates(n: number) { this.lamp.mates = n; }
+    set raid(on: boolean) { this.lamp.raid = on; }
 
     /** メートルの原点（マネキンが立っている場所のまん中）の、枠での横の場所 */
     private get origin(): number { const hip = this.bone.hip?.[0] as V; return hip[0]; }
@@ -436,14 +443,38 @@ export class Puppet
     }
 
     // ---- 動き ----
-    get busy(): boolean { return this.name !== ""; }
+    get busy(): boolean { return this.name !== "" && this.mt < this.stop; }
+    /** 倒れている、または、倒れる所（起き上がらせるまで、そのまま） */
+    get down(): boolean { return this.name !== "" && this.stop < Infinity; }
     has(name: string): boolean { return name in this.data.moves; }
-    reset(): void { this.name = ""; this.from = null; this.rested = 0; this.frame(false); }
+    reset(): void { this.name = ""; this.from = null; this.stop = Infinity; this.rested = 0; this.frame(false); }
+    /** 倒れる：蘇生の動きの、倒れきった所で止める。now＝倒れる所は見せずに、もう倒れている。倒れきるまでの秒数を返す（倒れる動きが無い人は 0） */
+    fall(now = false): number
+    {
+        const sec = this.data.moves.revive?.down ?? 0;
+        if (!sec) return 0;
+        this.play("revive"); this.stop = sec;
+        if (now) for (let i = 0; i < sec * 120 + 60; i++) this.step(1 / 120);      // 60＝布が落ち着くまで（0.5秒）
+        return sec;
+    }
+    /** 倒れた所から、起き上がる */
+    rise(): void
+    {
+        if (!this.down) return;
+        if (this.mt >= this.stop) this.lamp.past = this.stop;
+        this.stop = Infinity; this.lamp.rest = 0; this.frame(this.cast.acts.revive?.wide ?? false);
+    }
+    /** 敵の攻撃を受ける動きの用意（画面の側が、敵の攻撃と合わせる） */
+    take(name: string): Take
+    {
+        const m = this.data.moves[name], at = m?.at;
+        return { sec: m?.take ?? m?.hit ?? 0, down: m?.down ?? 0, ...(at ? { at: [this.origin + (at[0] as number) * M, this.floor - (at[1] as number) * M] as V } : {}) };
+    }
     /** 動きを始める。foes＝当てる敵の場所（枠の座標） */
     play(name: string, foes: readonly Foe[] = []): void
     {
         if (!this.data.moves[name]) return;
-        this.from = this.name ? { ...this.pose } : null; this.name = name; this.mt = 0; this.rested = 0;
+        this.from = this.name ? { ...this.pose } : null; this.name = name; this.mt = 0; this.stop = Infinity; this.rested = 0; this.lamp.rest = this.lamp.past = 0;
         this.foes = foes.map(f => ({ x: (f.x - this.origin) / M, y: (this.floor - f.y) / M, foot: (this.floor - f.foot) / M, half: f.half / M }));
         this.frame(this.cast.acts[name]?.wide ?? false);
     }
@@ -471,7 +502,12 @@ export class Puppet
     {
         this.time += dt;
         const m = this.data.moves[this.name];
-        if (m) { this.mt += dt; if (this.mt >= m.len) { this.name = ""; this.from = null; this.frame(false); } }
+        if (m)
+        {
+            this.mt = Math.min(this.stop, this.mt + dt);
+            if (this.mt >= this.stop) { this.lamp.rest += dt; this.frame(false); }      // 倒れたら、体のまわりだけを描く（軽くする）
+            if (this.mt >= m.len) { this.name = ""; this.from = null; this.frame(false); }
+        }
         else
         {
             this.rested += dt;
@@ -553,7 +589,7 @@ export class Puppet
             // 布は、床より下へは行かない。足は、立ち絵の靴の底まで（ひざをついたときに、ズボンが床へめり込まないように）
             const deep = cloth || fix.sleeve !== undefined ? this.floor : fix.on === "fR" || fix.on === "fL" ? Math.max(this.floor, part.im.y + part.im.h - 10) : 9999;      // 10＝絵のまわりの余白（make-rig-art.py の PAD）
             const l = cloth ? live ? cloth.line() : this.still(cloth, s) : part.line ? this.lineOf(part.line, s) : null, solid = l || part.legs ? null : this.rigid(fix, s), across = live ? cloth?.across : undefined, flutter = cloth?.d.flutter ?? 0, slack = live ? this.slack.get(part) : undefined;
-            if (part.legs) { this.robe(part, s, out, live); this.fall(part, s, o, out); continue; }
+            if (part.legs) { this.robe(part, s, out, live); this.crumple(part, s, o, out); continue; }
             const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7, sag = live ? this.sag.get(part)?.a ?? 0 : 0;
             for (const q of spots)
             {
@@ -581,11 +617,11 @@ export class Puppet
                 out[i++] = r[0]; out[i++] = r[1];
                 if (live) { this.mat[j++] = l && (slack || flutter) ? q[0] : -9999; this.mat[j++] = q[2]; this.mat[j++] = squeeze; this.mat[j++] = push; }
             }
-            this.fall(part, s, o, out);
+            this.crumple(part, s, o, out);
         }
     }
     /** 中の人がばらばらになって、床へくずれ落ちる服（動きの数字の heap。0〜1） */
-    private fall(part: Part, s: Skeleton, o: Pose, out: Float32Array): void
+    private crumple(part: Part, s: Skeleton, o: Pose, out: Float32Array): void
     {
         const k = (o.dress ?? 0) > 0.01 ? 0 : o.heap ?? 0;
         if (k <= 0.01 || part.fix.bare || part.fix.on === "item" || part.fix.on === "item2") return;
@@ -765,9 +801,10 @@ export class Puppet
         f.clear();
         if (this.cast.always) { f.t = this.time; f.pass = 0; f.aim = null; this.cast.always(f, this.body); }
         f.t = this.mt;
-        if (this.busy && act)
+        if (act)
         {
             const from = this.data.moves[this.name]?.foe, list = from === undefined ? [] : this.foes;
+            f.blank = from !== undefined && !list.length ? from : null;
             act.trail?.forEach(q => this.drawTrail(q));
             for (let i = 0; i < Math.max(1, list.length); i++)      // 敵が何体もいるときは、敵のまわりの光を、1体ずつに描く
             {
@@ -775,7 +812,7 @@ export class Puppet
                 f.pass = i; f.aim = foe && from !== undefined ? { from, ...foe } : null;
                 act.light?.(f, this.body); act.hits?.forEach(q => f.star(...q));
             }
-            f.pass = 0; f.aim = null; this.ghostEyes(f);
+            f.pass = 0; f.aim = f.blank = null; this.ghostEyes(f);
         }
         g.viewport(0, 0, c.width, c.height); g.disable(g.SCISSOR_TEST);
         g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.STENCIL_BUFFER_BIT);

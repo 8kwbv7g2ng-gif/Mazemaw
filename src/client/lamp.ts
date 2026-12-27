@@ -62,6 +62,16 @@ export class Lamp
     /** いま描いている敵。pass＝何体目か（2体目からは、敵のまわりの光だけを描く。体のまわりの光が、何重にもならないように） */
     aim: Aim | null = null;
     pass = 0;
+    /** 当てる敵がいないときの、マネキンの的の場所（はずれた運まかせ・獣を呼んだだけのカード）。そのまわりには、当たった光を出さない */
+    blank: number | null = null;
+    /** いっしょに戦っている仲間の数。光をもらう仲間の影を、この人数だけ出す（動きだけを見るときは、いつも3人） */
+    mates = 3;
+    /** 敵に攻撃されている所か（キリの特技「残像」だけが使う。自分の番に出すときは、敵の刃が無い） */
+    raid = true;
+    /** 倒れたまま、動きを止めてからの秒数。当たりの星やほこりは、体が止まっても、これで消えていく */
+    rest = 0;
+    /** 倒れて止まっていた秒。それより前に出た星やほこりは、もう消えているので、起き上がったあとに出し直さない */
+    past = 0;
     private held: V | null = null;                   // いくつもの形でできた物（星・けむりなど）を描いている間の、ずらす分
     private lists: number[][] = Array.from({ length: LAYERS * 2 }, () => []);
     private prog: WebGLProgram;
@@ -97,12 +107,15 @@ export class Lamp
     /** t0〜t1 の間だけ、山形に 0→1→0。r＝立ち上がり・消えるのにかける割合 */
     on(t0: number, t1: number, r = 0.25): number { if (this.t < t0 || this.t > t1) return 0; const k = (this.t - t0) / (t1 - t0); return clamp(Math.min(k / r, (1 - k) / r)); }
 
+    /** t0 に出た星やほこりの、出てからの秒数。もう消えていたら、ずっと先の数字 */
+    private age(t0: number): number { return t0 < this.past && this.t >= this.past ? Infinity : this.t + this.rest - t0; }
+
     /** 書いた場所 → 描く場所。体のまわりはそのまま、的の所は本物の敵の所へ、その間は、のばしてつなぐ。描かなくてよいときは null */
     private go(p: P3): readonly [number, number] | null
     {
         const a = this.aim, stuck = p[3] ?? 0;
         if (this.held) return [p[0] + this.held[0], p[1] + this.held[1]];
-        if (!a) return [p[0], p[1]];
+        if (!a) return this.blank !== null && !stuck && p[0] > this.blank - ROOM ? null : [p[0], p[1]];
         const w = clamp(a.half / 0.2, 0.9, 1.8), edge = a.from - ROOM, k = clamp((p[0] - NEAR) / (edge - NEAR));
         if (this.pass > 0 && (k < 0.04 || stuck > 0.5)) return null;
         const x = p[0] <= NEAR ? p[0] : p[0] < edge ? NEAR + (a.x - ROOM * w - NEAR) * k : a.x + (p[0] - a.from) * w, y = p[1] + k * (a.foot + (a.y - CHEST - a.foot) * clamp(p[1] / CHEST));
@@ -221,7 +234,7 @@ export class Lamp
     /** 当たった印の星。t0＝当たる秒、n＝大きさ */
     star(t0: number, p: P3, n = 1, c: string = C.gold, core: string = C.core): void
     {
-        const k = (this.t - t0) / 0.26;
+        const k = this.age(t0) / 0.26;
         if (k < 0 || k > 1) return;
         const a = 1 - k * k, e = 1 - (1 - k) ** 3, r = 0.16 * n * (0.55 + e), pts: V[] = [];
         for (let i = 0; i < 16; i++) { const q = i / 8 * Math.PI, l = i % 2 ? 0.38 : 1 + 0.35 * rnd(i + t0 * 9); pts.push([Math.cos(q) * l, Math.sin(q) * l]); }
@@ -239,7 +252,7 @@ export class Lamp
     /** 床のほこり。x＝場所、n＝大きさ。e＝獣と同じ移し方にするとき（pet と同じ数字） */
     dust(t0: number, x: number, n = 1, c: string = C.dust, e?: number): void
     {
-        const k = this.k(t0, t0 + 0.55);
+        const k = clamp(this.age(t0) / 0.55);
         if (k <= 0 || k >= 1) return;
         this.whole([x, 0], () =>
         {
@@ -267,7 +280,7 @@ export class Lamp
     /** 広がる輪（衝撃波）。t0＝出る秒、d＝消えるまで、ry＝つぶし（床なら .22） */
     shock(t0: number, d: number, p: P3, R: number, c: string, ry = 1, rx = 1): void
     {
-        const k = this.k(t0, t0 + d);
+        const k = clamp(this.age(t0) / d);
         if (k <= 0 || k >= 1) return;
         const e = 1 - (1 - k) ** 2.2;
         this.ring(p, R * e, R * 0.20 * (1 - k) + 0.015, c, (1 - k) * 0.9, { ry, rx, add: false });
@@ -382,6 +395,8 @@ export class Lamp
             for (let j = 0; j < 3; j++) { const q = move(p, d * 0.17 * n * k + (rnd(i * 3 + j) - 0.5) * 0.07, -(0.018 + 0.03 * rnd(i + j * 5)) * k * (j % 2 ? 0.3 : 1)); this.dash(p, q, 0.012 * n * (1 - j * 0.28), 0.01 * n * (1 - (j + 1) * 0.3), c, a * 0.9, false, 2); p = q; }
         } });
     }
+    /** 光をもらう人の [場所, 背の高さ]。仲間がいれば、その人数だけ。いなければ、me（自分の背の高さ）を書いた技は、自分がもらう */
+    crew(at: readonly (readonly [number, number])[], me = 0): readonly (readonly [number, number])[] { return this.mates ? at.slice(0, this.mates) : me ? [[0, me]] : []; }
     /** 光をもらう仲間の影。x＝場所、h＝背の高さ */
     friend(x: number, h: number, a = 0.5, c: string = C.dust): void
     {

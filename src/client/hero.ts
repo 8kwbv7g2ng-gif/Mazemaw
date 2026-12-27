@@ -137,8 +137,11 @@ function mountRig(box: HTMLElement, id: string): boolean
     const doll = dollOf(id, () => { rig = null; mountHero(); });
     if (doll === "wait") return true;                     // 読み込み中。終わったら、もう一度呼ばれる
     if (!doll) { rig = null; return false; }
-    if (!rigRaf || rig !== doll) doll.reset();            // 止まっていた＝前の戦いから離れていた
-    rig = doll;
+    const down = box.dataset.down === "1", fresh = !rigRaf || rig !== doll;      // fresh＝止まっていた（前の戦いから離れていた）か、見ている人が替わった
+    rig = doll; doll.mates = Number(box.dataset.mates ?? 0);
+    if (fresh) { doll.reset(); if (down) doll.fall(true); }      // もう倒れている人は、倒れる所は見せずに、寝かせておく
+    else if (down && !doll.down) quake(() => doll.fall());       // いま倒れた（命の献上など）
+    else if (!down && doll.down) quake(() => doll.rise());       // 仲間によみがえらせてもらった
     box.classList.add("rig"); box.style.cssText = "";     // 広い枠の立ち絵（大鎌など）から替わるとき、枠を .hero の大きさに戻す
     box.replaceChildren(doll.canvas);
     doll.mounted(box);
@@ -163,26 +166,55 @@ function shake(q: Quake): void
 /** 設定で強さを選んだとき、その強さで1回揺らして見せる */
 export function tryShake(): void { if (!calm()) shake({ t: 0, px: 7, sec: 0.4 }); }
 
-/** いま出ているキャラが、その動きをできるか（動きが無い・絵を読みこみ中・「動きを減らす」設定なら false） */
-export const canPlay = (name: string): boolean => !!rig?.canvas.isConnected && !calm() && rig.hit(name) !== undefined;
-/** 敵の攻撃を受ける動き（guard・damage）の用意。sec＝始めてから当たるまでの秒数（動かないキャラは 0）、at＝盾で受ける場所（画面の中の位置。体で受けるなら無し） */
-export const heroTake = (name: string): { sec: number; at?: readonly [number, number] } => canPlay(name) ? { sec: rig?.hit(name) ?? 0 } : { sec: 0 };
-
-/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所。相手に当たるまでの秒数を返す（動かないキャラは 0） */
-export function playHero(name: string, at?: [number, number], foes: readonly Mark[] = []): number
+/** 動きを始めて、その動きの「画面の揺れ」を予約する。前の動きの揺れは止める（続けて攻撃したとき） */
+function quake(start: () => void): void
 {
-    if (!rig || !canPlay(name)) return 0;
-    rig.play(name, foesOf(at, foes));
-    shaking.forEach(a => a.cancel()); shaking = [];      // 続けて攻撃したら、前の揺れは止める
-    for (const q of rig.quake) shake(q);
-    return rig.hit(name) ?? 0;
+    start();
+    shaking.forEach(a => a.cancel()); shaking = [];
+    for (const q of rig?.quake ?? []) shake(q);
+}
+
+/** いま出ているキャラが、その動きをできるか（倒れている・動きが無い・絵を読みこみ中・「動きを減らす」設定なら false） */
+export const canPlay = (name: string): boolean => !!rig?.canvas.isConnected && !calm() && !rig.down && rig.has(name);
+/** 敵の攻撃を受ける動き（guard・damage・special・revive）の用意。sec＝始めてから受けるまでの秒数（動かないキャラは 0）、at＝盾や武器で受ける場所（画面の中の位置。体で受けるなら無し）、back＝受けてから、返した攻撃が敵に当たるまでの秒数（返さない動きは 0）、hold＝受けてから、倒れきるまでの秒数（倒れない動きは 0） */
+export function heroTake(name: string): { sec: number; at?: readonly [number, number]; back: number; hold: number }
+{
+    if (!rig || !canPlay(name)) return { sec: 0, back: 0, hold: 0 };
+    const { sec, at, down } = rig.take(name);
+    return { sec, back: Math.max(0, rig.hit(name) - sec), hold: Math.max(0, down - sec), ...(at ? { at: [PLACE.left + at[0] * PLACE.k, PLACE.top + at[1] * PLACE.k] as const } : {}) };
+}
+
+/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所、raid＝敵の攻撃を受けている所（自分の番ではない）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string, at?: [number, number], foes: readonly Mark[] = [], raid = false): number
+{
+    const doll = rig;
+    if (!doll || !canPlay(name)) return 0;
+    doll.raid = raid;
+    quake(() => doll.play(name, foesOf(at, foes)));
+    return doll.hit(name);
+}
+/** 倒れる。寝た姿のまま、体力が戻るまで動かない（起き上がらせるのは mountHero） */
+export function fallHero(): void
+{
+    const doll = rig;
+    if (doll && canPlay("revive")) quake(() => doll.fall());
 }
 
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */
-export function preloadHero(id: string): void
+export function preloadHero(id: string): void { void loadDoll(id, mountHero); preloadStand(id); }
+/** キャラを選ぶ画面：いま見ている人を先に、残りは前から順に1人ずつ読む（人形は20人で約5MBある。変更前は、全員ぶんをいっぺんに読みはじめて、見たい人が後まわしになった） */
+export function preloadHeroes(first: string, ids: readonly string[]): void
+{
+    preloadHero(first); ids.forEach(preloadStand);
+    if (line.length) return;                              // もう、順に読んでいる
+    line = [first, ...ids];
+    const next = (): void => { const id = line[0]; if (id) void loadDoll(id, mountHero).then(() => { line.shift(); next(); }); };
+    next();
+}
+let line: string[] = [];
+function preloadStand(id: string): void
 {
     const h = STANDS[id];
-    loadDoll(id, mountHero);
     if (!h || images[id]) return;
     const im = new Image();
     im.src = h.url;

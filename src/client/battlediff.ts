@@ -3,6 +3,7 @@
 import { Battle, Card, canMerge, cardCost, foeCount, foeHp, foeSt, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
+import { type Ready, readyOf } from "./special";
 
 /** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか */
 export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean }
@@ -108,13 +109,13 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
 // ルール（core）は、ターンを終えると、敵の行動と次のラウンドの始まりまで一度に進める。画面では分けて見せたいので、間に敵の番があったかを、ここで見つける。
 /** だれの番か。mates＝自分は動けないが、仲間が動ける番（倒れている・観戦している） */
 export type Side = "me" | "mates" | "foe";
-/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣） */
-export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean }
+/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣）、ready＝その人の、敵の攻撃を受ける用意 */
+export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean; ready: Ready }
 
 export function drawnOf(b: Battle, who: number): Drawn
 {
     const sick = Array.from({ length: foeCount(b) }, (_, i) => i).some(i => foeHp(b, i).hp > 0 && ((foeSt(b, i).bleed ?? []).length > 0 || (foeSt(b, i).poison ?? 0) > 0));
-    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0) };
+    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0), ready: readyOf(b, who) };
 }
 
 /** 前に描いた戦いのあと、まだ見せていない敵の番があるか。now＝今の戦い（終わっていれば null）、lost＝見ている人が、その戦いで倒れて終わった */

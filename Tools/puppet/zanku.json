@@ -10,5 +10,5 @@
   },
   "grip": {"both": true},
   "flags": ["shut"],
-  "moves": { "attack": { "hit": 0.46 }, "magic": { "hit": 0.68 }, "guard": { "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 12 }, "special": { "hit": 1.02 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.46 }, "magic": { "hit": 0.68 }, "guard": { "at": [0.47, 1.6], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 12 }, "special": { "hit": 1.02 }, "revive": { "take": 0.06, "down": 1.15 } }
 }

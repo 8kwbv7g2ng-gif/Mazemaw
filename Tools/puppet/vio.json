@@ -16,5 +16,5 @@
   "depth": true,
   "thick": 8,
   "flags": ["shut", "ptL", "hide2", "mh", "mu", "mo", "hk", "sk", "spec"],
-  "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.72 }, "guard": { "hit": 0.62 }, "damage": { "hit": 0.05 }, "idle": { "every": 8 }, "special": { "hit": 1.24 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.72 }, "guard": { "at": [0.6, 1.26], "hit": 0.62 }, "damage": { "hit": 0.05 }, "idle": { "every": 8 }, "special": { "hit": 1.24 }, "revive": { "take": 0.06, "down": 1.6 } }
 }

@@ -55,3 +55,7 @@ export const YUNO: Cast = {
 //FIX// H: P3 = [1.75, ==> H = [1.75,
 //FIX// C.blush ==> C.white
 //FIX// H[i] ==> (H[i] as number)
+//FIX// X = [-1.2, -0.66, 0.98], H = [1.75, 1.6, 1.68]; ==> crew = f.crew([[-0.66, 1.6], [-1.2, 1.75], [0.98, 1.68]], 1.5);
+//FIX// X.forEach((x: number, i: number) => { ==> crew.forEach(([x, h], i) => {
+//FIX// f.friend(x, (H[i] as number), ==> if (f.mates) f.friend(x, h,
+//FIX// (H[i] as number) ==> h

@@ -35,3 +35,4 @@ export const NOA: Cast = {
 //ACTS//
     },
 };
+//FIX// f.friend(-0.95, 1.55, 0.5); f.friend(-1.45, 1.75, 0.42); ==> f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08));

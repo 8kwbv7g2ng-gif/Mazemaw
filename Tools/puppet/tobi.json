@@ -10,5 +10,5 @@
   "depth": true,
   "thick": 8,
   "flags": ["pfree", "nobar", "nostr", "ph", "pu"],
-  "moves": { "attack": { "hit": 0.31 }, "magic": { "hit": 0.68 }, "guard": { "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": {}, "special": { "hit": 1.52 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.31 }, "magic": { "hit": 0.68 }, "guard": { "at": [0.72, 0.72], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": {}, "special": { "hit": 1.52 }, "revive": { "take": 0.06, "down": 0.9 } }
 }

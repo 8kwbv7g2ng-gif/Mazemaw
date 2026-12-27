@@ -11,5 +11,5 @@
   "thick": 8,
   "arm": {"R": [164, 184], "L": [152, 174]},
   "flags": ["wh", "hold", "ws"],
-  "moves": { "attack": { "hit": 0.31 }, "magic": { "hit": 0.72 }, "guard": { "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 7 }, "special": { "hit": 0.42 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.31 }, "magic": { "hit": 0.72 }, "guard": { "at": [0.32, 0.89], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 7 }, "special": { "hit": 0.42 }, "revive": { "take": 0.06, "down": 0.56 } }
 }

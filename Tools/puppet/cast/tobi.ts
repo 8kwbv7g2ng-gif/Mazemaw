@@ -87,3 +87,6 @@ export const TOBI: Cast = {
 //FIX// f.dash(q[j], q[j + 1], 0.0045, 0.0045, C.blush, a, false, 7) ==> string(f, q[j] as P3, q[j + 1] as P3, a)
 //FIX// [0.42, 0.7, 0.98, 1.26][i], k = ==> [0.42, 0.7, 0.98, 1.26][i] as number, k =
 //FIX// c[2] + Math.sin(u) * 0.15 ==> (Math.sin(u) > 0 ? 0.35 : -0.2)
+//FIX// f.friend(-1.05, 1.55, 0.5); f.friend(-1.6, 1.75, 0.42); const t = f.t; ==> const t = f.t, crew = f.crew([[-1.05, 1.55], [-1.6, 1.75]], 1.6), dx = f.mates ? 0 : 1.3; if (f.mates) crew.forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08));
+//FIX// const x = -1.95 + 1.35 * rnd(i + 5), y ==> const x = dx - 1.95 + 1.35 * rnd(i + 5), y
+//FIX// for (const x of [-1.05, -1.6] as const) { const g = f.on(1.7, ==> for (const [x] of crew) { const g = f.on(1.7,

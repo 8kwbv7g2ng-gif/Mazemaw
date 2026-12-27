@@ -116,8 +116,8 @@ export const VIO: Cast = {
             shake: [{ t: 1.24, px: 2, sec: 0.18 }],
             light: (f, b) =>
             {
-                const g = f.k(0.42, 0.8), a = f.on(0.4, 2.15, 0.12), X = [-1.35, -0.8, 0.95];
-                X.forEach((x: number, i: number) => { const on = f.k(0.5 + i * 0.1, 0.74 + i * 0.1) * (1 - f.k(1.95, 2.3)), h = [1.75, 1.55, 1.7][i] as number; f.friend(x, h, 0.42 + 0.35 * on, on > 0.3 ? C.cream : C.dust); if (on > 0.02) { f.glow([x, h * 0.5, -0.35], h * 0.62, C.sun, on * 0.55, false, 1.1); f.circle(x, 0.36, C.sun, on * 0.9, f.t * 2); for (let j = 0; j < 3; j++) { const q = (f.t * 1.1 + j / 3) % 1, y = 0.35 + q * 1.3; f.dash([x - 0.11, y - 0.09, 0.3], [x, y, 0.3], 0.022, 0.018, C.cream, on * Math.sin(q * 3.14), false); f.dash([x + 0.11, y - 0.09, 0.3], [x, y, 0.3], 0.022, 0.018, C.cream, on * Math.sin(q * 3.14), false); } } });
+                const g = f.k(0.42, 0.8), a = f.on(0.4, 2.15, 0.12), crew = f.crew([[-0.8, 1.55], [-1.35, 1.75], [0.95, 1.7]], 1.76);
+                crew.forEach(([x, h], i) => { const on = f.k(0.5 + i * 0.1, 0.74 + i * 0.1) * (1 - f.k(1.95, 2.3)); if (f.mates) f.friend(x, h, 0.42 + 0.35 * on, on > 0.3 ? C.cream : C.dust); if (on > 0.02) { f.glow([x, h * 0.5, -0.35], h * 0.62, C.sun, on * 0.55, false, 1.1); f.circle(x, 0.36, C.sun, on * 0.9, f.t * 2); for (let j = 0; j < 3; j++) { const q = (f.t * 1.1 + j / 3) % 1, y = 0.35 + q * 1.3; f.dash([x - 0.11, y - 0.09, 0.3], [x, y, 0.3], 0.022, 0.018, C.cream, on * Math.sin(q * 3.14), false); f.dash([x + 0.11, y - 0.09, 0.3], [x, y, 0.3], 0.022, 0.018, C.cream, on * Math.sin(q * 3.14), false); } } });
                 f.circle(-0.15, 1.75 * (1 - (1 - g) ** 3), C.sun, a, f.t * 0.7); const h = b.hand("L", 0, 0.16); f.twinkle(h, 0.17, C.cream, f.on(0.4, 1.12, 0.2), f.t * 60); f.beam(h[0], 0.16, 1.2, C.gold, f.on(0.42, 1.1, 0.2) * 0.9, h[1]);
                 f.shock(1.24, 0.45, [1.1, 1.3, 0.5], 0.8, C.sun, 1, 0.5); f.wave(1.26, 1.62, [1.15, 1.28, 0.4], [2.3, 1.28, 0.4], 0.5, C.sun, 0.16, 3);
             },

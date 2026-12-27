@@ -9,5 +9,5 @@
     "item": [[905, 540], [46, 966]]
   },
   "flip": ["item"], "depth": true, "flags": ["shut", "wind"],
-  "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.62 }, "guard": { "hit": 0.3 }, "damage": { "hit": 0.05 }, "idle": { "every": 13 }, "special": { "hit": 0.66 }, "revive": {} }
+  "moves": { "attack": { "hit": 0.34 }, "magic": { "hit": 0.62 }, "guard": { "at": [0.39, 0.96], "hit": 0.3 }, "damage": { "hit": 0.05 }, "idle": { "every": 13 }, "special": { "hit": 0.66 }, "revive": { "take": 0.06, "down": 1.2 } }
 }

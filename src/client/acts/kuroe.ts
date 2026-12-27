@@ -80,9 +80,9 @@ export const KUROE: Cast = {
             wide: true,
             light: (f, b) =>
             {
-                const big = f.on(0.3, 2.1, 0.16), turn = f.k(0.36, 1.45) ** 2; f.clock([0, 1.25, -0.6], 0.98 * (0.5 + 0.5 * f.k(0.3, 0.5)), C.wisteria, big * 0.9, turn * 720, turn * 4320); const c = b.thing("orb"); f.friend(-1.05, 1.55, 0.5); f.friend(-1.6, 1.75, 0.42); f.motes([c[0], c[1], 0.3], 18, 1, 0.1, f.k(0.45, 1.35), C.gold, 0.03, 9);
-                for (const [i, x, h] of [[0, -1.05, 1], [1, -1.6, 1.12]] as const) for (let j = 0; j < 3; j++) { const k = f.k(1.4 + j * 0.09 + i * 0.05, 1.8 + j * 0.09 + i * 0.05); if (k <= 0 || k >= 1) continue; const at = (u: number) => { const a: P3 = [c[0], c[1], 0.4], bb: P3 = [x, h, 0.3], m: P3 = [(a[0] + bb[0]) / 2, 2.15, 0.4]; return lerp(lerp(a, m, u), lerp(m, bb, u), u); }; for (let q = 5; q > 0; q--) f.glow(at(Math.max(0, k - q * 0.05)), 0.06, C.gold, 0.7 * (1 - q / 6), false); f.twinkle(at(k), 0.08, C.cream, 1, f.t * 400); }
-                for (const x of [-1.05, -1.6] as const) { const g = f.on(1.8, 2.5, 0.3); f.glow([x, 0.9, -0.1], 0.75, C.gold, g * 0.7, false, 1.2); f.rise(x, 0.5, 8, 1.6, C.gold, g, x * 10, 1.2); }
+                const big = f.on(0.3, 2.1, 0.16), turn = f.k(0.36, 1.45) ** 2; f.clock([0, 1.25, -0.6], 0.98 * (0.5 + 0.5 * f.k(0.3, 0.5)), C.wisteria, big * 0.9, turn * 720, turn * 4320); const c = b.thing("orb"); const crew = f.crew([[-1.05, 1.55], [-1.6, 1.75]], 1.6); if (f.mates) crew.forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08)); f.motes([c[0], c[1], 0.3], 18, 1, 0.1, f.k(0.45, 1.35), C.gold, 0.03, 9);
+                for (const [i, x, h] of crew.map(([x, tall], i) => [i, x, tall * 0.645] as const)) for (let j = 0; j < 3; j++) { const k = f.k(1.4 + j * 0.09 + i * 0.05, 1.8 + j * 0.09 + i * 0.05); if (k <= 0 || k >= 1) continue; const at = (u: number) => { const a: P3 = [c[0], c[1], 0.4], bb: P3 = [x, h, 0.3], m: P3 = [(a[0] + bb[0]) / 2, 2.15, 0.4]; return lerp(lerp(a, m, u), lerp(m, bb, u), u); }; for (let q = 5; q > 0; q--) f.glow(at(Math.max(0, k - q * 0.05)), 0.06, C.gold, 0.7 * (1 - q / 6), false); f.twinkle(at(k), 0.08, C.cream, 1, f.t * 400); }
+                for (const [x] of crew) { const g = f.on(1.8, 2.5, 0.3); f.glow([x, 0.9, -0.1], 0.75, C.gold, g * 0.7, false, 1.2); f.rise(x, 0.5, 8, 1.6, C.gold, g, x * 10, 1.2); }
             },
         },
         // 時を巻きもどして、起きる：くずれるように倒れる。大きな時計の針が逆に回り、倒れた動きがそのまま逆回しになって、もとの姿へ戻る

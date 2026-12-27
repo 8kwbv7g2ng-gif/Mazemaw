@@ -136,7 +136,7 @@ export function bakeOne(id) {
       for (const k of def.flags ?? []) o[k] = Q[k] ?? 0; if (def.turn && o.blink) o.shut = 1; delete o.blink; rows.push(o);
     }
     const tracks = {}; for (const k of Object.keys(rows[0])) { const t = thin(rows.map(r => r[k]), turns(k) ? LOOSE.turn : /[xyz]$/.test(k) ? LOOSE.place : LOOSE.part); if (t.length > 4 || Math.abs(t[1] - out.rest[k]) > 0.02 || Math.abs(t[3] - out.rest[k]) > 0.02) tracks[k] = t; }
-    out.moves[name] = { len: +(to - from).toFixed(3), ...(own.hit === undefined ? {} : { hit: own.hit }), ...(own.every ? { every: own.every } : {}), ...(m.loop && !own.every ? { loop: 1 } : {}), ...(m.foe ? { foe: m.foe } : {}), tracks };
+    out.moves[name] = { len: +(to - from).toFixed(3), ...(own.hit === undefined ? {} : { hit: own.hit }), ...(own.at ? { at: own.at } : {}), ...(own.take ? { take: own.take } : {}), ...(own.down ? { down: own.down } : {}), ...(own.every ? { every: own.every } : {}), ...(m.loop && !own.every ? { loop: 1 } : {}), ...(m.foe ? { foe: m.foe } : {}), tracks };
   }
   return out;
 }

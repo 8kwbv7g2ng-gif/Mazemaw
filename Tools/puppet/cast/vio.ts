@@ -95,3 +95,6 @@ export const VIO: Cast = {
 //FIX// b.TODO((b.now.D ?? 0)) ==> b.item(0)
 //FIX// h = [1.75, 1.55, 1.7][i]; ==> h = [1.75, 1.55, 1.7][i] as number;
 //FIX// c: P3 = [0.86, 1.32, 0.4] ==> c: P3 = [0.86, 1.32, 0.4, 1]
+//FIX// X = [-1.35, -0.8, 0.95]; ==> crew = f.crew([[-0.8, 1.55], [-1.35, 1.75], [0.95, 1.7]], 1.76);
+//FIX// X.forEach((x: number, i: number) => { ==> crew.forEach(([x, h], i) => {
+//FIX// , h = [1.75, 1.55, 1.7][i] as number; f.friend( ==> ; if (f.mates) f.friend(

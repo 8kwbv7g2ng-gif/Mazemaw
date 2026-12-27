@@ -52,3 +52,6 @@ export const KUROE: Cast = {
 //FIX// const t1 = [0.56, 0.65, 0.74, 0.83, 0.94][i], t0 = ==> const t1 = [0.56, 0.65, 0.74, 0.83, 0.94][i] as number, t0 =
 //FIX// if (T < 0.56) { f.t = Math.min(T, 0.266); f.t = T; } ==>
 //FIX// const c = b.thing("orb"); f.friend(-1.05 ==> const big = f.on(0.3, 2.1, 0.16), turn = f.k(0.36, 1.45) ** 2; f.clock([0, 1.25, -0.6], 0.98 * (0.5 + 0.5 * f.k(0.3, 0.5)), C.wisteria, big * 0.9, turn * 720, turn * 4320); const c = b.thing("orb"); f.friend(-1.05
+//FIX// f.friend(-1.05, 1.55, 0.5); f.friend(-1.6, 1.75, 0.42); ==> const crew = f.crew([[-1.05, 1.55], [-1.6, 1.75]], 1.6); if (f.mates) crew.forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08));
+//FIX// for (const [i, x, h] of [[0, -1.05, 1], [1, -1.6, 1.12]] as const) ==> for (const [i, x, h] of crew.map(([x, tall], i) => [i, x, tall * 0.645] as const))
+//FIX// for (const x of [-1.05, -1.6] as const) { const g = f.on(1.8, ==> for (const [x] of crew) { const g = f.on(1.8,
