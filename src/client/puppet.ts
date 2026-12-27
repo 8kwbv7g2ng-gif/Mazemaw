@@ -23,8 +23,8 @@ type Item = "item" | "item2";
  *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする）
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
 export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL"; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string }
-/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
-export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; flip?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
+export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; flip?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
 export interface Veil { veil: string; a: V; b: V; foot: number; hang: [Arm, Arm]; long: number }
@@ -50,6 +50,8 @@ export interface Body
     mark(name: string): P3;
     /** 体から離れて動く物（部品の名前）の、軸の場所。x・y＝そこから、その物の向きでのずれ。揺れる物（手にさげたランタンなど）なら、先の場所と、そこからの右・上へのずれ */
     thing(part: string, x?: number, y?: number): P3;
+    /** 体から離れて動く物が、sec 秒前にあった場所（飛んでいく物の、尾を引く光） */
+    ago(part: string, sec: number): P3;
     /** 動きの数字を、そのまま読む */
     now: Pose;
 }
@@ -73,7 +75,7 @@ export interface Cast
     always?: (f: Lamp, b: Body) => void;             // 動きの間も、待っている間も、いつも出ている光（水晶玉・灯火・びんのけむり）
 }
 
-const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24;
+const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）
 /** 枠を置く場所と大きさ（hero.ts の PLACE と同じ）。描く範囲は、舞台の整数の場所にする（ブラウザが、絵の枠を整数に丸めるため、半端だと立ち絵からずれる） */
 const PLACE = { left: 166, top: 62, k: 111 / 260 }, NEAR = [90, 10, 290, 230] as const, WIDE = [0, 0, 800, 264] as const;
 const PX = 3;                                      // 舞台の1px を、何画素で描くか
@@ -81,9 +83,11 @@ const turning = (k: string): boolean => /^(pa|ca|ha|Ra|La|itema|item2a|fRa|fLa|.
 
 /** 骨組みの、1つの瞬間の形。腕は s＝肩、e＝ひじ、w＝手首、g＝手のひら、a＝手の向き、bend＝ひじから先が、二の腕の向きから何度回っているか（−なら、手を上げる側） */
 export interface Skeleton { spine: Line; hip: V; pa: number; ca: number; head: V; ha: number; hf: number; puff: number; arm: Record<Arm, { s: V; e: V; w: V; g: V; a: number; bend: number }>; leg: Record<Leg, { h: V; k: V; a: V; t: V }>; item: Record<Item, { p: V; a: number; k: number; f: number }>; lines: Map<string, Line>; now: Pose }
-interface Part { n: string; fix: Fix; im: PartImage; first: number; count: number; from: number; spots: Spot[]; line: string; cloth: Cloth | null; half: number; legs: LegSpot[] | null }
+interface Part { n: string; fix: Fix; im: PartImage; first: number; count: number; from: number; spots: Spot[]; line: string; cloth: Cloth | null; half: number; legs: LegSpot[] | null; hang: number[] | null }
 /** 両足の間に張る布の、点ごとの付き方。R・L＝手前と奥の足の線に対する場所、a・b＝そこでの、もとの線の向き、k＝どれだけ奥の足に付くか、h＝どれだけ足に付くか（腰に近いほど 0） */
 interface LegSpot { R: Spot; L: Spot; a: number; b: number; k: number; h: number; q: Spot }
+/** 広いそでの垂れ方。a＝腕の向きから何度ずれて垂れているか、w＝その速さ */
+interface Sag { a: number; w: number; x: number | null; v: number }
 /** 服のたるみ。体の速さに遅れてついてくる、ばね1つ分の状態 */
 interface Slack { o: V; v: V; was: V | null }
 
@@ -214,6 +218,7 @@ export class Puppet
     private buf: Record<"q" | "p" | "m" | "s" | "i", WebGLBuffer | null>;
     private cloths: Cloth[];
     private slack = new Map<Part, Slack>();
+    private sag = new Map<Part, Sag>();
     private bone: Record<string, V[]>;               // 立ち絵の関節（枠の座標）
     private px: (q: V) => V;                         // 立ち絵の画素 → 枠の座標
     private spine0: Line;
@@ -273,7 +278,7 @@ export class Puppet
                 uv.push((im.uv[0] as number) + (im.uv[2] as number) * c / cols, (im.uv[1] as number) + (im.uv[3] as number) * r / rows);
                 if (r < rows && c < cols) { const j = base + r * (cols + 1) + c; idx.push(j, j + 1, j + cols + 1, j + 1, j + cols + 2, j + cols + 1); }
             }
-            return { n, fix, im, first: base, count: idx.length - from, from, spots, line, cloth, half: Math.max(8, Math.min(im.w, im.h) * 0.28), legs: on === "legs" ? this.between(spots) : null };
+            return { n, fix, im, first: base, count: idx.length - from, from, spots, line, cloth, half: Math.max(8, Math.min(im.w, im.h) * 0.28), legs: on === "legs" ? this.between(spots) : null, hang: fix.sleeve !== undefined && l ? spots.map(q => angle(l, q[0])) : null };
         });
         this.cloths = [...drapes.values()];
         this.verts = new Float32Array(uv.length); this.shadow = new Float32Array(uv.length); this.mat = new Float32Array(uv.length * 2);
@@ -311,12 +316,14 @@ export class Puppet
     private get origin(): number { const hip = this.bone.hip?.[0] as V; return hip[0]; }
 
     // ---- 骨の線 ----
-    private lineName(fix: Fix): string { const on = fix.on; return typeof on !== "string" || on === "hip" || on === "head" || on === "legs" || on.startsWith("hand") || on.startsWith("item") ? "" : on === "body" ? on : fix.as ?? on; }
+    private lineName(fix: Fix): string { const on = fix.on; return typeof on !== "string" || on === "hip" || on === "head" || on === "legs" || on.startsWith("hand") || on.startsWith("item") ? "" : on === "body" || !fix.as ? on : on + "<" + fix.as; }
+    /** 線の名前から、もとの絵の関節の名前だけを取り出す（"L<R"＝奥の腕を、手前の腕の絵で描く） */
+    private drawn(name: string): string { return name.split("<").pop() as string; }
     /** もとの絵での、関節から関節までの長さ */
-    private sizes(name: string): number[] { const q = this.bone[name] as V[], n = name.startsWith("f") ? 3 : 2; return Array.from({ length: n }, (_, i) => len(sub(q[i + 1] as V, q[i] as V))); }
+    private sizes(name: string): number[] { const q = this.bone[this.drawn(name)] as V[], n = name.startsWith("f") ? 3 : 2; return Array.from({ length: n }, (_, i) => len(sub(q[i + 1] as V, q[i] as V))); }
     private range(fix: Fix, seg: number): [number, number] { const s = this.sizes(this.lineName(fix)), a = s.slice(0, seg).reduce((n, v) => n + v, 0); return [a, a + (s[seg] as number)]; }
     private bend(name: string, joints: V[]): Line { const r = this.cast.round; return limb(joints, this.sizes(name), name.startsWith("f") ? [r.leg, r.foot] : [r.arm]); }
-    private restLine(name: string): Line | null { return name === "" ? null : name === "body" ? this.spine0 : this.bend(name, (this.bone[name] as V[]).slice(0, name.startsWith("f") ? 4 : 3)); }
+    private restLine(name: string): Line | null { return name === "" ? null : name === "body" ? this.spine0 : this.bend(name, (this.bone[this.drawn(name)] as V[]).slice(0, name.startsWith("f") ? 4 : 3)); }
 
     /** 両足の間に張る布の、点ごとの付き方 */
     private between(spots: Spot[]): LegSpot[]
@@ -479,6 +486,17 @@ export class Puppet
             }
             q.was = [mid[0], mid[1]];
         }
+        for (const part of this.parts)
+        {
+            const k = part.fix.sleeve;
+            if (k === undefined || part.cloth) continue;
+            // そでの布は、腕が回っても、重さで真下へ垂れようとする。腕の向きにそろいすぎると、布がつぶれて見えるので、ずれは SAG 度まで。手を横へ振ると、布が遅れてついてくる
+            const l = this.lineOf(part.line, s), own = this.bone[this.drawn(part.line)] as V[], mid = own[2] as V, far = own[1] as V, turn = near((l.a[l.a.length - 1] as number) - way(sub(mid, far)), 0), x = (l.p[l.p.length - 1] as V)[0];
+            let q = this.sag.get(part);
+            if (!q) this.sag.set(part, q = { a: clamp(-turn * k, -SAG, SAG), w: 0, x: null, v: 0 });
+            const v = q.x === null ? 0 : (x - q.x) / dt, kick = clamp((v - q.v) / dt * 0.012, -90, 90); q.v = v; q.x = x;
+            q.w += ((clamp(-turn * k, -SAG, SAG) + kick + Math.sin(this.time * 1.7) * 1.6 - q.a) * 150 - q.w * 13) * dt; q.a = clamp(q.a + q.w * dt, -SAG - 12, SAG + 12);
+        }
         this.feet = (["fR", "fL"] as const).map(k => { const q = s.leg[k], rest = this.bone[k] as V[], sole = (rest[3] as V)[0] - (rest[2] as V)[0]; return [q.a[0] + sole * 0.7, this.floor, Math.max(0, (rest[2] as V)[1] - q.a[1] - 4)]; });
     }
     /** 揺れる物の、根元の場所と向き */
@@ -515,10 +533,15 @@ export class Puppet
             if (hide) { for (const _ of spots) { out[i++] = -9999; out[i++] = -9999; } continue; }
             const l = cloth ? live ? cloth.line() : this.still(cloth, s) : part.line ? this.lineOf(part.line, s) : null, solid = l || part.legs ? null : this.rigid(fix, s), across = live ? cloth?.across : undefined, flutter = cloth?.d.flutter ?? 0, slack = live ? this.slack.get(part) : undefined;
             if (part.legs) { this.robe(part, s, out, live); continue; }
-            const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7;
+            const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7, sag = live ? this.sag.get(part)?.a ?? 0 : 0;
             for (const q of spots)
             {
                 const r = l ? follow(l, wide === 1 ? q : [q[0], q[1], q[2] * wide], across) : (solid as (q: Spot) => V)(q);
+                if (sag && l && q[2] > SLEEVE)      // 広いそで：腕より下の布は、根元（肩の側）ほど腕についたまま、先ほど垂れる向きへ回す
+                {
+                    const a = angle(l, q[0]) + 90, k = smooth(clamp(q[0] / l.size) * 1.6), p = rot([q[2] - SLEEVE, 0], a), to = rot([q[2] - SLEEVE, 0], a + sag * k);
+                    r[0] += to[0] - p[0]; r[1] += to[1] - p[1];
+                }
                 let squeeze = 0, push = 0;
                 if (l && live)
                 {
@@ -533,7 +556,7 @@ export class Puppet
                         push = (slack.o[0] + slack.o[1] * 0.6) * f;
                     }
                 }
-                if (cloth && r[1] > this.floor) r[1] = this.floor;                                // 布は、床より下へは行かない
+                if ((cloth || fix.sleeve !== undefined) && r[1] > this.floor) r[1] = this.floor;   // 布は、床より下へは行かない
                 out[i++] = r[0]; out[i++] = r[1];
                 if (live) { this.mat[j++] = l && (slack || flutter) ? q[0] : -9999; this.mat[j++] = q[2]; this.mat[j++] = squeeze; this.mat[j++] = push; }
             }
@@ -543,10 +566,16 @@ export class Puppet
     private robe(part: Part, s: Skeleton, out: Float32Array, live: boolean): void
     {
         const R = this.lineOf("fR", s), L = this.lineOf("fL", s), hip = this.rigid({ on: "hip" }, s), turn = s.pa * smooth((Math.abs(s.pa) - 25) / 40), slack = live ? this.slack.get(part) : undefined, t = this.time;
+        // 床まで届くすそは、ひざをつくと、足に付いていかずに、腰から床まで、つり鐘の形にたまる（足に付けたままだと、折れたひざといっしょに、板のようにつぶれる）
+        const h0 = this.bone.hip?.[0] as V, lie = smooth((Math.abs(s.pa) - 45) / 35), long = part.im.y + part.im.h > this.floor - 30, bent = (["fR", "fL"] as const).map(k => { const q = s.leg[k], r = this.bone[k] as V[]; return smooth((0.9 - len(sub(q.a, q.h)) / len(sub(r[2] as V, r[0] as V))) / 0.3); }) as [number, number];
+        const fold = long ? (bent[0] + bent[1]) / 2 * (1 - lie) : 0, sum = (at: (k: Leg) => V[]): number => (["fR", "fL"] as const).reduce((n, k) => at(k).reduce((m, q) => m + q[0] / 4, n), 0);
+        const lead = fold ? clamp(sum(k => [s.leg[k].k, s.leg[k].a]) - s.hip[0] - sum(k => (this.bone[k] as V[]).slice(1, 3)) + h0[0], -36, 36) : 0, flat = long ? 1 - 0.38 * lie : 1;
         let i = part.first * 2, j = part.first * 4;
         for (const q of part.legs as LegSpot[])
         {
             const p = mix(hip(q.q), mix(follow(R, q.R, q.a + turn), follow(L, q.L, q.b + turn), q.k), q.h), far = q.h * q.h, wave = live ? Math.sin(t * 1.9 - q.q[1] * 0.03 + q.q[0] * 0.02) * far : 0;
+            if (fold > 0.01) { const w = fold * Math.min(1, q.h * 3); p[0] += (s.hip[0] + (q.q[0] - h0[0]) * 1.08 + lead * q.h - p[0]) * w; p[1] += (s.hip[1] + (q.q[1] - h0[1]) * (this.floor - s.hip[1]) / (this.floor - h0[1]) - p[1]) * w; }
+            if (flat < 1) p[1] = this.floor - (this.floor - p[1]) * (1 - (1 - flat) * q.h);      // 寝たときは、重さで平たくなる
             if (slack) { p[0] += slack.o[0] * 1.6 * far; p[1] += slack.o[1] * 0.5 * far; }
             p[0] += wave * 1.1;
             out[i++] = p[0]; out[i++] = Math.min(p[1], this.floor);
@@ -643,6 +672,15 @@ export class Puppet
                 if (!fix || typeof on !== "object" || !("free" in on)) throw new Error("離れて動く物でない：" + n);
                 const q = this.px(on.at), u = this.data.per;
                 return m(this.rigid(fix, this.sk)([q[0] + x * u, q[1] - y * u, 0]));
+            },
+            ago: (n, sec) =>
+            {
+                const move = this.data.moves[this.name], sk = this.sk;
+                if (!move) return this.body.thing(n);
+                this.sk = this.shape(this.at(move, Math.max(0, this.mt - sec)), null);
+                const p = this.body.thing(n);
+                this.sk = sk;
+                return p;
             },
             mark: n => { const q = this.marks[n] as V; return m(this.rigid({ on: "head" }, this.sk)([q[0], q[1], 0])); },
             get now() { return self.pose; },
