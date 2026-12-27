@@ -26,7 +26,7 @@ type Item = "item" | "item2";
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
 export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string }
 /** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
-export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; wrap?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
 export interface Veil { veil: string; a: V; b: V; foot: number; hang: [Arm, Arm]; long: number }
@@ -591,11 +591,13 @@ export class Puppet
         const ankle = (at: (k: Leg) => V): V => mix(at("fR"), at("fL"), 0.5), ahead = near(way(sub(ankle(k => s.leg[k].a), s.hip)) - way(sub(ankle(k => (this.bone[k] as V[])[2] as V), h0)), 0), sit = long ? smooth((-ahead - 38) / 34) * (1 - lie) : 0, turned = turn * (1 - sit) + ahead * sit;
         const fold = long ? (bent[0] + bent[1]) / 2 * (1 - lie) * (1 - sit) : 0, sum = (at: (k: Leg) => V[]): number => (["fR", "fL"] as const).reduce((n, k) => at(k).reduce((m, q) => m + q[0] / 4, n), 0);
         const lead = fold ? clamp(sum(k => [s.leg[k].k, s.leg[k].a]) - s.hip[0] - sum(k => (this.bone[k] as V[]).slice(1, 3)) + h0[0], -36, 36) : 0, flat = long ? 1 - 0.38 * Math.max(lie, sit) : 1;
+        // ひざ丈の布は、足が大きく曲がったら、前の側だけを足の向きに合わせて回す（横にずらすだけだと、上げたひざが布の外へ出る。後ろの側は、足の下へ垂れたまま）
+        const w = part.fix.wrap ?? 0, wrap = (l: Line, [at, , side]: Spot, a: number): number => { if (!w || side > 0) return a + turned; const d = near(angle(l, at) - a - turned, 0); return a + turned + d * w * smooth((Math.abs(d) - 12) / 34); };
         let i = part.first * 2, j = part.first * 4;
         for (const q of part.legs as LegSpot[])
         {
-            const p = mix(hip(q.q), mix(follow(R, q.R, q.a + turned), follow(L, q.L, q.b + turned), q.k), q.h), far = q.h * q.h, wave = live ? Math.sin(t * 1.9 - q.q[1] * 0.03 + q.q[0] * 0.02) * far : 0;
-            if (fold > 0.01) { const w = fold * Math.min(1, q.h * 3); p[0] += (s.hip[0] + (q.q[0] - h0[0]) * 1.08 + lead * q.h - p[0]) * w; p[1] += (s.hip[1] + (q.q[1] - h0[1]) * (this.floor - s.hip[1]) / (this.floor - h0[1]) - p[1]) * w; }
+            const p = mix(hip(q.q), mix(follow(R, q.R, wrap(R, q.R, q.a)), follow(L, q.L, wrap(L, q.L, q.b)), q.k), q.h), far = q.h * q.h, wave = live ? Math.sin(t * 1.9 - q.q[1] * 0.03 + q.q[0] * 0.02) * far : 0;
+            if (fold > 0.01) { const f = fold * Math.min(1, q.h * 3); p[0] += (s.hip[0] + (q.q[0] - h0[0]) * 1.08 + lead * q.h - p[0]) * f; p[1] += (s.hip[1] + (q.q[1] - h0[1]) * (this.floor - s.hip[1]) / (this.floor - h0[1]) - p[1]) * f; }
             if (flat < 1) p[1] = this.floor - (this.floor - p[1]) * (1 - (1 - flat) * q.h);      // 寝たときは、重さで平たくなる
             if (slack) { p[0] += slack.o[0] * 1.6 * far; p[1] += slack.o[1] * 0.5 * far; }
             p[0] += wave * 1.1;

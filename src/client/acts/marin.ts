@@ -2,7 +2,7 @@
 // 特技は3本ある（special1＝狼、special2＝鷹、special3＝熊）。どれが来るかは、見た目だけの違い
 import { clamp, smooth } from "../bones";
 import { type Lamp, lerp, type P3 } from "../lamp";
-import type { Body, Cast, Drape, Pose } from "../puppet";
+import type { Body, Cast, Drape, Pose, Skeleton } from "../puppet";
 import { SKIN } from "../skin";
 
 const C = SKIN.act, NOTE = C.aqua;
@@ -11,6 +11,8 @@ const LONG: Drape = { from: "body", a: [404, 268], b: [30, 296], via: [[380, 306
 const LOW: Drape = { from: "body", a: [408, 270], b: [98, 850], via: [[386, 340], [352, 418], [300, 510], [232, 598], [150, 690], [104, 770]], points: 7, stiff: 120, drag: 5, wind: 80, flutter: 1, limit: 14 };
 /** 笛からはなした奥の手（指さす・なでる） */
 const palm = (q: Pose): boolean => (q.pm ?? 0) > 0.5, grip = (q: Pose): boolean => !palm(q);
+/** 奥の手が笛をにぎっている間だけ、指を笛の手前に描く（離れている間は、体のうしろ） */
+const onFlute = (s: Skeleton): boolean => Math.hypot(s.arm.L.g[0] - s.item.item.p[0], s.arm.L.g[1] - s.item.item.p[1]) < 13;
 
 /** 獣を呼ぶ高い音：笛の先から、音符が3つのぼる */
 const calling = (f: Lamp, b: Body): void =>
@@ -95,13 +97,14 @@ export const MARIN: Cast = {
         ["tail-b", { on: LOW }],
         ["tail-a", { on: LONG }],
         ["upper-b", { on: "L", as: "R", seg: 0, fabric: 0.5 }],
+        ["finger-b", { on: "handL", when: (q, s) => grip(q) && !onFlute(s) }],
         ["palm-b", { on: "handL", when: grip }],
         ["beads-b", { on: "handL", when: grip }],
         ["palm", { on: "handL", as: "L2", when: palm }],
         ["fore-b", { on: "L", seg: 1, fabric: 0.5 }],
         ["leg-f", { on: "fR" }],
         ["leg-b", { on: "fL" }],
-        ["skirt", { on: "legs", fabric: 0.8 }],
+        ["skirt", { on: "legs", fabric: 0.8, wrap: 0.72 }],
         ["torso", { on: "body", fabric: 0.4 }],
         ["belt", { on: "hip" }],
         ["beads", { on: { from: "hip", a: [494, 464], b: [490, 543], points: 1, stiff: 420, drag: 10, wind: 8, down: true, limit: 14 } }],
@@ -111,7 +114,7 @@ export const MARIN: Cast = {
         ["lock", { on: { from: "head", a: [472, 136], b: [458, 240], points: 3, stiff: 260, drag: 8, wind: 40, flutter: 0.6, limit: 10 } }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.5 }],
         ["flute", { on: "item" }],
-        ["finger-b", { on: "handL", when: grip }],
+        ["finger-b", { on: "handL", when: (q, s) => grip(q) && onFlute(s) }],
         ["hand-f", { on: "handR" }],
         ["beads-f", { on: "handR" }],
         ["fore-f", { on: "R", seg: 1, fabric: 0.5 }],
