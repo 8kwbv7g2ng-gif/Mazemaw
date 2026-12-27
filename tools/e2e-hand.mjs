@@ -1,4 +1,4 @@
-// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動き・山札から勝手に出るカード（狂乱）と手札を残すカード（軽い足取り）の見せ方を、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
+// 手札の確かめ：持ち上げて出す・やめる・ねらう・読むだけの操作と、引く動き・山札から勝手に出るカード（狂乱）・手札を残すカード（軽い足取り）・捨て札から戻すカード（弔いの静けさ）の見せ方を、本物のブラウザで調べる。ゲスト（ホストの返事を待つ側）でも同じ操作ができるかを見る。
 // 使い方：npm run build && node tools/e2e-hand.mjs   （CI の npm run check には含めない。画面を残すなら SHOTS=フォルダ）
 import http from "node:http";
 import { readFileSync, existsSync, mkdtempSync } from "node:fs";
@@ -138,6 +138,21 @@ async function stay(p)
     ok("残した手札は、番が終わっても捨て札へ飛ばず、次の番に引いた5枚の左に残る", fly === 0 && kept === 6 && b.length === 10 && a.every((n, i) => b[i] === n), "飛んだ " + fly + "・敵の番に見えていた " + kept + "・" + a.join() + " → " + b.join());
 }
 
+/** 捨て札から戻すカード（弔いの静けさ）：戻ったカードは、山札ではなく、捨て札の束から飛んでくる。どれが戻るかは、捨て札の一覧に、出す前から書いてある */
+async function back(p)
+{
+    await wait(p, 1300); await p.click("[data-act=end]", F); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F);
+    await p.waitForSelector("#stage.foeturn"); await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); await wait(p, 1500);
+    const names = () => p.evaluate(() => [...document.querySelectorAll(".card.hand .nm")].map(e => e.textContent)), a = await names();
+    await p.click('[data-pile="disc"]', F); await p.waitForSelector(".over.piles"); const told = await p.evaluate(() => /戻るのは、(.*?)(。|$)/.exec([...document.querySelectorAll(".over.piles>div")][1].textContent)?.[1] ?? ""); await shot(p, "back-list"); await p.click("[data-act=pileclose]", F);
+    // 引く動きは、はじめのこまの場所が、束のある側（捨て札は右＝プラス、山札は左＝マイナス）になる
+    await p.evaluate(() => { window.from = []; const see = () => { const l = document.getAnimations().filter(x => x.effect.target?.matches?.(".card.hand") && x.effect.getKeyframes().length > 8).map(x => Math.round(parseFloat(x.effect.getKeyframes()[0].translate))); if (l.length) window.from = l; else requestAnimationFrame(see); }; see(); });
+    await playName(p, "弔いの静けさ"); await p.waitForFunction(() => window.from.length > 0, null, { polling: "raf" }); await wait(p, 420); await shot(p, "back");
+    const from = await p.evaluate(() => window.from); await wait(p, 900); const b = await names(), got = b.slice(a.length - 1);
+    ok("捨て札から戻したカードは、捨て札の束から飛んでくる", b.length === a.length + 1 && from.length === 2 && from.every(x => x > 0), a.length + "枚 → " + b.length + "枚・はじめの場所 " + from.join("・"));
+    ok("どのカードが戻るかは、捨て札の一覧に書いてあるとおり", got.length === 2 && got.every(n => told.includes(n)), told + " → " + got.join("・"));
+}
+
 /** 山札から勝手に出るカード（狂乱）：まん中に並べて見せる間も、そのうちに番を終えても、大事な文字を隠さない */
 async function frenzy(p)
 {
@@ -210,6 +225,7 @@ try
         run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); }),
         run("手札を残す確かめ", async () => { const p = await open("残す", false); await solo(p, { id: "k305", a: 0, g: 2, n: 0 }); await stay(p); }),
     ]);
+    await run("捨て札から戻す確かめ", async () => { const p = await open("戻す", false); await solo(p, { id: "k317", a: 0, g: 4, n: 0 }); await back(p); });
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
 finally { await browser.close(); web.close(); }

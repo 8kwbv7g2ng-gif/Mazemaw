@@ -1,13 +1,13 @@
 // カードなどの説明の文を作る。data/cards.json の文にある {a}（攻撃）・{g}（守り）へ、いまの数を入れて、効果を1つずつの文に分ける。
 // 数を文の中に入れるのは、合成・武器・弱体で変わった数が、そのまま文に出るようにするため（数の行と文の2か所に書くと、文の数だけ古いまま残る）。
-import { allAttackOf, cardLabel, costText, effDef, healText, roundHalfUp, weaken, type Card } from "../core";
+import { allAttackOf, cardLabel, costText, effDef, healText, roundHalfUp, weaken, type Card, type HealUp } from "../core";
 import { esc } from "./text";
 
 /**
  * a＝手札の様子で変わった攻撃（剣の山。省くと、カードの攻撃のまま）、g＝数えて増えた守り（手向けの花。省くと、カードの守りのまま）。武器・防具・パッシブで増える分（ba・bg）。gp＝この番に得る守りが何％になるか（盾役）。
- * rev＝反転回復の、いまのダメージ、heal＝回復カードの回復が増える分（癒し手）。weak＝弱体で、攻撃が弱まっている
+ * rev＝反転回復の、いまのダメージ、heal＝回復カードの回復の増え方（癒し手・奇跡の手）。手札の数は、core の cardNow がまとめて返す。weak＝弱体で、攻撃が弱まっている
  */
-export interface CardNums { a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: number; weak?: boolean }
+export interface CardNums { a?: number; g?: number; ba?: number; bg?: number; gp?: number; rev?: number; heal?: HealUp; weak?: boolean }
 
 /** 色を付ける、大事な言葉。「守りカード」「攻撃カード」は、カードの種類の名前なので付けない */
 const KEYWORDS = /守り(?!カード)|反撃|受け流し|受け流す|かばう|かばって|追い打ち|追撃|出血|毒|弱体|吸血|エネルギー|反転回復|召喚獣|召喚|蘇生|亡霊|成功率|コイン(?!を投げ)/g;
@@ -39,9 +39,9 @@ function decorate(text: string, put?: (k: "a" | "g" | "r") => string): string[]
 export function cardLines(c: Card, x: CardNums = {}): string[]
 {
     const def = effDef(c), all = allAttackOf(c), hit = (n: number): number => (x.weak ? weaken(n + (x.ba ?? 0)) : n + (x.ba ?? 0));
-    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev ?? 0 };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
-    const text = healText(def?.text ?? plain(c), def, x.heal ?? 0).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m))      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
-        .replace(/(反転回復で、(?:敵全体に)?)\d+/, (m, s: string) => (x.rev !== undefined ? s + "{r}" : m));      // 反転回復と回復も、攻撃と同じに、手札ではパッシブなどを入れた数にする（変更前は、カードの数のまま。ネロは、出る数の半分も書いていないことがあった）
+    const num = { a: hit((x.a ?? c.a) + (def?.growA ?? 0) * c.n), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
+    const text = healText(def?.text ?? plain(c), def, x.heal).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m))      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
+        .replace(/(反転回復で、(?:敵全体に)?)(\d+)/, (_, s: string, n: string) => { num.r ??= Number(n); return s + "{r}"; });      // 反転回復と回復も、攻撃と同じに、手札ではパッシブなどを入れた数にする（変更前は、カードの数のまま。ネロは、出る数の半分も書いていないことがあった）。数が渡されなければ、カードの数を、同じ大きさの字で出す
     return decorate(all === undefined ? text : text.replace(String(def?.allAttackA), String(hit(all))),      // 「手札が全部攻撃なら20」の数字も、武器や強化の分を入れてそろえる
         k => "<b" + (k === "a" && x.weak ? ' class="low"' : "") + ">" + num[k] + "</b>");
 }

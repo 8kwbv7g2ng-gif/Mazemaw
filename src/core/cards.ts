@@ -168,8 +168,10 @@ export function cardsStarter(): { atk: Card; def: Card }
 export const doneText = (text: string): string => text.split("。").filter(s => s !== "")
     .map(s => (s.includes("{g}") ? "守りは得られなかった" : s.includes("{a}") ? "ダメージは与えられなかった" : s) + "。").join("");
 
-/** 回復カードの文の「N回復する」を、パッシブで増える分 n（癒し手）を足した数にする。手札のカードと下の帯とで、同じ数を出すため */
-export const healText = (text: string, def: CardDef | undefined, n: number): string => (n && (def?.heal || def?.healAll) ? text.replace(/\d+(?=回復する)/, m => String(Number(m) + n)) : text);
+/** 回復カードの回復が、いくつ増えて（癒し手）、何倍になるか（奇跡の手） */
+export interface HealUp { plus: number; times: number }
+/** 回復カードの文の「N回復する」を、いま出したときの数にする。手札のカードと下の帯とで、同じ数を出すため */
+export const healText = (text: string, def: CardDef | undefined, up?: HealUp): string => (up && (def?.heal || def?.healAll) ? text.replace(/\d+(?=回復する)/, m => String((Number(m) + up.plus) * up.times)) : text);
 
 /** 合成の結果のひとこと（x＝メイン、y＝サブ、made＝できたカード）。別のカードになったときと、数字の無いカードは「0 ＋ 0 → 0」では分からないので、名前で言う */
 export function mergeText(x: Card, y: Card, made: Card): string

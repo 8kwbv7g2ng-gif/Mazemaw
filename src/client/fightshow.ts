@@ -13,21 +13,6 @@ export function beastSpot(i: number, n: number): readonly [number, number, numbe
     return row[i] ?? row[0] ?? [0, 0, 0];
 }
 
-/**
- * 攻撃する霊を、順に敵へ当てる。core の summonAct と同じく、生きている先頭の敵（倒したら、次の霊は次の敵へ）。all＝敵全体に当たる霊（大鷲など。2026-12-27 に足した）。
- * to＝霊ごとの、当たる敵の番号、won＝残りの敵を、全部倒しきるか
- */
-export function strikes(beasts: readonly { atk: number; all?: boolean | undefined }[], foes: readonly number[]): { to: number[][]; won: boolean }
-{
-    const hp = [...foes], to = beasts.map(g =>
-    {
-        const live = hp.flatMap((h, i) => (h > 0 ? [i] : [])), hit = g.all && live.length ? live : [live[0] ?? 0];
-        for (const i of hit) hp[i] = (hp[i] ?? 0) - g.atk;
-        return hit;
-    });
-    return { to, won: hp.every(h => h <= 0) };
-}
-
 /** くじを見せるカード：見本で選んだ「手品」と、運まかせの大技（もとの攻撃が REEL.big 以上）。小さい技にも出すと、毎回待たせてしまう */
 const REELS: ReadonlySet<string> = new Set(CARD_DEFS.filter(d => d.gamble && (d.id === "k259" || d.a >= REEL.big)).map(d => d.id));
 export const hasReel = (id: string | undefined): boolean => id !== undefined && REELS.has(id);

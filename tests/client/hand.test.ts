@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAWN, MADE, handMoves, keptOf, snap } from "../../src/client/battlediff";
+import { BACK, DRAWN, MADE, handMoves, keptOf, snap } from "../../src/client/battlediff";
 import { aimsOne, fan } from "../../src/client/handfan";
 import { HAND, HUD, SIZE } from "../../src/client/skin";
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard } from "../../src/core/battle";
@@ -52,6 +52,14 @@ describe("手札がどう動いたかを見つける", () =>
         expect(me.hand).toHaveLength(2 + drawer.draw);
         expect(m.from).toEqual([0, 2, ...Array.from({ length: drawer.draw }, () => DRAWN)]);
         expect(m.played).toBe(1);
+    });
+    it("弔いの静けさ：捨て札から戻したカードは、引いたカードと分ける（捨て札の束から飛んでくるように）。いっしょに引いたカードは、山札から", () =>
+    {
+        const { b, rng, me } = fight([G(5), C("k317")]); me.disc = [A(7), A(8), A(9)];
+        const before = snap(b, 0); playCard(b, 0, 1, rng);
+        expect(me.hand.map(c => c.a)).toEqual([0, 9, 8]); expect(handMoves(before, snap(b, 0), 0)).toMatchObject({ from: [0, BACK, BACK], gone: [1], played: 1 });
+        const now = snap(b, 0); me.hand.push(A(1)); me.hand.push(A(8)); const more = snap(b, 0); expect(handMoves(now, more, 0).from).toEqual([0, 1, 2, DRAWN, DRAWN]);      // カードを出さずに増えた分は、捨て札にあった物と同じ数でも、引いたカード
+        const one = fight([C("k317")]); one.me.disc = [A(7)]; const was = snap(one.b, 0); playCard(one.b, 0, 0, one.rng); expect(handMoves(was, snap(one.b, 0), 0).from).toEqual([BACK]);
     });
     it("合成は、できた1枚だけが新しい（引いたとは数えない）", () =>
     {

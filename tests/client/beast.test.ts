@@ -1,6 +1,6 @@
-// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
+// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）。霊がどの敵に、いくつ当てるかは、core の previewPets（tests/core/heal-cards.test.ts）
 import { describe, expect, it } from "vitest";
-import { BEASTS, beastSpot, hasReel, missText, reelOf, stopsAt, strikes } from "../../src/client/fightshow";
+import { BEASTS, beastSpot, hasReel, missText, reelOf, stopsAt } from "../../src/client/fightshow";
 import { BEAST } from "../../src/client/skin";
 import cards from "../../data/cards.json";
 import events from "../../data/events.json";
@@ -20,17 +20,6 @@ describe("召喚獣の霊", () =>
         expect(names.size).toBeGreaterThanOrEqual(9);
         expect([...names].filter(n => !(BEASTS as readonly string[]).includes(n))).toEqual([]);
     });
-    it("倒れている敵はねらわず、倒しきったら、次の敵へ向かう", () =>
-    {
-        expect(strikes([{ atk: 10 }, { atk: 10 }, { atk: 10 }], [0, 12, 30])).toEqual({ to: [[1], [1], [2]], won: false });
-        expect(strikes([{ atk: 10 }], [5])).toEqual({ to: [[0]], won: true });
-    });
-    it("敵全体に当たる霊は、生きている敵の全部に当たる。倒した敵には、次の霊は当たらない", () =>
-    {
-        expect(strikes([{ atk: 6, all: true }, { atk: 6 }, { atk: 6, all: true }], [5, 0, 15])).toEqual({ to: [[0, 2], [2], [2]], won: true });
-        expect(strikes([{ atk: 6, all: true }], [5, 7])).toEqual({ to: [[0, 1]], won: false });
-    });
-    it("全部倒したあとの霊も、場所が無くならない（最初の敵の所へ向かう）", () => expect(strikes([{ atk: 10 }, { atk: 10, all: true }], [5]).to).toEqual([[0], [0]]));
     it("1〜3体のどれでも、霊の全身が、描く範囲に入る", () =>
     {
         for (let n = 1; n <= 3; n++) for (let i = 0; i < n; i++)

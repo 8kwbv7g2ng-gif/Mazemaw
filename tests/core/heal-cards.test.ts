@@ -1,8 +1,8 @@
 // 回復のカードの見直し（2026-12-27）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle, summonAtk, useBattleItem } from "../../src/core";
-import { handAttack, handGuard } from "../../src/core/battle";
+import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, healText, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle, summonAtk, useBattleItem } from "../../src/core";
+import { backCards, cardNow, handAttack, payLack, previewPets, usePassive } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -114,7 +114,7 @@ describe("回復の見直し：亡霊と捨て札（カルロ）", () =>
     });
     it("手向けの花：この戦いで使った「1戦1回」のカード1枚につき、守りが増える（10まで）。前の番の分も数え、手札の数字にも出る", () =>
     {
-        const t = fight([PRAY, { id: "k374" }, HIT, { id: "k371" }], { energy: 9 }); expect(handGuard(t.b, 0, 3)).toBe(5); t.play(); t.play(); t.play(); expect(handGuard(t.b, 0, 0)).toBe(9); t.play(); expect(t.s.block).toBe(9);
+        const t = fight([PRAY, { id: "k374" }, HIT, { id: "k371" }], { energy: 9 }); expect(cardNow(t.b, 0, t.s.hand[3]!, t.s.hand).g).toBe(5); t.play(); t.play(); t.play(); expect(cardNow(t.b, 0, t.s.hand[0]!, t.s.hand).g).toBe(9); t.play(); expect(t.s.block).toBe(9);
         const u = fight([PRAY], { energy: 9 }); u.play(); u.next(); u.s.hand = [card({ id: "k371" })]; u.play(); expect(u.s.block).toBe(7);
         const v = fight([{ id: "k371" }]); v.s.pst = { ...v.s.pst!, onceN: 8 }; v.play(); expect(v.s.block).toBe(15);
     });
@@ -218,5 +218,93 @@ describe("回復の見直し：4人とも使うカード", () =>
         const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
         const c = back.run.solo[0]!; expect([c.st[0]!.pst!.healSum, c.st[0]!.pst!.onceN, c.summons![0]!.aoe, c.curse]).toEqual([4, 1, true, 5]);
         beginRound(c, new Rng(1), {}); expect(c.st[0]!.pst!.healSum).toBe(4);
+    });
+});
+
+describe("画面に出す数は、実際に起きることと同じ", () =>
+{
+    beforeAll(useFixedNumbers);
+    /** 手札の i 枚目を出して、減った敵の体力と、得た守りを見る */
+    const result = (t: Fight, i = 0): number[] => { const was = [lost(t.b), t.s.block]; t.play(i); return [lost(t.b) - was[0]!, t.s.block - was[1]!]; };
+    const num = (t: Fight, i = 0) => cardNow(t.b, 0, t.s.hand[i]!, t.s.hand);
+
+    it("合成のできあがり：合成する前に出す数も、合成したあとの手札の数も、出したときの結果と同じ（数えて増える分・パッシブも）", () =>
+    {
+        for (const [id, pas] of [["k366", []], ["k371", []], ["k370", []], ["k194", []], ["k376", []], ["k201", []], ["k217", ["yuno-1A"]]] as [string, string[]][])
+        {
+            const t = fight([{ id }, { id }, PRAY], { energy: 9, disc: Array.from({ length: 7 }, () => WALL), pas }); t.s.pst = { ...t.s.pst!, healSum: 15, healT: true, onceN: 3 };
+            const made = mergeCard(t.s.hand[0]!, t.s.hand[1]!), before = cardNow(t.b, 0, made, [t.s.hand[2]!, made]);      // 合成したカードは、手札のいちばん後ろに入る
+            expect(applyAction({ ...newRun(3, 1), solo: { 0: t.b } }, 0, { t: "merge", a: 0, b: 1 }).ok, id).toBe(true);
+            expect(num(t, 1), id).toEqual(before);
+            const [dmg, block] = result(t, 1);
+            expect(dmg, id).toBe(before.rev || before.a); expect(block, id).toBe(before.g);
+            expect(before.a + before.g + before.rev, id).toBeGreaterThan(made.a + made.g);                    // カードの数のままではない
+        }
+    });
+    it("奇跡の手（2倍）を構えている間は、回復カードと反転回復の数も2倍。回復しないカードは、そのまま", () =>
+    {
+        for (const [id, pas] of [["k185", ["yuno-3C"]], ["k185", ["yuno-3C", "yuno-1A"]], ["k217", ["yuno-3C"]], ["k372", ["yuno-3C"]]] as [string, string[]][])
+        {
+            const t = fight([{ id }, HIT], { energy: 9, hp: 5, pas }), was = num(t); expect(was.heal.times, id).toBe(1);
+            expect(usePassive(t.b, 0, "actHeal2", new Rng(1)), id).toBe(true);
+            const now = num(t); expect([now.heal.times, now.rev], id).toEqual([2, was.rev * 2]); expect(cardNow(t.b, 0, t.s.hand[1]!, t.s.hand).heal.times).toBe(1);
+            const text = healText(cardDef(id)!.text, cardDef(id), now.heal), hp = t.b.hp[0]!, foe = lost(t.b), said = t.play();
+            expect(lost(t.b) - foe, id).toBe(now.rev);
+            if (cardDef(id)!.heal) { const n = Number(/(\d+)回復する/.exec(text)?.[1]); expect(t.b.hp[0]! - hp, id).toBe((cardDef(id)!.heal! + was.heal.plus) * 2); expect(said, id).toContain(n + "回復する"); }      // 下の帯の文にも、2倍の数が出る（出すと、構えは終わるので、出す前に数を取っておく）
+        }
+    });
+    it("弔いの静けさで戻るカード：手札がいっぱいになる分は、数えない。手札に無ければ、何も言わない", () =>
+    {
+        for (const [more, dead] of [[0, 0], [0, 1], [0, 5], [7, 5], [8, 5], [9, 5]] as const)
+        {
+            const old = Array.from({ length: dead }, (_, k) => ({ a: 10 + k })), t = fight([{ id: "k317" }, ...Array.from({ length: more }, () => HIT)], { energy: 9, disc: old }), want = backCards(t.b, 0)!;
+            expect(want.name).toBe("弔いの静けさ"); t.play(); expect(t.s.hand.slice(more).map(c => c.a), more + "・" + dead).toEqual(want.cards.map(c => c.a));
+        }
+        expect(backCards(fight([HIT], { disc: [WALL] }).b, 0)).toBeNull();
+    });
+    it("出せない理由：蘇生する相手がいない・体力が1しかない。1人のときや、代わりの効果があるカードは出せる", () =>
+    {
+        const b = pair([{ id: "k197" }, { id: "k42" }]); expect(b.st[0]!.hand.map(c => payLack(b, 0, c))).toEqual(["いま起こせる仲間がいない", ""]); expect(playCard(b, 0, 0)).toBe(false);
+        const d = pair([{ id: "k197" }], 0); expect(payLack(d, 0, d.st[0]!.hand[0]!)).toBe("");
+        const t = fight([{ id: "k197" }, { id: "k83" }], { energy: 9, hp: 1 }); expect(t.s.hand.map(c => payLack(t.b, 0, c))).toEqual(["", "体力が1しかないと、出せない"]); expect(t.fails(1)).toContain("体力が1しかないと、出せない");
+    });
+});
+
+describe("召喚獣の番の先読み（霊の向かう先と、数字を出すため）", () =>
+{
+    beforeAll(useFixedNumbers);
+    const pet = (a: number, x: object = {}) => ({ name: "子狼", a, g: 0, h: 0, turns: 3, owner: 0, ...x });
+    /** 敵の体力と、召喚獣を決めた戦い */
+    const field = (hp: number[], pets: ReturnType<typeof pet>[]): Fight => { const t = fight([], { mobs: hp.length - 1 }); hp.forEach((h, i) => { foeHp(t.b, i).hp = h; }); t.b.summons = pets; return t; };
+    /** 先読みした分だけ、番の終わりに、敵の体力が減るか。先読みは、戦いを変えない */
+    const check = (t: Fight, sick = 0) =>
+    {
+        const n = 1 + (t.b.mobs?.length ?? 0), was = Array.from({ length: n }, (_, i) => foeHp(t.b, i).hp), copy = JSON.stringify(t.b), plan = previewPets(t.b);
+        expect(JSON.stringify(t.b)).toBe(copy);
+        const want = was.map((h, i) => h - [...plan.hits.flat(), ...plan.bye].reduce((s, x) => s + (x.i === i ? x.n : 0), i === 0 ? sick : 0));
+        round(t); expect(was.map((_, i) => foeHp(t.b, i).hp)).toEqual(want); expect(plan.won).toBe(want.every(h => h <= 0));
+        return plan;
+    };
+
+    it("倒れている敵はねらわず、倒しきったら、次の敵へ向かう", () =>
+    {
+        expect(check(field([0, 12, 30], [pet(10), pet(10), pet(10)])).hits).toEqual([[{ i: 1, n: 10 }], [{ i: 1, n: 10 }], [{ i: 2, n: 10 }]]);
+        expect(check(field([5], [pet(10)]))).toEqual({ hits: [[{ i: 0, n: 10 }]], bye: [], won: true });
+    });
+    it("敵全体に当たる獣は、生きている敵の全部に。倒した敵には、次の獣は当たらない。守りの獣は、攻撃に数えない", () =>
+    {
+        expect(check(field([5, 0, 15], [pet(6, { aoe: true }), pet(0, { g: 5 }), pet(6), pet(6, { aoe: true })])).hits).toEqual([[{ i: 0, n: 6 }, { i: 2, n: 6 }], [{ i: 2, n: 6 }], [{ i: 2, n: 6 }]]);
+    });
+    it("全部倒したあとの獣は、だれにも当てない", () => expect(check(field([5], [pet(10), pet(10, { aoe: true })]))).toEqual({ hits: [[{ i: 0, n: 10 }], []], bye: [], won: true }));
+    it("去るときの全体ダメージも、先読みに入る。それで倒しきることもある", () =>
+    {
+        expect(check(field([40, 12], [pet(10, { turns: 1, burst: 12 })]))).toEqual({ hits: [[{ i: 0, n: 10 }]], bye: [{ i: 0, n: 12 }, { i: 1, n: 12 }], won: false });
+        expect(check(field([20, 12], [pet(10, { turns: 1, burst: 12 }), pet(1, { turns: 2, burst: 12 })])).won).toBe(true);
+    });
+    it("毒が先に効く。毒だけで倒れるなら、獣の出番は無い。子蛇の毒は、次の番から", () =>
+    {
+        const a = field([8, 30], [pet(10)]); foeSt(a.b, 0).poison = 8; expect(check(a, 8).hits).toEqual([[{ i: 1, n: 10 }]]);
+        const c = field([8], [pet(10)]); foeSt(c.b, 0).poison = 8; expect(previewPets(c.b)).toEqual({ hits: [[]], bye: [], won: false });
+        expect(check(field([30], [pet(4, { poison: 3 }), pet(4)])).hits).toEqual([[{ i: 0, n: 4 }], [{ i: 0, n: 4 }]]);
     });
 });

@@ -1,6 +1,6 @@
 import floors from "../../data/floors.json";
 import cardsData from "../../data/cards.json";
-import { Card, CardDef, canMerge, cardKind, effDef, isAttack, mergeCard, roundHalfUp, sameCard } from "./cards";
+import { Card, CardDef, HealUp, canMerge, cardKind, effDef, isAttack, mergeCard, roundHalfUp, sameCard } from "./cards";
 import { ActiveFx, PUP, PassiveFx, SPIRIT, isBetCard, isBuffCard, isCounterCard, isDefBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, passiveMax, passiveSum } from "./passives";
 import { Rng } from "./rng";
 import { Skill, SkillFx, skillById, weaken } from "./skills";
@@ -333,8 +333,11 @@ export function addPoison(b: Battle, p: number, i: number, n: number): void
     const st = foeSt(b, i);
     st.poison = (st.poison ?? 0) + n + pv(b, p, "poisonPlus");
 }
+/** 召喚獣のダメージが当たった敵 i と、減った体力 n */
+export interface PetHit { i: number; n: number }
+const petHurt = (b: Battle, foes: readonly number[], n: number): PetHit[] => foes.map(i => { foeHp(b, i).hp -= n; return { i, n }; });
 /** 召喚獣が去るとき（番数が尽きた・4体目に押し出された・帰した）。還る魂の亡霊は、最後に敵みんなを攻撃する */
-function farewell(b: Battle, m: Summon): void { if (m.burst) for (const i of liveFoes(b)) foeHp(b, i).hp -= m.burst; }
+const farewell = (b: Battle, m: Summon): PetHit[] => (m.burst ? petHurt(b, liveFoes(b), m.burst) : []);
 /** 召喚獣を呼ぶ（全部で3体まで。超えたら、いちばん古いものが去る） */
 export function addSummon(b: Battle, p: number, x: SummonSpec): void
 {
@@ -355,13 +358,34 @@ function callGhost(b: Battle, p: number, x: { name: string; a: number; turns: nu
 const mySummons = (b: Battle, p: number): Summon[] => (b.summons ?? []).filter(m => m.owner === p);
 /** 召喚獣の、いまの攻撃（ほかの召喚獣の分と、持ち主のパッシブを入れた数。画面にも、これを出す） */
 export const summonAtk = (b: Battle, m: Summon): number => (m.a > 0 ? (m.a + (m.pack ?? 0) * Math.max(0, (b.summons?.length ?? 0) - 1) + pv(b, m.owner, "summonA")) * Math.max(1, pv(b, m.owner, "summonMult")) : 0);
-/** 召喚獣の1回の行動：敵を攻撃し（狙いは e。無ければ、生きている最初の敵）、毒を付け、一番傷ついた人を回復する。守りは番の始まりに付くので、ここには入れない */
-function summonAct(b: Battle, m: Summon, e?: number): void
+/** 召喚獣の1回の行動：敵を攻撃し（狙いは e。無ければ、生きている最初の敵）、毒を付け、一番傷ついた人を回復する。守りは番の始まりに付くので、ここには入れない。返すのは、攻撃が当たった敵 */
+function summonAct(b: Battle, m: Summon, e?: number): PetHit[]
 {
-    if (!defeated(b) && m.a > 0) for (const i of m.aoe ? liveFoes(b) : [pickFoe(b, e)]) foeHp(b, i).hp -= summonAtk(b, m);
+    const hits = !defeated(b) && m.a > 0 ? petHurt(b, m.aoe ? liveFoes(b) : [pickFoe(b, e)], summonAtk(b, m)) : [];
     if (!defeated(b) && m.poison) addPoison(b, m.owner, pickFoe(b, e), m.poison);
     const up = alive(b);
     if (m.h > 0 && up.length > 0) healBy(b, m.owner, up.reduce((x, k) => ((b.hp[k] ?? 0) < (b.hp[x] ?? 0) ? k : x), up[0] as number), m.h);
+    return hits;
+}
+/** 番の終わりの、召喚獣の番。1体ずつ行動し、番数が尽きた獣は去る。hits＝攻撃する獣ごとの、当たった敵（もう敵がいなければ空）、bye＝去るときのダメージ */
+function petsAct(b: Battle): { hits: PetHit[][]; bye: PetHit[] }
+{
+    const hits: PetHit[][] = [];
+    for (const m of b.summons ?? []) { const to = summonAct(b, m); if (m.a > 0) hits.push(to); m.turns--; }
+    const gone = (b.summons ?? []).filter(m => m.turns <= 0);
+    if (b.summons) b.summons = b.summons.filter(m => m.turns > 0);
+    return { hits, bye: gone.flatMap(m => farewell(b, m)) };
+}
+/**
+ * いま番が終わったら、召喚獣が、どの敵の体力をいくつ減らすか。won＝それで、敵がみんな倒れるか。
+ * 画面が、霊の向かう先と数字を、このあと本当に起きるとおりに出すため（変更前は、画面が同じ計算を写していて、毒で先に倒れる敵や、去るときのダメージが合わなかった）
+ */
+export function previewPets(b: Battle): { hits: PetHit[][]; bye: PetHit[]; won: boolean }
+{
+    const c = JSON.parse(JSON.stringify(b)) as Battle;
+    foeDots(c);
+    const { hits, bye } = petsAct(c);
+    return { hits, bye, won: hits.some(l => l.length > 0) && defeated(c) };
 }
 
 /** 同じ戦いにいる人みんなの攻撃の＋（作戦会議）。あとから入った仲間にも効くように、そのつど数える */
@@ -391,13 +415,39 @@ export function allAttackOf(c: Card): number | undefined
     return def?.allAttackA && (def.a ?? 0) > 0 ? Math.floor(c.a * def.allAttackA / (def.a as number)) : undefined;
 }
 
-/** 手札の i 枚目の、いま出したときの攻撃（武器などの＋は入れない）。画面のカードに出す数を、実際のダメージとそろえるため */
-export function handAttack(b: Battle, p: number, i: number): number
+/** 画面のカードに出す、いま出したときの数。a・g＝攻撃・守り（武器・防具などの＋は入れない。画面が足す）、rev＝反転回復のダメージ（敵ごとに違う刻印と毒の分は入れない）、heal＝回復カードの回復の増え方 */
+export interface CardNow { a: number; g: number; rev: number; heal: HealUp }
+/** カード c を、いま出したときの数。画面のカードに出す数を、実際とそろえるため。hand＝そのときの手札（c も入れる）。合成のできあがり（まだ手札に無いカード）にも使う */
+export function cardNow(b: Battle, p: number, c: Card, hand: readonly Card[]): CardNow
 {
-    const s = b.st[p], hand = s?.hand ?? [], c = hand[i], d = effDef(c);
-    if (!s || !c) return 0;
+    const d = effDef(c), heal = healUp(b, p, d);
+    return { a: attackNow(b, p, c, hand), g: c.g + countGuard(b, p, d), rev: revOf(b, p, d) * heal.times, heal };
+}
+/**
+ * 手札にある、捨て札から戻すカード（弔いの静けさ）を、いま出したら、手札に戻ってくるカード（戻る順）。name＝そのカードの名前。持っていなければ null。
+ * 手札の上限で入りきらない分は、戻らない（変更前は、画面が枚数だけで数えていて、手札がいっぱいに近いと、戻らないカードまで書いていた）
+ */
+export function backCards(b: Battle, p: number): { name: string; cards: Card[] } | null
+{
+    const s = b.st[p], d = (s?.hand ?? []).map(c => effDef(c)).reduce<CardDef | undefined>((x, y) => ((y?.fromDisc ?? 0) > (x?.fromDisc ?? 0) ? y : x), undefined);
+    if (!s || !d?.fromDisc) return null;
+    const n = Math.min(d.fromDisc, s.disc.length, P.handMax - (s.hand.length - 1));      // 出したカードの分は、手札が空く
+    return { name: d.name, cards: s.disc.slice(s.disc.length - Math.max(0, n)).reverse() };
+}
+/** 回復カード d の回復が、いくつ増えて、何倍になるか。d を省くと、いつも増える分だけ（まだ手札に無いカードの一覧のため） */
+export function healUp(b: Battle, p: number, d?: CardDef): HealUp
+{
+    const s = b.st[p];
+    return { plus: passiveSum(s?.pas, "healPlus"), times: isHealCard(d) && s?.pst?.arm.includes("actHeal2") ? 2 : 1 };
+}
+/** 手札の i 枚目の、いま出したときの攻撃 */
+export const handAttack = (b: Battle, p: number, i: number): number => { const hand = b.st[p]?.hand ?? [], c = hand[i]; return c ? attackNow(b, p, c, hand) : 0; };
+function attackNow(b: Battle, p: number, c: Card, hand: readonly Card[]): number
+{
+    const s = b.st[p], d = effDef(c);
+    if (!s) return 0;
     const base = hand.every(isAttack) ? allAttackOf(c) ?? c.a : c.a;
-    return base + (d?.perHurt ?? 0) * (s.pst?.hurtN ?? 0) + countAttack(b, p, c, d)         // 鈍い目覚めなど：何回数えたかは、ほかに出す所が無いので、数に入れて見せる
+    return base + (d?.perHurt ?? 0) * (s.pst?.hurtN ?? 0) + countAttack(b, p, c, d, hand)         // 鈍い目覚めなど：何回数えたかは、ほかに出す所が無いので、数に入れて見せる
         + (d?.blockAtk ? Math.floor((s.block + (c.g > 0 && !s.noBlock ? guardOf(s, c.g + countGuard(b, p, d) + grdBonus(b, p) + (d.growG ?? 0) * c.n) : 0)) * d.blockAtk) : 0);       // 盾撃ちなど：このカードで得る守りも足してから殴る
 }
 /**
@@ -406,11 +456,11 @@ export function handAttack(b: Battle, p: number, i: number): number
  * あふれる光＝回復した量の合計、光の槍＝この番に回復したか、墓掘りの一撃＝捨て札の数、灯の一打＝手札に「1戦1回」のカードがあるか、
  * 獣の咆哮＝召喚獣の数、弔いの刃＝倒れた仲間か亡霊がいるか（1人の戦いでも働くように、亡霊も数える）
  */
-function countAttack(b: Battle, p: number, c: Card, d: CardDef | undefined): number
+function countAttack(b: Battle, p: number, c: Card, d: CardDef | undefined, hand: readonly Card[]): number
 {
     const s = b.st[p], t = s?.pst;
     return Math.min(d?.healSum ?? 0, t?.healSum ?? 0) + (d?.ifHealed && t?.healT ? d.ifHealed : 0) + (d?.perDisc ? Math.floor(discN(s, c) / d.perDisc.n) * d.perDisc.a : 0)
-        + (d?.ifOnceHand && s?.hand.some(h => effDef(h)?.once) ? d.ifOnceHand : 0) + Math.floor((t?.back ?? 0) * (d?.backPct ?? 0) / 100) + (d?.perTaunt ?? 0) * (t?.tauntN ?? 0) + (d?.perBuff ?? 0) * (t?.bufN ?? 0) + (d?.followSum && !d.followEach ? t?.fol ?? 0 : 0)
+        + (d?.ifOnceHand && hand.some(h => effDef(h)?.once) ? d.ifOnceHand : 0) + Math.floor((t?.back ?? 0) * (d?.backPct ?? 0) / 100) + (d?.perTaunt ?? 0) * (t?.tauntN ?? 0) + (d?.perBuff ?? 0) * (t?.bufN ?? 0) + (d?.followSum && !d.followEach ? t?.fol ?? 0 : 0)
         + (d?.perSummon ?? 0) * (b.summons?.length ?? 0) + (d?.ifDown && (b.down.some(q => q !== p) || b.summons?.some(m => m.ghost)) ? d.ifDown : 0) + (d?.buffMult ? (d.buffMult - 1) * grownAtk(b, p) : 0);
 }
 
@@ -418,12 +468,6 @@ function countAttack(b: Battle, p: number, c: Card, d: CardDef | undefined): num
 const discN = (s: PlayerBattle | undefined, c: Card): number => (s ? s.disc.length + (s.spent?.length ?? 0) - (s.spent?.includes(c) ? 1 : 0) : 0);
 /** 数えたことで増える守り：手向けの花＝この戦いで使った「1戦1回」のカードの数 */
 const countGuard = (b: Battle, p: number, d: CardDef | undefined): number => (d?.guardPerOnce ? Math.min(d.guardPerOnce.max, d.guardPerOnce.g * (b.st[p]?.pst?.onceN ?? 0)) : 0);
-/** 手札の i 枚目の、いま出したときの守り（防具などの＋は入れない）。画面のカードに出す数を、実際の守りとそろえるため */
-export function handGuard(b: Battle, p: number, i: number): number
-{
-    const c = b.st[p]?.hand[i];
-    return c ? c.g + countGuard(b, p, effDef(c)) : 0;
-}
 
 /** 帰して薬にする召喚獣：自分の獣のうち、残り番数が一番少ないもの（獣に薬を） */
 const leaver = (b: Battle, p: number): Summon | undefined => mySummons(b, p).reduce<Summon | undefined>((x, y) => (x && x.turns <= y.turns ? x : y), undefined);
@@ -433,8 +477,6 @@ function revOf(b: Battle, p: number, d: Partial<CardDef> | undefined): number
     const m = d?.sendSummon ? leaver(b, p) : undefined;
     return (d?.revHeal ?? 0) + (d?.revPerOnce ?? 0) * (b.st[p]?.pst?.onceN ?? 0) + (m ? summonAtk(b, m) * (d?.sendSummon ?? 0) : 0);
 }
-/** 手札の i 枚目の、いま出したときの反転回復のダメージ（画面のカードに出す） */
-export const handRev = (b: Battle, p: number, i: number): number => revOf(b, p, effDef(b.st[p]?.hand[i]));
 
 /** 攻撃カードに、いつも足される数（武器・強化・パッシブ）。カードの絵にも、この数を足して出す */
 export function atkBonus(b: Battle, p: number): number
@@ -510,6 +552,8 @@ export function payLack(b: Battle, p: number, c: Card): string
 {
     const s = b.st[p], d = effDef(c);
     if (!s || s.energy < cardCost(b, p, c) || (d?.xHits && s.energy <= 0)) return "エネルギーが足りない";
+    if (d?.hpHits && (b.hp[p] ?? 0) <= 1) return "体力が1しかないと、出せない";
+    if ((d?.revive || d?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, d) && !d.noneHurt) return "いま起こせる仲間がいない";      // 1人なら、代わりに亡霊を呼ぶ。命の献上は、代わりに守りを得る
     return d?.payBlock && s.block < d.payBlock ? "守りが" + d.payBlock + "ないと、出せない" : "";
 }
 /** エネルギーと、カードに要る守りが足りて、出せるか */
@@ -805,9 +849,7 @@ export function playCard(b: Battle, p: number, idx: number, rng?: Rng, e?: numbe
     const s = usable(b, p), c = s?.hand[idx];
     if (!s || !c) return false;
     const def = effDef(c), cost = cardCost(b, p, c), x = s.energy;                             // x＝X のカードの「使ったエネルギー」。払う前の全部を数える
-    if (def?.hpHits && (b.hp[p] ?? 0) <= 1) return false;                                    // 体力が1しかないと出せない
     if (!canPay(b, p, c)) return false;
-    if ((def?.revive || def?.reviveAll) && revivable(b, p).length === 0 && !ghostOf(b, p, def) && !def.noneHurt) return false;   // 蘇生する仲間がいない（1人なら、代わりに亡霊を呼ぶ。命の献上は、代わりに守りを得る）
     const plain = cardCost(b, p, c, true);                                   // 構えたパッシブ（軍師の知恵）が無いときのコスト。指揮棒などだけで0になるなら、パッシブのほうは使わずに残る
     spendLess(b, p, c, plain);
     const armed = takeArms(b, p, c, def, plain);
@@ -905,7 +947,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     const alone = alive(b).length <= 1, bo = atkBonus(b, p);
     const extraA = (px.gAtk && s.block >= px.gAtk.min ? px.gAtk.a : 0) + (px.nextAtk ?? 0) + (def.perHandGuard ?? 0) * s.hand.filter(h => h.g > 0).length
         + (def.afterAlly && b.atkd?.length ? def.afterAlly : 0);              // 隙を突く：この番、もうだれかが攻撃していれば（変更前は、仲間だけ。1人のときだけ自分も数えたので、文と合わなかった）
-    let baseA = c.a + ((def.noBlockBonus ?? 0) > 0 && s.block === 0 ? def.noBlockBonus! : 0) + (def.blockAtk ? Math.floor(s.block * def.blockAtk) : 0) + countAttack(b, p, c, def0);
+    let baseA = c.a + ((def.noBlockBonus ?? 0) > 0 && s.block === 0 ? def.noBlockBonus! : 0) + (def.blockAtk ? Math.floor(s.block * def.blockAtk) : 0) + countAttack(b, p, c, def0, s.hand);
     if (def.xSum) baseA += (c.a + bo) * (x - 1);                              // 星降ろし：使ったエネルギーの分だけ、ダメージと攻撃の＋を足して、1回で当てる（次の攻撃の＋・ためた力は、1回分だけ）
     if (s.hand.every(isAttack)) baseA = allAttackOf(c) ?? baseA;             // 手札が全部攻撃カード
     // 攻撃の回数
@@ -1324,6 +1366,28 @@ export const partyDown = (b: Battle): boolean => b.ps.length > 0 && alive(b).len
 /** damage＝敵の攻撃で受けたダメージ、bled＝敵が出血・毒で受けたダメージ、hurt＝人が出血・毒で受けたダメージ、got＝大技で付いた効果、drained＝敵が吸い取って回復した体力の合計、attacked＝敵の攻撃を受けた人（守りで防ぎきった人も） */
 export interface RoundResult { damage: Record<number, number>; fallen: number[]; lost: boolean; bled?: number; hurt?: Record<number, number>; got?: Record<number, SkillFx[]>; drained?: number; attacked?: number[] }
 
+/** 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない。返すのは、ダメージの合計 */
+function foeDots(b: Battle): number
+{
+    let bled = 0, bleedOnly = 0, ill = 0;                                     // ill＝毒のダメージを受けた敵の数
+    const was = foeSnap(b);
+    for (let i = 0; i < foeCount(b); i++)
+    {
+        const f = foeHp(b, i), st = foeSt(b, i);
+        if (f.hp <= 0) continue;
+        const bl = (st.bleed ?? []).reduce((n, x) => n + x.dmg, 0), d = bl + (st.poison ?? 0);
+        if (d <= 0) continue;
+        bled += d; bleedOnly += bl; f.hp -= d;
+        for (const x of st.bleed ?? []) if (x.leech && x.by !== undefined && isUp(b, x.by)) healHp(b, x.by, Math.floor(x.dmg / 2));     // 血を吸う刃
+        if (st.poison) { ill++; st.poison = Math.max(0, st.poison - 1); }
+        st.bleed = (st.bleed ?? []).map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
+    }
+    for (const p of alive(b)) { const r = pv(b, p, "bleedLeech"); if (r && bleedOnly > 0) healHp(b, p, Math.floor(bleedOnly * r / 100)); }   // 吸血
+    if (ill) for (const p of alive(b)) gainBlock(b, p, ill * (b.st[p]?.pwx?.poisonGuard ?? 0));             // 毒見役：敵が動く前なので、この番の攻撃から守れる
+    onKills(b, was, alive(b));
+    return bled;
+}
+
 /**
  * 番の終わり：敵が行動する。守りで減らしたあとのダメージを体力から引き、手札を捨て札へ送る。
  * 体力が0になった人は down に入る。全員が倒れたら lost。次の番は beginRound で始める（敵が倒れていれば呼ばない）。
@@ -1341,31 +1405,9 @@ export function endRound(b: Battle, rng?: Rng): RoundResult
         }
     };
     for (const p of b.ps) { const t = b.st[p]?.pst; if (t) { delete t.dice; delete t.hitN; delete t.parN; } }
-    // 敵の出血・毒：番の終わりに、敵が行動する前にダメージ。それで倒れた敵は、行動しない
-    let bled = 0, bleedOnly = 0, ill = 0;                                     // ill＝毒のダメージを受けた敵の数
-    const was = foeSnap(b);
-    for (let i = 0; i < foeCount(b); i++)
-    {
-        const f = foeHp(b, i), st = foeSt(b, i);
-        if (f.hp <= 0) continue;
-        const bl = (st.bleed ?? []).reduce((n, x) => n + x.dmg, 0), d = bl + (st.poison ?? 0);
-        if (d <= 0) continue;
-        bled += d; bleedOnly += bl; f.hp -= d;
-        for (const x of st.bleed ?? []) if (x.leech && x.by !== undefined && isUp(b, x.by)) healHp(b, x.by, Math.floor(x.dmg / 2));     // 血を吸う刃
-        if (st.poison) { ill++; st.poison = Math.max(0, st.poison - 1); }
-        st.bleed = (st.bleed ?? []).map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
-    }
-    for (const p of alive(b)) { const r = pv(b, p, "bleedLeech"); if (r && bleedOnly > 0) healHp(b, p, Math.floor(bleedOnly * r / 100)); }   // 吸血
-    if (ill) for (const p of alive(b)) gainBlock(b, p, ill * (b.st[p]?.pwx?.poisonGuard ?? 0));             // 毒見役：敵が動く前なので、この番の攻撃から守れる
-    onKills(b, was, alive(b));
+    const bled = foeDots(b);
     if (bled > 0 && defeated(b)) { dropHands(); return { damage: {}, fallen: [], lost: false, bled }; }
-    for (const sm of b.summons ?? []) { summonAct(b, sm); sm.turns--; }                                     // 召喚獣：持ち主の番の終わりに行動
-    if (b.summons)
-    {
-        const gone = b.summons.filter(m => m.turns <= 0);
-        b.summons = b.summons.filter(m => m.turns > 0);
-        for (const m of gone) farewell(b, m);
-    }
+    petsAct(b);                                                                                             // 召喚獣：持ち主の番の終わりに行動
     for (const p of b.ps)                                                                                   // 鉄壁の拳・盾で殴る：番の終わりに、残った守りの一部を敵に
     {
         const s = b.st[p] as PlayerBattle, rate = (s.pwx?.endAtk ?? 0) + pv(b, p, "endAtk"), keep = pv(b, p, "blockNextAtk");

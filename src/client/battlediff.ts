@@ -1,11 +1,11 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, cardCost, cardDef, foeCount, foeHp, foeSt, mergeCard } from "../core";
+import { Battle, Card, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeSt, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 
-/** spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
-export interface Person { hand: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
+/** disc＝捨て札（いちばん上は、並びの最後）。spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
+export interface Person { hand: Card[]; disc: Card[]; spent: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
 /** ある瞬間の戦い。who＝画面の左にいる人（自分か、観戦している相手）。ails は「敵の番号:種類」→ 強さ */
 export interface Shot { who: number; turn: number; people: Record<number, Person>; ails: Record<string, number> }
 
@@ -16,7 +16,7 @@ export function snap(b: Battle, who: number): Shot
     for (const p of b.ps)
     {
         const s = b.st[p];
-        if (s) people[p] = { hand: [...s.hand], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false, auto: [...(s.pst?.auto ?? [])], stay: s.pst?.keepHand ?? false };
+        if (s) people[p] = { hand: [...s.hand], disc: [...s.disc], spent: [...(s.spent ?? [])], costs: s.hand.map(c => cardCost(b, p, c)), energy: s.energy, played: s.played ?? 0, done: s.done, redrew: s.pst?.used.includes("actRedraw") ?? false, auto: [...(s.pst?.auto ?? [])], stay: s.pst?.keepHand ?? false };
     }
     for (let i = 0; i < foeCount(b); i++) for (const a of ailsOf(foeSt(b, i))) ails[i + ":" + a.k] = a.power;
     return { who, turn: b.turn, people, ails };
@@ -83,8 +83,8 @@ export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean
 }
 
 /** 今の手札が、どこから来たか */
-export const DRAWN = -1, MADE = -2;
-/** 手札の動き。from は、今の手札1枚ずつの、前の手札での番号（DRAWN＝引いた、MADE＝合成でできた）。gone は、手札から無くなったカードの前の番号。played は、そのうち出したカード（無ければ -1） */
+export const DRAWN = -1, MADE = -2, BACK = -3;
+/** 手札の動き。from は、今の手札1枚ずつの、前の手札での番号（DRAWN＝引いた、MADE＝合成でできた、BACK＝捨て札から戻した）。gone は、手札から無くなったカードの前の番号。played は、そのうち出したカード（無ければ -1） */
 export interface HandMoves { from: number[]; gone: number[]; played: number }
 
 /**
@@ -106,14 +106,16 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
     if (m) return { from: [...m.rest, MADE], gone: [m.main, m.sub], played: -1 };
     const played = playedOf(prev, now, p), from: number[] = [];
     if (b && played >= 0 && [a.hand[played], ...b.auto].some(c => cardDef(c?.id)?.redraw)) return { from: hand.map(() => DRAWN), gone: all, played };      // 残りの手札も捨てて、引き直すカード（暴走の昂ぶり）
+    const up = effDef(a.hand[played])?.fromDisc ?? 0, back = up ? a.disc.slice(-up).reverse() : [];      // 弔いの静けさ：捨て札の上から戻すカード（戻る順）
     let next = 0, drawing = false;
     for (const c of hand)
     {
         let k = next;
         while (k < a.hand.length && (k === played || !same(a.hand[k], c))) k++;
         drawing ||= k >= a.hand.length;
-        from.push(drawing ? DRAWN : k);
-        if (!drawing) next = k + 1;
+        if (!drawing) { from.push(k); next = k + 1; }
+        else if (same(back[0], c)) { from.push(BACK); back.shift(); }
+        else from.push(DRAWN);
     }
     return { from, gone: all.filter(i => !from.includes(i)), played };
 }

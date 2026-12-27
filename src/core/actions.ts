@@ -1,5 +1,5 @@
 import floors from "../../data/floors.json";
-import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, canPay, payLack, ghostOf } from "./battle";
+import { Battle, allDone, defeated, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, totalFoeHp, useBattleItem, usePassive, canPay, payLack, ghostOf, healUp } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
 import { MERGE_NO, canMerge, cardName, doneText, effDef, healText, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
 import type { Card } from "./cards";
@@ -271,7 +271,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const c = s.hand[i];
     const lack = c ? payLack(b, p, c) : "";
     if (lack) return no(lack + "。" + (s.hand.some(x => canPay(b, p, x)) ? "" : "ターン終了を押そう。"));      // ほかに出せるカードがあるのに「ターン終了を」と言うと、損をさせてしまう
-    const hp0 = totalFoeHp(b), was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
+    const hp0 = totalFoeHp(b), was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c)), up = healUp(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
     const dealt = hp0 - totalFoeHp(b), def = effDef(c);
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
@@ -284,7 +284,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const foes = foeHps(b).flatMap((h, k) => h < (was[k] ?? 0) ? [k] : []).sort((x, y) => Number(y === aim) - Number(x === aim));
     const full = s.pst?.full && !defeated(b) ? "手札がいっぱい（" + floors.player.handMax + "枚まで）　" : "";      // 頭に置く。後ろだと、説明の長いカードで帯からはみ出して読めない
     const out = s.pst?.auto ?? [], auto = !def?.autoplay ? "" : out.length ? out.map(x => "「" + cardLabel(x) + "」").join("") + "が出た！ " : "攻撃カードが、もう残っていなかった。";      // 狂乱：何が出たかを言う（狙いも中身も選べないので、言わないと何が起きたか分からない）
-    const said = def ? healText(def.text, def, passiveSum(s.pas, "healPlus")) : (c.g > 0 ? "{g}。" : "") + (c.a > 0 ? "{a}。" : "");      // ふつうの「防御」などは文を持たないので、形だけ渡す。渡さないと、守りを得られない番に出したとき、何も起きなかった理由が出ない
+    const said = def ? healText(def.text, def, up) : (c.g > 0 ? "{g}。" : "") + (c.a > 0 ? "{a}。" : "");      // ふつうの「防御」などは文を持たないので、形だけ渡す。渡さないと、守りを得られない番に出したとき、何も起きなかった理由が出ない
     const note: Note = { msg: full + (def ? def.name + "：" : "") + auto + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : auto ? "" : doneText(said)) + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && c.a) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
     if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + got; }
     return yes(note);

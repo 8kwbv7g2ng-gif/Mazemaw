@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFS } from "../../src/core";
-import { cardLines, costHtml, fromText, sayHtml } from "../../src/client/cardtext";
+import { CARD_DEFS, effDef } from "../../src/core";
+import { type CardNums, cardLines, costHtml, fromText, sayHtml } from "../../src/client/cardtext";
 
 /** 印（<b> など）を外した、画面に見える文 */
 const seen = (lines: string[]): string[] => lines.map(s => s.replace(/<[^>]*>/g, ""));
@@ -33,6 +33,20 @@ describe("カードの文", () =>
             expect(lines.length, d.name).toBeGreaterThan(0);
             for (const s of lines) { expect(s, d.name).not.toMatch(/[{}]/); expect(s.indexOf("。"), d.name).toBe(s.length - 1); }
         }
+    });
+    it("反転回復のダメージは、攻撃と同じ大きさの字で出る。手札の外では、カードの数。手札では、いま出したときの数", () =>
+    {
+        const list = CARD_DEFS.filter(d => /反転回復で、(敵全体に)?\d/.test(d.text)); expect(list.length).toBeGreaterThan(5);
+        for (const d of list) for (const n of [0, 1])
+        {
+            const c = { id: d.id, a: d.a, g: d.g, n }, base = effDef(c)!.revHeal!;
+            expect(cardLines(c).join(""), d.name).toContain("<b>" + base + "</b>"); expect(cardLines(c, { rev: 99 }).join(""), d.name).toContain("<b>99</b>"); expect(seen(cardLines(c, { rev: 99 })).join(""), d.name).not.toContain("、" + base + "ダメージ");
+        }
+    });
+    it("回復の数は、手札では、増える分を足して、倍にした数で出る", () =>
+    {
+        const d = CARD_DEFS.find(x => x.heal && !x.once)! ?? CARD_DEFS.find(x => x.heal)!, c = { id: d.id, a: d.a, g: d.g, n: 0 }, num = (x?: CardNums): number => Number(/(\d+)回復する/.exec(seen(cardLines(c, x)).join(""))?.[1]);
+        expect([num(), num({ heal: { plus: 4, times: 1 } }), num({ heal: { plus: 4, times: 2 } })]).toEqual([d.heal, d.heal! + 4, (d.heal! + 4) * 2]);
     });
     it("大事な言葉に色の印が付く。カードの種類の名前（守りカード）には付かない", () =>
     {

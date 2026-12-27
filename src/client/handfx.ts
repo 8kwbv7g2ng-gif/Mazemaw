@@ -4,7 +4,7 @@
 // 手札に残る物は、作り直されたカードそのものを、始まった時刻から続けて動かす。無くなる物は、写しを battlefx.ts の重ねに置いて動かす。
 import { atkBonus, effDef, grdBonus, type Battle } from "../core";
 import { calm } from "./backdrop";
-import { DRAWN, MADE, handMoves, keptOf, snap, type Person, type Shot } from "./battlediff";
+import { BACK, DRAWN, MADE, handMoves, keptOf, snap, type Person, type Shot } from "./battlediff";
 import { ghost, play, run, showLayer, spot, type Slot } from "./battlefx";
 import { cardHtml } from "./cardview";
 import type { Pt } from "./mapshape";
@@ -31,8 +31,8 @@ const HEAPS = { draw: [58, 400], disc: [720, 400] } as const;  // 束の枠が�
 /** 持ち上げて出したカードの、離した所（カードのまん中・倍率・傾き） */
 export interface Origin { x: number; y: number; size: number; rot: number }
 interface Place extends Slot { rot: number; down: number }
-/** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす */
-interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide" }
+/** 引いている途中（deal）・詰まっている途中（slide）のカード。画面を作り直しても、時刻から続きを動かす。pile＝引いたカードが出てくる束（捨て札から戻すカードもある） */
+interface Move { start: number; at: number; dx: number; turn: number; kind: "deal" | "slide"; pile?: "draw" | "disc" }
 
 let last: Shot | null = null, places: Place[] = [], moves: (Move | null)[] = [], origin: Origin | null = null, swept = false;      // swept＝手札は、もう捨て札へ飛ばした
 let autos: { el: HTMLElement; leave: number }[] = [];          // まん中に並べている、勝手に出たカード。leave＝まん中を離れる時刻（動き始めてからのミリ秒）
@@ -67,15 +67,15 @@ export function mountHandFx(stage: HTMLElement, b: Battle | null | undefined, wh
     m.from.forEach((k, i) =>
     {
         const was = old[k], to = places[i], kept = before[k];
-        if (k === DRAWN) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal" };
+        if (k === DRAWN || k === BACK) moves[i] = { start, at: (prev === null ? T.start : !fresh ? T.more : gone ? T.start : T.turn) + order++ * T.gap, dx: 0, turn: 0, kind: "deal", pile: k === BACK ? "disc" : "draw" };
         else if (kept && start < kept.start + kept.at + spanOf(kept)) moves[i] = kept;
         else moves[i] = was && to && !merged && was.x !== to.x ? { start, at: 0, dx: was.x - to.x, turn: was.rot - to.rot, kind: "slide" } : null;      // 合成のあとに詰まる動きは、battlefx.ts が見せる
     });
-    if (order) bump(stage, "draw", T.gap * order, start, moves.find(x => x?.kind === "deal")?.at ?? 0);
-    const deck = pileOf(stage, "draw");
-    places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, deck); });
+    const deck = pileOf(stage, "draw"), heap = pileOf(stage, "disc");
+    for (const pile of ["draw", "disc"] as const) { const l = moves.filter(x => x?.pile === pile && x.start === start), one = l[0]; if (one) bump(stage, pile, T.gap * l.length, start, one.at); }
+    places.forEach((p, i) => { const mv = moves[i]; if (mv) apply(p, mv, mv.pile === "disc" ? heap : deck); });
     if (merged || !prev || (fresh && gone)) return;
-    const heap = pileOf(stage, "disc"), kept = keptOf(prev, now, who);
+    const kept = keptOf(prev, now, who);
     let k = 0;
     for (const i of m.gone)
     {
@@ -116,14 +116,14 @@ function hurryAuto(): void
 const spanOf = (m: Move): number => m.kind === "deal" ? T.fly : T.slide;
 
 /** 手札に残るカードを動かす。傾きや大きさは style.css の transform が受け持つので、ここでは、それに重ねる分だけを動かす */
-function apply(p: Place, m: Move, deck: Pt): void
+function apply(p: Place, m: Move, pile: Pt): void
 {
     if (m.kind === "slide") { run(p.el, [{ translate: m.dx + "px 0", rotate: m.turn + "deg" }, { translate: "0 0", rotate: "0deg" }], m.start, m.at, T.slide, "cubic-bezier(.2,.8,.3,1)"); return; }
-    const to = middle(p), away: Pt = [deck[0] - to[0], deck[1] - to[1]];
+    const to = middle(p), away: Pt = [pile[0] - to[0], pile[1] - to[1]], turn = away[0] < 0 ? TURN.deal : -TURN.deal;      // 左の束からは左へ、右の束からは右へ傾いて出てくる
     const frames = sample(t =>
     {
         const e = 1 - (1 - t) ** 2.2, at = curve(away, [0, 0], BOW.deal, e);      // はじめに勢いよく飛び出して、手札にそっと入る
-        return { opacity: Math.min(1, t * 9), translate: px(at), rotate: mix(TURN.deal, 0, e).toFixed(1) + "deg", scale: (mix(SMALL / HAND.rest, 1, e) + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.05))).toFixed(3) };
+        return { opacity: Math.min(1, t * 9), translate: px(at), rotate: mix(turn, 0, e).toFixed(1) + "deg", scale: (mix(SMALL / HAND.rest, 1, e) + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.05))).toFixed(3) };
     });
     run(p.el, frames, m.start, m.at, T.fly, "linear", "backwards");
 }

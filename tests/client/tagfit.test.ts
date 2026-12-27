@@ -10,6 +10,9 @@ const ALL = [HIT, PARRY, TAUNT, DOUBLE, HALF, SKILL, KEEP, CALM];
 // 補助のカードの札。守りの札とは、役割がちがうので、いっしょには付かない（反撃は、防具でも付く）
 const HELD = tag("次の攻撃＋62（ためた力）", "ためた力＋62"), NEXT = tag("次の攻撃＋14"), CHASE = tag("追撃 14"), ECHO = tag("最初の攻撃＋50％", "初撃＋50％"), VENOM = tag("攻撃すると毒3", "攻撃で毒3"), BACK = tag("攻撃すると守り＋2", "攻撃で守り＋2");
 const BUFF = tag("次のバフ コスト－1", "バフ コスト－1"), DRAWS = tag("追い打ち・追撃で引く（あと2枚）", "追撃で引く");
+// 回復のカードの札。反撃は、防具でも付く。次の攻撃＋は、パッシブ（反転の力など）で付く。ためた力は、補助だけ
+const TOLL = tag("「1戦1回」を出すと全体に14", "「1戦1回」で全体に14"), LINK = tag("回復カードで引く（あと3枚）", "回復で引く"), SHELL = tag("回復カードで守り＋10", "回復で守り＋10"), FREE = tag("次の回復カード コスト0", "回復 コスト0"), PRAYER = tag("次の「1戦1回」 コスト－1", "1戦1回 コスト－1");
+const HEAL = [NEXT, HIT, TOLL, LINK, SHELL, FREE, PRAYER];
 const AID = [HELD, NEXT, HIT, CHASE, ECHO, VENOM, BACK, BUFF, DRAWS];
 const right = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.from, TAGS.to), left = (tags: Tag[]) => tagFit(tags, HUD.heroMid, TAGS.fromLeft, TAGS.to);
 /** 札の組み合わせ全部（8枚なら255通り。並ぶ順は、画面と同じ） */
@@ -49,6 +52,15 @@ describe("足もとの札の置き場所", () =>
         {
             const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
             expect(rows, name).toBeLessThanOrEqual(f === left && set.length === AID.length ? 3 : 2);
+            if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
+        }
+    });
+    it("回復のカードの札も、どの組み合わせでも2段までに収まる。左きき用の並びでは、7枚全部がそろったときだけ3段になる", () =>
+    {
+        for (const [f, from] of [[right, TAGS.from], [left, TAGS.fromLeft]] as const) for (const set of setsOf(HEAL))
+        {
+            const at = f(set), rows = tagRows(at.texts, at.width), name = at.texts.join("・");
+            expect(rows, name).toBeLessThanOrEqual(f === left && set.length === HEAL.length ? 3 : 2);
             if (rows > 1) { expect(at.left, name).toBeGreaterThanOrEqual(from); expect(at.left + at.width, name).toBeLessThanOrEqual(TAGS.to); }
         }
     });

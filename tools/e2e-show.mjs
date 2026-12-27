@@ -79,6 +79,12 @@ const tests = {
         await p.waitForTimeout(650); await shot(p, "all-strike"); s = await until(p, x => x.hand > 2 && !x.strike); ok("2体とも、当たった分だけ体力が減る", s.foe.join() === "47／60,52／60", s.foe.join());
         ok("子蛇は、毒も付ける", await p.$eval("#stage", e => /毒\s*2/.test(e.textContent)));
     },
+    async bye()
+    {
+        let p = await open("bye"), s = await until(p, x => x.ink > 3); await shot(p, "bye"); await end(p); s = await until(p, x => x.strike); ok("去る亡霊：とびかかったあとに、最後の全体ダメージも、敵みんなの上に出る", s.atk.join() === "－10,－13,－13", String(s.atk));
+        await p.waitForTimeout(700); await shot(p, "bye-strike"); s = await until(p, x => x.hand > 2 && !x.strike); ok("去る亡霊：出た数だけ、敵の体力が減る", s.foe.join() === "37／60,47／60", s.foe.join()); ok("去った亡霊は、もういない", !s.beasts && !s.label);
+        p = await open("byewin"); await end(p); s = await until(p, x => x.strike, 1500); ok("去るときのダメージで勝つときも、見せてから、ご褒美へ進む", s.strike && s.screen === "battle" && s.atk.length === 3, String(s.atk)); s = await until(p, x => x.screen === "event", 6000); ok("去るときのダメージで勝った", s.screen === "event");
+    },
     async aid()
     {
         const p = await open("aid"), blue = () => p.evaluate(() => { const c = document.querySelector(".beasts"), k = c.width / 500, d = c.getContext("2d").getImageData(205 * k, 70 * k, 30 * k, 100 * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++; return n; });
