@@ -4,7 +4,7 @@
 import { enemiesFor, enemyIds, foeDef } from "../core/enemies";
 import { FOE_ART } from "./art/foe";
 import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
-import { motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
+import { changeOf, motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
 import type { FoeLook } from "./foelook";
 import { FIELD, FOE_SHADE, HUD } from "./skin";
@@ -36,6 +36,7 @@ const FRAME_MS = 33;                               // 約30コマ／秒（docs/q
 const LOW = 6;                                     // 手前の足先が、足もとの線より下へ出てよい量。名前の文字にかからないように
 const BLEND = 0.09;                                // 前の動きの途中から、次の動きへつなぐ秒数
 const RISE = 0.6, POP = 0.3, POP_FROM = 0.7, FADE_PART = 0.3;     // 起き上がる・ふくらんで現れるのにかける秒数、ふくらみ始めの大きさ（1がふだん）、部品（火など）が消える・現れるのにかける秒数
+const GROW = 1.6, GATHER = 16;                     // 大きさが変わる速さ（1秒あたり。骨玉）、ばらばらの部品が集まるときに、とちゅうで浮き上がる高さ
 type M = [number, number, number, number, number, number];
 type Pose = Record<string, Required<Omit<Move, "to">>>;
 type Spot = Pose[string];
@@ -48,6 +49,13 @@ const turn = (v: Spot, ax: number, ay: number): M =>
     const c = Math.cos(v.r * Math.PI / 180) * v.s, s = Math.sin(v.r * Math.PI / 180) * v.s;
     return [c * v.w, s * v.w, -s * v.h, c * v.h, ax + v.x - c * v.w * ax + s * v.h * ay, ay + v.y - s * v.w * ax - c * v.h * ay];
 };
+/** 置き方 a から b へ、割合 e だけ進んだ所。部品のまん中（x, y）の場所・向き・大きさを、別々に進める（数をそのまま混ぜると、回るとちゅうで、つぶれて見える） */
+function between(a: M, b: M, e: number, x: number, y: number, high: number): M
+{
+    const [ax, ay] = at(a, x, y), [bx, by] = at(b, x, y), deg = (m: M): number => Math.atan2(m[1], m[0]) * 180 / Math.PI, size = (m: M): number => Math.hypot(m[0], m[1]);
+    const r = (deg(a) + near(deg(b) - deg(a)) * e) * Math.PI / 180, k = size(a) + (size(b) - size(a)) * e, c = Math.cos(r) * k, s = Math.sin(r) * k;
+    return [c, s, -s, c, ax + (bx - ax) * e - c * x + s * y, ay + (by - ay) * e - high * 4 * e * (1 - e) - s * x - c * y];
+}
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 部品の先。byEnd なら、先（end）の分かっている部品は、その場所。無ければ、軸からいちばん遠い角 */
@@ -86,6 +94,17 @@ function aimed(a: FoeArt, m: FoeMotion): FoeMotion
     return { ...m, ...(m.base ? { base: fix(m.base) } : {}), keys: m.keys.map(k => ({ ...k, p: fix(k.p) })) };
 }
 
+/** 力が抜けている構え（slump）のまま受けるダメージの動き：その構えの姿勢に、ダメージの動きを足す。立ち姿から始めると、床に落ちた棺やころんだ獣が、当たるたびに起き上がって見える */
+function onTop(low: FoePose, m: FoeMotion): FoeMotion
+{
+    const sum = (p: FoePose): FoePose => Object.fromEntries([...new Set([...Object.keys(low), ...Object.keys(p)])].map(n =>
+    {
+        const a = low[n] ?? {}, b = p[n] ?? {}, add = (k: "r" | "x" | "y"): number => (a[k] ?? 0) + (b[k] ?? 0), times = (k: "s" | "h" | "w"): number => (a[k] ?? 1) * (b[k] ?? 1);
+        return [n, { r: add("r"), x: add("x"), y: add("y"), s: times("s"), h: times("h"), w: times("w") }];
+    }));
+    return { ...m, base: sum(m.base ?? {}), keys: m.keys.map(k => ({ ...k, p: sum(k.p) })) };
+}
+
 /** 部品1つの絵（body）と、まわりのうすい光（glow）。毎こま光をぼかし直すと重いので、始めに1回だけ作っておく */
 interface Skin { body: HTMLCanvasElement; glow: HTMLCanvasElement }
 const GLOW = 3;                                    // 光の絵は、縦横 3分の1 の細かさで持つ（ぼけているので、粗くても分からない）
@@ -119,6 +138,7 @@ const HANGING: Record<string, [string, ...string[]][]> = {
     eye: [["armL", "armL"], ["thighL", "thighL"], ["thighM", "thighM"], ["thighR", "thighR"], ["armR", "armR"]],
     stone: [["armL", "foreL"], ["armR", "foreR"]],
     maid: [["armL", "itemL", "foreL"], ["armR", "itemR", "foreR"], ["itemR", "itemR"]],
+    wraith: [["armL", "foreL"]],
 };
 /** 外れて落ちる部品の、外れた瞬間の置き方と、落ち方 */
 interface Dropped { m: M; mid: number[]; x: number; r: number; y1: number; up: number; fall: number; high: number }
@@ -156,11 +176,14 @@ export class FoeActor
     private next: { name: string; wait: number } | null = null;    // 少し待ってから始める動き（受ける側の用意に合わせる）
     private stance = "idle";                                       // 何もしていないときの動き（次に大技を出すときは ready。ほかは foelook.ts）
     private soft = 0;                                              // 起き上がるときの、つなぎの秒数（ふつうは 0）
+    private strewn: Map<number, M> | null = null;                  // 起き上がる前に、床に散らばっていた部品の場所（そこから、体へ集まる）
+    private big = 1; private bigTo = 1;                            // いまの大きさと、なりたい大きさ（1＝そのまま。骨玉）
 
     /** show＝画面での大きさ（1＝そのまま）。小さく出す敵は、その分だけ小さい canvas に描く（群れでも軽いように） */
     constructor(readonly id: string, im: HTMLImageElement, motions: Record<string, FoeMotion> = motionsOf(id), show = 1)
     {
-        const a = artOf(id); this.motions = Object.fromEntries(Object.entries(motions).map(([n, m]) => [n, aimed(a, m)]));
+        const a = artOf(id), all0 = Object.fromEntries(Object.entries(motions).map(([n, m]) => [n, aimed(a, m)])), { slump, hurt } = all0;
+        this.motions = slump?.base && hurt ? { ...all0, hurtLow: onTop(slump.base, hurt) } : all0;
         const p = a.parts[0] as FoePart, st = styleOf(id);
         this.low = a.parts.map(q => q.up < 0 && !/^(thigh|shin)/.test(q.n) ? q.y + q.h / a.k : LOW); this.shown = a.parts.map(() => 1); this.hide([], true);
         this.size = st.size; this.slow = st.slow ?? 1;
@@ -196,35 +219,41 @@ export class FoeActor
         if (this.motion) { this.mt = Math.random() * this.motion.len; this.from = null; }      // 群れの息が、そろわないように
     }
 
-    get moving(): boolean { return this.next !== null || this.motion !== null && !(this.motion.stay && this.mt >= lengthOf(this.motion)) || this.shown.some((v, i) => v !== this.aim(i)); }
+    get moving(): boolean { return this.next !== null || this.motion !== null && !(this.motion.stay && this.mt >= lengthOf(this.motion)) || this.big !== this.bigTo || this.shown.some((v, i) => v !== this.aim(i)); }
     private aim(i: number): number { return this.hidden.has((artOf(this.id).parts[i] as FoePart).n) ? 0 : 1; }
     /** 見せない部品を決める（消えた火・まだ食べていないカードなど）。now＝少しずつでなく、すぐ変える */
     hide(names: readonly string[], now = false): void { this.hidden = new Set([...names, ...(styleOf(this.id).hide ?? [])]); if (now) this.shown = this.shown.map((_, i) => this.aim(i)); }
+    /** 大きさを変える（1＝そのまま。骨玉は、体力で変わる）。now＝少しずつでなく、すぐ変える */
+    grow(size: number, now = false): void { this.bigTo = size; if (now) this.big = size; }
+    get scale(): number { return this.big; }
     /** 小さい所から、ふくらんで現れる（くっついた・分かれた敵） */
     pop(): void { this.from = { root: { ...REST, s: POP_FROM } }; this.bt = 0; this.soft = POP; }
-    /** 倒れていた敵が、起き上がる（もどってくるボス） */
-    rise(): void { this.next = null; this.start(this.motions[this.stance] ?? null); this.soft = RISE; }
+    /** 倒れていた敵が、起き上がる（もどってくるボス・骨の山）。外れて落ちた部品も、体へもどる */
+    rise(): void { const lying = this.loosened(); this.next = null; this.start(this.motions[this.stance] ?? null); this.soft = RISE; this.strewn = lying.size ? lying : null; }
     /** 倒れる。over＝もう倒れたあと（途中から画面に出したとき）。かかる秒数を返す */
-    fall(over: boolean): number { this.next = null; this.start(this.motions.down ?? null); if (over && this.motion) { this.mt = lengthOf(this.motion); this.from = null; } return this.motion ? lengthOf(this.motion) : 0; }
+    fall(over: boolean): number { this.next = null; this.start((this.stance === "slump" ? this.motions.downLow : undefined) ?? this.motions.down ?? null); if (over && this.motion) { this.mt = lengthOf(this.motion); this.from = null; } return this.motion ? lengthOf(this.motion) : 0; }
     motionOf(name: string): FoeMotion | null { return this.motions[name] ?? null; }
     motionLength(name: string): number { const m = this.motions[name]; return m ? lengthOf(m) : 0; }
     /** 動きを始める。表に無い名前なら、何もしない */
     get attacking(): boolean { return this.next !== null || this.motion !== null && (this.motion === this.motions.attack || this.motion === this.motions.skill); }
     /** wait＝始めるまで待つ秒数。その間は、いまの構えのまま */
     play(name: string, wait = 0): FoeMotion | null { const m = this.motions[name]; if (m && wait > 0) this.next = { name, wait }; else if (m) this.start(m); return m ?? null; }
-    private start(m: FoeMotion | null): void { this.soft = 0; this.from = this.motion ? this.pose() : null; for (const v of Object.values(this.from ?? {})) v.r = near(v.r); this.bt = 0; this.motion = m; this.mt = 0; this.dropped.clear(); }
+    private start(m: FoeMotion | null): void { this.soft = 0; this.from = this.motion ? this.pose() : null; for (const v of Object.values(this.from ?? {})) v.r = near(v.r); this.bt = 0; this.motion = m; this.mt = 0; this.dropped.clear(); this.strewn = null; }
+    /** ダメージを受けた。力が抜けている間は、その構えのまま揺れる */
+    ouch(): void { this.play(this.stance === "slump" && this.motions.hurtLow ? "hurtLow" : "hurt"); }
     /** 待っている間の構え（ready＝次に大技を出すので力をためる、wide＝口を開けている、sleep＝眠っている）。その敵に無い構えは idle。ほかの動きの途中なら、終わってから変わる */
     stand(name: string): void { const was = this.stance; this.stance = this.motions[name] ? name : "idle"; if (was !== this.stance && !this.next && this.motion === this.motions[was]) this.play(this.stance); }
 
     step(dt: number): void
     {
         this.shown = this.shown.map((v, i) => { const to = this.aim(i), d = dt / FADE_PART; return Math.abs(to - v) <= d ? to : v + Math.sign(to - v) * d; });
+        this.big = Math.abs(this.bigTo - this.big) <= GROW * dt ? this.bigTo : this.big + Math.sign(this.bigTo - this.big) * GROW * dt;
         if (this.next && (this.next.wait -= dt) <= 0) { const { name } = this.next; this.next = null; this.play(name); }
         const m = this.motion;
         if (!m) return;
         this.bt += dt; this.mt += m.loop ? dt / this.slow : dt;
         if (m.loop) this.mt %= m.len;
-        else if (this.mt >= lengthOf(m) && !m.stay) { this.motion = null; this.play(this.stance); this.from = {}; }      // 立ち姿から、つないで始める
+        else if (this.mt >= lengthOf(m) && !m.stay) { const low = m === this.motions.hurtLow; this.motion = null; this.play(this.stance); this.from = low ? null : {}; }      // 立ち姿から、つないで始める（力が抜けている構えのまま受けたときは、もうその姿勢にいる）
     }
 
     /** いまの、部品すべての動き。lag のある部品は、その分だけ前の瞬間の姿勢になる */
@@ -257,7 +286,10 @@ export class FoeActor
     private place(base: M, pose: Pose, lift = 0): M[]
     {
         const a = artOf(this.id), rest = REST, root = mul([base[0], base[1], base[2], base[3], base[4], base[5] - lift], turn(pose.root ?? rest, 0, 0)), done: (M | undefined)[] = [], bent = new Map<number, Spot>();
-        const free = this.loosened(), world = (i: number): M => free.get(i) ? mul(base, free.get(i) as M) : done[i] ??= (p => mul(p.up >= 0 ? world(p.up) : p.n === "floor" ? base : root, turn(bent.get(i) ?? pose[p.n] ?? rest, p.at[0] ?? 0, p.at[1] ?? 0)))(a.parts[i] as FoePart);      // floor＝床の小石など。体が跳んでも、床に残る
+        const free = this.loosened(), back = this.strewn && this.bt < RISE ? EASES.both(this.bt / RISE) : 1;
+        const hung = (i: number): M => (p => mul(p.up >= 0 ? world(p.up) : p.n === "floor" ? base : root, turn(bent.get(i) ?? pose[p.n] ?? rest, p.at[0] ?? 0, p.at[1] ?? 0)))(a.parts[i] as FoePart);      // floor＝床の小石など。体が跳んでも、床に残る
+        const gathered = (i: number): M => { const from = back < 1 ? this.strewn?.get(i) : undefined, p = a.parts[i] as FoePart, to = hung(i); return from ? between(mul(base, from), to, back, p.x + p.w / a.k / 2, p.y + p.h / a.k / 2, GATHER * base[3]) : to; };
+        const world = (i: number): M => free.get(i) ? mul(base, free.get(i) as M) : done[i] ??= gathered(i);
         // 踏み込みで後ろ足が届かなくなるときは、足を引きずらずに、腰を落とす
         const trunk = a.parts.findIndex(p => p.n === "torso");
         let drop = 0;
@@ -290,7 +322,7 @@ export class FoeActor
         if (this.motion?.lie && lift === 0)
         {
             const held = (i: number): boolean => i < 0 || ((a.parts[i] as FoePart).n !== "floor" && !free.has(i) && !this.arms.some(g => g.arm === i) && held((a.parts[i] as FoePart).up));      // 外れて落ちた部品は、もう床の上にある
-            const over = Math.max(0, ...a.parts.map((_, i) => held(i) ? lowest(a, i, world(i)) - (base[3] * Math.max(LOW, this.low[i] ?? 0) + base[5]) : 0));
+            const over = Math.max(0, ...a.parts.map((_, i) => held(i) ? lowest(a, i, world(i)) - (base[3] * (Math.max(LOW, this.low[i] ?? 0) + (this.motion?.sink ?? 0)) + base[5]) : 0));
             if (over > 0) return this.place(base, pose, over);
         }
         // 垂らした長い腕と、振り下ろした武器。ふだんの攻撃では、武器が床をかすめて通るので、右腕は倒れるときだけ、武器は大技と倒れるときだけ
@@ -370,7 +402,7 @@ export class FoeActor
     {
         const a = artOf(this.id), g = this.canvas.getContext("2d"), d = this.d;
         if (!g) return;
-        const pose = this.pose(), at = this.place([d, 0, 0, d, this.ox * d, this.oy * d], pose);
+        const pose = this.pose(), e = d * this.big, at = this.place([e, 0, 0, e, this.ox * d, this.oy * d], pose);
         this.lean = (pose.root?.x ?? 0) + (pose.torso?.x ?? 0) * 0.7;
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height);
         // 先に光を全部描いてから、部品を重ねる（部品の上に、となりの部品の光がかからない）
@@ -405,6 +437,12 @@ export function foeTop(id: string, s: FoeSpot): { x: number; y: number }
     return h ? { x: cx + (h.x + h.w / a.k / 2) / 2 * k, y: cy + Math.min(h.y, top + OVER) * k } : { x: cx, y: cy + top * k };
 }
 
+/** 立ち姿の、左の端と右の端（舞台の座標） */
+export function foeSpan(id: string, s: FoeSpot): [number, number]
+{
+    const { a, k, cx } = stand(id, s);
+    return [cx + (a.box[0] ?? 0) * k, cx + (a.box[2] ?? 0) * k];
+}
 /** 飛ばした物が当たる所。こちらを向いた側（足の左端）の、体の高さのまん中 */
 export function foeHit(id: string, s: FoeSpot): [number, number]
 {
@@ -418,14 +456,16 @@ export function foeHit(id: string, s: FoeSpot): [number, number]
  */
 export function foeHtml(foe: { slot: number; hp: number; fight: string; look: FoeLook & { id: string } }, spot: FoeSpot): string
 {
-    const { id, stance, hide, act, call } = foe.look, { a, k, cx, cy } = stand(id, spot), [gl = 0, gr = 0] = a.ground, sw = (gr - gl) * FOE_SHADE.scale + FOE_SHADE.add;
+    const { id, stance, hide, act, call, size = 1 } = foe.look, { a, k, cx, cy } = stand(id, spot), [gl = 0, gr = 0] = a.ground, sw = (gr - gl) * FOE_SHADE.scale + FOE_SHADE.add;
     const px = (n: number): string => (n * k).toFixed(1) + "px";
-    return '<div class="abs foe" data-foe="' + id + '" data-slot="' + foe.slot + '" data-hp="' + Math.max(0, foe.hp) + '" data-fight="' + foe.fight + '" data-move="' + act + '" data-call="' + call + '" data-stance="' + stance + '" data-hide="' + hide.join(" ") + '" data-k="' + k.toFixed(4) + '" style="left:' + cx.toFixed(1) + "px;top:" + cy.toFixed(1) + 'px">' +
+    return '<div class="abs foe" data-foe="' + id + '" data-slot="' + foe.slot + '" data-hp="' + Math.max(0, foe.hp) + '" data-fight="' + foe.fight + '" data-move="' + act + '" data-call="' + call + '" data-stance="' + stance + '" data-hide="' + hide.join(" ") + '" data-size="' + size.toFixed(3) + '" data-k="' + k.toFixed(4) + '" style="left:' + cx.toFixed(1) + "px;top:" + cy.toFixed(1) + 'px">' +
         '<i style="left:' + px((gl + gr) / 2 - sw / 2) + ";top:" + px(-sw * FOE_SHADE.up) + ";width:" + px(sw) + ";height:" + px(sw * FOE_SHADE.h) + '"></i></div>';
 }
 
-/** 画面に出ている敵。act＝次の番の動き（何もしないなら空）、call＝大技の名前、k＝画面での大きさ、shade＝影 */
-interface OnStage { actor: FoeActor; hp: number; fight: string; act: string; call: string; k: number; box: HTMLElement; shade: HTMLElement | null }
+/** 敵1体の絵。now＝いま見せている絵、next＝姿が変わるとちゅうの、このあと見せる絵（前の姿が倒れ終わるまで待っている）、old＝その間の、前の姿の場所と大きさ */
+interface Show { now: FoeActor; next: FoeActor | null; old: { x: number; y: number; k: number } }
+/** 画面に出ている敵。id＝その敵の id（姿が変わるとちゅうは、変わったあとの id）、act＝次の番の動き（何もしないなら空）、call＝大技の名前、k＝画面での大きさ、shade＝影。画面を作り直すたびに新しく作るが、show は、同じ敵なら使い続ける */
+interface OnStage { id: string; show: Show; readonly actor: FoeActor; hp: number; fight: string; act: string; call: string; k: number; box: HTMLElement; shade: HTMLElement | null }
 const images = new Map<string, HTMLImageElement>();
 const foes = new Map<number, OnStage>();
 const ACT_SEE = 0.3;                               // 攻撃でない行動だけの番に、次へ進むまで待つ秒数（守る・火をともすなどが、見えないまま終わらないように）
@@ -483,14 +523,36 @@ function paint(f: OnStage): void
 {
     f.box.classList.toggle("near", f.actor.attacking);      // 踏み込んだ敵が、ほかの絵に隠れないように。頭の上の印も、この間だけ消す（style.css）
     f.actor.draw();
-    if (f.shade) f.shade.style.transform = "translateX(" + (f.actor.lean * f.k).toFixed(1) + "px)";
+    if (f.shade) f.shade.style.transform = "translateX(" + (f.actor.lean * f.k).toFixed(1) + "px)" + (f.actor.scale !== 1 ? " scale(" + f.actor.scale.toFixed(3) + ")" : "");
+}
+
+/** 絵を、枠に入れる。k＝画面での大きさ、dx・dy＝枠の場所からのずれ */
+function hang(box: HTMLElement, actor: FoeActor, k: number, dx = 0, dy = 0): void
+{
+    const c = actor.canvas, [l = 0, t = 0, r = 0, b = 0] = actor.area;
+    c.style.cssText = "left:" + (l * k + dx) + "px;top:" + (t * k + dy) + "px;width:" + (r - l) * k + "px;height:" + (b - t) * k + "px";
+    if (c.parentElement !== box) { box.querySelectorAll("canvas").forEach(e => e.remove()); box.append(c); }
+}
+/** 姿が変わるとちゅうなら、すぐに、新しい姿にする */
+function settle(f: OnStage): void
+{
+    if (!f.show.next) return;
+    f.show.now = f.show.next; f.show.next = null;
+    hang(f.box, f.actor, f.k); f.actor.pop(); paint(f);
+}
+/** 前の姿が倒れてから、新しい姿がふくらんで現れる（骨の山になる・まゆが破れて蛾になる・棺が落ちて主が起きる）。wait＝倒れ始めるまでの秒数（自分の攻撃が当たる瞬間） */
+function change(slot: number, show: Show, wait: number): void
+{
+    const { next } = show, now = (): OnStage | undefined => { const f = foes.get(slot); return f?.show === show && show.next === next ? f : undefined; };      // とちゅうで画面を作り直しても、続きを出す。戦いが終わったら、何もしない
+    window.setTimeout(() => { const f = now(); if (!f) return; f.actor.fall(false); flash(f, f.actor.motionOf("down")); wake(); }, wait * 1000);
+    window.setTimeout(() => { const f = now(); if (f) { settle(f); wake(); } }, (wait + show.now.motionLength("down")) * 1000);
 }
 
 const LIE_SEC = 0.2, FADE_SEC = 0.3;                // 倒れたまま見せておく秒数と、うすくなる秒数
 /** 倒れる動きを、wait 秒後に始める。倒れ終わって少ししてから、el を to までうすくする。全部で何秒かかるかを返す */
 function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
 {
-    f.hp = 0;
+    f.hp = 0; settle(f);
     for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i]?.who === f.actor && (flashes[i]?.t ?? 0) < 0) flashes.splice(i, 1);      // 攻撃する前に、出血などで倒れた：まだ出していない光は出さない
     const lying = f.actor.motionLength("down") + LIE_SEC, sec = lying + FADE_SEC;
     window.setTimeout(() => { f.actor.fall(false); flash(f, f.actor.motionOf("down")); wake(); }, wait * 1000);
@@ -501,7 +563,7 @@ function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
 /** 体力が f.hp まで減った敵に、wait 秒後に、ダメージか倒れる動きをさせる */
 function ouch(f: OnStage, wait: number): void
 {
-    if (f.hp > 0) window.setTimeout(() => { f.actor.play("hurt"); wake(); }, wait * 1000);
+    if (f.hp > 0) window.setTimeout(() => { if (!f.show.next) f.actor.ouch(); wake(); }, wait * 1000);
     else { const el = f.box.parentElement ?? f.box, o = Number(el.style.opacity); fell(f, wait, el, o > 0 && o < 1 ? o : FIELD.dead); }      // 群れの1体。名前や体力の枠ごと、うすくする。画面を作り直したあとなら、枠に、倒れたあとの濃さが付いている（app.ts の foesHtml。もどってくる敵は、「あと何番」を読めるように、うすくしすぎない）
 }
 /** 敵のターンの間に、出血・毒・反撃などで減った体力を、画面を作り直さずに見せる。hps＝敵ごとの、減ったあとの体力（undefined なら、いまのまま）。枠の数も直すのは、次に作り直したとき（mountFoes）に、もう1度痛がらないように */
@@ -525,13 +587,20 @@ export function mountFoes(hitDelay = 0): void
     {
         const id = box.dataset.foe ?? FALLBACK, slot = Number(box.dataset.slot), hp = Number(box.dataset.hp), k = Number(box.dataset.k), fight = box.dataset.fight ?? "", im = image(artId(id));
         if (!im.complete || !im.naturalWidth) continue;      // 読み込み中。終わったら、もう一度呼ばれる
-        const old = foes.get(slot), was = old?.fight === fight ? old : undefined, same = was && was.actor.id === id && was.k === k ? was : null;      // 体力は、増えることもある（傷をなおす敵・もどってくるボス）ので、戦いの印で見分ける
-        const f: OnStage = { actor: same?.actor ?? new FoeActor(id, im, undefined, k), hp, fight, act: box.dataset.move ?? "", call: box.dataset.call ?? "", k, box, shade: box.querySelector("i") }, c = f.actor.canvas, [l = 0, t = 0, r = 0, b = 0] = f.actor.area;
+        const old = foes.get(slot), was = old?.fight === fight ? old : undefined, same = was && was.id === id && was.k === k ? was : null;      // 体力は、増えることもある（傷をなおす敵・もどってくるボス）ので、戦いの印で見分ける
+        const how = !same && was && was.id !== id && hp > 0 && !calm() && was.box.dataset.stance !== "slump" ? changeOf(id) : undefined, fresh = same ? null : new FoeActor(id, im, undefined, k);      // もう床に落ちている棺は、もう一度落とさない
+        const spot = (e: HTMLElement, z: number): Show["old"] => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), k: z }), here = spot(box, k);
+        const show: Show = same?.show ?? (how === "fall" && was ? { now: was.actor, next: fresh, old: spot(was.box, was.k) } : { now: fresh as FoeActor, next: null, old: here });
+        const f: OnStage = { id, show, get actor() { return show.now; }, hp, fight, act: box.dataset.move ?? "", call: box.dataset.call ?? "", k, box, shade: box.querySelector("i") };
         foes.set(slot, f);
-        if (c.parentElement !== box) { c.style.cssText = "left:" + l * k + "px;top:" + t * k + "px;width:" + (r - l) * k + "px;height:" + (b - t) * k + "px"; box.append(c); }
-        f.actor.hide((box.dataset.hide ?? "").split(" "), !same || calm());
-        f.actor.stand(hp > 0 ? box.dataset.stance ?? "idle" : "idle");
+        if (show.next) hang(box, show.now, show.old.k, show.old.x - here.x, show.old.y - here.y);      // 倒れるまでは、前の姿を、前の場所と大きさのまま
+        else hang(box, f.actor, k);
+        const shown = show.next ?? show.now, at1 = !same || calm();
+        shown.hide((box.dataset.hide ?? "").split(" "), at1); shown.grow(Number(box.dataset.size ?? 1), at1);
+        shown.stand(hp > 0 ? box.dataset.stance ?? "idle" : "idle");
         if (!same && hp <= 0) f.actor.fall(true);
+        else if (how === "fall") change(slot, show, hitDelay);
+        else if (how === "rise") { f.actor.fall(true); f.actor.rise(); }
         else if (!same && was && !calm()) f.actor.pop();      // くっついた・分かれた敵が、急に入れかわって見えないように
         else if (same && same.hp <= 0 && hp > 0) f.actor.rise();
         if (same && hp < same.hp && !calm()) ouch(f, hitDelay);
@@ -556,6 +625,7 @@ export function foeMark(slot: number): Mark | null
  */
 export function foesAttack(ready = 0, at?: FxPlace["hero"]): { hit: number; skills: string[] }
 {
+    for (const f of foes.values()) settle(f);      // 姿が変わるとちゅうで「ターン終了」を押しても、前の姿で攻撃しないように
     const on = calm() ? [] : Array.from(foes.values()).filter(f => f.hp > 0 && f.act !== ""), moves = on.map(f => f.actor.motionOf(f.act)), first = Math.max(0, ...moves.map(m => m?.hit ?? (m ? ACT_SEE : 0)));
     const wait = first > 0 ? Math.max(0, ready - first) : 0, hit = first + wait;
     for (const f of on) flash(f, f.actor.play(f.act, wait), wait, at);

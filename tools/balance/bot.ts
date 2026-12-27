@@ -2,7 +2,7 @@
 // ずるはしない：山札の並びと運まかせの当たりはずれは、見えないものとして扱う（写しの山札は混ぜ直し、運まかせは平均で考える）。
 import {
     ACTIVES, ActiveFx, Battle, Card, CardDef, Foe, FoeState, PlayerBattle, Rng, Trait, activesOf, actsOf, alive, allDone, atkBonus, beginRound, canMerge, cardCost, cardDef, defeated, effDef,
-    endRound, endTurn, foeCount, foeDef, foeHp, foeSt, grabCost, isStuck, liveFoes, maxHpIn, mergeInHand, passiveSum, playCard, usePassive, wallOf,
+    allFled, cardStop, endRound, endTurn, foeCount, foeDef, foeHp, foeSt, grabCost, hardOf, liveFoes, maxHpIn, mergeInHand, orbOf, passiveSum, playCard, roadOf, stateOf, stepOf, stolenFrom, usePassive, wallOf,
 } from "../../src/core/index";
 
 /** beam＝何通りの続きを残して先読みするか（大きいほど上手）。sloppy＝見積もりのぶれ（人の見落としの代わり） */
@@ -13,7 +13,7 @@ export const SKILLS: Record<string, Skill> = {
     test: { name: "測定用", beam: 4, sloppy: 0 },                               // カード・パッシブを1つずつ比べるとき（速さと正確さの間を取った）
 };
 
-export type Act = { t: "card"; i: number; e?: number } | { t: "merge"; a: number; b: number } | { t: "skill"; k: ActiveFx };
+export type Act = { t: "card"; i: number; e?: number } | { t: "merge"; a: number; b: number } | { t: "skill"; k: ActiveFx } | { t: "pick"; i: number; k: number };
 const TURN_LIMIT = 80;                                                       // 1つの番に出せる枚数の見張り。これに当たったら「無限に続く」とみなす
 
 const copyFoe = (f: Foe): Foe => ({ ...f, ...(f.bleed ? { bleed: f.bleed.map(x => ({ ...x })) } : {}), ...(f.t ? { t: { ...f.t } } : {}) });      // t＝強みの、いまの状態（先読みで書き換わるので、写しを取る）
@@ -60,6 +60,14 @@ function ahead(tr: Trait, t: FoeState, x: number): FoeState
         case "fires": return { ...t, fire: ((t.fire ?? 0) + x) % n + 1 };                  // 消さなければ、4つたまって大技、そのあと1つから
         case "duo": return { ...t, half: true };                                             // 半分になると、命令が2つ同時に出る
         case "mirror": return { ...t, prev: x ? 9 : t.top ?? 0 };                          // 次の番は、この番のいちばん大きい一撃。その先は、ふつうのカード1枚くらい
+        // ---- 2階 ----
+        case "janken": case "beat": return { ...t, hits: 0, cards: 0 };                      // 勝てる・合わせられる分は、threat でまとめて割り引く
+        case "coil": return { ...t, lv: (t.lv ?? 0) + x };
+        case "flute": return { ...t, lv: ((t.lv ?? 0) + x) % (n + 1) };
+        case "bellows": return { ...t, was: x <= 1 ? t.took ?? 0 : 12 };
+        case "charge": return { ...t, trip: -9 };
+        case "march": return { ...t, lv: ((t.lv ?? 0) + x) % n };
+        case "choice": { const { pick: _, ...rest } = t; return x ? rest : t; }
         default: return t;
     }
 }
@@ -74,6 +82,13 @@ function threat(b: Battle, i: number, turns: number): number
     if (!tr) return plain();
     const pw = (f.pw ?? 100) / 100;
     if (tr.k === "order") return pw * ((tr.ok ?? 0) * 2 + (tr.ng ?? 0)) / 3;               // お触れは、3回に2回は守れるとみる
+    if (tr.k === "heap") return turns > (f.t?.lv ?? 0) ? 12 * pw : 0;                      // 起き上がるまでに壊せば、来ない
+    if (tr.k === "cocoon") { const left = (tr.turns ?? 0) - (b.turn - (f.t?.born ?? 1)); return turns > left ? 28 * pw * Math.min(1, (turns - left) / Math.max(1, turns)) : 0; }      // 羽化したあとの分
+    if (tr.k === "ball")                                                                   // 3番めに、玉の体力の分だけ来る。玉は、それまでに大きくなる
+    {
+        const k = orbOf(b), step = stepOf(b, i), grow = Math.max(0, 2 - step) * (tr.up ?? 0), now = k === undefined ? 0 : Math.max(0, foeHp(b, k).hp);
+        return plain() * 2 / 3 + Math.min(tr.n ?? 30, now + grow) * pw / 3;
+    }
     const n = Math.max(f.pat.length, Math.min(4, Math.ceil(turns))), st = foeSt(b, i), { weak, stun } = st, turn = b.turn, t = f.t;
     let sum = 0;
     delete st.weak; delete st.stun;
@@ -85,12 +100,26 @@ function threat(b: Battle, i: number, turns: number): number
     b.turn = turn; if (t) f.t = t; else delete f.t;
     if (weak !== undefined) st.weak = weak;
     if (stun !== undefined) st.stun = stun;
-    return sum / n + (tr.k === "bell" ? pw * (tr.dmg ?? 0) * 4 / (tr.n ?? 9) * 0.7 : 0);     // 鐘は、1番に4枚ほど出すとして、そのうち鳴る分
+    const avg = sum / n;
+    switch (tr.k)
+    {
+        case "bell": return avg + pw * (tr.dmg ?? 0) * 4 / (tr.n ?? 9) * 0.7;               // 鐘は、1番に4枚ほど出すとして、そのうち鳴る分
+        case "janken": return avg * 0.45;                                                   // 半分より多く勝てるとみる
+        case "beat": return avg * 0.8;
+        case "flute": return avg + pw * 3;                                                  // 眠くて、1枚しか出せない番の分
+        case "riposte": return avg + pw * (tr.dmg ?? 0) * 1.6;                              // 攻撃のカード1枚ごとに返ってくる分
+        case "coffin": return avg + 5 * pw;
+        case "march": return avg + (tr.big?.dmg ?? 0) * pw * up / Math.max(1, roadOf(b, tr));
+        default: return avg;
+    }
 }
+/** 番ごとに、どれくらいのダメージで、敵の強みが止まるか（ころぶ・ほどける）。届くなら、その分だけ来るダメージが減る */
+const calmed = (b: Battle, i: number, dpt: number): number => { const tr = foeDef(foeHp(b, i).id)?.trait, near = Math.min(1, dpt / Math.max(1, tr?.min ?? 1)); return tr?.k === "charge" ? 1 - near * 0.45 : tr?.k === "coil" ? 1 - near * 0.6 : 1; };
 /** 倒しきるまでに要るダメージ（体力に、強みで余分にかかる分を足す）。each＝1回に当てるダメージの、おおよその大きさ */
-function toFell(f: Foe, dpt: number, each: number, rough: number): number
+function toFell(b: Battle, i: number, dpt: number, each: number, rough: number): number
 {
-    const tr = foeDef(f.id)?.trait, wall = (f.block ?? 0) * 0.8;
+    const f = foeHp(b, i), tr = foeDef(f.id)?.trait, wall = (f.block ?? 0) * 0.8;
+    if (f.t?.minion && liveFoes(b).some(k => ["link", "coffin", "ball"].includes(foeDef(foeHp(b, k).id)?.trait?.k ?? ""))) return 0;      // もとの敵を倒せば、いっしょにくずれる
     if (!tr) return f.hp + wall;
     const part = Math.max(1, Math.ceil(f.max / Math.max(1, tr.n ?? 1)));
     switch (tr.k)
@@ -101,6 +130,14 @@ function toFell(f: Foe, dpt: number, each: number, rough: number): number
         case "cap": return f.hp * Math.max(1, dpt / (tr.n ?? 99)) + wall;                   // 1つの番に減る量の上限
         case "swarm": return f.hp * Math.max(1, Math.min(2.5, each / part)) + wall;         // 1回で1匹までなので、大きい一撃はむだになる
         case "mend": return f.hp * 1.3 + wall;
+        // ---- 2階 ----
+        case "rebuild": return f.hp + (foeDef(tr.to)?.max ?? 0) + wall;                     // 骨の山まで壊す
+        case "mist": return f.hp * (each >= (tr.n ?? 0) * 1.4 ? 1.1 : each >= (tr.n ?? 0) ? 1.4 : 2.4) + wall;
+        case "fluff": return f.hp + Math.min((f.t?.lv ?? tr.n ?? 0) * each * 0.5, f.hp) + wall;
+        case "fade": return f.hp * each / Math.max(1, each - hardOf(b, i) * 0.5) + wall;
+        case "antler": return f.hp + (f.t?.lv ?? tr.n ?? 0) * each * 0.6 + wall;
+        case "revive": return f.hp + (f.t?.spent || foeCount(b) > 1 ? 0 : f.max * (tr.pct ?? 50) / 100) + wall;
+        case "medic": return f.hp + Math.min(f.t?.lv ?? tr.n ?? 0, rough) * (tr.heal ?? 0) * 0.6 + wall;
         case "melt": return Math.max(1, f.hp - Math.ceil(f.max / Math.max(1, tr.turns ?? 1)) * Math.min(4, rough) * 0.7);      // 待てば、ひとりでに減る
         default: return f.hp + wall;
     }
@@ -153,6 +190,8 @@ function worth(b: Battle, c: Ctx): number
         v -= (b.st[p]?.pst?.used.length ?? 0) * 1.5;                           // 1戦に1回の力は、使いどきを選ぶ
     }
     if (up.length === 0) return LOST - c.w * live.reduce((n, i) => n + foeHp(b, i).hp, 0);
+    for (const p of up) v -= Math.min(30, stolenFrom(b, p)) * 0.25;                                   // ぬすまれたコイン
+    if (!live.length && allFled(b)) return WON + v - 8;                       // 逃げられた：ごほうびのカードが無い
     if (!live.length)                                                         // 守りを残して勝つと回復する力（頑丈）は、勝ったときに数える
     {
         for (const p of up) if ((b.st[p]?.block ?? 0) > 0) v += Math.min(passiveSum(b.st[p]?.pas, "winGuardHeal"), maxHpIn(b, p) - (b.hp[p] ?? 0));
@@ -163,15 +202,23 @@ function worth(b: Battle, c: Ctx): number
     const each = c.dpt / 3 / c.hits;                                          // 攻撃1回の、おおよその大きさ
     for (const i of live)
     {
-        const f = foeHp(b, i), st = foeSt(b, i), avg = threat(b, i, rough), po = st.poison ?? 0;
+        const f = foeHp(b, i), st = foeSt(b, i), avg = threat(b, i, rough) * calmed(b, i, c.dpt), po = st.poison ?? 0;
         let d = 0;
         for (let k = 0; k < Math.min(po, Math.ceil(rough)); k++) d += po - k;
         for (const x of st.bleed ?? []) d += x.dmg * Math.min(x.turns, rough + 0.5);
-        left += Math.max(1, toFell(f, c.dpt, each, rough) - d * 0.9 - (st.vulnNext ?? 0) * 1.5); inc += avg;
+        left += Math.max(1, toFell(b, i, c.dpt, each, rough) - d * 0.9 - (st.vulnNext ?? 0) * 1.5); inc += avg;
         soft += Math.min(st.weak ?? 0, rough) * avg * 0.28 + (st.stun ?? 0) * avg * 0.9;
         v -= avg * 0.4;                                                       // 敵の数を1体減らすと、来るダメージが減る
     }
     for (let i = 0; i < foeCount(b); i++) { const f = foeHp(b, i); if (f.hp <= 0 && f.t?.back) left += f.max * (foeDef(f.id)?.trait?.pct ?? 50) / 100 * 0.8; }      // 片方だけ倒したボスは、少しあとに、もどってくる
+    for (const i of live)                                                     // 生きているだけで、ほかの敵が倒れにくくなる・攻めるほど痛い敵
+    {
+        const tr = foeDef(foeHp(b, i).id)?.trait;
+        if (tr?.k === "shieldall") left += (tr.g ?? 0) * 0.7 * Math.min(8, rough);
+        if (tr?.k === "revive") for (let k = 0; k < foeCount(b); k++) { const o = foeHp(b, k); if (k !== i && !o.t?.raised && !o.t?.minion) left += o.max * (tr.pct ?? 50) / 100 * 0.7; }
+        if (tr?.k === "chain") v -= foeHp(b, i).hp * (tr.pct ?? 0) / 100 * 0.5;
+        if (tr?.k === "thief" && rough > (tr.turns ?? 5) - (b.turn - (foeHp(b, i).t?.born ?? 1))) v -= 5;                    // 間に合わず、逃げられそう
+    }
     let more = 0, once = 0, save = 0, last = 0;                                       // 1番ごとのダメージの＋／1回きりのダメージ／1番ごとに防ぐ分
     const n0 = up.length, energy = c.dpt / 3 / n0;                            // エネルギー1で出せるダメージ
     for (const p of up)
@@ -239,6 +286,7 @@ function applyTo(b: Battle, p: number, a: Act, rng: Rng): Battle | null
     const x = copyBattle(b);
     if (a.t === "merge") return mergeInHand(x, p, a.a, a.b) ? x : null;
     if (a.t === "skill") return usePassive(x, p, a.k, rng) ? x : null;
+    if (a.t === "pick") { stateOf(foeHp(x, a.i)).pick = a.k; return x; }
     const me = b.st[p] as PlayerBattle, c = me.hand[a.i] as Card, d = effDef(c), crit = c.a > 0 && !d?.gamble ? passiveSum(me.pas, "critPct") / 100 : 0;
     if (!d?.gamble && !crit) return playCard(x, p, a.i, rng, a.e) ? x : null;
     // 運まかせ・ときどき2倍になる攻撃：当たり・はずれの両方を試し、数字は平均、ほかは起きやすいほうを使う
@@ -259,8 +307,8 @@ function optionsOf(b: Battle, p: number): Act[]
     if (s.done || !alive(b).includes(p)) return out;
     s.hand.forEach((c, i) =>
     {
-        const k = (c.id ?? "") + "/" + c.a + "/" + c.g + "/" + c.n;
-        if (isStuck(c) || seen.has(k) || cardCost(b, p, c) > s.energy) return;
+        const k = (c.id ?? "") + "/" + c.a + "/" + c.g + "/" + c.n + (c.tie ? "t" : "");
+        if (seen.has(k) || cardCost(b, p, c) > s.energy || cardStop(b, p, c)) return;
         seen.add(k);
         const d = effDef(c), aimed = (c.a > 0 || d?.bleed || d?.poison || d?.weak || d?.stun || d?.revHeal || d?.blockAtk || d?.gate || d?.poisonDmg || d?.bleedBurst || d?.extendBleed) && !d?.aoe;
         if (!aimed || live.length < 2) out.push({ t: "card", i }); else for (const e of live) out.push({ t: "card", i, e });
@@ -277,6 +325,7 @@ function optionsOf(b: Battle, p: number): Act[]
             done.add(k); out.push({ t: "merge", a: i, b: j });
         }
     }
+    for (const i of liveFoes(b)) if (foeDef(foeHp(b, i).id)?.trait?.k === "choice" && !foeHp(b, i).t?.pick) out.push({ t: "pick", i, k: 1 });      // 運び屋の道具：もう片方を選ぶ
     for (const { k } of activesOf(s.pas)) if (ACTIVES.includes(k) && !s.pst?.used.includes(k) && !s.pst?.arm.includes(k)) out.push({ t: "skill", k });
     return out;
 }
@@ -287,7 +336,7 @@ function canFinish(b: Battle, p: number): boolean
     if (!Array.from({ length: foeCount(b) }, (_, i) => foeHp(b, i)).some(f => f.hp <= 0 && f.t?.back)) return false;
     const s = b.st[p] as PlayerBattle, bo = atkBonus(b, p);
     let e = s.energy, dmg = 0;
-    for (const x of [...s.hand].sort((u, w) => w.a - u.a)) if (x.a > 0 && !isStuck(x) && cardCost(b, p, x) <= e) { e -= cardCost(b, p, x); dmg += (x.a + bo) * (effDef(x)?.hits ?? 1); }
+    for (const x of [...s.hand].sort((u, w) => w.a - u.a)) if (x.a > 0 && !cardStop(b, p, x) && cardCost(b, p, x) <= e) { e -= cardCost(b, p, x); dmg += (x.a + bo) * (effDef(x)?.hits ?? 1); }
     return liveFoes(b).reduce((n, i) => n + foeHp(b, i).hp + (foeHp(b, i).block ?? 0), 0) <= dmg;
 }
 
@@ -297,13 +346,14 @@ function potential(b: Battle, p: number, c: Ctx): number
     if (canFinish(b, p)) return 900;                                          // 勝ちが決まる枝（1000）の次に、先に調べる
     const s = b.st[p] as PlayerBattle;
     let need = 0;
-    for (const x of s.hand) if (!isStuck(x)) need += Math.max(0.3, cardCost(b, p, x));
+    const free = s.ail?.lull === undefined ? 99 : Math.max(0, s.ail.lull - (s.pst?.n ?? 0));                                              // 眠い番に、あと何枚出せるか
+    for (const x of s.hand) if (!cardStop(b, p, x) || (x.a <= 0 && !x.lock && free > 0)) need += Math.max(0.3, cardCost(b, p, x));        // さそい灯の番は、守りのカードも、攻撃のあとに出せる
     // miss＝最初の1回をかわす敵。かわさせただけでは体力が減らないので、「次が当たるようになった」分を、ここで足す（足さないと、その先を調べずに、守ってばかりになる）
     const per = c.w * c.dpt / 3 / Math.max(1, alive(b).length), miss = liveFoes(b).reduce((n, i) => n + (foeHp(b, i).t?.dodge ?? 0), 0) / Math.max(1, liveFoes(b).length);
-    return -miss * per * 3 + per * 0.9 * Math.min(s.energy + (s.free ? 6 : 0), need) + per * 0.1 * Math.min(8, s.hand.length);
+    return -miss * per * 3 + per * 0.9 * Math.min(s.energy + (s.free ? 6 : 0), need, free * 1.5) + per * 0.1 * Math.min(8, s.hand.length);
 }
 /** 強みの状態のうち、同じ手札・同じ体力でも、出した順番で変わるもの */
-const mood = (f: Foe): string => (f.t || f.block ? [f.block ?? 0, f.t?.lock ?? 0, f.t?.fire ?? 0, f.t?.hits ?? 0, f.t?.top ?? 0, f.t?.beat ?? 0, f.t?.wall ?? 0, f.t?.hold ?? 0, f.t?.ring ? 1 : 0].join(".") : "");
+const mood = (f: Foe): string => (f.t || f.block ? [f.block ?? 0, f.t?.lock ?? 0, f.t?.fire ?? 0, f.t?.hits ?? 0, f.t?.top ?? 0, f.t?.beat ?? 0, f.t?.wall ?? 0, f.t?.hold ?? 0, f.t?.ring ? 1 : 0, f.t?.lv ?? 0, f.t?.cards ?? 0, f.t?.trip ?? 0, f.t?.pick ?? 0, f.t?.took ?? 0, f.t?.bars ?? 0, JSON.stringify(f.t?.seen ?? "")].join(".") : "");
 const signature = (b: Battle, p: number): string =>
 {
     const s = b.st[p] as PlayerBattle;
@@ -371,7 +421,7 @@ export function fight(b: Battle, k: Skill, seed: number): FightResult
         for (const p of [...b.ps])
         {
             if (defeated(b)) break;
-            const n = playTurn(() => b, p, k, c, brain, a => (a.t === "card" ? playCard(b, p, a.i, rng, a.e) : a.t === "merge" ? mergeInHand(b, p, a.a, a.b) : usePassive(b, p, a.k, rng)));
+            const n = playTurn(() => b, p, k, c, brain, a => (a.t === "card" ? playCard(b, p, a.i, rng, a.e) : a.t === "merge" ? mergeInHand(b, p, a.a, a.b) : a.t === "pick" ? (stateOf(foeHp(b, a.i)).pick = a.k) === a.k : usePassive(b, p, a.k, rng)));
             maxPlays = Math.max(maxPlays, n);
             if (n >= TURN_LIMIT) loop = true;
             endTurn(b, p);
@@ -382,6 +432,6 @@ export function fight(b: Battle, k: Skill, seed: number): FightResult
         if (r.lost || defeated(b)) break;
         beginRound(b, rng, {});
     }
-    const foe = Array.from({ length: foeCount(b) }, (_, i) => Math.max(0, foeHp(b, i).hp)).reduce((n, x) => n + x, 0) / full;
-    return { win: defeated(b), hp: b.ps.map(p => Math.max(0, b.hp[p] ?? 0)), foe, turns: turns + 1, maxPlays, loop };
+    const foe = allFled(b) ? 0.5 : Array.from({ length: foeCount(b) }, (_, i) => Math.max(0, foeHp(b, i).hp)).reduce((n, x) => n + x, 0) / full;
+    return { win: defeated(b) && !allFled(b), hp: b.ps.map(p => Math.max(0, b.hp[p] ?? 0)), foe, turns: turns + 1, maxPlays, loop };
 }

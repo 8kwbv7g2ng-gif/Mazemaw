@@ -1,5 +1,5 @@
-import { Card, isStuck } from "./cards";
-import { Battle, EnemySpec, beginRound, defeated, endRound, endTurn, mergeInHand, newBattle, playCard, joinBattle } from "./battle";
+import { Card } from "./cards";
+import { Battle, EnemySpec, beginRound, cardStop, defeated, endRound, endTurn, mergeInHand, newBattle, playCard, joinBattle } from "./battle";
 import { foeHps } from "./field";
 import { pickFoe } from "./traits";
 import { Rng } from "./rng";
@@ -28,9 +28,9 @@ export function runFight(seed: number, deck: readonly Card[], b: Battle, startHp
         while (s.energy > 0 && s.hand.length > 0 && !defeated(b))
         {
             let k = -1, best = -1;
-            s.hand.forEach((c, i) => { if (!isStuck(c) && c.a > best) { best = c.a; k = i; } });
-            if (best <= 0) k = s.hand.findIndex(c => !isStuck(c));
-            if (k < 0 || !playCard(b, 0, k, undefined, pickFoe(b))) break;                    // 鍵のかかった札・じゃまな札しか残っていない
+            s.hand.forEach((c, i) => { if (!cardStop(b, 0, c) && c.a > best) { best = c.a; k = i; } });
+            if (best <= 0) k = s.hand.findIndex(c => !cardStop(b, 0, c));
+            if (k < 0 || !playCard(b, 0, k, undefined, pickFoe(b))) break;                    // 出せない札（鍵・じゃまな札・眠い など）しか残っていない
         }
         if (defeated(b)) { note(); return { win: true, hp: b.hp[0] as number, turns: b.turn }; }
         endTurn(b, 0);

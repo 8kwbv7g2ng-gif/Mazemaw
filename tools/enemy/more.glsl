@@ -231,18 +231,24 @@ void bowl(vec3 p, vec3 c, float r, float fire, int part)
     else for (int i = 0; i < 3; i++) { float t = float(i); if (put(tubeD(p, c + vec3(0.05 * t - 0.05, 0.05, 0.0), c + vec3(0.10 - 0.08 * t, 0.22, 0.0), c + vec3(-0.04 + 0.06 * t, 0.36 + 0.05 * t, 0.0), 0.016, 0.005), 27.0, part)) rGroove = 0.0; }
 }
 /** 棺のかつぎ手（探検隊のがい骨）。c＝足もと、k＝大きさ、st＝歩幅の向き */
-void bearer(vec3 p, vec3 c, float k, float st, int body, int leg, int arm, int head)
+void bearer0(vec3 p, vec3 c, float k, float st, int body, int thR, int shR, int thL, int shL, int armR, int foreR, int armL, int foreL, int head)
 {
-    vec3 q = (p - c) / k; gK = k; if (far((capsule(q, vec3(0.0, 0.1, 0.0), vec3(0.0, 1.5, 0.0), 0.55, 0.45)) * k, body)) { gK = 1.0; return; }
+    vec3 q = (p - c) / k; float f = capsule(q, vec3(0.0, 0.1, 0.0), vec3(0.0, 1.5, 0.0), 0.55, 0.45) * k; if (f > 0.14) { if (f < R.x) R = vec2(f, 13.0); return; }      // どの部品だけを描くときも、遠さを置く（置かないと、光線が通りすぎる）
+    gK = k;
     for (int i = 0; i < 2; i++)
     {
         float s = i == 0 ? 1.0 : -1.0, z = st * s; vec3 a = vec3(s * 0.10, 0.78, 0.0), b = vec3(s * 0.14, 0.45, -0.10 - 0.16 * z), e = vec3(s * 0.14, 0.085, 0.06 - 0.26 * z); if (z < 0.0) { b.z = 0.02; e = vec3(s * 0.14, 0.11, 0.34); }
-        if (on(leg)) { put(min(capsule(q, a, b, 0.036, 0.030), min(length(q - b) - 0.050, capsule(q, b, e, 0.030, 0.026))), 6.0, leg); put(min(capsule(q, e, e + vec3(0.0, -0.045, -0.10), 0.040, 0.034), capsule(q, e + vec3(0.0, -0.045, -0.10), e + vec3(0.0, -0.060, -0.19), 0.034, 0.018)), 12.0, leg); put(max(capsule(q, mix(b, e, 0.55), e, 0.050, 0.052), -1.0), 12.0, leg); }
-        vec3 sh = vec3(s * 0.20, 1.22, 0.0), el = vec3(s * 0.38, 1.02, -0.10), ha = vec3(s * 0.27, 1.27, -0.20); if (on(arm)) { put(min(capsule(q, sh, el, 0.034, 0.028), min(length(q - el) - 0.044, capsule(q, el, ha, 0.028, 0.024))), 6.0, arm); put(ell(q - ha - vec3(0.0, 0.03, 0.0), vec3(0.050, 0.055, 0.060)), 6.0, arm); }
+        int U = i == 0 ? thR : thL, L = i == 0 ? shR : shL, A = i == 0 ? armR : armL, F = i == 0 ? foreR : foreL;
+        put(capsule(q, a, b, 0.036, 0.030), 6.0, U);
+        if (on(L)) { put(min(length(q - b) - 0.050, capsule(q, b, e, 0.030, 0.026)), 6.0, L); put(min(capsule(q, e, e + vec3(0.0, -0.045, -0.10), 0.040, 0.034), capsule(q, e + vec3(0.0, -0.045, -0.10), e + vec3(0.0, -0.060, -0.19), 0.034, 0.018)), 12.0, L); put(capsule(q, mix(b, e, 0.55), e, 0.050, 0.052), 12.0, L); }
+        vec3 sh = vec3(s * 0.20, 1.22, 0.0), el = vec3(s * 0.38, 1.02, -0.10), ha = vec3(s * 0.27, 1.27, -0.20); put(capsule(q, sh, el, 0.034, 0.028), 6.0, A);
+        if (on(F)) { put(min(length(q - el) - 0.044, capsule(q, el, ha, 0.028, 0.024)), 6.0, F); put(ell(q - ha - vec3(0.0, 0.03, 0.0), vec3(0.050, 0.055, 0.060)), 6.0, F); }
     }
     if (on(body)) { float a = atan(q.x, -q.z), y = 1.28 - q.y, r = length(q.xz * vec2(0.92, 1.12)); put(max(r - 0.150 - 0.10 * smoothstep(0.0, 0.16, y) + 0.05 * smoothstep(0.18, 0.42, y) - 0.10 * max(y - 0.42, 0.0) - 0.010 * sin(a * 9.0), max(-y, y - 0.72 - 0.05 * sin(a * 11.0))) * 0.7, 15.0, body); put(max(abs(r - 0.205) - 0.014, abs(y - 0.45) - 0.026), 12.0, body); put(max(abs(dot(q - vec3(0.0, 1.06, 0.0), normalize(vec3(0.6, 0.8, 0.0)))) - 0.024, r - 0.258), 12.0, body); }
     gK = 1.0; skull1(p, c + vec3(0.0, 1.46, -0.10) * k, 0.0, 0.06, 0.95 * k, head);
 }
+/** 手足を分けないかつぎ手（下絵用） */
+void bearer(vec3 p, vec3 c, float k, float st, int body, int leg, int arm, int head) { bearer0(p, c, k, st, body, leg, leg, leg, leg, arm, arm, arm, arm, head); }
 /** 背もたれの高い椅子。a＝向き */
 void chair0(vec3 p, vec3 c, float a, float k, int part)
 {

@@ -1,6 +1,6 @@
 import data from "../../data/events.json";
 import tiesData from "../../data/ties.json";
-import { Card, cardDef, partnersOf } from "./cards";
+import { Card, baseName, partnersOf } from "./cards";
 import { ITEM_MAX, gearDef, gearList } from "./gear";
 import type { Run, Member } from "./run";
 import { addCard, battleOf, gainRelic, queueMerge, queueUpgrades, rewardChoices, withRng } from "./run";
@@ -92,8 +92,8 @@ export interface Outcome { story: string[]; gains: string[]; fight?: EventStep[]
 export const outcomeText = (o: Outcome): string => [...o.gains, ...o.story].map(t => t.replace(/。$/, "") + "。").join("");
 
 
-/** 結果の文に出すカードの名前。画面のカード（client の cardview.ts）に書いてある名前と、同じにする（core の cardName の「打・守」は、画面のどこにも出てこないため） */
-export const cardLabel = (c: Card): string => (cardDef(c.id)?.name ?? (c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : c.n ? "鉄壁" : "防御")) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
+/** 結果の文に出すカードの名前。合成した回数も付ける */
+export const cardLabel = (c: Card): string => baseName(c) + (c.n ? "＋" + (c.n > 1 ? c.n : "") : "");
 
 /** 効果を順に行う（乱数は、保存される乱数から。入れ子にしない） */
 export function runSteps(run: Run, p: number, steps: readonly EventStep[], luck = 0, gamble = false): Outcome

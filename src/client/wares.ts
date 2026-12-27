@@ -1,6 +1,6 @@
 // 品物（カード・武器・防具・アイテム・レリック）の、名前・種類・説明・絵をそろえて返す。店・宝箱・ご褒美の画面で使う。
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
-import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
+import { baseName, Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
 import { cardArtUrl } from "./cardart";
 import { cardLines, sayHtml } from "./cardtext";
 import { gearArt } from "./gearart";
@@ -19,7 +19,7 @@ export const wareArt = (kind: GearKind | "relic", id: string, size: number): str
 function cardName(c: Card): string
 {
     const def = effDef(c);
-    return (def ? def.name : c.a > 0 && c.g > 0 ? "反撃" : c.a > 0 ? (c.n ? "強斬" : "斬撃") : (c.n ? "鉄壁" : "防御")) + "＋".repeat(c.n);
+    return (def ? def.name : baseName(c)) + "＋".repeat(c.n);
 }
 
 /** 「＋4」などが、行の終わりで割れないようにする */

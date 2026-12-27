@@ -1,71 +1,24 @@
 // 敵の強み（1体に1つ。data/enemies.json の trait）の効き目。
 // 戦いの流れは battle.ts にあり、その決まった所から、ここの関数を呼ぶ：
-//   番の始まり（foesBegin・foesDealt）／カードを出したとき（noteCard）／守りを積んだとき（noteGuard）／敵の体力が減るとき（hurtFoe）／敵の行動（actsOf・foeWakes・beforeHit・afterAct・afterTurn）
-// 強みの無い敵（2階・3階の敵、floors.json の仮の敵）は、どの関数も、強みを足す前と同じ結果になる。
+//   番の始まり（foesBegin・foesDealt）／カードを出したとき（noteCard）／守りを積んだとき（noteGuard）／敵の体力が減るとき（hurtFoe）／敵の行動（actsOf・beforeHit・afterAct・afterTurn）
+// 強みの無い敵（3階の敵、floors.json の仮の敵）は、どの関数も、強みを足す前と同じ結果になる。
+// ここには、入口と、1階の敵の強みを置く。2階の敵の強みは traits2.ts、型と共通の道具は foekit.ts
 import type { Battle, Foe, PlayerBattle, Target } from "./battle";
 import { Card, junkCard, roundHalfUp } from "./cards";
-import { ActDo, FoeDef, Trait, foeDef } from "./enemies";
+import { FoeDef, Trait, foeDef } from "./enemies";
 import { alive, allFoes, defeated, foeHp, foeSt, liveFoes, loseHp } from "./field";
+import { FoeAct, FoeState, HurtBy, News, REST, TraitView, age, graded, bornFoe, byHp, isHit, nip, part, plain, plainAct, rowName, say, scaled, share, stateOf, stepOf, total, traitOf } from "./foekit";
 import type { Rng } from "./rng";
-import { Skill, SkillFx, skillById, weaken } from "./skills";
+import { Skill, skillById, weaken } from "./skills";
+import { acts2, after2, begin2, cageAim, dealt2, did2, die2, mateOf, note2, react2, soften2, spawn2, stands, view2, wakes2, words2 } from "./traits2";
 
-/** 強みの、いまの状態（番をまたいで覚えておく数。無い項目は 0 と同じ）。ただのデータなので、そのまま保存・通信できる */
-export interface FoeState
-{
-    on?: boolean;       // はじめの用意が済んだか
-    born?: number;      // 何番目の番に現れたか（はじめからいる敵は 1）
-    minion?: boolean;   // ボスから落ちた敵（ボスが倒れると、いっしょに倒れる）
-    hits?: number;      // この番、攻撃が当たった回数
-    took?: number;      // この番、減った体力
-    top?: number;       // この番に受けた、いちばん大きい一撃
-    prev?: number;      // 前の番に受けた、いちばん大きい一撃
-    did?: number;       // 前の番に出したダメージ（回数も入れた合計）
-    keep?: number;      // 守りを、あと何回残すか（ふつうは、自分の行動の前に消える）
-    sleep?: number;     // 眠っている残りの番
-    stir?: number;      // 起きた番（その番は、まだ動けない）
-    dodge?: number;     // この番、あと何回かわすか
-    fire?: number;      // ともっている火の数
-    beat?: number;      // 火を消すための、当たった回数
-    wall?: number;      // 火を消すための、積んだ守り
-    lock?: number;      // 錠：攻撃→守り→攻撃の、何番目まで来たか（3で外れる）
-    hold?: number;      // つかんでいる：あと何ダメージで放すか
-    who?: number;       // つかんでいる人
-    key?: boolean;      // 次に配られた手札の1枚に、鍵をかける
-    smoke?: number;     // 敵みんなの行動がかくれる番
-    twice?: number;     // 2回行動する番
-    calm?: number;      // 大技にしない番（ほかの敵の大技と重なるため）
-    cards?: number;     // 鐘：出したカードの数
-    ring?: boolean;     // 鐘が鳴る番か
-    half?: boolean;     // ボス：体力が半分になったときのことが、もう起きた
-    back?: number;      // 倒れている：あと何番でもどるか
-}
-/** 食べられたカード（だれの、どのカードか） */
-export interface Eaten { p: number; c: Card }
-/** 強みが起こしたこと（直前の操作の分だけ。画面で知らせるため）。i＝敵、p＝人、n＝数、lost＝はじけたときに、人が実際に失った体力（守りで減った分を引いた数。何人もいれば、いちばん大きい数） */
-export interface News { k: NewsKind; i: number; p?: number; n?: number; lost?: number }
-export type NewsKind = "dodge" | "bite" | "wake" | "split" | "join" | "open" | "shell" | "burst" | "free" | "grab" | "out" | "eat" | "back" | "junk" | "key" | "light" | "ring" | "mend" | "melt" | "sweep" | "heal" | "return" | "drop" | "half" | "floor" | "smoke" | "cap";
-/** 何によるダメージか。card＝カードと追撃、pet＝召喚獣、back＝反撃など、end＝番の終わりの効果、item＝アイテム、dot＝出血・毒、boom＝敵の破裂、self＝自分で減る分 */
-export type HurtBy = "card" | "pet" | "back" | "end" | "item" | "dot" | "boom" | "self";
+export * from "./foekit";
+export { allFled, barsOf, beaten, cagedGuard, cagedOf, drillOf, engraved, goalOf, hardOf, inTune, isCaged, landed, lostHp, lured, mateOf, orbOf, roadOf, stolenFrom, wouldStand } from "./traits2";
 
-/** 敵の行動1つ分（強みと状態を入れたあと）。n＝当てる回数、g＝行動のあとに付く守り、big＝その敵だけの動きを見せる行動か、rest＝何もしない番 */
-export interface FoeAct { name: string; dmg: number; n: number; target: Target; g: number; fx?: SkillFx; big: boolean; do?: ActDo; rest?: boolean; stun?: boolean }
-
-export const traitOf = (f: Foe): Trait | undefined => foeDef(f.id)?.trait;
-const stateOf = (f: Foe): FoeState => (f.t = f.t ?? {});
-const say = (b: Battle, x: News): void => { (b.news = b.news ?? []).push(x); };
-/** 群れや、長引いた階で変わる強さ（％）を、強みのダメージにもかける。もとが1以上なら、1は残す */
-const scaled = (f: Foe, n: number): number => (n > 0 ? Math.max(1, roundHalfUp(n * (f.pw ?? 100) / 100)) : 0);
-const share = (n: number, percent: number): number => roundHalfUp(n * percent / 100);
-/** 体力の上限を n つに分けた、1つ分（ねずみ1匹の体力、とけて減る量） */
-const part = (f: Foe, n: number): number => Math.max(1, Math.ceil(f.max / Math.max(1, n)));
-/** もとの体力（data の max）と比べた、いまの体力の上限の割合で、回復の量などを増やす */
-const byHp = (f: Foe, d: FoeDef, n: number): number => Math.max(1, roundHalfUp(n * f.max / d.max));
 /** ねずみなどの、残りの数 */
 const heads = (f: Foe, tr: Trait): number => Math.max(0, Math.ceil(f.hp / part(f, tr.n ?? 1)));
 /** 数で押す敵の、残りの数（ほかの敵は 1）。絵の数を合わせるため */
 export const headsOf = (f: Foe): number => { const tr = traitOf(f); return tr?.k === "swarm" ? heads(f, tr) : 1; };
-/** 現れてから、何番たったか（現れた番は 0） */
-const age = (b: Battle, f: Foe): number => Math.max(0, b.turn - (f.t?.born ?? 1));
 
 // ---- 狙い ----
 
@@ -75,24 +28,6 @@ export const wallOf = (b: Battle): number | undefined => liveFoes(b).find(i => t
 export const pickFoe = (b: Battle, e?: number): number => wallOf(b) ?? (e !== undefined && e >= 0 && e < 1 + (b.mobs?.length ?? 0) && foeHp(b, e).hp > 0 ? e : (liveFoes(b)[0] ?? 0));
 
 // ---- 敵の行動 ----
-
-/** 敵 i が、いま行動の並び pat の何番目にいるか（0から） */
-export function stepOf(b: Battle, i: number): number
-{
-    const f = foeHp(b, i), n = f.pat.length;
-    return (((b.turn - 1 - (f.late ?? 0)) % n) + n) % n;     // 1番目の番から延ばすと負になるので、並びの最後へ回す
-}
-
-const REST: FoeAct = { name: "", dmg: 0, n: 1, target: "self", g: 0, big: false, rest: true };
-const total = (a: FoeAct): number => a.dmg * a.n;
-
-/** 並び pat の、いまの番の行動（強みを入れる前） */
-function plainAct(b: Battle, i: number, step: number): FoeAct
-{
-    const f = foeHp(b, i), d = foeDef(f.id), sk = skillById(f.id), row = f.pat[step], x = d?.pat[step]?.[2], big = !!sk && sk.at - 1 === step;
-    const fx = big ? sk.fx ?? x?.fx : x?.fx;
-    return { name: (big ? sk.name : x?.name) ?? "", dmg: row?.[0] ?? 0, n: x?.n ?? 1, target: row?.[1] ?? "self", g: x?.g ?? 0, big, ...(fx ? { fx } : {}), ...(x?.do ? { do: x.do } : {}) };
-}
 
 /** お触れが、いま守れているか（戦える人みんなが守っていること） */
 export function orderKept(b: Battle, tr: Trait): boolean
@@ -112,10 +47,10 @@ const partnerOf = (b: Battle, i: number): Foe | undefined => allFoes(b).filter(k
 /** 強みで変わる行動（だんだん強くなる、眠っている、火の数だけ当てる など） */
 function traitActs(b: Battle, i: number, one: FoeAct, tr: Trait, sk: Skill | null): FoeAct[]
 {
-    const f = foeHp(b, i), t: FoeState = f.t ?? {};
+    const f = foeHp(b, i), t: FoeState = f.t ?? {}, two = acts2(b, i, one, tr, sk);
+    if (two) return two;                                                                                          // 2階の敵
     if (t.minion && t.born === b.turn) return [{ ...REST, name: "落ちてきた" }];                                  // ボスから落ちた番は、まだ動けない（いきなり殴られないように）
-    /** 強さが変わる行動：合計が skill の min 以上のときだけ、大技（名前も変わる） */
-    const main = (a: FoeAct): FoeAct[] => { const big = total(a) >= scaled(f, sk?.min ?? 0); return [{ ...a, big, name: big ? a.name : rowName(b, i) }]; };
+    const main = (a: FoeAct): FoeAct[] => [graded(b, i, a)];
     switch (tr.k)
     {
         case "sleep":
@@ -159,8 +94,6 @@ function traitActs(b: Battle, i: number, one: FoeAct, tr: Trait, sk: Skill | nul
     }
 }
 
-/** その敵の、いまの番の、ふつうの行動の名前（大技の名前ではないほう） */
-const rowName = (b: Battle, i: number): string => foeDef(foeHp(b, i).id)?.pat[stepOf(b, i)]?.[2]?.name ?? "攻撃";
 /** ともされた敵の、2つ目の行動：大技のほかで、いちばん強い攻撃。無ければ、同じことをもう1回（大技が、同じ番に2回出ないように） */
 function encore(b: Battle, i: number, list: FoeAct[]): FoeAct[]
 {
@@ -184,6 +117,14 @@ export function actsOf(b: Battle, i: number): FoeAct[]
         return { ...a, dmg: weak ? weaken(d) : d, ...(calm && a.big ? { big: false, name: rowName(b, i) } : {}) };      // 弱体＝弱まる
     });
 }
+/** 帰らずの運び屋：この番に選べる2つの道具を、それぞれ使ったときの行動（0＝1つめ、1＝2つめ）。選べない敵なら空 */
+export function toolsOf(b: Battle, i: number): FoeAct[]
+{
+    const f = foeHp(b, i), tr = traitOf(f);
+    if (tr?.k !== "choice" || f.hp <= 0 || (foeSt(b, i).stun ?? 0) > 0 || !tr.alt?.[stepOf(b, i)]) return [];
+    const as = (pick: number): Battle => { const x = { ...f, t: { ...f.t, pick } }; return i === 0 ? { ...b, enemy: x } : { ...b, mobs: (b.mobs ?? []).map((m, k) => (k === i - 1 ? x : m)) }; };
+    return [0, 1].flatMap(k => actsOf(as(k), i).slice(0, 1));
+}
 
 /** だれをねらう行動か。「one」は、番ごとに生きている人を順に狙う（敵ごとに1人ずつずらす） */
 export function victimsOf(b: Battle, i: number, a: { dmg: number; target: Target }): number[]
@@ -192,6 +133,8 @@ export function victimsOf(b: Battle, i: number, a: { dmg: number; target: Target
     if (up.length === 0) return [];
     if (a.target === "all") return [...up];
     if (a.dmg > 0 && b.taunt !== undefined && up.includes(b.taunt)) return [b.taunt];     // かばう：1人を狙う攻撃は、かばった人が受ける
+    const inside = a.dmg > 0 ? cageAim(b, i) : undefined;
+    if (inside !== undefined) return [inside];                                            // おりの中の人がねらわれる
     return a.target === "self" ? [up[0] as number] : [up[(b.turn - 1 + i) % up.length] as number];
 }
 
@@ -200,9 +143,8 @@ export const hiddenNow = (b: Battle): boolean => liveFoes(b).some(i => foeHp(b, 
 
 // ---- 敵の体力が減る ----
 
-const isHit = (how: HurtBy): boolean => how !== "dot" && how !== "boom" && how !== "self";
-/** 攻撃1回が、強みと守りで、いくつになるか（状態は変えない）。g＝守りで止まる分 */
-function soften(b: Battle, i: number, n: number, how: HurtBy): { x: number; g: number; dodged: boolean }
+/** 攻撃1回が、強みと守りで、いくつになるか（状態は変えない）。g＝守りで止まる分、p＝カードを出した人 */
+function soften(b: Battle, i: number, n: number, how: HurtBy, p?: number): { x: number; g: number; dodged: boolean }
 {
     const f = foeHp(b, i), tr = traitOf(f), t: FoeState = f.t ?? {};
     let x = n;
@@ -213,17 +155,20 @@ function soften(b: Battle, i: number, n: number, how: HurtBy): { x: number; g: n
         if (tr.k === "perch") x = share(x, stepOf(b, i) === 0 ? tr.pct ?? 100 : tr.up ?? 100);
         if (tr.k === "jaw" && plainAct(b, i, stepOf(b, i)).do === "open") x = share(x, tr.pct ?? 100);
         if (tr.k === "swarm") x = Math.min(x, part(f, tr.n ?? 1));
+        x = soften2(b, i, x, tr, t, p);
     }
-    const g = how === "dot" || how === "self" ? 0 : Math.min(f.block ?? 0, x);
+    const g = how === "dot" || how === "self" || how === "link" ? 0 : Math.min(f.block ?? 0, x);
     x -= g;
     if (tr?.k === "cap") x = Math.min(x, Math.max(0, (tr.n ?? 0) - (t.took ?? 0)));
     return { x, g, dodged: false };
 }
-/** 敵 i に n ダメージを1回当てたら、体力がいくつ減るか（試しに見るだけ） */
-export const wouldLose = (b: Battle, i: number, n: number): number => (traitOf(foeHp(b, i)) || foeHp(b, i).block ? soften(b, i, n, "card").x : n);
-
-/** 敵の番ではない時に、敵が人に返すダメージ。守りで減り、これだけでは倒れない（体力は1で止まる。出血や毒と同じ） */
-const nip = (b: Battle, p: number, n: number): number => loseHp(b, p, Math.max(0, n - (b.st[p]?.block ?? 0)));
+/** 敵 i に、p がカードで n ダメージを1回当てたら、体力がいくつ減るか（試しに見るだけ） */
+export function wouldLose(b: Battle, i: number, n: number, p?: number): number
+{
+    if (!traitOf(foeHp(b, i)) && !foeHp(b, i).block) return n;
+    const { x } = soften(b, i, n, "card", p);
+    return mateOf(b, i) === undefined ? x : x - Math.floor(x / 2);
+}
 
 /**
  * 敵の体力を減らす、ただ1つの入口。how＝何によるダメージか、p＝カードを出した人。返すのは、実際に減った量。
@@ -233,14 +178,17 @@ export function hurtFoe(b: Battle, i: number, n: number, how: HurtBy, p?: number
 {
     const f = foeHp(b, i), tr = traitOf(f);
     if (f.hp <= 0 || n <= 0 || (!tr && !f.block && !f.ate && !f.t)) { f.hp -= n; return n; }
-    const t = stateOf(f), { x, g, dodged } = soften(b, i, n, how);
+    const t = stateOf(f), { x: all, g, dodged } = soften(b, i, n, how, p), mate = how === "link" || how === "self" || all < 2 ? undefined : mateOf(b, i);
     if (dodged) { t.dodge = (t.dodge ?? 0) - 1; say(b, { k: "dodge", i }); return 0; }
-    if (tr?.k === "cap" && x < n - g) say(b, { k: "cap", i });
+    if (tr?.k === "cap" && all < n - g) say(b, { k: "cap", i });
     if (g) f.block = (f.block ?? 0) - g;
+    const x = mate === undefined ? all : all - Math.floor(all / 2);                       // 菌糸でつながった相手と、半分ずつ（端数は、当てられたほうが受ける）
     f.hp -= x;
     t.took = (t.took ?? 0) + x;
     if (isHit(how)) { t.hits = (t.hits ?? 0) + 1; t.top = Math.max(t.top ?? 0, x); }
-    if (f.hp <= 0) die(b, i); else if (tr) react(b, i, x, how, tr, p);
+    if (mate !== undefined) hurtFoe(b, mate, all - x, "link", p);
+    if (f.hp > 0) { if (tr) { react(b, i, x, how, tr, p); react2(b, i, n, x, how, tr, p); } }
+    else if (!stands(b, i)) die(b, i);
     return x;
 }
 
@@ -282,13 +230,6 @@ function douse(b: Battle, i: number, tr: Trait, t: FoeState): void
         t.fire = (t.fire as number) - 1;
         say(b, { k: "out", i });
     }
-}
-
-/** もとの敵から生まれた敵を作る。体力と、攻撃の強さ（％）は、呼ぶ側が決める */
-function bornFoe(id: string, hp: number, pw: number, target: Target, late = 0): Foe
-{
-    const d = foeDef(id) as FoeDef, one = { max: hp, hp, pw } as Foe;
-    return { id, name: d.name, max: hp, hp, pat: d.pat.map(x => [scaled(one, x[0]), target] as [number, Target]), ...(pw === 100 ? {} : { pw }), ...(late ? { late } : {}) };
 }
 
 /** こけ玉：半分になったら、残った体力の2体に分かれる。1体目は、毒や出血をそのまま持つ */
@@ -335,6 +276,7 @@ function die(b: Battle, i: number): void
     const f = foeHp(b, i), tr = traitOf(f), t = stateOf(f);
     giveBack(b, i);
     delete f.block; delete t.hold; delete t.who;
+    die2(b, i, tr, t);
     if (!tr) return;
     if (tr.k === "burst")
     {
@@ -379,9 +321,11 @@ export function foesBegin(b: Battle): void
         // 毎番かわすと、攻撃カードを1枚に合成しきった人は、いつまでも倒せない（2026-12-26 試し遊びで見つけた行き止まり）
         if (tr.k === "dodge") t.dodge = fresh || (t.dodge ?? 0) > 0 || (t.hits ?? 0) > 0 ? tr.n ?? 0 : 0;
         if (tr.k === "lock" && (t.lock ?? 0) < 3) t.lock = 0;                                    // 1つの番のうちに、順番どおりに出さないと外れない
+        begin2(b, i, tr, t, fresh);
         t.prev = t.top ?? 0; t.top = 0; t.hits = 0; t.took = 0;
     }
     joinFoes(b);
+    spawn2(b);
 }
 
 /** 歯ころ：2体いると、決まった番の始まりに、くっついて1体になる（体力も攻撃も、2体を足した数） */
@@ -405,8 +349,8 @@ function joinFoes(b: Battle): void
     say(b, { k: "join", i });
 }
 
-/** 手札が配られたあと：鍵番が、いちばん数字の大きいカード1枚に鍵をかける */
-export function foesDealt(b: Battle): void
+/** 手札が配られたあと：鍵番が、いちばん数字の大きいカード1枚に鍵をかける（2階の敵の、手札にすることも）。draw＝その人に、カードを1枚配る */
+export function foesDealt(b: Battle, rng: Rng, draw: (p: number) => void): void
 {
     for (const i of liveFoes(b))
     {
@@ -421,6 +365,7 @@ export function foesDealt(b: Battle): void
             say(b, { k: "key", i, p });
         }
     }
+    dealt2(b, rng, draw);
 }
 
 /** つかまれていて減る、その人のエネルギー */
@@ -444,8 +389,11 @@ export function noteCard(b: Battle, p: number, c: Card): void
         }
         if (tr.k === "bell") { t.cards = (t.cards ?? 0) + 1; if (t.cards >= (tr.n ?? 1)) { t.cards -= tr.n ?? 1; t.ring = true; say(b, { k: "ring", i }); } }
         if (tr.k === "fires" && t.half) { const n = loseHp(b, p, 1); if (n) say(b, { k: "floor", i, p, n }); }
+        note2(b, i, p, c, tr, t);
     }
 }
+/** カードの効果が、全部すんだあと：切り返しなど */
+export const cardDone = (b: Battle, p: number, c: Card): void => after2(b, p, c);
 /** 守りを積んだとき（人の番のあいだだけ） */
 export function noteGuard(b: Battle, n: number): void
 {
@@ -460,6 +408,7 @@ export function foeWakes(b: Battle, i: number): void
     const f = foeHp(b, i), tr = traitOf(f);
     if (!tr) { delete f.block; return; }
     const t = stateOf(f);
+    wakes2(b, i);
     if (tr.k === "mend") { const n = Math.min(f.max - f.hp, Math.floor((t.took ?? 0) * (tr.pct ?? 0) / 100)); if (n > 0) { f.hp += n; say(b, { k: "mend", i, n }); } }
     if (tr.k === "stance") return;                                                                 // 解かない構え：守りが消えない
     if (t.keep) { t.keep--; return; }
@@ -476,7 +425,6 @@ export function beforeHit(b: Battle, i: number, a: FoeAct): void
     say(b, { k: "sweep", i });
 }
 
-const plain = (c: Card): Card => { const x = { ...c }; delete x.lock; return x; };
 /** 手札の左はしを食べる。食べられたら true。さいごの攻撃カードは食べない（食べられると、もう攻撃できず、倒してカードを取りもどすこともできなくなる） */
 function swallow(b: Battle, i: number, p: number): boolean
 {
@@ -501,6 +449,7 @@ export function afterAct(b: Battle, i: number, a: FoeAct, rng?: Rng): void
     if (tr.k === "bell") { delete t.ring; return; }
     if (tr.k === "fires" && a.big) { t.fire = 0; return; }
     if (p === undefined) return;
+    did2(b, i, a, d, tr, t, p);
     switch (a.do)
     {
         case "eat": if (swallow(b, i, p)) { const n = Math.min(f.max - f.hp, byHp(f, d, tr.heal ?? 0)); f.hp += n; if (n > 0) say(b, { k: "heal", i, n }); } break;
@@ -534,11 +483,7 @@ export function afterTurn(b: Battle, i: number, did: number): void
 
 // ---- 画面に出す ----
 
-/**
- * 強みの、いまの見せ方。name＝名前、count＝名前の横の短い数や文字（無ければ名前だけ）、text＝説明（いまの数を入れたもの）、hot＝いま気をつける時か、goal＝いま、みんなでめざすこと（かがり火の巨像の、火の消し方。1行ずつ）。
- * 敵が並んでいるときは、せまくて count だけを出すことがあるので、count だけでも意味が分かる言葉にする
- */
-export interface TraitView { k: string; name: string; text: string; count?: string; hot?: boolean; goal?: string[] }
+/** 敵 i の強みの、いまの見せ方（中身は TraitView の説明）。強みの無い敵は null */
 export function traitView(b: Battle, i: number): TraitView | null
 {
     const f = foeHp(b, i), d = foeDef(f.id), tr = d?.trait;
@@ -547,6 +492,7 @@ export function traitView(b: Battle, i: number): TraitView | null
     const word: Record<string, string> = {
         n: num(tr.k === "swarm" ? part(f, tr.n ?? 1) : tr.n), dmg: num(scaled(f, tr.dmg ?? 0)), up: num(tr.k === "perch" ? tr.up : scaled(f, tr.up ?? 0)), g: num(tr.g), min: num(tr.min), turns: num(tr.turns), hits: num(tr.hits), back: num(b.ps.length <= 1 ? tr.backSolo ?? tr.back : tr.back),
         heal: num(byHp(f, d, tr.heal ?? 0)), loss: num(part(f, tr.turns ?? 1)), ok: num(scaled(f, tr.ok ?? 0)), ng: num(scaled(f, tr.ng ?? 0)), max: num(f.pat[0]?.[0]), order: orderNow(b, tr)?.text ?? "", beat: num(tr.hitsBy?.[ps]), wall: num(tr.guardBy?.[ps]), at: num(tr.at),
+        ...words2(b, i, tr, t),
     };
     const text = tr.text.replace(/\{(\w+)\}/g, (_, k: string) => word[k] ?? ""), v = (count?: string, hot = false): TraitView => ({ k: tr.k, name: tr.name, text, ...(count === undefined ? {} : { count }), ...(hot ? { hot } : {}) });
     switch (tr.k)
@@ -579,6 +525,6 @@ export function traitView(b: Battle, i: number): TraitView | null
             return { ...v((t.fire ?? 0) + "／" + (tr.n ?? 0), (t.fire ?? 0) >= (tr.n ?? 0) - 1), ...((t.fire ?? 0) > 0 ? { goal: ["火を1つ消す", "攻撃 あと" + hits + "回", "または", "守り あと" + wall] } : {}) };
         }
         case "duo": case "head": return t.back ? v("あと" + t.back + "番でもどる", true) : v();
-        default: return v();
+        default: return view2(b, i, tr, t, v);
     }
 }

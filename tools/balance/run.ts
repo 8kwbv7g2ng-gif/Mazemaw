@@ -224,7 +224,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
                         if (battleOf(run, p) !== b || !risky) return;
                         if (u === "healSelf" ? (b.hp[p] ?? 0) < 20 : u === "buffAtk" || u === "hitEnemy" || u === "energy" || u === "buffDef") act(p)({ t: "use", i });
                     });
-                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) => act(p)(a.t === "card" ? a : a.t === "merge" ? a : { t: "skill", k: a.k }));
+                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) => act(p)(a));
                     log.plays = Math.max(log.plays, n);
                     if (n >= 80) log.loop = (run.members[p] as Member).deck.map(x => cardDef(x.id)?.name ?? "").filter(x => x).join("・");
                     if (battleOf(run, p) === b && !(b.st[p]?.done)) act(p)({ t: "end" });

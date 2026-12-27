@@ -15,7 +15,9 @@
 //      （混ぜると、版6の人は「店に入る」ボタンが無く、2回目からの店に入れないため）。配る状態の形は、版6と同じ
 // 版8：1階の敵を、強みのある新しい敵に入れかえた。操作の形は同じだが、配る状態が、セーブの版16の形になった。版7の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版7の人は配られた状態を読めず、敵の絵や強みも分からないまま止まるため）
-export const PROTOCOL_VERSION = 8;
+// 版9：2階の敵を、強みのある新しい敵に入れかえた。道具を選ぶ操作（pick）を足した。配る状態も、セーブの版17の形になった。版8の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版8の人は配られた状態を読めず、敵の絵や強みも分からないまま止まるため）
+export const PROTOCOL_VERSION = 9;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -63,6 +65,7 @@ export function parseAction(x: unknown): Action | null
         case "keep": return x.i === null || int(x.i) ? { t: "keep", i: x.i as number | null } : null;
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
+        case "pick": return int(x.i) && x.i >= 0 && (x.k === 0 || x.k === 1) ? { t: "pick", i: x.i, k: x.k } : null;
         case "event":
             if (x.c === "up") return int(x.i) && x.i >= 0 ? { t: "event", c: "up", i: x.i } : null;      // どのカードかが無い操作は、受け取らない
             if (x.c === "merge") return int(x.i) && int(x.j) && x.i >= 0 && x.j >= 0 ? { t: "event", c: "merge", i: x.i, j: x.j } : null;

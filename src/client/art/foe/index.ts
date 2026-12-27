@@ -129,6 +129,88 @@ import z12h from "./z12h.json";
 import z12hUrl from "./z12h.webp";
 import z13 from "./z13.json";
 import z13Url from "./z13.webp";
+import b1 from "./b1.json";
+import b1Url from "./b1.webp";
+import b2 from "./b2.json";
+import b2Url from "./b2.webp";
+import b2h from "./b2h.json";
+import b2hUrl from "./b2h.webp";
+import b3 from "./b3.json";
+import b3Url from "./b3.webp";
+import b4 from "./b4.json";
+import b4Url from "./b4.webp";
+import b5 from "./b5.json";
+import b5Url from "./b5.webp";
+import b6 from "./b6.json";
+import b6Url from "./b6.webp";
+import b7 from "./b7.json";
+import b7Url from "./b7.webp";
+import b7m from "./b7m.json";
+import b7mUrl from "./b7m.webp";
+import b8 from "./b8.json";
+import b8Url from "./b8.webp";
+import b9 from "./b9.json";
+import b9Url from "./b9.webp";
+import b10 from "./b10.json";
+import b10Url from "./b10.webp";
+import b11 from "./b11.json";
+import b11Url from "./b11.webp";
+import b12 from "./b12.json";
+import b12Url from "./b12.webp";
+import b13 from "./b13.json";
+import b13Url from "./b13.webp";
+import b13m from "./b13m.json";
+import b13mUrl from "./b13m.webp";
+import b14 from "./b14.json";
+import b14Url from "./b14.webp";
+import b14b from "./b14b.json";
+import b14bUrl from "./b14b.webp";
+import b15 from "./b15.json";
+import b15Url from "./b15.webp";
+import b16 from "./b16.json";
+import b16Url from "./b16.webp";
+import b17 from "./b17.json";
+import b17Url from "./b17.webp";
+import b18 from "./b18.json";
+import b18Url from "./b18.webp";
+import b19 from "./b19.json";
+import b19Url from "./b19.webp";
+import b20 from "./b20.json";
+import b20Url from "./b20.webp";
+import b21 from "./b21.json";
+import b21Url from "./b21.webp";
+import b22 from "./b22.json";
+import b22Url from "./b22.webp";
+import b22m from "./b22m.json";
+import b22mUrl from "./b22m.webp";
+import b23 from "./b23.json";
+import b23Url from "./b23.webp";
+import b24 from "./b24.json";
+import b24Url from "./b24.webp";
+import b25 from "./b25.json";
+import b25Url from "./b25.webp";
+import b26 from "./b26.json";
+import b26Url from "./b26.webp";
+import b27 from "./b27.json";
+import b27Url from "./b27.webp";
+import b28 from "./b28.json";
+import b28Url from "./b28.webp";
+import b29 from "./b29.json";
+import b29Url from "./b29.webp";
+import b30 from "./b30.json";
+import b30Url from "./b30.webp";
+import z21 from "./z21.json";
+import z21Url from "./z21.webp";
+import z22 from "./z22.json";
+import z22Url from "./z22.webp";
+import z22a from "./z22a.json";
+import z22aUrl from "./z22a.webp";
+import z22b from "./z22b.json";
+import z22bUrl from "./z22b.webp";
+import z22m from "./z22m.json";
+import z22mUrl from "./z22m.webp";
+import z23 from "./z23.json";
+import z23Url from "./z23.webp";
 
 export const FOE_ART = {
     s6: { ...s6, url: s6Url },
@@ -196,4 +278,45 @@ export const FOE_ART = {
     z12: { ...z12, url: z12Url },
     z12h: { ...z12h, url: z12hUrl },
     z13: { ...z13, url: z13Url },
+    b1: { ...b1, url: b1Url },
+    b2: { ...b2, url: b2Url },
+    b2h: { ...b2h, url: b2hUrl },
+    b3: { ...b3, url: b3Url },
+    b4: { ...b4, url: b4Url },
+    b5: { ...b5, url: b5Url },
+    b6: { ...b6, url: b6Url },
+    b7: { ...b7, url: b7Url },
+    b7m: { ...b7m, url: b7mUrl },
+    b8: { ...b8, url: b8Url },
+    b9: { ...b9, url: b9Url },
+    b10: { ...b10, url: b10Url },
+    b11: { ...b11, url: b11Url },
+    b12: { ...b12, url: b12Url },
+    b13: { ...b13, url: b13Url },
+    b13m: { ...b13m, url: b13mUrl },
+    b14: { ...b14, url: b14Url },
+    b14b: { ...b14b, url: b14bUrl },
+    b15: { ...b15, url: b15Url },
+    b16: { ...b16, url: b16Url },
+    b17: { ...b17, url: b17Url },
+    b18: { ...b18, url: b18Url },
+    b19: { ...b19, url: b19Url },
+    b20: { ...b20, url: b20Url },
+    b21: { ...b21, url: b21Url },
+    b22: { ...b22, url: b22Url },
+    b22m: { ...b22m, url: b22mUrl },
+    b23: { ...b23, url: b23Url },
+    b24: { ...b24, url: b24Url },
+    b25: { ...b25, url: b25Url },
+    b26: { ...b26, url: b26Url },
+    b27: { ...b27, url: b27Url },
+    b28: { ...b28, url: b28Url },
+    b29: { ...b29, url: b29Url },
+    b30: { ...b30, url: b30Url },
+    z21: { ...z21, url: z21Url },
+    z22: { ...z22, url: z22Url },
+    z22a: { ...z22a, url: z22aUrl },
+    z22b: { ...z22b, url: z22bUrl },
+    z22m: { ...z22m, url: z22mUrl },
+    z23: { ...z23, url: z23Url },
 };

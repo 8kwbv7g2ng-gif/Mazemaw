@@ -8,6 +8,8 @@ import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, floorEnemy, joinBattle, newBossBattle, newSoloBattle, setBossLeft, soloHpPercent } from "./battle";
 import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
+import { allFoes } from "./field";
+import { traitOf } from "./foekit";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -56,10 +58,14 @@ import type { EventStep } from "./events";
  *        ate（飲みこんだカード）・gone（くっついて、いなくなった）、戦いに news（直前の操作で起きたこと）、カードに lock（鍵がかかっている）が増えた。どれも、無ければ項目ごと無い。じゃまな札（id が junk）が、山札にまざることもある。
  *        （15 → 16 の変換：版の番号だけ。前の版で戦っていた敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。1階のボスは、次にいどむときから新しい3体の1体になる。
  *         前に負けて減っていたボスの体力 bossHp は、そのまま使う。新しいボスの体力より多ければ、満タンから）
+ * 17 …… 2階の敵を、1体ずつ強みのある30体と、ボス3体（挑戦ごとに1体）に入れかえた（2026-12-27 ユーザー決定）。戦いの敵の t（強みの、いまの数）の項目、戦いの purse（戦いに入ったときのコイン）、カードの tie（糸でつながれている）、
+ *        人の ail の lull（眠くて、出せる枚数が減る）、pst の n（この番に出した枚数）が増えた。どれも、無ければ項目ごと無い。
+ *        （16 → 17 の変換：版の番号だけ。前の版で戦っていた2階の敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。2階のボスは、次にいどむときから新しい3体の1体になる。
+ *         前に負けて減っていたボスの体力 bossHp は、そのまま使う）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -198,6 +204,7 @@ export function startBossBattle(run: Run, finder: number): Battle
 function openBattle(run: Run, b: Battle, ps: number[]): void
 {
     b.noRevive = [...(run.floor.noRevive ?? [])];
+    if (allFoes(b).some(i => traitOf(foeHp(b, i))?.k === "thief")) b.purse = Object.fromEntries(ps.map(p => [p, (run.members[p] as Member).coin]));      // コインをぬすむ敵：持っている分より多くは、ぬすめない
     for (const p of ps) setBonus(run, b, p);
     withRng(run, rng =>
     {
@@ -415,6 +422,7 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, { enemy?: unknown; mobs?: unknown[] }>)) solo[k] = { ...b, enemy: named(b.enemy), ...(b.mobs ? { mobs: b.mobs.map(named) } : {}) };
         return { ...old, v: 9, solo };
     },
+    16: old => ({ ...old, v: 17 }),
     15: old => ({ ...old, v: 16 }),
     14: old => ({ ...old, v: 15, keep: {} }),
     13: old => ({ ...old, v: 14 }),

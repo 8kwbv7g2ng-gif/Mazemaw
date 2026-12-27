@@ -5,37 +5,7 @@ import {
     type Battle, type Card, type Foe, type PlayerBattle, Rng, actsOf, addSummon, allFoeDefs, applyAction, beginRound, bossBody, bossHpPercent, cardDef, defeated, endRound, enemiesFor, foeCount, foeDef, foeHp, foeHps, hiddenNow, intentOf, joinBattle,
     junkCard, liveFoes, cardRefusal, parseMsg, PROTOCOL_VERSION, mergeInHand, newBossBattle, newRun, newSoloBattle, parseSave, pickFoe, playCard, previewHits, previewPets, serialize, setBossLeft, skillNow, starterDeck, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
-
-const rng = new Rng(7);
-const D = (id: string) => foeDef(id)!;
-const T = (id: string) => D(id).trait!;
-const st = (b: Battle, p = 0): PlayerBattle => b.st[p]!;
-/** ids の敵との戦い（1番目の番が始まったところ）。players 人 */
-function meet(ids: string | string[], players = 1): Battle
-{
-    const list = [ids].flat().map(D), b = newSoloBattle(0, 0, list[0]!);
-    if (list.length > 1) b.mobs = list.slice(1).map((e): Foe => ({ id: e.id, name: e.name, max: e.max, hp: e.max, pat: e.pat.map(x => [x[0], x[1]]) }));
-    b.ps = Array.from({ length: players }, (_, p) => p);
-    for (const p of b.ps) joinBattle(b, p, starterDeck(), rng, 40);
-    beginRound(b, rng, {});
-    return b;
-}
-/** カードを1枚、手札の先に作って出す */
-function use(b: Battle, c: Partial<Card>, e?: number, p = 0): boolean
-{
-    const s = st(b, p); s.hand = [{ a: 0, g: 0, n: 0, ...c }, ...s.hand]; s.energy = Math.max(s.energy, 5);
-    return playCard(b, p, 0, rng, e);
-}
-const hit = (b: Battle, a: number, e?: number, p = 0): boolean => use(b, { a }, e, p);
-/** 番を終えて、次の番を始める。守りは、どの人も block だけ積んでおく（無ければ、そのまま） */
-function next(b: Battle, block?: number): ReturnType<typeof endRound>
-{
-    if (block !== undefined) for (const p of b.ps) st(b, p).block = block;
-    const r = endRound(b, rng); beginRound(b, rng, {}); return r;
-}
-/** 守りながら、n 番目の番まで進める */
-const upTo = (b: Battle, n: number): Battle => { while (b.turn < n) { next(b, 999); for (const p of b.ps) b.hp[p] = 40; } return b; };
-const dmgOf = (b: Battle, i = 0): number[] => actsOf(b, i).map(a => a.dmg * a.n);
+import { D, T, boss, dmgOf, hit, meet, next, rng, st, upTo, use } from "./meet";
 
 describe("敵の強み：そだつ・なかま", () =>
 {
@@ -264,12 +234,6 @@ describe("敵の強み：じゃま・きまりを変える", () =>
 
 describe("1階のボス", () =>
 {
-    function boss(id: string, players = 1): Battle
-    {
-        const ps = Array.from({ length: players }, (_, p) => p), b = newBossBattle(0, players, ps, D(id));
-        for (const p of ps) joinBattle(b, p, starterDeck(), rng, 40);
-        beginRound(b, rng, {}); return b;
-    }
     it("体力は、人数で変わる。2つの体のボスは、体と首の両方", () =>
     {
         for (const n of [1, 4]) { const b = boss("z12", n); expect(foeHps(b)).toEqual([D("z12").max, D("z12h").max].map(m => Math.floor((m * bossHpPercent(n) + 50) / 100))); expect(bossBody(b).hp).toBe(foeHps(b)[0]! + foeHps(b)[1]!); }
@@ -369,10 +333,10 @@ describe("だれが出るか", () =>
 describe("敵の強み：全体の決まり", () =>
 {
     const all = allFoeDefs().filter(e => e.trait);
-    it("1階のために作った33体に、強みが1つずつある。名前と説明があり、説明の {数} は、全部いまの数に置きかわる", () =>
+    it("1階と2階のために作った66体に、強みが1つずつある。名前と説明があり、説明の {数} は、全部いまの数に置きかわる", () =>
     {
-        expect(all).toHaveLength(34);                                                                          // ふつうの敵30体と、ボス3体（首なし騎士は、体と首の2つ）
-        for (const e of all) { const v = traitView(meet(e.id), 0)!; expect(v.name.length, e.id).toBeGreaterThan(0); expect(v.name.length, e.id).toBeLessThanOrEqual(8); expect(v.text, e.id).not.toMatch(/[{}]|undefined|NaN/); expect(v.text, e.id).toMatch(/。$/); expect(v.count ?? "", e.id).not.toMatch(/undefined|NaN/); }
+        expect(all).toHaveLength(34 + 38);                                                                     // 1階＝ふつうの敵30体と、ボス3体（首なし騎士は、体と首の2つ）。2階＝ふつうの敵30体・ボス3体・骨の山・小さなきのこ・骨玉・かつぎ手2体
+        for (const e of all) { const v = traitView(e.parts ? boss(e.id) : meet(e.id), 0)!; expect(v.name.length, e.id).toBeGreaterThan(0); expect(v.name.length, e.id).toBeLessThanOrEqual(8); expect(v.text, e.id).not.toMatch(/[{}]|undefined|NaN/); expect(v.text, e.id).toMatch(/。$/); expect(v.count ?? "", e.id).not.toMatch(/undefined|NaN/); }
     });
     it("強みの状態は、ただのデータ：JSON にして読み直しても、続きが同じになる", () =>
     {
@@ -422,8 +386,8 @@ describe("敵の強み：全体の決まり", () =>
     });
     it("大技は、ほかの敵の大技と、同じ番に重ならない（どの2体・3体でも。何回か当てながら戦う）", () =>
     {
-        const list = all.filter(e => !e.alone && !["jaw", "duo", "head", "fires"].includes(e.trait!.k)); let seed = 1;
-        for (const x of list) for (const y of list) for (const team of [[x, y], [x, y, list[(seed = seed * 7 % 31) % list.length]!]])
+        let seed = 1;
+        for (const floor of [0, 1]) for (const list of [enemiesFor(floor).filter(e => !e.alone)]) for (const x of list) for (const y of list) for (const team of [[x, y], [x, y, list[(seed = seed * 7 % 31) % list.length]!]])
         {
             const b = meet(team.map(e => e.id));
             for (let k = 0; k < 8 && !defeated(b); k++) { const n = liveFoes(b).filter(i => skillNow(b, i) !== null).length; expect(n, team.map(e => e.name).join("・") + " " + b.turn).toBeLessThanOrEqual(1); hit(b, 2, k % team.length); b.hp[0] = 40; if (!defeated(b)) next(b, 50); }

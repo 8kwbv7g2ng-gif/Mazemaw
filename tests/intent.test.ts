@@ -17,10 +17,10 @@ describe("敵の次の行動の印", () =>
         const [a, b, c] = INTENT.tiers;
         expect([1, a - 1, a, b - 1, b, c - 1, c, 99].map(attackMark)).toEqual(["a1", "a1", "a2", "a2", "a3", "a3", "a4", "a4"]);
     });
-    it("8種類の効果すべてに、別々の絵がある", () =>
+    it("9種類の効果すべてに、別々の絵がある", () =>
     {
         const all = (Object.keys(data.effects) as SkillKind[]).map(k => markSvg(k, 20));
-        expect(all).toHaveLength(8); expect(new Set(all).size).toBe(8);
+        expect(all).toHaveLength(9); expect(new Set(all).size).toBe(9);      // 2階の「眠気」を足した（変更前 8）
         for (const s of all) expect(s).not.toMatch(/undefined|NaN/);
     });
     it("数字の横に、効果の印が並ぶ。休みは数字を出さない", () =>
@@ -53,12 +53,13 @@ describe("敵の次の行動の印", () =>
         const dark = show(view({ dmg: 9 }, { hidden: true })); expect(dark).toContain(markSvg("hidden", INTENT.one.icon)); expect(dark).not.toContain("9</b>");
         expect(intentLabel(view({ dmg: 9, ...big }, { hidden: true }))).not.toMatch(/9|大きな技/);
     });
-    it("攻撃でない行動には、どれも、印と説明がある。同じ絵は使い回さない（火と、かじったカードは、意味が同じなので同じ絵）", () =>
+    it("攻撃でない行動には、どれも、印と説明がある。同じ絵は使い回さない（火・かじったカード・骨玉は、意味が同じなので同じ絵）", () =>
     {
         const all = [...new Set([...data.floors.flat(), ...data.extra, ...data.bosses.flat()].flatMap(e => e.pat.flatMap(p => (p[2] as { do?: ActDo } | undefined)?.do ?? [])))];
         const marks = all.map(does => show(view({ dmg: 0, does })));
         for (const [k, does] of all.entries()) { expect(marks[k], does).not.toMatch(/undefined|NaN/); expect(tipsOf(view({ dmg: 0, does }))[0]![2].length, does).toBeGreaterThan(5); }
-        expect(new Set(marks).size).toBe(all.length - (["shine", "eat"].every(k => all.includes(k as ActDo)) ? 2 : 0));
+        const same: [ActDo, ActDo][] = [["shine", "light"], ["eat", "suck"], ["roll", "throw"]];
+        expect(new Set(marks).size).toBe(all.length - same.filter(k => k.every(x => all.includes(x))).length);
     });
     it("背の高い敵でも、印は上の仲間の枠にかからない", () =>
     {

@@ -1,5 +1,5 @@
 // 敵の絵を作る。背景（make-backdrops.mjs）と同じく、立体を計算で組み立てて、塗りとペンの線をのせる。素材は使わない。
-// 敵の一覧は tools/enemy/list.mjs（はじめに作った30体）と floor1.mjs（2026-12-26 に作り直した1階の敵とボス）。1体ごとに、体を部品（頭・腕・持ち物など）に分けて描き、1枚の紙にまとめる：
+// 敵の一覧は tools/enemy/list.mjs（はじめに作った30体）と floor1.mjs・floor2.mjs（2026-12-26 に作り直した敵とボス。階ごと）。1体ごとに、体を部品（頭・腕・持ち物など）に分けて描き、1枚の紙にまとめる：
 //   src/client/art/foe/<id>.webp＝部品の絵、<id>.json＝部品の場所・軸・重ねる順番、index.ts＝その一覧（src/client/foe.ts が組み立てる）
 // 使い方：node tools/make-enemies.mjs （playwright が入っている環境で。1体だけなら WHO=s1,s2、階だけなら FLOOR=1）
 //   関節の数値だけ直すとき：META=1 を付けると、絵は描かずに、軸（at）と先（end）だけを .json に書き直す
@@ -8,12 +8,13 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { glsl, openPainter, paint3d, paintParts } from "./paint3d/render.mjs";
 import { BOSSES1, FLOOR1 } from "./enemy/floor1.mjs";
+import { BOSSES2, FLOOR2 } from "./enemy/floor2.mjs";
 import { ENEMIES, PARTS } from "./enemy/list.mjs";
 
 const SCALE = Number(process.env.SCALE || 2.5), SS = Number(process.env.SS || 2), DRAFT = process.env.DRAFT, META = !!process.env.META, OUT = process.env.OUT || "src/client/art/foe", QUALITY = 0.84;
-// 絵の枠 [左の端（敵のまん中から）, 上の端（舞台の y）, 幅, 高さ]。余白は、書き出すときに切り落とす。ボスは大きいので、枠も広い
-const VIEW = [-168, 6, 336, 218], BOSS = [-232, -46, 464, 272];
-const ALL = [...ENEMIES, ...FLOOR1, ...BOSSES1];
+// 絵の枠 [左の端（敵のまん中から）, 上の端（舞台の y）, 幅, 高さ]。余白は、書き出すときに切り落とす。ボスは大きいので、枠も広い（高さは、変更前 272。迷宮の大あばらの足先が切れた）
+const VIEW = [-168, 6, 336, 218], BOSS = [-232, -46, 464, 290];
+const ALL = [...ENEMIES, ...FLOOR1, ...BOSSES1, ...FLOOR2, ...BOSSES2];
 // 階ごとの奥の光と灯り。make-backdrops.mjs の glow・lamp に合わせる
 const LIGHTS = [{ uGlow: "#b4cdd8", uLamp: "#e08a4a" }, { uGlow: "#8fd6c0", uLamp: "#cf7f45" }, { uGlow: "#fb9aae", uLamp: "#cf7f45" }];
 

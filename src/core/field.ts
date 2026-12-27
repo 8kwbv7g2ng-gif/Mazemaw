@@ -1,5 +1,7 @@
 // 戦いの場を読む、小さな道具。battle.ts（戦いの流れ）と traits.ts（敵の強み）の両方が使うので、分けてある（互いに読み込み合わないように）
+import floors from "../../data/floors.json";
 import type { Battle, Bleed, Foe, PlayerBattle, Pst } from "./battle";
+import { passiveSum } from "./passives";
 
 export const isUp = (b: Battle, p: number): boolean => b.hp[p] !== undefined && b.hp[p] > 0 && !b.down.includes(p);
 /** 戦える人（入っていて、倒れていない） */
@@ -19,6 +21,10 @@ export const foeHps = (b: Battle): number[] => allFoes(b).map(i => Math.max(0, f
 export const totalFoeHp = (b: Battle): number => foeHps(b).reduce((n, x) => n + x, 0);
 
 // ---- 人の側 ----
+/** 戦いの中での体力の上限（パッシブとイベントで変わる） */
+export const maxHpIn = (b: Battle, p: number): number => floors.player.hp + (b.hpPlus?.[p] ?? 0) + passiveSum(b.st[p]?.pas, "hpMax");
+/** 体力が半分以下か */
+export const isLow = (b: Battle, p: number): boolean => (b.hp[p] ?? 0) * 2 <= maxHpIn(b, p);
 export const newPst = (a0 = 0, coin = 0): Pst => ({ turn: 0, a0, coin, atk: 0, atkAll: 0, buf: 0, used: [], tu: [], arm: [], lost: 0, rage: 0, carried: 0, soak: 0, nextBlock: 0, nextDraw: 0, streak: 0, missed: false, hitAtk: 0 });
 export const pstOf = (s: PlayerBattle): Pst => (s.pst = s.pst ?? newPst());
 /** カードなどで自分の体力を減らす（1は残る）。減った量を返す */

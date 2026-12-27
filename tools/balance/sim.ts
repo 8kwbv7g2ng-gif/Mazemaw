@@ -4,7 +4,7 @@
  *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
  *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
- *   npm run balance -- foes [--n 40] [--floor 1] [--skill mid] [--group] [--old]           敵1体ごとの手ごわさ（--group で、その敵が入った群れ。--old で、入れかえる前の1階の敵）
+ *   npm run balance -- foes [--n 40] [--floor 1] [--skill mid] [--group] [--old]           敵1体ごとの手ごわさ（--group で、その敵が入った群れ。--old で、入れかえる前の1・2階の敵）
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
  * どれも --patch ファイル で「数値を変えたら」を試せる（data/ は変えない）。--out ファイル で、細かい結果を JSON に書く。
  * 種が決まっているので、同じ指定なら、いつも同じ結果になる。
@@ -186,7 +186,7 @@ async function runs(): Promise<void>
 async function foesAll(): Promise<void>
 {
     const n = num("n", 40), f = num("floor", 1) - 1, group = argv.includes("--group"), only = opt("only", "").split(",").filter(x => x), jobs: FoeJob[] = [];
-    const list = (argv.includes("--old") ? allFoeDefs().filter(d => /^s\d+$/.test(d.id)) : enemiesFor(f)).filter(d => (!only.length || only.includes(d.id)) && !(group && d.alone));
+    const list = (argv.includes("--old") ? allFoeDefs().filter(d => (f ? /^t\d+$/ : /^s\d+$/).test(d.id)) : enemiesFor(f)).filter(d => (!only.length || only.includes(d.id)) && !(group && d.alone));
     for (const d of list) for (const skill of opt("skill", "mid").split(",")) for (const players of opt("players", "1").split(",").map(Number)) for (let s = 0; s < n; s++)
         jobs.push({ t: "foe", id: d.id, floor: f, char: CHARACTERS[s % CHARACTERS.length]!.id, skill, seed: s + 1 + num("seed", 0), group, players });
     const res = await pool<FoeLog>(jobs), rows = list.map(d => { const l = res.filter((_, i) => jobs[i]!.id === d.id), lost = l.map(x => x.lost), m = mean(lost); return { id: d.id, name: d.name, lost: m, se: Math.sqrt(mean(lost.map(x => (x - m) ** 2)) / l.length), win: 100 * mean(l.map(x => +x.win)), turns: mean(l.map(x => x.turns)) }; }).sort((x, y) => x.lost - y.lost);

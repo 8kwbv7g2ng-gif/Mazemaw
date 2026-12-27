@@ -38,7 +38,7 @@ describe("群れの大技をずらす", () =>
             {
                 const b = pack(team), log = watch(b, 16), name = team.map(e => e.name).join("・");
                 expect(Math.max(...log.map(t => t.filter(f => f[1]).length)), name).toBeLessThanOrEqual(1);
-                team.forEach((e, i) => { if (e.pat.length > 1 && !joins(team)) expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2); });      // 並びが1つだけの敵の大技は、強みしだい（けずられたとき、火がそろったときなど）
+                team.forEach((e, i) => { if (e.pat.length > 1 && !joins(team) && e.id !== "b27") expect(log.filter(t => t[i]?.[1]).length, name + " " + i).toBeGreaterThanOrEqual(2); });      // あばら烏は、5番めに逃げるので、出せないこともある。並びが1つだけの敵の大技は、強みしだい（けずられたとき、火がそろったときなど）
             }
         }
     });
@@ -108,7 +108,7 @@ describe("群れの攻撃の割合", () =>
         for (let floor = 0; floor < 3; floor++) for (let seed = 1; seed <= 80; seed++)
         {
             const run = newRun(seed, 1); run.floorIndex = floor;
-            const b = startSoloBattle(run, 0, true), n = foeCount(b), percent = n === 1 ? 100 : n === 2 ? g.twoAttackPercent : g.threeAttackPercent;
+            const b = startSoloBattle(run, 0, true), n = Array.from({ length: foeCount(b) }, (_, i) => foeHp(b, i)).filter(f => !f.t?.minion).length, percent = n === 1 ? 100 : n === 2 ? g.twoAttackPercent : g.threeAttackPercent;
             seen[n] = (seen[n] ?? 0) + 1;
             for (let i = 0; i < n; i++) { const f = foeHp(b, i); expect(f.pat.map(x => x[0]), f.name).toEqual(byId(f.id as string).pat.map(x => Math.floor(((x[0] as number) * percent + 50) / 100))); }
         }
@@ -117,7 +117,7 @@ describe("群れの攻撃の割合", () =>
     it("弱くしても、大技はその敵のいちばん強い攻撃のまま", () =>
     {
         const g = groupRule();
-        for (const e of floors.flat()) for (const percent of [g.twoAttackPercent, g.threeAttackPercent])
+        for (const e of floors.flat().filter(x => x.skill)) for (const percent of [g.twoAttackPercent, g.threeAttackPercent])
         {
             const cut = e.pat.map(x => Math.floor(((x[0] as number) * percent + 50) / 100)), top = cut[e.skill.at - 1] as number;
             expect(cut.filter((_, i) => i !== e.skill.at - 1).every(x => x < top), e.name).toBe(true);

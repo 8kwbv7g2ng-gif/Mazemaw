@@ -1,10 +1,13 @@
 // 敵の動きの表。動きの形と数値は仮。
 // 待機・ダメージは体の形（BODIES）ごと、ふだんの攻撃は武器の使い方（ATTACKS）ごとに共通（2026-12-23 ユーザー決定）。
-// 大技と倒れ方は、1体ずつ専用（2026-12-24 ユーザー決定）。foe-moves.ts（前の30体）と foe-moves1.ts（2026-12-26 からの1階の33体）に書く。BODIES の down は、専用の倒れ方をまだ持たない敵が使う。
+// 大技と倒れ方は、1体ずつ専用（2026-12-24 ユーザー決定）。foe-moves.ts（前の30体）・foe-moves1.ts（2026-12-26 からの1階の33体）・foe-moves2.ts（2026-12-27 からの2階の33体）に書く。BODIES の down は、専用の倒れ方をまだ持たない敵が使う。
+// 2階だけの体の形と攻撃は foe-bodies2.ts、2階の敵の STYLES は foe-moves2.ts。
 // 手順と部品の名前は .claude/skills/character-motion/SKILL.md の「敵の動き」、点検は node tools/foe-check.mjs <id> <動きの名前>
 import type { Ease } from "./ease";
 import { DOWNS, SKILLS } from "./foe-moves";
 import { DOWNS1, MORE1, SKILLS1 } from "./foe-moves1";
+import { ATTACKS2, BODIES2, type AttackName2, type BodyName2 } from "./foe-bodies2";
+import { CHANGES2, DOWNS2, MORE2, SKILLS2, STYLES2 } from "./foe-moves2";
 
 /** 部品1つの動き。r＝軸を中心に回す角度（度。＋は時計回り）、x・y＝ずらす量（右・下が＋。体の大きさ size を掛けて使う）、s＝大きさ（1＝そのまま）、h＝縦の長さ（1＝そのまま。0.5 なら半分につぶれる）、w＝横の長さ（羽ばたきや、つぶれて広がる体）。
  * to＝r の代わりに、向ける方向で書く（度。0＝右、90＝下、180＝左、270＝上。体の傾きは別に足される）。構えの違う敵でも、同じ向きになる */
@@ -20,16 +23,17 @@ export interface Fx { k: FxKind; t: number; d: number; c: FxColor; on?: "hero" |
 /** 体から外れて、床へ落ちる部品（子の部品も一緒に落ちる。子も loose に書けば、別々に落ちる）。t＝外れる秒、x＝落ちる場所のずれ、r＝床に着くまでに回る角度（度）、up＝はじめに跳ね上がる速さ（1秒あたり。無ければ 0）、low＝床に着いたとき、もっと下げる量（輪や鎖のように、いちばん低い所が細い先だけの部品は、計算どおりに置くと浮いて見えるため）。x・up・low は size を掛けて使う */
 export interface Loose { t: number; x: number; r: number; up?: number; low?: number }
 /** 1つの動き。どれも立ち姿から始まる（base があれば、その姿勢から）。loop＝くり返す、hit＝当たる瞬間（秒）、stay＝終わっても立ち姿へ戻らない（倒れたとき）、lag＝遅れてくる部品と、その秒数。
- * lie＝体が床より下へ出そうなとき、出ない所まで持ち上げる（倒れて、体が横になる動き）、loose＝外れて落ちる部品、blend＝前の動きからつなぐ秒数、fx＝いっしょに出す、技の光やほこり */
-export interface FoeMotion { len: number; keys: FoeKey[]; hit?: number; loop?: boolean; stay?: boolean; lag?: Record<string, number>; base?: FoePose; lie?: boolean; loose?: Record<string, Loose>; blend?: number; fx?: Fx[] }
+ * lie＝体が床より下へ出そうなとき、出ない所まで持ち上げる（倒れて、体が横になる動き）、sink＝横になったあと、床へもっと下げる量（翼や糸のように、絵が箱の角まで無い部品が下になると、計算どおりに置いても体が浮いて見えるため）、
+ * loose＝外れて落ちる部品、blend＝前の動きからつなぐ秒数、fx＝いっしょに出す、技の光やほこり */
+export interface FoeMotion { len: number; keys: FoeKey[]; hit?: number; loop?: boolean; stay?: boolean; lag?: Record<string, number>; base?: FoePose; lie?: boolean; sink?: number; loose?: Record<string, Loose>; blend?: number; fx?: Fx[] }
 
 /** 体の形。feet＝床に着けておく足（もも・すね・行き先の名前）、pins＝床に着けておく、ひざの無い足（部品・行き先の名前。行き先が、足首から先の部品のこともある） */
-interface Body { feet: [string, string, string][]; pins?: [string, string][]; idle: FoeMotion; hurt: FoeMotion; down?: FoeMotion }
-/** 敵ごとの動き方。size＝動きの大きさ（腰の高さが 50 くらいの敵が 1）、slow＝待機の遅さ（重い敵ほど大きく）、hide＝いつも見せない部品、shot＝ふだんの攻撃で飛ばす物の光、glow＝攻撃でない行動（守る・火をともす など）の光の色（無ければ bone） */
-interface Style { body: BodyName; attack: AttackName; size: number; slow?: number; hide?: string[]; shot?: Fx[]; glow?: FxColor }
-type BodyName = "man" | "beast" | "spider" | "robe" | "eye" | "ball" | "jelly" | "skull" | "trap" | "stone" | "hang" | "moth" | "ghost" | "candle" | "coil" | "bug" | "row" | "maid" | "giant";
+export interface Body { feet: [string, string, string][]; pins?: [string, string][]; idle: FoeMotion; hurt: FoeMotion; down?: FoeMotion }
+/** 敵ごとの動き方。size＝動きの大きさ（腰の高さが 50 くらいの敵が 1）、slow＝待機の遅さ（重い敵ほど大きく）、hide＝いつも見せない部品、shot＝ふだんの攻撃で飛ばす物の光、glow＝攻撃でない行動（守る・火をともす など）の光の色（無ければ bone）、also＝その敵だけにある部品の、待機のゆれ */
+export interface Style { body: BodyName; attack: AttackName; size: number; slow?: number; hide?: string[]; shot?: Fx[]; glow?: FxColor; also?: FoePose }
+type BodyName = "man" | "beast" | "spider" | "robe" | "eye" | "ball" | "jelly" | "skull" | "trap" | "stone" | "hang" | "moth" | "ghost" | "candle" | "coil" | "bug" | "row" | "maid" | "giant" | BodyName2;
 type AttackName = "swing" | "scoop" | "cleave" | "stab" | "spear" | "punch" | "hook" | "charge" | "hop" | "claw" | "grab" | "bite" | "pounce" | "shoot" | "cast" | "glare"
-    | "roll" | "bounce" | "snap" | "ram" | "bow" | "flick" | "flutter" | "nip" | "whip" | "reach" | "stream" | "screech" | "swoop" | "lick" | "tool" | "gape" | "lunge";
+    | "roll" | "bounce" | "snap" | "ram" | "bow" | "flick" | "flutter" | "nip" | "whip" | "reach" | "stream" | "screech" | "swoop" | "lick" | "tool" | "gape" | "lunge" | AttackName2;
 
 const LEGS: Body["feet"] = [["thighL", "shinL", "footL"], ["thighR", "shinR", "footR"]];
 const PAWS: Body["feet"] = [["armL", "foreL", "handL"], ["armR", "foreR", "handR"]];
@@ -230,6 +234,7 @@ const BODIES: Record<BodyName, Body> = {
         hurt: { len: 0.46, lag: { head: 0.05, armL: 0.03, foreL: 0.06, armR: 0.03, foreR: 0.06, bowl1: 0.05, bowl2: 0.08, bowl3: 0.05, bowl4: 0.08 }, keys: [
             { t: 0.07, ease: "out", p: { torso: { x: 6, y: 1, r: 5 }, head: { r: 7 }, armL: { r: 10 }, foreL: { r: 6 }, bowl2: { r: -12 }, armR: { r: -8 }, bowl4: { r: 8 }, bowl1: { r: 5 }, bowl3: { r: 5 }, fire1: { r: 12 }, fire2: { r: 14 }, fire3: { r: 12 }, fire4: { r: 14 } } }, { t: 0.18, ease: "both", p: { torso: { x: 6, y: 2, r: 3 }, head: { r: 2 }, armL: { r: 5 }, armR: { r: -4 } } }, { t: 0.46, ease: "both", p: {} } ] },
     },
+    ...BODIES2,      // 2階だけの形（手・ふくろ・花・鳥 など。foe-bodies2.ts）
 };
 
 const step = (x: number, y = 0): Move => ({ x, y });      // 足の行き先。y が−なら、持ち上げて運んでいる
@@ -411,6 +416,7 @@ const ATTACKS: Record<AttackName, FoeMotion> = {
     /** 首だけで跳ねて、かみつく */
     lunge: { len: 0.95, hit: 0.32, lag: { mouth: 0.01 }, keys: [
         { t: 0.15, ease: "out", p: { torso: { x: 8, r: 14 }, jaw: { y: 6 }, mouth: { s: 1.2 } } }, { t: 0.26, ease: "in", p: { torso: { x: -40, y: -26, r: -8 }, jaw: { y: 9 }, mouth: { s: 1.2 } } }, { t: 0.32, ease: "in", p: { torso: { x: -54, y: -14, r: -18 }, jaw: { y: -1 } } }, { t: 0.44, ease: "out", p: { torso: { x: -52, r: -10 }, jaw: { y: 0 } } }, { t: 0.7, ease: "both", p: { torso: { x: -20, y: -12, r: -2 }, jaw: { y: 3 } } }, { t: 0.95, ease: "both", p: {} } ] },
+    ...ATTACKS2,      // 2階で足した攻撃（foe-bodies2.ts）
 };
 
 /** 敵ごとの、体の形・攻撃のしかた・動きの大きさ・重さ */
@@ -426,12 +432,13 @@ const STYLES: Record<string, Style> = {
     // 前の1階（2026-12-26 まで。もう出ないが、前の版のセーブの戦いの途中に残っていることがある）
     s6: { body: "beast", attack: "bite", size: 0.55, slow: 0.7 }, s7: { body: "man", attack: "hop", size: 0.6 }, s1: { body: "man", attack: "swing", size: 0.85 }, s8: { body: "man", attack: "stab", size: 0.85, slow: 0.9 }, s2: { body: "man", attack: "punch", size: 0.9, slow: 0.7 },
     s4: { body: "man", attack: "charge", size: 0.95 }, s3: { body: "man", attack: "swing", size: 1, slow: 1.25 }, s5: { body: "man", attack: "swing", size: 1.05, slow: 0.8 }, s9: { body: "man", attack: "spear", size: 1 }, s10: { body: "man", attack: "swing", size: 1.1, slow: 1.2 },
-    // 2階
+    // 前の2階（2026-12-27 まで。もう出ないが、前の版のセーブの戦いの途中に残っていることがある）
     t1: { body: "man", attack: "swing", size: 1.1 }, t2: { body: "beast", attack: "bite", size: 0.9 }, t3: { body: "man", attack: "shoot", size: 1.1 }, t4: { body: "spider", attack: "pounce", size: 0.9 }, t5: { body: "robe", attack: "cast", size: 1.1 },
     t6: { body: "man", attack: "scoop", size: 1.05, slow: 1.25 }, t7: { body: "man", attack: "swing", size: 1.15, slow: 1.1 }, t8: { body: "man", attack: "hook", size: 1, slow: 1.5 }, t9: { body: "man", attack: "swing", size: 1.1, slow: 1.3 }, t10: { body: "man", attack: "swing", size: 1.15, slow: 1.3 },
     // 3階
     u2: { body: "eye", attack: "glare", size: 1 }, u1: { body: "man", attack: "claw", size: 1.05 }, u3: { body: "man", attack: "swing", size: 1.15, slow: 1.25 }, u4: { body: "man", attack: "claw", size: 1.15, slow: 0.85 }, u5: { body: "man", attack: "grab", size: 1, slow: 1.2 },
     u6: { body: "man", attack: "swing", size: 1.15, slow: 1.25 }, u7: { body: "man", attack: "swing", size: 1.15, slow: 1.3 }, u8: { body: "beast", attack: "bite", size: 1.1, slow: 1.1 }, u9: { body: "man", attack: "cleave", size: 1.2, slow: 1.1 }, u10: { body: "man", attack: "swing", size: 1.2, slow: 1.15 },
+    ...STYLES2,      // 2階（2026-12-27 からの30体と、ボス3体、途中から出る8体。foe-moves2.ts）
 };
 const DEFAULT: Style = { body: "man", attack: "swing", size: 1 };
 /** 攻撃でない行動（守る・火をともす・眠りから覚める など）。力をこめて、光の輪を出す */
@@ -439,9 +446,19 @@ const act = (glow: FxColor): FoeMotion => ({ len: 0.95, lag: { head: 0.03, foreL
     { t: 0.14, ease: "out", p: { torso: { h: 0.95, w: 1.03 }, head: { r: -4 }, armL: { r: -8 }, armR: { r: 6 } } }, { t: 0.32, ease: "out", p: { torso: { s: 1.05, r: 2 }, head: { r: 6, s: 1.07 }, armL: { r: 16 }, foreL: { r: 12 }, itemL: { s: 1.1 }, armR: { r: -10 }, tongue: { s: 1.15 }, throat: { s: 1.2 }, puff: { s: 1.3 }, fire: { s: 1.3 }, bell: { r: 8 } } }, { t: 0.55, ease: "both", p: { torso: { s: 1.04, r: 1 }, head: { r: 4, s: 1.05 }, armL: { r: 13 }, foreL: { r: 10 }, armR: { r: -8 }, throat: { s: 1.15 }, puff: { s: 1.2 }, fire: { s: 1.2 } } }, { t: 0.95, ease: "both", p: {} } ] });
 
 export function styleOf(id: string): Style & { feet: Body["feet"]; pins: [string, string][] } { const s = STYLES[id] ?? DEFAULT; return { ...s, feet: BODIES[s.body].feet, pins: BODIES[s.body].pins ?? [] }; }
-/** その敵の、動きの名前 → 動き。待機・ダメージ・ふだんの攻撃は共通、大技（ready＝力をためる構え、skill＝技）と倒れ方は1体ずつ（foe-moves.ts・foe-moves1.ts）。wide（口を開けて待つ）・sleep（眠る）は、持っている敵だけ */
+/** その敵だけにある部品のゆれ（also）を、共通の動きの、はじめの山に足す。ダメージのときは、反対へ大きくゆらす */
+function withAlso(m: FoeMotion, also: FoePose | undefined, k = 1): FoeMotion
+{
+    const [first, ...rest] = m.keys;
+    if (!also || !first) return m;
+    const add = k === 1 ? also : Object.fromEntries(Object.entries(also).flatMap(([n, v]) => v.r ? [[n, { r: v.r * k }]] : []));
+    return { ...m, keys: [{ ...first, p: { ...first.p, ...add } }, ...rest] };
+}
+/** その敵の、動きの名前 → 動き。待機・ダメージ・ふだんの攻撃は共通、大技（ready＝力をためる構え、skill＝技）と倒れ方は1体ずつ（foe-moves.ts・foe-moves1.ts・foe-moves2.ts）。wide（口を開けて待つ）・sleep（眠る）・slump（力が抜けて休む）・away（飛んで逃げる）は、持っている敵だけ */
 export function motionsOf(id: string): Record<string, FoeMotion>
 {
     const s = STYLES[id] ?? DEFAULT, { idle, hurt, down } = BODIES[s.body], attack = ATTACKS[s.attack];
-    return { idle, hurt, down: DOWNS[id] ?? DOWNS1[id] ?? down ?? BODIES.man.down as FoeMotion, attack: s.shot ? { ...attack, fx: s.shot } : attack, act: act(s.glow ?? "bone"), ...SKILLS[id], ...SKILLS1[id], ...MORE1[id] };
+    return { idle: withAlso(idle, s.also), hurt: withAlso(hurt, s.also, -2.5), down: DOWNS[id] ?? DOWNS1[id] ?? DOWNS2[id] ?? down ?? BODIES.man.down as FoeMotion, attack: s.shot ? { ...attack, fx: s.shot } : attack, act: act(s.glow ?? "bone"), ...SKILLS[id], ...SKILLS1[id], ...SKILLS2[id], ...MORE1[id], ...MORE2[id] };
 }
+/** 戦いの途中で、その姿に変わったときの見せ方（fall・rise。無ければ、その場でふくらんで現れる） */
+export const changeOf = (id: string): "fall" | "rise" | undefined => CHANGES2[id];

@@ -1,9 +1,9 @@
 // 画面（ブラウザ）側：地図・戦闘・イベントの画面と、操作。ルールは src/core にあり、ここは表示と入力だけにする。
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
-    bossSpec, merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
+    bossSpec, isCaged, merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    handAttack, canEnterShop, cardRefusal, isStuck, junkCard, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
+    handAttack, canEnterShop, cardRefusal, cardStop, isStuck, junkCard, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -24,11 +24,12 @@ import { CardPos, cardGrid, cardHtml } from "./cardview";
 import { keepHtml } from "./keepview";
 import { charPassivesHtml, charSelectHtml } from "./charselect";
 import { foeHit, foeHtml, foeId, foesAttack, foeMark, foesFall, type FoeSpot, foesHurt, mountFoes, preloadFoes } from "./foe";
-import { bossDrawn, cellOf, type FoeCell, shownFoes } from "./foefield";
+import { bossDrawn, cellOf, type FoeCell } from "./foefield";
 import { traitHtml, WALL_NOTE } from "./traitview";
 import { mountNews, tellBoom } from "./newsfx";
 import { newsLine } from "./newsplan";
-import { lookOf } from "./foelook";
+import { lookOf, shownFoes } from "./foelook";
+import { cageHtml, toolsHtml } from "./traitart";
 import { cancelHand, initHand, mountHand, type HandHost } from "./handdrag";
 import { fan } from "./handfan";
 import { mountHandFx, sweepHand } from "./handfx";
@@ -306,7 +307,7 @@ function asksBeforeEnd(): boolean
 {
     const b = battleOf(app.run as Run, ME), s = b?.st[ME];
     if (!b || !s || s.done || prefs.end === END.never) return false;
-    return prefs.end === END.always || s.hand.some(c => !isStuck(c) && cardCost(b, ME, c) <= s.energy);      // 鍵のかかったカードと、じゃまな札は、出せない
+    return prefs.end === END.always || s.hand.some((_, i) => !cardRefusal(b, ME, i));      // エネルギーが足りないカードと、敵の強みで出せないカード（鍵・眠気など）は、数えない
 }
 function onMerge(): void
 {
@@ -547,7 +548,14 @@ function handHtml(b: Battle, pl: number, ro = false): string
     // 合成できるカードは、いつも光らせる（docs/tutorial.md）。1枚目を選んだら、その相手だけを強く光らせ、合わないカードは薄くする
     const st = b.st[pl], main = app.mergeMode ? app.sel[0] : undefined, on = !ro && !!st && !st.done && st.energy >= floors.player.mergeCost;
     const mark = (i: number): CardPos["mg"] => !on || i === main ? undefined : main !== undefined ? (partnersOf(hand, main).includes(i) ? "mate" : "off") : partnersOf(hand, i).length ? "can" : app.mergeMode ? "off" : undefined;
-    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i) })).join("");
+    return hand.map((c, i) => cardHtml(c, i, app.sel.includes(i), { left: 0, top: 0, ...places[i], hand: true, act: ro ? "noop" : "card", ready: !ro && app.ready === i, mg: mark(i), ba, bg, cost: cardCost(b, pl, c), weak: !!st?.ail?.weak, a: handAttack(b, pl, i), ...stopOf(b, pl, c) })).join("");
+}
+
+/** 敵の強みで、この番は出せないカードの、わけ（鍵とじゃまな札は、カードの側に印がある）。番を終えたあとは、どれも出せないので、付けない */
+function stopOf(b: Battle, pl: number, c: Card): Pick<CardPos, "stop">
+{
+    const why = b.st[pl]?.done ? null : cardStop(b, pl, c);
+    return why === "lull" || why === "name" || why === "lure" ? { stop: why } : {};
 }
 
 /** ボスの絵（仮。ふつうの敵は foe.ts）。場所は skin.ts の FIELD.boss */
@@ -591,16 +599,19 @@ function foesHtml(b: Battle, pl: number): string
     for (const i of shown)
     {
         const f = foeHp(b, i), dead = f.hp <= 0, v = viewOf(b, i, pl, takes), c = cellOf(b, i), plain = plainBoss(b), touch = c.touch;
-        h += '<div style="opacity:' + (!dead ? 1 : f.t?.back ? FIELD.away : FIELD.dead) + '">' + (plain ? bossSvg() : foeArt(b, i, pl, c.spot)) + (dead ? "" : intentHtml(v, c.mark[0], c.mark[1], c.kind !== "one")) +
+        h += '<div style="opacity:' + (!dead ? 1 : f.t?.back ? FIELD.away : FIELD.dead) + '">' + (plain ? bossSvg() : foeArt(b, i, pl, c.spot)) + (dead || STILL.includes(v.trait?.k ?? "") ? "" : intentHtml(v, c.mark[0], c.mark[1], c.kind !== "one")) +
             hpBar(f.hp, f.max, "left:" + (c.mid - c.bar.w / 2) + "px;top:" + c.bar.top + "px;width:" + c.bar.w + "px", { big: c.kind !== "mini", foe: true, block: dead ? 0 : f.block ?? 0, slot: i }) + feetOf(b, i, c, v) + "</div>" +
             (dead ? "" : (many ? '<div class="aim' + (i === tg ? "" : wall !== undefined ? " far" : " off") + '" style="left:' + touch.x + "px;width:" + touch.w + 'px"></div>' : "") + touchHtml(v, i, f.name, touch.x, touch.w));
     }
     return h;
 }
-/** 敵の足もと：名前と、強みの札、状態異常のマーク。ボスから落ちた敵は、せまいので出さない（さわると、説明に出る） */
+/** 自分からは何もしない敵（骨玉・小さなきのこ）。頭の上に印を出しても、「休み」がずっと並ぶだけなので、出さない */
+const STILL: readonly string[] = ["orb", "sprout"];
+/** 敵の足もと：名前と、強みの札、状態異常のマーク。ボスから落ちた敵と、行列のかつぎ手は、せまいので出さない（さわると、説明に出る） */
 function feetOf(b: Battle, i: number, c: FoeCell, v: IntentView): string
 {
     if (c.kind === "mini") return "";
+    if (c.kind === "march") return '<div class="ails march" style="left:' + (c.mid - FIELD.feet.w / 2) + "px;width:" + FIELD.feet.w + "px;top:" + (c.bar.top + FIELD.feet.one) + 'px"><b class="hd">' + esc(foeHp(b, i).name) + "</b>" + (v.trait ? traitHtml(v.trait, false) : "") + ailsHtml(foeSt(b, i), i, true) + "</div>";      // 上に、かつぎ手の棒があって場所が無いので、名前と強みを1行に並べる
     const one = c.kind === "one", st = foeSt(b, i), F = FIELD.feet, box = (top: number, cls: string, html: string): string => '<div class="' + cls + '" style="left:' + (one ? c.mid - F.w / 2 : c.left) + "px;width:" + (one ? F.w : c.w) + "px;top:" + top + 'px">' + html + "</div>";
     const t = v.trait, ails = ailsHtml(st, i, !one || !!t), name = box(c.bar.top + (one ? F.one : F.many), "abs hd foename" + (one ? " one" : ""), esc(foeHp(b, i).name)), under = c.bar.top + F.tags;
     return one ? name + box(under, "ails", (t ? traitHtml(t, false) : "") + ails) + (t?.goal ? '<div class="abs goal" style="left:' + FIELD.big.goal.left + "px;width:" + FIELD.big.goal.w + "px;top:" + FIELD.big.goal.top + 'px">' + t.goal.map(esc).join("<br>") + "</div>" : "") : name + (t ? box(under, "ails", traitHtml(t, true)) : "") + (ails ? box(under + (t ? F.row : 0), "ails", ails) : "");
@@ -665,6 +676,7 @@ function ailTags(a: Ail | undefined, short: boolean): [string, string][]
     if (a.weak) add("weak", "：攻撃が弱い", SKIN.ail.weak);
     if (a.daze) add("daze", "：エネルギー －" + a.daze, SKIN.atk);
     if (a.snare) add("snare", "：手札 －" + a.snare, SKIN.atk);
+    if (a.lull !== undefined) add("lull", "：カードは" + a.lull + "枚まで", SKIN.mark.note, "：" + a.lull + "枚");
     return tags;
 }
 
@@ -675,12 +687,12 @@ function battleHtml(pl: number = ME): string
     if (!b) return "";
     const s = b.st[pl], blk = s?.block ?? 0, en = s?.energy ?? 0, myHp = b.hp[pl] ?? 0;
     const actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
-    const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT;
-    return hud(b) + heroHtml(run.members[pl]?.char ?? "") +
+    const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT, preview = ro ? "" : mergePreview(b, pl);      // できあがりの見本が出ている間は、同じ場所の「2つの道具」を出さない
+    return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (isCaged(b, pl) ? cageHtml(HUD.heroMid) : "") +
         selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
-        (ro ? "" : skillHtml(b, pl)) + foesHtml(b, pl) +
+        (ro ? "" : skillHtml(b, pl)) + foesHtml(b, pl) + (preview ? "" : toolsHtml(b, targetFoe(b), !ro && !s?.done)) +
         summonsHtml(b) +
-        handHtml(b, pl, ro) + (ro ? "" : mergePreview(b, pl)) +
+        handHtml(b, pl, ro) + preview +
         (ro ? '<button class="btn go" data-act="unwatch" style="left:' + actX + 'px;top:326px;width:136px;height:56px">観戦をやめて<br>地図にもどる</button>' : (
         '<button class="btn ' + (app.mergeMode ? "on" : "") + " " + (en < 1 ? "dim" : "") + '" data-act="merge" style="left:' + actX + 'px;top:284px;width:136px;height:46px;font-size:14px;line-height:.86">' + (app.mergeMode ? "合成をやめる" : "合成") + '<br><span style="font-size:12px;font-family:var(--font-body)">エネルギー' + floors.player.mergeCost + '</span></button>' +      // 2行の文字が、石板の溝の中に収まる大きさ（変更前は 15px・行の間はブラウザまかせ）
         '<button class="btn ' + (s?.done ? "dim" : "go") + '" data-act="end" style="left:' + actX + 'px;top:336px;width:136px;height:46px;font-size:15px;line-height:.9">' + (s?.done ? "待っている" : "ターン終了") + '<br><span style="font-size:12px;font-family:var(--font-body)">ラウンド ' + b.turn + "</span></button>" + (app.askEnd ? askEndHtml(b) : "")      // 何ラウンドめかを、いつでも見られるように（変更前は「ターン終了」だけの 16px・行の間 1.1 で、終えて仲間を待つ間も光っていた）
@@ -701,6 +713,7 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (b.counter?.[pl]) tags.push(["反撃 " + b.counter[pl], SKIN.atk]);
     if (b.parry?.includes(pl)) tags.push(["受け流し", SKIN.def]);
     if (b.taunt === pl) tags.push(["かばい中", SKIN.def]);
+    if (isCaged(b, pl)) tags.push(["おりの中", SKIN.atk]);
     const all = [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags];
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, all, all.length > 2 ? -31 : 0);
 }
@@ -1445,6 +1458,7 @@ function onClick(ev: Event): void
         render();
     }
     else if (a === "card") onCard(i);
+    else if (a === "tool") dispatch({ t: "pick", i, k: Number(t.dataset.k) });
     else if (a === "merge") onMerge();
     else if (a === "mergeok") mergeNow();
     else if (a === "end") { if (asksBeforeEnd()) { app.askEnd = true; render(); } else dispatch({ t: "end" }); }

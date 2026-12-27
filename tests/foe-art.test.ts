@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { allFoeDefs, foeDef, type FoeDef } from "../src/core";
 import { type FoeMotion, motionsOf, styleOf } from "../src/client/foes";
+import { MORE1 } from "../src/client/foe-moves1";
+import { MORE2 } from "../src/client/foe-moves2";
 
 interface Art { name: string; k: number; box: number[]; ground: number[]; parts: { n: string; up: number; at: number[]; end?: number[]; w: number; h: number }[] }
 const dir = new URL("../src/client/art/foe/", import.meta.url);
@@ -71,14 +73,15 @@ describe("敵の絵", () =>
             const times = skill!.keys.map(k => k.t); expect(times, e.name).toEqual([...times].sort((a, b) => a - b));
         });
     });
-    it("強みに合わせた動きがある：攻撃でない行動（act）・口を開けて待つ（wide）・眠る（sleep）", () =>
+    it("強みに合わせた動きがある：攻撃でない行動（act）・口を開けて待つ（wide）・眠る（sleep）・力が抜ける（slump）・飛んで逃げる（away）", () =>
     {
         for (const e of all)
         {
             const m = motionsOf(e.id);
             if (does(e)) { expect(m.act!.keys.at(-1)!.p, e.name).toEqual({}); expect(m.act!.hit, e.name).toBeUndefined(); }
             expect(m.wide !== undefined, e.name).toBe(does(e, "open")); expect(m.sleep !== undefined, e.name).toBe(e.trait?.k === "sleep");
-            for (const n of ["wide", "sleep"]) if (m[n]) { expect(m[n]!.loop, e.name).toBe(true); expect(m[n]!.keys.at(-1)!.p, e.name).toEqual(m[n]!.base); }
+            expect(m.slump !== undefined, e.name).toBe(["janken", "charge", "beat", "march"].includes(e.trait?.k ?? "")); expect(m.away !== undefined, e.name).toBe(e.trait?.k === "thief"); if (m.away) expect(m.away.stay, e.name).toBe(true);
+            for (const n of ["wide", "sleep", "slump"]) if (m[n]) { expect(m[n]!.loop, e.name).toBe(true); expect(m[n]!.keys.at(-1)!.p, e.name).toEqual(m[n]!.base); }
         }
     });
     it("専用の動きに書いた部品の名前は、その敵の絵にある（書きまちがえると、動かないまま気づけない）", () =>
@@ -86,16 +89,18 @@ describe("敵の絵", () =>
         for (const e of all)
         {
             const names = artOf(e.art ?? e.id).parts.map(p => p.n), m = motionsOf(e.id), style = styleOf(e.id), known = new Set(["root", ...names, ...style.feet.map(f => f[2]), ...style.pins.map(p => p[1])]);
-            for (const n of ["ready", "skill", "down", "wide", "sleep"]) if (m[n]) for (const part of partsOf(m[n]!)) expect(known.has(part), e.name + " の " + n + "：" + part).toBe(true);
+            for (const n of ["ready", "skill", "down", "wide", "sleep", "slump", "downLow", "away"]) if (m[n]) for (const part of partsOf(m[n]!)) expect(known.has(part), e.name + " の " + n + "：" + part).toBe(true);
+            if ((MORE1[e.id] ?? MORE2[e.id])?.act) for (const part of partsOf(m.act!)) expect(known.has(part), e.name + " の act：" + part).toBe(true);      // 専用でない act は、体の形ごとに使い回すので見ない
             for (const part of style.hide ?? []) expect(names, e.name).toContain(part);
         }
     });
-    it("強みで出し入れする部品（まぶた・火・食べたカード・錠・ねずみ）が、数の分だけ、絵にある", () =>
+    it("強みで出し入れする部品（まぶた・火・食べたカード・錠・ねずみ・わた・薬・コイン・じゃんけんの指）が、数の分だけ、絵にある", () =>
     {
         for (const e of all)
         {
             const names = artOf(e.art ?? e.id).parts.map(p => p.n), t = e.trait, n = t?.n ?? 0, of = (base: string, from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, k) => base + (from + k));
-            const need = t?.k === "sleep" ? ["eyes", "lids"] : t?.k === "flames" || t?.k === "fires" ? of("fire", 1, n) : t?.k === "eat" ? of("card", 1, 2) : t?.k === "lock" ? ["lock"] : t?.k === "swarm" ? of("rat", 2, n) : [];
+            const need = t?.k === "sleep" ? ["eyes", "lids"] : t?.k === "flames" || t?.k === "fires" ? of("fire", 1, n) : t?.k === "eat" ? of("card", 1, 2) : t?.k === "lock" ? ["lock"] : t?.k === "swarm" ? of("rat", 2, n)
+                : t?.k === "fluff" ? of("wool", 1, n) : t?.k === "medic" ? of("vial", 1, n) : t?.k === "antler" ? of("fire", 1, n) : t?.k === "thief" ? ["coins"] : t?.k === "janken" ? ["up1", "up2", "up34", "fold12", "fold34", "thumb", "thumbOut"] : [];
             for (const part of need) expect(names, e.name).toContain(part);
         }
     });

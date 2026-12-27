@@ -2,13 +2,14 @@
 // 置き方は Slay the Spire 2 にならった（2026-12-24 ユーザーの指示）。絵・枠・印は自前で描く。大きさなどの細かい所は仮（調整中）。
 // 戦闘の敵の体力も、同じ棒（hpBar）を使う（2026-12-24 ユーザーが選んだ）。
 // どの画面でも、同じ部品を使う（画面ごとに形が違うと、自分の体力を探すことになるため）。
-import { Battle, battleOf, currencyName, ITEM_MAX, maxHpOf, picking, Run, sceneOf } from "../core";
+import { Battle, battleOf, currencyName, isCaged, ITEM_MAX, maxHpOf, picking, Run, sceneOf } from "../core";
 import floors from "../../data/floors.json";
 import { faceHtml } from "./hero";
 import { itemArt } from "./itemart";
 import { pawnMark } from "./marks";
 import { HUD, SKIN } from "./skin";
 import { esc } from "./text";
+import { shutFace } from "./traitart";
 import { uiIcon } from "./uiart";
 
 /** いま何をしているか */
@@ -81,10 +82,10 @@ function selfStrip(run: Run, me: number, name: string): string
 /** 左：仲間の1行。same＝いま画面に出ている戦いに、いっしょにいる */
 function mateRow(run: Run, p: number, k: number, name: string, fight: Battle | null): string
 {
-    const m = run.members[p], st = fight?.st[p], doing = doingOf(run, p);
+    const m = run.members[p], st = fight?.st[p], doing = doingOf(run, p), shut = fight !== null && isCaged(fight, p);      // shut＝骨のおりに入れられている（迷宮の大あばら）
     if (!m) return "";
-    const line = st && doing === "battle" ? '<small class="go nums"><i class="pip">' + st.energy + "</i>" + uiIcon("card", 15) + st.hand.length + "枚</small>" : '<small class="' + toneOf(doing) + '">' + WORDS[doing] + "</small>";
-    return '<button class="pl mate' + (doing === "down" || doing === "carried" ? " out" : "") + '" data-act="inv" data-i="' + p + '"' + facts(run, p) + ' title="' + esc(name) + ' の持ち物を見る" style="top:' + (HUD.mateTop + k * HUD.mateStep) + 'px">' + face(m.char, p, HUD.faceMate) +
+    const line = st && doing === "battle" ? '<small class="go nums"><i class="pip">' + st.energy + "</i>" + uiIcon("card", 15) + st.hand.length + (shut ? "<em>おり</em>" : "枚") + "</small>" : '<small class="' + toneOf(doing) + '">' + WORDS[doing] + "</small>";
+    return '<button class="pl mate' + (doing === "down" || doing === "carried" ? " out" : "") + '" data-act="inv" data-i="' + p + '"' + facts(run, p) + ' title="' + esc(name) + ' の持ち物を見る" style="top:' + (HUD.mateTop + k * HUD.mateStep) + 'px">' + face(m.char, p, HUD.faceMate) + (shut ? shutFace(HUD.faceMate) : "") +
         "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), maxHpOf(m), "", { block: st?.block ?? 0 }) + line + "</button>";
 }
 

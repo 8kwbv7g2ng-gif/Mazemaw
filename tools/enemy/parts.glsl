@@ -361,13 +361,14 @@ void tower(vec3 p, vec3 c, float a, vec2 sz, float m, int part)
     if (put(max(abs(z) - 0.018, o) * 0.75, m, part)) rGroove = smoothstep(0.010, 0.0, abs(o + 0.045)); put(max(abs(z) - 0.030, abs(o + 0.022) - 0.020) * 0.75, 11.0, part); put(max(abs(z + 0.012) - 0.024, min(abs(q.x), abs(q.y - 0.06)) - 0.024) * 0.75 + max(o, 0.0), 11.0, part);
     put(length(vec3(abs(q.x) - sz.x * 0.45, abs(q.y - 0.06) - sz.y * 0.38, z + 0.02)) - 0.020, 11.0, part);
 }
-/** 手さげのランタン */
-void lanternIn(vec3 p, vec3 c, float k, int part)
+/** 手さげのランタン。fire＝中の火の部品（灯だけを消す敵のために、分けられる） */
+void lamp0(vec3 p, vec3 c, float k, int part, int fire)
 {
-    if (!on(part) || far(length(p - c) - 0.36 * k, part)) return; vec3 q = (p - c) / k; float a = atan(q.z, q.x), r = length(q.xz);
+    if (!on(part) && !on(fire)) return; float f = length(p - c) - 0.36 * k; if (f > 0.14) { put(f, 13.0, part); put(f, 13.0, fire); return; } vec3 q = (p - c) / k; float a = atan(q.z, q.x), r = length(q.xz);
     float d = max(length(vec2(r - 0.080, mod(a + 0.3, 1.0472) * 0.080 - 0.042)) - 0.009, abs(q.y) - 0.11); d = min(d, min(box(vec3(r, abs(q.y) - 0.12, 0.0), vec3(0.092, 0.012, 0.02)) - 0.006, capsule(q, vec3(0, 0.13, 0), vec3(0, 0.19, 0), 0.046, 0.016))); d = min(d, length(vec2(length(q.xy - vec2(0.0, 0.245)) - 0.042, q.z)) - 0.008);
-    put(d * k, 11.0, part); put((length(q * vec3(1.25, 0.85, 1.25)) - 0.055) * k, 10.0, part);
+    put(d * k, 11.0, part); put((length(q * vec3(1.25, 0.85, 1.25)) - 0.055) * k, 10.0, fire);
 }
+void lanternIn(vec3 p, vec3 c, float k, int part) { lamp0(p, c, k, part, part); }
 /** 鎖。a→b */
 void chain(vec3 p, vec3 a, vec3 b, float r, int part)
 {

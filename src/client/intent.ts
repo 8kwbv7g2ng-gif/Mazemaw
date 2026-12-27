@@ -9,10 +9,10 @@ import { INTENT, SKIN } from "./skin";
 export interface ActView { name: string; dmg: number; n: number; g: number; big: boolean; fx?: SkillFx; does?: ActDo; rest: boolean; hits: boolean; who: string }
 /** 出したい中身。acts＝次の番にすること（ふつうは1つ）、stun＝しびれて動けない、hidden＝けむりで見えない、block＝この画面の人の守り、take＝全部の攻撃から、守りなどを引いたあとに受けるダメージ、trait＝その敵の強み、hint＝倒し方のヒント（空なら出さない） */
 export interface IntentView { acts: ActView[]; stun: boolean; hidden: boolean; block: number; take: number; trait: TraitView | null; hint: string }
-/** 攻撃でない行動の印。shine・light は同じ「火」、eat・suck は同じ「かじったカード」。crush（かみ砕く）は、ただの攻撃に見える */
-type DoMark = "open" | "flame" | "smoke" | "bitten" | "puff" | "junk" | "tongue" | "broom" | "lock";
-/** 印の種類。a1〜a4＝攻撃（強いほど大きな武器）、rest＝休み、guard＝守り、hidden＝見えない、trait＝強み、あとは大技の効果と、強みに合わせてすること */
-export type Mark = "a1" | "a2" | "a3" | "a4" | "rest" | "guard" | "hidden" | "trait" | DoMark | SkillKind;
+/** 攻撃でない行動の印。shine・light は同じ「火」、eat・suck は同じ「かじったカード」、roll・throw は同じ「骨玉」。crush（かみ砕く）は、ただの攻撃に見える */
+type DoMark = "open" | "flame" | "smoke" | "bitten" | "puff" | "junk" | "tongue" | "broom" | "lock" | "breath" | "wool" | "thread" | "ball" | "bow" | "tomb" | "kid" | "wing" | "cage" | "steps";
+/** 印の種類。a1〜a4＝攻撃（強いほど大きな武器）、rest＝休み、guard＝守り、hidden＝見えない、trait＝強み、lure＝さそい灯（出せないカードに重ねる。cardview.ts）、あとは大技の効果と、強みに合わせてすること */
+export type Mark = "a1" | "a2" | "a3" | "a4" | "rest" | "guard" | "hidden" | "trait" | "lure" | DoMark | SkillKind;
 
 /** 強みに合わせてすること：印と、何が起きるか（敵をさわったときの説明）。数は、強みの説明のほうに出るので、ここには書かない */
 const DOES: Record<ActDo, { m?: DoMark; text: string }> = {
@@ -28,6 +28,19 @@ const DOES: Record<ActDo, { m?: DoMark; text: string }> = {
     grab: { m: "tongue", text: "つかまれると、番の始まりのエネルギーが1減る" },
     sweep: { m: "broom", text: "敵みんなの毒・出血・弱体を消し、あなたの守りを半分にしてから攻撃する" },
     padlock: { m: "lock", text: "次の番、数字のいちばん大きいカードに、鍵をかける" },
+    // 2階の敵
+    inhale: { m: "breath", text: "息を吸っている。この番に受けたダメージの分だけ、次の攻撃が強くなる" },
+    plant: { m: "wool", text: "取れたわたが、いくつかもどる" },
+    thread: { m: "thread", text: "次の番、手札の2枚が、糸でつながる" },
+    roll: { m: "ball", text: "骨玉が、大きくなる" },
+    throw: { m: "ball", text: "骨玉の体力の分だけ、ダメージになる" },
+    bow: { m: "bow", text: "礼をして、次の番の突きにそなえている" },
+    engrave: { m: "tomb", text: "あなたがこの番、最後に出したカードの名前を刻む" },
+    spawn: { m: "kid", text: "ふたが開いて、小骨が1体出てくる" },
+    flee: { m: "wing", text: "飛んで逃げる。ぬすまれたコインは、もどらない" },
+    cage: { m: "cage", text: "1人を、骨のおりに閉じこめる" },
+    march: { m: "steps", text: "墓へ、1歩近づく" },
+    grave: { text: "行列が、墓に着いた" },
 };
 
 const M = SKIN.mark;
@@ -64,8 +77,10 @@ const MARKS: Record<Mark, string> = {
     drain: edged('<path d="M24 43 C6 30 5 20 8 14 C12 6 21 7 24 15 C27 7 36 6 40 14 C43 20 42 30 24 43Z" fill="' + SKIN.ail.bleed + '"/>') + '<path d="M24 19 V33 M17 26 H31" stroke="' + SKIN.text + '" stroke-width="4.5" stroke-linecap="round"/>',
     burn: edged('<path d="M25 3 C28 13 39 18 39 31 A15 14 0 0 1 9 31 C9 24 14 21 15 14 C19 16 20 19 20 22 C25 17 26 10 25 3Z" fill="' + SKIN.fire + '"/>') + '<path d="M24 25 C26 30 31 31 31 36 A7 7 0 0 1 17 36 C17 32 22 30 24 25Z" fill="' + M.flame + '"/>',
     guard: edged('<path d="M24 3 L43 9 V24 C43 35 34 42 24 46 C14 42 5 35 5 24 V9Z" fill="' + SKIN.def + '"/>') + '<path d="M24 3 L43 9 V24 C43 35 34 42 24 46Z" fill="' + SKIN.dark + '" opacity=".22"/>',
+    lull: lined("M18 35 V10 L37 6 V30", M.note, 4) + edged('<ellipse cx="13" cy="36" rx="7" ry="5.5" fill="' + M.note + '"/><ellipse cx="32" cy="31" rx="7" ry="5.5" fill="' + M.note + '"/>'),
     hidden: lined("M15 16 a9 9 0 1 1 13 9 c-3 2 -4 3.5 -4 7 M24 41 v.5", SKIN.text, 5.5),
     trait: edged('<path d="' + STAR + '" fill="' + SKIN.gold + '"/>'),
+    lure: lined("M24 3 V11 M12 14 C12 6 36 6 36 14", M.bladeDark, 4) + edged('<path d="M13 15 H35 L38 38 H10Z" fill="' + SKIN.dark + '"/><path d="M8 41 H40 M12 15 H36" stroke="' + M.bladeDark + '" stroke-width="5" stroke-linecap="round" fill="none"/>') + '<path d="M24 18 C31 25 31 36 24 36 C17 36 17 25 24 18Z" fill="' + SKIN.fire + '"/><path d="M24 25 C27 29 27 34 24 34 C21 34 21 29 24 25Z" fill="' + M.flame + '"/>',
     open: edged('<path d="M5 20 C5 8 14 4 24 4 C34 4 43 8 43 20Z M5 30 C5 40 14 44 24 44 C34 44 43 40 43 30Z" fill="' + SKIN.boss + '"/>') + '<path d="M7 20 L12 27 L17 20Z M19 20 L24 27 L29 20Z M31 20 L36 27 L41 20Z M12 30 L17 23 L21 30Z M27 30 L31 23 L36 30Z" fill="' + SKIN.text + '" stroke="' + SKIN.dark + '" stroke-width="1.5"/>',
     flame: edged('<path d="M25 2 C28 13 40 19 40 31 A16 14 0 0 1 8 31 C8 24 14 21 15 13 C19 16 20 19 20 22 C25 17 26 10 25 2Z" fill="' + SKIN.gold + '"/>') + '<path d="M24 40 V27 M18 32 L24 26 L30 32" stroke="' + SKIN.dark + '" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     smoke: edged('<path d="M13 40 a9.5 9.5 0 0 1 -1 -19 a11 11 0 0 1 19 -9 a10 10 0 0 1 8 11 a8.5 8.5 0 0 1 -3 17Z" fill="' + SKIN.stone + '"/>') + '<path d="M17 31 a6 6 0 1 1 9 -5 M31 22 a5 5 0 0 1 4 7" stroke="' + SKIN.stoneDark + '" stroke-width="3" fill="none" stroke-linecap="round"/>',
@@ -75,6 +90,16 @@ const MARKS: Record<Mark, string> = {
     tongue: lined("M42 8 C22 6 7 16 8 29 C9 41 25 44 29 35 C32 27 22 23 19 30", SKIN.atk, 8),
     broom: edged('<path d="M20 22 L30 28 L25 45 L5 34Z" fill="' + SKIN.woodLight + '"/><path d="M26 24 L42 4" stroke="' + SKIN.wood + '" stroke-width="5" fill="none" stroke-linecap="round"/>') + '<path d="M18 27 L12 36 M24 30 L19 40" stroke="' + SKIN.stoneDark + '" stroke-width="2.4" stroke-linecap="round"/>',
     lock: lined("M15 23 V15 a9 9 0 0 1 18 0 V23", SKIN.steel, 5) + edged('<path d="M8 22 H40 V44 H8Z" fill="' + SKIN.gold + '"/>') + '<circle cx="24" cy="31" r="3.6" fill="' + SKIN.dark + '"/><path d="M24 32 V38" stroke="' + SKIN.dark + '" stroke-width="3.4" stroke-linecap="round"/>',
+    breath: lined("M4 17 H29 a7 7 0 1 0 -7 -7 M4 27 H37 a7 7 0 1 1 -7 7 M4 37 H19", M.blade, 4),
+    wool: edged('<path d="M13 41 a10 10 0 0 1 -3 -19 a10 10 0 0 1 15 -11 a11 11 0 0 1 15 11 a10 10 0 0 1 -4 19Z" fill="' + SKIN.text + '"/>') + '<path d="M17 32 a5.5 5.5 0 1 1 8 -5 M30 32 a5 5 0 1 0 -1 -8" stroke="' + SKIN.sub + '" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    thread: edged('<path d="M4 6 H20 V32 H4Z M28 16 H44 V42 H28Z" fill="' + SKIN.text + '"/>') + lined("M12 19 C22 40 26 8 36 29", SKIN.thread, 3),
+    ball: edged('<circle cx="27" cy="24" r="17" fill="' + SKIN.text + '"/>') + '<circle cx="21" cy="21" r="3.6" fill="' + SKIN.dark + '"/><circle cx="33" cy="19" r="3.6" fill="' + SKIN.dark + '"/><path d="M22 31 L27 28 L31 33 L36 29" stroke="' + SKIN.dark + '" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' + lined("M2 32 H6 M3 41 H13", SKIN.text, 3),
+    bow: lined("M35 44 V26 L19 17 M29 23 L18 33", SKIN.text, 6) + edged('<circle cx="10" cy="13" r="7" fill="' + SKIN.text + '"/>'),
+    tomb: edged('<path d="M9 44 V20 a15 15 0 0 1 30 0 V44Z" fill="' + SKIN.stone + '"/>') + '<path d="M17 21 H31 M17 29 H31 M17 37 H25" stroke="' + SKIN.stoneDark + '" stroke-width="3.6" stroke-linecap="round"/>',
+    kid: edged('<path d="M24 5 C36 5 43 13 43 22 C43 29 39 32 35 33 V43 H13 V33 C9 32 5 29 5 22 C5 13 12 5 24 5Z" fill="' + SKIN.text + '"/>') + '<circle cx="16" cy="22" r="5" fill="' + SKIN.dark + '"/><circle cx="32" cy="22" r="5" fill="' + SKIN.dark + '"/><path d="M20 36 V43 M28 36 V43" stroke="' + SKIN.dark + '" stroke-width="2.6"/>',
+    wing: edged('<path d="M5 42 C6 20 20 8 44 5 C43 13 39 18 33 20 H41 C38 27 32 31 26 31 H33 C26 40 15 43 5 42Z" fill="' + M.bladeDark + '"/>') + '<path d="M11 37 C16 26 24 18 36 12" stroke="' + M.blade + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    cage: lined("M8 43 V23 A16 15 0 0 1 40 23 V43 Z M16 43 V11 M24 43 V8 M32 43 V11 M8 29 H40 M24 8 V3", SKIN.text, 3.4),
+    steps: edged('<ellipse cx="15" cy="27" rx="6.5" ry="9" fill="' + SKIN.text + '"/><circle cx="15" cy="42" r="4.4" fill="' + SKIN.text + '"/><ellipse cx="34" cy="13" rx="6.5" ry="9" fill="' + SKIN.text + '"/><circle cx="34" cy="28" r="4.4" fill="' + SKIN.text + '"/>'),
 };
 /** 線だけの印。暗い太い線の上に、色の線を重ねる */
 function lined(d: string, color: string, w: number): string

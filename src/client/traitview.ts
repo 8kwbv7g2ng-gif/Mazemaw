@@ -47,11 +47,49 @@ export function newsOf(b: Battle, x: News, whoOf: (p: number) => string): Tell
         case "melt": return tell("－" + n, name + "が、" + n + " とけた", true);
         case "sweep": return tell("はき清めた", "敵の毒・出血・弱体が消え、あなたの守りが減った");
         case "heal": return tell("＋" + n, name + "の体力が、" + n + " 回復した");
-        case "return": return tell("もどった", name + "が、もどってきた");
+        case "return": return tr?.k === "rebuild" ? tell("起き上がった", name + "が、半分の体力で起き上がった") : tell("もどった", name + "が、もどってきた");
         case "drop": return tell("歯が落ちた", "折れた歯が、歯ころになって落ちてきた");
-        case "half": return tr?.k === "jaw" ? tell("歯が折れた", name + "の歯が折れた", true) : tr?.k === "duo" ? tell("命令が2つに", "首が怒って、命令が2つずつになった") : tell("床が燃える", "床が熱くなった。カードを1枚出すたびに、1ダメージを受ける");
+        case "half": return tr?.k === "jaw" ? tell("歯が折れた", name + "の歯が折れた", true) : tr?.k === "duo" ? tell("命令が2つに", "首が怒って、命令が2つずつになった")
+            : tr?.k === "cage" ? { ...tell("怒った", "大あばらが怒った。次からは、2人ずつ閉じこめる"), must: true } : tr?.k === "beat" ? { ...tell("速くなった", "指揮が速くなった。次の番から、休みが無くなる"), must: true } : tell("床が燃える", "床が熱くなった。カードを1枚出すたびに、1ダメージを受ける");
         case "floor": return { ...tell("", "床が熱くて、" + who + "は " + n + " ダメージを受けた"), hurt: n };
         case "smoke": return tell("けむり", "けむりで、敵の次の行動が見えない");
         case "cap": return tell("かさね瓦", name + "は、この番、もう体力が減らない");
+        // ---- 2階の敵 ----
+        case "win": return tell("勝った！", "じゃんけんに勝った。この番、" + name + "に与えるダメージが1.5倍", true);
+        case "heap": return { ...tell("くずれた", "骨の山になった。" + (f.t?.lv ?? 0) + "番あとに起き上がる。その前に、もう1度こわそう", true), must: true };
+        case "loose": return tell("ほどけた", name + "がほどけて、攻撃がはじめの強さにもどった", true);
+        case "scrap": return tell("つぎ足した", name + "が、骨をつぎ足して強くなった");
+        case "note": return tell("音" + n, "笛の音が、" + n + "つたまった");
+        case "hush": return tell("音が消えた", "笛の音が、1つ消えた", true);
+        case "lull": return { ...tell("眠りの音", "笛の音がそろった。この番は、カードを1枚しか出せない"), must: true };
+        case "sprout": return tell("生えた", "小さなきのこが生えて、菌糸でつながった");
+        case "pass": return tell("すりぬけた", "小さいダメージは、" + name + "をすりぬける");
+        case "puff": return tell(n > 0 ? "わた" + n : "わたが無い", n > 0 ? "わたが1つ取れた。残り" + n : "わたが全部取れて、ダメージがまるごと当たる", true);
+        case "plant": return tell("わた" + n, name + "のわたが、" + n + "にもどった");
+        case "sip": return tell("吸われた", "使い残したエネルギー" + n + "を吸って、" + name + "が強くなった");
+        case "suckup": return tell("＋" + n, name + "が、吸った分だけ、体力を" + n + "増やした");
+        case "tie": return { ...tell("糸でつないだ", who + "の手札の2枚がつながった。片方を使うと、もう片方は捨て札へ行く"), must: true };
+        case "cut": return tell("", "つながっていたもう1枚は、捨て札へ行った");
+        case "hatch": return { ...tell("羽化した", "まゆがやぶれて、大蛾になった"), must: true };
+        case "grow": return tell("玉" + n, "骨玉の大きさが、" + n + "になった");
+        case "care": return tell("＋" + n, name + "の体力が、薬で" + n + "回復した");
+        case "lost": return tell("迷わせた", who + "のいちばん強いカードが、山札の底へもどった。かわりに1枚引いた");
+        case "slash": return n > 0 ? { ...tell("切り返し", who + "は切り返されて、" + n + "ダメージを受けた"), hurt: n } : tell("切り返し", "切り返しを、守りで防いだ");
+        case "name": return { ...tell("名を刻んだ", "この番は、名前を刻まれたカードを使えない"), must: true };
+        case "spawn": return tell("出てきた", "棺の中から、小骨が出てきた");
+        case "raise": return tell("起こされた", name + "が、半分の体力で起き上がった");
+        case "chain": return n > 0 ? { ...tell("痛みの鎖", who + "にも、" + n + "ダメージが返ってきた"), hurt: n } : tell("痛みの鎖", "返ってきた痛みを、守りで防いだ");
+        case "trip": return { ...tell("ころんだ", name + "がころんだ。この番は、攻撃してこない", true), must: true };
+        case "steal": return tell("ぬすんだ", who + "のコインが、" + n + "枚ぬすまれた");
+        case "flee": return tell("逃げた", name + "が、飛んで逃げた");
+        case "loot": return tell("＋" + n, "ぬすまれたコインが、2倍の" + n + "枚になってもどった", true);
+        case "stand": return tell("灯が消えた", name + "は、灯を1つ消して立ち上がった。残り" + n);
+        case "cage": return { ...tell("閉じこめた", who + "が、骨のおりに入れられた。" + (b.ps.length > 1 ? "外の人が合計" : "") + n + "ダメージ当てると開く"), must: true };
+        case "uncage": return tell("開いた", "骨のおりが開いた", true);
+        case "shut": return tell("", who + "はおりの中なので、仲間の守りは届かない");
+        case "step": return tell("1歩", "行列が1歩進んだ。墓まで、あと" + n + "歩");
+        case "grave": return tell("墓に着いた", "行列が、墓に着いた");
+        case "rise": return { ...tell("目をさました", "棺の主が、起き上がった"), must: true };
+        case "tune": return { ...tell("ぴったり", "数がぴったり合った。この番、" + name + "に与えるダメージが1.5倍", true), must: true };
     }
 }

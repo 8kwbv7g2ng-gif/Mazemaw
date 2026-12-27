@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import floors from "../../data/floors.json";
 import { Rng, genFloorMap, mapBox, mapSize, mergeCard, mergeText, starterDeck, cardsStarter, runSoloFight, roundHalfUp } from "../../src/core";
 import type { Card } from "../../src/core";
-import { type TraitFight, traitFight } from "../../tools/trait-fights";
+import { type TraitFight, traitFight, traitFoes } from "../../tools/trait-fights";
 
 describe("rng", () =>
 {
@@ -111,7 +111,7 @@ describe("照合データ（他の言語へ移したときに、同じ結果に�
         const deck = starterDeck();
         const actual = expected.soloFights.map((f: { seed: number }) => ({ seed: f.seed, ...runSoloFight(f.seed, deck, floors.floors[0]!.solo) }));
         expect(actual).toEqual(expected.soloFights);
-        const fights = expected.traitFights as TraitFight[]; expect(new Set(fights.map(f => f.id)).size).toBe(33);      // 1階の30体とボス3体
+        const fights = expected.traitFights as TraitFight[]; expect([...new Set(fights.map(f => f.id))]).toEqual(traitFoes().map(e => e.id)); expect(traitFoes()).toHaveLength(66);      // 1・2階の、30体ずつとボス3体ずつ
         for (const f of fights) expect(traitFight(f.id, f.seed), f.id).toEqual(f);
     });
 });

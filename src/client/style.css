@@ -58,6 +58,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .mate .hp{top:14px;width:86px}
 .mate small{top:27px;line-height:14px}.mate .nums{display:flex;align-items:center;gap:3px}
 .mate.out .face{filter:grayscale(1) brightness(.7)}
+.mate .shut{left:4px;top:4px;pointer-events:none}.mate small em{font-style:normal;margin-left:3px;padding:0 3px;border:1px solid var(--atk);border-radius:4px;color:var(--atkText);line-height:12px}
 .pip{display:inline-block;min-width:15px;height:14px;padding:0 3px;border-radius:7px;background:var(--goldBg2);box-shadow:inset 0 0 0 1px var(--gold);font-style:normal;font-family:var(--font-head);line-height:14px;text-align:center;color:var(--text);margin-right:4px}
 /* 体力の棒（自分・仲間・敵で同じ形。敵は中が赤）。数字を中に書く。守りがあるときは、左に盾が付き、ふちが青くなる */
 .hp{position:absolute;height:13px;background:var(--dark);border:1px solid var(--ink);border-radius:4px;font-family:var(--font-head);font-size:12px;line-height:10px;text-align:center;color:var(--text)}
@@ -133,7 +134,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.mg-can{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent),0 3px 6px color-mix(in srgb,var(--dark) 50%,transparent)}
 #stage>.card.mg-mate:not(.sel){border-color:var(--cyan)!important;box-shadow:0 0 14px 2px var(--cyan)}
 /* 手札は重なるので、透けさせずに暗くする。文は読める明るさを残す（変更前 .42。文が読みにくかった） */
-.card.mg-off:not(.locked){filter:brightness(.6)}      /* 鍵のかかったカードは、もう暗くしてある（.locked）。重ねると .33 になり、文が読めない */
+.card.mg-off:not(.locked,.stopped){filter:brightness(.6)}      /* 鍵のかかったカードは、もう暗くしてある（.locked）。重ねると .33 になり、文が読めない */
 .upbag .card.mg-can[data-act]{box-shadow:0 0 10px 2px color-mix(in srgb,var(--cyan) 80%,transparent)}.upbag .card.mg-mate[data-act]:not(.sel){box-shadow:0 0 14px 2px var(--cyan)}.upbag .card.sel[data-act=potpick]{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 0 14px 2px var(--cyan)}
 /* できあがりの見本：自分の体力の棒（右はし294）と、いちばん左の敵の棒（516から）の間に入れる（変更前 left 276・幅248で、両方に少しかかった）。敵の説明（.tips は 5）と、持ち物などの画面より奥（変更前 31）。ボス戦（.slim）は、左に首・歯ころ・火の消し方の札（496から）が立つので、幅を縮める */
 .mgprev{position:absolute;left:298px;top:60px;width:214px;height:186px;z-index:4;border:2px solid var(--cyan);border-radius:8px;background:color-mix(in srgb,var(--dark) 94%,transparent)}
@@ -257,10 +258,14 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .card.t-junk{border-color:var(--sub)}.play .kd.junk{color:var(--sub)}
 .card.locked>:not(.lockart){filter:saturate(.35) brightness(.55)}
 /* 鎖の影は飾りではなく、暗くしたカードの絵や文の上で、鎖の形が見分けられるようにするため */
-.lockart{position:absolute;left:0;top:0;width:98px;height:130px;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px var(--dark))}
+.lockart,.tieart,.stopart{position:absolute;left:0;top:0;width:98px;height:130px;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px var(--dark))}
 .lockart .ch ellipse{fill:none;stroke:var(--sub);stroke-width:1.8}
 .lockart .bow{fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round}
 .lockart .box{fill:var(--gold);stroke:var(--dark);stroke-width:2;stroke-linejoin:round}.lockart .hole{fill:var(--dark)}
+/* 2階の敵の強み（仮）：この番は出せないカード（.stopped）は、鍵と同じ暗さにして、わけの印を重ねる。糸でつながれた2枚（TIE）には、同じ色の糸を巻く */
+.card.stopped>:not(.stopart){filter:saturate(.35) brightness(.55)}
+.stopart{display:grid;place-items:center}.stopart svg{display:block}
+.tieart .d{stroke:var(--dark);stroke-width:5}.tieart .t{stroke:var(--thread);stroke-width:2.6}.tieart path{fill:none;stroke-linecap:round;stroke-linejoin:round}.tieart.t1 .t{stroke:var(--gold)}
 .play .kd.attack{color:var(--atk)}.play .kd.skill{color:var(--def)}.play .kd.power{color:var(--cyan)}
 /* 戦闘の手札（.hand）。ふだんは小さく並べ、乗せる・押す（.lift）と、まっすぐになって大きく見え、隣が左右によける。倍率と高さは skin.ts の HAND（変更前は、もとの大きさで並べ、乗せると 18 上がるだけ） */
 .card.hand{transform-origin:50% 50%;transform:translate(var(--push,0px),var(--y,0px)) rotate(var(--r,0deg)) scale(var(--hand-rest));transition:transform .14s cubic-bezier(.2,.8,.3,1),box-shadow .14s;touch-action:none;-webkit-touch-callout:none}
@@ -296,6 +301,12 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .spell{position:absolute;left:0;top:0;width:800px;height:330px;pointer-events:none}
 .hero~.spell{z-index:1;height:276px;mix-blend-mode:screen;mix-blend-mode:plus-lighter}
 .hero canvas,.hero img{width:100%;height:100%;display:block}
+
+/* 運び屋が出した2つの道具（traitart.ts。仮） */
+.toolhd{text-align:center;font-size:13px;text-shadow:0 0 4px var(--dark),0 0 4px var(--dark)}
+.btn.tool{z-index:3;min-height:0;font-size:14px;line-height:1.05}.tool .in{display:flex;align-items:center;justify-content:center;gap:3px}.tool .in svg{flex:none;margin:0}.tool .in span{text-align:left;white-space:nowrap}
+.btn.tool small{display:block;font-size:12px;font-family:var(--font-body)}
+.cage{pointer-events:none;filter:drop-shadow(0 3px 4px var(--dark))}
 
 /* ボタンで使うパッシブ */
 /* 2行の文字が、石板の溝の中に収まる大きさ（変更前は 高さ40・行の間 1.15）。下は、足もとの効果（top 260）の手前まで */
@@ -459,6 +470,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .trait b{font-weight:400;color:var(--gold)}
 .trait.hot{border-color:var(--atk);background:color-mix(in srgb,var(--atk) 45%,var(--dark))}.trait.hot b{color:var(--text)}
 .foename{text-align:center;font-size:13px;white-space:nowrap}.foename.one{font-size:14px}
+.ails.march{align-items:center}.ails.march .hd{font-weight:400;font-size:14px;line-height:18px;white-space:nowrap}
 .goal{padding:4px 0 5px;border:1.5px solid color-mix(in srgb,var(--gold) 70%,transparent);border-radius:6px;background:color-mix(in srgb,var(--dark) 82%,transparent);text-align:center;font-size:12px;line-height:1.35;white-space:nowrap;pointer-events:none}
 /* 敵が複数のとき：マークだけにして、数字を右下に重ねる */
 .ails>.s+.s{margin-left:-1px}       /* 敵が3体で4つとも付いても、1体分の幅（96）に入る */

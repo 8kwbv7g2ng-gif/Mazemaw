@@ -1,7 +1,7 @@
 import floors from "../../data/floors.json";
-import { Battle, allDone, bossBody, defeated, foeHp, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
+import { Battle, allDone, bossBody, cardStop, defeated, foeCount, foeHp, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { MERGE_NO, canMerge, cardName, doneText, effDef, isStuck, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
+import { MERGE_NO, baseName, canMerge, doneText, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
 import type { Card } from "./cards";
 import { bossHpAfterLoss } from "./enemies";
 import { allDown } from "./run";
@@ -13,6 +13,7 @@ import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
 import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { POT_ID } from "./map";
+import { actsOf, allFled, lostHp, stateOf, stolenFrom, traitOf } from "./traits";
 import { MEMO_MARKS, MemoMark, enterShop, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
 /**
@@ -36,6 +37,7 @@ export type Action =
     | { t: "putdown" }              // 運んでいる仲間を、そのマスに降ろす
     | { t: "drop"; i: number }      // アイテムを捨てる（いつでもできる）
     | { t: "buy"; sid: string }     // 商人から買う（商品の名前 sid で指す）
+    | { t: "pick"; i: number; k: number }   // 戦いの中で、敵 i（運び屋）が出した2つの道具から、使われるほうを選ぶ（k＝0か1。番を終えるまで、選びなおせる）
     | { t: "keep"; i: number | null }   // ボスに勝ったあと、その戦いで合成したカードを1枚、デッキに残す（null なら残さない）
     | { t: "next" };
 
@@ -102,6 +104,7 @@ function applyInner(run: Run, p: number, a: Action): ActResult
         case "end": return doEnd(run, p);
         case "passive": return doPassive(run, p, a.id);
         case "skill": return doSkill(run, p, a.k);
+        case "pick": return doPick(run, p, a.i, a.k);
         case "event": return doEvent(run, p, a.c, a.i ?? (a.c === "up" || a.c === "merge" ? -1 : 0), a.j ?? -1);
         case "keep": return doKeep(run, p, a.i);
         case "next": return doNext(run, p);
@@ -267,8 +270,12 @@ export function cardRefusal(b: Battle, p: number, i: number): string
 {
     const s = b.st[p], c = s?.hand[i];
     if (!s || s.done) return "この番は、もう終えている";
-    if (c?.lock) return "鍵がかかっている。このカードは、この番は使えない。";      // 敵の強み（鍵番）。次の番には外れる
-    if (isStuck(c)) return "じゃまな札「" + cardName(c as Card) + "」は、出せない。番が終わると、捨て札へ行く。";
+    const stop = c ? cardStop(b, p, c) : null;                              // 敵の強みで、出せない
+    if (stop === "lock") return "鍵がかかっている。このカードは、この番は使えない。";      // 次の番には外れる
+    if (stop === "junk") return "じゃまな札「" + baseName(c as Card) + "」は、出せない。番が終わると、捨て札へ行く。";
+    if (stop === "lull") return "眠くて、この番は、もうカードを出せない。ターン終了を押そう。";
+    if (stop === "name") return "「" + baseName(c as Card) + "」は、名前を刻まれたので、この番は使えない。" + (c?.id === undefined && !c?.n ? "合成すると名前が変わって、使える。" : "");
+    if (stop === "lure") return "さそい灯に目をうばわれている。番の最初の1枚は、攻撃のカードだけ。";
     return c && s.energy < cardCost(b, p, c) ? "エネルギーが足りない。ターン終了を押そう。" : "";
 }
 
@@ -288,7 +295,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const c = s.hand[i];
     const was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
-    const now = foeHps(b), dealt = was.reduce((n, h, k) => n + Math.max(0, h - (now[k] ?? 0)), 0), def = effDef(c);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため
+    const lost = was.map((h, k) => (h > 0 ? lostHp(b, k, h) : 0)), dealt = lost.reduce((n, x) => n + x, 0), def = effDef(c);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
     {
         const fs = run.floor; fs.noRevive = [...(fs.noRevive ?? []), p];
@@ -296,7 +303,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     }
     const crit = dealt > 0 && s.pst?.crit ? "大当たり！ " : "";           // 強運：ダメージが2倍になった
     const text = dealt > 0 ? crit + "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
-    const foes = now.flatMap((h, k) => h < (was[k] ?? 0) ? [k] : []).sort((x, y) => Number(y === aim) - Number(x === aim));
+    const foes = lost.flatMap((x, k) => (x > 0 ? [k] : [])).sort((x, y) => Number(y === aim) - Number(x === aim));
     const full = s.pst?.full && !defeated(b) ? "手札がいっぱい（" + floors.player.handMax + "枚まで）　" : "";      // 頭に置く。後ろだと、説明の長いカードで帯からはみ出して読めない
     const note: Note = { msg: full + (def ? def.name + "：" : "") + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : def ? doneText(def.text) : "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && c.a) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
     const boom = boomOf(b);
@@ -318,6 +325,18 @@ function doMerge(run: Run, p: number, i: number, j: number): ActResult
     return yes({ msg: "合成！ " + text + (keepsMerged(run, b) ? "（ボスに勝つと、1枚だけデッキに残せる）" : ""), fx: { text, side: "me" } });
 }
 
+/** 運び屋が出した2つの道具から、使われるほうを選ぶ */
+function doPick(run: Run, p: number, i: number, k: number): ActResult
+{
+    const b = battleOf(run, p);
+    if (!b || defeated(b)) return no("戦っていない");
+    if (b.st[p]?.done !== false) return no("この番は、もう終えている");
+    const f = i >= 0 && i < foeCount(b) ? foeHp(b, i) : undefined;
+    if (!f || f.hp <= 0 || traitOf(f)?.k !== "choice" || (k !== 0 && k !== 1)) return no("いまは、それは選べない");
+    stateOf(f).pick = k;
+    return yes({ msg: f.name + "は、「" + (actsOf(b, i)[0]?.name ?? "") + "」を使う" });
+}
+
 function doEnd(run: Run, p: number): ActResult
 {
     const b = battleOf(run, p);
@@ -336,8 +355,8 @@ function resolveRound(run: Run, b: Battle, p: number): ActResult
     const rolled = dice === undefined ? "" : dice ? "さいころは当たり！ " : "さいころははずれ。次の番に1枚多く引く。";   // 勝負勘
     if (defeated(b))                                                 // 出血や反撃で、敵が倒れた
     {
-        const boom = boomOf(b), got = win(run, b);
-        const t = rolled + "敵が倒れた！" + (boom ? " " + boom.text + "。" : "") + (got ? " " + got : "");
+        const boom = boomOf(b), gone = allFled(b), got = win(run, b);
+        const t = rolled + (gone ? "敵に逃げられた。" : "敵が倒れた！") + (boom ? " " + boom.text + "。" : "") + (got ? " " + got : "");
         return yes({ msg: t, log: t, ...(boom ? { boom: boom.n } : {}) });
     }
     const d = r.damage[p] ?? 0, hurt = r.hurt?.[p] ?? 0, got = r.got?.[p] ?? [], names = Array.from(new Set(got.map(f => fxName(f.k))));
@@ -381,7 +400,14 @@ function win(run: Run, b: Battle): string
         run.solo = {}; run.ev = {}; run.after = {};    // 階が終わった。途中だった出来事は、そのまま閉じる
         return "";
     }
-    const p = b.ps[0] as number, m = run.members[p] as Member;
+    const p = b.ps[0] as number, m = run.members[p] as Member, stolen = Math.min(m.coin, stolenFrom(b, p)), taken = stolen ? stolen + " " + currencyName + "をぬすまれた。" : "";
+    m.coin -= stolen;                                                       // 逃げた敵が持っていった分（倒した敵の分は、カードのコインといっしょに、上で返っている）
+    if (allFled(b))                                                         // 1体も倒せずに、逃げられた：ごほうびは無く、マスは済みになる
+    {
+        settleBattle(run, b, true);
+        close(run, p);
+        return taken;
+    }
     settleBattle(run, b, true);
     winPassives(run, b);
     const choices = rewardChoices(run, 3, p), base = income(run, "fightWin") + perkSum(m, "winCoin");
@@ -393,7 +419,7 @@ function win(run: Run, b: Battle): string
     run.ev[p] = { type: "reward", choices, back: [...(fs.pos[p] as [number, number])] as [number, number], coin, ...(relic ? { relic: relic.id } : {}) };
     const prize = b.prize ? outcomeText(runSteps(run, p, b.prize)) : "";                            // イベントの戦いの分
     if (prize) (run.ev[p] as PendingEvent).extra = prize;
-    return coin + " " + currencyName + "を手に入れた。" + (relic ? "レリック「" + relic.name + "」を見つけた！" : "") + prize;
+    return coin + " " + currencyName + "を手に入れた。" + taken + (relic ? "レリック「" + relic.name + "」を見つけた！" : "") + prize;
 }
 
 /** 戦いに勝つたびのパッシブ（コイン・回復）。ボス戦でも、入っていた全員に効く */

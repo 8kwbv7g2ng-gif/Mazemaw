@@ -9,7 +9,7 @@ import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { plainFight, plainFoe, seedWith } from "./fights";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardName, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, isStuck, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
+import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardLabel, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, isStuck, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -1433,30 +1433,31 @@ describe("効果つきカードと、階ごとの敵", () =>
     const put = (b: NonNullable<ReturnType<typeof battleOf>>, p: number, id: string, a: number, g: number) => { b.st[p]!.hand = [{ a, g, n: 0, id }]; b.st[p]!.energy = 3; b.st[p]!.block = 0; };
     type Listed = EnemySpec & { id: string; text: string; skill: { name: string; at: number; min?: number }; trait?: { k: string; name: string; text: string } };
     const all = floors.floors.flatMap((_, i) => enemiesFor(i)) as Listed[], sum = (x: EnemySpec["pat"][number]): number => (x[0] as number) * ((x[2] as { n?: number } | undefined)?.n ?? 1);
-    it("カードは335種（最初のデッキだけの5種を含む）、敵は1階に30種、2・3階に10種ずつ。全部、数値と文章がある", () =>
+    it("カードは335種（最初のデッキだけの5種を含む）、敵は1・2階に30種ずつ、3階に10種。全部、数値と文章がある", () =>
     {
         expect(CARD_DEFS.length).toBe(335); expect(new Set(CARD_DEFS.map(c => c.id)).size).toBe(335);
         for (const d of CARD_DEFS) expect(d.name.length).toBeGreaterThan(0);
-        expect(floors.floors.map((_, i) => enemiesFor(i).length)).toEqual([30, 10, 10]);
-        expect(new Set(all.map(e => e.id)).size).toBe(50); expect(new Set(all.map(e => e.name)).size).toBe(50);
-        for (const e of all) { expect(e.max).toBeGreaterThan(0); expect(e.pat.some(x => (x[0] as number) > 0), e.name).toBe(true); expect(e.text.length).toBeGreaterThan(0); expect(e.name).not.toMatch(/[ＡＢＣ]$/); }      // 末尾のＡＢＣは、群れの印に使う
+        expect(floors.floors.map((_, i) => enemiesFor(i).length)).toEqual([30, 30, 10]);
+        expect(new Set(all.map(e => e.id)).size).toBe(70); expect(new Set(all.map(e => e.name)).size).toBe(70);
+        for (const e of all) { expect(e.max).toBeGreaterThan(0); if (e.trait?.k !== "cocoon") expect(e.pat.some(x => (x[0] as number) > 0), e.name).toBe(true); expect(e.text.length).toBeGreaterThan(0); expect(e.name).not.toMatch(/[ＡＢＣ]$/); }      // 末尾のＡＢＣは、群れの印に使う
     });
-    it("1階の敵は、1体ずつ違う種類の強みを持つ。強みには、名前と説明がある", () =>
+    it("1階と2階の敵は、1体ずつ違う種類の強みを持つ（60種類）。強みには、名前と説明がある", () =>
     {
-        const traits = (enemiesFor(0) as Listed[]).map(e => e.trait);
-        expect(new Set(traits.map(t => t?.k)).size).toBe(30); expect(new Set(traits.map(t => t?.name)).size).toBe(30);
+        const traits = [...enemiesFor(0), ...enemiesFor(1)].map(e => (e as Listed).trait);
+        expect(new Set(traits.map(t => t?.k)).size).toBe(60); expect(new Set(traits.map(t => t?.name)).size).toBe(60);
         for (const t of traits) { expect(t!.name.length, t!.name).toBeLessThanOrEqual(7); expect(t!.text).toMatch(/。$/); }      // 名前は、敵の足もとの札に入る長さ
     });
-    it("2・3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、前の1階の敵（old）とだいたい同じ", () =>
+    it("3階の敵は、その階の小鬼（floors.json の solo）と比べた強さの割合が、前の1階の敵（old）とだいたい同じ（1・2階は強みで強さが変わるので、比べない）", () =>
     {
         const power = (e: EnemySpec): number => e.max * e.pat.reduce((n, x) => n + (x[0] as number), 0) / e.pat.length, old = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10"].map(plainFoe);
         const rate = (l: readonly EnemySpec[], i: number): number => l.reduce((n, e) => n + power(e), 0) / l.length / power(floors.floors[i]!.solo);
-        for (const i of [1, 2]) expect(Math.abs(rate(enemiesFor(i), i) - rate(old, 0)), i + 1 + "階").toBeLessThan(0.05);
+        for (const i of [2]) expect(Math.abs(rate(enemiesFor(i), i) - rate(old, 0)), i + 1 + "階").toBeLessThan(0.05);
     });
-    it("敵50体は、それぞれ違う名前の大技を1つ持つ。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
+    it("敵70体は、それぞれ違う名前の大技を1つ持つ（ねむりまゆは、羽化してから）。大技は、いちばん強い攻撃の番に出し、ほかの番より強い", () =>
     {
-        expect(new Set(all.map(e => e.skill.name)).size).toBe(50);
-        for (const e of all)
+        const own = all.map(e => (e.trait?.k === "cocoon" ? { ...(plainFoe("b13m") as Listed) } : e));
+        expect(new Set(own.map(e => e.skill.name)).size).toBe(70);
+        for (const e of own)
         {
             const dmg = e.pat.map(sum), big = dmg[e.skill.at - 1] ?? 0;
             expect(e.skill.name.length, e.name).toBeLessThanOrEqual(7);      // 群れのとき、敵1体の幅に入る長さ
@@ -1568,7 +1569,7 @@ describe("効果つきカードと、階ごとの敵", () =>
         for (const i of [0, 1, 2])
         {
             const names = new Set<string>();
-            for (let s = 1; s <= (i ? 120 : 300); s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
+            for (let s = 1; s <= (i > 1 ? 120 : 300); s++) { const r = newRun(s, 1); r.floorIndex = i; names.add(startSoloBattle(r, 0).enemy.name); }
             expect([...names].sort()).toEqual(enemiesFor(i).map(e => e.name).sort());
         }
         const r = newRun(5, 1); startSoloBattle(r, 0);
@@ -1602,7 +1603,7 @@ describe("キャラごとのカード", () =>
     for (const ch of CHARACTERS) for (let s = 1; s <= 40; s++)
     {
         const q = newRun(s, 1); q.members[0]!.char = ch.id; q.floorIndex = s % 3;
-        const l = rewardChoices(q, 3, 0), names = l.map(cardName), few = l.filter(c => c.id === undefined).length;
+        const l = rewardChoices(q, 3, 0), names = l.map(cardLabel), few = l.filter(c => c.id === undefined).length;
         expect(l.length).toBe(3); expect(few).toBeLessThanOrEqual(PLAIN_MAX); expect(new Set(names).size, names.join("、")).toBe(3);
         plain += few; total++;
     }
