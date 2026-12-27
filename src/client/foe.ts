@@ -173,7 +173,7 @@ export class FoeActor
     private from: Pose | null = null;                              // つなぎ始めの姿勢
     private bt = 0;
     private readonly dropped = new Map<string, Dropped>();         // いまの動きで、外れて落ちた部品
-    private next: { name: string; wait: number } | null = null;    // 少し待ってから始める動き（受ける側の用意に合わせる）
+    private next: { name: string; wait: number } | null = null;    // 少し待ってから始める動き（受ける側の用意に合わせる）。name が空なら、待っている間の構え（stance）
     private stance = "idle";                                       // 何もしていないときの動き（次に大技を出すときは ready。ほかは foelook.ts）
     private soft = 0;                                              // 起き上がるときの、つなぎの秒数（ふつうは 0）
     private strewn: Map<number, M> | null = null;                  // 起き上がる前に、床に散らばっていた部品の場所（そこから、体へ集まる）
@@ -235,20 +235,20 @@ export class FoeActor
     motionOf(name: string): FoeMotion | null { return this.motions[name] ?? null; }
     motionLength(name: string): number { const m = this.motions[name]; return m ? lengthOf(m) : 0; }
     /** 動きを始める。表に無い名前なら、何もしない */
-    get attacking(): boolean { return this.next !== null || this.motion !== null && (this.motion === this.motions.attack || this.motion === this.motions.skill); }
+    get attacking(): boolean { return (this.next !== null && this.next.name !== "") || this.motion !== null && (this.motion === this.motions.attack || this.motion === this.motions.skill); }
     /** wait＝始めるまで待つ秒数。その間は、いまの構えのまま */
     play(name: string, wait = 0): FoeMotion | null { const m = this.motions[name]; if (m && wait > 0) this.next = { name, wait }; else if (m) this.start(m); return m ?? null; }
     private start(m: FoeMotion | null): void { this.soft = 0; this.from = this.motion ? this.pose() : null; for (const v of Object.values(this.from ?? {})) v.r = near(v.r); this.bt = 0; this.motion = m; this.mt = 0; this.dropped.clear(); this.strewn = null; }
-    /** ダメージを受けた。力が抜けている間は、その構えのまま揺れる */
-    ouch(): void { this.play(this.stance === "slump" && this.motions.hurtLow ? "hurtLow" : "hurt"); }
-    /** 待っている間の構え（ready＝次に大技を出すので力をためる、wide＝口を開けている、sleep＝眠っている）。その敵に無い構えは idle。ほかの動きの途中なら、終わってから変わる */
-    stand(name: string): void { const was = this.stance; this.stance = this.motions[name] ? name : "idle"; if (was !== this.stance && !this.next && this.motion === this.motions[was]) this.play(this.stance); }
+    /** ダメージを受けた。力が抜けている間は、その構えのまま揺れる。いまの一撃で力が抜けるなら、立ったまま痛がってから、くずれる */
+    ouch(): void { const late = this.next?.name === ""; if (late) this.next = null; this.play(!late && this.stance === "slump" && this.motions.hurtLow ? "hurtLow" : "hurt"); }
+    /** 待っている間の構え（ready＝次に大技を出すので力をためる、wide＝口を開けている、sleep＝眠っている）。その敵に無い構えは idle。ほかの動きの途中なら、終わってから変わる。wait＝変わるまでの秒数（自分の攻撃が当たる前に、棺が落ちたり、敵がころんだりしないように） */
+    stand(name: string, wait = 0): void { const was = this.stance; this.stance = this.motions[name] ? name : "idle"; if (was !== this.stance && !this.next && this.motion === this.motions[was]) { if (wait > 0) this.next = { name: "", wait }; else this.play(this.stance); } }
 
     step(dt: number): void
     {
         this.shown = this.shown.map((v, i) => { const to = this.aim(i), d = dt / FADE_PART; return Math.abs(to - v) <= d ? to : v + Math.sign(to - v) * d; });
         this.big = Math.abs(this.bigTo - this.big) <= GROW * dt ? this.bigTo : this.big + Math.sign(this.bigTo - this.big) * GROW * dt;
-        if (this.next && (this.next.wait -= dt) <= 0) { const { name } = this.next; this.next = null; this.play(name); }
+        if (this.next && (this.next.wait -= dt) <= 0) { const { name } = this.next; this.next = null; this.play(name || this.stance); }
         const m = this.motion;
         if (!m) return;
         this.bt += dt; this.mt += m.loop ? dt / this.slow : dt;
@@ -548,6 +548,7 @@ function change(slot: number, show: Show, wait: number): void
     window.setTimeout(() => { const f = now(); if (f) { settle(f); wake(); } }, (wait + show.now.motionLength("down")) * 1000);
 }
 
+const STAND_LATE = 0.05;                            // 自分の攻撃で構えが変わるとき、当たってから変わり始めるまでの秒数（先に、ダメージの動きを始めておく）
 const LIE_SEC = 0.2, FADE_SEC = 0.3;                // 倒れたまま見せておく秒数と、うすくなる秒数
 /** 倒れる動きを、wait 秒後に始める。倒れ終わって少ししてから、el を to までうすくする。全部で何秒かかるかを返す */
 function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
@@ -597,7 +598,7 @@ export function mountFoes(hitDelay = 0): void
         else hang(box, f.actor, k);
         const shown = show.next ?? show.now, at1 = !same || calm();
         shown.hide((box.dataset.hide ?? "").split(" "), at1); shown.grow(Number(box.dataset.size ?? 1), at1);
-        shown.stand(hp > 0 ? box.dataset.stance ?? "idle" : "idle");
+        if (hp > 0 || !same) shown.stand(hp > 0 ? box.dataset.stance ?? "idle" : "idle", same && hitDelay > 0 && !calm() ? hitDelay + STAND_LATE : 0);      // いま倒れる敵は、いまの構えのまま倒れる（ころんでいたのに、起き上がってから倒れないように）
         if (!same && hp <= 0) f.actor.fall(true);
         else if (how === "fall") change(slot, show, hitDelay);
         else if (how === "rise") { f.actor.fall(true); f.actor.rise(); }

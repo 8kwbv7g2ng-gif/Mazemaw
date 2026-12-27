@@ -193,7 +193,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 @keyframes band{0%{opacity:0;transform:translateX(var(--from))}16%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateX(var(--to))}}
 @media (prefers-reduced-motion:reduce){.turnband,.turnband.foe{--from:0;--to:0}}
 /* 敵のターンの間（app.ts の showFoeTurn）：手札とボタンを消し、画面のふちを赤くする */
-.foeturn .card,.foeturn .mgprev,.foeturn .btn:not(.top,[data-act=end],[data-act=unwatch]),.foeturn .aim,.foeturn .tips{opacity:0!important;transition:opacity .2s;pointer-events:none}
+.foeturn .card,.foeturn .mgprev,.foeturn .btn:not(.top,[data-act=end],[data-act=unwatch]),.foeturn .aim,.foeturn .toolhd,.foeturn .tips{opacity:0!important;transition:opacity .2s;pointer-events:none}
 .foeturn .ghost .card{opacity:1!important}      /* 捨て札へ飛んでいく手札の写し（handfx.ts）は、消さない */
 .foeturn [data-act=end]{color:var(--hurt)}.beastturn [data-act=end]{color:var(--defText)}
 .beastturn .intent{opacity:0}      /* 召喚獣の攻撃の数字と、重なるため */
