@@ -1,6 +1,6 @@
 // その人だけが持つ物（水晶玉・毒のびん・帽子など）の動き。マネキンの数字から、<名前>_x・_y（立ち絵からのずれ。枠の値で、右・下が＋）、_a（向き。度で、時計回りが＋）、_s（大きさ）、_f（左右の返り）を作る（読むのは src/client/puppet.ts の Free）
 // 構えでは、_x・_y・_a は 0、_s と _f は 1＝立ち絵のまま。どこから数えるか（手・頭・床）は、acts/<id>.ts の from に書く
-// 渡される物：Q・S＝いまと構えの数字、J・J0＝いまと構えの関節（マネキン。m）、per＝1m が枠でいくつか、o＝ここまでに決まった数字、hand(腕)＝手のひらの場所、skull＝頭のまん中、world(点)＝マネキンの場所を枠の場所に、at(点)＝立ち絵の画素を枠の場所に、skull0＝構えの頭のまん中
+// 渡される物：Q・S＝いまと構えの数字、J・J0＝いまと構えの関節（マネキン。m）、per＝1m が枠でいくつか、o＝ここまでに決まった数字、hand(腕)＝手のひらの場所、skull＝頭のまん中、world(点)＝マネキンの場所を枠の場所に、at(点)＝立ち絵の画素を枠の場所に、skull0＝構えの頭のまん中、roll(腕)＝手が構えから何度回ったか、key(名前)＝その動きの keys の値
 import { dirOf, v } from "../pose-guides/all20/src/body.mjs";
 import { add, clamp, mix, rot, smooth, sub, way } from "../../src/client/bones.ts";
 
@@ -63,6 +63,14 @@ export const EXTRA = {
     if (!(Q.mo > .5)) return out;
     const L = hand("L"), R = hand("R"), d = sub(L, R), u3 = v.norm(v.perp(dirOf(Q.mt ?? 90, Q.mz ?? 0), v.norm(v.sub(J.haR, J.haL)))), u = [u3[0] * per, -u3[1] * per], mid = add(mix(L, R, .5), u, .16), home = at([232, 878]), box = sub(at([410, 996]), at([55, 760])), turn = way(d);
     return { ...out, chart_x: mid[0] - home[0], chart_y: mid[1] - home[1], chart_a: turn, chart_f: Math.hypot(d[0], d[1]) / box[0], chart_h: Math.hypot(u[0], u[1]) * .42 / box[1], chart_q: ((way([-u[0], -u[1]]) - 90 - turn) % 360 + 540) % 360 - 180 };
+  },
+  // ノエルの札と眼鏡。c0〜c8＝奥の手の扇（10・J・Q・K・A・10・J・Q・K）。立ち絵の扇は、マネキンより少し広い（まん中 67.4度・広がり 84.2度）。4枚のときは、抜いた A の場所をあけておく（ほかの札が飛ばない）
+  // cr＝手前の手の1枚。抜いた札（マネキンの rc）か、床から拾った札（keys の pick。turn が 1 になると、表に返る）。眼鏡（specs）は、ネロの片眼鏡と同じずれ方
+  noel: ({ Q, per, o, at, roll, key }) => {
+    const px = at([1, 0])[0] - at([0, 0])[0], n = Math.round(Q.fn ?? 5), m = n === 4 ? 5 : n, s = Q.fan ?? 62, wide = s < 62 ? s * 84.2 / 62 : 84.2 + (s - 62) * .85, hold = rot([13 * px, -16 * px], roll("L")), up = a => rot([1, 0], -a), out = { specs_x: (Q.spec ?? 0) * .02 * per, specs_y: (Q.spec ?? 0) * .045 * per };
+    for (let i = 0; i < 9; i++) { const a = (Q.fa ?? 60) + 7.4 + (m > 1 ? wide / 2 - wide * Math.min(i, m - 1) / (m - 1) : 0) + (m === 5 ? ([0, 3, .8, 1.6, 0][i] ?? 0) * clamp(s / 62) : 0), p = add(hold, up(a), 41 * px); out[`c${i}_x`] = p[0]; out[`c${i}_y`] = p[1]; out[`c${i}_a`] = 90 - a; }
+    const pull = (Q.rc ?? 0) > .5, g = pull ? 1 : key("pick"), a = pull ? Q.ra ?? 78 : 20 + 62 * g, p = sub(add(rot([-2 * px, -13 * px], o.Ra), up(a), 33 * px), sub(at([880, 320]), at([545, 565])));      // 札の下のはしを、親指と人さし指の間に。札の絵は、奥の手のひら（880,320）に置いてある
+    return { ...out, cr_x: p[0], cr_y: p[1], cr_a: 90 - a, cr_f: pull ? Math.cos(Q.rf2 ?? 0) : Math.cos((1 - key("turn")) * Math.PI - (1 - g) * 1.1) };
   },
   yohan: ({ Q, S }) => ({ vial_a: -((Q.va ?? 0) - (S.va ?? 0)) }),
 };

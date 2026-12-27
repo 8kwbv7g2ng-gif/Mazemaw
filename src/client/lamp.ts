@@ -45,8 +45,8 @@ const LAYERS = 10;                                 // 重ね順の数（0〜9。
 export interface Ring { ry?: number; rx?: number; from?: number; to?: number; add?: boolean; tilt?: number; z?: number }
 /** 残像・分身。sec＝その動きの何秒の姿か */
 export interface Ghost { sec: number; move?: string; dx: number; dy: number; front: boolean; color: string; alpha: number; eye?: string }
-/** 部品の絵を、体から離れた所に描く（投げた札・びん・獣など）。p＝まん中、a＝回す角度（度。＋が反時計回り）、s＝大きさ、sx＝横につぶす（回って見せる。−で裏返し） */
-export interface Prop { n: string; p: V; a: number; s: number; sx: number; alpha: number; front: boolean }
+/** 部品の絵を、体から離れた所に描く（投げた札・びん・獣など）。p＝まん中、a＝回す角度（度。＋が反時計回り）、s＝大きさ、sx＝横につぶす（回って見せる。−で裏返し）、band＝線にそって曲げる布の帯（p＝通る点、w＝はばの半分。m） */
+export interface Prop { n: string; p: V; a: number; s: number; sx: number; alpha: number; front: boolean; band?: { p: V[]; w: number[] } }
 /** 呼び出した獣（pets.ts）。x・y＝足もとの場所（鷹は、体のまん中） */
 export interface Pet { kind: Beast; x: number; y: number; q: Gait; front: boolean }
 /** 当てる敵。from＝マネキンの的の場所、x・y＝当てる場所、foot＝足もとの高さ、half＝はばの半分 */
@@ -345,6 +345,12 @@ export class Lamp
     {
         const o = a > 0.02 ? this.go(p) : null;
         if (o) this.props.push({ n, p: [o[0], o[1]], a: ang, s, sx, alpha: Math.min(1, a), front: (p[2] ?? FRONT) >= 0 });
+    }
+    /** 布の帯：部品の絵（たて長の1枚。上が根元）を、線にそって曲げて描く。線の方が長いときは、絵を行って戻って、くり返す（つなぎ目が出ない）。w＝はばの半分（m） */
+    cloth(n: string, path: readonly P3[], w: number | ((k: number) => number), a = 1): void
+    {
+        const p = a > 0.02 ? path.map(q => this.go(q)).filter(q => q !== null).map((q): V => [q[0], q[1]]) : [];
+        if (p.length > 1) this.props.push({ n, p: p[0] as V, a: 0, s: 1, sx: 1, alpha: Math.min(1, a), front: (path[0]?.[2] ?? FRONT) >= 0, band: { p, w: p.map((_, i) => typeof w === "number" ? w : w(i / (p.length - 1))) } });
     }
 
     /** 呼び出した獣を描く。e＝敵の所へ移す割合（0＝書いた場所のまま、1＝的の所。かけて行くときは、0 から 1 へ増やす）。敵が何体いても、1頭だけ。返す値＝移したあとの場所 */

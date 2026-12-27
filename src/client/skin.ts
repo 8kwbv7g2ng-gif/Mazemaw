@@ -52,7 +52,7 @@ export const SKIN = {
         white: "#ffffff", core: "#fffdf2", cream: "#fff3c4", gold: "#ffd27a", sun: "#ffd25a", amber: "#ffb04a", brass: "#e0a02c", wood: "#a9743a", bark: "#84593b",      // 白・金・木。core＝当たった印の星の芯、gold＝当てた星
         blush: "#ffe3e3", coral: "#ffb0a0", hurt: "#ff9a7a", ember: "#ff6a4a", crimson: "#ff3a4a", blood: "#d81f3a", brick: "#c4462e", maroon: "#8c2f3a", wine: "#4a0c1c", wrap: "#d8a0a8", rose: "#d05a8a",      // 赤。hurt＝受けた星、wrap＝包帯
         mist: "#e9fbff", steel: "#cfe6ff", sky: "#8fd4ff", azure: "#3aa8ff", haze: "#8fa6d8", navy: "#5a78b8", sea: "#1c6fa8",      // 青。steel＝刃が通ったあとの光
-        mint: "#c9fff6", foam: "#8ff0e4", aqua: "#36c9bc", teal: "#0f8f88", sprout: "#c9ffb0", fern: "#a8e890", leaf: "#57b56a", moss: "#3f8a5a",      // 水と緑
+        mint: "#c9fff6", foam: "#8ff0e4", aqua: "#36c9bc", teal: "#0f8f88", sprout: "#c9ffb0", fern: "#a8e890", leaf: "#57b56a", moss: "#3f8a5a", pine: "#2a7a42",      // 水と緑。pine＝ノエルのえり巻きの地（立ち絵と同じ緑）
         lilac: "#d9b8ff", wisteria: "#b88cff", amethyst: "#b45cff", violet: "#a23bff", iris: "#7a2ad6", grape: "#7a35b8", dusk: "#4b1f8f", plum: "#3d1466",      // 紫
         dust: "#cfc3cf", smoke: "#4a4660", shade: "#34324c", night: "#1d1b2e", ink: "#241a26", crack: "#241a26", pool: "#100f1a", abyss: "#0c0716",      // けむりと影。dust＝床のほこり、shade＝速く動いたあとの残像、ink＝物のふち
         paper: ["#e2574c", "#f2c34d", "#4a9a5a", "#4f86c6", "#f3eee2", "#c86ab0"],      // 紙ふぶき

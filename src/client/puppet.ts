@@ -23,8 +23,10 @@ type Item = "item" | "item2";
  *  push＝足に押されて動く布（足の名前と、ももが上がった角度の何割だけ付いていくか）、late＝風の当たるずれ（秒）、flat＝横の線を回さずにずらす（上着のすそのように、幅の広い布）
  *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする）
  *  grow＝長さが変わる布（巻物からほどけて垂れる地図）。書いた名前の動きの数字（0〜1）が、長さの割合
+ *  grab＝[腕, 姿勢の項目]。項目が 1 の間は、はしをその手がつかんでいて、根元から手まで張る
+ *  lay＝体が寝たとき、床へ落ちて、うしろへ寝る布（風に流れている長いえり巻き。体といっしょに回すだけだと、寝たときに真上へ立ってしまう）
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
-export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string }
+export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string; lay?: boolean; grab?: [Arm, string] }
 /** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
 export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; wrap?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
@@ -81,7 +83,7 @@ export interface Cast
     always?: (f: Lamp, b: Body) => void;             // 動きの間も、待っている間も、いつも出ている光（水晶玉・灯火・びんのけむり）
 }
 
-const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8, DRESS = 2.2;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）
+const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8, DRESS = 2.2, EDGE = 10.8;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）、EDGE＝部品の絵の、まわりの余白（tools/make-rig-art.py の PAD と、ぼけたふち）
 /** 枠を置く場所と大きさ（hero.ts の PLACE と同じ）。描く範囲は、舞台の整数の場所にする（ブラウザが、絵の枠を整数に丸めるため、半端だと立ち絵からずれる） */
 const PLACE = { left: 166, top: 62, k: 111 / 260 }, NEAR = [90, 10, 290, 230] as const, WIDE = [0, 0, 800, 264] as const;
 const PX = 3;                                      // 舞台の1px を、何画素で描くか
@@ -126,8 +128,8 @@ class Cloth
         const p = add(at, [Math.sin(this.a) * L, Math.cos(this.a) * L]);
         this.pts = [{ p: [at[0], at[1]], v: [0, 0] }, { p: [p[0], Math.min(p[1], floor)], v: [0, 0] }];
     }
-    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪）、blow＝前から吹く風の強さ（0＝いつもの風）、grow＝長さの割合 */
-    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number, blow = 0, grow = 1): void
+    /** at＝根元の場所、base＝体の回り（度）、push＝足に押された角度、floor＝床の高さ、side＝頭を左右に返した分（髪）、blow＝前から吹く風の強さ（0＝いつもの風）、grow＝長さの割合、lie＝床へ落ちる度合い（lay の布だけ） */
+    step(dt: number, at: V, base: number, time: number, push: number, keep: boolean, floor: number, side: number, blow = 0, grow = 1, lie = 0): void
     {
         this.base = base;
         const d = this.d, n = this.L.length, t = time + this.late, turn = d.down ? 0 : base + push, limit = (d.limit ?? 180) * RAD, most = this.L.reduce((x, l) => x + l, 0) / n;
@@ -136,7 +138,7 @@ class Cloth
         this.was = [at[0], at[1]]; (this.pts[0] as { p: V }).p = [at[0], at[1]];
         for (let i = 1; i <= n; i++)
         {
-            const s0 = this.seg[i - 1] as V, o = rot([s0[0] * side * grow, s0[1] * grow], turn), L = (this.L[i - 1] as number) * grow, q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
+            const s0 = this.seg[i - 1] as V, L = (this.L[i - 1] as number) * grow, o = mix(rot([s0[0] * side * grow, s0[1] * grow], turn), [-0.8 * L, 0.6 * L], lie), q = this.pts[i] as { p: V; v: V }, prev = (this.pts[i - 1] as { p: V }).p, k = d.stiff * (1 - 0.55 * i / n), gust = d.wind * (0.6 + 0.4 * Math.sin(t * 0.9)) * Math.sin(t * 3.1 - i * 0.95);
             for (const a of [0, 1] as const)
             {
                 q.v[a] += ((prev[a] + o[a] - q.p[a]) * k - (q.v[a] - own[a] * (a === 0 && own[0] < 0 ? 1 : 0.35)) * d.drag + gust * (a ? 1 : 0.45) - blow * d.wind * (a ? 0.9 : 3.2) * (0.8 + 0.2 * Math.sin(t * 7 - i))) * dt;
@@ -146,7 +148,7 @@ class Cloth
             q.p = add(prev, r, L / l);
             if (limit < 3)                                                                  // 曲がりすぎたら、限度の角度で止める
             {
-                const a = Math.atan2(q.p[1] - prev[1], q.p[0] - prev[0]), was = i > 1 ? (this.pts[i - 2] as { p: V }).p : null, from = was ? Math.atan2(prev[1] - was[1], prev[0] - was[0]) + (way(this.seg[i - 1] as V) - way(this.seg[i - 2] as V)) * RAD : Math.atan2(o[1], o[0]);
+                const a = Math.atan2(q.p[1] - prev[1], q.p[0] - prev[0]), was = i > 1 ? (this.pts[i - 2] as { p: V }).p : null, from = was ? Math.atan2(prev[1] - was[1], prev[0] - was[0]) + (way(this.seg[i - 1] as V) - way(this.seg[i - 2] as V)) * RAD * (1 - lie) : Math.atan2(o[1], o[0]);
                 const off = Math.atan2(Math.sin(a - from), Math.cos(a - from)), ok = limit * Math.tanh(off / limit);
                 q.p = [prev[0] + Math.cos(from + ok) * L, prev[1] + Math.sin(from + ok) * L];
                 if (Math.abs(off) > limit) q.v = [q.v[0] * 0.8, q.v[1] * 0.8];
@@ -155,6 +157,12 @@ class Cloth
             if (keep && q.p[0] > edge) { q.p[0] += (edge - q.p[0]) * Math.min(1, dt * CLOTH); q.v[0] = Math.min(0, q.v[0]); }
             if (q.p[1] > floor) { q.p[1] = floor; q.v[1] = Math.min(0, q.v[1]); }           // 床より下へは行かない
         }
+    }
+    /** はしを手（to）がつかんでいる：根元から手まで、少したるませて張る。k＝つかんでいる度合い */
+    pull(at: V, to: V, k: number): void
+    {
+        const n = this.L.length, sag = 0.07 * len(sub(to, at));
+        for (let i = 1; i <= n; i++) { const q = this.pts[i] as { p: V; v: V }, u = i / n; q.p = mix(q.p, add(mix(at, to, u), [0, sag * 4 * u * (1 - u)]), k); q.v = [q.v[0] * (1 - k), q.v[1] * (1 - k)]; }
     }
     line(): Line { return limb(this.pts.map(q => q.p), this.L, this.round); }
     /** 立ち絵のままの形を、p に置いて、turn 度だけ回した線 */
@@ -477,7 +485,9 @@ export class Puppet
             const d = c.d, r = d.push ? s.leg[d.push[0]] : null, q0 = d.push ? this.bone[d.push[0]] as V[] : null, push = r && q0 && d.push ? (near(way(sub(r.k, r.h)), 90) - way(sub(q0[1] as V, q0[0] as V)) - s.pa * smooth((Math.abs(s.pa) - 30) / 40)) * d.push[1] : 0;      // 寝たときは、体ごと回った分を引く（引かないと、布が2倍回って、上へつき出る）
             const [p, base] = this.root(d, c.knots[0] as V, s);
             if (d.swing !== undefined) { c.hang(dt, p, s.now[d.swing] ?? 0, this.floor - 1); continue; }
-            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1, d.grow ? Math.max(0.03, s.now[d.grow] ?? 1) : 1);
+            c.step(dt, p, base, this.time, push, (d.keep ?? false) && !lie, this.floor - 1, d.from === "head" ? s.hf : 1, (s.now.wind ?? 1) - 1, d.grow ? Math.max(0.03, s.now[d.grow] ?? 1) : 1, d.lay ? smooth((Math.abs(s.ca) - 40) / 35) : 0);
+            const hold = d.grab ? s.now[d.grab[1]] ?? 0 : 0;
+            if (d.grab && hold > 0) c.pull(p, s.arm[d.grab[0]].g, hold);
         }
         for (const part of this.parts)
         {
@@ -669,10 +679,20 @@ export class Puppet
             const im = this.images[h.n];
             if (!im) throw new Error("部品の絵が無い：" + h.n);
             const o: V = [this.origin + h.p[0] * M, this.floor - h.p[1] * M], [u, v, w, t] = im.uv as [number, number, number, number], pts: number[] = [];
-            for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const q = add(o, rot([(i - 0.5) * im.w * h.s * h.sx, (j - 0.5) * im.h * h.s], -h.a)); pts.push(q[0], q[1], u + w * i, v + t * j); }
+            if (h.band)
+            {
+                const at = h.band.p.map((q): V => [this.origin + q[0] * M, this.floor - q[1] * M]), n = at.length, long = im.h - EDGE * 2, eu = w * EDGE / im.w, ev = t * EDGE / im.h;      // 絵のまわりの余白は使わない
+                let run = 0;
+                at.forEach((q, i) =>
+                {
+                    const d = rot([1, 0], way(sub(at[Math.min(n - 1, i + 1)] as V, at[Math.max(0, i - 1)] as V))), r = (h.band?.w[i] as number) * M, k = (run += i ? len(sub(q, at[i - 1] as V)) : 0) / long % 2, y = v + ev + (t - ev * 2) * (k < 1 ? k : 2 - k);
+                    pts.push(q[0] + d[1] * r, q[1] - d[0] * r, u + eu, y, q[0] - d[1] * r, q[1] + d[0] * r, u + w - eu, y);
+                });
+            }
+            else for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const q = add(o, rot([(i - 0.5) * im.w * h.s * h.sx, (j - 0.5) * im.h * h.s], -h.a)); pts.push(q[0], q[1], u + w * i, v + t * j); }
             g.bindBuffer(g.ARRAY_BUFFER, this.buf.s); g.bufferData(g.ARRAY_BUFFER, new Float32Array(pts), g.STREAM_DRAW);
             for (const [name, from] of [["p", 0], ["q", 8]] as const) { const l = g.getAttribLocation(this.sprite, name); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 16, from); }
-            g.uniform4f(g.getUniformLocation(this.sprite, "color"), 1, 1, 1, h.alpha); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+            g.uniform4f(g.getUniformLocation(this.sprite, "color"), 1, 1, 1, h.alpha); g.drawArrays(g.TRIANGLE_STRIP, 0, pts.length / 4);
         }
     }
     /** 体まるごとのずれ（影に沈む・上から降りてくる） */
