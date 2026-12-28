@@ -251,6 +251,30 @@ void meteorC(inout vec3 c, vec2 p, vec2 a, vec2 b, float w, vec3 edge, vec3 core
     float st = S(0.35, 0.7, n2(vec2(q.y * 1.3 + 9.0, q.x * 0.05))); c += edge * exp(-max(e, 0.0) / (w * 0.7)) * 0.55 * (1.0 - u); c = mix(c, INK, S(1.0, 0.4, e) * 0.8 * S(1.0, 0.85, u)); c = mix(c, mix(mix(edge * 1.35, core, 0.25), core, st), S(0.2, -0.2, e) * S(1.0, 0.75, u)); c = mix(c, hot, S(0.0, -w * 0.5, e + w * 0.25) * (1.0 - u));
 }
 void meteor(inout vec3 c, vec2 p, vec2 a, vec2 b, float w) { meteorC(c, p, a, b, w, uRole, uPale, vec3(1.0, 0.98, 0.92)); }
+/** 三日月。cut＝欠ける円の、ずれ */
+void crescent(inout vec3 c, vec2 p, vec2 at, float r, vec2 cut)
+{
+    float e = length(p - at), d = max(e - r, r * 0.90 - length(p - at - cut)) + (f2(p * 0.6) - 0.5) * 0.5; c += vec3(0.62, 0.55, 0.86) * exp(-max(d, 0.0) / (r * 0.45)) * 0.40;
+    c = mix(c, INK, S(1.0, 0.4, d)); c = mix(c, mix(vec3(0.86, 0.74, 0.62), vec3(1.0, 0.97, 0.88), S(-r, r * 0.2, -(p.x - at.x) * 0.5 - (p.y - at.y) * 0.8)), S(0.15, -0.25, d));
+}
+/** うすい布の幕。at＝上のまん中、w＝すそでの幅（の半分）、h＝長さ。向こうが透け、ひだに沿って光る */
+void veil(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed)
+{
+    float u = (p.y - at.y) / h; if (u < 0.0 || u > 1.0) return; float x = (p.x - at.x) / (w * (0.16 + 0.84 * pow(u, 0.62))) + 0.05 * sin(u * 6.0 + seed), f = x * 4.2 + 0.35 * sin(u * 5.0 + seed), k = 0.5 + 0.5 * cos(f * 6.28318), e = abs(x) - 1.0;
+    float a = S(0.0, -0.05, e) * (0.34 + 0.40 * k) * S(1.0, 0.70, u); c = mix(c, mix(uRole * 0.75, uPale, 0.12 + 0.62 * k * k), a); c = mix(c, INK, S(0.10, 0.0, abs(fract(f + 0.5) - 0.0) * step(0.0, -e)) * a * 0.9); c = mix(c, uPale, S(0.030, 0.0, abs(e)) * S(1.0, 0.70, u) * 0.75);
+}
+/** 上へのぼる金の砂。at＝わき出す所、w＝はば、h＝高さ */
+void sandup(inout vec3 c, vec2 p, vec2 at, float w, float h, float seed)
+{
+    float u = (at.y - p.y) / h; if (u < 0.0 || u > 1.0) return; float x = p.x - at.x - w * 0.9 * sin(u * 5.0 + seed) * u, k = S(1.0, 0.25, abs(x) / (w * (0.30 + 1.0 * u))) * S(1.0, 0.45, u); c += vec3(0.95, 0.62, 0.25) * k * 0.34;
+    for (float j = 0.0; j < 2.0; j++) { vec2 g = p * (0.62 + 0.45 * j) + vec2(j * 5.0, seed), id = floor(g), o_ = fract(g) - 0.5 - 0.45 * (vec2(h2(id + 1.0), h2(id + 7.0)) - 0.5); float s = 0.14 + 0.22 * h2(id + 3.0), d = length(o_); if (h2(id + 11.0) > k * 0.95) continue; c = mix(c, INK, S(s + 0.24, s, d) * 0.45); c = mix(c, mix(vec3(0.93, 0.64, 0.28), vec3(1.0, 0.96, 0.74), h2(id + 5.0)), S(s, s - 0.14, d)); }
+}
+/** 光でできた剣。a＝つば、b＝切っ先、w＝刃の太さ（の半分） */
+void lightsword(inout vec3 c, vec2 p, vec2 a, vec2 b, float w)
+{
+    vec2 d = b - a; float L = length(d); d /= L; vec2 q = vec2(dot(p - a, d), abs(dot(p - a, vec2(-d.y, d.x)))); float t = w * S(L, L - w * 3.6, q.x), e = max(q.y - t, max(-q.x, q.x - L)); e = min(e, max(abs(q.x) - 1.5, q.y - w * 2.5));
+    c += mix(uRole, uPale, 0.35) * exp(-max(e, 0.0) / 4.5) * 0.75; c = mix(c, INK, S(1.0, 0.4, e) * 0.55); c = mix(c, mix(uRole * 1.35, uPale, 0.62), S(0.2, -0.25, e)); c = mix(c, vec3(1.0, 0.99, 0.96), S(0.15, -0.35, max(q.y - t * 0.45, max(-q.x, q.x - L + 1.5))));
+}
 /** もくもくした霧。at＝まん中、R＝広がり、col＝色。ふちにペンの線 */
 void mist(inout vec3 c, vec2 p, vec2 at, vec2 R, float seed, vec3 col)
 {
@@ -294,6 +318,19 @@ void track(inout vec3 c, vec2 p, vec2 at, float s, float a)
 {
     vec2 q = rot(a) * (p - at) / s; float d = length((q - vec2(0.0, 0.55)) * vec2(0.85, 1.1)) - 1.15; for (float i = 0.0; i < 4.0; i++) { float x = i - 1.5; d = min(d, length((q - vec2(x * 1.05, -1.55 + 0.42 * x * x * 0.8)) * vec2(1.25, 0.85)) - 0.58); }
     c += uPale * exp(-max(d, 0.0) * 1.6) * 0.18; c = mix(c, INK, S(0.50, 0.22, d) * 0.8); c = mix(c, mix(uRole * 1.4, uPale, 0.65), S(0.10, -0.10, d));
+}
+/** 光の玉（エネルギーの玉と同じ、金色の丸）。r＝半径 */
+void orb(inout vec3 c, vec2 p, vec2 at, float r, vec3 col)
+{
+    float d = length(p - at); c += col * exp(-d * d / (r * r * 7.0)) * 0.40; c = mix(c, INK, S(r + 0.9, r + 0.4, d) * 0.7);
+    c = mix(c, mix(col * vec3(0.92, 0.72, 0.62), vec3(1.0, 0.96, 0.82), S(r * 1.15, 0.0, length(p - at + vec2(0.30, 0.34) * r))), S(r + 0.2, r - 0.3, d));
+}
+/** 床に残った、足袋の足あと。a＝つま先の向き、sd＝左足 1・右足 −1、k＝明るさ（前の足あとほど暗い） */
+void sole(inout vec3 c, vec2 p, vec2 at, float s, float a, float sd, float k)
+{
+    vec2 q = p - at; q.y *= 1.45; q = rot(a) * q / s; q.x *= sd;      // 床に寝ているので、たてを縮めて見せる
+    float d = min(length((q - vec2(0.06, -1.25)) * vec2(1.0, 0.72)) - 1.02, length((q - vec2(-0.10, 1.55)) * vec2(1.15, 0.90)) - 0.82); d = min(d, seg(q, vec2(0.18, -0.6), vec2(0.02, 1.4)) - 0.56); d = max(d, 0.13 - seg(q, vec2(-0.46, -3.0), vec2(-0.40, -1.75)));
+    c += uPale * exp(-max(d, 0.0) * 1.1) * 0.24 * k; c = mix(c, INK, S(0.50, 0.20, d) * 0.75 * k); c = mix(c, mix(uRole * 1.35, uPale, 0.62), S(0.10, -0.12, d) * k);
 }
 /** 光が消えた闇。at から遠いほど暗い */
 void gloom(inout vec3 c, vec2 p, vec2 at, float R, float amt) { float d = length((p - at) * vec2(0.9, 1.0)) + (f2(p * 0.12) - 0.5) * 9.0; c = mix(c, vec3(0.025, 0.030, 0.050), S(R * 0.5, R * 1.5, d) * amt); }

@@ -1,5 +1,5 @@
 // 敵の状態異常のマーク（仮の見た目）。絵は marks.ts の筆の線、色は skin.ts。
-// 色だけに頼らず、形（しずく・びん・折れた剣・稲妻・割れた盾）でも見分けられるようにする。
+// 色だけに頼らず、形（しずく・びん・折れた剣・稲妻・割れた盾・目）でも見分けられるようにする。
 import { AILS, Ailing, ailsOf } from "./ails";
 import { markSvg } from "./marks";
 import { SIZE, SKIN } from "./skin";
@@ -11,6 +11,6 @@ export function ailsHtml(st: Ailing, foe: number, small: boolean): string
     return ails.map((a, i) =>
     {
         const left = a.left === undefined ? "" : !tight ? "<small>あと" + a.left + "</small>" : a.dmg === undefined && a.left > 1 ? "<b>" + a.left + "</b>" : "";
-        return '<span class="ail' + (tight ? " s" : "") + (small && ails.length > 4 && i > 0 ? " near" : "") + '" data-ail="' + foe + ":" + a.k + '" style="border-color:' + SKIN.ail[a.k] + '">' + markSvg(a.k, SIZE.ail) + (tight ? "" : AILS[a.k].name) + (a.dmg !== undefined ? "<b>" + a.dmg + "</b>" : a.plus !== undefined ? "<b>" + (tight ? "" : "＋") + a.plus + "</b>" : "") + left + "</span>";
+        return '<span class="ail' + (tight ? " s" : "") + (small && ails.length > 4 && i > 0 ? (ails.length > 5 ? " nearer" : " near") : "") + '" data-ail="' + foe + ":" + a.k + '" style="border-color:' + SKIN.ail[a.k] + '">' + markSvg(a.k, SIZE.ail) + (tight ? "" : AILS[a.k].name) + (a.dmg !== undefined ? "<b>" + a.dmg + "</b>" : a.plus !== undefined ? "<b>" + (tight ? "" : "＋") + a.plus + "</b>" : "") + left + "</span>";
     }).join("");
 }

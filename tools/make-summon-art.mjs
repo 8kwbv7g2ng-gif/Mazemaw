@@ -22,6 +22,7 @@ const JOBS = {
     guard: { c: HEAL, soul: true, scale: 3.8, frames: walker("guard(q, T)", -0.05, 0.0, 1.14, -0.12, false) },
     turtle: { c: HEAL, soul: true, scale: 3.4, frames: walker("turtle(vec3(-q.x, q.y - 0.05 * (T) * smoothstep(0.5, 1.0, -q.x), q.z))", 0.0, -0.14, 1.0, -0.15, false) },
     bird: { c: HEAL, soul: true, scale: 3.2, frames: walker("chick(vec3(-q.x, q.y - 0.05 * (T), q.z))", 0.0, 0.06, 1.35, -0.1, false) },
+    snake: { c: HEAL, soul: true, scale: 3.4, frames: walker("snake(q, T, GO)", 0.02, -0.12, 1.24, -0.12) },
     reel: { c: LUCK, soul: false, shine: ["brightness(1.75) saturate(1.25)"], scale: 1.6, frames: [[["coin(q)", 0, 0.0, 0, 0, 0, 0, 1.9]], [["hat(q)", 0, -0.2, 0, Math.PI + 0.06, 0.3, 0.42, 1.0]], [["chick(q)", 0, 0.05, 0, 0.1, 0, 0, 1.15]]] },
 };
 const place = ([call, x, y, z, rz, ry, rx, s]) => `q = p - vec3(${f(x)}, ${f(y)}, ${f(z)}); q.xy = rot(${f(rz)}) * q.xy; q.xz = rot(${f(ry)}) * q.xz; q.yz = rot(${f(rx)}) * q.yz; q /= ${f(s)}; h = ${call}; h.x *= ${f(s)}; r = U(r, h);\n`;

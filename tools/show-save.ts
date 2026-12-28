@@ -23,6 +23,9 @@ const trick = (b: Battle): void => { b.st[0]!.hand.unshift(card("手品")); }, b
 console.log(JSON.stringify({
     call: make("yuno", 1, b => { b.enemy.hp = b.enemy.max = 60; b.st[0]!.hand.unshift(card("大鷲を呼ぶ")); }),
     three: make("yuno", 1, beasts(3)), mobs: make("yuno", 2, b => { addSummon(b, 0, EAGLE); addSummon(b, 0, EAGLE); b.enemy.hp = 8; b.mobs![0]!.hp = b.mobs![0]!.max = 60; }),
+    all: make("yuno", 2, b => { addSummon(b, 0, { name: "大鷲", a: 8, turns: 3, aoe: true }); addSummon(b, 0, { name: "子蛇", a: 5, turns: 3, poison: 2 }); b.enemy.hp = b.enemy.max = 60; b.mobs![0]!.hp = b.mobs![0]!.max = 60; }),
+    bye: make("yuno", 2, b => { addSummon(b, 0, { name: "亡霊", a: 10, turns: 1, burst: 13 }); b.enemy.hp = b.enemy.max = 60; b.mobs![0]!.hp = b.mobs![0]!.max = 60; }),
+    byewin: make("yuno", 2, b => { addSummon(b, 0, { name: "亡霊", a: 10, turns: 1, burst: 13 }); b.enemy.hp = 20; b.mobs![0]!.hp = 12; }),
     aid: make("yuno", 1, b => { b.enemy.hp = b.enemy.max = 60; addSummon(b, 0, { name: "亀", g: 5, turns: 3 }); addSummon(b, 0, { name: "鳥", h: 2, turns: 3 }); addSummon(b, 0, { name: "森の主", a: 14, turns: 99 }); }),
     kill: make("yuno", 1, b => { addSummon(b, 0, EAGLE); b.enemy.hp = 7; }),
     win: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, hits), lose: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; trick(b); }, j => !hits(j)),

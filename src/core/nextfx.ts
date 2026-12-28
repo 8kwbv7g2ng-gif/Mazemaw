@@ -1,5 +1,5 @@
 import data from "../../data/events.json";
-import { Battle, PlayerBattle, addBleed, addBonus, addPoison, addSummon, foeHp, foeSt, liveFoes } from "./battle";
+import { Battle, PlayerBattle, addBleed, addBonus, addLuck, addPoison, addSummon, foeHp, foeSt, liveFoes } from "./battle";
 
 /**
  * 「次の戦いだけ」の効果。イベントでもらい、その人が次に入る戦い（ひとりの戦いでも、ボス戦でも）の始まりに1回だけ働く。
@@ -32,7 +32,7 @@ export function applyNext(b: Battle, p: number, fx: NextFx): void
         addBonus(b, p, fx.atk ?? 0, fx.def ?? 0);
         if (s.pst) s.pst.a0 += fx.atk ?? 0;                          // 戦いの始まりの分に数える（「戦いの中で増えた攻撃」のパッシブに入れない）
     }
-    if (fx.luck) { b.luck = b.luck ?? {}; b.luck[p] = (b.luck[p] ?? 0) + fx.luck; }
+    if (fx.luck) addLuck(b, p, fx.luck);
     if (fx.block || fx.energy || fx.draw || fx.counter)
     {
         const f = s.first ?? { g: 0, draw: 0, e: 0 };

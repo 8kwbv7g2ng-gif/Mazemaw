@@ -1,6 +1,6 @@
-// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
+// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）。霊がどの敵に、いくつ当てるかは、core の previewPets（tests/core/heal-cards.test.ts）
 import { describe, expect, it } from "vitest";
-import { BEASTS, aims, beastSpot, hasReel, missText, reelOf, stopsAt } from "../../src/client/fightshow";
+import { BEASTS, beastSpot, hasReel, missText, reelOf, stopsAt } from "../../src/client/fightshow";
 import { BEAST } from "../../src/client/skin";
 import cards from "../../data/cards.json";
 import events from "../../data/events.json";
@@ -20,12 +20,6 @@ describe("召喚獣の霊", () =>
         expect(names.size).toBeGreaterThanOrEqual(9);
         expect([...names].filter(n => !(BEASTS as readonly string[]).includes(n))).toEqual([]);
     });
-    it("倒れている敵はねらわず、倒しきったら、次の敵へ向かう", () =>
-    {
-        expect(aims([10, 10, 10], [0, 12, 30])).toEqual([1, 1, 2]);
-        expect(aims([10], [5])).toEqual([0]);
-    });
-    it("全部倒したあとの霊も、場所が無くならない（最初の敵の所へ向かう）", () => expect(aims([10, 10], [5])).toEqual([0, 0]));
     it("1〜3体のどれでも、霊の全身が、描く範囲に入る", () =>
     {
         for (let n = 1; n <= 3; n++) for (let i = 0; i < n; i++)
