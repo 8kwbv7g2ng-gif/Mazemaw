@@ -190,6 +190,8 @@ function worth(b: Battle, c: Ctx): number
         once += energy * (s.nextEnergy ?? 0) + 0.9 * ((s.charge ?? 0) + (x.nextAtk ?? 0) * c.hits) + (x.nextMult ? 12 * Math.min(1, x.nextMult - 1) : 0) + (s.pst?.rage ?? 0) * 0.8 + (s.pst?.nextDraw ?? 0) * energy * 0.5;
         save += bo.g * 0.9 + (x.regen ?? 0) * 0.8 * n0 + (x.summonG ?? 0) * (b.summons?.length ?? 0) * 0.6 + (x.cut ?? 0) * 0.7;
         last += x.last ? 14 : 0;
+        // 合成した見切り・完全回避・庇い流し：次の番からの受け流しは、その人に来る分（かばう間は、1人を狙う攻撃も全部）を防ぐ
+        if (s.pst?.parryTurns) soft += Math.min(s.pst.parryTurns, rough) * inc * (s.pst.tauntTurns ? 0.75 : 0.9 / n0);
         // 守りの見直しで足した効果：次の番まで残る守り（城壁）・次の番まで残した手札（軽い足取り）・根を張る
         if (s.pst?.keepG) save += Math.min(inc, Math.max(0, s.block - s.pst.soak)) * 0.8 / rough;
         once += s.hand.length * energy * 0.4; more += (x.blockEnergy ?? 0) * energy * 0.7;
@@ -314,7 +316,7 @@ function potential(b: Battle, p: number, c: Ctx): number
 const signature = (b: Battle, p: number): string =>
 {
     const s = b.st[p] as PlayerBattle;
-    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.pst?.last ?? "", s.charge ?? 0, s.pwx?.nextAtk ?? 0, s.pst?.guardPct ?? "", s.pst?.skillLess ?? "", s.pst?.buffLess ?? "", s.pst?.buf ?? 0, s.pst?.skl ?? 0, s.pst?.hitPoison ?? 0, s.pst?.atkGuard ?? 0, s.pst?.folDraw ?? 0, s.pst?.healDraw ?? 0, s.pst?.healG ?? 0, s.pst?.healFree ?? 0, s.pst?.onceLess ?? 0, s.pst?.healSum ?? 0, s.pst?.onceN ?? 0, s.disc.length, luckOf(b, p), coinNow(b, p), s.pst?.luckNext ?? 0, s.pst?.reroll ?? 0, s.held?.length ?? 0, s.pst?.missed ? 1 : 0, s.pst?.streak ?? 0, liveFoes(b).map(i => foeSt(b, i).poison ?? 0).join("/"), liveFoes(b).map(i => foeSt(b, i).curse ?? 0).join("/"), b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, (b.summons ?? []).map(m => m.name + m.a + "." + m.turns).join("/"), b.taunt ?? "", s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
+    return [liveFoes(b).map(i => foeHp(b, i).hp).join("/"), s.energy, s.block, s.pst?.last ?? "", s.charge ?? 0, s.pwx?.nextAtk ?? 0, s.pst?.guardPct ?? "", s.pst?.skillLess ?? "", s.pst?.buffLess ?? "", s.pst?.buf ?? 0, s.pst?.skl ?? 0, s.pst?.hitPoison ?? 0, s.pst?.atkGuard ?? 0, s.pst?.folDraw ?? 0, s.pst?.healDraw ?? 0, s.pst?.healG ?? 0, s.pst?.healFree ?? 0, s.pst?.onceLess ?? 0, s.pst?.healSum ?? 0, s.pst?.onceN ?? 0, s.disc.length, luckOf(b, p), coinNow(b, p), s.pst?.luckNext ?? 0, s.pst?.reroll ?? 0, s.held?.length ?? 0, s.pst?.missed ? 1 : 0, s.pst?.streak ?? 0, liveFoes(b).map(i => foeSt(b, i).poison ?? 0).join("/"), liveFoes(b).map(i => foeSt(b, i).curse ?? 0).join("/"), b.hp[p], b.bonus?.[p]?.a ?? 0, b.bonus?.[p]?.g ?? 0, (b.summons ?? []).map(m => m.name + m.a + "." + m.turns).join("/"), b.taunt ?? "", s.dbl ?? 0, s.pst?.parryTurns ?? 0, s.hand.map(c => (c.id ?? "") + c.a + "." + c.g).sort().join()].join("|");
 };
 
 /** この番の出し方を考える。返すのは、続けて出してよい操作の並び（空なら、番を終える） */

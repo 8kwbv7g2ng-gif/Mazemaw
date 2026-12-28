@@ -89,6 +89,7 @@ export interface Pst
     missN?: number;                     // この戦いで、はずれた運まかせのカードの数（無ければ0）
     luckNext?: number;                  // 次に出す運まかせだけの、成功率の＋（幸運の鈴。番をまたいで残る）
     redo?: boolean;                     // いま出したカードが、はずれて、振り直したか。画面で知らせるため
+    parryTurns?: number; tauntTurns?: number;             // 次の番からも、番の始まりに受け流し・かばうになる、残りの番の数（見切り・庇い流しなどを合成したとき。無ければ0）
     // ここから下は、この番の間だけ（beginRound の先頭で消す）
     skl?: number;                       // 出したスキルカードの数（段取り上手）
     healT?: boolean;                    // もう、だれかを回復した（光の槍）
@@ -117,7 +118,7 @@ export interface Ail { bleed?: { dmg: number; turns: number }[]; poison?: number
 /** その人の最初の番だけの効果（装備・レリック・イベントでもらった分の合計）。g＝守り／draw＝引く枚数／e＝エネルギー／c＝反撃（無ければ 0） */
 export interface FirstTurn { g: number; draw: number; e: number; c?: number }
 /** spent＝この番に出したカード（番の終わりに、捨て札へ行く）。held＝次の番の始まりに、手札に戻るカード（当たった「大当たり」など） */
-export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; held?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: boolean; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: FirstTurn }
+export interface PlayerBattle { ail?: Ail; pas?: string[]; pst?: Pst; pwx?: Pwx; splash?: number; draw: Card[]; disc: Card[]; spent?: Card[]; held?: Card[]; hand: Card[]; energy: number; block: number; done: boolean; charge?: number; nextEnergy?: number; played?: number; dbl?: number; free?: boolean; noBlock?: boolean; powerEnergy?: number; pwBleed?: { dmg: number; turns: number }; first?: FirstTurn }
 
 /** 戦いの中で合成したカード。from＝もとになった、デッキのカード（重ねて合成したら、その全部） */
 export interface Merged { from: Card[]; made: Card }
@@ -515,7 +516,7 @@ function attackNow(b: Battle, p: number, c: Card, hand: readonly Card[]): number
 /** 守りの数で殴る・守りが要るカードか。先に守りを得てから殴る */
 const guardsFirst = (d: Partial<CardDef> | undefined): boolean => !!d?.blockAtk || !!d?.needBlock;
 /** 反撃か受け流しを得ている番に、強くなるカード（先の先）で、いま、そうなっているか */
-const stands = (b: Battle, p: number, d: Partial<CardDef>): boolean => !!d.ifStance && ((b.counter?.[p] ?? 0) > 0 || !!b.parry?.includes(p));
+const stands = (b: Battle, p: number, d: Partial<CardDef>): boolean => !!d.ifStance && ((b.counter?.[p] ?? 0) > 0 || parries(b, p));
 /** 当てる回数。hand＝手札（c が入っていても、いなくてもよい）、x＝X のカードで使うエネルギー */
 function hitsOf(b: Battle, p: number, c: Card, d: Partial<CardDef>, hand: readonly Card[], x: number): number
 {
@@ -545,7 +546,7 @@ function hitBase(b: Battle, p: number, c: Card, d: CardDef | undefined, hand: re
         flat: (hand.every(isAttack) ? allAttackOf(c) ?? own : own) + atkBonus(b, p) + (d?.growA ?? 0) * c.n + rel + (px?.nextAtk ?? 0) + (t?.rage ?? 0)
             + (px?.gAtk && block >= px.gAtk.min ? px.gAtk.a : 0) + (hits >= 2 ? v("multiAtk") : 0) + (d?.gamble ? Math.min(v("streakMax"), v("streakAtk") * (t?.streak ?? 0)) : 0),
         times: (d?.lowHpMult && low ? d.lowHpMult : 1) * (d?.firstMult && first ? d.firstMult : 1) * (d?.ifParried && t?.parN ? d.ifParried : 1)      // 瀕死の一撃・先手必勝・残心の太刀
-            * (px?.nextMult || 1) * (s.dbl ? 2 : 1) * (v("quarterMult") && (b.hp[p] ?? 0) * 4 <= maxHpIn(b, p) ? v("quarterMult") : 1),                 // 勝てば倍・狂戦士の咆哮・修羅
+            * (px?.nextMult || 1) * (s.dbl || 1) * (v("quarterMult") && (b.hp[p] ?? 0) * 4 <= maxHpIn(b, p) ? v("quarterMult") : 1),                 // 勝てば倍・狂戦士の咆哮・修羅
         rates
     };
 }
@@ -698,6 +699,18 @@ const bigHitNow = (b: Battle): boolean => liveFoes(b).some(i =>
     return intentOf(b, i).dmg > 0 && now === Math.max(...pat.map(x => x[0]));
 });
 
+/** p が、この番の敵の攻撃を受け流すか */
+const parries = (b: Battle, p: number): boolean => !!b.parry?.includes(p);
+/** p が、この番の敵の攻撃を受け流すようにする。turns＝いくつの番つづくか（この番も数える） */
+function addParry(b: Battle, p: number, turns = 1): void
+{
+    b.parry = b.parry ?? [];
+    if (!b.parry.includes(p)) b.parry.push(p);
+    if (turns <= 1) return;
+    const t = pstOf(b.st[p] as PlayerBattle);
+    t.parryTurns = Math.max(t.parryTurns ?? 0, turns - 1);
+}
+
 /** p に来るこの番の攻撃が、同じ敵の前の番の攻撃と同じ強さか（見切り） */
 const sameHitOn = (b: Battle, p: number): boolean => b.turn > 1 && liveFoes(b).some(i =>
 {
@@ -711,7 +724,7 @@ function openPassives(b: Battle, p: number, rng: Rng): void
     const v = (k: PassiveFx): number => pv(b, p, k);
     if (v("startHurt")) loseHp(b, p, v("startHurt"));
     addLuck(b, p, v("startLuck"));
-    if (v("startParry")) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
+    if (v("startParry")) addParry(b, p);
     for (const i of liveFoes(b))
     {
         if (v("startPoison")) addPoison(b, p, i, v("startPoison"));
@@ -765,6 +778,15 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
     spreadSkills(b);
     delete b.taunt; delete b.counter; delete b.counterAll; delete b.parry; delete b.parryVuln; delete b.mult; delete b.parryRet; delete b.atkd;
     if (b.half && --b.half <= 0) delete b.half;
+    // 合成した見切り・庇い流しなどは、次の番からも続く。だれの番の始まりより先に決める（先に決めないと、もう受け流しなのに、パッシブの「見切り」が使われてしまう）。
+    // 倒れている間も、残りの番は減る（減らさないと、起こしてもらったあとに、カードの文より長く続く）
+    for (const p of b.ps)
+    {
+        const t = b.st[p]?.pst;
+        if (!t) continue;
+        if (t.parryTurns) { if (isUp(b, p)) addParry(b, p); if (--t.parryTurns <= 0) delete t.parryTurns; }
+        if (t.tauntTurns) { if (isUp(b, p)) b.taunt = p; if (--t.tauntTurns <= 0) delete t.tauntTurns; }
+    }
     for (let i = 0; i < foeCount(b); i++) { const st = foeSt(b, i); if (st.vulnNext || st.vuln) { st.vuln = st.vulnNext ?? 0; st.vulnNext = 0; } }
     for (const p of b.ps)
     {
@@ -783,10 +805,10 @@ export function beginRound(b: Battle, rng: Rng, decks: Record<number, readonly C
         delete t.skl; delete t.buffLess; delete t.hitPoison; delete t.atkGuard; delete t.fol; delete t.folDraw; delete t.echoed;
         delete t.healT; delete t.healDraw; delete t.healG; delete t.healFree; delete t.onceLess; delete t.reroll;
         // 引く分は、敵の大技「よろけ」
-        s.energy = Math.max(0, P.energy + (s.nextEnergy ?? 0) + (s.powerEnergy ?? 0) + carry + (first ? v("firstEnergy") : v("lateEnergy")) + eq.e + rooted - (s.ail?.daze ?? 0)); s.nextEnergy = 0; s.block = 0; s.done = false; s.dbl = false; if (s.pwx) { s.pwx.cutUsed = false; s.pwx.assistT = 0; if (s.pwx.counter) addCounter(b, p, s.pwx.counter); } s.free = false; s.noBlock = !first && v("lateNoBlock") > 0;
+        s.energy = Math.max(0, P.energy + (s.nextEnergy ?? 0) + (s.powerEnergy ?? 0) + carry + (first ? v("firstEnergy") : v("lateEnergy")) + eq.e + rooted - (s.ail?.daze ?? 0)); s.nextEnergy = 0; s.block = 0; s.done = false; s.dbl = 0; if (s.pwx) { s.pwx.cutUsed = false; s.pwx.assistT = 0; if (s.pwx.counter) addCounter(b, p, s.pwx.counter); } s.free = false; s.noBlock = !first && v("lateNoBlock") > 0;
         if (first) openPassives(b, p, rng);
         if (v("freeFirstPct") && rng.int(100) < v("freeFirstPct")) t.free1 = true;
-        if (!first && !b.parry?.includes(p) && sameHitOn(b, p) && onceFight(b, p, "readParry")) (b.parry ??= []).push(p);   // 見切り：番の始まりに受け流しになる（守りの代わりに攻撃を選べるように、先に見せる）
+        if (!first && !parries(b, p) && sameHitOn(b, p) && onceFight(b, p, "readParry")) addParry(b, p);   // 見切り：番の始まりに受け流しになる（守りの代わりに攻撃を選べるように、先に見せる）
         if (eq.c) addCounter(b, p, eq.c);
         if (v("turnCounter")) addCounter(b, p, v("turnCounter"));
         if (v("turnPoison")) for (const i of liveFoes(b)) addPoison(b, p, i, v("turnPoison"));                // 毒の連鎖
@@ -1193,7 +1215,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.bleedUp) for (const q of targets) for (const y of foeSt(b, q).bleed ?? []) y.dmg += def.bleedUp;
     const bp = v("buffPlus"), up = (n: number | undefined): number => (n ? n + bp : 0);                  // バフの数値（指揮の心得で増える）
     if (def.selfAtk) addBonus(b, p, up(def.selfAtk));
-    if (def.dbl) s.dbl = true;
+    if (def.dbl) s.dbl = Math.max(s.dbl ?? 0, def.dbl);                      // この番の攻撃が何倍か。大きいほうだけ（3倍のあとに、2倍の「修羅の太刀」を出しても、下がらない）
     if (def.free) s.free = true;
     if (def.noBlock) { s.block = 0; s.noBlock = true; }
     if (def.power)
@@ -1261,9 +1283,9 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.poisonDmg) for (const q of targets) { const st = foeSt(b, q); const n = (st.poison ?? 0) * def.poisonDmg; if (n > 0) strike(q, n); if (def.usePoison) st.poison = 0; }
     if (def.nextAtk) px.nextAtk = (px.nextAtk ?? 0) + def.nextAtk;
     if (def.counterMult) { b.mult = b.mult ?? {}; b.mult[p] = def.counterMult; }
-    if (def.parryAll) { b.parry = b.parry ?? []; for (const q of alive(b)) if (!b.parry.includes(q)) b.parry.push(q); }
+    if (def.parryAll) for (const q of alive(b)) addParry(b, q, def.stay);
     if (def.parryRet) { b.parryRet = b.parryRet ?? []; if (!b.parryRet.includes(p)) b.parryRet.push(p); }
-    if (def.lowGuard && isLow(b, p)) { gainBlock(b, p, def.lowGuard); b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
+    if (def.lowGuard && isLow(b, p)) { gainBlock(b, p, def.lowGuard); addParry(b, p); }
     if (def.bleed && hit) for (const q of targets) addBleed(b, p, q, def.leech ? { ...def.bleed, by: p, leech: true } : { ...def.bleed });
     if (def.bleedPerHit && hit) for (const q of targets) for (let k = 0; k < eff; k++) addBleed(b, p, q, { ...def.bleedPerHit });
     // 体力を減らす（痛みを知らず・度胸で、減る量が少なくなる。1は必ず減る）
@@ -1384,16 +1406,16 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         if (def.drawIfGamble && s.hand.slice(had).some(h => effDef(h)?.gamble)) drawN(s, def.drawIfGamble, rng);      // ツキの引き
     }
     if (def.energy) s.energy += def.energy;
-    if (def.energyPerSkill) s.energy += Math.min(def.energyPerSkill, t.skl ?? 0);                         // 段取り上手（このカード自身は、まだ数えていない）
+    if (def.energyPerSkill) s.energy += Math.min(def.energyPerSkill, (t.skl ?? 0) * (def.each ?? 1));                         // 段取り上手（このカード自身は、まだ数えていない）
     if (def.energyIfBig && bigHitNow(b)) s.energy += def.energyIfBig;        // 見切り
     if (def.drawIfBleed && rng && (foeSt(b, tgt).bleed?.length ?? 0) > 0) drawN(s, def.drawIfBleed, rng);      // 攻撃のあとに見る（この攻撃でついた出血も数える）
     if (def.energyIfBleed || def.drawPerBleed)
     {
         const bleeds = liveFoes(b).reduce((n, i) => n + (foeSt(b, i).bleed?.length ?? 0), 0);
         if (bleeds > 0) s.energy += def.energyIfBleed ?? 0;
-        if (rng && def.drawPerBleed) drawN(s, Math.min(def.drawPerBleed, bleeds), rng);
+        if (rng && def.drawPerBleed) drawN(s, Math.min(def.drawPerBleed, bleeds * (def.each ?? 1)), rng);
     }
-    if (def.taunt) { b.taunt = p; t.tauntN = (t.tauntN ?? 0) + 1; if (onceTurn(b, p, "tauntEnergy")) s.energy += v("tauntEnergy"); }
+    if (def.taunt) { b.taunt = p; t.tauntN = (t.tauntN ?? 0) + 1; if (def.stay && def.stay > 1) t.tauntTurns = Math.max(t.tauntTurns ?? 0, def.stay - 1); if (onceTurn(b, p, "tauntEnergy")) s.energy += v("tauntEnergy"); }
     if (def.energyPerHit) s.energy += Math.min(def.energyPerHit, t.hitN ?? 0);
     if (rng)
     {
@@ -1431,16 +1453,16 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     if (def.curse) for (const q of targets) { const st = foeSt(b, q); st.curse = (st.curse ?? 0) + def.curse; }
     if (def.poison) for (const q of targets) addPoison(b, p, q, def.poison);
     if (def.poisonMult) for (const q of targets) { const st = foeSt(b, q); if (st.poison) st.poison = Math.floor(st.poison * def.poisonMult); }
-    if (def.chargeByPoison) s.charge = (s.charge ?? 0) + (foeSt(b, tgt).poison ?? 0) + v("chargePlus");  // 凶星：このカードで付けた毒も数える
+    if (def.chargeByPoison) s.charge = (s.charge ?? 0) + (foeSt(b, tgt).poison ?? 0) * def.chargeByPoison + v("chargePlus");  // 凶星：このカードで付けた毒も数える
     if (def.weak) for (const q of targets) { const st = foeSt(b, q); st.weak = Math.max(st.weak ?? 0, def.weak + v("weakPlus")); }
     const stuns = !!def.stun && b.kind !== "boss";
     if (stuns) for (const q of targets) { const st = foeSt(b, q); st.stun = Math.max(st.stun ?? 0, def.stun as number); }
     if (v("statusCoin") && (((def.bleed || def.bleedPerHit || def.poisonPerHit) && hit) || def.poison || def.weak || stuns)) addCoin(b, p, v("statusCoin"));
-    if (def.drawPerStatus && rng) drawN(s, Math.min(def.drawPerStatus, statusKinds(b)), rng);             // 薬の調合：このカードの毒を付けてから数える
+    if (def.drawPerStatus && rng) drawN(s, Math.min(def.drawPerStatus, statusKinds(b) * (def.each ?? 1)), rng);             // 薬の調合：このカードの毒を付けてから数える
     if (def.counter) addCounter(b, p, def.counter);
     if (def.counterAll) { b.counterAll = b.counterAll ?? []; if (!b.counterAll.includes(p)) b.counterAll.push(p); }
     if (def.parryVuln) { b.parryVuln = b.parryVuln ?? {}; b.parryVuln[p] = (b.parryVuln[p] ?? 0) + def.parryVuln; }
-    if (def.parry) { b.parry = b.parry ?? []; if (!b.parry.includes(p)) b.parry.push(p); }
+    if (def.parry) addParry(b, p, def.stay);
     if (def.redraw && rng) redrawHand(s, rng);
     if (rng) for (let k = 0; k < (def.autoplay ?? 0); k++) autoPlay(b, p, rng);
 }
@@ -1613,7 +1635,7 @@ function enemyHit(b: Battle, p: number, i: number, dmg: number, target: Target, 
         dm = Math.max(0, dm);
     }
     if (px?.cut && !px.cutUsed && dm > 0) { dm = Math.max(0, dm - px.cut); px.cutUsed = true; }              // 揺れる羽織：最初の攻撃を弱める
-    const parried = !!b.parry?.includes(p), guard = guardLeft(fx, s.block);
+    const parried = parries(b, p), guard = guardLeft(fx, s.block);
     let d = parried ? 0 : Math.max(0, dm - guard);                                                        // 受け流しは、ダメージ0
     if (d > 0 && onceFight(b, p, "nullRound")) { t.tu.push("nullRound"); return 0; }
     if (d > 0 && v("halfPct") && s.block >= v("halfMin")) d = Math.floor(d * v("halfPct") / 100);                  // 不動

@@ -14,6 +14,8 @@ import {
 const numbers = (o: unknown): number[] => (typeof o === "number" ? [Math.abs(o)] : o && typeof o === "object" ? Object.values(o).flatMap(numbers) : []);
 /** 文に出てくる数字。「2倍」「2番目」「2回出せる」のような言い回しの数は、効果の数値としては持っていないので見ない */
 const inText = (t: string): number[] => (t.replace(/\d+(倍|番目|回出せる)/g, "").match(/\d+/g) ?? []).map(Number);
+/** 合成して能力が変わったあとの、カードの中身と文（段ごと）。変わらない項目は、もとのカードのまま */
+const steps = (d: CardDef): { n: number; at: CardDef; set: Partial<CardDef> }[] => (d.evolve ?? []).map(({ n, text, set }) => ({ n, at: { ...d, ...set, text, evolve: undefined }, set }));
 /** 数字がコードの決まりの側にあるもの（id：文に出てもよい数） */
 const KNOWN: Record<string, number[]> = { k269: [30] };                              // 賭場の常連の「最大＋30％」
 
@@ -31,8 +33,45 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     it("カード：文には、攻撃のあるカードだけ {a}、守りのあるカードだけ {g} が1つずつある（数が抜けたり、無い効果が出たりしない）。どの文も「。」で終わる", () =>
     {
         const count = (t: string, k: string): number => t.split(k).length - 1;
-        const bad = CARD_DEFS.flatMap(d => [d, ...(d.evolve ?? []).map(s => ({ ...d, ...s.set, text: s.text }))])
+        const bad = CARD_DEFS.flatMap(d => [d, ...steps(d).map(s => s.at)])
             .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
+        expect(bad.join("\n")).toBe("");
+    });
+    it("カード：合成したあとの文も、中身の数字と合っている。変わった数字は、必ず文に出ている（文か中身の、片方だけの直し忘れに気づくため）", () =>
+    {
+        const bad = CARD_DEFS.flatMap(d => steps(d).flatMap(({ n, at, set }) =>
+        {
+            const have = new Set([...numbers(at), 1, (at.drawAll ?? 0) + (at.drawSolo ?? 0), (at.energy ?? 0) + (at.giveEnergy ?? 0), ...(KNOWN[d.id] ?? [])]), said = inText(at.text), who = d.id + " " + d.name + "（合成" + n + "回）：";
+            const { cost, stay, ...shown } = set;                                                             // コストは、カードの左上の玉に出る。「この番と次の番」は、2という数字では書かない
+            return [...said.filter(x => !have.has(x)).map(x => who + "文の " + x + " が中身に無い「" + at.text + "」"),
+                ...numbers(shown).filter(x => x >= 2 && !(x === 99 && at.text.includes("戦いの間")) && !((at.text.match(/\d+/g) ?? []) as string[]).includes(String(x))).map(x => who + "中身の " + x + " が文に無い「" + at.text + "」"),
+                ...(stay === undefined || at.text.includes(stay === 2 ? "この番と次の番" : "この番から" + stay + "番の間") ? [] : [who + "続く番の数が文と違う「" + at.text + "」"])];
+        }));
+        expect(bad.join("\n")).toBe("");
+    });
+    it("いま出るカードは、合成すると必ず強くなる：攻撃か守りの数字があるか、合成したあとの中身が決めてある。段が進むほど、どの数字も下がらない（コストと、自分が失う体力だけは、上がらない）", () =>
+    {
+        // 特別な合成でしかできない9枚と、「呪いの囁き」は、まだ強くならない（2026-12-28 の見直しの対象外）。直したら、ここからも消す
+        const later = ["k84", "k179", "k182", "k227", "k229", "k231", "k232", "k233", "k242", "k322"];
+        expect(CARD_DEFS.filter(d => !d.retired && !d.a && !d.g && !d.evolve).map(d => d.id)).toEqual(later);
+        const flat = (o: object, path = ""): [string, number][] => Object.entries(o).flatMap(([k, x]) => (typeof x === "number" || typeof x === "boolean" ? [[path + k, Number(x)] as [string, number]] : x && typeof x === "object" ? flat(x as object, path + k + ".") : []));
+        const bad = CARD_DEFS.filter(d => !d.retired).flatMap(d =>
+        {
+            const all = [{ ...d, evolve: undefined, cost: d.cost ?? 1 } as CardDef, ...steps(d).map(s => ({ ...s.at, cost: s.at.cost ?? 1 }) as CardDef)], out: string[] = [];
+            expect((d.evolve ?? []).map(s => s.n), d.name).toEqual((d.evolve ?? []).map((_, k) => k + 1));                  // 1回、2回…の順に、抜けなく書いてある
+            for (let k = 1; k < all.length; k++)
+            {
+                const was = new Map(flat(all[k - 1]!)), now = flat(all[k]!); let up = false;
+                for (const [key, x] of now)
+                {
+                    const old = was.get(key) ?? (key === "stay" || key === "each" ? 1 : 0), less = /(^|\.)(cost|hurt)$/.test(key) ? x > old : x < old;
+                    if (less) out.push(d.id + " " + d.name + "（合成" + k + "回）：" + key + " " + old + "→" + x);
+                    if (x !== old) up = true;
+                }
+                if (!up) out.push(d.id + " " + d.name + "（合成" + k + "回）：前の段と同じ");
+            }
+            return out;
+        });
         expect(bad.join("\n")).toBe("");
     });
     it("「バフカード」「回復カード」「運まかせ」の印は、補助・回復・運まかせのカードのうち、その仲間に数える物だけに付いている（数え方を変えたら、印も直す）", () =>
