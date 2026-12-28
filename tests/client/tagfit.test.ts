@@ -4,7 +4,7 @@ import { tagFit, tagRows, type Tag } from "../../src/client/tagfit";
 
 // 札の言葉は、画面（app.ts の selfHtml）で出す物と同じ
 const tag = (text: string, short = text): Tag => ({ text, short, color: "" });
-const HIT = tag("反撃 17（全体）", "全体反撃 17"), PARRY = tag("受け流し"), TAUNT = tag("かばい中"), DOUBLE = tag("得る守り 2倍"), HALF = tag("敵の攻撃 半分（あと2番）", "敵の攻撃 半分");
+const HIT = tag("反撃 17（全体）", "全体反撃 17"), PARRY = tag("受け流し（あと3番）", "受け流し"), TAUNT = tag("かばい中（あと3番）", "かばい中"), DOUBLE = tag("得る守り 2倍"), HALF = tag("敵の攻撃 半分（あと2番）", "敵の攻撃 半分");
 const SKILL = tag("次のスキル コスト－1", "スキル コスト－1"), KEEP = tag("手札を残す"), CALM = tag("攻撃しなければ、次の番＋2枚", "攻撃なしで次の番＋2枚");
 const ALL = [HIT, PARRY, TAUNT, DOUBLE, HALF, SKILL, KEEP, CALM];
 // 補助のカードの札。守りの札とは、役割がちがうので、いっしょには付かない（反撃は、防具でも付く）
@@ -26,7 +26,7 @@ describe("足もとの札の置き場所", () =>
 {
     it("1段に入る数なら、いままでどおり、キャラのまん中に290の幅で置く。左きき用の並びでも同じ", () =>
     {
-        for (const f of [right, left]) expect(f([HIT, PARRY])).toEqual({ texts: ["反撃 17（全体）", "受け流し"], left: HUD.heroMid - 145, width: 290 });
+        for (const f of [right, left]) expect(f([HIT, PARRY])).toEqual({ texts: ["反撃 17（全体）", "受け流し（あと3番）"], left: HUD.heroMid - 145, width: 290 });
     });
     it("2段になるときは、エネルギーの玉の右から置く。3段になる数なら、2段に収まる幅まで広げる（3段めは、手札に隠れるため）", () =>
     {
