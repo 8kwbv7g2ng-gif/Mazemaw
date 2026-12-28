@@ -1,7 +1,7 @@
 /**
  * 強さの試算（カード・パッシブ・敵）。本物のルールで、機械にたくさん遊ばせる。
  *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ。--wear w5,a6 で、全員がはじめから武器 w5・防具 a6 を着け、買い替えない。無しは -）
- *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）。--plus 1 なら、1回合成した形で測る（山札に足す枚数は --copies。もとは2枚）
+ *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）。--plus 1 なら、1回合成した形で測る（山札に足す枚数は --copies。もとは2枚）。--runs 100 なら、それを1枚はじめから持って、最初から最後まで遊んだときのクリア率
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
  *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
  *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか（--plus 2 なら、全部を2回合成した形で）
@@ -33,7 +33,7 @@ const BUILD = opt("build", "");
 const mean = (l: number[]): number => l.reduce((n, x) => n + x, 0) / Math.max(1, l.length);
 
 // ---- 挑戦を最初から最後まで ----
-interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[]; wear?: (string | null)[] }
+interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[]; wear?: (string | null)[]; gift?: Card[] }
 // ---- 1つの戦いだけで比べる ----
 /** 比べるための戦いの条件。階・役割・相手・種が同じなら、足すカード／パッシブ以外は、すべて同じになる */
 interface FightJob { t: "fight"; key: string; floor: number; char: string; mate: string; boss: boolean; seed: number; add: Card[]; pas?: string; bare?: boolean; patch?: { id: string; set: Record<string, unknown> }; wear?: Wear }
@@ -113,7 +113,7 @@ if (PART)
     if (foe !== 100) applyPatch({ soloHp: [foe, foe, foe], soloHit: [foe, foe, foe], bossHp: [foe, foe, foe], bossHit: [foe, foe, foe] });
     process.on("message", (jobs: Job[]) =>
     {
-        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}), ...(BUILD ? { build: BUILD } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
+        const out = jobs.map(j => (j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}), ...(j.gift ? { gift: j.gift } : {}), ...(BUILD ? { build: BUILD } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
         process.send!(out);
     });
 }
@@ -305,6 +305,23 @@ async function gearRuns(n: number): Promise<void>
     save(rows);
 }
 
+/**
+ * カードを1枚だけ、はじめから持たせて（--plus なら、合成した形で）、1人で最初から最後まで遊ばせたときのクリア率。
+ * 機械は、同じ特別なカードを2枚そろえることが少ないので、「合成できたら、どれだけ楽になるか」は、こうして持たせないと、クリア率に出てこない
+ */
+async function cardRuns(n: number): Promise<void>
+{
+    applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
+    const only = opt("only", "").split(",").filter(x => x), defs = CARD_DEFS.filter(d => !d.retired && !d.starter && (!only.length || only.includes(d.id))), base = new Map<string, number>(), jobs: RunJob[] = [];
+    const push = (chars: string[], gift?: Card): number => { const at = jobs.length; for (let s = 1; s <= n; s++) jobs.push({ t: "run", players: 1, skill: "mid", seed: s + num("seed", 0), chars: [chars[s % chars.length] as string], ...(gift ? { gift: [gift] } : {}) }); return at; };
+    const at = defs.map(d => { const o = ownersOf(d); if (!base.has(o.join())) base.set(o.join(), push(o)); return push(o, plused({ a: d.a, g: d.g, n: 0, id: d.id }, num("plus", 0))); });
+    const res = await pool<RunLog>(jobs), win = (i: number): number => 100 * mean(res.slice(i, i + n).map(r => +r.won));
+    const rows = defs.map((d, i) => ({ id: d.id, name: d.name, merge: !!d.mergeOnly, win: win(at[i] as number), none: win(base.get(ownersOf(d).join()) as number) }));      // none＝同じキャラ・同じ種で、何も足さなかったとき
+    for (const r of [...rows].sort((x, y) => y.win - y.none - x.win + x.none)) console.log((r.id + "　").slice(0, 5) + r.name + "　" + r.win.toFixed(0) + "%（足さないとき " + r.none.toFixed(0) + "%）");
+    console.log("平均　" + mean(rows.map(r => r.win)).toFixed(1) + "%（足さないとき " + mean(rows.map(r => r.none)).toFixed(1) + "%）　" + rows.length + "枚 × " + n + "回");
+    save(rows);
+}
+
 /** 引く・エネルギーのカードだけを狙って集め、1つの番が終わらなくならないか・1番の最大ダメージを見る */
 function engine(): void
 {
@@ -342,4 +359,4 @@ function engine(): void
     console.log(worst ? "★ 終わらない番がある" : "終わらない番は、無かった");
 }
 
-if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }
+if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "cards") { const n = num("runs", 0); if (n) await cardRuns(n); else await cards(); } else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }

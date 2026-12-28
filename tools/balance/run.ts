@@ -26,7 +26,7 @@ export interface RunLog
     merges: Record<string, number>;                                        // カードごとの、合成した回数（特別な合成は「k1+k2」。戦いの中と、錬金の釜の両方）
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; build?: string }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; gift?: Card[]; build?: string }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -184,6 +184,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
     const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
     const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
     if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
+    if (o.gift) for (const p of chars.keys()) (run.members[p] as Member).deck.push(...o.gift.map(c => ({ ...c })));      // はじめから持たせるカード（合成した形の強さを、クリア率で見るため）
     log.chars = chars;
     const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
     const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
