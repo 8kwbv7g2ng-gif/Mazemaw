@@ -69,10 +69,13 @@ import type { EventStep } from "./events";
  *        pst に coinUp（この戦いで増やしたコインの合計）・missN（はずれた運まかせの数）・luckNext（次の1回だけの成功率＋）と、番の間だけの印（reroll・redo）、pwx に hitUp・missEnergy・hurtG が増えた。やめたカードは、版16〜19と同じで、持っている分はそのまま使える。
  *        カードで増えたコインは、勝ったときではなく、その場で財布に入れるようにした（戦いの coinGain は、操作のあとに空になる）。
  *        （19 → 20 の変換：版17と同じ直し方。戦いの途中のセーブの coinGain にたまっているコインは、次の操作のときに、財布に入る）
+ * 21 …… 数字の無いカード34枚を、合成で強くなるようにした（2026-12-28）。合成したカードは、いままでどおり「合成した回数」だけを持つので、もう合成してあるカードも、読んだときから強くなる。
+ *        戦っている人の dbl（この番の攻撃が2倍）が、「はい・いいえ」から「何倍か」の数になった。無くてもよい項目として、pst に parryTurns・tauntTurns（受け流し・かばうが続く、残りの番の数）が増えた。
+ *        （20 → 21 の変換：戦いの途中の dbl を、2倍なら2、そうでなければ0にする）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -647,6 +650,13 @@ export const MIGRATIONS: Record<number, Migration> = {
     17: old => ({ ...(renew18(old) as Record<string, unknown>), v: 18 }),
     18: old => ({ ...(renew19(old) as Record<string, unknown>), v: 19 }),
     19: old => ({ ...(renew20(old) as Record<string, unknown>), v: 20 }),
+    20: old =>
+    {
+        const fight = (b: unknown): unknown => !isObj(b) || !isObj(b.st) ? b : { ...b, st: Object.fromEntries(Object.entries(b.st).map(([k, s]) => [k, isObj(s) ? { ...s, dbl: s.dbl === true ? 2 : 0 } : s])) };
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, unknown>)) solo[k] = fight(b);
+        return { ...old, v: 21, solo, boss: fight(old.boss) };
+    },
     12: old =>
     {
         const members: Record<string, unknown> = {};

@@ -13,7 +13,7 @@ const FX: PassiveFx[] = ["multiAtk", "mergedHits", "multiHits", "quarterMult", "
 const SCENES: [string, { hp?: number; block?: number }, (t: Fight) => void][] = [
     ["体力が半分より下で、いろいろ重なっている", { hp: 14, block: 12 }, t => { t.s.charge = 5; Object.assign(t.s.pst!, { streak: 2, coinUp: 10, hurtN: 1, bufN: 2, tauntN: 1, healSum: 9, parN: 1 }); t.b.luck = { 0: 30 }; t.b.bonus = { 0: { a: 3, g: 2 } }; t.b.atkd = [0]; }],
     ["はじまったばかり", {}, () => undefined],
-    ["体力がほとんど無く、運まかせがはずれたあと", { hp: 8 }, t => { Object.assign(t.s.pst!, { missed: true, missN: 1, streak: 0 }); t.s.pwx = { ...t.s.pwx, nextAtk: 4, nextMult: 2 }; t.s.dbl = true; }],
+    ["体力がほとんど無く、運まかせがはずれたあと", { hp: 8 }, t => { Object.assign(t.s.pst!, { missed: true, missN: 1, streak: 0 }); t.s.pwx = { ...t.s.pwx, nextAtk: 4, nextMult: 2 }; t.s.dbl = 2; }],
     ["やけどで、出した瞬間に体力が半分を切る", { hp: 22 }, t => { t.s.ail = { burn: 3 }; }],
     ["弱体", { hp: 30, block: 4 }, t => { t.s.ail = { weak: true }; t.s.charge = 6; }],
 ];

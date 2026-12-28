@@ -7,7 +7,7 @@ import type { Rng } from "./rng";
 export interface Card { a: number; g: number; n: number; id?: string }
 
 /** 効果つきカードの定義（data/cards.json の cards）。a・g は基本の数値。効果は、出したときに battle.ts が行う */
-export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number; endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; counter?: number; rage?: boolean; cut?: number; gAll?: number; assist?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; luckEach?: number; coinEach?: number; hitUp?: number; missEnergy?: number; hurtG?: number; atkDraw?: number; hurtAoe?: number; ramp?: { hurt: number; atk: number }; blockEnergy?: number; allyRamp?: number; restCharge?: number; poisonGuard?: number; echo?: number; onceAoe?: number }; by?: string; lowPct?: number; onHit?: { draw?: number; charge?: number; coin?: number; nextMult?: number; energy?: number; hold?: boolean; heal?: number }; onMiss?: { g?: number; energy?: number; luck?: number; draw?: number; hold?: boolean }; hurtAll?: number; hurtOther?: number; gl?: number; gx?: boolean; summon?: { name: string; a?: number; g?: number; h?: number; turns: number; aoe?: boolean; pack?: number; poison?: number }; ghost?: { name: string; a: number; turns: number; n?: number; burst?: number }; summonAtk?: number; summonTurns?: number; perSummon?: number; revHeal?: number; healIfHurt?: number; reviveIf?: number; ifDown?: number; assist?: number; nextAtkAll?: number; nextAtkOthers?: number; chargeMult?: number; poisonDmg?: number; usePoison?: boolean; ifPoison?: number; afterAlly?: number; blockAtk?: number; useBlock?: boolean; nextAtk?: number; perHandGuard?: number; selfG?: number; othersG?: number; counterMult?: number; parryAll?: boolean; parryRet?: boolean; lowGuard?: number; growG?: number; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: boolean; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; starter?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[];
+export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number; endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; counter?: number; rage?: boolean; cut?: number; gAll?: number; assist?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; luckEach?: number; coinEach?: number; hitUp?: number; missEnergy?: number; hurtG?: number; atkDraw?: number; hurtAoe?: number; ramp?: { hurt: number; atk: number }; blockEnergy?: number; allyRamp?: number; restCharge?: number; poisonGuard?: number; echo?: number; onceAoe?: number }; by?: string; lowPct?: number; onHit?: { draw?: number; charge?: number; coin?: number; nextMult?: number; energy?: number; hold?: boolean; heal?: number }; onMiss?: { g?: number; energy?: number; luck?: number; draw?: number; hold?: boolean }; hurtAll?: number; hurtOther?: number; gl?: number; gx?: boolean; summon?: { name: string; a?: number; g?: number; h?: number; turns: number; aoe?: boolean; pack?: number; poison?: number }; ghost?: { name: string; a: number; turns: number; n?: number; burst?: number }; summonAtk?: number; summonTurns?: number; perSummon?: number; revHeal?: number; healIfHurt?: number; reviveIf?: number; ifDown?: number; assist?: number; nextAtkAll?: number; nextAtkOthers?: number; chargeMult?: number; poisonDmg?: number; usePoison?: boolean; ifPoison?: number; afterAlly?: number; blockAtk?: number; useBlock?: boolean; nextAtk?: number; perHandGuard?: number; selfG?: number; othersG?: number; counterMult?: number; parryAll?: boolean; parryRet?: boolean; lowGuard?: number; growG?: number; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: number; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; starter?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[];
     // ここから下は、攻めのカードの見直し（2026-12-25）で足した効果
     hitsRise?: number;          // 2回目から、当たるたびにダメージ＋
     xHits?: number;             // 残りのエネルギーを全部使い、1つにつきこの回数だけ当てる（コストは「X」と出す）
@@ -15,7 +15,7 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     bleedPerHit?: { dmg: number; turns: number };          // 当たるたびに出血
     drawIfBleed?: number;       // 当てた敵が出血していれば引く
     energyIfBleed?: number;     // 出血している敵がいれば、エネルギー＋
-    drawPerBleed?: number;      // 敵の出血1つにつき1枚引く（この枚数まで）
+    drawPerBleed?: number;      // 敵の出血1つにつき1枚引く（この枚数まで。each があれば、1つにつきその枚数）
     perHurt?: number;           // この戦いで、これより前に出した「体力を減らすカード」1枚ごとにダメージ＋
     healLost?: number;          // この戦いで失った体力の、何％を回復するか
     cliff?: { energy: number; draw: number; hurt: number };          // 体力が半分以下なら、エネルギー＋と引く。そうでなければ、体力が減る
@@ -52,13 +52,13 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     doubleBuff?: boolean;       // 戦いの間に増えた、全員の攻撃と守りを、2倍にする
     drawPerBuff?: number;       // 1枚引き、この番に出したバフカード1枚につき、もう1枚引く（合わせて、この枚数まで）
     buffLess?: number;          // この番、次に出すバフカードのコスト－
-    energyPerSkill?: number;    // この番、これより前に出したスキルカード1枚につき、エネルギー1（この数まで）
+    energyPerSkill?: number;    // この番、これより前に出したスキルカード1枚につき、エネルギー1（この数まで。each があれば、1枚につきその数）
     xSum?: boolean;             // X のカードで、使った数だけ当てるのではなく、ダメージを足して1回で当てる（ためた力が、使った数だけ重ならないように）
     drawPerEnergy?: number;     // 1枚引き、残りのエネルギー1につき、もう1枚引く（合わせて、この枚数まで）
     guardByCharge?: number;     // ためた力の、何％の守りを得るか（ためた力は減らない）
-    chargeByPoison?: boolean;   // 次の攻撃に、敵の毒の数を足す（このカードで付けた毒も数える）
+    chargeByPoison?: number;    // 次の攻撃に、敵の毒の数の、何倍を足すか（このカードで付けた毒も数える。変更前は、足すかどうかだけ）
     poisonMult?: number;        // 敵の毒を、何倍にするか（このカードで付けた毒も）
-    drawPerStatus?: number;     // 敵に付いている状態異常の種類1つにつき、1枚引く（この枚数まで。このカードで付けた分も数える）
+    drawPerStatus?: number;     // 敵に付いている状態異常の種類1つにつき、1枚引く（この枚数まで。このカードで付けた分も数える。each があれば、1つにつきその枚数）
     poisonPerHit?: number;      // この番、攻撃が当たるたびに毒（このカードの攻撃も）
     vulnNow?: number;           // この番、敵が受けるダメージ＋
     followEach?: boolean;       // 当たるたびに、自分の追い打ち・追撃も出る（ふつうは、カード1枚につき1回）
@@ -106,6 +106,9 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     ifHitMult?: number;         // 直前の運まかせが当たっていれば、カードのダメージが何倍か
     ifMissedG?: number;         // 直前の運まかせがはずれていれば、カードの守りが何倍か
     drawIfGamble?: number;      // このカードで引いた中に運まかせがあれば、さらに引く
+    // ここから下は、合成で強くなるように足した効果（2026-12-28）。evolve の set で使う
+    each?: number;              // 「1つにつき」「1枚につき」の数（drawPerBleed・drawPerStatus・energyPerSkill。無ければ1）
+    stay?: number;              // このカードの受け流し・かばうが、いくつの番つづくか（出した番も数える。無ければ1）
     retired?: boolean;          // もう出ないカード。前の版で手に入れた人のデッキに残っているので、中身だけ置いておく
 }
 export const CARD_DEFS: readonly CardDef[] = (cardsData as unknown as { cards: CardDef[] }).cards;

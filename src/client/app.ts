@@ -683,11 +683,13 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (next > held) tag("次の攻撃＋" + (next - held), SKIN.gold);
     const shade = b.st[pl]?.pwx;
     if ((shade?.nextMult ?? 0) > 1) tag("次の攻撃 " + shade?.nextMult + "倍", SKIN.gold);      // 勝てば倍（変更前は、当たったあと、画面のどこにも出なかった）
-    if (b.st[pl]?.dbl) tag("この番の攻撃 2倍", SKIN.gold, "攻撃 2倍");                        // 狂戦士の咆哮（同じ）
+    if (b.st[pl]?.dbl) tag("この番の攻撃 " + b.st[pl]?.dbl + "倍", SKIN.gold, "攻撃 " + b.st[pl]?.dbl + "倍");      // 狂戦士の咆哮（同じ。変更前は、いつも2倍。合成すると3倍・4倍になる）
     if (shade?.atkDraw && (shade.atkDrawK ?? 0) === shade.atkDraw - 1) tag("次の攻撃で" + (shade.atkDrawN ?? 1) + "枚引く", SKIN.gold);      // 残影の型：数えが見えないと、いつ引けるか分からない
     if (b.counter?.[pl]) tag("反撃 " + b.counter[pl] + (b.counterAll?.includes(pl) ? "（全体）" : ""), SKIN.atk, (b.counterAll?.includes(pl) ? "全体反撃 " : "反撃 ") + b.counter[pl]);
-    if (b.parry?.includes(pl)) tag("受け流し", SKIN.def);
-    if (b.taunt === pl) tag("かばい中", SKIN.def);
+    // 合成した見切り・庇い流しなどは、次の番も続く。敵の攻撃 半分と同じ形で、残りの番の数を出す（parryTurns・tauntTurns は「次の番から」の数なので、いまの番の分の1を足す）
+    const on = (n = 0): string => (n > 0 ? "（あと" + (n + 1) + "番）" : "");
+    if (b.parry?.includes(pl)) tag("受け流し" + on(t?.parryTurns), SKIN.def, "受け流し");
+    if (b.taunt === pl) tag("かばい中" + on(t?.tauntTurns), SKIN.def, "かばい中");
     // 守りの見直しで足した、番だけの効果。カードを出したあとは、どこにも残らないので、札で知らせる
     if (t?.guardPct) tag("得る守り " + t.guardPct / 100 + "倍", SKIN.def);
     if (t?.keepG) tag("守りが残る", SKIN.def);

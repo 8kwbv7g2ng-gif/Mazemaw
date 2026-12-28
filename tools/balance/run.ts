@@ -23,9 +23,10 @@ export interface RunLog
 {
     won: boolean; floor: number; bossSeen: number; rounds: number[]; fights: FightLog[]; plays: number; loop: string | null; stuck: boolean;
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
+    merges: Record<string, number>;                                        // カードごとの、合成した回数（特別な合成は「k1+k2」。戦いの中と、錬金の釜の両方）
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; build?: string }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; gift?: Card[]; build?: string }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -140,6 +141,8 @@ function bestUpgrade(m: Member): number
     return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
 }
 
+/** 合成の記録の名前：同じカードなら、その id（ふつうのカードは「-」）、特別な合成なら「k1+k2」 */
+const mergeKey = (x: Card | undefined, y: Card | undefined): string => (x?.id === y?.id ? x?.id ?? "-" : [x?.id, y?.id].sort().join("+"));
 /** 錬金の釜で合成する2枚の選び方：できあがりの点数から、入れた2枚の点数の弱いほうを引いて、いちばん得な組（デッキが1枚へるので、弱い札が消えるのも得に数える） */
 function bestMerge(m: Member, o: RunOpt, scale: number): [number, number] | null
 {
@@ -177,10 +180,11 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
 
 export function playRun(seed: number, o: RunOpt): RunLog
 {
-    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], wear: [], did: {} };
+    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], merges: {}, wear: [], did: {} };
     const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
     const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
     if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
+    if (o.gift) for (const p of chars.keys()) (run.members[p] as Member).deck.push(...o.gift.map(c => ({ ...c })));      // はじめから持たせるカード（合成した形の強さを、クリア率で見るため）
     log.chars = chars;
     const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
     const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
@@ -214,8 +218,10 @@ export function playRun(seed: number, o: RunOpt): RunLog
                 const kind = run.ev[p]?.type ?? "", m = run.members[p] as Member, coin = m.coin;
                 eventTurn(run, p, o, brain, a =>
                 {
+                    const two = a.t === "event" && a.c === "merge" ? mergeKey(m.deck[a.i ?? 0], m.deck[a.j ?? 0]) : "";
                     const ok = act(p)(a), key = a.t === "buy" ? "buy" : a.t === "event" ? (a.c === "heal" || a.c === "up" ? a.c : kind) : "";
                     if (ok && key) log.did[key] = (log.did[key] ?? 0) + 1;
+                    if (ok && two) log.merges[two] = (log.merges[two] ?? 0) + 1;
                     return ok;
                 });
                 if (kind === "shop") log.did.coin = (log.did.coin ?? 0) + coin - m.coin;
@@ -235,7 +241,12 @@ export function playRun(seed: number, o: RunOpt): RunLog
                         if (battleOf(run, p) !== b || !risky) return;
                         if (u === "healSelf" ? (b.hp[p] ?? 0) < 20 : u === "buffAtk" || u === "hitEnemy" || u === "energy" || u === "buffDef") act(p)({ t: "use", i });
                     });
-                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) => act(p)(a.t === "card" ? a : a.t === "merge" ? a : { t: "skill", k: a.k }));
+                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) =>
+                    {
+                        const h = b.st[p]?.hand ?? [], key = a.t === "merge" ? mergeKey(h[a.a], h[a.b]) : "", ok = act(p)(a.t === "skill" ? { t: "skill", k: a.k } : a);
+                        if (ok && key) log.merges[key] = (log.merges[key] ?? 0) + 1;
+                        return ok;
+                    });
                     log.plays = Math.max(log.plays, n);
                     if (n >= 80) log.loop = (run.members[p] as Member).deck.map(x => cardDef(x.id)?.name ?? "").filter(x => x).join("・");
                     if (battleOf(run, p) === b && !(b.st[p]?.done)) act(p)({ t: "end" });

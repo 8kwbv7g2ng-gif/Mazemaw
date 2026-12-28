@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
-import { applyAction, CARD_DEFS, Card, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
+import { applyAction, CARD_DEFS, Card, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, effDef, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -353,6 +353,18 @@ describe("save（版つきのセーブ）", () =>
         expect(res.run.keep[0]![0]!.from).toEqual([was("k269", 0, 10), was("k272", 0, 6)]);
         const purse = res.run.members[0]!.coin, x = applyAction(res.run, 0, { t: "card", i: 1 }); expect(x.ok).toBe(true); expect(res.run.members[0]!.coin).toBe(purse + 7);
         const old = parseSave(JSON.stringify({ ...JSON.parse(serialize(r)), v: 18 })); expect(old.ok && old.run.members[0]!.deck).toEqual(res.run.members[0]!.deck);      // 2つ前の版からも、続けて直る
+    });
+    it("版20（数字の無いカードを、合成で強くする前）のセーブ：戦いの途中で「攻撃が2倍の番」だったら、2倍のまま続く。合成してあるカードは、読んだときから、新しい強さになる", () =>
+    {
+        const r = newRun(3, 2), solo = startSoloBattle(r, 0), boss = startBossBattle(r, 1), s = solo.st[0]!; solo.enemy.hp = solo.enemy.max = 300;
+        s.hand = [{ a: 6, g: 0, n: 0 }, { id: "k33", a: 0, g: 0, n: 1 }]; s.energy = 9; r.members[0]!.deck = [{ id: "k131", a: 0, g: 0, n: 1 }, { a: 8, g: 0, n: 0 }];
+        const old = JSON.parse(serialize(r)); old.v = 20; old.solo[0].st[0].dbl = true; old.boss.st[1].dbl = false;
+        const res = parseSave(JSON.stringify(old)); if (!res.ok) throw new Error(res.reason);
+        expect([res.run.v, res.run.solo[0]!.st[0]!.dbl, res.run.boss!.st[1]!.dbl]).toEqual([SAVE_VERSION, 2, 0]); expect(res.run.members[0]!.deck).toEqual(r.members[0]!.deck);
+        const hp = res.run.solo[0]!.enemy.hp; expect(applyAction(res.run, 0, { t: "card", i: 0 }).ok).toBe(true); expect(hp - res.run.solo[0]!.enemy.hp).toBe(12);
+        const lone = effDef({ id: "k33", a: 0, g: 0, n: 0 })!.charge!; expect(applyAction(res.run, 0, { t: "card", i: 0 }).ok).toBe(true); expect(res.run.solo[0]!.st[0]!.charge).toBeGreaterThan(lone);      // 前の版では、合成しても、もとと同じ数だった
+        const same = parseSave(serialize(res.run)); expect(same.ok && same.run).toEqual(res.run);                      // いまの版のセーブは、直さない
+        for (const st of [{ 0: null }, null, "なし"]) expect(() => parseSave(JSON.stringify({ ...old, boss: { ...boss, st } }))).not.toThrow();      // 壊れた形でも、変換の途中で落ちない
     });
     it("変換が無い古い版・新しすぎる版・壊れたデータは、落ちずに理由つきで断る", () =>
     {
