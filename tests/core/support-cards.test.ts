@@ -95,6 +95,7 @@ describe("補助の見直し：力をためて放つ（クロエ）", () =>
     {
         const t = fight([{ id: "k357" }], { mobs: 1 }); t.play(); expect([lost(t.b), lost(t.b, 1), t.s.energy]).toEqual([27, 27, 0]);
         const u = fight([{ id: "k357" }], { energy: 2 }); u.b.bonus = { 0: { a: 3, g: 0 } }; u.s.charge = 20; expect(handAttack(u.b, 0, 0)).toBe(9); u.play(); expect([lost(u.b), u.s.charge]).toEqual([(9 + 3) * 2 + 20, 0]);
+        const w = fight([{ id: "k357" }], { energy: 2, pas: ["kuroe-3B"] }); w.s.charge = 20; expect(handAttack(w.b, 0, 0)).toBe(14); w.play(); expect(lost(w.b)).toBe((9 * 2 + 20) * 1.5);      // 力の解放（1.5倍）：手札の数（1つ分）にも、倍率がかかる
         const v = fight([{ id: "k313" }, { id: "k357" }], { energy: 3 }); v.play(); v.play(); expect(lost(v.b)).toBe(27 + 2);
         expect(canPay(fight([HIT], { energy: 0 }).b, 0, card({ id: "k357" }))).toBe(false);
     });

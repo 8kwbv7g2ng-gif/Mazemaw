@@ -231,6 +231,11 @@ describe("運まかせの見直し：体力を賭ける（ノエル）", () =>
     {
         const pct = (hp: number): number => { const t = fight([{ id: "k281" }], { hp }); return chanceNow(t.b, 0, t.s.hand[0] as Card); }; expect([pct(40), pct(21), pct(20)]).toEqual([45, 45, 90]);
     });
+    it("やけどの間は、カードを出すと先に体力が減る。手札の数と成功率も、減ったあとの体力で出る（数えるだけで、体力は減らない）", () =>
+    {
+        const t = fight([{ id: "k281" }, { id: "k278" }], { hp: 22 }), now = (i: number): ReturnType<typeof cardNow> => cardNow(t.b, 0, t.s.hand[i] as Card, t.s.hand); expect([now(0).pct, now(1).a]).toEqual([45, 8 + 36]);
+        t.s.ail = { burn: 3 }; expect([now(0).pct, now(1).a, handAttack(t.b, 0, 1), t.b.hp[0]]).toEqual([90, 8 + 42, 8 + 42, 22]); cast(t, 1, WIN); expect([lost(t.b), t.b.hp[0]]).toEqual([8 + 42, 19]);
+    });
     it("背水の陣：失った体力1につき、ダメージ＋2。手札の数にも出る", () => { const t = fight([{ id: "k278" }], { hp: 25 }); expect(handAttack(t.b, 0, 0)).toBe(8 + 30); cast(t, 0, WIN); expect(lost(t.b)).toBe(8 + 30); });
     it("仲間の命を賭ける：当たっても、はずれても、いちばん元気な仲間の体力が4減る。1人なら自分", () =>
     {

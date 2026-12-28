@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFS, effDef } from "../../src/core";
+import { CARD_DEFS, effDef, type Card } from "../../src/core";
 import { type CardNums, cardLines, costHtml, fromText, sayHtml } from "../../src/client/cardtext";
 
 /** 印（<b> など）を外した、画面に見える文 */
@@ -87,6 +87,13 @@ describe("カードの文", () =>
             expect(text({ a: 15, ba: 2 }), d.name).toContain("ダメージ（17）を与える"); expect(text({}), d.name).not.toContain("（");
             expect(cardLines(c, { a: 15, weak: true }).join(""), d.name).toMatch(/（(<[^>]*>)*<b class="low">/);
         }
+    });
+    it("もとの数より増えていれば、金の字になる。武器・防具の＋だけなら、ならない。守りの数で殴るカードは、このカードで得る守りより多く殴れるときだけ", () =>
+    {
+        const gold = (c: Card, x: CardNums): string => [...cardLines(c, x).join("").matchAll(/<b class="more">(\d+)</g)].map(m => m[1]).join("・"), hit: Card = { a: 6, g: 0, n: 0 }, wall: Card = { a: 0, g: 5, n: 0 };
+        expect([gold(hit, { a: 6, ba: 4 }), gold(hit, { a: 12, ba: 4 }), gold(hit, { a: 12, weak: true })]).toEqual(["", "16", ""]); expect([gold(wall, { g: 5, bg: 3 }), gold(wall, { g: 9, bg: 3 }), gold(wall, { g: 5, gp: 150 })]).toEqual(["", "12", "8"]);
+        const keen = CARD_DEFS.find(d => d.growA && !d.retired)!, own = keen.a + keen.growA! * 2, c2 = { id: keen.id, a: keen.a, g: 0, n: 2 }; expect([gold(c2, { a: own }), gold(c2, { a: own + 1 })]).toEqual(["", String(own + 1)]);
+        for (const d of CARD_DEFS.filter(x => x.blockAtk)) { const c = { id: d.id, a: d.a, g: d.g, n: 0 }, base = Math.floor((d.g + 3) * d.blockAtk!); expect([gold(c, { a: base, bg: 3 }), gold(c, { a: base + 1, bg: 3 })], d.name).toEqual(["", String(base + 1)]); }
     });
     it("盾役のあとは、得る守りの数が1.5倍で出る。育つカードは、合成で増えた分も数に入る", () =>
     {

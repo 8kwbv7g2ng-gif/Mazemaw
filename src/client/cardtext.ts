@@ -45,7 +45,8 @@ function decorate(text: string, put?: (k: Slot) => string): string[]
 export function cardLines(c: Card, x: CardNums = {}): string[]
 {
     const def = effDef(c), all = allAttackOf(c), pct = Math.min(LUCK_CAP, (def?.gamble?.pct ?? 0) + (def?.growPct ?? 0) * c.n), hit = (n: number): number => (x.weak ? weaken(n + (x.ba ?? 0)) : n + (x.ba ?? 0));
-    const own = c.a + (def?.growA ?? 0) * c.n, up = { a: (x.a ?? 0) > own, g: (x.g ?? 0) > c.g || (x.gp ?? 100) > 100, r: false, p: (x.pct ?? 0) > pct };      // up＝もとの数より増えているか
+    const own = c.a + (def?.growA ?? 0) * c.n, plainA = def?.blockAtk ? Math.floor((c.g + (def.growG ?? 0) * c.n + (x.bg ?? 0)) * def.blockAtk) : own;      // plainA＝何も重なっていないときの攻撃。守りの数で殴るカード（もとの攻撃は0）は、このカードで得る守りの分
+    const up = { a: (x.a ?? 0) > plainA, g: (x.g ?? 0) > c.g || (x.gp ?? 100) > 100, r: false, p: (x.pct ?? 0) > pct };      // up＝もとの数より増えているか
     const num = { a: hit(x.a ?? own), g: roundHalfUp(((x.g ?? c.g) + (def?.growG ?? 0) * c.n + (x.bg ?? 0)) * (x.gp ?? 100) / 100), r: x.rev, p: x.pct ?? pct };      // 育つカードは、合成で増えた分も数に入れる（変更前は入れず、出る数より強かった）
     const text = healText(def?.text ?? plain(c), def, x.heal).replace(/ダメージを与える/, m => (def?.blockAtk && x.a !== undefined ? "ダメージ（{a}）を与える" : m))      // 守りの数で殴るカードは、手札では、いま出したときの数も書く
         .replace(/(反転回復で、(?:敵全体に)?)(\d+)/, (_, s: string, n: string) => { up.r = (x.rev ?? 0) > Number(n); num.r ??= Number(n); return s + "{r}"; });      // 反転回復と回復も、攻撃と同じに、手札ではパッシブなどを入れた数にする（変更前は、カードの数のまま。ネロは、出る数の半分も書いていないことがあった）。数が渡されなければ、カードの数を、同じ大きさの字で出す

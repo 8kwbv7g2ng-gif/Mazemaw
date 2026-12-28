@@ -3,7 +3,7 @@
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
     ActiveFx, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
-    backCards, cardNow, effDef, healUp, luckOf, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
+    backCards, cardLabel, cardNow, effDef, healUp, luckOf, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
@@ -712,9 +712,9 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     // 運まかせの見直しで足した分。成功率の上乗せは、変更前は、画面のどこにも出なかった（カードの成功率にも入れて見せる。cardtext.ts）
     const luck = luckOf(b, pl), only = nextLuckOf(b, pl), back = b.st[pl]?.held ?? [];
     if (luck > 0) tag("成功率の上乗せ＋" + luck + "％", SKIN.gold, "成功率＋" + luck + "％");
-    if (only) tag("次だけ成功率＋" + only + "％", SKIN.gold, "次だけ＋" + only + "％");      // 幸運の鈴など＋二度目の正直（変更前の「次の運まかせ＋35％」は、ダメージの＋にも読めた）
+    if (only) tag("次だけ成功率＋" + only + "％", SKIN.gold, "次の成功＋" + only + "％");      // 幸運の鈴など＋二度目の正直（変更前の「次の運まかせ＋35％」は、ダメージの＋にも読めた）
     if (t?.reroll) tag("はずれたら、" + t.reroll + "回だけ振り直す", SKIN.gold, "振り直し" + (t.reroll > 1 ? "×" + t.reroll : ""));
-    if (back.length) tag("次の番に戻る" + fromText(back), SKIN.gold, new Set(back.map(c => c.id)).size > 1 ? "戻るカード " + back.length + "枚" : "戻る" + fromText(back));
+    if (back.length) tag("次の番に戻る" + fromText(back), SKIN.gold, new Set(back.map(cardLabel)).size > 1 ? "戻るカード " + back.length + "枚" : "戻る" + fromText(back));
     if (b.st[pl]?.hand.some(c => { const d = effDef(c); return d?.coinSum || d?.coinDouble; })) tag("この戦いで得たコイン " + (t?.coinUp ?? 0), SKIN.gold, "得たコイン " + (t?.coinUp ?? 0));      // 使うカード（金貨の嵐・大儲け）を持っているときだけ
     return feetHtml(HUD.heroMid, hpBar(hp, maxHpIn(b, pl), barAt(HUD.heroMid), { block, big: true }), name, [...ailTags(ail, tags.length + ailTags(ail, true).length > 2), ...tags]);
 }

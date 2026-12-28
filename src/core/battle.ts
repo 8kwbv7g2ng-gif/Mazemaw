@@ -457,9 +457,9 @@ export function allAttackOf(c: Card): number | undefined
 /** 画面のカードに出す、いま出したときの数。a・g＝攻撃・守り（武器・防具などの＋は入れない。画面が足す）、rev＝反転回復のダメージ（敵ごとに違う刻印と毒の分は入れない）、heal＝回復カードの回復の増え方、pct＝運まかせの成功率（運まかせでなければ、無い） */
 export interface CardNow { a: number; g: number; rev: number; heal: HealUp; pct?: number }
 /** カード c を、いま出したときの数。画面のカードに出す数を、実際とそろえるため。hand＝そのときの手札（c も入れる）。合成のできあがり（まだ手札に無いカード）にも使う */
-export function cardNow(b: Battle, p: number, c: Card, hand: readonly Card[]): CardNow
+export function cardNow(b0: Battle, p: number, c: Card, hand: readonly Card[]): CardNow
 {
-    const d = effDef(c), heal = healUp(b, p, d);
+    const b = asPlayed(b0, p), d = effDef(c), heal = healUp(b, p, d);
     return { a: attackNow(b, p, c, hand), g: c.g + countGuard(b, p, c, d), rev: revOf(b, p, d) * heal.times, heal, ...(d?.gamble ? { pct: chanceNow(b, p, c) } : {}) };
 }
 /** 次の運まかせの1回だけ、成功率に足す数（％）。幸運の鈴など＋二度目の正直（はずれたあと）。画面の札にも出す */
@@ -492,15 +492,25 @@ export function healUp(b: Battle, p: number, d?: CardDef): HealUp
     const s = b.st[p];
     return { plus: passiveSum(s?.pas, "healPlus"), times: isHealCard(d) && s?.pst?.arm.includes("actHeal2") ? 2 : 1 };
 }
+/** カードを出した瞬間の状態。やけどの間は、効果の前に体力が減り、体力で強くなるカードの攻撃や成功率が変わる。手札の数もそうなるように、先に減らした写しで数える */
+function asPlayed(b: Battle, p: number): Battle
+{
+    const burn = b.st[p]?.ail?.burn;
+    if (!burn) return b;
+    const c = JSON.parse(JSON.stringify(b)) as Battle;
+    loseHp(c, p, burn);
+    return c;
+}
 /** 手札の i 枚目の、いま出したときの攻撃 */
-export const handAttack = (b: Battle, p: number, i: number): number => { const hand = b.st[p]?.hand ?? [], c = hand[i]; return c ? attackNow(b, p, c, hand) : 0; };
+export const handAttack = (b: Battle, p: number, i: number): number => { const hand = b.st[p]?.hand ?? [], c = hand[i]; return c ? attackNow(asPlayed(b, p), p, c, hand) : 0; };
 function attackNow(b: Battle, p: number, c: Card, hand: readonly Card[]): number
 {
     const s = b.st[p], d = effDef(c);
     if (!s || !isAttack(c)) return 0;
-    if (d?.xSum) return c.a;                                                 // 星降ろし：文が「使った1につき」なので、1つ分の数を出す
     const guard = guardsFirst(d) && c.g > 0 && !s.noBlock ? guardOf(s, c.g + countGuard(b, p, c, d) + grdBonus(b, p) + (d?.growG ?? 0) * c.n) : 0;      // 盾撃ちなど：このカードで得る守りも足してから殴る
-    return hitDamage(hitBase(b, p, c, d, hand, s.block + guard, chanceNow(b, p, c), hitsOf(b, p, c, d ?? {}, hand, s.energy), (s.played ?? 0) === 0)) - atkBonus(b, p);      // 攻撃の＋は、画面が足す
+    const bo = atkBonus(b, p), h = hitBase(b, p, c, d, hand, s.block + guard, chanceNow(b, p, c), hitsOf(b, p, c, d ?? {}, hand, s.energy), (s.played ?? 0) === 0);
+    if (d?.xSum) h.flat = c.a + bo;                                          // 星降ろし：文が「使った1につき」なので、1つ分の数を出す。1回しか足さない分（ためた力・次の攻撃の＋）は入れず、倍率だけかける
+    return hitDamage(h) - bo;                                                // 攻撃の＋は、画面が足す
 }
 /** 守りの数で殴る・守りが要るカードか。先に守りを得てから殴る */
 const guardsFirst = (d: Partial<CardDef> | undefined): boolean => !!d?.blockAtk || !!d?.needBlock;
