@@ -1,9 +1,9 @@
 // 手札のカードに出る攻撃の数が、いま出したときに、本当に当たる1回分の数と同じか。いまの data の、攻撃カード全部とパッシブ全部で確かめる（1枚ずつ確かめていたころは、パッシブで倍になる分などが、手札の数に入っていなかった）
 import { describe, expect, it } from "vitest";
-import { CARD_DEFS, PASSIVES, atkBonus, handAttack, isAttack, playCard, weaken, type CardDef, type PassiveFx } from "../../src/core";
+import { CARD_DEFS, PASSIVES, atkBonus, cardDef, handAttack, isAttack, playCard, weaken, type CardDef, type PassiveFx } from "../../src/core";
 import { HIT, WALL, card, fight, lost, type Fight } from "./one-fight";
 
-/** 減った体力から「1回分」が分からないので、ここでは見ないカード：当たるたびに強くなる（千本突き）・使った分をまとめて1回で当てる（星降ろし）・守りが足りないと当たらない（重い一撃）・敵の毒の分も当たる（致死の毒）・出た追い打ちの合計も、最後に当たる（千の連携） */
+/** 減った体力から「1回分」が分からないので、全部まとめての確かめでは見ないカード（下の「特別なカード」で見る）：当たるたびに強くなる（千本突き）・使った分をまとめて1回で当てる（星降ろし）・守りが足りないと当たらない（重い一撃）・敵の毒の分も当たる（致死の毒）・出た追い打ちの合計も、最後に当たる（千の連携） */
 const SKIP: (keyof CardDef)[] = ["hitsRise", "xSum", "needBlock", "poisonDmg"], ATK = CARD_DEFS.filter(d => !d.retired && isAttack(card({ id: d.id })) && !SKIP.some(k => d[k]) && !(d.followEach && d.followSum));
 /** 何回も当たるカード。減った体力が、手札の数のちょうど何回分かになっているかを見る */
 const MANY: (keyof CardDef)[] = ["hits", "xHits", "handHits", "hpHits", "untilMiss", "discardHits"];
@@ -32,5 +32,12 @@ describe("手札に出る攻撃の数", () =>
             const hit = lost(t.b) - (t.s.pst!.fol ?? 0), many = MANY.some(m => d[m]) || (d.mergeOnly && pas === "kiri-2C"), what = d.name + "・" + (pas ?? "パッシブ無し") + "・" + name;      // fol＝追い打ち・追撃（カードの数には入らない）
             expect(shown, what).toBeGreaterThan(0); expect(many ? hit % shown : hit - shown, what + "：出る " + shown + "・当たる " + hit).toBe(0); expect(hit, what).toBeGreaterThanOrEqual(shown);
         }
+    });
+    it("数え方が特別なカードも、手札の数は、文の「○ダメージ」の1回分（星降ろしは、support-cards.test.ts で見る）", () =>
+    {
+        const one = (id: string, block = 0): [number, number] => { const t = fight([{ id }], { block }); t.s.charge = 5; const n = handAttack(t.b, 0, 0); playCard(t.b, 0, 0); return [n, lost(t.b)]; };
+        const [rise, all] = one("k55"), n = cardDef("k55")!.hits!; expect([rise, all]).toEqual([cardDef("k55")!.a + 5, rise * n + n * (n - 1) / 2]);      // 千本突き：はじめの1回分。あとは、当たるたび＋1
+        const d = cardDef("k103")!, own = d.a + 5; expect([one("k103", d.needBlock! - d.g), one("k103", d.needBlock! - d.g - 1)]).toEqual([[own, own], [own, 0]]);                // 重い一撃：守りが足りたときに当たる数
+        for (const [id, k] of [["k181", 1], ["k184", cardDef("k184")!.hits!]] as const) expect(one(id), id).toEqual([cardDef(id)!.a + 5, (cardDef(id)!.a + 5) * k]);                 // 致死の毒（敵に毒が無いとき）・千の連携（追い打ちが無いとき）
     });
 });
