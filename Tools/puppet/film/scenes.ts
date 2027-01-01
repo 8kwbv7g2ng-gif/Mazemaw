@@ -59,6 +59,7 @@ interface Scene { save: string; act: string; before?: string; rand?: number; co?
 function scene(id: string, kind: string): Scene
 {
     const pas = (b: Battle, fx: string): void => { const s = b.st[0]; if (s) s.pas = [...(s.pas ?? []), passive(fx)]; }, wall = (b: Battle): void => { const s = b.st[0]; if (s) s.block = 60; };
+    if (/^idle\d$/.test(kind)) return { save: make(id), act: "play:" + kind };      // 待機の案（film.mjs の TRIAL）
     switch (kind)
     {
         case "attack": return { save: make(id), act: "card0" };

@@ -20,16 +20,16 @@ const fore = (k: "R" | "L", turned: boolean) => (q: Pose, s: Skeleton): boolean 
 const bent = (k: "R" | "L") => (q: Pose, s: Skeleton): boolean => !open(k)(q, s);
 
 /** 光る地図の上の場所。c＝まん中、x・y＝−1〜1、k＝ひらき。敵の方へ少しねじれているので、横はばは縦より短い。ヴィオの前に浮かぶ物なので、敵の所へは移さない（4つ目の 1） */
-const spot = (c: P3, x: number, y: number, k = 1): P3 => [c[0] + x * 0.273 * k, c[1] + (y * 0.4 + x * 0.16) * k, 0.45, 1];
+export const spot = (c: P3, x: number, y: number, k = 1): P3 => [c[0] + x * 0.273 * k, c[1] + (y * 0.4 + x * 0.16) * k, c[2], 1];
 /** 指でなぞる道すじ */
 const ROUTE = [[-0.8, -0.62], [-0.42, 0.1], [-0.1, -0.3], [0.24, 0.42], [0.52, 0.02], [0.84, 0.62]] as const;
 /** 空中に浮かぶ、光る地図。a＝濃さ、n＝なぞった線の長さ（0〜1） */
-const lightMap = (f: Lamp, c: P3, k: number, a: number, n: number): void =>
+export const lightMap = (f: Lamp, c: P3, k: number, a: number, n: number): void =>
 {
     if (a <= 0.02) return;
     const q = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([x, y]) => spot(c, x, y, k)), line = (x0: number, y0: number, x1: number, y1: number): void => f.dash(spot(c, x0, y0, k), spot(c, x1, y1, k), 0.004, 0.004, C.cream, a * 0.6, false);
     f.glow(c, 0.72, GOLD, a * 0.35, false);
-    f.poly([c[0], c[1], 0.44, 1], q.map((p): [number, number] => [p[0] - c[0], p[1] - c[1]]), PAPER, a * 0.34, false, 5);
+    f.poly(c, q.map((p): [number, number] => [p[0] - c[0], p[1] - c[1]]), PAPER, a * 0.34, false, 5);
     q.forEach((p, i) => f.dash(p, q[(i + 1) % 4] as P3, 0.012, 0.012, C.white, a, false));
     for (const u of [-0.5, 0, 0.5]) { line(u, -0.95, u, 0.95); line(-0.95, u, 0.95, u); }
     ROUTE.slice(1).forEach(([x, y], i) =>

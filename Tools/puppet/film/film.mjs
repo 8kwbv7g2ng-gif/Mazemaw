@@ -4,6 +4,7 @@
 //   node Tools/puppet/film/film.mjs <出す場所>                         撮る用に、ゲームを組み立てる（src・data・scenes.ts を直したら、もう一度）
 //   node Tools/puppet/film/film.mjs <出す場所> kiri:attack,noa:magic   撮る。<id>_<動き>.mp4 と、表紙の <id>_<動き>.webp ができる（1本 30〜60秒）
 //   node Tools/puppet/film/film.mjs <出す場所> all                     20人の142本を、3つ同時に撮る（30分くらい）
+// 選んでもらっている間の案（<id>.json の trial。idle1〜5）を撮るとき：TRIAL=<場所> node Tools/puppet/bake.mjs kiri のあと、上の2つにも同じ TRIAL を付ける（kiri:idle1 のように書く。光は trial.ts）
 // 動き：attack・magic・guard・damage・idle・special（マリンは special1＝狼・special2＝鷹・special3＝熊、herd＝番の終わりに来る獣）・revive
 import http from "node:http";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -17,6 +18,8 @@ if (!outArg) { console.log("使い方は、このファイルの先頭"); proces
 const OUT = resolve(outArg), WEB = OUT + "/.web", SCENES = WEB + "/scenes.mjs", ART = ROOT + "/src/client/art/";
 process.chdir(ROOT);
 
+/** 案の数字がある場所。無ければ、ゲームの数字だけで撮る */
+const TRIAL = process.env.TRIAL && resolve(process.env.TRIAL);
 const FPS = 60, DPR = 3, LEAD = .3, TAIL = .4;      // LEAD・TAIL＝動きの前とあとに入れる、立っている秒数
 /** 写す所（舞台の値。[左, 上, 幅]）：near＝上の段、far＝下の段。co＝仲間がいる画面（左の仲間の枠も入れる） */
 const VIEW = { near: [54, 46, 352], far: [60, 46, 632] }, CO = { near: [4, 46, 352], far: [4, 30, 696] };
@@ -30,12 +33,13 @@ if (!names)
 {
     const { build } = createRequire(ROOT + "/package.json")("esbuild");
     const fonts = b => b.onLoad({ filter: /@fontsource[\\/].*\.css$/ }, a => ({ contents: readFileSync(a.path, "utf-8").replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, ""), loader: "css", resolveDir: dirname(a.path) }));
-    const plugin = { name: "film", setup(b) { fonts(b); openUp("hero", "\n;(globalThis as any).HERO={play:playHero,rig:()=>rig};")(b); } };
+    const plugin = { name: "film", setup(b) { fonts(b); openUp("hero", "\n;(globalThis as any).HERO={play:playHero,rig:()=>rig};")(b); if (TRIAL) openUp("acts/index", '\nimport { LIGHTS } from "../../../Tools/puppet/trial";\nfor (const [id, acts] of Object.entries(LIGHTS)) Object.assign(CASTS[id]?.acts ?? {}, acts);')(b); } };
     mkdirSync(WEB, { recursive: true });
     await build({ entryPoints: ["src/client/main.ts"], bundle: true, format: "esm", outdir: WEB, loader: { ".woff2": "file", ".webp": "file", ".mp3": "file" }, assetNames: "assets/[name]-[hash]", define: { APP_VERSION: '"film"' }, plugins: [plugin], logLevel: "warning" });
     await build({ entryPoints: [dirname(SELF) + "/scenes.ts"], bundle: true, platform: "node", format: "esm", outfile: SCENES, logLevel: "error" });
     copyFileSync("src/client/index.html", WEB + "/index.html");
     for (const d of ["cards", "crests", "puppet"]) { mkdirSync(WEB + "/assets/" + d, { recursive: true }); for (const f of readdirSync(ART + d)) copyFileSync(ART + d + "/" + f, WEB + "/assets/" + d + "/" + f); }
+    if (TRIAL) for (const f of readdirSync(TRIAL).filter(f => f.endsWith("_moves.json"))) copyFileSync(TRIAL + "/" + f, WEB + "/assets/puppet/" + f);
     console.log("組み立てた：" + WEB);
     process.exit(0);
 }
@@ -150,7 +154,7 @@ async function ready(o, rand, before)
 
 for (const [key, { save, act, before, rand, co }] of Object.entries(scenes))
 {
-    const [id, kind] = key.split(":"), at = Date.now(), moves = JSON.parse(readFileSync(ART + "puppet/" + id + "_moves.json", "utf8")).moves, move = moves[kind], file = OUT + "/" + id + "_" + kind;
+    const [id, kind] = key.split(":"), at = Date.now(), moves = JSON.parse(readFileSync(WEB + "/assets/puppet/" + id + "_moves.json", "utf8")).moves, move = moves[kind], file = OUT + "/" + id + "_" + kind;
     // 敵の番の動きは、始まるまでが長い。1回、撮らずに流して、始まる時をさがす
     let wait = 0;
     if (act === "end")

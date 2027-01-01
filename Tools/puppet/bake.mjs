@@ -1,5 +1,6 @@
 // マネキンの動き（Tools/pose-guides/all20）を、決まった立ち絵の骨に写して、ゲームが読む数字（src/client/art/puppet/<id>_moves.json）にする
 // 使い方：node Tools/puppet/bake.mjs kiri,noa   （名前を書かなければ、<id>.json がある人の全部。1人1秒ほど。Node 22 以上）
+//         TRIAL=<場所> node Tools/puppet/bake.mjs kiri   （選んでもらっている間の案を、ゲームの外へ書き出す。見るときは Tools/puppet/film/film.mjs も同じ TRIAL で）
 //
 // 考え方
 // ・構え＝立ち絵そのまま。マネキンの構えと立ち絵の形のちがいは、構えに近いほど立ち絵へ、離れるほどマネキンへ寄せて消す
@@ -17,6 +18,7 @@ import { pieces } from "./pieces.mjs";
 import { add, clamp, follow, joint, len, locate, mix, near, rot, smooth, spine, sub, way } from "../../src/client/bones.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ART = join(HERE, "../../src/client/art/puppet");
+const TRIAL = process.env.TRIAL;                   // 選んでもらっている間の案（<id>.json の trial）も入れて、ここに書いた場所へ書き出す。ゲームの数字は変えない
 const CM = 1.757, FLOOR = 354;                     // 身長1cmぶんの枠の値と、足の裏の高さ（Tools/draw-stand/game.json と同じ）
 const FPS = 120, CLOSE = 0.24;                     // 計算する細かさと、「構えに近い」とみなす、手や足の離れ方（m）
 const REACH = 1.15;                                // 踏みこみで足が届かないとき、足をどこまでのばすか（変更前 1.08。うしろの足が、床から8cmほど浮いていた）
@@ -38,7 +40,8 @@ const keyed = (own, k, sec) => {
 };
 
 export function bakeOne(id) {
-  const def = JSON.parse(readFileSync(join(HERE, id + ".json"), "utf8")), C = ALL.find(c => c.id === id), at = q => [def.at[0] + q[0] * def.scale, def.at[1] + q[1] * def.scale];
+  const def = JSON.parse(readFileSync(join(HERE, id + ".json"), "utf8")); if (TRIAL) Object.assign(def.moves, def.trial);
+  const C = ALL.find(c => c.id === id), at = q => [def.at[0] + q[0] * def.scale, def.at[1] + q[1] * def.scale];
   const per = CM * 100 * C.cm / 170, bone = def.bones, [hip0, neck0, pivot0, skull0] = ["hip", "neck", "pivot", "skull"].map(k => at(bone[k])), back0 = sub(neck0, hip0);      // per＝マネキンの1m が、枠でいくつか
   const S = sample(clip(C, C.stand, [[0, "", {}], [1, "", {}]]), 0), J0 = joints(S, C), hipK = (FLOOR - hip0[1]) / (J0.hip[1] * per), line0 = spine(hip0, neck0, back0, 0, 0);
   const up = J => { const f = flat(J.up), l = len(f) || 1; return [f[0] / l, f[1] / l]; }, up0 = up(J0), main = C.main ?? "R", off = main === "R" ? "L" : "R";
@@ -162,6 +165,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!existsSync(join(HERE, id + ".json"))) { console.log("無い：Tools/puppet/" + id + ".json"); continue; }
     const o = bakeOne(id), s = JSON.stringify(o), def = JSON.parse(readFileSync(join(HERE, id + ".json"), "utf8")); let worst = 0, name = "";
     for (const [k, list] of Object.entries({ R: "-ew", L: "-ew", fR: "-ka", fL: "-ka" })) [...list].forEach((c, i) => c === "-" || ["x", "y"].forEach((q, j) => { const e = Math.abs(o.rest[k + c + q] - (def.at[j] + def.bones[k][i][j] * def.scale)); if (e > worst) { worst = e; name = k + c + q; } }));
-    writeFileSync(join(ART, id + "_moves.json"), s + "\n"); mark(id); console.log(id, Object.entries(o.moves).map(([k, m]) => k + " " + m.len + "秒").join("・"), (s.length / 1024).toFixed(1) + "KB", "構えと立ち絵のずれ " + worst.toFixed(3) + (name && worst > .01 ? "（" + name + "）" : ""));
+    writeFileSync(join(TRIAL ?? ART, id + "_moves.json"), s + "\n"); if (!TRIAL) mark(id); console.log(id, Object.entries(o.moves).map(([k, m]) => k + " " + m.len + "秒").join("・"), (s.length / 1024).toFixed(1) + "KB", "構えと立ち絵のずれ " + worst.toFixed(3) + (name && worst > .01 ? "（" + name + "）" : ""));
   }
 }

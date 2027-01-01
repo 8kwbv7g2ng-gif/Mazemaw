@@ -8,6 +8,8 @@ const C = SKIN.act;
 const sign = (q: Pose): boolean => (q.hide2 ?? 0) > 0.5, armed = (q: Pose): boolean => !sign(q);
 /** 印を結ぶ腕の絵は、手を上げる側へ深く曲げてある。腕をのばす時と、ほかの側へ曲げる時は、まっすぐな腕の絵に替える */
 const raised = (q: Pose, s: Skeleton): boolean => sign(q) && s.arm.L.bend < -55, straight = (q: Pose, s: Skeleton): boolean => !raised(q, s);
+/** 口布をつまむ間だけ、印の手を顔の手前に描く */
+const pinch = (q: Pose): boolean => (q.mk ?? 0) > 0.5;
 /** 結い髪：束ごとに少しずつずれてなびく。玉ひもは、いちばん軽く揺れる */
 const lock = (a: [number, number], b: [number, number], stiff: number, limit: number): Drape => ({ from: "head", a, b, points: 4, stiff, drag: 8, wind: 190, limit });
 const SCARF: Drape = { from: "body", a: [430, 230], b: [450, 318], points: 2, stiff: 620, drag: 14, wind: 50, limit: 4 };
@@ -36,8 +38,8 @@ export const KIRI: Cast = {
         ["fist-back", { on: "handL", as: "L2", when: armed }],
         ["arm-back", { on: "L", as: "L2", fabric: 0.4, when: straight }],
         ["sign-upper", { on: "L", seg: 0, when: raised }],
-        ["sign-fore", { on: "L", seg: 1, when: raised }],
-        ["sign-hand", { on: "handL", when: sign }],
+        ["sign-fore", { on: "L", seg: 1, when: (q, s) => raised(q, s) && !pinch(q) }],
+        ["sign-hand", { on: "handL", when: q => sign(q) && !pinch(q) }],
         ["pelvis", { on: "hip" }],
         ["leg-back", { on: "fL", fabric: 0.9 }],
         ["leg-front", { on: "fR", fabric: 0.9 }],
@@ -53,6 +55,8 @@ export const KIRI: Cast = {
         ["lids", { on: "head" }],
         ["hair-bang", { on: { from: "head", a: [545, 104], b: [540, 165], points: 2, stiff: 520, drag: 12, wind: 150, limit: 5 } }],
         ["scarf", { on: SCARF }],
+        ["sign-fore", { on: "L", seg: 1, when: (q, s) => raised(q, s) && pinch(q) }],
+        ["sign-hand", { on: "handL", when: q => sign(q) && pinch(q) }],
         ["knife-front", { on: "item" }],
         ["fist-front", { on: "handR" }],
         ["arm-front", { on: "R", fabric: 0.4 }],
