@@ -57,7 +57,9 @@ let who = "", seen = "", rings: readonly Ring[] = [];
 export function follow(id: string, { name, n, t, stop }: Moment, herd: readonly Visit[], now: number): void
 {
     const key = id + "/" + name + "/" + n;
-    if (key !== seen) { seen = key; rings = ringsFor(id, name, herd).filter(r => t <= AHEAD || r.at > t); }      // 動きの途中から見たとき（もう倒れている人など）は、過ぎた音は鳴らさない
+    // 動きの途中から見たとき（もう倒れている人など）は、過ぎた音は鳴らさない。ただし、重い端末では、はじめの1こまが少し遅れる（0.2秒ほど）ので、
+    // STALE より手前なら、出だしの音も鳴らす（変更前 t <= AHEAD。ダメージの音（0.05秒）が、まるごと鳴らないことがあった）
+    if (key !== seen) { seen = key; rings = ringsFor(id, name, herd).filter(r => t <= STALE || r.at > t); }
     if (!rings.length) return;
     const late = lag() + Math.min(0.3, Math.max(0, performance.now() - now) / 1000), { due, later } = split(rings, t + late, AHEAD, stop);
     rings = later;
