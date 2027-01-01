@@ -52,6 +52,17 @@ describe("20人の動きの、音の表", () =>
     {
         for (const { who, move, cues, m } of each) if (move === "revive") { expect(cues.some(c => c[0] < (m.down ?? 0)), who).toBe(true); expect(cues.some(c => c[0] > (m.down ?? 0) + 0.2), who).toBe(true); }
     });
+    it("防ぐ・ダメージは、全員同じ1つの音。倒れるときの音も同じ。足音は無い", () =>
+    {
+        const strip = (cues: readonly (readonly unknown[])[]): string => JSON.stringify(cues.map(c => c.slice(1)));
+        for (const id of ids)
+        {
+            const guard = CUES[id]?.guard ?? [], damage = CUES[id]?.damage ?? [];
+            expect(strip(guard), id).toBe(strip([[0, "guard"]])); expect(guard[0]?.[0], id).toBe(moves[id]?.guard?.hit);
+            expect(damage, id).toEqual(CUES.kiri?.damage); expect(CUES[id]?.revive?.[0], id).toEqual(damage[0]);
+        }
+        expect(names).not.toContain("step");
+    });
     it("マリンの獣は、来た順に、当たる瞬間に鳴る", () =>
     {
         const cues = herdCues([{ kind: "wolf", sec: 0.62 }, { kind: "hawk", sec: 0.9 }, { kind: "bear", sec: 1.2 }]);
@@ -69,7 +80,7 @@ describe("鳴らす時間の計算", () =>
     });
     it("少し先の音まで鳴らし、残りは取っておく。倒れて止まっている間は、その先の音を鳴らさない", () =>
     {
-        const rings = ringsOf([[0.5, "step"], [1.2, "fall"], [2, "step"]]), names = (q: readonly { at: number }[]): number[] => q.map(r => r.at);
+        const rings = ringsOf([[0.5, "wood"], [1.2, "fall"], [2, "wood"]]), names = (q: readonly { at: number }[]): number[] => q.map(r => r.at);
         expect(names(split(rings, 0.45, 0.07, Infinity).due)).toEqual([0.5]); expect(names(split(rings, 0.45, 0.07, Infinity).later)).toEqual([1.2, 2]);
         expect(names(split(rings, 1.19, 0.07, 1.1).due)).toEqual([0.5]);      // 1.1 秒で止まっている
     });
