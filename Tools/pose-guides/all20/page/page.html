@@ -112,7 +112,7 @@ $('main').innerHTML=D.roles.map(r=>`<section class="pad" style="--c:${r.c}"><div
 // 動画：見えている人の分だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,held=new Set(calm?P.map(p=>p.id):[]),slow=new Set,seen=new Set,near=new Set,box=id=>document.querySelector(`.vid[data-p="${id}"]`);
 const run=id=>{const b=box(id),v=b.firstChild,src=file(by[id],at[id]||0);if(!near.has(id)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
- if(v.dataset.s!=src){v.poster=src+'.webp';v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=slow.has(id)?.33:1;b.classList.toggle('stop',held.has(id));
+ if(v.dataset.s!=src){v.poster=(doll.has(id)?`v/${id}_idle`:src)+'.webp';v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=slow.has(id)?.33:1;b.classList.toggle('stop',held.has(id));
  if(seen.has(id)&&!held.has(id))v.play().catch(e=>{if(e.name=='NotAllowedError'){held.add(id);b.classList.add('stop')}});else v.pause()};
 const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.p);run(e.target.dataset.p)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
 // 1人ぶんの表示を、いまの答えに合わせる

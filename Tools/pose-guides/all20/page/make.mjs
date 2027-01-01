@@ -14,6 +14,7 @@ const people = [...ALL].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.r
 fs.copyFileSync(path.join(root, "src/client/art/bg_floor1.webp"), path.join(out, "img/bg.webp"));
 const data = { kinds: { attack: "攻撃", magic: "魔法", guard: "防ぐ", damage: "ダメージ", idle: "待機", special: "特技", revive: "蘇生" }, roles, people, ask: fin.ask };
 fs.writeFileSync(path.join(out, "index.html"), fs.readFileSync(path.join(here, "page.html"), "utf8").replace("/*DATA*/null", () => JSON.stringify(data).replaceAll("<", "\\u003c")));
+// 1つのページに入れられるのは512個まで。マネキンの表紙は、1人1枚（待機＝どの動きの始まりとも同じ立ち姿）だけにする
 let n = 0; const none = [];
-for (const p of people) for (const m of p.moves) for (const [from, to, name] of [[vid, "v", m.d], [rec, "r", m.f]]) for (const e of ["mp4", "webp"]) { const f = `${p.id}_${name}.${e}`; if (!fs.existsSync(path.join(from, f))) { none.push(f); continue; } fs.copyFileSync(path.join(from, f), path.join(out, to, f)); n++; }
+for (const p of people) for (const m of p.moves) for (const [from, to, name] of [[vid, "v", m.d], [rec, "r", m.f]]) for (const e of ["mp4", "webp"]) { const f = `${p.id}_${name}.${e}`; if (to === "v" && e === "webp" && m.k !== "idle") continue; if (!fs.existsSync(path.join(from, f))) { none.push(f); continue; } fs.copyFileSync(path.join(from, f), path.join(out, to, f)); n++; }
 console.log(`${people.length}人 動き${people.reduce((a, p) => a + p.moves.length, 0)}本 ファイル${n}${none.length ? "　無い：" + none.join(" ") : ""}`);
