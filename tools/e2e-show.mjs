@@ -119,7 +119,8 @@ const tests = {
     },
     async small()
     {
-        const p = await open("small"); await play(p); const s = await until(p, x => x.foe[0] !== "60／60", 1500); ok("小さい運まかせ（賭けの一撃）は、くじを出さず、すぐ結果", !s.reel && s.foe[0] !== "60／60", JSON.stringify(s));
+        const p = await open("small"); await play(p); const s = await until(p, x => x.foe[0] !== "60／60", 3000);      // 体力の棒は、その人の技が当たる瞬間に減る（変更前は、出したときに減ったので、1500）
+        ok("小さい運まかせ（賭けの一撃）は、くじを出さず、そのまま当たる", !s.reel && s.foe[0] !== "60／60", JSON.stringify(s));
     },
     async skip()
     {
