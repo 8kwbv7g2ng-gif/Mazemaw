@@ -3,7 +3,7 @@
 
 用意：ffmpeg、numpy、scipy。素材の中に .7z の物があるので、--get のときだけ py7zr も要る
 使い方：
-  python3 -I tools/make-sfx.py --get <素材を置く場所>             素材を取ってくる（約 110 MB。CC0 と書いてあるページの物だけ。製品には入らない）
+  python3 -I tools/make-sfx.py --get <素材を置く場所> [sword,…]   素材を取ってくる（約 110 MB。CC0 と書いてあるページの物だけ。製品には入らない。PAGES の名前を書けば、その分だけ）
   python3 -I tools/make-sfx.py <素材を置く場所> [名前,…]           作る（名前を書かなければ全部）
 どの音を、だれの、どの動きの、何秒に鳴らすかは src/client/cues.ts。鳴らすのは src/client/sfx.ts。
 使った素材の一覧と権利は docs/assets-licenses.md の29番。
@@ -226,7 +226,7 @@ def make(root, name, ir):
     return dict(first=round(first, 4), at=round(at, 4), len=round(len(y) / RATE, 2), v=v), float(np.abs(y).max()), loud(y), os.path.getsize(mp3)
 
 
-def get(root):
+def get(root, names):
     """素材を取ってくる。ページに書いてあるライセンスが CC0 だけの物しか取らない"""
     import io
     import urllib.parse
@@ -237,7 +237,7 @@ def get(root):
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
             return r.read()
     sound = (".wav", ".ogg", ".mp3", ".flac")
-    for page in PAGES.values():
+    for page in (PAGES[k] for k in names):
         html = read("https://opengameart.org/content/" + page).decode("utf-8", "replace")
         if set(re.findall(r"class='license-name'>([^<]+)<", html)) != {"CC0"}:
             raise SystemExit(f"CC0 ではない：{page}")
@@ -271,7 +271,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     if sys.argv[1] == "--get":
-        get(sys.argv[2])
+        get(sys.argv[2], sys.argv[3].split(",") if len(sys.argv) > 3 else list(PAGES))
         raise SystemExit
     root, only = sys.argv[1], sys.argv[2].split(",") if len(sys.argv) > 2 else list(SOUNDS)
     table = os.path.join(OUT, "sfx.json")
