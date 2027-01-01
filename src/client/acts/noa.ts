@@ -33,7 +33,8 @@ export const NOA: Cast = {
         ["shield", { on: "item2", flip: true, when: near }],
         ["upper-l", { on: "R", as: "R4", seg: 0, when: upper(false) }],
         ["upper2-l", { on: "R", as: "R5", seg: 0, when: upper(true) }],
-        ["pauldron", { on: { tilt: "R", at: [316, 300], k: 0.35 } }],
+        ["collar", { on: { tilt: "R", at: [340, 250], k: 0.08 } }],
+        ["pauldron", { on: { tilt: "R", at: [314, 318], k: 1 } }],
         ["fore-f", { on: "R", seg: 1, when: short("R") }],
         ["sword", { on: "item" }],
         ["hand-f", { on: "handR" }],
@@ -45,7 +46,7 @@ export const NOA: Cast = {
     marks: { eye: [437, 205] },
     sway: { hx: [0, 0, 0.3], hy: [-0.35, 0, 0], ca: [-0.7, 0, 0.2], puff: [0.02, 0, 0], ha: [0, 0.6, -0.2], Ru: [0, 0.7, 0], Rf: [0, -0.6, 0], Lu: [0, 0.5, 0], Lf: [0, -0.5, 0] },
     acts: {
-        // 盾で殴って、斬り下ろす：長くためてから、体ごと盾でぶつかり、よろけた敵を剣で斬り下ろす。重く、ゆっくり、力強く
+        // 盾で殴って、斬り下ろす：剣は肩にかついだまま、体ごと盾でぶつかる。よろけた敵へ、剣を頭の上まで大きく振りかぶって、斬り下ろす。重く、ゆっくり、力強く
         attack: {
             wide: true,
             shake: [{ t: 0.46, px: 6, sec: 0.28 }, { t: 1.08, px: 5, sec: 0.25 }], hits: [[0.46, [1.66, 1.12], 2, C.gold], [1.08, [2.02, 1.1], 1.9, C.steel]], trail: [{ item: "item", f: [0.24, 1], n: 22, c: C.steel, t: [0.97, 1.1] }],

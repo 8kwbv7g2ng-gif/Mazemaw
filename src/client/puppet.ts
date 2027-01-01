@@ -417,9 +417,9 @@ export class Puppet
         const b = this.bone, on = fix.on, move = (o: V, p: V, a: number, wide = 1, high = 1, skew = 0): ((q: Spot) => V) => { const c = Math.cos(a * RAD), n = Math.sin(a * RAD), c2 = Math.cos((a + skew) * RAD), n2 = Math.sin((a + skew) * RAD); return q => { const x = (q[0] - o[0]) * wide, y = (q[1] - o[1]) * high; return [p[0] + x * c - y * n2, p[1] + x * n + y * c2]; }; };
         if (typeof on !== "string" && "tilt" in on)
         {
-            // 肩よろい：胸に付いて、腕を上げた分だけ、少し傾く。真うしろを向いたときに向きが飛ばないように、sin で丸める
+            // 肩よろい：胸に付いて、腕を上げた分だけ、少し傾く。真うしろを向いたときに向きが飛ばないように、sin で丸める。k が 1 なら、腕といっしょにぐるりと回る（腕がいつも、よろいの口から出る。向きが飛ぶことは無い）
             const a = s.arm[on.tilt], q = b[on.tilt] as V[], o = this.px(on.at), slip = sub(a.s, follow(s.spine, this.shoulder[on.tilt])), turn = way(sub(a.e, a.s)) - way(sub(q[1] as V, q[0] as V)) - s.ca;
-            return move(o, add(follow(s.spine, locate(this.spine0, o)), slip, on.slip ?? 1), s.ca + Math.sin(turn * RAD) / RAD * on.k);
+            return move(o, add(follow(s.spine, locate(this.spine0, o)), slip, on.slip ?? 1), s.ca + (on.k === 1 ? turn : Math.sin(turn * RAD) / RAD * on.k));
         }
         if (typeof on !== "string" && "free" in on)
         {

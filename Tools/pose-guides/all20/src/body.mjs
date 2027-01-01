@@ -49,6 +49,14 @@ function ik(a, t, l1, l2, pole) {
   const d0 = v.sub(t, a), far = v.len(d0), L = clamp(far, Math.abs(l1 - l2) + .05, (l1 + l2) * .996), d = v.norm(d0), c = (l1 * l1 + L * L - l2 * l2) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - c * c));
   let p = v.perp(pole, d); if (v.len(p) < 1e-3) p = v.perp([.1, -1, .2], d); p = v.norm(p); return [v.add(v.add(a, d, c), p, h), v.add(a, d, L), Math.max(0, far - L)];
 }
+/** ひじの向き（体つきの表に bend: 1 と書いた人だけ）：人の体で曲がる側へ向ける。腕が下なら後ろ、前なら下、上なら前、後ろなら上。これを使わない人は、いつも下と後ろ（腕を後ろや上へのばすと、横から見て、逆へ反って見える） */
+const natural = (sh, t, T, s) =>
+{
+  const d = v.sub(t, sh), f = v.dot(d, T.pf), l = Math.hypot(f, d[1]), k = smooth(l / .30), a = l > 1e-4 ? [f / l, d[1] / l] : [0, -1];
+  // うしろへのばすときは、ひじを真上へ上げず、横（体の外側）へ張る。肩の高さまで上がると、横から見て、腕が変な向きに曲がって見えた
+  const back = Math.max(0, -a[0]), up = a[0] > 0 ? -a[0] : -back * .30, out = s * (.30 + .50 * back);
+  return v.add(v.add(v.add([0, up * k - (1 - k) * .8, 0], T.pf, a[1] * k - (1 - k) * .5), T.cr, out), [0, -.15, 0]);
+};
 const ankleOf = F => [F[0], F[1] + LEN.ankle + Math.sin(Math.max(0, F[4] || 0) * D) * LEN.toe, F[2]];
 /** 姿勢から、関節の場所を出す。C＝その人の体（bk 体の太さ、head 頭の大きさ、main 1つ目の持ち物を持つ手） */
 export function joints(P, C = {}) {
@@ -62,7 +70,7 @@ export function joints(P, C = {}) {
   const main = C.main ?? "R", off = main === "R" ? "L" : "R", K = J.dir = dirOf(P.a, P.az), hands = { R: P.R, L: P.L };
   J.item = v.lerp(v.add(hands[main], K, -P.s), P.D, clamp(P.d)); J.dir2 = dirOf(P.b, P.bz);
   if (P.o2 > 0) hands[off] = v.lerp(hands[off], v.add(hands[main], K, P.og), clamp(P.o2));
-  for (const [s, k] of [[1, "R"], [-1, "L"]]) { const sh = J["sh" + k], pole = v.add(v.add(v.add([0, -1, 0], T.cr, s * .45), T.pf, -.35), P["e" + k], 1), [el, ha, over] = ik(sh, [hands[k][0], Math.max(.035, hands[k][1]), hands[k][2]], LEN.upper, LEN.fore, PL?.[k] ?? pole); el[1] = Math.max(.045, el[1]); J["el" + k] = el; J["ha" + k] = ha; J.over[k] = over; }
+  for (const [s, k] of [[1, "R"], [-1, "L"]]) { const sh = J["sh" + k], pole = v.add(C.bend ? natural(sh, hands[k], T, s) : v.add(v.add([0, -1, 0], T.cr, s * .45), T.pf, -.35), P["e" + k], 1), [el, ha, over] = ik(sh, [hands[k][0], Math.max(.035, hands[k][1]), hands[k][2]], LEN.upper, LEN.fore, PL?.[k] ?? pole); el[1] = Math.max(.045, el[1]); J["el" + k] = el; J["ha" + k] = ha; J.over[k] = over; }
   J.item2 = v.lerp(v.add(J["ha" + off], J.dir2, -P.bs), P.B, clamp(P.bd)); J.main = main; J.off = off;
   for (const [s, k, f] of [[1, "R", P.rf], [-1, "L", P.lf]]) { const hj = v.add(v.add(T.hip, T.pr, s * .085 * T.W), T.up, -.03), yd = face(f[3]), toe = f[4] || 0, [kn, an, over] = ik(hj, ankleOf(f), LEN.thigh, LEN.shin, PL?.["f" + k] ?? v.add(v.add(yd, [.25, .1, 0]), P["k" + k], 1)); kn[1] = Math.max(.055, kn[1]); J["hj" + k] = hj; J["kn" + k] = kn; J["an" + k] = an; J["yd" + k] = yd; J["toe" + k] = toe; J.over["f" + k] = over; }
   J.side = side(K, P.a, P.f); J.side2 = side(J.dir2, P.b, P.bf); return J;
