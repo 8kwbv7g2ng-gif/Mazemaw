@@ -124,7 +124,7 @@ function rigLoop(now: number): void
         if (gaps.length >= 20)
         {
             const mid = gaps.sort((a, b) => a - b)[10] as number, cv = rig.canvas;
-            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); }
+            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); rig.draw(); }      // 大きさを変えると絵が消えるので、すぐ描き直す（変更前は、1こまだけ人が消えた）
             gaps = [];
         }
     }
@@ -135,7 +135,7 @@ function rigLoop(now: number): void
 function mountRig(box: HTMLElement, id: string): boolean
 {
     const doll = dollOf(id, () => { rig = null; mountHero(); });
-    if (doll === "wait") return true;                     // 読み込み中。終わったら、もう一度呼ばれる
+    if (doll === "wait") { still(box, id); return true; }      // 読み込み中：その間は、立ち絵を置いておく（変更前は、何も出ていなかった）。終わったら、もう一度呼ばれる
     if (!doll) { rig = null; return false; }
     const down = box.dataset.down === "1", fresh = !rigRaf || rig !== doll;      // fresh＝止まっていた（前の戦いから離れていた）か、見ている人が替わった
     rig = doll; doll.mates = Number(box.dataset.mates ?? 0);
@@ -202,17 +202,18 @@ export function fallHero(): void
 
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */
 export function preloadHero(id: string): void { void loadDoll(id, mountHero); preloadStand(id); }
-/** キャラを選ぶ画面：いま見ている人を先に、残りは前から順に1人ずつ読む（人形は20人で約5MBある。変更前は、全員ぶんをいっぺんに読みはじめて、見たい人が後まわしになった） */
+/** キャラを選ぶ画面：いま見ている人（first）の人形を先に、残りは前から順に1人ずつ読む（人形は20人で約5MBある。変更前は、全員ぶんをいっぺんに読みはじめて、見たい人が後まわしになった） */
 export function preloadHeroes(first: string, ids: readonly string[]): void
 {
-    preloadHero(first); ids.forEach(preloadStand);
+    preloadHero(first);
     if (line.length) return;                              // もう、順に読んでいる
     line = [first, ...ids];
     const next = (): void => { const id = line[0]; if (id) void loadDoll(id, mountHero).then(() => { line.shift(); next(); }); };
     next();
 }
 let line: string[] = [];
-function preloadStand(id: string): void
+/** 立ち絵だけを読む（人形を読んでいる間と、人形を使えない端末で出す） */
+export function preloadStand(id: string): void
 {
     const h = STANDS[id];
     if (!h || images[id]) return;

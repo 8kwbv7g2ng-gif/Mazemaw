@@ -121,6 +121,9 @@ export function drawnOf(b: Battle, who: number): Drawn
 /** 前に描いた戦いのあと、まだ見せていない敵の番があるか。now＝今の戦い（終わっていれば null）、lost＝見ている人が、その戦いで倒れて終わった */
 export const foeTurnUnseen = (prev: Drawn, now: Battle | null, lost: boolean): boolean => now ? now.turn > prev.foe : lost && prev.hp > 0 && prev.foe === prev.round;
 
+/** まだ見せていない敵の番に、やり返して（反撃・倍返しなど）勝ったか。敵の攻撃を見せてから倒したいので、見分ける。出血・毒・召喚獣・鉄壁の拳などは、敵が動くより先に効くので、それで勝ったのかもしれないときは数えない */
+export const wonBack = (prev: Drawn): boolean => prev.foe === prev.round && prev.ready.back && !prev.ready.chip && !prev.early && prev.ready.foes.length > 0;
+
 /** 今の戦いを描いたときに出す帯。ラウンドが変わっていなければ null。途中から見始めた観戦や、途中から戦いに入って待っている間は、出さない（区切りではないため） */
 export function bandFor(prev: Drawn | null, now: Battle, who: number, me: number): Side | null
 {

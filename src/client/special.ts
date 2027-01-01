@@ -2,7 +2,7 @@
 // 動きの中身は acts/、出す仕組みは dolls.ts・hero.ts、呼ぶ所は app.ts。
 // 特技を出すカードの分け方は、Code の案（仮）。「その人が得意なカードを出したとき」に、その人らしい技が出るようにした
 import {
-    type ActiveFx, type Battle, type Card, type CardDef, type Note,
+    type Action, type ActiveFx, type Battle, type Card, type CardDef, type Note,
     effDef, foeSt, intentOf, isBetCard, isBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, liveFoes, passiveSum, skillNow,
 } from "../core";
 import { hasReel } from "./fightshow";
@@ -42,26 +42,28 @@ export const SKILLS: Readonly<Record<string, Skill>> = {
 /** マリンの獣は、呼ぶたびに変わる（dolls.ts）。カードの名前に獣の名前があるときだけは、その獣にする（special1＝狼、special2＝鷹、special3＝熊） */
 const BEAST: Readonly<Record<string, string>> = { 子狼: "special1", 大鷲: "special2", 天翔ける王: "special2" };
 
-/** カードを出す・ボタンを押す前の写し。ルールは状態をその場で書きかえるので、動きを選ぶのに要る分だけ、先に覚えておく。arm＝構えていたパッシブ、foe＝狙った敵、bled＝その敵が、もう出血していた */
-export interface Was { card?: Card; skill?: ActiveFx; arm: readonly string[]; foe: number; bled: boolean }
-export function wasOf(b: Battle, me: number, a: { t: string; i?: number; k?: ActiveFx }, foe: number): Was | null
+/** カードを出す・ボタンを押す前の写し。ルールは状態をその場で書きかえるので、動きを選ぶのに要る分だけ、先に覚えておく。arm＝構えていたパッシブ、foe＝狙った敵、bled＝その敵が、もう出血していた、round＝何ラウンドめか */
+export interface Was { card?: Card; skill?: ActiveFx; arm: readonly string[]; foe: number; bled: boolean; round: number }
+export function wasOf(b: Battle, me: number, a: Action, foe: number): Was | null
 {
-    const s = b.st[me], card = a.t === "card" ? s?.hand[a.i ?? -1] : undefined, skill = a.t === "skill" ? a.k : undefined;
-    return card || skill ? { ...(card ? { card } : {}), ...(skill ? { skill } : {}), arm: [...(s?.pst?.arm ?? [])], foe, bled: (foeSt(b, foe).bleed ?? []).length > 0 } : null;
+    const s = b.st[me], card = a.t === "card" ? s?.hand[a.i] : undefined, skill = a.t === "skill" ? a.k : undefined;
+    return card || skill ? { ...(card ? { card } : {}), ...(skill ? { skill } : {}), arm: [...(s?.pst?.arm ?? [])], foe, bled: (foeSt(b, foe).bleed ?? []).length > 0, round: b.turn } : null;
 }
 
 /** 自分の番にする動き。name＝動きの名前（""＝動かない）、foes＝当てる敵の番号、hits＝敵に当たる（ダメージの数字などを、当たる瞬間に出す）、once＝1ターンに1回だけの特技を使った */
 export interface Own { name: string; foes: number[]; hits: boolean; once: boolean }
 const STILL: Own = { name: "", foes: [], hits: false, once: false };
 
-/** 出したカードと、その結果から、自分の番の動きを選ぶ。now＝出したあとの戦い（終わっていれば null）、spent＝この番に、もう1ターンに1回の特技を使った */
-export function ownMove(id: string, was: Was, now: Battle | null, me: number, fx: Note["fx"], spent: boolean): Own
+/** 出したカードと、その結果から、自分の番の動きを選ぶ。was＝出す前の写し（アイテムなら無し）、now＝出したあとの戦い（終わっていれば null）、spent＝この番に、もう1ターンに1回の特技を使った */
+export function ownMove(id: string, was: Was | null, now: Battle | null, me: number, fx: Note["fx"], spent: boolean): Own
 {
     if (now && (now.hp[me] ?? 0) <= 0) return STILL;                    // 命の献上：自分が倒れる（倒れる動きは hero.ts が始める）
-    const skill = SKILLS[id], d = effDef(was.card), on = fx?.side === "enemy", s: Shown = { dmg: on && /－\d/.test(fx.text), bled: was.bled }, hit = fx?.foes ?? [];
+    const skill = SKILLS[id], on = fx?.side === "enemy", hit = fx?.foes ?? [];
+    if (!was) return on ? { name: fx.act === "cast" ? "cast" : "attack", foes: hit, hits: hit.length > 0, once: false } : STILL;      // 敵に当てるアイテム
+    const d = effDef(was.card), s: Shown = { dmg: on && /－\d/.test(fx.text), bled: was.bled };
     if (was.skill) return skill?.button === was.skill && isInstant(was.skill) ? { ...STILL, name: "special" } : STILL;      // 構えるだけのボタンでは、まだ動かない
     // 毒などを付けただけのカードは、付けた敵に向ける
-    const ail = !!d && !s.dmg && isStatusCard(d), foes = s.dmg ? hit : ail ? d.aoe && now ? liveFoes(now) : [was.foe] : [], hits = foes.length > 0;
+    const ail = !!d && !s.dmg && isStatusCard(d), foes = s.dmg ? hit : ail ? [was.foe, ...(d.aoe && now ? liveFoes(now).filter(i => i !== was.foe) : [])] : [], hits = foes.length > 0;
     const armed = !!skill?.button && was.arm.includes(skill.button) && (now ? !(now.st[me]?.pst?.arm ?? []).includes(skill.button) : s.dmg);
     if (armed || (d && skill?.card(d, s) && !(skill.once && spent))) return { name: (id === "marin" && BEAST[d?.summon?.name ?? ""]) || "special", foes, hits, once: !armed && !!skill?.once };
     return on || ail ? { name: d ? "cast" : "attack", foes, hits, once: false } : STILL;

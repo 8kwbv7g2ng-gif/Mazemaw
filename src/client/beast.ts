@@ -57,8 +57,8 @@ const make = (cls: string, x: number, y: number, w: number, h: number): HTMLCanv
 };
 let back: HTMLCanvasElement | null = null, front: HTMLCanvasElement | null = null;      // back＝主人公のうしろ、front＝敵の手前（とびかかる間だけ）
 
-/** 戦闘の画面を作り直すたびに呼ぶ。いまいる召喚獣に合わせて、霊を立たせる */
-export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p: number): void
+/** 戦闘の画面を作り直すたびに呼ぶ。いまいる召喚獣に合わせて、霊を立たせる。wait＝新しく来た霊が、現れるまでの秒数（マリンが獣を呼ぶ動きの、終わりごろに合わせる） */
+export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p: number, wait = 0): void
 {
     const now = performance.now(), count: Record<string, number> = {}, old = p !== who ? [] : leap ? ghosts.filter(g => g.atk <= 0) : ghosts;      // とびかかって消えた霊は、また現れる所から
     leap = null; front?.remove();
@@ -68,7 +68,7 @@ export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p:
     ghosts = (b?.summons ?? []).filter(m => ART[m.name]).map(m =>
     {
         const base = m.owner + ":" + m.name, k = (count[base] = (count[base] ?? 0) + 1), key = base + ":" + k;
-        return { key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
+        return { key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now + wait * 1000 };      // 画面を作り直しただけなら、続きから
     });
     if (!b || !ghosts.length) { back?.remove(); return; }
     ghosts.forEach(g => load(g.name));
@@ -139,6 +139,7 @@ function draw(now: number): void
     ghosts.forEach((x, i) =>
     {
         if (!images.get(x.name)?.naturalWidth) x.born = now;                          // 絵を読み終わってから、現れる
+        if (!still && now < x.born) return;                                           // 呼ぶ動きが終わるのを待っている
         const a = ART[x.name] as Look, [cx, y, w] = placeOf(i), come = still ? 1 : ease((now - x.born) / 1000 / BEAST.come), order = striking.indexOf(x);
         if (leap && order >= 0 && t > order * BEAST.gap) return;                      // とびかかっている霊は、手前の canvas に描く
         const size = w * (still ? 1 : mix(0.8, 1, come) * (a.foot ? 1 : 1 + 0.025 * Math.sin(sec * 2.6 + i)));
