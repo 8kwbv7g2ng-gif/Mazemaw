@@ -1,17 +1,23 @@
-// ヴィオ：部品の付け方と、技の光。動きの数字は Tools/puppet/vio.json から作る（art/puppet/vio_moves.json）。場所は、決まった立ち絵（Tools/character-src/turned/vio.webp）の画素
+// ヴィオ：部品の付け方と、技の光。動きの数字は Tools/puppet/vio.json から作る（art/puppet/vio_moves.json）。場所は、体を太くした立ち絵（Tools/character-src/redraw/vio_wide.webp）の画素。太くするしくみは Tools/puppet/parts/vio.json の fat
 import { type Lamp, lerp, move, type P3 } from "../lamp";
-import type { Cast, Drape, Pose } from "../puppet";
+import type { Cast, Drape, Pose, Skeleton } from "../puppet";
 import { SKIN } from "../skin";
 
 const C = SKIN.act, PAPER = C.cream, GOLD = C.sun;
 /** 上着のすそ（表と、足の間に見える裏地） */
-const TAIL: Drape = { from: "hip", a: [268, 500], b: [92, 975], points: 4, stiff: 170, drag: 7, wind: 50, flutter: 0.7, limit: 12, push: ["fR", 0.3], flat: true };
-const LINING: Drape = { from: "hip", a: [282, 500], b: [240, 940], points: 4, stiff: 190, drag: 8, wind: 40, flutter: 0.5, limit: 11, push: ["fL", 0.25], flat: true };
+const TAIL: Drape = { from: "hip", a: [259.6, 500], b: [81.2, 975], points: 4, stiff: 170, drag: 7, wind: 50, flutter: 0.7, limit: 12, push: ["fR", 0.3], flat: true };
+const LINING: Drape = { from: "hip", a: [279.9, 500], b: [233.3, 940], points: 4, stiff: 190, drag: 8, wind: 40, flutter: 0.5, limit: 11, push: ["fL", 0.25], flat: true };
 /** 帽子は、頭からはなれることがある。眼鏡は、はなれる（sk）か、鼻の上でずり落ちる（spec）。はなれたら、帽子も眼鏡もない頭の絵に替える */
 const capOn = (q: Pose): boolean => (q.hk ?? 0) < 0.01, capOff = (q: Pose): boolean => !capOn(q), worn = (q: Pose): boolean => (q.sk ?? 0) < 0.01, lost = (q: Pose): boolean => !worn(q);
 const usual = (q: Pose): boolean => capOn(q) && worn(q) && Math.abs(q.spec ?? 0) < 0.06, nude = (q: Pose): boolean => !usual(q);
 /** 奥の手を、体の手前へのばしているとき（束から地図を引き出す）は、ひじから先だけを、体の手前に描く */
 const near = (q: Pose): boolean => (q.Lz ?? 0) > 0.1, far = (q: Pose): boolean => !near(q), points = (q: Pose): boolean => (q.ptL ?? 0) > 0.5, holds = (q: Pose): boolean => (q.hide2 ?? 1) < 0.5;
+/** 腕の絵は2通り：立ち絵の、ひじを深く曲げた腕（80度くらい）と、まっすぐのばした腕（long）。ひじがこの角度より開いたときと、立ち絵と反対の側へ曲がったときは、のばした腕にする（曲げた腕の絵を開くと、ひじの先の布が、角のように飛び出す） */
+const OPEN = { R: 96, L: 80 }, open = (k: "R" | "L") => (_: Pose, s: Skeleton): boolean => { const a = s.arm[k], u = [a.s[0] - a.e[0], a.s[1] - a.e[1]] as const, v = [a.w[0] - a.e[0], a.w[1] - a.e[1]] as const; return u[0] * v[1] > u[1] * v[0] === false || (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1) < Math.cos(OPEN[k] * Math.PI / 180); };
+/** のばした腕の絵は、上の側に光が当たっている。うしろ・下へ向けたときは、上下を返した絵（long2）にする */
+const back = (a: readonly number[], b: readonly number[]): boolean => { const d = Math.atan2((b[1] as number) - (a[1] as number), (b[0] as number) - (a[0] as number)) * 180 / Math.PI; return d > 60 || d < -95; };
+const fore = (k: "R" | "L", turned: boolean) => (q: Pose, s: Skeleton): boolean => open(k)(q, s) && back(s.arm[k].e, s.arm[k].w) === turned, upper = (turned: boolean) => (q: Pose, s: Skeleton): boolean => open("L")(q, s) && back(s.arm.L.s, s.arm.L.e) === turned;
+const bent = (k: "R" | "L") => (q: Pose, s: Skeleton): boolean => !open(k)(q, s);
 
 /** 光る地図の上の場所。c＝まん中、x・y＝−1〜1、k＝ひらき。敵の方へ少しねじれているので、横はばは縦より短い。ヴィオの前に浮かぶ物なので、敵の所へは移さない（4つ目の 1） */
 const spot = (c: P3, x: number, y: number, k = 1): P3 => [c[0] + x * 0.273 * k, c[1] + (y * 0.4 + x * 0.16) * k, 0.45, 1];
@@ -44,18 +50,22 @@ const arrow = (f: Lamp, t0: number, t1: number, a: P3, b: P3, up: number, c: str
 
 export const VIO: Cast = {
     parts: [
-        ["upper-b", { on: "L", seg: 0, fabric: 0.4 }],
-        ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: far }],
+        ["upper-b", { on: "L", seg: 0, fabric: 0.4, when: bent("L") }],
+        ["long-u", { on: "L", as: "L5", seg: 0, fabric: 0.3, when: upper(false) }],
+        ["long2-u", { on: "L", as: "L6", seg: 0, fabric: 0.3, when: upper(true) }],
         ["fold", { on: "item2", when: q => far(q) && holds(q) }],
         ["hand-b", { on: "handL", when: q => far(q) && !points(q) }],
         ["point", { on: "handL", as: "L2", when: q => far(q) && points(q) }],
+        ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: (q, s) => far(q) && bent("L")(q, s) }],
+        ["long-f", { on: "L", as: "L3", seg: 1, fabric: 0.3, when: (q, s) => far(q) && fore("L", false)(q, s) }],
+        ["long2-f", { on: "L", as: "L4", seg: 1, fabric: 0.3, when: (q, s) => far(q) && fore("L", true)(q, s) }],
         ["coat-b", { on: LINING }],
         ["leg-b", { on: "fL" }],
         ["leg-f", { on: "fR" }],
         ["coat-f", { on: TAIL }],
         ["torso", { on: "body", fabric: 0.4 }],
-        ["pouch", { on: { from: "hip", a: [268, 498], b: [262, 572], points: 1, stiff: 420, drag: 12, wind: 6, limit: 9 } }],
-        ["hair-b", { on: { from: "head", a: [262, 158], b: [146, 330], via: [[244, 206], [214, 250], [180, 290]], points: 4, stiff: 170, drag: 6, wind: 70, flutter: 0.8, limit: 13 } }],
+        ["pouch", { on: { from: "hip", a: [260, 497], b: [252.8, 585.8], points: 1, stiff: 420, drag: 12, wind: 6, limit: 9 } }],
+        ["hair-b", { on: { from: "head", a: [262, 158], b: [134.9, 330], via: [[243.6, 206], [210.5, 250], [172, 290]], points: 4, stiff: 170, drag: 6, wind: 70, flutter: 0.8, limit: 13 } }],
         ["head", { on: "head", when: usual }],
         ["bare", { on: "head", when: nude }],
         ["lids", { on: "head" }],
@@ -66,17 +76,22 @@ export const VIO: Cast = {
         ["hat", { on: "head", when: capOn }],
         ["plume", { on: { free: "cap", at: [318, 132], from: "world" }, when: capOff }],
         ["hat", { on: { free: "cap", at: [318, 132], from: "world" }, when: capOff }],
-        ["hang", { on: { from: "item", a: [187, 480], b: [187, 1000], points: 4, stiff: 170, drag: 7, wind: 60, flutter: 1, down: true, limit: 9, flat: true, grow: "mu" }, when: q => (q.mu ?? 0) > 0.03 }],
-        ["tatter", { on: { from: "item", a: [172, 500], b: [160, 616], points: 2, stiff: 240, drag: 8, wind: 40, flutter: 0.8, down: true, limit: 14, flat: true, grow: "mh" }, when: q => (q.mh ?? 0) > 0.03 }],
+        ["hang", { on: { from: "item", a: [197, 484.7], b: [197, 1004.7], points: 4, stiff: 170, drag: 7, wind: 60, flutter: 1, down: true, limit: 9, flat: true, grow: "mu" }, when: q => (q.mu ?? 0) > 0.03 }],
+        ["tatter", { on: { from: "item", a: [182, 504.7], b: [170, 620.7], points: 2, stiff: 240, drag: 8, wind: 40, flutter: 0.8, down: true, limit: 14, flat: true, grow: "mh" }, when: q => (q.mh ?? 0) > 0.03 }],
         ["tube", { on: "item" }],
         ["rolls", { on: "item" }],
         ["fold", { on: "item2", when: q => near(q) && holds(q) }],
-        ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: near }],
         ["hand-b", { on: "handL", when: near }],
+        ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: (q, s) => near(q) && bent("L")(q, s) }],
+        ["long-f", { on: "L", as: "L3", seg: 1, fabric: 0.3, when: (q, s) => near(q) && fore("L", false)(q, s) }],
+        ["long2-f", { on: "L", as: "L4", seg: 1, fabric: 0.3, when: (q, s) => near(q) && fore("L", true)(q, s) }],
         ["chart", { on: { free: "chart", at: [232, 878], from: "world" }, when: q => (q.mo ?? 0) > 0.5 }],
         ["hand-f", { on: "handR" }],
-        ["upper-f", { on: "R", seg: 0, fabric: 0.4 }],
-        ["fore-f", { on: "R", seg: 1, fabric: 0.3 }],
+        ["upper-f", { on: "R", seg: 0, fabric: 0.4, when: bent("R") }],
+        ["upper2-f", { on: "R", seg: 0, fabric: 0.4, when: open("R") }],
+        ["fore-f", { on: "R", seg: 1, fabric: 0.3, when: bent("R") }],
+        ["long-f", { on: "R", as: "L3", seg: 1, fabric: 0.3, when: fore("R", false) }],
+        ["long2-f", { on: "R", as: "L4", seg: 1, fabric: 0.3, when: fore("R", true) }],
     ],
     tall: [28, 354],
     round: { arm: 13, leg: 22, foot: 9 },

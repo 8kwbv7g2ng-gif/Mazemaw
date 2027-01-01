@@ -14,7 +14,7 @@
     "yohan": {"name": "ヨハン", "role": "support", "age": "40代", "cm": 181, "why": "背は高いが、ねこ背なので低く見える"},
     "jack": {"name": "ジャック", "role": "luck", "age": "30代", "cm": 182, "why": "すらりとした男。帽子を入れると約2メートル"},
     "zakuro": {"name": "ザクロ", "role": "attack", "age": "20代半ば", "cm": 175, "why": "引きしまった青年。ライバルのキリより少し高い"},
-    "vio": {"name": "ヴィオ", "role": "support", "age": "30代", "cm": 176, "why": "細身の参謀。帽子で大きく見える"},
+    "vio": {"name": "ヴィオ", "role": "support", "age": "30代", "cm": 176, "why": "しっかりした体つきの参謀。帽子で大きく見える"},
     "dario": {"name": "ダリオ", "role": "defense", "age": "30代前半", "cm": 170, "why": "ずんぐり、がっしり。弟弟子のノアを見上げる"},
     "kiri": {"name": "キリ", "role": "attack", "age": "20代後半", "cm": 170, "why": "せまい所に入る斥候なので、大人の男の中では小さめ"},
     "tomoe": {"name": "トモエ", "role": "support", "age": "30歳くらい", "cm": 167, "why": "キリの姉。姉弟でほとんど同じ高さ"},
@@ -47,7 +47,7 @@
     "kuroe": {"src": "stand15/kuroe.webp", "crown": 14, "sole": 1042, "post": 1},
     "noa": {"src": "turned/noa.webp", "crown": 108, "sole": 1100, "post": 0.97},
     "jack": {"src": "turned/jack.webp", "crown": 85, "sole": 1105, "post": 0.96},
-    "vio": {"src": "turned/vio.webp", "crown": 95, "sole": 1100, "post": 1},
+    "vio": {"src": "redraw/vio_wide.webp", "crown": 95, "sole": 1100, "post": 1},
     "yuno": {"src": "repaint/yuno.webp", "crown": 122, "sole": 1100, "post": 1}
   },
   "best": {"kiri": 1, "zakuro": 1, "kanna": 1, "zanku": 1, "dario": 1, "berta": 1, "rei": 1, "yohan": 3, "tomoe": 1, "carlo": 3, "marin": 1, "nero": 1, "tobi": 1, "lotta": 1, "noel": 1},
