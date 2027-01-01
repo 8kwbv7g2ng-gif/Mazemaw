@@ -471,7 +471,7 @@ export class Lamp
     {
         for (let i = 0; i < n; i++)
         {
-            const k = this.k(t0 + i * 0.11, t0 + i * 0.11 + 0.42), r = 0.16 + R * (1 - (1 - k) ** 1.8);
+            const k = this.k(t0 + i * 0.11, t0 + i * 0.11 + 0.42), r = 0.28 + (R - 0.12) * (1 - (1 - k) ** 1.8);      // 0.28＝出はじめの大きさ（変更前 0.16。はじめの2こまが、顔に重なった）
             if (k > 0 && k < 1) { this.moon(p, r, ang, 100, 0.09 * (1 - k * 0.5), c, (1 - k) * 0.95, { add: false }); this.moon(p, r * 0.985, ang, 86, 0.03 * (1 - k * 0.5), C.white, (1 - k) * 0.9, { add: false, z: 7 }); }
         }
     }

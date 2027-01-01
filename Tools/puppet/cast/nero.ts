@@ -63,6 +63,7 @@ export const NERO: Cast = {
 //ACTS//
     },
 };
+//FIX// f.glow(tip, 0.15, C.violet, f.on(0.1, 1.16, 0.2) * 0.8); ==> const back = f.k(0.72, 0.84); f.glow(tip, 0.15 - 0.09 * back, C.violet, f.on(0.1, 1.16, 0.2) * (0.8 - 0.4 * back)); /* back＝くるくる回して、しまう間。石の光を小さくする（変更前は同じ大きさのままで、顔と髪が紫にそまって見えた） */
 //FIX// f.ring([p[0], p[1], p[2] + 0.1], ==> f.ring([p[0], p[1], 0.7],
 //FIX// tl = k < 1 ? k * 420 : 0; p[1] += Math.sin(k * 3.14) * 0.15; const q = lerp(p, ==> tl = k < 1 ? k * 420 : 0; const q = lerp([p[0], p[1] + Math.sin(k * 3.14) * 0.15, 0.02, 1],
 //FIX// f.world.put(q, [Math.cos(tl / 57.3), Math.sin(tl / 57.3), 0], [-Math.sin(tl / 57.3), Math.cos(tl / 57.3), 0], (e: number) => { e.box([0, 0, 0], [0.07, 0.27, 0.19], C.plum); e.box([0, 0.004, 0.006], [0.05, 0.24, 0.19], C.cream, { bare: 1 }); }, 0.85); ==> if (T < 2.98) f.prop(k < 1 ? "cover" : "tome", [q[0] + 0.14 * k, q[1], -0.3 * k, 1], k < 1 ? 30 + tl : -62, 0.9);

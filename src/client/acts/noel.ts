@@ -149,7 +149,7 @@ export const NOEL: Cast = {
                     if (T < t0 || T > 3.13) continue;
                     if (k < 1) fly(f, i, f.arc([0.4 * s, 1.24 * s, 0.3], [x, 0.03, z], 0.35, k), T * 700 + i * 90, 1, T * 8 + i); else lying(f, FACE[i] as string, x, z, [8, -5, -12, 14][i] as number);
                 }
-                if (T > 0.12 && T < 1.56) { if (drop < 1) fly(f, 4, f.arc([0.42 * s, 1.24 * s, 0.3], last, 0.28, drop), T * 600, 1, T * 7); else { f.glow([last[0], 0.05, 0.3, 1], 0.2, HEART, 0.5 + 0.3 * Math.sin(T * 8), false); lying(f, BACK, last[0], 0.34, 4); } }
+                if (T > 0.12 && T < 1.56) { if (drop < 1) fly(f, 4, f.arc([0.42 * s, 1.24 * s, 0.3], last, 0.28, drop), T * 600, 1, T * 7); else { f.glow([last[0], 0.05, 0.3, 1], 0.2, HEART, 0.3 + 0.14 * Math.sin(T * 8), false, 0.4); lying(f, BACK, last[0], 0.34, 4); f.twinkle([last[0] + 0.05, 0.09, 0.5, 1], 0.07, C.cream, 0.45 + 0.45 * Math.sin(T * 7 - 1), 20); } }      // 光は床にうすく（変更前は、丸い光 0.5＋0.3。暗い部屋では、血のように見えた）。札を、白くきらっとさせる
                 else if (T >= 1.56 && T < 3.19) { const c = b.thing(BACK), open = T > 2.06; f.glow([c[0], c[1], -0.1, 1], 0.3, open ? LUCK : HEART, f.on(1.9, 3.23, 0.15) * 0.95, false); f.twinkle([c[0] + 0.05, c[1] + 0.06, 0.7, 1], 0.1, C.cream, f.on(2.12, 2.48, 0.3), 20); }
                 f.revive(2.06, 3.18, C.blush, 0);
             } },

@@ -66,7 +66,7 @@ export const NERO: Cast = {
             shake: [{ t: 0.34, px: 4, sec: 0.22 }], hits: [[0.34, [0.9, 1.1], 1.35, C.amethyst]], trail: [{ item: "item2", f: [0.118, 1], n: 18, c: C.wisteria, t: [0.2, 0.44], a: 0.9 }],
             light: (f, b) =>
             {
-                const tip = b.item(0.34, "item2"); f.glow(tip, 0.15, C.violet, f.on(0.1, 1.16, 0.2) * 0.8); const k = f.k(0.34, 0.8);
+                const tip = b.item(0.34, "item2"); const back = f.k(0.72, 0.84); f.glow(tip, 0.15 - 0.09 * back, C.violet, f.on(0.1, 1.16, 0.2) * (0.8 - 0.4 * back)); /* back＝くるくる回して、しまう間。石の光を小さくする（変更前は同じ大きさのままで、顔と髪が紫にそまって見えた） */ const k = f.k(0.34, 0.8);
                 if (k > 0 && k < 1) { const p: P3 = [0.9, 1.1, 0.5]; for (let i = 0; i < 12; i++) { const a = rnd(i + 3) * 6.283, r = (0.1 + 0.52 * rnd(i + 9)) * (1 - (1 - k) ** 2.2); f.twinkle([p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r * 0.85 - 0.3 * k * k, 0.6], 0.05 * (1 - k * 0.5), i % 3 ? C.wisteria : C.white, 1 - k, i * 40 + f.t * 200); } f.smoke([p[0], p[1], 0.45], 0.26 * (0.5 + k), C.dusk, (1 - k) * 0.55, 3, 6); }
                 f.shock(0.34, 0.3, [0.9, 1.1, 0.5], 0.55, C.amethyst);
             },
