@@ -121,7 +121,7 @@ function rigLoop(now: number): void
         rigLast = now;
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
-        follow(rig.id, rig.moment, rig.herd);
+        follow(rig.id, rig.moment, rig.herd, now);
         rig.draw();
         moveShade(rig.feet);
         // 描くのが追いつかず、こまの間隔がのび続けたら、一度だけ細かさを半分にする

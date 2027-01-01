@@ -206,10 +206,10 @@ export const ringsOf = (cues: readonly Cue[]): Ring[] => cues.map(([at, name, vo
 export const ringsFor = (id: string, move: string, herd: readonly Visit[] = []): Ring[] => ringsOf(move === "herd" ? herdCues(herd) : CUES[id]?.[move] ?? []);
 
 /** いま鳴らす音と、まだ先の音に分ける。t＝動きの中の、いまの秒。ahead＝何秒先の分まで鳴らすか。stop＝倒れたまま止まる秒（その先の音は、起き上がるまで待つ） */
-export function split(rings: readonly Ring[], t: number, ahead: number, stop: number): { now: Ring[]; later: Ring[] }
+export function split(rings: readonly Ring[], t: number, ahead: number, stop: number): { due: Ring[]; later: Ring[] }
 {
-    const due = (r: Ring): boolean => r.start <= t + ahead && r.at <= stop;
-    return { now: rings.filter(due), later: rings.filter(r => !due(r)) };
+    const come = (r: Ring): boolean => r.start <= t + ahead && r.at <= stop;
+    return { due: rings.filter(come), later: rings.filter(r => !come(r)) };
 }
 /** 音の、頭から何秒の所から鳴らすか。始めるのが遅れた分だけ頭をとばして、いちばん大きい所を、動きに合わせる。その所も過ぎていたら、とばすのはそこまで（たたく音は、そこを聞かせないと、何の音か分からない） */
 export const skipOf = (r: Ring, t: number): number => Math.min(Math.max(0, t - r.start), r.at - r.start) * r.rate;

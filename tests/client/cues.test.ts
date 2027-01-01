@@ -70,8 +70,8 @@ describe("鳴らす時間の計算", () =>
     it("少し先の音まで鳴らし、残りは取っておく。倒れて止まっている間は、その先の音を鳴らさない", () =>
     {
         const rings = ringsOf([[0.5, "step"], [1.2, "fall"], [2, "step"]]), names = (q: readonly { at: number }[]): number[] => q.map(r => r.at);
-        expect(names(split(rings, 0.45, 0.07, Infinity).now)).toEqual([0.5]); expect(names(split(rings, 0.45, 0.07, Infinity).later)).toEqual([1.2, 2]);
-        expect(names(split(rings, 1.19, 0.07, 1.1).now)).toEqual([0.5]);      // 1.1 秒で止まっている
+        expect(names(split(rings, 0.45, 0.07, Infinity).due)).toEqual([0.5]); expect(names(split(rings, 0.45, 0.07, Infinity).later)).toEqual([1.2, 2]);
+        expect(names(split(rings, 1.19, 0.07, 1.1).due)).toEqual([0.5]);      // 1.1 秒で止まっている
     });
     it("始めるのが遅れたら、頭をとばして、いちばん大きい所を合わせる。そこも過ぎていたら、大きい所から鳴らす", () =>
     {

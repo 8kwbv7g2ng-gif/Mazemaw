@@ -53,15 +53,15 @@ function ring(name: Sound, wait: number, skip: number, vol: number, rate: number
 const lag = (): number => Math.min(0.1, ctx?.outputLatency || ctx?.baseLatency || 0);
 
 let who = "", seen = "", rings: readonly Ring[] = [];
-/** 人形のいまの動きに合わせて、鳴らす時間の来た音を鳴らす。1こまごとに呼ぶ（hero.ts） */
-export function follow(id: string, { name, n, t, stop }: Moment, herd: readonly Visit[]): void
+/** 人形のいまの動きに合わせて、鳴らす時間の来た音を鳴らす。1こまごとに呼ぶ（hero.ts）。now＝そのこまの時刻（requestAnimationFrame が渡す値）。カードを出したすぐあとのこまは、画面の作り直しに時間を取られて、計算がその時刻より遅れて始まる。その分も早く鳴らす */
+export function follow(id: string, { name, n, t, stop }: Moment, herd: readonly Visit[], now: number): void
 {
     const key = id + "/" + name + "/" + n;
     if (key !== seen) { seen = key; rings = ringsFor(id, name, herd).filter(r => t <= AHEAD || r.at > t); }      // 動きの途中から見たとき（もう倒れている人など）は、過ぎた音は鳴らさない
     if (!rings.length) return;
-    const late = lag(), { now, later } = split(rings, t + late, AHEAD, stop);
+    const late = lag() + Math.min(0.3, Math.max(0, performance.now() - now) / 1000), { due, later } = split(rings, t + late, AHEAD, stop);
     rings = later;
-    for (const r of now) if (r.at > t - STALE) ring(r.name, r.start - t - late, skipOf(r, t + late), r.vol, r.rate);
+    for (const r of due) if (r.at > t - STALE) ring(r.name, r.start - t - late, skipOf(r, t + late), r.vol, r.rate);
 }
 
 /** 動きに付かない音を、sec 秒後に鳴らす（敵が倒れる音など。ここで使う音は、EXTRA にも書く） */

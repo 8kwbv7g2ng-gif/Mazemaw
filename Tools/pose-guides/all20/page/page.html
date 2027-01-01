@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>20人の動き</title>
-<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、本物の戦いの画面の短い動画で見て、これでいい・もっと大きく・もっと静かに・速さを変える・別の動きにする、から選ぶページ。攻撃・魔法・防ぐ・ダメージ・待機・特技・蘇生の7種類。選んだマネキンと見くらべたり、ゆっくり見たりできる。さいごに、攻撃のとき・特技を出すとき・このあと、の3つの質問がある。役割ごとの色の帯と、手描き風の文字。モーションの確認表に近い。">
+<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、本物の戦いの画面の短い動画で見て、音も聞いて選ぶページ。前の答えで直した7人（待機の案5つ、剣の手、体の太さなど）を、直す前と見くらべられる。20人の攻撃・魔法・防ぐ・ダメージ・特技・蘇生の音を聞いて、気になる音に印を付けられる。さいごに、答えをコピーして送る。役割ごとの色の帯と、手描き風の文字。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -9,8 +9,8 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:12px}
 body{margin:0;background:var(--night);color:var(--ink);font:500 16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:88px}
-h1,h2,h3,h4{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
-h1{font-size:clamp(32px,5.4vw,50px)}h2{font-size:clamp(26px,3.6vw,36px)}h3{font-size:clamp(28px,3.4vw,36px)}h4{font-size:22px;color:var(--lamp)}
+h1,h2,h3,h4{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,50px)}h2{font-size:clamp(27px,3.6vw,38px)}h3{font-size:clamp(24px,2.7vw,30px)}h4{font-size:21px;color:var(--lamp)}
 h1 span{display:inline-block}
 p{margin:0;max-width:44em;text-wrap:pretty}
 button,input{font:inherit;color:inherit}button{cursor:pointer}
@@ -18,128 +18,152 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 .pad{padding-inline:max(4vw,16px)}.wrap{max-width:1180px;margin-inline:auto}
 header{background:linear-gradient(#1c1715cc,#1c1715a6 55%,#1c1715f2),url(img/bg.webp) center 62%/cover;padding-block:clamp(22px,3vw,40px) clamp(16px,2vw,24px)}
 header .wrap{display:grid;gap:10px}header h1,header p{text-shadow:0 1px 8px #000,0 0 2px #000}
-/* 人の並び（押すと、その人へ） */
-nav{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px;margin-top:8px}
-nav a{display:grid;grid-template:var(--nh,138px) auto auto/minmax(0,1fr);overflow:hidden;justify-items:center;align-items:end;gap:2px;color:inherit;text-decoration:none;border-radius:10px;padding:6px 2px 7px;background:linear-gradient(#0000 34%,var(--c));font:400 15px/1.2 "Yusei Magic",sans-serif;white-space:nowrap}
+/* 人の並び（押すと、その人へ）。8つ目は、20人の音へ */
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:8px}
+nav a{display:grid;grid-template:var(--nh,150px) auto/minmax(0,1fr);overflow:hidden;justify-items:center;align-items:end;gap:4px;color:inherit;text-decoration:none;border-radius:10px;padding:6px 2px 8px;background:linear-gradient(#0000 34%,var(--c));font:400 17px/1.2 "Yusei Magic",sans-serif;white-space:nowrap}
 nav a:hover{background:linear-gradient(#0000,var(--c) 60%)}
 nav img{height:calc(var(--h)*100%);max-width:none;width:auto;translate:calc((.5 - var(--x))*100%);filter:drop-shadow(0 2px 3px #000a)}
-nav i{display:block;width:84%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--lamp) calc(var(--p)*100%),#0007 0)}
+nav svg{width:min(64%,84px);align-self:center;color:var(--lamp)}
 section{background:var(--c);padding-block:clamp(26px,3.6vw,48px)}
 section>.wrap{display:grid;gap:clamp(30px,4vw,54px)}
-/* 1人ぶん */
-article{display:grid;grid-template:"play who" auto "play info" 1fr/minmax(0,7fr) minmax(0,5fr);gap:12px clamp(18px,3vw,38px);align-items:start}
-.who{grid-area:who;display:flex;gap:14px;align-items:end}.who img{height:112px;width:auto;flex:none;filter:drop-shadow(0 2px 4px #0009)}.who p{font-size:15px;line-height:1.5;color:var(--dim)}
-.play{grid-area:play;display:grid;gap:10px}.info{grid-area:info;display:grid;gap:12px}
+.top{display:grid;gap:8px}
+/* 1枚ぶん：左に動画、右に説明と質問 */
+article,.hear{display:grid;grid-template:"play who" auto "play info" 1fr/minmax(0,7fr) minmax(0,5fr);gap:14px clamp(18px,3vw,38px);align-items:start}
+.who{grid-area:who;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}.who img{width:72px;height:72px;border-radius:50%;background:#0005;box-shadow:0 0 0 2px var(--lamp)}
+.who q{display:block;quotes:"「" "」";font-weight:700;line-height:1.45}.who small{font-size:14px;color:var(--dim);display:block;line-height:1.4}
+.play{grid-area:play;display:grid;gap:10px}.info{grid-area:info;display:grid;gap:14px}
+.keep{font-size:15px;line-height:1.55;color:var(--dim)}
 /* 動画は、上＝近くで見たところ、下＝敵まで入れたところ、の2段が1本に入っている */
 .vid{all:unset;box-sizing:border-box;cursor:pointer;display:block;position:relative;aspect-ratio:1056/974;width:100%;border-radius:14px;overflow:hidden;background:#15110f}
 .vid:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
 .vid video{width:100%;height:100%;display:block;object-fit:contain}
 .vid.stop::after{content:"";position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#120e0dcc;box-shadow:0 0 0 3px var(--lamp)}
 .vid.stop::before{content:"";position:absolute;z-index:1;left:calc(50% - 10px);top:calc(50% - 17px);border:solid transparent;border-width:17px 0 17px 27px;border-left-color:var(--lamp)}
+.vid i{position:absolute;left:10px;top:10px;font:400 17px/1 "Yusei Magic",sans-serif;background:#120e0dd9;border-radius:8px;padding:7px 11px}
 .chips{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
-.chips button{min-height:48px;border:2px solid #fff5;border-radius:10px;background:#0004;padding:2px 0;font-weight:700;font-size:var(--f,15px);line-height:1.2;position:relative;white-space:nowrap}
+.chips button{min-height:48px;border:2px solid #fff5;border-radius:10px;background:#0004;padding:2px 0;font-weight:700;font-size:15px;line-height:1.15;white-space:nowrap}
 .chips small{display:block;font-size:inherit;line-height:1.1}
 .chips button[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:var(--dark)}
-.chips .slow,.cmp{background:none;border-style:dashed}
-.cmp{min-height:46px;border:2px dashed #fff5;border-radius:10px;font-weight:700;padding:2px 12px}.cmp[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--dark)}
-.chips .ok::after,.chips .set::after,.chips .ng::after{content:"";position:absolute;right:-5px;top:-7px;width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 2px var(--c)}
-.chips .ok::after,.chips .set::after{background:linear-gradient(#12301c,#12301c) 6px 10px/3px 5px no-repeat,#8fdc9c;clip-path:none}
-.chips .ok::before,.chips .set::before{content:"";position:absolute;z-index:1;right:1px;top:-4px;width:6px;height:11px;border:solid #12301c;border-width:0 3px 3px 0;rotate:42deg}
-.chips .ok::after,.chips .set::after{background:#8fdc9c}
-.chips .ng::after{background:radial-gradient(#fff 0 28%,#ff7a59 32%)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools button{flex:1 1 auto;min-height:48px;border:2px dashed #fff5;border-radius:10px;background:none;font-weight:700;padding:2px 12px;display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.2}
+.tools .loud{border:2px solid var(--lamp);color:var(--lamp);flex-grow:2}.tools svg{width:24px;height:24px;flex:none}
+.tools button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);border-style:solid;color:var(--dark)}.tools .loud[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp)}
+.tools button:disabled{opacity:.45;cursor:default}
 .when{font-size:15px;line-height:1.5;color:var(--dim);margin-top:4px}
-fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-legend{padding:0;margin-bottom:6px;font-weight:700}
-.pick{display:flex;align-items:center;gap:9px;min-height:48px;border-radius:10px;background:#0005;font-weight:700;line-height:1.3;cursor:pointer;padding:6px 12px}
-.pick.top{grid-column:1/-1;background:var(--ink);color:var(--dark)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:7px}
+legend{padding:0;margin-bottom:8px;font:400 20px/1.3 "Yusei Magic",sans-serif}
+.pick{display:flex;align-items:center;gap:11px;min-height:48px;border-radius:10px;background:#0005;font-weight:700;line-height:1.35;cursor:pointer;padding:7px 12px}
 .pick input{appearance:none;width:18px;height:18px;margin:0;border:2px solid currentColor;border-radius:50%;flex:none}
 .pick:has(:checked){background:var(--lamp);color:var(--dark)}
 .pick input:checked{background:radial-gradient(var(--dark) 0 45%,#0000 50%)}
 .pick:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}.pick input:focus-visible{outline:0}
-.rec{display:inline-block;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:var(--dark);color:var(--lamp);border-radius:99px;padding:5px 11px;margin-left:auto;white-space:nowrap}
+.rec{flex:none;font-style:normal;display:inline-block;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:var(--lamp);color:var(--dark);border-radius:99px;padding:5px 11px;margin-left:auto;white-space:nowrap}
+.pick:has(:checked) .rec{background:var(--dark);color:var(--lamp)}
 input[type=text]{min-height:48px;border-radius:10px;border:2px solid #fff6;background:#0004;padding:0 14px;font-size:16px;width:100%}
 input::placeholder{color:var(--dim);opacity:1}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-.row>*{flex:1 1 auto;min-height:48px;border-radius:10px;border:2px solid var(--lamp);background:none;color:var(--lamp);font-weight:700;padding:4px 14px;display:grid;place-items:center;text-align:center;text-decoration:none;line-height:1.3}
-.row a{border-color:#fff5;color:var(--ink)}
+/* 20人の音 */
+.faces{grid-area:who;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.faces button{border:2px solid #0000;border-radius:12px;background:var(--c);padding:4px 0 5px;font:400 15px/1.2 "Yusei Magic",sans-serif;display:grid;justify-items:center;gap:2px;position:relative;white-space:nowrap}
+.faces img{width:48px;height:48px;border-radius:50%;background:#0004}
+.faces button[aria-pressed=true]{background:var(--lamp);color:var(--dark)}
+.faces .mark::after,.ring button[aria-pressed=true]::after{content:"";position:absolute;right:-3px;top:-4px;width:17px;height:17px;border-radius:50%;background:radial-gradient(#fff 0 28%,#ff7a59 32%);box-shadow:0 0 0 2px #33271f}
+/* 鳴る順に並べた、音の言葉。鳴った瞬間に光る */
+.ring{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 4px;align-items:center}
+.ring li{display:flex;align-items:center;gap:4px}.ring li+li::before{content:"";border:solid transparent;border-width:6px 0 6px 9px;border-left-color:var(--dim);opacity:.7}
+.ring button{position:relative;min-height:44px;border-radius:10px;border:2px solid #fff3;background:#0005;padding:2px 11px;font:400 19px/1.2 "Yusei Magic",sans-serif}
+.ring button.on{background:var(--ink);border-color:var(--ink);color:var(--dark)}
+.ring button[aria-pressed=true]{border-color:#ff7a59}
 /* このあと */
-.asks{display:grid;gap:clamp(26px,3vw,36px) clamp(18px,2.4vw,30px);grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
-.asks h3{font-size:clamp(22px,2.2vw,26px)}.asks p{font-size:15px;color:var(--dim)}.ask{display:grid;gap:12px}
-.go{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
-.go .pick{align-items:flex-start;gap:14px;padding:12px 16px;font-weight:500;line-height:1.55}.go .pick input{margin-top:4px}
-.go .rec{background:var(--lamp);color:var(--dark);margin-left:10px;vertical-align:1px}.go .pick:has(:checked) .rec{background:var(--dark);color:var(--lamp)}
+.go{display:grid;gap:10px}
+.go .pick{align-items:flex-start;gap:14px;padding:13px 16px;font-weight:500;line-height:1.6}.go .pick input{margin-top:4px}.go .rec{margin:0 0 0 10px;vertical-align:1px}
+.go b{font-size:17px}.go span span{display:block}
+@media(min-width:1000px){.go{grid-template-columns:repeat(5,minmax(0,1fr))}.go .pick{flex-direction:column;gap:8px;line-height:1.55;position:relative}.go b{display:block;line-height:1.4;margin-bottom:4px}.go .rec{position:absolute;right:12px;top:14px}}
 /* 下の帯 */
 #bar{position:fixed;inset:auto 0 0 0;z-index:5;background:#120e0df7;border-top:2px solid var(--lamp);padding:10px max(4vw,16px) max(10px,env(safe-area-inset-bottom))}
 #bar .wrap{display:flex;align-items:center;gap:10px;justify-content:space-between}
-#bar b{font:400 24px/1 "Yusei Magic",sans-serif;color:var(--lamp)}
-#bar span{white-space:nowrap}#bar i{font-style:normal}#bar div div{display:flex;gap:8px}
-#bar button,dialog button{font-weight:700;border-radius:10px;min-height:46px;padding:4px 16px;border:2px solid var(--lamp);background:none;color:var(--lamp);line-height:1.25}
-#bar button:disabled{border-color:#fff5;color:var(--dim);cursor:default}
-#bar #copy,dialog button{background:var(--lamp);color:var(--dark)}
+#bar p{font-size:15px;line-height:1.4}
+#bar button,dialog button{font-weight:700;border-radius:10px;min-height:48px;padding:4px 20px;border:2px solid var(--lamp);background:var(--lamp);color:var(--dark);line-height:1.25;flex:none}
 dialog{border:2px solid var(--lamp);border-radius:16px;background:#251e1b;color:var(--ink);width:min(680px,calc(100vw - 32px));max-height:86vh;overflow:auto;padding:20px}
-dialog::backdrop{background:#000a}dialog[open]{display:grid;gap:12px}
+dialog::backdrop{background:#000a}dialog[open]{display:grid;gap:12px}dialog form{display:flex;flex-wrap:wrap;gap:8px}dialog #jump{background:none;color:var(--lamp)}
 textarea{width:100%;height:44vh;border-radius:10px;border:2px solid #fff5;background:#0005;color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic",sans-serif;padding:12px;resize:vertical}
-@media(max-width:1000px){nav{grid-template-columns:repeat(10,minmax(0,1fr));--nh:112px}}
-@media(max-width:860px){article{grid-template:"who" "play" "info"/minmax(0,1fr)}.who img{height:96px}}
-@media(max-width:560px){nav{grid-template-columns:repeat(5,minmax(0,1fr));--nh:92px}.chips{grid-template-columns:repeat(var(--m),minmax(0,1fr))}#bar span{display:none}#bar .wrap>div{flex:1}#bar button{padding:4px 9px;font-size:15px}#fill{flex:1}}
+@media(max-width:860px){article{grid-template:"who" "play" "info"/minmax(0,1fr)}.hear{grid-template:"who" "play" "info"/minmax(0,1fr)}nav{--nh:112px}.faces{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:560px){nav{grid-template-columns:repeat(4,minmax(0,1fr));--nh:104px}.faces{grid-template-columns:repeat(5,minmax(0,1fr))}.faces img{width:40px;height:40px}.chips{grid-template-columns:repeat(var(--m),minmax(0,1fr))}.who img{width:60px;height:60px}.tools button{padding:2px 9px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style></head><body>
 <header class="pad"><div class="wrap">
-<h1><span>20人の動きが、</span><span>できました</span></h1>
-<p>マネキンで選んでもらった動きを、決まった絵で作って、作業用のゲームに入れました（いつも遊ぶページには、まだ出ていません）。動画は、ゲームの戦いの画面を撮ったものです。上が近くで見たところ、下が敵まで入れたところです。動画を押すと、止めたり動かしたりできます。</p>
-<p>直したい動きだけ、選んでください。ほかは、下の「残りは、これでいい」を1回押せば終わりです。さいごに、質問が3つあります。</p>
-<nav aria-label="人を選ぶ" id="nav"></nav></div></header>
+<h1><span>動きを直して、</span><span>音を付けました</span></h1>
+<p>前の答えで、直したい所を書いてもらった7人を直し、20人の動きに音を付けました。作業用のゲームに入れてあります（いつも遊ぶページには、まだ出ていません）。</p>
+<p>「選んでいない物はオッケー」に合わせて、はじめから、おすすめに印を付けてあります。ちがう所だけ変えて、さいごに下の「答えをコピー」を押し、チャットに貼ってください。</p>
+<nav aria-label="見たい所へ進む" id="nav"></nav></div></header>
 <main id="main"></main>
-<div id="bar"><div class="wrap"><span>決まった動き <b id="n">0</b> / <i id="all"></i></span><div><button id="fill"></button><button id="copy">答えをコピー</button></div></div></div>
-<dialog id="out" aria-labelledby="ot"><h4 id="ot">答えをコピーしました</h4><p>この文を、チャットに貼って送ってください。</p><textarea id="ans" readonly aria-label="答え"></textarea><form method="dialog"><button>とじる</button></form></dialog>
+<div id="bar"><div class="wrap"><p id="left"></p><button id="copy">答えをコピー</button></div></div>
+<dialog id="out" aria-labelledby="ot"><h4 id="ot">答えをコピーしました</h4><p id="oh">この文を、チャットに貼って送ってください。</p><textarea id="ans" readonly aria-label="答え"></textarea><form method="dialog"><button id="shut">とじる</button><button id="jump">「このあと」を選ぶ</button></form></dialog>
 <script>{
 const D=/*DATA*/null;
-const KEY='mazemaw-move-3',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p]));
-const OPT=[['1','これでいい'],['2','もっと大きく、はでに'],['3','もっと小さく、静かに'],['4','速さを変える'],['5','別の動きにする']],WORD=Object.fromEntries(OPT);
+const KEY='mazemaw-move-4',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p])),mv=(p,f)=>by[p].moves.find(m=>m.f==f),[ASK,GO]=D.ask;
 let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const at={},key=(p,i=at[p.id]||0)=>p.id+'-'+p.moves[i].f,val=(p,i)=>S[key(p,i)]?.v||'',ALL=P.reduce((n,p)=>n+p.moves.length,0),doll=new Set,kind=m=>D.kinds[m.k]+(m.sub?`（${m.sub}）`:'');
-const left=()=>P.reduce((n,p)=>n+p.moves.filter((m,i)=>!val(p,i)).length,0),done=p=>p.moves.filter((m,i)=>val(p,i)).length;
-const file=(p,i)=>doll.has(p.id)?`v/${p.id}_${p.moves[i].d}`:`r/${p.id}_${p.moves[i].f}`;
+const ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.2v5.6h4l5.4 4.4V4.8L7 9.2z"/><path d="M15.4 8.8c1.9 1.7 1.9 4.7 0 6.4M18 6c3.6 3.3 3.6 8.7 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// 質問1つ1つの、選べる答え。待機は、5つの案と「どれも違う」
+const Q=D.fix.map(x=>({...x,best:x.best??1,opts:x.opts??[...[1,2,3,4,5].map(i=>mv(x.id,'idle'+i).name),x.none]})),now=x=>+(S[x.key]?.v||x.best);
+const idleOf=x=>'idle'+Math.min(5,S[x.key]?.v==6?S[x.key].last||x.best:now(x));
+// 動画の台。key＝質問の名前か 'sound'。p＝だれ、f＝どの動き、old＝直す前
+const T=Object.fromEntries([...Q.map(x=>[x.key,{p:x.id,f:x.idle?idleOf(x):x.moves[0]}]),['sound',{p:P[0].id,f:P[0].moves.find(m=>m.ring.length).f}]]);
+const was=t=>t.p+'_'+t.f.replace(/^idle\d$/,'idle'),file=t=>t.old?'b/'+was(t):`r/${t.p}_${t.f}`,kind=m=>m.kind+(m.sub?`（${m.sub}）`:'');
 const text=(id,l,h)=>`<input type="text" id="${id}" aria-label="${l}" placeholder="${h}" autocomplete="off">`;
-$('nav').innerHTML=D.roles.map(r=>P.filter(p=>p.role==r.id).map(p=>`<a href="#${p.id}" style="--c:${r.c};--h:${p.ih};--x:${p.ix};--p:0" data-n="${p.id}"><img src="img/${p.id}.webp" alt="">${p.name}<i></i></a>`).join('')).join('');
-const person=(p,n)=>`<article id="${p.id}"><div class="who"><img src="img/${p.id}.webp" alt="${p.name}の、決まった絵" loading="lazy"><div><h3>${p.name}</h3><p>${p.cm}cm・${p.trait}</p></div></div>
-<div class="play"><button class="vid" data-p="${p.id}" aria-label="${p.name}の動画を、止める・動かす"><video muted loop playsinline preload="none"></video></button>
-<div class="chips" role="group" aria-label="${p.name}の動き" style="--n:${p.moves.length+1};--m:${p.moves.length>7?'5;--f:13px':4}">${p.moves.map((m,i)=>`<button data-p="${p.id}" data-i="${i}">${D.kinds[m.k]}${m.sub?`<small>${m.sub}</small>`:''}</button>`).join('')}<button class="slow" data-p="${p.id}" aria-pressed="false">ゆっくり</button></div><button class="cmp" data-p="${p.id}" aria-pressed="false">選んだマネキンと見くらべる</button></div>
-<div class="info"><div class="say" aria-live="polite"></div><fieldset><legend class="q"></legend>${OPT.map(([v,t],i)=>`<label class="pick${i?'':' top'}"><input type="radio" name="${p.id}-v" id="${p.id}-v${v}" value="${v}">${t}${i?'':'<span class="rec">おすすめ</span>'}</label>`).join('')}</fieldset>${text(p.id+'-t',p.name+'の動きへのひとこと','ひとこと（どこを、どう直すか）')}
-<div class="row"><button class="all" data-p="${p.id}">${p.name}は、ぜんぶこれでいい</button>${P[n+1]?`<a href="#${P[n+1].id}">つぎの人：${P[n+1].name}</a>`:'<a href="#go">さいごの質問へ</a>'}</div></div></article>`;
-$('main').innerHTML=D.roles.map(r=>`<section class="pad" style="--c:${r.c}"><div class="wrap"><h2>${r.name}</h2>${P.map((p,n)=>p.role==r.id?person(p,n):'').join('')}</div></section>`).join('')
-+`<section class="pad" style="--c:#33271f" id="go"><div class="wrap" style="gap:20px"><h2>さいごの、3つの質問</h2><div class="asks">${D.ask.map(a=>`<div class="ask"><div><h3>${a.q}</h3><p>${a.note}</p></div><div class="go" role="radiogroup" aria-label="${a.q}">${a.opts.map(([t,d],i)=>`<label class="pick"><input type="radio" name="ask-${a.id}" id="ask-${a.id}-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<span class="rec">おすすめ</span>'}<br>${d}</span></label>`).join('')}${text('ask-'+a.id+'-t',a.short+'へのひとこと','ほかの考えがあれば')}</div></div>`).join('')}</div></div></section>`;
-// 動画：見えている人の分だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,held=new Set(calm?P.map(p=>p.id):[]),slow=new Set,seen=new Set,near=new Set,box=id=>document.querySelector(`.vid[data-p="${id}"]`);
-const run=id=>{const b=box(id),v=b.firstChild,src=file(by[id],at[id]||0);if(!near.has(id)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
- if(v.dataset.s!=src){v.poster=(doll.has(id)?`v/${id}_idle`:src)+'.webp';v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=slow.has(id)?.33:1;b.classList.toggle('stop',held.has(id));
- if(seen.has(id)&&!held.has(id))v.play().catch(e=>{if(e.name=='NotAllowedError'){held.add(id);b.classList.add('stop')}});else v.pause()};
-const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.p);run(e.target.dataset.p)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
-// 1人ぶんの表示を、いまの答えに合わせる
-const show=p=>{const i=at[p.id]||0,m=p.moves[i],a=$(p.id),v=val(p,i);a.querySelectorAll('[data-i]').forEach((b,j)=>{b.setAttribute('aria-pressed',j==i);const w=val(p,j);b.className=w?(w=='1'?'ok':'ng'):'';b.setAttribute('aria-label',kind(p.moves[j])+(w?(w=='1'?'：これでいい':'：直したい'):'：まだ'))});
- a.querySelector('.say').innerHTML=`<h4>${m.name}</h4><p>${m.say.replace(/。?$/,'。')}</p><p class="when">出るとき：${m.when}</p>`;a.querySelector('.q').textContent=`この「${kind(m)}」は、どうですか`;
- for(const [o] of OPT)$(p.id+'-v'+o).checked=v==o;$(p.id+'-t').value=S[key(p)]?.t||'';document.querySelector(`[data-n="${p.id}"]`).style.setProperty('--p',done(p)/p.moves.length)};
-const open=()=>D.ask.filter(a=>!S['ask-'+a.id]?.v);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}const n=left(),m=open().length;$('n').textContent=ALL-n;$('fill').disabled=!n&&!m;$('fill').textContent=n?`残り${n}本は、これでいい`:m?'質問も、おすすめで':'ぜんぶ決まりました'};
-const put=()=>{P.forEach(show);D.ask.forEach(a=>{const k='ask-'+a.id,g=S[k]||{};if(g.v)$(k+'-'+g.v).checked=true;$(k+'-t').value=g.t||''});$('all').textContent=ALL;save()};
-const go=(p,i)=>{at[p.id]=i;held.delete(p.id);show(p);run(p.id)};
-$('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=by[b.dataset.p],id=p.id;
- if(b.matches('.vid')){held[held.has(id)?'delete':'add'](id);run(id)}
- else if(b.matches('.slow')){const on=!slow.has(id);slow[on?'add':'delete'](id);b.setAttribute('aria-pressed',on);held.delete(id);run(id)}
- else if(b.matches('.cmp')){const on=!doll.has(id);doll[on?'add':'delete'](id);b.setAttribute('aria-pressed',on);b.textContent=on?'ゲームの絵にもどす':'選んだマネキンと見くらべる';held.delete(id);run(id)}
- else if(b.matches('.all')){p.moves.forEach((m,i)=>{if(!val(p,i))S[key(p,i)]={...S[key(p,i)],v:'1'}});show(p);save()}
- else if(b.dataset.i)go(p,+b.dataset.i)});
-let wait=0;$('main').addEventListener('input',e=>{const t=e.target,r=t.type=='radio',id=r?t.name.replace(/-v$/,''):t.id.slice(0,-2);clearTimeout(wait);
- if(t.closest('.ask')){const k=r?t.name:id;S[k]={...S[k],[r?'v':'t']:r?t.value:t.value.trim()};save();return}
- const p=by[id],k=key(p),i=at[id]||0;S[k]={...S[k],[r?'v':'t']:r?t.value:t.value.trim()};if(!r&&t.value.trim()&&(!S[k].v||S[k].v=='1')){S[k].v='5';$(id+'-v5').checked=true}
- save();if(r){show(p);if(t.value=='1'){const n=p.moves.findIndex((m,j)=>!val(p,j));if(n>=0)wait=setTimeout(()=>go(p,n),420)}}});
-// 1回めは残りの動き、2回めは残りの質問（質問まで勝手に決まらないように、分ける）
-$('fill').onclick=()=>{if(left()){for(const p of P)p.moves.forEach((m,i)=>{if(!val(p,i))S[key(p,i)]={...S[key(p,i)],v:'1'}});$('go').scrollIntoView()}else open().forEach(a=>{S['ask-'+a.id]={...S['ask-'+a.id],v:'1'}});put()};
-const answer=()=>{const out=['動きの答え・3回目（ゲームの絵）'],yet=[];for(const p of P){const ng=[],no=[];let ok=0;p.moves.forEach((m,i)=>{const v=val(p,i),t=S[key(p,i)]?.t;if(!v)no.push(kind(m));else if(v=='1'&&!t)ok++;else ng.push(`${kind(m)}「${m.name}」→${WORD[v]}${t?'／'+t:''}`)});
- if(ng.length)out.push(`${p.name}：${ng.join('。')}${ok?'。ほかはこれでいい':''}`);else if(!no.length)out.push(`${p.name}：ぜんぶこれでいい`);if(no.length)yet.push(`${p.name}（${no.length==p.moves.length?'ぜんぶ':no.join('・')}）`)}
- D.ask.forEach(a=>{const g=S['ask-'+a.id]||{};if(g.v||g.t)out.push(`${a.short}：${g.v?`${g.v}「${a.opts[g.v-1][0]}」`:'まだ'}${g.t?'／'+g.t:''}`);else yet.push(a.short)});if(yet.length)out.push('まだ決めていない：'+yet.join('、'));return out.join('\n')};
-$('copy').onclick=async()=>{const t=answer();$('ans').value=t;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}$('ot').textContent=ok?'答えをコピーしました':'下の文を長押しして、コピーしてください';$('out').showModal();if(!ok){$('ans').focus();$('ans').select()}};
-document.querySelectorAll('.vid').forEach(b=>{ioNear.observe(b);ioSeen.observe(b)});
+const vid=(k,l)=>`<button class="vid" data-k="${k}" aria-label="${l}の動画を、止める・動かす"><video muted loop playsinline preload="none"></video><i hidden>直す前</i></button>`;
+const chips=(k,ms)=>`<div class="chips" role="group" aria-label="動きを選ぶ" style="--n:${ms.length};--m:${ms.length<4?ms.length:4}">${ms.map(m=>`<button data-k="${k}" data-f="${m.f}">${m.sub?`${m.kind}<small>${m.sub}</small>`:m.kind.replace('番の終わり','番の<small>終わり</small>')}</button>`).join('')}</div>`;
+const pick=(n,i,t,rec)=>`<label class="pick"><input type="radio" name="${n}" id="${n}-${i}" value="${i}"><span>${t}</span>${rec?'<span class="rec">おすすめ</span>':''}</label>`;
+$('nav').innerHTML=[...new Set(Q.map(x=>x.id))].map(i=>by[i]).map(p=>`<a href="#${Q.find(x=>x.id==p.id).key}" style="--c:${p.c};--h:${p.ih};--x:${p.ix}"><img src="img/${p.id}.webp" alt="">${p.name}</a>`).join('')+`<a href="#sound" style="--c:#5c4419">${ICON}20人の音</a>`;
+const card=x=>`<article id="${x.key}"><div class="who"><img src="img/f_${x.id}.webp" alt=""><div><h3>${x.title}</h3><small>前の答え</small><q>${x.said}</q></div></div>
+<div class="play">${vid(x.key,x.title)}${x.idle?'':chips(x.key,x.moves.map(f=>mv(x.id,f)))}<div class="tools">${x.idle?'':`<button class="loud" data-k="${x.key}">${ICON}<span></span></button>`}<button class="slow" data-k="${x.key}" aria-pressed="false">ゆっくり</button><button class="old" data-k="${x.key}" aria-pressed="false">直す前を見る</button></div></div>
+<div class="info"><p>${x.did}</p>${x.idle?'':'<div class="say" aria-live="polite"></div>'}<fieldset><legend>${x.q}</legend>${x.opts.map((t,i)=>pick(x.key,i+1,x.idle&&i<5?`案${i+1}　${t}`:t,i+1==x.best)).join('')}</fieldset>${x.idle?'<div class="say" aria-live="polite"></div>':''}${text(x.key+'-t',x.title+'へのひとこと','ひとこと（なくてもよい）')}${x.keep?`<p class="keep">${x.keep}</p>`:''}</div></article>`;
+const band=[];for(const x of Q){const c=by[x.id].c;if(band.at(-1)?.c!=c)band.push({c,l:[]});band.at(-1).l.push(x)}
+$('main').innerHTML=band.map((b,i)=>`<section class="pad" style="--c:${b.c}"><div class="wrap">${i?'':'<div class="top"><h2>直した7人</h2><p>動画は、上が近くで見たところ、下が敵まで入れたところです。動画を押すと、止めたり動かしたりできます。</p></div>'}${b.l.map(card).join('')}</div></section>`).join('')
++`<section class="pad" style="--c:#33271f"><div class="wrap" style="gap:18px" id="sound"><div class="top"><h2>20人の音</h2><p>人と動きを選んで、「音を出す」を押してください。「シュッ」「ズバッ」のような言葉は、鳴る音を順番に並べたもので、鳴った瞬間に光ります。気になる音は、その言葉を押すと印が付いて、答えに入ります。</p></div>
+<div class="hear"><div class="faces" role="group" aria-label="人を選ぶ">${P.map(p=>`<button data-p="${p.id}" style="--c:${p.c}"><img src="img/f_${p.id}.webp" alt="" loading="lazy">${p.name}</button>`).join('')}</div>
+<div class="play">${vid('sound','20人の音')}<div class="tools"><button class="loud" data-k="sound">${ICON}<span></span></button><button class="slow" data-k="sound" aria-pressed="false">ゆっくり</button></div><ul class="ring" id="ring" aria-label="鳴る音の言葉"></ul><div id="chips"></div></div>
+<div class="info"><div class="say" id="heard"></div><fieldset><legend>${ASK.q}</legend>${ASK.opts.map(([t,d],i)=>pick('ask-sound',i+1,`${t}<br><span style="font-weight:500;font-size:15px">${d}</span>`,!i)).join('')}</fieldset>${text('ask-sound-t','音へのひとこと','ひとこと（だれの、どの動きの、どの音）')}</div></div></div></section>`
++`<section class="pad" style="--c:#1c1715" id="go"><div class="wrap" style="gap:18px"><div class="top"><h2>${GO.q}</h2><p>${GO.note}</p></div><div class="go" role="radiogroup" aria-label="${GO.q}">${GO.opts.map(([t,d],i)=>`<label class="pick"><input type="radio" name="ask-go" id="ask-go-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<i class="rec">おすすめ</i>'}<span>${d}</span></span></label>`).join('')}</div>${text('ask-go-t','このあとへのひとこと','ほかの考えがあれば')}</div></section>`;
+// 動画：見えている所だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない。音は、押した1本だけ
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='';
+for(const t of Object.values(T))t.held=calm;
+const mute=t=>t.old||!mv(t.p,t.f).ring.length;      // 音の無い動画（直す前・待機）
+const run=k=>{const t=T[k],b=box(k),v=b.firstChild,src=file(t);if(!near.has(k)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
+ if(v.dataset.s!=src){v.poster=`r/${t.p}_${t.f}.webp`;v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=t.slow?.33:1;v.muted=loud!=k;b.classList.toggle('stop',t.held);b.lastChild.hidden=!t.old;
+ if(seen.has(k)&&!t.held)v.play().catch(e=>{if(e.name!='NotAllowedError')return;if(!v.muted){loud='';tools();run(k)}else{t.held=true;b.classList.add('stop')}});else v.pause()};
+const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.k);run(e.target.dataset.k)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
+const tools=()=>document.querySelectorAll('.tools button').forEach(b=>{const k=b.dataset.k,t=T[k];if(b.matches('.loud')){const no=mute(t);b.disabled=no;b.setAttribute('aria-pressed',loud==k);b.lastChild.textContent=no?'この動画は、音なし':loud==k?'音を消す':'音を出す'}else if(b.matches('.slow'))b.setAttribute('aria-pressed',!!t.slow);else{b.disabled=!D.old.includes(was(t));b.setAttribute('aria-pressed',!!t.old);b.textContent=t.old?'直したあとに、もどす':'直す前を見る'}});
+const said=(m,el)=>{el.innerHTML=`<h4>${m.name}</h4><p>${m.say.replace(/。?$/,'。')}</p>${m.f.startsWith('idle')?'':`<p class="when">出るとき：${m.when}</p>`}`};
+// 表示を、いまの答えに合わせる
+const show=x=>{const a=$(x.key),t=T[x.key];a.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==t.f));said(mv(t.p,t.f),a.querySelector('.say'));$(x.key+'-'+now(x)).checked=true;$(x.key+'-t').value=S[x.key]?.t||''};
+const marks=()=>S.marks||={},hear=()=>{const t=T.sound,p=by[t.p],ms=p.moves.filter(m=>m.ring.length),m=mv(t.p,t.f);$('chips').innerHTML=chips('sound',ms);$('chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==t.f));
+ document.querySelectorAll('.faces button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.p==t.p);b.classList.toggle('mark',Object.entries(marks()).some(([k,l])=>k.startsWith(b.dataset.p+'_')&&l.length))});
+ const l=marks()[t.p+'_'+t.f]||[];$('ring').innerHTML=m.ring.map(([,,w],i)=>`<li><button data-r="${i}" aria-pressed="${l.includes(i)}">${w}</button></li>`).join('');said({...m,name:`${p.name}の${kind(m)}「${m.name}」`},$('heard'))};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}$('left').textContent=S['ask-go']?.v?'「このあと」まで、決まりました':'「このあと、何をしますか」が、まだです'};
+const put=()=>{for(const x of Q){if(x.idle)T[x.key].f=idleOf(x);show(x)}for(const a of D.ask){const g=S['ask-'+a.id]||{},v=g.v||(a==ASK?1:0);if(v)$(`ask-${a.id}-${v}`).checked=true;$(`ask-${a.id}-t`).value=g.t||''}hear();tools();save()};
+const go=(k,f)=>{const t=T[k];t.f=f;t.held=false;if(t.old&&!D.old.includes(was(t)))t.old=false;if(loud==k&&mute(t))loud='';tools();run(k)};
+$('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k??'sound',t=T[k];
+ if(b.matches('.vid')){t.held=!t.held;run(k)}
+ else if(b.matches('.loud')){const on=loud!=k,last=loud;loud=on?k:'';if(on){t.slow=t.held=false;if(last)box(last).firstChild.muted=true;box(k).firstChild.currentTime=0}tools();run(k)}
+ else if(b.matches('.slow')){t.slow=!t.slow;t.held=false;if(t.slow&&loud==k)loud='';tools();run(k)}
+ else if(b.matches('.old')){t.old=!t.old;t.held=false;if(loud==k)loud='';tools();run(k)}
+ else if(b.dataset.f){go(k,b.dataset.f);k=='sound'?hear():show(Q.find(x=>x.key==k))}
+ else if(b.dataset.p){const ms=by[b.dataset.p].moves.filter(m=>m.ring.length);t.p=b.dataset.p;go('sound',(ms.find(m=>m.f==t.f)||ms.find(m=>m.kind==mvKind)||ms[0]).f);hear()}
+ else if(b.dataset.r){const n=t.p+'_'+t.f,i=+b.dataset.r,l=marks()[n]||[];marks()[n]=l.includes(i)?l.filter(j=>j!=i):[...l,i].sort((a,c)=>a-c);const v=box('sound').firstChild;v.currentTime=Math.max(0,mv(t.p,t.f).ring[i][0]-.25);t.held=false;run('sound');hear();save();$('ring').querySelector(`[data-r="${i}"]`).focus()}
+ mvKind=mv(T.sound.p,T.sound.f).kind});
+let mvKind='攻撃';      // 人を替えても、同じ種類の動きを見せるため（マリンの特技は、狼・鷹・熊に分かれている）
+$('main').addEventListener('input',e=>{const t=e.target,r=t.type=='radio',k=r?t.name:t.id.slice(0,-2),x=Q.find(q=>q.key==k);S[k]={...S[k],[r?'v':'t']:r?t.value:t.value.trim()};
+ if(r&&x?.idle&&+t.value<6){S[k].last=+t.value;go(k,'idle'+t.value);show(x)}save()});
+// 鳴った瞬間に、その音の言葉を光らせる
+const beat=()=>{const v=box('sound').firstChild;if(seen.has('sound')&&!v.paused){const m=mv(T.sound.p,T.sound.f).ring;[...$('ring').children].forEach((li,i)=>{const [a,z]=m[i]||[9e9];li.firstChild.classList.toggle('on',v.currentTime>=a-.02&&v.currentTime<Math.max(z+.22,a+.3))})}requestAnimationFrame(beat)};
+const answer=()=>{const out=['動きの答え・4回目（直した所と音）'],tail=(g,v)=>(g?.v?'':'（おすすめのまま）')+(g?.t?'／'+g.t:'');
+ for(const x of Q){const v=now(x);out.push(`${x.title}：${x.idle&&v<6?`案${v}「${x.opts[v-1]}」`:x.opts[v-1].replace(/（ひとこと.*）$/,'')}${tail(S[x.key])}`)}
+ const g=S['ask-sound'],v=+(g?.v||1);out.push(`音：${v}「${ASK.opts[v-1][0]}」${tail(g)}`);
+ const l=Object.entries(marks()).flatMap(([n,is])=>{const i=n.indexOf('_'),p=n.slice(0,i),m=mv(p,n.slice(i+1));return m?is.filter(i=>m.ring[i]).map(i=>`${by[p].name}の${kind(m)}「${m.ring[i][2]}」（${m.ring[i][1].toFixed(1)}秒）`):[]});if(l.length)out.push('気になる音：'+l.join('、'));
+ const h=S['ask-go'];out.push(`このあと：${h?.v?`${h.v}「${GO.opts[h.v-1][0]}」`:'まだ選んでいない'}${h?.t?'／'+h.t:''}`);return out.join('\n')};
+$('copy').onclick=async()=>{const t=answer();$('ans').value=t;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}const no=!S['ask-go']?.v;$('ot').textContent=ok?'答えをコピーしました':'下の文を長押しして、コピーしてください';$('oh').textContent=no?'「このあと、何をしますか」が、まだ選ばれていません。選んでから、もう一度コピーするのがおすすめです。このまま送っても、大丈夫です。':'この文を、チャットに貼って送ってください。';$('jump').hidden=!no;$('out').showModal();if(!ok){$('ans').focus();$('ans').select()}};
+$('jump').onclick=()=>setTimeout(()=>$('go').scrollIntoView());
+document.querySelectorAll('.vid').forEach(b=>{ioNear.observe(b);ioSeen.observe(b)});requestAnimationFrame(beat);
 // 新しい版に替わったときも、書きかけの答えを残す（K が違う＝前の回の答えなので、使わない）
 const start=d=>{if(d?.K==KEY&&d.S)S=d.S;put()};
 self.claude?.hot?.snapshot?.(()=>({S,K:KEY}));

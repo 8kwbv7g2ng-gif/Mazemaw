@@ -3,6 +3,7 @@
 使い方：python3 -I Tools/puppet/film/sound.py <撮った動画の場所> <出す場所> [kiri_attack,noa_magic]     名前を書かなければ、全部（1本1秒くらい。4本ずつ同時に）
   動画のとなりの <id>_<動き>.json（こまごとの [動きの名前, 秒]）を見て、動きの秒を、動画の秒に直す。鳴らす音は src/client/cues.ts、音は src/client/sfx/。
   音の大きさは、設定のはじめの値（全体の音 8・効果音 8）。音が無い動画（待機など）は、そのまま写す。esbuild と ffmpeg が要る。
+  出す場所の rings.json に、どの動画で、何秒に鳴り始め、何秒にいちばん大きくなるかも書く（[始まり, 山, 音]。確認ページで、鳴った音の言葉を光らせるため）。
 """
 import json
 import pathlib
@@ -76,13 +77,15 @@ def main():
     logs = {n: json.loads((src / f"{n}.json").read_text()) for n in names}
     parts = [(n, *q) for n in names for q in takes(logs[n]["log"])]
     told = tell([[n.split("_")[0], move, logs[n].get("herd", [])] for n, move, _, _ in parts])
-    plays = {n: [] for n in names}
+    plays, peaks = {n: [] for n in names}, {n: [] for n in names}
     for (n, _, first, ts), rings in zip(parts, told["rings"]):
         fps = logs[n]["fps"]
         for r in rings:
             k = next((k for k, t in enumerate(ts) if t >= r["at"]), None)      # 音のいちばん大きい所が来るこま。倒れたまま止まっていれば、起き上がってから来る
             if k is not None:
-                plays[n].append([(first + k) / fps - (ts[k] - r["at"]) - (r["at"] - r["start"]), r["name"], r["vol"], r["rate"]])
+                peak = (first + k) / fps - (ts[k] - r["at"])
+                plays[n].append([peak - (r["at"] - r["start"]), r["name"], r["vol"], r["rate"]])
+                peaks[n].append([round(max(0.0, peak - (r["at"] - r["start"])), 2), round(peak, 2), r["name"]])
     for name in sorted({q[1] for p in plays.values() for q in p}):
         wave(name)
 
@@ -95,6 +98,9 @@ def main():
                        input=y.astype(np.float32).tobytes(), check=True)
         return f"{n}　{len(plays[n])}音　いちばん大きい所 {np.abs(y).max():.2f}"
 
+    book = out / "rings.json"
+    told = json.loads(book.read_text()) if book.exists() else {}
+    book.write_text(json.dumps({**told, **{n: sorted(q) for n, q in peaks.items()}}))
     with ThreadPoolExecutor(4) as pool:
         for line in pool.map(one, names):
             print(line)
