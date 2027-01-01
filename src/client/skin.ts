@@ -41,7 +41,7 @@ export const SKIN = {
     tileMystery: "#45324f", // 地図：？イベントのマス（紫）
     tileShop: "#46432a",    // 地図：商人のマス（黄みどり）
     tileDone: "#2c2833",    // 地図：片づけたマス（地より暗い）
-    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4" },     // 状態異常のマークの塗りとふち：出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
+    ail: { bleed: "#e0483e", poison: "#a774d6", weak: "#7388b8", stun: "#f4e46a", vuln: "#e48ab4", curse: "#8fc46a" },     // 状態異常のマークの塗りとふち：呪いの刻印＝くすんだ黄みどり・出血＝血の赤・毒＝紫・弱体＝くすんだ青・隙＝うすい赤紫・しびれ＝稲妻の黄（金より緑がかった黄にして、「押せる」の金と分ける）
     motes: ["#c3d6de", "#a5dcc4", "#ffb3c4"],             // 戦闘の背景に舞うチリ。階ごと（1階＝青白・2階＝青緑・3階＝桃色）。奥の光の色に合わせる
     foeFx: {                // 敵の大技の光やほこり（仮）。soul（霊の光）は召喚獣の霊のつめあとと粒、moss（こけの緑）は召喚獣が主人公を回復する光にも使う（beast.ts）。[明るい芯, 地の色, ふち] の3つ。階の光の色（motes）と、敵の体の色に合わせる
         steel: ["#ffffff", "#c8ccd8", "#4a5262"], bone: ["#fff6e0", "#d8c9a2", "#4a3f33"], moss: ["#d9e8a0", "#8fa650", "#37451f"],
@@ -115,10 +115,16 @@ export const UNWATCH_TOP = 368;
  * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、skillTop＝ボタンで使うパッシブの高さの位置、foeMid＝敵のまん中、
  * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
  */
-export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
+export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbLeft: 28, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /** 地図の画面の左右のバー。top・end＝上と下の高さ（上は、上の帯のすぐ下。変更前 70）、logLeft・logW＝右の「出来事」、logFade＝古い文ほど薄くする量（1つごと。変更前 0.09。紙の上では、薄い文字が読みにくい）。左の位置と幅は HUD の mateLeft・mateW */
 export const SIDE = { top: 58, end: 396, logLeft: 652, logW: 136, logFade: 0.05 } as const;
+
+/**
+ * 自分の足もとの札（この番だけの効果）の置き場所（tagfit.ts。仮）。w＝ふだんの幅、gap＝札の間（style.css の .tags と同じ）、top＝1段めの高さの位置。
+ * from〜to＝2段になるときに置いてよい範囲。2段めは、エネルギーの玉（右のはし 88）の横に来るので、その右から。左きき用の並びでは、左に合成のボタンがあるので fromLeft から
+ */
+export const TAGS = { w: 290, gap: 3, top: 260, from: 94, fromLeft: 152, to: 505 } as const;
 
 /**
  * 戦闘の手札（handfan.ts・handfx.ts・handdrag.ts）。2026-12-25 ユーザーの指示で、ふだんは小さく並べ、持ち上げたときに大きく見せる形にした（Slay the Spire 2 を参考に。細かい数字は Code の案で、調整中）。
@@ -156,7 +162,7 @@ export const FIELD = {
 export const BEAST = {
     w: 500, h: 262, spots: [[[268, 32, 240]], [[160, 34, 196], [326, 30, 196]], [[156, 48, 166], [290, 14, 166], [386, 48, 166]]] as [number, number, number][][],
     stand: [[205], [205, 205], [204, 196, 205]] as [number[], number[], number[]], walkX: 34, hero: [221, 140] as [number, number], breath: 0.4, aidWait: 0.9, aid: 1.3,
-    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
 };
 /**
  * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／

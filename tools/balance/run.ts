@@ -4,13 +4,18 @@ import {
 } from "./bot";
 import {
     Action, Battle, CHARACTERS, Card, Member, Rng, Run, alive, allDone, applyAction, battleOf, cardDef, chestLoot, enemyPercent, eventDef, foeCount, foeHp, gearDef, liveFoes, maxHpOf, moves, newRun, passiveOptions,
-    ownerPlus, costOf, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
+    ownerPlus, costOf, passiveSum, rarityOf, tierOf, relicDef, restPay, sceneOf, canUpgrade, mergeCard, partnersOf, upgraded,
 } from "../../src/core/index";
 import gearRating from "./gear-rating.json";
-import { boostFor, choiceBlock, choicesFor, type EventStep } from "../../src/core/events";
+import characters from "../../data/characters.json";
+import { boostFor, choiceBlock, choicesFor, luckFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
 export type Rating = Record<string, number>;
+/** そのキャラのビルドで使うカード（data/characters.json の build）。who＝self なら自分の、キャラの id ならそのキャラの、空ならビルドを気にしない */
+export const buildSet = (char: string, who: string | undefined): ReadonlySet<string> => new Set(who ? (characters.characters as { id: string; build?: string[] }[]).find(c => c.id === (who === "self" ? char : who))?.build ?? [] : []);
+/** ビルドを組む人は、ビルドのカードが出たら、強さより先にそれを取る */
+export const BUILD_FIRST = 100;
 export const rate = (c: Card, r: Rating, scale: number): number => (c.id === undefined ? (c.a + c.g * (r["守り"] ?? 1)) / scale : r[c.id] ?? 8 + rarityOf(c) * 2);
 
 export interface FightLog { floor: number; kind: "solo" | "boss"; p: number; n: number; foes: string; pct: number; lost: number; win: boolean; turns: number }
@@ -18,9 +23,10 @@ export interface RunLog
 {
     won: boolean; floor: number; bossSeen: number; rounds: number[]; fights: FightLog[]; plays: number; loop: string | null; stuck: boolean;
     chars: string[]; passives: string[][]; decks: string[][]; coins: number[]; hpAtFloor: number[];
+    merges: Record<string, number>;                                        // カードごとの、合成した回数（特別な合成は「k1+k2」。戦いの中と、錬金の釜の両方）
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; wear?: (string | null)[] }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; gift?: Card[]; build?: string }
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -101,8 +107,9 @@ function shopTurn(run: Run, p: number, rating: Rating, act: (a: Action) => boole
 }
 
 /** イベントの効果の、おおよその値打ち（体力1＝1点）。体力が少ないときは、減る選択肢と戦いを避ける */
-function stepsWorth(steps: readonly EventStep[], m: Member): number
+function stepsWorth(steps: readonly EventStep[], m: Member, luck = 0, gamble = false): number
 {
+    const v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(m.passives, k), wins = gamble && (m.gx || v("betTile2")) ? 2 : 1, back = gamble ? v("betTileBack") / 100 : 0;
     const hurt = m.hp < 18, list = (l: readonly EventStep[]): number => l.reduce((n, st) => n + one(st), 0), next: Record<string, number> = { atk: 1.5, def: 1, block: 0.6, draw: 2, energy: 3, counter: 0.5, luck: 0.1, poison: 1, weak: 2, foeAtk: -3 };
     const one = (st: EventStep): number =>
     {
@@ -116,7 +123,11 @@ function stepsWorth(steps: readonly EventStep[], m: Member): number
         if ("relic" in st) return st.relic * 8;
         if ("item" in st) return 3;
         if ("fight" in st) return (hurt ? -30 : -3) + list(st.fight);
-        if ("chance" in st) return (list(st.then) * st.chance + list(st.else ?? []) * (100 - st.chance)) / 100;
+        if ("chance" in st)                                                   // 勝率の上乗せ・勝ちの2倍・はずれの戻りも見る（変更前は見ず、ロッタも、ほかの人と同じ選び方をしていた）
+        {
+            const pct = Math.min(95, st.chance + luck), lose = (st.else ?? []).reduce((n, x) => n + one(x) * ("coin" in x && x.coin < 0 ? 1 - back : 1), 0);
+            return (list(st.then) * wins * pct + lose * (100 - pct)) / 100;
+        }
         if ("next" in st) return Object.entries(st.next).reduce((n, [k, v]) => n + (typeof v === "number" && next[k] !== undefined ? next[k] * v : 4), 0);
         return 0;
     };
@@ -130,6 +141,8 @@ function bestUpgrade(m: Member): number
     return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
 }
 
+/** 合成の記録の名前：同じカードなら、その id（ふつうのカードは「-」）、特別な合成なら「k1+k2」 */
+const mergeKey = (x: Card | undefined, y: Card | undefined): string => (x?.id === y?.id ? x?.id ?? "-" : [x?.id, y?.id].sort().join("+"));
 /** 錬金の釜で合成する2枚の選び方：できあがりの点数から、入れた2枚の点数の弱いほうを引いて、いちばん得な組（デッキが1枚へるので、弱い札が消えるのも得に数える） */
 function bestMerge(m: Member, o: RunOpt, scale: number): [number, number] | null
 {
@@ -142,7 +155,8 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
 {
     const ev = run.ev[p], m = run.members[p] as Member, scale = [1, 1.4, 1.8][run.floorIndex] ?? 1.8;
     if (!ev) return;
-    const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
+    const want = buildSet(m.char, o.build);
+    const best = (l: Card[]): number => l.map((c, i) => ({ i, v: rate(c, o.rating, scale) + (c.id !== undefined && want.has(c.id) ? BUILD_FIRST : 0) + rng.next() })).sort((x, y) => y.v - x.v)[0]?.i ?? 0;
     if (ev.type === "shop") return shopTurn(run, p, o.rating, act, o.wear !== undefined);
     if (ev.type === "chest") { act({ t: "event", c: "pick", i: best(chestLoot(run, ev)) }); return; }
     if (ev.type === "reward") { act({ t: "event", c: "pick", i: best(ev.choices) }); return; }
@@ -159,16 +173,18 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     if (!def) return;
     // そのキャラに見えている選択肢だけから、いちばん得なものを選ぶ（「〇〇だけ」の選択肢と、パッシブの上乗せも入れる）
     const good = choicesFor(def, m).filter(x => !choiceBlock(m, x.c))
-        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m) })).sort((x, y) => y.v - x.v)[0];
+        .map(x => ({ i: x.i, v: stepsWorth([...x.c.steps, ...(boostFor(m, x.c)?.steps ?? [])], m, luckFor(m, x.c, def), def.gamble) })).sort((x, y) => y.v - x.v)[0];
+    o.onEvent?.(ev.eid ?? "");
     act({ t: "event", c: "opt", i: good?.i ?? 0 });
 }
 
 export function playRun(seed: number, o: RunOpt): RunLog
 {
-    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], wear: [], did: {} };
+    const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], merges: {}, wear: [], did: {} };
     const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
     const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
     if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
+    if (o.gift) for (const p of chars.keys()) (run.members[p] as Member).deck.push(...o.gift.map(c => ({ ...c })));      // はじめから持たせるカード（合成した形の強さを、クリア率で見るため）
     log.chars = chars;
     const started = new Map<Battle, { hp: Record<number, number>; log: FightLog }>();
     const act = (p: number) => (a: Action): boolean => applyAction(run, p, a).ok;
@@ -202,8 +218,10 @@ export function playRun(seed: number, o: RunOpt): RunLog
                 const kind = run.ev[p]?.type ?? "", m = run.members[p] as Member, coin = m.coin;
                 eventTurn(run, p, o, brain, a =>
                 {
+                    const two = a.t === "event" && a.c === "merge" ? mergeKey(m.deck[a.i ?? 0], m.deck[a.j ?? 0]) : "";
                     const ok = act(p)(a), key = a.t === "buy" ? "buy" : a.t === "event" ? (a.c === "heal" || a.c === "up" ? a.c : kind) : "";
                     if (ok && key) log.did[key] = (log.did[key] ?? 0) + 1;
+                    if (ok && two) log.merges[two] = (log.merges[two] ?? 0) + 1;
                     return ok;
                 });
                 if (kind === "shop") log.did.coin = (log.did.coin ?? 0) + coin - m.coin;
@@ -223,7 +241,12 @@ export function playRun(seed: number, o: RunOpt): RunLog
                         if (battleOf(run, p) !== b || !risky) return;
                         if (u === "healSelf" ? (b.hp[p] ?? 0) < 20 : u === "buffAtk" || u === "hitEnemy" || u === "energy" || u === "buffDef") act(p)({ t: "use", i });
                     });
-                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) => act(p)(a.t === "card" ? a : a.t === "merge" ? a : { t: "skill", k: a.k }));
+                    const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) =>
+                    {
+                        const h = b.st[p]?.hand ?? [], key = a.t === "merge" ? mergeKey(h[a.a], h[a.b]) : "", ok = act(p)(a.t === "skill" ? { t: "skill", k: a.k } : a);
+                        if (ok && key) log.merges[key] = (log.merges[key] ?? 0) + 1;
+                        return ok;
+                    });
                     log.plays = Math.max(log.plays, n);
                     if (n >= 80) log.loop = (run.members[p] as Member).deck.map(x => cardDef(x.id)?.name ?? "").filter(x => x).join("・");
                     if (battleOf(run, p) === b && !(b.st[p]?.done)) act(p)({ t: "end" });

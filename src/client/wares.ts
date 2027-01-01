@@ -1,6 +1,6 @@
 // 品物（カード・武器・防具・アイテム・レリック）の、名前・種類・説明・絵をそろえて返す。店・宝箱・ご褒美の画面で使う。
 // どの品物も同じ形（Face）にしておくと、並べる側は、種類の違いを気にしなくてよい。
-import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, currencyName, effDef, effectText, gearDef, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
+import { Card, GearKind, Good, ITEM_MAX, Member, RARITY_NAMES, TIER_NAMES, cardKind, costText, currencyName, effDef, effectText, gearDef, isAttack, isBattleUse, ownerPlus, rarityOf, relicDef, sellPrice, tierOf, wornPlus } from "../core";
 import { cardArtUrl } from "./cardart";
 import { cardLines, sayHtml } from "./cardtext";
 import { gearArt } from "./gearart";
@@ -27,13 +27,13 @@ const whole = (s: string): string => '<span class="whole">' + s + "</span>";
 
 export function cardFace(c: Card, m: Member): Face
 {
-    const def = effDef(c), mix = c.a > 0 && c.g > 0;
+    const def = effDef(c), hit = isAttack(c), mix = hit && c.g > 0;
     return {
         art: size => cardImg(c, size), card: c, name: cardName(c),
         tag: { attack: "攻撃", skill: "スキル", power: "強化" }[cardKind(c)] + "カード・" + RARITY_NAMES[rarityOf(c) - 1] + (def?.once ? "・" + whole("1戦1回") : ""),
         text: cardLines(c).map(s => '<span class="ln">' + s + "</span>").join(""),
         note: def?.pair ? "◇" + def.pair : "デッキに1枚入る（いま " + m.deck.length + " 枚）",      // 両方書くと、説明の長いカードで「買う」が品書きの外へ出る。どのカードにも同じ「デッキに入る」より、組み合わせの相手を知らせる
-        tone: mix || (!c.a && !c.g) ? SKIN.mix : c.a > 0 ? SKIN.atk : SKIN.def,
+        tone: mix || (!hit && !c.g) ? SKIN.mix : hit ? SKIN.atk : SKIN.def,
     };
 }
 
@@ -72,7 +72,7 @@ export function bigCard(f: Face, act: "pick" | "noop", i: number, place: string)
     const c = f.card;
     if (!c) return "";
     const def = effDef(c);
-    return '<button class="bc' + (act === "noop" ? " still" : "") + (rarityOf(c) > 1 ? " rare" : "") + '" data-act="' + act + '" data-i="' + i + '" style="border-color:' + f.tone + ";" + place + '"><span class="art">' + cardImg(c) + '</span><i class="cost">' + (def?.cost ?? 1) + '</i><b class="nm' + (f.name.length > 6 ? " long" : "") + '">' + f.name + '</b><span class="in"><em>' + numbers(c) + '</em><span class="tx">' + f.text + (def?.pair ? '<small class="pr">◇' + def.pair + "</small>" : "") + '</span><small class="tag">' + f.tag + "</small></span></button>";
+    return '<button class="bc' + (act === "noop" ? " still" : "") + (rarityOf(c) > 1 ? " rare" : "") + '" data-act="' + act + '" data-i="' + i + '" style="border-color:' + f.tone + ";" + place + '"><span class="art">' + cardImg(c) + '</span><i class="cost">' + costText(c) + '</i><b class="nm' + (f.name.length > 6 ? " long" : "") + '">' + f.name + '</b><span class="in"><em>' + numbers(c) + '</em><span class="tx">' + f.text + (def?.pair ? '<small class="pr">◇' + def.pair + "</small>" : "") + '</span><small class="tag">' + f.tag + "</small></span></button>";
 }
 
 /** 店に並べる小さいカード（幅 66）。説明は読める大きさで入らないので、数字だけを出し、説明は品書きに出す */
@@ -80,7 +80,7 @@ export function miniCard(f: Face): string
 {
     const c = f.card;
     if (!c) return "";
-    return '<span class="mc" style="border-color:' + f.tone + '"><i class="cost">' + (effDef(c)?.cost ?? 1) + "</i>" + cardImg(c) + '<span class="in"><b' + (f.name.length > 5 ? ' class="long"' : "") + ">" + f.name + "</b><em>" + numbers(c) + "</em></span></span>";
+    return '<span class="mc" style="border-color:' + f.tone + '"><i class="cost">' + costText(c) + "</i>" + cardImg(c) + '<span class="in"><b' + (f.name.length > 5 ? ' class="long"' : "") + ">" + f.name + "</b><em>" + numbers(c) + "</em></span></span>";
 }
 
 /** 金貨の絵と、額 */

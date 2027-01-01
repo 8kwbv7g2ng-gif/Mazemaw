@@ -7,7 +7,7 @@ import { battlePerks, bonusOf, perkSum } from "./gear";
 import { MERCHANTS } from "./merchant";
 import { enemyPercent } from "./pressure";
 import { Battle, EnemySpec, Foe, Merged, Target, foeCount, foeHp, beginRound, equipPerks, joinBattle, newBossBattle, newSoloBattle, soloHpPercent } from "./battle";
-import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
+import { Card, chestCards, canUpgrade, partnersOf, rarityWeight, roundHalfUp, sameCard, starterDeck, upgradeAt, weightedOrder, without } from "./cards";
 import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
@@ -52,10 +52,30 @@ import type { EventStep } from "./events";
  * 15 …… ボスに勝つと、その戦いで合成したカードを1枚だけデッキに残せるようにした（2026-12-25 ユーザー決定）。挑戦に keep（人ごとの、残すカードの候補。選んだら消える）、
  *        戦いに merged（ボス戦で合成したカードの記録。無くてもよい項目）が増えた。
  *        （14 → 15 の変換：keep を空の表にする。ボス戦の途中のセーブは、読んだあとに合成した分から記録する）
+ * 16 …… 攻めのカードを見直した（2026-12-25）。形は同じで、数字の基本が変わった17枚を、いまの効果に合う数字へ直す。戦っている人の pst に、項目 hurtN（体力を減らすカードを出した回数）・auto（勝手に出たカード）が増えた。
+ *        無くてもよい項目なので、無ければ 0 と空で読める。やめたカード（data/cards.json の retired）は、もう出てこないが、持っている分はそのまま使える。
+ *        （15 → 16 の変換：デッキ・戦いの手札や山札・宝箱・ご褒美・店のカード・残すカードの候補を、強くなった割合のまま、新しい基本の数字に置きかえる）
+ * 17 …… 守りのカードを見直した（2026-12-26）。形は同じで、数字の基本が変わった守りのカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦いに counterAll・parryVuln と、half（敵の攻撃が半分になる残りの番の数）、
+ *        戦っている人の pst に、守りの新しい効果の印（keepG・keepHand・calm・guardPct・skillLess など）が増えた。やめたカードは、版16と同じで、持っている分はそのまま使える。
+ *        （16 → 17 の変換：版16と同じ所をたどって直す。攻撃と守りが入れかわったカードもあるので、前の数字がどれだけ強くなっていたか（割合）を、新しい攻撃と守りの両方に掛ける）
+ * 18 …… 補助のカードを見直した（2026-12-26）。形は同じで、数字の基本が変わった補助のカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦っている人の pst に、
+ *        戦いの始まりの守りの＋ g0・出したバフカードの数 bufN と、番の間だけの印（buffLess・hitPoison・atkGuard・fol・folDraw など）、pwx に allyRamp・restCharge・poisonGuard・echo が増えた。
+ *        やめたカードは、版16・17と同じで、持っている分はそのまま使える。
+ *        （17 → 18 の変換：版17と同じ直し方。g0・bufN が無い、戦いの途中のセーブは、0 として読む）
+ * 19 …… 回復のカードを見直した（2026-12-27）。形は同じで、数字の基本が変わった回復のカードを、いまの効果に合う数字へ直す。無くてもよい項目として、敵に curse（呪いの刻印）、召喚獣に aoe・pack・poison・burst、
+ *        戦っている人の pst に onceN（使った「1戦1回」のカードの数）・healSum（回復した量の合計）と、番の間だけの印（healT・healDraw・healG・healFree・onceLess）、pwx に onceAoe が増えた。やめたカードは、版16〜18と同じで、持っている分はそのまま使える。
+ *        （18 → 19 の変換：版17と同じ直し方。onceN・healSum が無い、戦いの途中のセーブは、0 として読む。いま出ている召喚獣は、前の強さのまま、番が終わるまで戦う）
+ * 20 …… 運まかせのカードを見直した（2026-12-27）。形は同じで、数字の基本が変わった運まかせのカードを、いまの効果に合う数字へ直す。無くてもよい項目として、戦っている人に held（次の番の始まりに、手札に戻るカード）、
+ *        pst に coinUp（この戦いで増やしたコインの合計）・missN（はずれた運まかせの数）・luckNext（次の1回だけの成功率＋）と、番の間だけの印（reroll・redo）、pwx に hitUp・missEnergy・hurtG が増えた。やめたカードは、版16〜19と同じで、持っている分はそのまま使える。
+ *        カードで増えたコインは、勝ったときではなく、その場で財布に入れるようにした（戦いの coinGain は、操作のあとに空になる）。
+ *        （19 → 20 の変換：版17と同じ直し方。戦いの途中のセーブの coinGain にたまっているコインは、次の操作のときに、財布に入る）
+ * 21 …… 数字の無いカード34枚を、合成で強くなるようにした（2026-12-28）。合成したカードは、いままでどおり「合成した回数」だけを持つので、もう合成してあるカードも、読んだときから強くなる。
+ *        戦っている人の dbl（この番の攻撃が2倍）が、「はい・いいえ」から「何倍か」の数になった。無くてもよい項目として、pst に parryTurns・tauntTurns（受け流し・かばうが続く、残りの番の数）が増えた。
+ *        （20 → 21 の変換：戦いの途中の dbl を、2倍なら2、そうでなければ0にする）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 21;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -231,6 +251,23 @@ export function nextBattleRound(run: Run, b: Battle): void
 }
 
 /**
+ * 戦いの中で増えた・払ったコインを、財布に入れる。操作のたびに呼ぶ（actions.ts の applyAction）。
+ * 戦いの中の「持っているコイン」も、ここで財布とそろえる：戦っている間に、仲間からコインをもらうこともあるため。
+ * 変更前は、カードで増えたコインを戦いの間ためておき、勝ったときにだけ渡した。コインを払うカードができたので、いま使える数が、いつも財布に出るようにした。
+ */
+export function settleCoin(run: Run, b: Battle): void
+{
+    for (const p of b.ps)
+    {
+        const m = run.members[p], t = b.st[p]?.pst;
+        if (!m) continue;
+        m.coin = Math.max(0, m.coin + (b.coinGain?.[p] ?? 0));
+        if (t) t.coin = m.coin;
+    }
+    delete b.coinGain;
+}
+
+/**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
  * 負け：戦っていた人が倒れるだけ。全員が倒れたら、挑戦が終わる（status = "lost"。ひとりで遊んでいるときは、負け＝全員）。どちらも、その戦いを閉じる。
@@ -238,7 +275,8 @@ export function nextBattleRound(run: Run, b: Battle): void
  */
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
-    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = b.hp[p] ?? m.hp; }
+    settleCoin(run, b);
+    for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = Math.min(maxHpOf(m), b.hp[p] ?? m.hp); }      // 戦いの間だけ上限が増えるカード（体を張る）があるので、もとの上限にもどす
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
     if ((!won && run.players === 1) || allDown(run)) run.status = "lost";
@@ -374,6 +412,205 @@ export function nextFloor(run: Run): void
 
 // ---- セーブ ----
 
+/** 版16で基本の数字を変えたカード（id → 前の攻撃・守り、新しい攻撃・守り）。古いセーブを直すときだけに使うので、このあと data/cards.json の数字を変えても、ここは直さない */
+const RENEWED16 = new Map<string, readonly [number, number, number, number]>([
+    ["k16", [51, 0, 0, 0]],      // 狂乱
+    ["k22", [18, 0, 20, 0]],      // 深い傷
+    ["k60", [8, 0, 6, 0]],      // 血を吸う刃
+    ["k61", [0, 5, 0, 4]],      // 止まらぬ出血
+    ["k68", [0, 5, 0, 4]],      // 攻撃の構え
+    ["k69", [30, 0, 40, 0]],      // 無防備の一撃
+    ["k74", [0, 5, 0, 4]],      // 血の流儀
+    ["k78", [2, 0, 4, 0]],      // 百裂拳
+    ["k81", [14, 0, 15, 0]],      // 守りなき刃
+    ["k91", [51, 0, 62, 0]],      // 大破断
+    ["k92", [7, 0, 9, 0]],      // 死の舞踏
+    ["k93", [17, 0, 23, 0]],      // 連鎖斬り
+    ["k292", [0, 5, 0, 4]],      // 影走り
+    ["k294", [0, 7, 0, 4]],      // 紅の導き
+    ["k296", [13, 0, 15, 0]],      // 鈍い目覚め
+    ["k297", [0, 5, 0, 7]],      // 狂い咲き
+    ["k298", [13, 0, 17, 0]]      // 暴走の昂ぶり
+]);
+
+/** 版17で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED17 = new Map<string, readonly [number, number, number, number]>([
+    ["k3", [0, 4, 0, 3]],      // 皆の盾
+    ["k12", [0, 10, 0, 3]],      // 盾役
+    ["k28", [0, 5, 0, 4]],      // 受け流し
+    ["k30", [0, 18, 0, 10]],      // 城壁
+    ["k101", [0, 3, 0, 2]],      // 盾撃ち
+    ["k103", [0, 6, 12, 6]],      // 重い一撃
+    ["k108", [0, 5, 0, 6]],      // 城壁の砲撃
+    ["k110", [0, 4, 0, 5]],      // 守りを力に
+    ["k111", [6, 0, 9, 0]],      // 盾の嵐
+    ["k113", [0, 5, 0, 10]],      // 反撃の嵐
+    ["k114", [0, 5, 0, 6]],      // とげの盾
+    ["k115", [0, 3, 0, 2]],      // 倍返し
+    ["k116", [0, 3, 0, 6]],      // 怒りの盾
+    ["k118", [9, 0, 12, 0]],      // 逆襲
+    ["k120", [0, 0, 0, 3]],      // とげの王
+    ["k121", [0, 5, 0, 7]],      // 団結の盾
+    ["k123", [0, 6, 0, 8]],      // 身代わり
+    ["k124", [6, 5, 7, 6]],      // 守護の咆哮
+    ["k126", [0, 12, 0, 0]],      // 母なる壁
+    ["k127", [0, 3, 0, 2]],      // 守りの輪
+    ["k129", [5, 0, 0, 0]],      // 見切り
+    ["k133", [6, 0, 0, 6]],      // 空振り誘い
+    ["k137", [0, 5, 0, 6]],      // 育つ盾
+    ["k138", [0, 5, 0, 6]],      // 変幻の盾
+    ["k235", [0, 5, 0, 8]],      // 城塞の鉄槌
+    ["k236", [0, 5, 0, 8]],      // 崩城
+    ["k237", [0, 12, 0, 14]],      // 針山の城
+    ["k238", [0, 4, 0, 5]],      // 因果応報
+    ["k239", [0, 6, 0, 8]],      // 結びの盾
+    ["k300", [0, 2, 0, 4]],      // 重ね着
+    ["k301", [0, 3, 0, 5]],      // 反撃の算段
+    ["k302", [0, 3, 0, 2]],      // 怒りの呼吸
+    ["k303", [0, 2, 0, 5]],      // 皆の備え
+    ["k304", [0, 3, 0, 2]]      // 世話焼き
+]);
+
+/** 版18で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED18 = new Map<string, readonly [number, number, number, number]>([
+    ["k20", [8, 0, 9, 0]],      // 速攻
+    ["k32", [0, 6, 0, 0]],      // 守りの号令
+    ["k140", [7, 0, 10, 0]],      // 作戦指示
+    ["k144", [0, 5, 0, 12]],      // 総力戦
+    ["k145", [7, 0, 10, 0]],      // 指揮棒
+    ["k146", [0, 6, 0, 7]],      // 完璧な布陣
+    ["k147", [6, 0, 9, 0]],      // 戦術眼
+    ["k148", [15, 0, 20, 0]],      // 勝負どころ
+    ["k149", [0, 5, 0, 0]],      // 号令一下
+    ["k150", [0, 0, 0, 3]],      // 星読み
+    ["k155", [0, 4, 0, 7]],      // 天啓
+    ["k156", [12, 0, 17, 0]],      // 流星の一撃
+    ["k158", [8, 0, 11, 0]],      // 予言の矢
+    ["k160", [3, 0, 4, 0]],      // 毒針
+    ["k161", [3, 0, 0, 0]],      // 弱化の薬
+    ["k163", [0, 0, 0, 3]],      // 毒の霧
+    ["k164", [4, 0, 0, 0]],      // 混合薬
+    ["k166", [0, 5, 0, 6]],      // 毒爆発
+    ["k167", [8, 0, 10, 0]],      // 蝕む刃
+    ["k168", [7, 0, 10, 0]],      // 援護射撃
+    ["k169", [7, 0, 0, 7]],      // 並び立つ
+    ["k170", [0, 4, 0, 7]],      // 追い風
+    ["k171", [4, 0, 6, 0]],      // 剣の舞
+    ["k172", [8, 0, 10, 0]],      // 隙を突く
+    ["k173", [12, 0, 23, 0]],      // 合わせ技
+    ["k174", [0, 4, 0, 7]],      // 背中を預ける
+    ["k177", [0, 6, 0, 5]],      // 総司令の采配
+    ["k178", [15, 0, 20, 0]],      // 決戦の合図
+    ["k180", [0, 6, 0, 5]],      // 夜明けの祝福
+    ["k181", [7, 0, 8, 0]],      // 致死の毒
+    ["k183", [0, 6, 0, 7]],      // 共鳴する刃
+    ["k184", [6, 0, 8, 0]],      // 千の連携
+    ["k308", [0, 2, 0, 4]],      // 戦況分析
+    ["k314", [6, 0, 0, 8]]      // 足並みそろえ
+]);
+
+/** 版19で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED19 = new Map<string, readonly [number, number, number, number]>([
+    ["k39", [0, 0, 0, 6]],      // 癒しの雨
+    ["k42", [0, 0, 0, 28]],      // 命の献上
+    ["k187", [0, 0, 0, 4]],      // 大いなる癒し
+    ["k194", [8, 0, 10, 0]],      // 光の槍
+    ["k195", [0, 0, 0, 5]],      // 癒しの連鎖
+    ["k201", [14, 0, 12, 0]],      // 墓掘りの一撃
+    ["k202", [21, 0, 13, 0]],      // 弔いの刃
+    ["k203", [0, 5, 0, 6]],      // 最後の灯
+    ["k204", [0, 7, 0, 5]],      // 弔い火
+    ["k205", [0, 0, 0, 5]],      // 灯守りの誓い
+    ["k212", [13, 0, 12, 0]],      // 獣の咆哮
+    ["k214", [0, 4, 0, 5]],      // 獣と共に
+    ["k216", [0, 5, 0, 3]],      // 呼び寄せ
+    ["k221", [7, 0, 9, 0]],      // 毒を含む薬
+    ["k222", [0, 4, 0, 6]],      // 呪い返し
+    ["k225", [0, 6, 0, 7]],      // 反転の盾
+    ["k226", [0, 5, 0, 8]],      // 呪いの本
+    ["k228", [0, 6, 0, 10]],      // 慈雨の園
+    ["k229", [0, 4, 0, 0]],      // 魂の帰還
+    ["k230", [42, 0, 28, 0]],      // 葬送の刃
+    ["k234", [0, 3, 0, 12]],      // 逆さの福音
+    ["k316", [0, 0, 0, 4]],      // 心を落ち着けて
+    ["k320", [0, 0, 0, 4]],      // 獣の勘
+    ["k322", [4, 0, 0, 0]]      // 呪いの囁き
+]);
+
+/** 版20で数字の基本が変わったカード：id → [前の攻撃, 前の守り, 新しい攻撃, 新しい守り] */
+const RENEWED20 = new Map<string, readonly [number, number, number, number]>([
+    ["k13", [29, 0, 36, 0]],      // 賭けの一撃
+    ["k244", [13, 0, 16, 0]],      // 二度打ち
+    ["k248", [65, 0, 75, 0]],      // 大当たり
+    ["k250", [17, 0, 20, 0]],      // ツキの流れ
+    ["k251", [138, 0, 145, 0]],      // 乾坤一擲
+    ["k254", [0, 5, 0, 4]],      // 願掛け
+    ["k255", [10, 0, 34, 0]],      // 福引き
+    ["k256", [0, 8, 0, 5]],      // 四つ葉の祈り
+    ["k257", [0, 0, 0, 4]],      // 道化の踊り
+    ["k258", [0, 8, 0, 7]],      // 幸運の鈴
+    ["k259", [17, 0, 22, 0]],      // 手品
+    ["k260", [0, 8, 0, 7]],      // 笑う運命
+    ["k262", [24, 0, 30, 0]],      // 運命のいたずら
+    ["k263", [0, 8, 0, 7]],      // へそくり
+    ["k264", [5, 0, 7, 0]],      // 小銭拾い
+    ["k265", [18, 0, 26, 0]],      // 金貨の嵐
+    ["k269", [0, 6, 0, 10]],      // 賭場の常連
+    ["k271", [26, 0, 30, 0]],      // 金のさいころ
+    ["k274", [55, 0, 66, 0]],      // 血を賭ける
+    ["k275", [55, 0, 50, 0]],      // 仲間の命を賭ける
+    ["k276", [121, 0, 160, 0]],      // 全員の運命
+    ["k277", [0, 6, 0, 8]],      // 命の天秤
+    ["k278", [28, 0, 14, 0]],      // 背水の陣
+    ["k279", [43, 0, 60, 0]],      // 勝てば倍
+    ["k280", [194, 0, 190, 0]],      // 運命の逆転
+    ["k281", [48, 0, 60, 0]],      // 死中に活
+    ["k282", [13, 0, 19, 0]],      // 破れかぶれ
+    ["k283", [154, 0, 185, 0]],      // 天運の一閃
+    ["k284", [14, 0, 17, 0]],      // 幸運の五連
+    ["k287", [42, 0, 50, 0]],      // 黄金の賭場
+    ["k288", [0, 9, 0, 12]],      // 賭場の女王
+    ["k289", [179, 0, 230, 0]],      // 全員の賭け
+    ["k290", [244, 0, 260, 0]],      // 起死回生
+    ["k323", [0, 8, 0, 3]],      // ツキの引き
+    ["k325", [0, 0, 0, 3]],      // 道化の種明かし
+    ["k326", [0, 6, 0, 0]],      // 笑いの渦
+    ["k328", [0, 6, 0, 2]],      // 金の匂い
+    ["k329", [0, 6, 0, 4]],      // 静かな思案
+    ["k330", [0, 8, 0, 0]]      // 運命の読み
+]);
+
+/**
+ * セーブの中の、数字が変わったカードを直す。カードは、デッキのほかに、戦いの手札・山札、宝箱、ご褒美、店の品物の中にもある。
+ * 書き並べると、もれが出るので、全部たどって、カードの形をしたものを直す（fix が、直したカードを返す。直さないカードなら null）。
+ * left＝あとどれだけ深く見るか（壊れたセーブで、終わらなくならないように。いちばん深い店の品物で8）
+ */
+function renewCards(x: unknown, fix: (id: string, a: number, g: number) => { a: number; g: number } | null, left = 12): unknown
+{
+    if (left === 0) return x;
+    if (Array.isArray(x)) return x.map(v => renewCards(v, fix, left - 1));
+    if (!isObj(x)) return x;
+    const to = typeof x.id === "string" && typeof x.a === "number" && typeof x.g === "number" ? fix(x.id, x.a, x.g) : null;
+    return to ? { ...x, ...to } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, renewCards(v, fix, left - 1)]));
+}
+
+/** 版16：階や合成で強くなった割合は、攻撃は攻撃、守りは守りで、そのまま新しい数字に掛ける */
+const renew16 = (old: unknown): unknown => renewCards(old, (id, a, g) =>
+{
+    const to = RENEWED16.get(id);
+    return to ? { a: to[0] > 0 ? roundHalfUp(a * to[2] / to[0]) : a, g: to[1] > 0 ? roundHalfUp(g * to[3] / to[1]) : g } : null;
+});
+
+/** 版17から：攻撃のカードが守りのカードに変わったもの（空振り誘いなど）もあるので、前の数字のどちらかから「何倍に強くなっていたか」を出し、新しい攻撃と守りの両方に掛ける */
+const renewBy = (table: ReadonlyMap<string, readonly [number, number, number, number]>) => (old: unknown): unknown => renewCards(old, (id, a, g) =>
+{
+    const to = table.get(id);
+    if (!to) return null;
+    const up = to[0] > 0 ? a / to[0] : to[1] > 0 ? g / to[1] : 1;      // 前は数字が無かったカードは、強くなった割合が分からないので、もとの数字にする
+    return { a: roundHalfUp(to[2] * up), g: roundHalfUp(to[3] * up) };
+});
+const renew17 = renewBy(RENEWED17), renew18 = renewBy(RENEWED18), renew19 = renewBy(RENEWED19), renew20 = renewBy(RENEWED20);
+
 /** 「版 n の形 → 版 n+1 の形」の変換。いまは版1だけなので空。例：MIGRATIONS[1] = (old) => ({ ...old, v: 2, 新しい項目: 既定値 }) */
 export type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
 export const MIGRATIONS: Record<number, Migration> = {
@@ -408,6 +645,18 @@ export const MIGRATIONS: Record<number, Migration> = {
     },
     14: old => ({ ...old, v: 15, keep: {} }),
     13: old => ({ ...old, v: 14 }),
+    15: old => ({ ...(renew16(old) as Record<string, unknown>), v: 16 }),
+    16: old => ({ ...(renew17(old) as Record<string, unknown>), v: 17 }),
+    17: old => ({ ...(renew18(old) as Record<string, unknown>), v: 18 }),
+    18: old => ({ ...(renew19(old) as Record<string, unknown>), v: 19 }),
+    19: old => ({ ...(renew20(old) as Record<string, unknown>), v: 20 }),
+    20: old =>
+    {
+        const fight = (b: unknown): unknown => !isObj(b) || !isObj(b.st) ? b : { ...b, st: Object.fromEntries(Object.entries(b.st).map(([k, s]) => [k, isObj(s) ? { ...s, dbl: s.dbl === true ? 2 : 0 } : s])) };
+        const solo: Record<string, unknown> = {};
+        for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, unknown>)) solo[k] = fight(b);
+        return { ...old, v: 21, solo, boss: fight(old.boss) };
+    },
     12: old =>
     {
         const members: Record<string, unknown> = {};

@@ -83,6 +83,13 @@ try
     const bare = new Set(), noStone = async s => { for (const x of await page.evaluate(() => [...document.querySelectorAll(".btn")].filter(b => b.querySelectorAll("canvas.up").length !== 1 || b.querySelectorAll("canvas.down").length !== 1).map(b => b.dataset.act))) bare.add(s + ":" + x); };
     // 「敵のターン」の間は、次のラウンドの画面になるまで待つ。5回に1回は最後まで見て、ほかは画面を押してとばす（押してすぐの0.3秒は、とばさない決まり）
     const foeTurn = async () => { if (Math.random() < 0.8) { await page.waitForTimeout(320); if (await page.$("#stage.foeturn")) await page.click("#stage .bar", F); } await page.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); };
+    // 地図で押すマス：人と同じく、まだ踏んでいない所を先に選ぶ。変更前は「？」のマスを先に選んでいた。休憩所は、はじめから見えていて「？」ではないので、その先にしか道が無い階で何百手もうろうろし、600手に届くことがあった（10階に1つは550手以上。いまは3000階で最長169手）
+    const nextTile = async () =>
+    {
+        const near = await page.$$(".tile.near"), fresh = await page.evaluate(() => { const { tiles } = JSON.parse(localStorage.getItem("mazemaw-save")).floor.map; return [...document.querySelectorAll(".tile.near")].map(t => !tiles[t.dataset.y][t.dataset.x].trod?.includes(0)); });
+        const first = near.filter((_, i) => fresh[i]), n = first.length ? first : near;
+        return n[Math.floor(Math.random() * n.length)];
+    };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, result: 0, floorclear: 0, end: 0 };
     for (let game = 0; game < 6 && endings.length < GAMES; game++)
     {
@@ -94,7 +101,7 @@ try
             const s = await screen(); seen.add(s); await noStone(s);
             if (s === "end") { endings.push(await page.evaluate(() => document.querySelector(".over .t").textContent)); break; }
             if (shots && shot[s] === 0 && s !== "title") { await page.screenshot({ path: shots + "/1-" + s + ".png" }); shot[s]++; }
-            if (s === "map") { const fog = await page.$$(".tile.near.fog"); const n = fog.length ? fog : await page.$$(".tile.near"); await n[Math.floor(Math.random() * n.length)].click(F); }   // 人と同じく、まだ見ていない所を先に選ぶ
+            if (s === "map") await (await nextTile()).click(F);
             else if (s === "passive")
             {
                 // 階の最初：3つのどれかを押して、「これにする」で決める

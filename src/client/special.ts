@@ -21,22 +21,22 @@ const never = (): boolean => false;
 const fights = (d: CardDef): boolean => !isHealCard(d) && !isReviveCard(d);
 export const SKILLS: Readonly<Record<string, Skill>> = {
     kiri: { card: (d, s) => !s.dmg && !d.gamble && fights(d) },                                                     // 残像：影走りなどの、構えのカード
-    zakuro: { card: (d, s) => s.dmg && s.bled && !!(d.bleed || d.perBleed || d.bleedBurst), once: true },            // 血の宴：もう出血している敵に、出血のカードを当てた
-    kanna: { card: (d, s) => !s.dmg && isHurtCard(d) },                                                              // 痛みの力：体力を減らして、強くなるカード
-    zanku: { card: (d, s) => s.dmg && (isHurtCard(d) || !!d.lowHpMult || (d.hits ?? 0) >= 3 || !!d.handHits || !!d.growHits), button: "actDouble", once: true },      // 修羅：捨て身と、何度も斬るカード
+    zakuro: { card: (d, s) => s.dmg && s.bled && !!(d.bleed || d.bleedUp || d.perBleed || d.bleedBurst || d.drawIfBleed), once: true },      // 血の宴：もう出血している敵に、出血のカードを当てた
+    kanna: { card: (d, s) => !s.dmg && !!(isHurtCard(d) || d.cliff || d.healLost || d.power?.hurtAoe) },               // 痛みの力：体力を減らして、強くなるカード
+    zanku: { card: (d, s) => s.dmg && !!(isHurtCard(d) || d.lowHpMult || d.noBlock || d.noBlockBonus || d.autoplay || (d.hits ?? 0) >= 3 || d.handHits || d.growHits || d.xHits), button: "actDouble", once: true },      // 修羅：捨て身と、何度も斬るカード
     noa: { card: never }, dario: { card: never }, rei: { card: never },                                              // 守りの3人の特技は、敵の攻撃を受けたとき（replyOf）
-    berta: { card: (d, s) => !s.dmg && !!(d.guardAll || d.othersG || d.taunt || d.power?.gAll) },                    // みんなの盾
+    berta: { card: (d, s) => !s.dmg && !!(d.guardAll || d.othersG || d.taunt || d.halfFoe || d.power?.gAll) },       // みんなの盾
     vio: { card: (d, s) => !s.dmg && isBuffCard(d), button: "actFree" },                                             // 総指揮
-    kuroe: { card: (d, s) => !s.dmg && !!(d.charge || d.chargeMult || d.nextEnergy || d.giveEnergy || d.energy || d.power?.energy), button: "actRedraw" },            // 時をためる
-    yohan: { card: (d, s) => !s.dmg && isStatusCard(d) && (!!d.aoe || !!d.once || (d.cost ?? 1) > 1) },               // 毒を飲んで、毒をまく：敵全体の毒と、珍しい薬。ふつうの毒は、びんを投げる（魔法）
-    tomoe: { card: (d, s) => s.dmg && !!(d.assist || d.nextAtkOthers || d.afterAlly || d.bothAtk) },                 // 阿吽の呼吸：仲間と合わせる攻撃
-    yuno: { card: (d, s) => !s.dmg && isHealCard(d), button: "actHeal2" },                                           // 奇跡の手
-    carlo: { card: d => isReviveCard(d) || !!d.ghost },                                                              // 弔いの輪
-    marin: { card: d => !!(d.summon || d.perSummon || d.summonAtk || d.summonTurns || d.summonEnergy), button: "actSummon" },      // 獣を呼ぶ
+    kuroe: { card: (d, s) => !s.dmg && !!(d.charge || d.chargeMult || d.nextEnergy || d.giveEnergy || d.energy || d.power?.energy || d.power?.restCharge), button: "actRedraw" },      // 時をためる
+    yohan: { card: (d, s) => (s.dmg ? !!d.usePoison : isStatusCard(d) && (!!d.aoe || !!d.once || (d.cost ?? 1) > 1)) || !!d.power?.poisonGuard },      // 毒を飲んで、毒をまく：敵全体の毒・毒の爆発・珍しい薬・毒見。ふつうの毒は、びんを投げる（魔法）
+    tomoe: { card: (d, s) => s.dmg && !!(d.assist || d.nextAtkOthers || d.afterAlly || d.followEach || d.followSum) },      // 阿吽の呼吸：仲間と合わせる攻撃
+    yuno: { card: (d, s) => !s.dmg && (isHealCard(d) || !!d.power?.regen), button: "actHeal2" },                     // 奇跡の手
+    carlo: { card: d => isReviveCard(d) || !!(d.ghost || d.fromDisc) },                                              // 弔いの輪：倒れた仲間・亡霊・捨てたカードを、呼びもどす
+    marin: { card: d => !!(d.summon || d.perSummon || d.summonAtk || d.summonTurns || d.actNow || d.sendSummon), button: "actSummon" },      // 獣を呼ぶ
     nero: { card: d => !!d.revHeal, button: "actHealAoe", once: true },                                              // 回復を、ひっくり返す
     jack: { card: (d, s) => s.dmg && !!d.gamble && !hasReel(d.id), button: "actHit", once: true },                   // 必中の一撃。くじの出る大技は、帽子から大当たり（魔法）
-    tobi: { card: (d, s) => !s.dmg && isLuckCard(d) },                                                               // 幸運のおどり
-    lotta: { card: (d, s) => !s.dmg && !!(d.coin || d.gl || d.gx || d.power?.coinEach) },                            // 大もうけ
+    tobi: { card: (d, s) => !s.dmg && (isLuckCard(d) || !!d.gByLuck) },                                              // 幸運のおどり
+    lotta: { card: (d, s) => !s.dmg && !!(d.coin || d.coinByLuck || d.gl || d.gx || d.power?.coinEach) },            // 大もうけ
     noel: { card: (d, s) => s.dmg && isBetCard(d), once: true },                                                     // 全てを賭ける：体力を賭けて、勝ったとき
 };
 /** マリンの獣は、呼ぶたびに変わる（dolls.ts）。カードの名前に獣の名前があるときだけは、その獣にする（special1＝狼、special2＝鷹、special3＝熊） */

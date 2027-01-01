@@ -12,7 +12,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const tmp = mkdtempSync(join(tmpdir(), "mazemaw-merge-"));
 await build({ entryPoints: ["tools/merge-save.ts"], bundle: true, platform: "node", format: "esm", outfile: join(tmp, "s.mjs"), logLevel: "error" });
-const { save } = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8" }));
+const { save, sum } = JSON.parse(execFileSync(process.execPath, [join(tmp, "s.mjs")], { encoding: "utf8" }));
 const PORT = Number(process.env.PORT || 8186), shots = process.env.SHOTS || ""; if (shots) mkdirSync(shots, { recursive: true });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".webp": "image/webp" };
 const web = http.createServer((req, res) =>
@@ -59,6 +59,16 @@ try
     ok("2枚目をもう一度押しても決まる。カードが1枚、エネルギーが1減る", (await page.evaluate(() => document.querySelectorAll("#stage>.card").length)) === 4 && (await state()) !== start, await state());
     await tap("[data-act=merge]"); await tap(card(0)); await tap(card(1)); await tap("[data-act=mergeok]"); await page.waitForTimeout(200);
     ok("「合成する」で決まる", (await page.evaluate(() => document.querySelectorAll("#stage>.card").length)) === 3, await state());
+    // できあがりの数は、合成したあとに手札に入ったカードの数と同じ（変更前は、数えて増える分やパッシブが入らず、合成すると弱くなるように見えた）
+    await page.evaluate(s => localStorage.setItem("mazemaw-save", s), sum); await page.reload(); await tap("[data-act=resume]"); await page.waitForFunction(() => document.getElementById("stage").dataset.screen === "battle", null, { timeout: 8000 });
+    const say = q => page.evaluate(q => { const l = [...document.querySelectorAll(q)].at(-1); return [...l.querySelectorAll(".ln")].map(e => e.textContent).join(""); }, q), nums = t => (t.match(/\d+/g) ?? []).map(Number);
+    for (let i = 0; i < 3; i++)
+    {
+        const was = await page.evaluate(() => [...document.querySelector("#stage>.card").querySelectorAll(".ln")].map(e => e.textContent).join(""));
+        await tap("[data-act=merge]"); await tap(card(0)); await tap(card(1)); const plan = await say(".mgprev .card"); if (i === 0) await shot("sum");
+        await tap("[data-act=mergeok]"); await page.waitForTimeout(200); const made = await say("#stage>.card");
+        ok("できあがりの数は、合成したあとの手札の数と同じで、もとの1枚より大きい", plan === made && nums(plan)[0] > nums(was)[0], was + " → " + plan + " ／ " + made);
+    }
     ok("最後までエラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e).slice(0, 400)); }
