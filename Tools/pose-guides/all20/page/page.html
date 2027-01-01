@@ -125,12 +125,14 @@ $('main').innerHTML=band.map((b,i)=>`<section class="pad" style="--c:${b.c}"><di
 <div class="info"><div class="say" id="heard"></div><fieldset><legend>${ASK.q}</legend>${ASK.opts.map(([t,d],i)=>pick('ask-sound',i+1,`${t}<br><span style="font-weight:500;font-size:15px">${d}</span>`,!i)).join('')}</fieldset>${text('ask-sound-t','音へのひとこと','ひとこと（だれの、どの動きの、どの音）')}</div></div></div></section>`
 +`<section class="pad" style="--c:#1c1715" id="go"><div class="wrap" style="gap:18px"><div class="top"><h2>${GO.q}</h2><p>${GO.note}</p></div><div class="go" role="radiogroup" aria-label="${GO.q}">${GO.opts.map(([t,d],i)=>`<label class="pick"><input type="radio" name="ask-go" id="ask-go-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<i class="rec">おすすめ</i>'}<span>${d}</span></span></label>`).join('')}</div>${text('ask-go-t','このあとへのひとこと','ほかの考えがあれば')}</div></section>`;
 // 動画：見えている所だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない。音は、押した1本だけ
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='',tag='?4';      // tag＝動画の名前のうしろに付ける印（回の番号）。前の回に見た、同じ名前の古い動画がブラウザに残っていても、新しい方を読む
 for(const t of Object.values(T))t.held=calm;
 const mute=t=>t.old||!mv(t.p,t.f).ring.length;      // 音の無い動画（直す前・待機）
 const run=k=>{const t=T[k],b=box(k),v=b.firstChild,src=file(t);if(!near.has(k)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
- if(v.dataset.s!=src){v.poster=`r/${t.p}_${t.f}.webp`;v.dataset.s=src;v.src=src+'.mp4'}v.playbackRate=v.defaultPlaybackRate=t.slow?.33:1;v.muted=loud!=k;b.classList.toggle('stop',t.held);b.lastChild.hidden=!t.old;
+ if(v.dataset.s!=src){v.poster=`r/${t.p}_${t.f}.webp${tag}`;v.dataset.s=src;v.src=src+'.mp4'+tag}v.playbackRate=v.defaultPlaybackRate=t.slow?.33:1;v.muted=loud!=k;b.classList.toggle('stop',t.held);b.lastChild.hidden=!t.old;
  if(seen.has(k)&&!t.held)v.play().catch(e=>{if(e.name!='NotAllowedError')return;if(!v.muted){loud='';tools();run(k)}else{t.held=true;b.classList.add('stop')}});else v.pause()};
+// 印を付けると読めない所では、付けずに読み直す
+$('main').addEventListener('error',e=>{if(!tag||!e.target.matches('video'))return;tag='';for(const k in T)box(k).firstChild.dataset.s='';for(const k of near)run(k)},true);
 const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.k);run(e.target.dataset.k)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
 const tools=()=>document.querySelectorAll('.tools button').forEach(b=>{const k=b.dataset.k,t=T[k];if(b.matches('.loud')){const no=mute(t);b.disabled=no;b.setAttribute('aria-pressed',loud==k);b.lastChild.textContent=no?'この動画は、音なし':loud==k?'音を消す':'音を出す'}else if(b.matches('.slow'))b.setAttribute('aria-pressed',!!t.slow);else{b.disabled=!D.old.includes(was(t));b.setAttribute('aria-pressed',!!t.old);b.textContent=t.old?'直したあとに、もどす':'直す前を見る'}});
 const said=(m,el)=>{el.innerHTML=`<h4>${m.name}</h4><p>${m.say.replace(/。?$/,'。')}</p>${m.f.startsWith('idle')?'':`<p class="when">出るとき：${m.when}</p>`}`};
