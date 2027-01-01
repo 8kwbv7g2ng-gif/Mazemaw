@@ -2,7 +2,7 @@
 // 1本の動画に、上＝近くで見たところ、下＝敵まで入れたところ、の2段が入る。場面は scenes.ts。
 // 使い方（Playwright と ffmpeg が要る。export NODE_PATH=$(npm root -g)）：
 //   node Tools/puppet/film/film.mjs <出す場所>                         撮る用に、ゲームを組み立てる（src・data・scenes.ts を直したら、もう一度）
-//   node Tools/puppet/film/film.mjs <出す場所> kiri:attack,noa:magic   撮る。<id>_<動き>.mp4 と、表紙の <id>_<動き>.webp ができる（1本 30〜60秒）
+//   node Tools/puppet/film/film.mjs <出す場所> kiri:attack,noa:magic   撮る。<id>_<動き>.mp4 と、表紙の <id>_<動き>.webp と、こまごとの [動きの名前, 秒] の <id>_<動き>.json（音を重ねるときに使う）ができる（1本 30〜60秒）
 //   node Tools/puppet/film/film.mjs <出す場所> all                     20人の142本を、3つ同時に撮る（30分くらい）
 // 選んでもらっている間の案（<id>.json の trial。idle1〜5）を撮るとき：TRIAL=<場所> node Tools/puppet/bake.mjs kiri のあと、上の2つにも同じ TRIAL を付ける（kiri:idle1 のように書く。光は trial.ts）
 // 動き：attack・magic・guard・damage・idle・special（マリンは special1＝狼・special2＝鷹・special3＝熊、herd＝番の終わりに来る獣）・revive
@@ -172,8 +172,10 @@ for (const [key, { save, act, before, rand, co }] of Object.entries(scenes))
     ff.stdin.on("error", () => { });
     let n = 0, cover = null, seen = "", ended = 0, best = Infinity;
     const aim = kind === "revive" ? .55 : move?.hit ?? (move?.len ?? 1) / 2;      // 表紙にする秒（当たる瞬間）
-    const shot = async () =>
+    const log = [];
+    const shot = async r =>
     {
+        log.push([r[0], +r[1].toFixed(3)]);
         const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 94, optimizeForSpeed: true, captureBeyondViewport: false, clip: { x: 0, y: TOP, width: 800, height: TALL, scale: DPR } }), buf = Buffer.from(data, "base64");      // scale を書かないと、粗い絵で返る
         if (!ff.stdin.write(buf)) await new Promise(ok => ff.stdin.once("drain", ok));
         n++; return buf;
@@ -181,16 +183,17 @@ for (const [key, { save, act, before, rand, co }] of Object.entries(scenes))
     const loop = kind === "idle" && move.loop ? Math.round(move.len * FPS) : 0;      // くり返す待機は、ちょうど1回分（動画も、切れ目なくくり返す）
     if (loop) { let was = 1e9; for (let i = 0; i < 3000; i++) { const r = await o.tick(); if (r[0] === "idle" && r[1] < was && was < 1e9 && i > 200) break; was = r[0] === "idle" ? r[1] : 1e9; } }
     else if (act === "end") { await press(o, act); for (let i = 0; i < wait; i++) await o.tick(); }
-    else { for (let i = 0; i < LEAD * FPS; i++) { await o.tick(); await shot(); } await press(o, act); }
+    else { for (let i = 0; i < LEAD * FPS; i++) await shot(await o.tick()); await press(o, act); }
     for (let i = 0; i < 25 * FPS; i++)
     {
-        const r = await o.tick(), buf = await shot();
+        const r = await o.tick(), buf = await shot(r);
         if (r[0] && (r[0] !== "idle" || kind === "idle")) seen = r[0];
         if (r[0] === seen && seen && Math.abs(r[1] - aim) < best) { best = Math.abs(r[1] - aim); cover = buf; }
         if (loop) { if (i + 1 >= loop) break; continue; }
         if (seen && (r[0] !== seen || (!r[2] && !r[3]))) { if (!ended) ended = i; if (i - ended >= TAIL * FPS) break; } else ended = 0;
     }
     ff.stdin.end(); await new Promise(ok => ff.on("close", ok));
+    writeFileSync(file + ".json", JSON.stringify({ fps: FPS, log }));
     if (cover) { writeFileSync(file + ".jpg", cover); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", file + ".jpg", "-filter_complex", view + ",scale=640:-2[o]", "-map", "[o]", "-c:v", "libwebp", "-quality", "70", file + ".webp"]); unlinkSync(file + ".jpg"); }
     await o.ctx.close();
     console.log(`${seen === kind || (seen === "special" && kind.startsWith("special")) ? "" : "NG 別の動きが出た："}${key} ${seen} ${(n / FPS).toFixed(2)}秒 ${((Date.now() - at) / 1000).toFixed(0)}秒かかった ${(readFileSync(file + ".mp4").length / 1024).toFixed(0)}KB`);

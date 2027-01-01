@@ -37,7 +37,10 @@ export const BERTA: Cast = {
     marks: { eye: [530, 390] },
     sway: { hx: [0, 0, 0.5], hy: [-0.4, 0, 0], pa: [0, 0, 0.2], ca: [-0.9, 0, 0.4], puff: [0.025, 0, 0], ha: [0, 0.9, -0.4], Ru: [0, 0.9, 0], Rf: [0, -0.9, 0], Lu: [0, 0.9, 0], Lf: [0, -0.9, 0] },
     acts: {
+        // 石づきを立てた所に、ほこりと小さな輪
+        idle: { light: (f, b) => { f.dust(0.92, -0.42, 0.7); f.shock(0.92, 0.4, [-0.42, 0.01], 0.34, C.gold, 0.2); f.twinkle(b.item(0.94), 0.07, C.cream, f.on(1.2, 1.66, 0.3), f.t * 60); }, trail: [{ item: "item", f: [0.35, 0.98], n: 18, c: C.steel, t: [0.34, 0.86] }] },
 //ACTS//
     },
 };
 //FIX// f.friend(-0.95, 1.55, 0.55); f.friend(-1.45, 1.75, 0.45); ==> f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach((m, i) => { f.friend(m, 0.55 - i * 0.1); f.row(m, C.gold, a); });
+//OWN// idle
