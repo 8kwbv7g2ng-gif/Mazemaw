@@ -68,6 +68,7 @@ def pieces(who):
       of＝絵を借りる部品（いくつでも。書かなければ同じ名前）、clip・cut＝残す・消す多角形、src＝別の絵から取る（場所は poly）
       grow＝手前の部品の下へ、何画素まで色をのばすか（初めは 6）、pen＝手前の部品に隠れていたふちに引く、黒い線の太さ（初めは、いちばん上の pen か 5。0 で引かない）
       fill＝かくれた所の描き足し（面は poly、線は pts と wide。color を書かなければ、近くの色。from＝[横, 縦] を書けば、その分だけずれた所の絵を写す。柄のように、同じ形が続く物や、手前のそでを奥のそでに使うとき。dim＝写した所だけ暗くする）。先に書いた物ほど上
+      rim＝ふちの全部に引く、黒い線の太さ（立ち絵から多角形で切り取った部品。ふちに残った、となりの部品の色を消す）
       line＝上に足す線（poly なら面。inside を付けると、部品の中だけ、soft＝ふちのぼけ）、dim＝暗くする、shift＝同じ絵を別の場所の部品として使うときの、ずらす画素数、skip＝部品にしない"""
     spec = json.loads((HERE / "parts" / f"{who}.json").read_text())
     art = Image.open(SRC / spec["art"]).convert("RGBA")
@@ -132,6 +133,9 @@ def pieces(who):
             full = out[..., 3] > 128
             k = np.clip(pen + .5 - nd.distance_transform_edt(np.pad(full, 1))[1:-1, 1:-1], 0, 1) * full * (nd.distance_transform_edt(~seen) > 1.5)
             k = nd.gaussian_filter(k, .5) * (out[..., 3] / 255)
+            out = over(np.dstack([np.broadcast_to(INK, (*k.shape, 3)), np.full(k.shape, 255, np.float32)]) * k[..., None], out)
+        if "rim" in q:                                          # 多角形で切り取った部品：ふちの全部に黒い線を引いて、となりの部品の色が、ふちに残るのを消す
+            k = np.clip(q["rim"] + .5 - nd.distance_transform_edt(np.pad(out[..., 3] > 128, 1))[1:-1, 1:-1], 0, 1) * out[..., 3] / 255
             out = over(np.dstack([np.broadcast_to(INK, (*k.shape, 3)), np.full(k.shape, 255, np.float32)]) * k[..., None], out)
         for f in q.get("line", []):
             k = _poly(size, f["poly"], f.get("soft", .6)) if "poly" in f else _line(size, f["pts"], f["wide"])

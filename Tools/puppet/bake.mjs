@@ -23,7 +23,7 @@ const REACH = 1.15;                                // 踏みこみで足が届�
 const LOOSE = { place: 0.15, turn: 0.4, part: 0.004 };      // 間引いてよいずれ（場所・角度・割合）
 const unit = deg => rot([1, 0], deg), flat = a => [a[0], -a[1]];        // flat＝マネキンの向き（y が上）を、枠の向き（y が下）に
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
-// <id>.json：scale・at・bones（立ち絵の関節。画素）、grip（持ち物と手のつながり）、flip（軸まわりに返す刃）、shield（盾の、はばの変わり方）、thick（寝たときに、体の厚みの分だけ持ち上げる）、turn（ふり返る人。顔の絵を左右に返す）、depth（手の奥行きも出す）、moves（当たる秒など。keys＝その人だけの項目 { 名前: [[秒, 値], …] }）
+// <id>.json：scale・at・bones（立ち絵の関節。画素）、grip（持ち物と手のつながり）、wrist（手首が曲がる限度の角度。書かない人は60度まで）、arm（腕の長さの画素。立ち絵の腕が短く見えているとき）、flip（軸まわりに返す刃）、shield（盾の、はばの変わり方）、thick（寝たときに、体の厚みの分だけ持ち上げる）、turn（ふり返る人。顔の絵を左右に返す）、depth（手の奥行きも出す）、moves（当たる秒など。keys＝その人だけの項目 { 名前: [[秒, 値], …] }）
 /** 腕や足が曲がっている側（−1〜1）。まっすぐに近いときは 0 に近づけて、向きが入れかわる瞬間に、ひじやひざが飛ばないようにする */
 const bent = (a, b) => clamp(-cross(a, b) / Math.max(1e-6, len(a) * len(b)) / 0.16, -1, 1);
 
@@ -99,7 +99,7 @@ export function bakeOne(id) {
       let hand = natural; const pt = clamp(Q["pt" + k] ?? 0), pd = Q["pd" + k]; if (pt && pd) hand += clamp(near(way(flat(pd)) + q.point - natural, 0), -75, 75) * pt;
       const thing = things.find(h => h.k === k && h.rest !== undefined), held = thing && !(Q[thing.n === "item" ? "hide" : "hide2"] > 0.5) && !(Q[thing.n === "item" ? "d" : "bd"] > 0.5) || (Q.o2 > 0.5 && k === off && things[0].rest !== undefined && def.grip?.both);
       // fixed＝手と持ち物が、いつもいっしょに回る、wrist＝手首は60度まで、roll＝持ち物を指で回す（手は、手首のひねりだけ）
-      if (held && thing) { const want = near(q.hand + tilt[thing.n] - thing.rest, natural), grip = own.grip ?? thing.grip; if (grip === "fixed") hand = want; else if (grip === "wrist") hand = natural + clamp(want - natural, -60, 60); else if (grip === "roll") hand = natural + 40 * Math.sin((want - natural) * Math.PI / 180); }
+      if (held && thing) { const want = near(q.hand + tilt[thing.n] - thing.rest, natural), grip = own.grip ?? thing.grip; if (grip === "fixed") hand = want; else if (grip === "wrist") { const most = def.wrist; hand = natural + (most ? most * Math.tanh((want - natural) / most) : clamp(want - natural, -60, 60)); } else if (grip === "roll") hand = natural + 40 * Math.sin((want - natural) * Math.PI / 180); }
       const hold = q.hold, w = add(r.g, unit(hand), -hold), e = mix(mix(joint(r.s, w, l1, Math.max(4, l2 - hold), side), e0, 0.5), e0, keep);
       Object.assign(o, { [k + "ex"]: e[0], [k + "ey"]: e[1], [k + "wx"]: w[0], [k + "wy"]: w[1], [k + "a"]: hand }, away ? { [k + "out"]: +mark } : {}); if (def.depth) o[k + "z"] = J["ha" + k][2];
     }
