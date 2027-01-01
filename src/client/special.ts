@@ -41,8 +41,8 @@ export const SKILLS: Readonly<Record<string, Skill>> = {
 };
 /** マリンの獣は、呼ぶたびに変わる（dolls.ts）。カードの名前に獣の名前があるときだけは、その獣にする（special1＝狼、special2＝鷹、special3＝熊） */
 const BEAST: Readonly<Record<string, string>> = { 子狼: "special1", 大鷲: "special2", 天翔ける王: "special2" };
-/** 呼んだ獣が、動きの中に出てきて、終わりに帰っていくか。召喚獣の霊（beast.ts）は、その獣が帰ってから現れる（いっしょに出ると、2匹に見える） */
-export const callsBeast = (id: string, name: string): boolean => id === "marin" && name.startsWith("special");
+/** 呼んだ獣（カルロは、弔いの輪に立つ光の人）が、動きの中に出てきて、終わりに消えるか。召喚獣の霊（beast.ts）は、それが消えてから現れる（いっしょに出ると、重なって、2匹いるように見える） */
+export const callsBeast = (id: string, name: string): boolean => (id === "marin" || id === "carlo") && name.startsWith("special");
 
 /** カードを出す・ボタンを押す前の写し。ルールは状態をその場で書きかえるので、動きを選ぶのに要る分だけ、先に覚えておく。arm＝構えていたパッシブ、foe＝狙った敵、bled＝その敵が、もう出血していた、round＝何ラウンドめか、mates＝いっしょに戦っている仲間が持っている物（holdOf） */
 export interface Was { card?: Card; skill?: ActiveFx; arm: readonly string[]; foe: number; bled: boolean; round: number; mates: Readonly<Record<number, readonly number[]>> }

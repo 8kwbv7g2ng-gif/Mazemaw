@@ -112,7 +112,7 @@ function rigLoop(now: number): void
 {
     rigRaf = 0;
     if (!rig?.canvas.isConnected) return;
-    const real = now - rigLast, dt = Math.min(0.1, real / 1000);
+    const real = now - rigLast, dt = Math.min(rig.busy ? 0.4 : 0.1, real / 1000);      // 描くのが重くて間があいても、動きの間は、あいた分だけ進める。遅れると、先に数字が出て、敵の体力が減ってから当たる（変更前は、いつも 0.1 まで）
     if (rig.busy || dt * 1000 >= FRAME_MS - 2)      // 待機は約30コマ／秒、攻撃中は画面の速さで描く。刃の軌跡がなめらかになるよう、攻撃中は計算も細かくする
     {
         rigLast = now;

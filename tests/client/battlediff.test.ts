@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ailsOf, ailsText } from "../../src/client/ails";
-import { ailsGained, energyGain, mergeOf, playedOf, snap } from "../../src/client/battlediff";
+import { ailsGained, energyGain, mergeOf, playedOf, seenPlay, snap } from "../../src/client/battlediff";
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard, useBattleItem } from "../../src/core/battle";
 import { Card, cardDef } from "../../src/core/cards";
 import { Rng } from "../../src/core/rng";
@@ -125,6 +125,43 @@ describe("増えたエネルギーを数える", () =>
         expect(energyGain(null, snap(b, 0), 0)).toBe(5 - floors.player.energy);
         playCard(b, 0, 0, rng); me.energy = 6;
         expect(energyGain(null, snap(b, 0), 0)).toBe(0);
+    });
+});
+
+describe("観戦している人がしたこと", () =>
+{
+    /** 手札の i 枚目を出して、前後の戦いを見くらべる（本人には core の知らせが届くが、見ている人には、状態しか届かない） */
+    const see = (f: ReturnType<typeof fight>, i: number, p = 0, foe = 0): ReturnType<typeof seenPlay> => { const before = structuredClone(f.b); playCard(f.b, p, i, f.rng, foe); return seenPlay(before, f.b, 0); };
+    it("攻撃・守り・名前のついた攻撃・毒が、何枚目を、だれに出したかが分かる", () =>
+    {
+        const f = fight([G(5), A(6), C("k36"), C("k7")]); f.me.energy = 9;
+        expect(see(f, 1)).toEqual({ act: { t: "card", i: 1, e: 0 }, foe: 0, fx: { text: "－6", side: "enemy", act: "hit", foes: [0] } });
+        expect(see(f, 0)?.fx).toEqual({ text: "守り ＋5", side: "me" });
+        expect(see(f, 0)).toMatchObject({ act: { i: 0 }, fx: { side: "me" } });      // 毒
+        const named = see(f, 0);
+        expect(named?.fx).toMatchObject({ side: "enemy", act: "cast", foes: [0] });
+    });
+    it("2体目を狙った攻撃と毒は、2体目に向ける", () =>
+    {
+        const f = fight([A(6), C("k36")]); f.b.mobs = [{ name: "的", max: 500, hp: 500, pat: [[1, "one"]] }];
+        expect(see(f, 0, 0, 1)).toMatchObject({ foe: 1, fx: { foes: [1] } });
+        expect(see(f, 0, 0, 1)).toMatchObject({ foe: 1, fx: { side: "me" } });
+    });
+    it("ほかの人が出したとき・合成したとき・番が変わったとき・何もしていないときは、動かない", () =>
+    {
+        const f = fight([A(6), A(6)], [A(6)]);
+        expect(see(f, 0, 1)).toBeNull();
+        let before = structuredClone(f.b); mergeInHand(f.b, 0, 0, 1);
+        expect(seenPlay(before, f.b, 0)).toBeNull();
+        before = structuredClone(f.b); playCard(f.b, 0, 0, f.rng); endRound(f.b); beginRound(f.b, f.rng, {});
+        expect(seenPlay(before, f.b, 0)).toBeNull();
+        expect(seenPlay(structuredClone(f.b), f.b, 0)).toBeNull();
+    });
+    it("押すとすぐ効くボタンも分かる", () =>
+    {
+        const f = fight([A(6), A(6)]), before = structuredClone(f.b);
+        (f.me.pst as NonNullable<PlayerBattle["pst"]>).used.push("actRedraw");
+        expect(seenPlay(before, f.b, 0)?.act).toEqual({ t: "skill", k: "actRedraw" });
     });
 });
 

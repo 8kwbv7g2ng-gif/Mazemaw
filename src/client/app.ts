@@ -14,7 +14,7 @@ import { fallHero, hasHero, heroLong, heroStyle, heroTake, mountHero, playHero, 
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml, rowsOf } from "./hud";
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
-import { type Drawn, bandFor, drawnOf, foeTurnUnseen, wonBack } from "./battlediff";
+import { type Drawn, bandFor, drawnOf, foeTurnUnseen, seenPlay, wonBack } from "./battlediff";
 import { type Own, type Reply, type Was, callsBeast, ownMove, replyOf, wasOf } from "./special";
 import { mountBattleFx } from "./battlefx";
 import { beastsCouldWin, beastsStrike, mountBeasts, preloadBeasts } from "./beast";
@@ -572,11 +572,14 @@ function aimAt(b: Battle, i: number): [number, number]
     return b.kind === "boss" ? [x + w * FIELD.bossHit[0], y + h * FIELD.bossHit[1]] : foeHit(foeHp(b, i).name, foeSpot(b, i));
 }
 
+/** 戦闘の画面の左にいる人：自分か、観戦している相手 */
+const eye = (): number => app.watch !== null && currentScene() === "map" ? app.watch : ME;
+
 /** こちらの攻撃が当たった敵の場所（光を出す所） */
 function markOf(i: number): Mark | null
 {
     const [x, y, w, h] = FIELD.boss;
-    return foeMark(i) ?? (app.run && battleOf(app.run, ME)?.kind === "boss" ? { x: x + w / 2, edge: x + w * FIELD.bossHit[0], foot: y + h, half: w * FIELD.bossFoot } : null);
+    return foeMark(i) ?? (app.run && battleOf(app.run, eye())?.kind === "boss" ? { x: x + w / 2, edge: x + w * FIELD.bossHit[0], foot: y + h, half: w * FIELD.bossFoot } : null);
 }
 
 const marksOf = (ids: readonly number[]): Mark[] => ids.map(markOf).filter(m => m !== null);
@@ -1154,7 +1157,7 @@ function showFoeTurn(): boolean
         if (bar && who === ME) bar.textContent = text + "（画面を押すと、とばせる）";      // 観戦中は「観戦中」の文を残す
     };
     // 召喚獣は、持ち主の番の終わりに動く。先に見せてから、「敵のターン」の帯を出す（いっしょに出すと、帯が霊の動きを隠す）
-    const beast = sore ? beastsStrike(stageEl, i => who === ME ? markOf(i) : foeMark(i)) : { hit: 0, last: 0, all: 0 }, first = beast.all * 1000;      // ボスの絵がまだ無いときの場所は、自分の戦いからしか分からない
+    const beast = sore ? beastsStrike(stageEl, markOf) : { hit: 0, last: 0, all: 0 }, first = beast.all * 1000;
     const foeSide = (): void => { stageEl.classList.remove("beastturn"); tell("敵のターン"); showBand(stageEl, "foe", prev.round); };
     if (first) { stageEl.classList.add("beastturn"); tell("召喚獣の番"); later(first, foeSide); } else foeSide();
     if (sore) later(first ? beast.hit * 1000 : FOE_TURN.sore, hurtFoes);
@@ -1182,6 +1185,7 @@ function showFoeTurn(): boolean
 function followRound(b: Battle | null | undefined, who: number): void
 {
     if (!b) { drawn = null; spent = -1; hideBand(stageEl); return; }
+    if (drawn && drawn.who !== who) spent = -1;            // 観戦から、自分の戦いに移った：見ていた人の分は、数えない
     const side = bandFor(drawn, b, who, ME);
     if (side) showBand(stageEl, side, b.turn, stageEl.querySelector(".bossflash") ? AFTER_BOSS : 0);
     drawn = drawnOf(b, who);
@@ -1200,8 +1204,8 @@ function showFx(reply: Reply = tookOf(), from: readonly number[] = [], cover: re
     app.fx = ""; cut = false; own = null;
     if (!e) return { own: 0, show: null, foe: NO_STRIKE };
     if (text || move?.name) window.clearTimeout(hurtTimer);
-    const fight = app.run ? battleOf(app.run, ME) : null, first = move?.foes[0], far = fight && first !== undefined ? aimAt(fight, Math.min(first, foeCount(fight) - 1)) : undefined, sec = move?.name ? playHero(move.name, { at: far, foes: marksOf(move.foes), rows: rowAt(move.gifts) }) : 0, hit = move?.hits ? sec : 0;
-    const show = !move?.name ? null : callsBeast(app.run?.members[ME]?.char ?? "", move.name) ? Math.max(sec, heroLong(move.name) - BEAST.come) : sec;
+    const who = eye(), fight = app.run ? battleOf(app.run, who) : null, first = move?.foes[0], far = fight && first !== undefined ? aimAt(fight, Math.min(first, foeCount(fight) - 1)) : undefined, sec = move?.name ? playHero(move.name, { at: far, foes: marksOf(move.foes), rows: rowAt(move.gifts) }) : 0, hit = move?.hits ? sec : 0;
+    const show = !move?.name ? null : callsBeast(app.run?.members[who]?.char ?? "", move.name) ? Math.max(sec, heroLong(move.name) - BEAST.come) : sec;
     if (!text) return { own: hit, show, foe: NO_STRIKE };      // 数字の無い動き（ボタンで使うパッシブ）
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
     const struck = !mine && !still && (text.startsWith("－") || text === "防いだ！"), foe = struck ? foesStrike(reply, from, cover) : NO_STRIKE;      // struck＝敵の攻撃を受けた
@@ -1251,6 +1255,18 @@ function flashTurn(): void
     e.className = "turnflash"; e.dataset.keep = "1";
     e.addEventListener("animationend", () => e.remove());
     stageEl.append(e);
+}
+
+let watched: { who: number; b: Battle } | null = null;      // 観戦している戦いを、前に描いたときの写し
+/** 観戦：見ている人がカードを出していたら、自分が出したときと同じ動きと数字を、これから見せる（変更前は、カードだけが飛んで、キャラは立ったままだった） */
+function followWatch(b: Battle, who: number): void
+{
+    const prev = watched?.who === who ? watched.b : null, did = prev && !app.fx ? seenPlay(prev, b, who) : null;
+    if (!prev || !did) return;
+    const w = wasOf(prev, who, did.act, did.foe);
+    app.fx = did.fx.text; app.fxSub = ""; app.fxSide = did.fx.side; app.fxAct = did.fx.act ?? null; app.fxFoes = did.fx.foes ?? [];
+    own = ownMove(app.run?.members[who]?.char ?? "", w, b, who, did.fx, b.turn === spent);
+    if (own.once) spent = b.turn;
 }
 
 let waited = false;      // 直前まで、ほかの人を待っていたか
@@ -1350,9 +1366,11 @@ function render(): void
     mountShopFx(stageEl, run && shop && app.shop ? takeShelf(app.shop.key, stockOf(run, shop), run.members, shopTile(run, shop)?.fav) : null, seen, run?.members ?? {});
     mountLoot(stageEl);
     app.loot.fx = null;
+    const fight = inBattle ? battleOf(app.run as Run, seen) : null, guest = fight && seen !== ME;
+    if (guest) followWatch(fight, seen);
+    watched = guest ? { who: seen, b: structuredClone(fight) } : null;
     const { own: hit, show } = showFx();      // hit＝自分の攻撃が当たるまで（数字とダメージの動きは、当たる瞬間に出す）
     mountFoes(hit); holdBars(bars, hit);
-    const fight = inBattle ? battleOf(app.run as Run, seen) : null;
     mountBeasts(stageEl, fight, seen, show);
     followRound(fight, seen);
     if (mountBattleFx(stageEl, fight, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す

@@ -1,6 +1,6 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeSt, mergeCard } from "../core";
+import { Action, ActiveFx, Battle, Card, Note, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeHps, foeSt, isInstant, liveFoes, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 import { type Ready, readyOf } from "./special";
@@ -84,6 +84,21 @@ export function energyGain(prev: Shot | null, now: Shot, p: number): number
 export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean }[]
 {
     return Object.entries(now.ails).filter(([k, n]) => n > (prev.ails[k] ?? 0)).map(([key]) => ({ key, fresh: prev.ails[key] === undefined }));
+}
+
+/** 観戦している人が出したカード（または、すぐ効くボタンのパッシブ）と、狙った敵と、その結果。結果は、本人に届く知らせ（core の Note）と同じ形 */
+export interface Seen { act: Action; foe: number; fx: NonNullable<Note["fx"]> }
+/** 見ている人が、前と今の間にしたこと。していなければ null。prev は、描いたときの写し（今の戦いと、別の入れもの） */
+export function seenPlay(prev: Battle, now: Battle, who: number): Seen | null
+{
+    const a = snap(prev, who), b = snap(now, who), s = prev.st[who], t = now.st[who];
+    if (!s || !t || prev.turn !== now.turn) return null;
+    const k = (t.pst?.used ?? []).find(u => !(s.pst?.used ?? []).includes(u) && isInstant(u as ActiveFx)) as ActiveFx | undefined;
+    if (k) return { act: { t: "skill", k }, foe: 0, fx: { text: "", side: "me" } };
+    const i = playedOf(a, b, who), def = effDef(s.hand[i]), was = foeHps(prev), lost = foeHps(now).map((h, n) => (was[n] ?? 0) - h), dealt = lost.reduce((x, n) => x + n, 0);
+    if (i < 0) return null;
+    const foes = lost.flatMap((n, f) => n > 0 ? [f] : []).sort((x, y) => (lost[y] as number) - (lost[x] as number)), foe = foes[0] ?? ailsGained(a, b).map(x => parseInt(x.key, 10))[0] ?? liveFoes(now)[0] ?? 0;      // 狙った敵は分からないので、いちばん減った敵か、状態異常が付いた敵とみなす
+    return { act: { t: "card", i, e: foe }, foe, fx: dealt > 0 ? { text: "－" + dealt, side: "enemy", act: def ? "cast" : "hit", foes } : { text: t.block > s.block ? "守り ＋" + (t.block - s.block) : def?.name ?? "", side: "me" } };
 }
 
 /** 今の手札が、どこから来たか */

@@ -103,7 +103,7 @@ describe("自分の番の動き", () =>
         expect(stage("marin", ["子狼を呼ぶ"]).play().name).toBe("special1");
         expect(stage("marin", ["大鷲を呼ぶ"]).play().name).toBe("special2");
         expect(stage("marin", ["森の主"]).play().name).toBe("special");
-        expect([callsBeast("marin", "special1"), callsBeast("marin", "special"), callsBeast("marin", "cast"), callsBeast("yuno", "special")]).toEqual([true, true, false, false]);
+        expect([callsBeast("marin", "special1"), callsBeast("marin", "special"), callsBeast("carlo", "special"), callsBeast("marin", "cast"), callsBeast("yuno", "special")]).toEqual([true, true, true, false, false]);
     });
 });
 
