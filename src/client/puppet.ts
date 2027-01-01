@@ -9,7 +9,7 @@ import { Relight } from "./relight";
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 /** 部品の絵の一覧（tools/make-rig-art.py が作る）。scale・at＝立ち絵の画素から、枠の座標への直し方 */
 export interface Sheet { scale: number; at: number[]; parts: PartImage[] }
-/** 1つの動き。tracks＝項目ごとの [こまの番号（1/120秒）, 値, …]。書いていない項目は、構えのまま。hit＝相手に当たる（受ける動きなら、受ける）秒、every＝待っている間、何秒に1回するか、foe＝マネキンの的の場所（m）、
+/** 1つの動き。tracks＝項目ごとの [こまの番号（1/120秒）, 値, …]。書いていない項目は、構えのまま。hit＝相手に当たる（受ける動きなら、受ける）秒、every＝待っている間、何秒に1回するか、loop＝待っている間、切れ目なくくり返す、foe＝マネキンの的の場所（m）、
  *  at＝敵の攻撃を受ける場所（盾や武器。m。無ければ体）、take＝敵の攻撃を受ける秒（受けてから返す特技だけ。hit は、返した攻撃が当たる秒）、down＝倒れきって、動かなくなる秒（蘇生だけ） */
 export interface Move { len: number; hit?: number; at?: number[]; take?: number; down?: number; every?: number; loop?: number; foe?: number; tracks: Record<string, number[]> }
 /** キャラ1人の動き（Tools/puppet/bake.mjs が作る art/<名前>_moves.json の中身）。per＝マネキンの1m が枠でいくつか、tip＝マネキンの持ち物の先までの長さ（m）、bones＝立ち絵の関節、rest＝構え */
@@ -86,7 +86,7 @@ export interface Cast
     always?: (f: Lamp, b: Body) => void;             // 動きの間も、待っている間も、いつも出ている光（水晶玉・灯火・びんのけむり）
 }
 
-const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, CLOTH = 24, SAG = 56, SLEEVE = 8, DRESS = 2.2, EDGE = 10.8;      // SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）、EDGE＝部品の絵の、まわりの余白（tools/make-rig-art.py の PAD と、ぼけたふち）
+const RAD = Math.PI / 180, FPS = 120, CELL = 6, BLINK_SEC = 0.15, MIX_SEC = 0.1, LOOP_REST = 0.4, CLOTH = 24, SAG = 56, SLEEVE = 8, DRESS = 2.2, EDGE = 10.8;      // LOOP_REST＝ほかの動きが終わってから、くり返す待機（コイントスなど）に戻るまで、ひと息つく秒数、SLEEVE＝そでの中の、腕の太さの半分（ここより下の布だけが垂れる）、EDGE＝部品の絵の、まわりの余白（tools/make-rig-art.py の PAD と、ぼけたふち）
 /** 枠を置く場所と大きさ（hero.ts の PLACE と同じ）。描く範囲は、舞台の整数の場所にする（ブラウザが、絵の枠を整数に丸めるため、半端だと立ち絵からずれる） */
 const PLACE = { left: 166, top: 62, k: 111 / 260 }, NEAR = [90, 10, 290, 230] as const, WIDE = [0, 0, 800, 264] as const;
 const PX = 3;                                      // 舞台の1px を、何画素で描くか
@@ -317,6 +317,7 @@ export class Puppet
         g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, this.buf.i); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), g.STATIC_DRAW);
         this.body = this.makeBody();
         this.frame(false);
+        this.rested = -Infinity;                                  // 用意の間は、待機の動きを始めない（始めると、まだ用意できていない Doll の play が呼ばれて、人形が作れない）
         for (let i = 0; i < 360; i++) this.step(1 / 90);          // 布が落ち着いた所から始める
         this.rested = 0;
     }
@@ -513,13 +514,17 @@ export class Puppet
         {
             this.mt = Math.min(this.stop, this.mt + dt);
             if (this.mt >= this.stop) { this.lamp.rest += dt; this.frame(false); }      // 倒れたら、体のまわりだけを描く（軽くする）
-            if (this.mt >= m.len) { this.name = ""; this.from = null; this.frame(false); }
+            if (this.mt >= m.len)
+            {
+                if (m.loop) this.mt -= m.len;
+                else { this.name = ""; this.from = null; this.frame(false); }
+            }
         }
         else
         {
             this.rested += dt;
             const idle = this.data.moves.idle;
-            if (idle?.every && this.rested > idle.every) this.play("idle");
+            if (idle && this.rested > (idle.every ?? (idle.loop ? LOOP_REST : Infinity))) this.play("idle");
         }
         this.pose = this.now();
         const s = this.sk = this.shape(this.pose, this.sway()), lie = Math.abs(s.ca) > 50;

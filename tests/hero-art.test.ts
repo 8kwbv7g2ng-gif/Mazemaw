@@ -6,7 +6,7 @@ import data from "../data/characters.json";
 import index from "../src/client/art/puppet/index.json";
 
 interface Sheet { parts: { n: string }[] }
-interface Move { len: number; hit?: number; at?: number[]; take?: number; down?: number; loop?: number; tracks: Record<string, number[]> }
+interface Move { len: number; hit?: number; at?: number[]; take?: number; down?: number; every?: number; loop?: number; tracks: Record<string, number[]> }
 interface Moves { id: string; rest: Record<string, number>; moves: Record<string, Move> }
 interface Cast { parts: [string, unknown][]; acts: Record<string, unknown> }
 
@@ -62,6 +62,15 @@ describe("人形で動く20人の、絵と動きの表", () =>
             expect(times, at).toEqual([...new Set(times)].sort((a, b) => a - b)); expect(times[times.length - 1], at).toBeLessThanOrEqual(m.len * 120 + 1);
             if (m.loop) expect(apart(key, first, last), at).toBeLessThan(1.5);                    // くり返す待機は、終わりと始めが同じ
             else if (rest !== undefined && BODY.includes(key)) { expect(apart(key, first, rest), at).toBeLessThan(1.5); expect(apart(key, last, rest), at).toBeLessThan(1.5); }
+        }
+    });
+    it("待機は、ときどきする（every）か、ずっとくり返す（loop）かの、どちらか。どちらも無いと、ゲームでは息をするだけで、動かない", () =>
+    {
+        for (const { id, table } of all)
+        {
+            const m = table.moves.idle as Move;
+            expect(!!m.every !== !!m.loop, id).toBe(true);
+            if (m.every) expect(m.every, id).toBeGreaterThan(4);      // 人形を作るとき、布を落ち着かせる4秒（puppet.ts）より長い
         }
     });
     it("押してから当たるまでが長すぎない。攻撃は0.35秒まで（重い2人は0.46秒、つえを高く上げるユノは0.56秒。ユーザーの希望）", () =>
