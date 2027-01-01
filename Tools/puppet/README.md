@@ -18,7 +18,7 @@
 3. `node Tools/puppet/bake.mjs <id>`：動きの数字を作る（マネキンの動きを直したときも、これだけでよい）
 4. `node Tools/puppet/check.mjs <three が入った node_modules> 出す.png <id> all "*8" 190 8`：マネキンと上下に並べた絵を作って、目で見る
 5. `node tools/motion-check.mjs <id> all`：ゲームと同じ描き方のこまの一覧と、足のすべり・手の飛び・戻りのずれを見る
-6. ゲームを動かして、戦闘の画面で見る（部屋の光・敵に当たる所・体力の棒が減る瞬間は、ここでしか分からない）
+6. 戦闘の画面で見る（部屋の光・敵に当たる所・体力の棒が減る瞬間は、ここでしか分からない）。`node Tools/puppet/film/film.mjs` が、本物の画面を1こまずつ進めて60こま/秒の動画にする。`film/sheet.py` で、こまを1枚に並べて見る。場面（どのカードで、どの動きが出るか）は `film/scenes.ts`
 
 部品の絵か動きの数字を作り直したら、`index.json` のしるしも変わる（`bake.mjs` が書く）。しるしは、遊んでいる人のブラウザに古い絵が残らないようにする物で、ずれていると `tests/hero-art.test.ts` が止める。
 

@@ -1207,7 +1207,7 @@ const tookOf = (): "" | "guard" | "damage" => app.fxAct === "guard" ? "guard" : 
 
 /** その仲間たちが、左の何行目にいるか（上から 0。上の帯にいる自分は、数えない） */
 const rowAt = (ps: readonly number[]): number[] => { const rows = rowsOf(app.run as Run, ME); return ps.map(p => rows.indexOf(p)).filter(k => k >= 0); };
-/** 数字（ダメージ・守りなど）を浮かべ、自分の番の動き（own）か、敵の攻撃を始める。reply・from・cover＝敵の攻撃を受ける動きと、攻撃してくる敵の番号と、かばっている仲間。返すのは、当たるまでの秒数（own＝自分の攻撃。敵に当たらない動きは 0、show＝召喚獣の霊が現れるまで（自分の技の決まる所。獣が出てくる技は、帰るまで。動かなければ null）、foe＝敵の攻撃） */
+/** 数字（ダメージ・守りなど）を浮かべ、自分の番の動き（own）か、敵の攻撃を始める。reply・from・cover＝敵の攻撃を受ける動きと、攻撃してくる敵の番号と、かばっている仲間。返すのは、当たるまでの秒数（own＝自分の攻撃。敵に当たらない動きは 0、show＝召喚獣の霊が現れるまで（自分の技の決まる所。獣が出てくる技は、帰るまで。動かなければ null）、sec＝自分の動きの決まる所（回復や守りの技も。体力の棒が増えるのは、この時）、foe＝敵の攻撃） */
 function showFx(reply: Reply = tookOf(), from: readonly number[] = [], cover: readonly number[] = []): { own: number; show: number | null; sec: number; foe: Strike }
 {
     const e = document.getElementById("fx"), text = app.fx, mine = app.fxSide === "enemy", still = cut, move = own;

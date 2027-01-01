@@ -11,8 +11,9 @@ cd Tools/pose-guides/all20            # three@0.170.0 と esbuild の入った n
 node src/render.mjs <node_modules> <出す場所> check              # 数字の点検（手がとどかない・ひざが飛ぶ・床にめりこむ）
 node src/render.mjs <node_modules> <出す場所> sheet kiri,noa     # 1人1枚の、こまの一覧（EVEN=1 で同じ間隔、SEE=0.1,0.5 で好きな秒）
 node src/render.mjs <node_modules> <出す場所> video kiri attack  # 動画（60コマ/秒の mp4）と、表紙の絵
-python3 page/faces.py <ページの場所> && node page/make.mjs <node_modules> <動画の場所> <ページの場所>   # 確認ページ
+python3 page/faces.py <ページの場所> && node page/make.mjs <node_modules> <動画の場所> <ゲームの動画の場所> <ページの場所>   # 確認ページ
 ```
+ゲームの画面の動画は、`Tools/puppet/film/`（使い方は `film.mjs` の先頭）で先に撮っておく。足りない動画は、`make.mjs` が名前を出す。
 20人ぶんの動画は、3つ同時に作って13分ほど。1人ずつ（または種類ごと）に分けて作れる。種類は `revive` でも、案の番号つきの `revive1` でも選べる。
 
 ## ファイル
@@ -24,7 +25,7 @@ python3 page/faces.py <ページの場所> && node page/make.mjs <node_modules> 
 | `src/fx.mjs` | 光・けむり・的・仲間の影・獣（`pup` 子狼・`wolf` 狼・`hawk` 鷹・`bear` 熊）などの演出 |
 | `src/bones.mjs` | カルロの骨。ばらばらに散って、足から順にはまる。ほかの6本では使わない |
 | `src/doll.mjs`・`pen.mjs`・`soft.mjs`・`items.mjs`・`color.mjs` | 人形・線・布と髪・持ち物・色の描き方 |
-| `page/` | 確認ページ「20人の動き」のもと（`redo.json`＝作り直した動きと注文の言葉・3種類目の獣の選択肢、`go.json`＝さいごの質問の5つの選択肢） |
+| `page/` | 確認ページ「20人の動き」のもと（3回目：ゲームの画面の動画142本と、マネキンとの見くらべ）。`final.json`＝ゲームでは見え方がちがう動きの説明（`say`）・いつ出るか（`when`）・さいごの3つの質問（`ask`）。1回目と2回目の質問は git の記録にある |
 
 ## 動きの書き方
 こまは `[秒, 着き方, { 変える項目 }]`。着き方は `""` 止まる／`"f"` 通りすぎる／`"h"` 勢いよく着く／`"l"` 同じ速さ。項目の意味は `src/body.mjs` の始めに書いてある。長さは、身長170cmの体のメートル。描くときに身長に合わせて大きさが変わる。
