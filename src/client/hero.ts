@@ -8,6 +8,7 @@ import type { Beast } from "./pets";
 import type { Foe, Shake as Quake } from "./puppet";
 import { Relight } from "./relight";
 import { prefs, SHAKE } from "./settings";
+import { follow, hitOnly, readySounds } from "./sfx";
 import { HUD } from "./skin";
 import type { Mark } from "./spells";
 
@@ -120,6 +121,7 @@ function rigLoop(now: number): void
         rigLast = now;
         const n = Math.max(1, Math.round(dt * (rig.busy ? 240 : 120)));
         for (let i = 0; i < n; i++) rig.step(dt / n);
+        follow(rig.id, rig.moment, rig.herd);
         rig.draw();
         moveShade(rig.feet);
         // 描くのが追いつかず、こまの間隔がのび続けたら、一度だけ細かさを半分にする
@@ -142,7 +144,7 @@ function mountRig(box: HTMLElement, id: string): boolean
     if (!doll) { rig = null; return false; }
     const down = box.dataset.down === "1", fresh = !rigRaf || rig !== doll;      // fresh＝止まっていた（前の戦いから離れていた）か、見ている人が替わった
     rig = doll;
-    if (fresh) { doll.reset(); if (down) doll.fall(true); }      // もう倒れている人は、倒れる所は見せずに、寝かせておく
+    if (fresh) { readySounds(id); doll.reset(); if (down) doll.fall(true); }      // もう倒れている人は、倒れる所は見せずに、寝かせておく
     else if (down && !doll.down) quake(() => doll.fall());       // いま倒れた（命の献上など）
     else if (!down && doll.down) quake(() => doll.rise());       // 仲間によみがえらせてもらった
     box.classList.add("rig"); box.style.cssText = "";     // 広い枠の立ち絵（大鎌など）から替わるとき、枠を .hero の大きさに戻す
@@ -193,6 +195,7 @@ export interface Party { at?: [number, number] | undefined; foes?: readonly Mark
 export function playHero(name: string, { at, foes = [], raid = false, rows = [] }: Party = {}): number
 {
     const doll = rig;
+    if (doll && calm()) hitOnly(doll.id, doll.real(name), doll.hit(name));
     if (!doll || !canPlay(name)) return 0;
     doll.raid = raid; doll.rows = rows.map(k => [HUD.mateLeft, HUD.mateTop + k * HUD.mateStep, HUD.mateW, HUD.mateH]);
     quake(() => doll.play(name, foesOf(at, foes)));
@@ -219,7 +222,7 @@ export function fallHero(): void
 }
 
 /** 絵を先に読んでおく（最初の戦闘で待たせない） */
-export function preloadHero(id: string): void { void loadDoll(id, mountHero); preloadStand(id); }
+export function preloadHero(id: string): void { void loadDoll(id, mountHero); preloadStand(id); readySounds(id); }
 /** キャラを選ぶ画面：いま見ている人（first）の人形を先に、残りは前から順に1人ずつ読む（人形は20人で約5MBある。変更前は、全員ぶんをいっぺんに読みはじめて、見たい人が後まわしになった） */
 export function preloadHeroes(first: string, ids: readonly string[]): void
 {

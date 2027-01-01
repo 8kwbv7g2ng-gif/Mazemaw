@@ -48,7 +48,7 @@ export class Doll extends Puppet
     /** いちばん新しく呼んだ獣（呼ばない人は undefined） */
     get beast(): Beast | undefined { return CALLS[this.kind]; }
     /** 画面の側の呼び名から、動きの名前に */
-    private real(name: string): string { return name === "special" && this.kind ? this.kind : NAMES[name] ?? name; }
+    real(name: string): string { return name === "special" && this.kind ? this.kind : NAMES[name] ?? name; }
     override has(name: string): boolean { return super.has(this.real(name)); }
     /** 始めてから当たるまでの秒数。その動きが無ければ 0 */
     hit(name: string): number { return this.hits[this.real(name)] ?? 0; }

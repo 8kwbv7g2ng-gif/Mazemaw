@@ -37,6 +37,9 @@ for (const f of readdirSync("src/client/art/cards")) if (f.endsWith(".webp")) co
 // 戦闘で動く人の、部品の絵と動きの数字も同じ（場所の決め方は src/client/dolls.ts）
 mkdirSync("dist/assets/puppet", { recursive: true });
 for (const f of readdirSync("src/client/art/puppet")) if (f !== "index.json" && f !== "pets.json") copyFileSync("src/client/art/puppet/" + f, "dist/assets/puppet/" + f);
+// 効果音も同じ（場所の決め方は src/client/sfx.ts）
+mkdirSync("dist/assets/sfx", { recursive: true });
+for (const f of readdirSync("src/client/sfx")) if (f.endsWith(".mp3")) copyFileSync("src/client/sfx/" + f, "dist/assets/sfx/" + f);
 // パッシブの紋章も同じ（場所の決め方は src/client/crest.ts）
 mkdirSync("dist/assets/crests", { recursive: true });
 for (const f of readdirSync("src/client/art/crests")) if (f.endsWith(".webp")) copyFileSync("src/client/art/crests/" + f, "dist/assets/crests/" + f);

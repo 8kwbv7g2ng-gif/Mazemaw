@@ -56,6 +56,7 @@ import { musicChanged, playMusic, startMusic } from "./bgm";
 import { trackOf } from "./music";
 import { END, PLAY, prefs, TURN } from "./settings";
 import { closeSettings, escSettings, loadPrefs, openSettings, settingsOpen } from "./settingsview";
+import { sfxChanged, startSfx } from "./sfx";
 import { esc } from "./text";
 import restArt from "./art/rest.webp";      // たき火（tools/make-event-art.mjs で描いた）
 
@@ -1251,7 +1252,9 @@ const settingsHost = {
     {
         if (key === "shake") tryShake();                      // 変えたらすぐ、どうなるかを見せる
         else if (key === "dust") wakeBackdrop();
-        else if (key === "master" || key.startsWith("bgm") || key === "mute") musicChanged();
+        else if (key === "se") sfxChanged(true);
+        else if (key === "master") { musicChanged(); sfxChanged(prefs.bgm === 0); }      // 音楽が鳴っていれば、それで大きさが分かる
+        else if (key.startsWith("bgm") || key === "mute") musicChanged();
         else if (key === "turn") { if (prefs.turn !== TURN.off) flashTurn(); }
         else if (key === "left" || key === "play" || key === "watch") { app.ready = null; app.noAuto = false; render(); }
     },
@@ -1608,6 +1611,7 @@ export function start(stage: HTMLElement, rot: HTMLElement): void
     stageEl = stage; rotEl = rot;
     loadPrefs(stage);
     startMusic();
+    startSfx();
     addEventListener("keydown", e => { if (e.key === "Escape" && !e.repeat) onEsc(); });
     initHand(stage, handHost);
     stage.addEventListener("click", onClick);

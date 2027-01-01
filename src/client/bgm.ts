@@ -20,7 +20,8 @@ let ctx: AudioContext | null = null, out: GainNode | null = null, now: Playing |
 let mapAt = 0;                                             // 地図の曲を止めた所。戦いのたびに頭へ戻ると、いつも同じ所ばかり聞くことになるので、続きから流す
 const packed = new Map<Track, Promise<ArrayBuffer>>(), open = new Map<Track, Promise<AudioBuffer>>();
 
-const away = (): boolean => document.hidden || !document.hasFocus();
+/** ほかのアプリやタブを見ている（効果音も、これで黙る。sfx.ts） */
+export const away = (): boolean => document.hidden || !document.hasFocus();
 const quiet = (): boolean => volumeOf(prefs) === 0 || (prefs.mute && away());
 
 function fetched(track: Track): Promise<ArrayBuffer>

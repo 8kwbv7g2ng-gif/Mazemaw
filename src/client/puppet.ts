@@ -16,6 +16,8 @@ export interface Move { len: number; hit?: number; at?: number[]; take?: number;
 export interface Moves { id: string; per: number; tip: Record<string, number>; bones: Record<string, number[] | number[][]>; rest: Pose; moves: Record<string, Move> }
 /** 敵の攻撃を受ける動きの用意。sec＝始めてから、受けるまでの秒数、down＝始めてから、倒れきるまでの秒数（倒れない動きは 0）、at＝受ける場所（枠の座標。盾や武器。体で受けるなら無し） */
 export interface Take { sec: number; down: number; at?: V }
+/** いまの動き（音を合わせるため。sfx.ts）。name＝動きの名前（何もしていなければ空）、n＝何回めの動きか（同じ動きを続けて出したとき、音も始めから鳴らす）、t＝動きの中の秒、stop＝倒れたまま止まる秒 */
+export interface Moment { name: string; n: number; t: number; stop: number }
 /** 1つの瞬間の、関節の数字（項目の名前は bake.mjs） */
 export type Pose = Record<string, number>;
 type Arm = "R" | "L";
@@ -249,6 +251,7 @@ export class Puppet
     private rested = 0;                              // 何もしていない秒数（待っている間の動きを、ときどき入れるため）
     private from: Pose | null = null;                // 動きの途中で次の動きに入ったときの、始まりの姿勢
     private stop = Infinity;                         // 動きを、この秒で止める（倒れたまま）
+    private count = 0;                               // 何回、動きを始めたか
     private pose: Pose;
     private sk: Skeleton;
     private view: [number, number, number, number] = [0, 0, 260, 380];
@@ -342,6 +345,7 @@ export class Puppet
     set raid(on: boolean) { this.lamp.raid = on; }
     /** 番の終わりに来る獣（マリン。動き herd のときだけ） */
     set herd(list: readonly Comer[]) { this.lamp.herd = list; }
+    get herd(): readonly Comer[] { return this.lamp.herd; }
 
     /** メートルの原点（マネキンが立っている場所のまん中）の、枠での横の場所 */
     private get origin(): number { const hip = this.bone.hip?.[0] as V; return hip[0]; }
@@ -452,6 +456,7 @@ export class Puppet
 
     // ---- 動き ----
     get busy(): boolean { return this.name !== "" && this.mt < this.stop; }
+    get moment(): Moment { return { name: this.name, n: this.count, t: this.mt, stop: this.stop }; }
     /** 倒れている、または、倒れる所（起き上がらせるまで、そのまま） */
     get down(): boolean { return this.name !== "" && this.stop < Infinity; }
     has(name: string): boolean { return name in this.data.moves; }
@@ -484,7 +489,7 @@ export class Puppet
     play(name: string, foes: readonly Foe[] = []): void
     {
         if (!this.data.moves[name]) return;
-        this.from = this.name ? { ...this.pose } : null; this.name = name; this.mt = 0; this.stop = Infinity; this.rested = 0; this.lamp.rest = this.lamp.past = 0;
+        this.from = this.name ? { ...this.pose } : null; this.name = name; this.count++; this.mt = 0; this.stop = Infinity; this.rested = 0; this.lamp.rest = this.lamp.past = 0;
         this.foes = foes.map(f => ({ x: (f.x - this.origin) / M, y: (this.floor - f.y) / M, foot: (this.floor - f.foot) / M, half: f.half / M }));
         this.frame(this.cast.acts[name]?.wide ?? false);
     }
