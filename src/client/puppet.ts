@@ -25,12 +25,12 @@ type Item = "item" | "item2";
 /** 揺れる物（布・毛束・かばん・手にさげた物）。a・b＝根元と先（立ち絵の画素）、from＝どこに付くか、points＝曲がる所の数（1 なら、曲がらずに振れる）、down＝いつも真下へ垂れる、keep＝体の前へ回り込まない、limit＝1か所で曲がってよい角度。
  *  push＝足に押されて動く布（足の名前と、ももが上がった角度の何割だけ付いていくか）、late＝風の当たるずれ（秒）、flat＝横の線を回さずにずらす（上着のすそのように、幅の広い布）
  *  via＝立ち絵で曲がっている布の、途中の点（points は、via の数＋1 にする）
- *  grow＝長さが変わる布（巻物からほどけて垂れる地図）。書いた名前の動きの数字（0〜1）が、長さの割合
+ *  grow＝長さが変わる布（巻物からほどけて垂れる地図）。書いた名前の動きの数字（0〜1）が、長さの割合。名前の前に - を付けると、1から引いた数（keys に書いていない動きでは 0 になるので、ふだん出ている布は、こちらで書く）
  *  grab＝[腕, 姿勢の項目]。項目が 1 の間は、はしをその手がつかんでいて、根元から手まで張る
  *  lay＝体が寝たとき、床へ落ちて、うしろへ寝る布（風に流れている長いえり巻き。体といっしょに回すだけだと、寝たときに真上へ立ってしまう）
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
 export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string; lay?: boolean; grab?: [Arm, string] }
-/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
+/** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、wrap＝ひざ丈の布の、前の側を、足が深く曲がったときに、どれだけ足の向きに合わせて回すか（0〜1）、bare＝服の中の人（カルロの骨）。服がくずれ落ちても付いていかず、服を着せていくときは、まだ服の無い所にだけ見える、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
 export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; wrap?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
@@ -94,7 +94,7 @@ const turning = (k: string): boolean => /^(pa|ca|ha|Ra|La|itema|item2a|fRa|fLa|.
 
 /** 骨組みの、1つの瞬間の形。腕は s＝肩、e＝ひじ、w＝手首、g＝手のひら、a＝手の向き、bend＝ひじから先が、二の腕の向きから何度回っているか（−なら、手を上げる側） */
 export interface Skeleton { spine: Line; hip: V; pa: number; ca: number; head: V; ha: number; hf: number; puff: number; arm: Record<Arm, { s: V; e: V; w: V; g: V; a: number; bend: number }>; leg: Record<Leg, { h: V; k: V; a: V; t: V }>; item: Record<Item, { p: V; a: number; k: number; f: number }>; lines: Map<string, Line>; now: Pose }
-interface Part { n: string; fix: Fix; im: PartImage; first: number; count: number; from: number; spots: Spot[]; line: string; cloth: Cloth | null; half: number; legs: LegSpot[] | null; hang: number[] | null }
+interface Part { n: string; fix: Fix; im: PartImage; first: number; count: number; from: number; spots: Spot[]; line: string; cloth: Cloth | null; half: number; legs: LegSpot[] | null }
 /** 両足の間に張る布の、点ごとの付き方。R・L＝手前と奥の足の線に対する場所、a・b＝そこでの、もとの線の向き、k＝どれだけ奥の足に付くか、h＝どれだけ足に付くか（腰に近いほど 0） */
 interface LegSpot { R: Spot; L: Spot; a: number; b: number; k: number; h: number; q: Spot }
 /** 広いそでの垂れ方。a＝腕の向きから何度ずれて垂れているか、w＝その速さ */
@@ -298,7 +298,7 @@ export class Puppet
                 uv.push((im.uv[0] as number) + (im.uv[2] as number) * c / cols, (im.uv[1] as number) + (im.uv[3] as number) * r / rows);
                 if (r < rows && c < cols) { const j = base + r * (cols + 1) + c; idx.push(j, j + 1, j + cols + 1, j + 1, j + cols + 2, j + cols + 1); }
             }
-            return { n, fix, im, first: base, count: idx.length - from, from, spots, line, cloth, half: Math.max(8, Math.min(im.w, im.h) * 0.28), legs: on === "legs" ? this.between(spots) : null, hang: fix.sleeve !== undefined && l ? spots.map(q => angle(l, q[0])) : null };
+            return { n, fix, im, first: base, count: idx.length - from, from, spots, line, cloth, half: Math.max(8, Math.min(im.w, im.h) * 0.28), legs: on === "legs" ? this.between(spots) : null };
         });
         this.cloths = [...drapes.values()];
         this.verts = new Float32Array(uv.length); this.shadow = new Float32Array(uv.length); this.mat = new Float32Array(uv.length * 2);
