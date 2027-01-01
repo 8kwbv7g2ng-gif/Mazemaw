@@ -102,7 +102,9 @@ export function sample(c, time) {
   const p = {}, a = A.p, b = B.p, pa = pv?.p, nb = nx?.p;
   for (const k of Object.keys(b)) {
     const x0 = a[k], x1 = b[k]; if (x0 === undefined || typeof x1 === "string" || typeof x1 === "boolean" || x1 === null) { p[k] = u >= 1 ? x1 : x0 ?? x1; continue; }
-    p[k] = Array.isArray(x1) ? x1.map((q, j) => mix(x0[j], q, pa?.[k]?.[j], nb?.[k]?.[j])) : mix(x0, x1, pa?.[k], nb?.[k]);
+    // くり返しの継ぎ目：持ち物をくるりと回した動きは、終わりと始まりの角度が1周ちがう。同じ向きとして数えないと、構えに戻る所で、持ち物が行きすぎてから戻る（ベルタの待機・案1の槍）
+    const turn = k === "a" || k === "b", seam = (q, r) => turn && q !== undefined ? q + 360 * Math.round((r - q) / 360) : q;
+    p[k] = Array.isArray(x1) ? x1.map((q, j) => mix(x0[j], q, pa?.[k]?.[j], nb?.[k]?.[j])) : mix(x0, x1, c.loop && i === 0 ? seam(pa?.[k], x0) : pa?.[k], c.loop && i + 2 === n ? seam(nb?.[k], x1) : nb?.[k]);
   }
   const T = trunk(p, c.C);
   for (const h of ["R", "L"]) if (!(a[h + "w"] && b[h + "w"])) { const w = c.loop && !pv ? undefined : 0, fix = (q, r) => q && r ? q[0] + 360 * Math.round((r[0] - q[0]) / 360) : q?.[0], P0 = A[h], P1 = B[h], Pp = pv?.[h], Pn = nx?.[h], th = mix(P0[0], P1[0], fix(Pp, P0), fix(Pn, P1)), r = Math.max(0, mix(P0[1], P1[1], Pp?.[1], Pn?.[1])), z = mix(P0[2], P1[2], Pp?.[2], Pn?.[2]); p[h] = v.add(T["sh" + h], [Math.cos(th * D) * r, Math.sin(th * D) * r, z]); void w; }

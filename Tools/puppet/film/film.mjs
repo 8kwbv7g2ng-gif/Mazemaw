@@ -193,7 +193,8 @@ for (const [key, { save, act, before, rand, co }] of Object.entries(scenes))
         if (seen && (r[0] !== seen || (!r[2] && !r[3]))) { if (!ended) ended = i; if (i - ended >= TAIL * FPS) break; } else ended = 0;
     }
     ff.stdin.end(); await new Promise(ok => ff.on("close", ok));
-    writeFileSync(file + ".json", JSON.stringify({ fps: FPS, log }));
+    const herd = kind === "herd" ? await o.p.evaluate(() => HERO.rig().lamp.herd.map(({ kind, sec }) => ({ kind, sec }))) : undefined;      // どの獣が、何秒に当たるか（音を合わせるため）
+    writeFileSync(file + ".json", JSON.stringify({ fps: FPS, log, herd }));
     if (cover) { writeFileSync(file + ".jpg", cover); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", file + ".jpg", "-filter_complex", view + ",scale=640:-2[o]", "-map", "[o]", "-c:v", "libwebp", "-quality", "70", file + ".webp"]); unlinkSync(file + ".jpg"); }
     await o.ctx.close();
     console.log(`${seen === kind || (seen === "special" && kind.startsWith("special")) ? "" : "NG 別の動きが出た："}${key} ${seen} ${(n / FPS).toFixed(2)}秒 ${((Date.now() - at) / 1000).toFixed(0)}秒かかった ${(readFileSync(file + ".mp4").length / 1024).toFixed(0)}KB`);
