@@ -15,6 +15,5 @@
   "depth": true,
   "flags": ["shut"],
   "turn": 1,
-  "moves": { "attack": { "hit": 0.29 }, "magic": { "hit": 0.72 }, "guard": { "at": [0.54, 0.98], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "v": 1, "every": 11 }, "special": { "hit": 1.02 }, "revive": { "take": 0.06, "down": 1.05 } },
-  "trial": { "idle1": { "v": 1, "every": 11 }, "idle2": { "v": 2, "every": 9 }, "idle3": { "v": 3, "every": 11 }, "idle4": { "v": 4, "every": 11 }, "idle5": { "v": 5, "every": 11 } }
+  "moves": { "attack": { "hit": 0.29 }, "magic": { "hit": 0.72 }, "guard": { "at": [0.54, 0.98], "hit": 0.27 }, "damage": { "hit": 0.05 }, "idle": { "every": 11 }, "special": { "hit": 1.02 }, "revive": { "take": 0.06, "down": 1.05 } }
 }

@@ -12,8 +12,6 @@ const capOn = (q: Pose): boolean => (q.hk ?? 0) < 0.01, capOff = (q: Pose): bool
 const usual = (q: Pose): boolean => capOn(q) && worn(q) && Math.abs(q.spec ?? 0) < 0.06, nude = (q: Pose): boolean => !usual(q);
 /** 奥の手を、体の手前へのばしているとき（束から地図を引き出す）は、ひじから先だけを、体の手前に描く */
 const near = (q: Pose): boolean => (q.Lz ?? 0) > 0.1, far = (q: Pose): boolean => !near(q), points = (q: Pose): boolean => (q.ptL ?? 0) > 0.5, holds = (q: Pose): boolean => (q.hide2 ?? 1) < 0.5;
-/** 待機の案だけで使う物：cmp＝羅針盤をのせた手、scr＝ひもで結んだ地図。案が選ばれなければ、parts/vio.json・vio.json の同じ名前といっしょに消す */
-const compass = (q: Pose): boolean => (q.cmp ?? 0) > 0.5, tied = (q: Pose): boolean => (q.scr ?? 0) > 0.5;
 /** 腕の絵は2通り：立ち絵の、ひじを深く曲げた腕（80度くらい）と、まっすぐのばした腕（long）。ひじがこの角度より開いたときと、立ち絵と反対の側へ曲がったときは、のばした腕にする（曲げた腕の絵を開くと、ひじの先の布が、角のように飛び出す） */
 const OPEN = { R: 96, L: 80 }, open = (k: "R" | "L") => (_: Pose, s: Skeleton): boolean => { const a = s.arm[k], u = [a.s[0] - a.e[0], a.s[1] - a.e[1]] as const, v = [a.w[0] - a.e[0], a.w[1] - a.e[1]] as const; return u[0] * v[1] > u[1] * v[0] === false || (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1) < Math.cos(OPEN[k] * Math.PI / 180); };
 /** のばした腕の絵は、上の側に光が当たっている。うしろ・下へ向けたときは、上下を返した絵（long2）にする */
@@ -73,11 +71,9 @@ export const VIO: Cast = {
         ["upper-b", { on: "L", seg: 0, fabric: 0.4, when: bent("L") }],
         ["long-u", { on: "L", as: "L5", seg: 0, fabric: 0.3, when: upper(false) }],
         ["long2-u", { on: "L", as: "L6", seg: 0, fabric: 0.3, when: upper(true) }],
-        ["fold", { on: "item2", when: q => far(q) && holds(q) && !tied(q) }],
-        ["scroll", { on: "item2", when: q => far(q) && holds(q) && tied(q) }],
+        ["fold", { on: "item2", when: q => far(q) && holds(q) }],
         ["hand-b", { on: "handL", when: q => far(q) && !points(q) }],
-        ["point", { on: "handL", as: "L2", when: q => far(q) && points(q) && !compass(q) }],
-        ["comp", { on: "handL", as: "L2", when: q => far(q) && points(q) && compass(q) }],
+        ["point", { on: "handL", as: "L2", when: q => far(q) && points(q) }],
         ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: (q, s) => far(q) && bent("L")(q, s) }],
         ["long-f", { on: "L", as: "L3", seg: 1, fabric: 0.3, when: (q, s) => far(q) && fore("L", false)(q, s) }],
         ["long2-f", { on: "L", as: "L4", seg: 1, fabric: 0.3, when: (q, s) => far(q) && fore("L", true)(q, s) }],
@@ -102,8 +98,7 @@ export const VIO: Cast = {
         ["tatter", { on: { from: "item", a: [182, 504.7], b: [170, 620.7], points: 2, stiff: 240, drag: 8, wind: 40, flutter: 0.8, down: true, limit: 14, flat: true, grow: "mh" }, when: q => (q.mh ?? 0) > 0.03 }],
         ["tube", { on: "item" }],
         ["rolls", { on: "item" }],
-        ["fold", { on: "item2", when: q => near(q) && holds(q) && !tied(q) }],
-        ["scroll", { on: "item2", when: q => near(q) && holds(q) && tied(q) }],
+        ["fold", { on: "item2", when: q => near(q) && holds(q) }],
         ["hand-b", { on: "handL", when: near }],
         ["fore-b", { on: "L", seg: 1, fabric: 0.3, when: (q, s) => near(q) && bent("L")(q, s) }],
         ["long-f", { on: "L", as: "L3", seg: 1, fabric: 0.3, when: (q, s) => near(q) && fore("L", false)(q, s) }],
