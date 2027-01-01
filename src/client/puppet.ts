@@ -331,8 +331,13 @@ export class Puppet
     }
     /** いましている動きの、画面の揺れ */
     get quake(): Shake[] { return (this.cast.acts[this.name]?.shake ?? []).flatMap(q => q.t >= this.mt && q.t < this.stop ? [{ ...q, t: q.t - this.mt }] : []); }
-    /** いっしょに戦っている仲間の数（光をもらう仲間の影を、この人数だけ出す）と、敵に攻撃されている所か（キリの特技の、赤い刃を出すか） */
-    set mates(n: number) { this.lamp.mates = n; }
+    /** 技の光をもらう仲間の、左の行の場所（800×450 の画面の中の [左, 上, 幅, 高さ]） */
+    set rows(list: readonly (readonly [number, number, number, number])[])
+    {
+        const k = PLACE.k * M;
+        this.lamp.rows = list.map(([x, y, w, h]) => [(x + w / 2 - PLACE.left) / k - this.origin / M, this.floor / M - (y + h / 2 - PLACE.top) / k, w / 2 / k, h / 2 / k]);
+    }
+    /** 敵に攻撃されている所か（キリの特技の、赤い刃を出すか） */
     set raid(on: boolean) { this.lamp.raid = on; }
 
     /** メートルの原点（マネキンが立っている場所のまん中）の、枠での横の場所 */
@@ -447,6 +452,8 @@ export class Puppet
     /** 倒れている、または、倒れる所（起き上がらせるまで、そのまま） */
     get down(): boolean { return this.name !== "" && this.stop < Infinity; }
     has(name: string): boolean { return name in this.data.moves; }
+    /** 動きの長さ（秒） */
+    long(name: string): number { return this.data.moves[name]?.len ?? 0; }
     reset(): void { this.name = ""; this.from = null; this.stop = Infinity; this.rested = 0; this.frame(false); }
     /** 倒れる：蘇生の動きの、倒れきった所で止める。now＝倒れる所は見せずに、もう倒れている。倒れきるまでの秒数を返す（倒れる動きが無い人は 0） */
     fall(now = false): number
@@ -572,10 +579,11 @@ export class Puppet
         this.wide = wide; this.view = [(x - PLACE.left) / k, (y - PLACE.top) / k, w / k, h / k];
         c.width = Math.round(w * PX * half); c.height = Math.round(h * PX * half);
         c.style.cssText = "position:absolute;left:" + (x - PLACE.left) + "px;top:" + (y - PLACE.top) + "px;width:" + w + "px;height:" + h + "px;max-width:none";
-        if (c.parentElement) c.parentElement.style.zIndex = wide ? "6" : "";      // 敵に当たる光は、敵の手前に出す
+        if (c.parentElement) this.mounted(c.parentElement);
         this.relight.body = [(this.cast.tall[0] - this.view[1]) / this.view[3], (this.cast.tall[1] - this.view[1]) / this.view[3]];
     }
-    mounted(box: HTMLElement): void { box.style.zIndex = this.wide ? "6" : ""; }
+    /** 敵に当たる光は、敵（2まで）の手前に出す。上の帯と、左の仲間の行（.pl は 4）よりは、うしろ（変更前は 6 で、技の間、仲間の名前と体力に、武器と光が重なった） */
+    mounted(box: HTMLElement): void { box.style.zIndex = this.wide ? "3" : ""; }
 
     /** 骨の形に合わせて、すべての頂点の場所を決める。live＝いまの体（布は物理のとおり・シワも出す）。残像では、布は構えの形のまま動かす */
     private place(s: Skeleton, o: Pose, out: Float32Array, live: boolean): void

@@ -56,6 +56,10 @@ export const YUNO: Cast = {
 //FIX// C.blush ==> C.white
 //FIX// H[i] ==> (H[i] as number)
 //FIX// X = [-1.2, -0.66, 0.98], H = [1.75, 1.6, 1.68]; ==> crew = f.crew([[-0.66, 1.6], [-1.2, 1.75], [0.98, 1.68]], 1.5);
-//FIX// X.forEach((x: number, i: number) => { ==> crew.forEach(([x, h], i) => {
-//FIX// f.friend(x, (H[i] as number), ==> if (f.mates) f.friend(x, h,
+//FIX// X.forEach((x: number, i: number) => { ==> crew.forEach((m, i) => { const { x, h } = m;
+//FIX// f.friend(x, (H[i] as number), ==> f.friend(m,
+//FIX// ? C.sprout : C.dust); if (on > 0.02) { ==> ? C.sprout : C.dust); f.row(m, C.sprout, on); if (!m.row && on > 0.02) {
+//FIX// const to: P3 = [x, (H[i] as number) * 0.8, 0.2], ==> const to = f.spot(m, 0.8, 0.2),
+//FIX// f.star(q, [x, (H[i] as number) * 0.8, 0.3], ==> f.star(q, f.spot(m, 0.8),
+//FIX// f.shock(q, 0.34, [x, (H[i] as number) * 0.62, 0.2], ==> f.shock(q, 0.34, f.spot(m, 0.62, 0.2),
 //FIX// (H[i] as number) ==> h

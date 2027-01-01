@@ -3,7 +3,7 @@
 // 特技を出すカードの分け方は、Code の案（仮）。「その人が得意なカードを出したとき」に、その人らしい技が出るようにした
 import {
     type Action, type ActiveFx, type Battle, type Card, type CardDef, type Note,
-    effDef, foeSt, intentOf, isBetCard, isBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, liveFoes, passiveSum, skillNow,
+    alive, effDef, foeSt, intentOf, isBetCard, isBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, liveFoes, nextAtkOf, passiveSum, skillNow,
 } from "../core";
 import { hasReel } from "./fightshow";
 
@@ -41,32 +41,51 @@ export const SKILLS: Readonly<Record<string, Skill>> = {
 };
 /** マリンの獣は、呼ぶたびに変わる（dolls.ts）。カードの名前に獣の名前があるときだけは、その獣にする（special1＝狼、special2＝鷹、special3＝熊） */
 const BEAST: Readonly<Record<string, string>> = { 子狼: "special1", 大鷲: "special2", 天翔ける王: "special2" };
+/** 呼んだ獣が、動きの中に出てきて、終わりに帰っていくか。召喚獣の霊（beast.ts）は、その獣が帰ってから現れる（いっしょに出ると、2匹に見える） */
+export const callsBeast = (id: string, name: string): boolean => id === "marin" && name.startsWith("special");
 
-/** カードを出す・ボタンを押す前の写し。ルールは状態をその場で書きかえるので、動きを選ぶのに要る分だけ、先に覚えておく。arm＝構えていたパッシブ、foe＝狙った敵、bled＝その敵が、もう出血していた、round＝何ラウンドめか */
-export interface Was { card?: Card; skill?: ActiveFx; arm: readonly string[]; foe: number; bled: boolean; round: number }
+/** カードを出す・ボタンを押す前の写し。ルールは状態をその場で書きかえるので、動きを選ぶのに要る分だけ、先に覚えておく。arm＝構えていたパッシブ、foe＝狙った敵、bled＝その敵が、もう出血していた、round＝何ラウンドめか、mates＝いっしょに戦っている仲間が持っている物（holdOf） */
+export interface Was { card?: Card; skill?: ActiveFx; arm: readonly string[]; foe: number; bled: boolean; round: number; mates: Readonly<Record<number, readonly number[]>> }
+/** その人が、いま持っている良い物：体力・守り・エネルギー・手札の枚数・攻撃と守りの＋・次の攻撃の＋・受け流し・成功率の＋・毎番の守り・敵の攻撃が半分になる番 */
+function holdOf(b: Battle, q: number): number[]
+{
+    const s = b.st[q], n = b.bonus?.[q];
+    return [b.hp[q] ?? 0, s?.block ?? 0, s?.energy ?? 0, s?.hand.length ?? 0, n?.a ?? 0, n?.g ?? 0, nextAtkOf(b, q), b.parry?.includes(q) ? 1 : 0, b.luck?.[q] ?? 0, b.gAll ?? 0, b.half ?? 0];
+}
 export function wasOf(b: Battle, me: number, a: Action, foe: number): Was | null
 {
     const s = b.st[me], card = a.t === "card" ? s?.hand[a.i] : undefined, skill = a.t === "skill" ? a.k : undefined;
-    return card || skill ? { ...(card ? { card } : {}), ...(skill ? { skill } : {}), arm: [...(s?.pst?.arm ?? [])], foe, bled: (foeSt(b, foe).bleed ?? []).length > 0, round: b.turn } : null;
+    const mates = Object.fromEntries(b.ps.filter(q => q !== me).map(q => [q, holdOf(b, q)]));
+    return card || skill ? { ...(card ? { card } : {}), ...(skill ? { skill } : {}), arm: [...(s?.pst?.arm ?? [])], foe, bled: (foeSt(b, foe).bleed ?? []).length > 0, round: b.turn, mates } : null;
+}
+/**
+ * 効き目をもらった仲間（左の行が光る。hero.ts）。1人だけを回復するカードで、みんなが光ると、だれに効いたか分からなくなるので、前とくらべて、何かが増えた人だけにする。
+ * かばうカードと、毎番みんなを回復するカードは、出したときには数が増えないが、みんなのための物なので全員。トモエ（阿吽の呼吸）は、この番に先に攻撃していた人の刃を合わせるので、その人も
+ */
+function giftsOf(id: string, was: Was, now: Battle | null, me: number): number[]
+{
+    if (!now) return [];
+    const d = effDef(was.card), all = !!(d?.taunt || d?.power?.regen);
+    return alive(now).filter(q => q !== me && (all || (id === "tomoe" && !!now.atkd?.includes(q)) || holdOf(now, q).some((n, i) => n > (was.mates[q]?.[i] ?? 0))));
 }
 
-/** 自分の番にする動き。name＝動きの名前（""＝動かない）、foes＝当てる敵の番号、hits＝敵に当たる（ダメージの数字などを、当たる瞬間に出す）、once＝1ターンに1回だけの特技を使った */
-export interface Own { name: string; foes: number[]; hits: boolean; once: boolean }
-const STILL: Own = { name: "", foes: [], hits: false, once: false };
+/** 自分の番にする動き。name＝動きの名前（""＝動かない）、foes＝当てる敵の番号、hits＝敵に当たる（ダメージの数字などを、当たる瞬間に出す）、once＝1ターンに1回だけの特技を使った、gifts＝特技の光をもらう仲間 */
+export interface Own { name: string; foes: number[]; hits: boolean; once: boolean; gifts: number[] }
+const STILL: Own = { name: "", foes: [], hits: false, once: false, gifts: [] };
 
 /** 出したカードと、その結果から、自分の番の動きを選ぶ。was＝出す前の写し（アイテムなら無し）、now＝出したあとの戦い（終わっていれば null）、spent＝この番に、もう1ターンに1回の特技を使った */
 export function ownMove(id: string, was: Was | null, now: Battle | null, me: number, fx: Note["fx"], spent: boolean): Own
 {
     if (now && (now.hp[me] ?? 0) <= 0) return STILL;                    // 命の献上：自分が倒れる（倒れる動きは hero.ts が始める）
     const skill = SKILLS[id], on = fx?.side === "enemy", hit = fx?.foes ?? [];
-    if (!was) return on ? { name: fx.act === "cast" ? "cast" : "attack", foes: hit, hits: hit.length > 0, once: false } : STILL;      // 敵に当てるアイテム
+    if (!was) return on ? { ...STILL, name: fx.act === "cast" ? "cast" : "attack", foes: hit, hits: hit.length > 0 } : STILL;      // 敵に当てるアイテム
     const d = effDef(was.card), s: Shown = { dmg: on && /－\d/.test(fx.text), bled: was.bled };
-    if (was.skill) return skill?.button === was.skill && isInstant(was.skill) ? { ...STILL, name: "special" } : STILL;      // 構えるだけのボタンでは、まだ動かない
+    if (was.skill) return skill?.button === was.skill && isInstant(was.skill) ? { ...STILL, name: "special", gifts: giftsOf(id, was, now, me) } : STILL;      // 構えるだけのボタンでは、まだ動かない
     // 毒などを付けただけのカードは、付けた敵に向ける
     const ail = !!d && !s.dmg && isStatusCard(d), foes = s.dmg ? hit : ail ? [was.foe, ...(d.aoe && now ? liveFoes(now).filter(i => i !== was.foe) : [])] : [], hits = foes.length > 0;
     const armed = !!skill?.button && was.arm.includes(skill.button) && (now ? !(now.st[me]?.pst?.arm ?? []).includes(skill.button) : s.dmg);
-    if (armed || (d && skill?.card(d, s) && !(skill.once && spent))) return { name: (id === "marin" && BEAST[d?.summon?.name ?? ""]) || "special", foes, hits, once: !armed && !!skill?.once };
-    return on || ail ? { name: d ? "cast" : "attack", foes, hits, once: false } : STILL;
+    if (armed || (d && skill?.card(d, s) && !(skill.once && spent))) return { name: (id === "marin" && BEAST[d?.summon?.name ?? ""]) || "special", foes, hits, once: !armed && !!skill?.once, gifts: giftsOf(id, was, now, me) };
+    return on || ail ? { ...STILL, name: d ? "cast" : "attack", foes, hits } : STILL;
 }
 
 // ---------- 敵の番 ----------
@@ -79,6 +98,7 @@ export interface Ready
     parry: boolean; ret: boolean;         // 受け流す／受け流して、力を返す
     back: boolean;                        // やり返す（反撃・倍返し・痛み返しなど）
     chip: boolean;                        // 番の終わりに、自分の攻撃が出る（鉄壁の拳・さいころ）
+    cover: number[];                      // かばっている仲間（「不動」の盾のうしろ。左の行が光る）
     used: readonly string[]; last: boolean;      // もう使った「1戦に1回」のパッシブと、まだ残っている「最後の灯」
 }
 export function readyOf(b: Battle, who: number): Ready
@@ -87,7 +107,7 @@ export function readyOf(b: Battle, who: number): Ready
     const parry = !!b.parry?.includes(who), counter = (b.counter?.[who] ?? 0) > 0, ret = parry && (!!b.parryRet?.includes(who) || v("parryReturn") > 0 || v("parryHit") > 0 || counter);
     return {
         foes, big: foes.length > 1 || foes.some(i => skillNow(b, i) !== null), wall: v("halfPct") > 0 && (s?.block ?? 0) >= v("halfMin"), parry, ret,
-        back: ret || counter || (b.mult?.[who] ?? 0) > 0 || v("thorns") > 0 || v("reflect") > 0, chip: v("endAtk") > 0 || (s?.pwx?.endAtk ?? 0) > 0 || v("dicePct") > 0,
+        back: ret || counter || (b.mult?.[who] ?? 0) > 0 || v("thorns") > 0 || v("reflect") > 0, chip: v("endAtk") > 0 || (s?.pwx?.endAtk ?? 0) > 0 || v("dicePct") > 0, cover: b.taunt === who ? alive(b).filter(q => q !== who) : [],
         used: [...(s?.pst?.used ?? [])], last: !!s?.pwx?.last,
     };
 }

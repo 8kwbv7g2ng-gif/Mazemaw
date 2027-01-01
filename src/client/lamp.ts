@@ -51,6 +51,10 @@ export interface Prop { n: string; p: V; a: number; s: number; sx: number; alpha
 export interface Pet { kind: Beast; x: number; y: number; q: Gait; front: boolean }
 /** 当てる敵。from＝マネキンの的の場所、x・y＝当てる場所、foot＝足もとの高さ、half＝はばの半分 */
 export interface Aim { from: number; x: number; y: number; foot: number; half: number }
+/** 仲間の行の場所（m）：まん中の横と高さ、幅の半分、高さの半分 */
+export type Row = readonly [number, number, number, number];
+/** 光をもらう人。x＝立つ場所、h＝背の高さ。row＝画面の左の行にいる仲間、shade＝影を立てて見せる仲間（どちらも無ければ、自分） */
+export interface Mate { x: number; h: number; row?: Row; shade?: boolean }
 
 export class Lamp
 {
@@ -64,8 +68,8 @@ export class Lamp
     pass = 0;
     /** 当てる敵がいないときの、マネキンの的の場所（はずれた運まかせ・獣を呼んだだけのカード）。そのまわりには、当たった光を出さない */
     blank: number | null = null;
-    /** いっしょに戦っている仲間の数。光をもらう仲間の影を、この人数だけ出す（動きだけを見るときは、いつも3人） */
-    mates = 3;
+    /** 技の光をもらう仲間の、画面の左の行の場所（もらう仲間がいなければ、空）。null＝行が無い所で、動きだけを見るとき（仲間の影を立てる） */
+    rows: readonly Row[] | null = null;
     /** 敵に攻撃されている所か（キリの特技「残像」だけが使う。自分の番に出すときは、敵の刃が無い） */
     raid = true;
     /** 倒れたまま、動きを止めてからの秒数。当たりの星やほこりは、体が止まっても、これで消えていく */
@@ -395,10 +399,41 @@ export class Lamp
             for (let j = 0; j < 3; j++) { const q = move(p, d * 0.17 * n * k + (rnd(i * 3 + j) - 0.5) * 0.07, -(0.018 + 0.03 * rnd(i + j * 5)) * k * (j % 2 ? 0.3 : 1)); this.dash(p, q, 0.012 * n * (1 - j * 0.28), 0.01 * n * (1 - (j + 1) * 0.3), c, a * 0.9, false, 2); p = q; }
         } });
     }
-    /** 光をもらう人の [場所, 背の高さ]。仲間がいれば、その人数だけ。いなければ、me（自分の背の高さ）を書いた技は、自分がもらう */
-    crew(at: readonly (readonly [number, number])[], me = 0): readonly (readonly [number, number])[] { return this.mates ? at.slice(0, this.mates) : me ? [[0, me]] : []; }
-    /** 光をもらう仲間の影。x＝場所、h＝背の高さ */
-    friend(x: number, h: number, a = 0.5, c: string = C.dust): void
+    /**
+     * 光をもらう人たち。ゲームの画面では、左の行にいる仲間。もらう仲間がいなければ、me（自分の背の高さ）を書いた技は、自分がもらう。
+     * 動きだけを見るときは、at（[場所, 背の高さ]）に影を立てる（ゲームの画面では、左の行に重なって、名前と体力が読めなくなった）
+     */
+    crew(at: readonly (readonly [number, number])[], me = 0): readonly Mate[]
+    {
+        if (!this.rows) return at.map(([x, h]) => ({ x, h, shade: true }));
+        return this.rows.length ? this.rows.map(row => ({ x: row[0] + row[2], h: row[1], row })) : me ? [{ x: 0, h: me }] : [];
+    }
+    /** その人の、光が当たる場所。k＝背の高さの何割か。行にいる仲間なら、行の右のはし */
+    spot(m: Mate, k: number, z = FRONT): P3 { return [m.x, m.row ? m.h : m.h * k, z]; }
+    /** 仲間の行が光る（行にいない人には、何もしない）。行の絵は、この光より手前にあるので、ふちの外だけが見える */
+    row(m: Mate, c: string, a: number): void
+    {
+        if (!m.row || a <= 0.02) return;
+        const [x, y, w, h] = m.row, r = 0.08, l = this.list(-1, 2);
+        const box = (o: number): V[] => ([[w - r, h - r, 0], [r - w, h - r, 90], [r - w, r - h, 180], [w - r, r - h, 270], [w - r, h - r, 360]] as const).flatMap(([cx, cy, from]) => Array.from({ length: from === 360 ? 1 : 7 }, (_, i): V => { const u = (from + i * 15) * D; return [x + cx + Math.cos(u) * (r + o), y + cy + Math.sin(u) * (r + o)]; }));
+        // ふちから外へ、なめらかに消える光
+        for (const [o0, a0, o1, a1] of [[0, 0.75, 0.08, 0.34], [0.08, 0.34, 0.22, 0]] as const)
+        {
+            const p = box(o0), q = box(o1);
+            for (let i = 0; i < p.length - 1; i++) for (const [s, j, k] of [[p, i, a0], [p, i + 1, a0], [q, i, a1], [q, i, a1], [p, i + 1, a0], [q, i + 1, a1]] as const) { const v = s[j] as V; this.put(l, v[0], v[1], 0, 0, 0, c, a * k, true); }
+        }
+        this.band(box(0.028), box(-0.02), -1, 3, c, a, false);
+    }
+    /** 光がともる。行にいる仲間は、行が光る。ほかの人は、体のうしろが光って、粒がのぼる */
+    bless(m: Mate, c: string, a: number): void
+    {
+        if (m.row) { this.row(m, c, a); return; }
+        this.glow([m.x, 0.9, -0.1], 0.75, c, a * 0.72, false, 1.2); this.rise(m.x, 0.5, 8, 1.6, c, a, m.x * 10, 1.2);
+    }
+    /** 光をもらう仲間の影（影を立てて見せるときだけ） */
+    friend(m: Mate, a = 0.5, c: string = C.dust): void { if (m.shade) this.figure(m.x, m.h, a, c); }
+    /** 人の形をした光・影。x＝場所、h＝背の高さ */
+    figure(x: number, h: number, a = 0.5, c: string = C.dust): void
     {
         const arc = (y: number, r: number, from: number, to: number): V[] => Array.from({ length: 25 }, (_, i): V => { const u = (from + (to - from) * i / 24) * D; return [Math.cos(u) * r, y + Math.sin(u) * r]; });
         this.poly([x, h * 0.36, -0.3], [...arc(h * 0.26, h * 0.12, 0, 180), ...arc(0.1 - h * 0.36, h * 0.085, 180, 360)], c, a, false, 1); this.poly([x, h * 0.86, -0.3], arc(0, h * 0.085, 0, 360), c, a, false, 1);

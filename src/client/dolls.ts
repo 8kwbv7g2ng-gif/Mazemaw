@@ -48,6 +48,7 @@ export class Doll extends Puppet
     /** 始めてから当たるまでの秒数。その動きが無ければ 0 */
     hit(name: string): number { return this.hits[this.real(name)] ?? 0; }
     override take(name: string): Take { return super.take(this.real(name)); }
+    override long(name: string): number { return super.long(this.real(name)); }
     override play(name: string, foes: readonly Foe[] = []): void
     {
         // どの獣が来るかは、呼ぶたびに変わる（ユーザーの希望）。同じ獣は続けない。見た目だけなので、ルールの乱数（種つき）は使わない

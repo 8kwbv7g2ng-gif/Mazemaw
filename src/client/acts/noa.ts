@@ -64,7 +64,7 @@ export const NOA: Cast = {
             light: (f, b) =>
             {
                 const hit = [0.66, 0.86, 1.08], at: P3[] = [[1.42, 1.78, 0.45], [1.42, 0.82, 0.45], [1.42, 1.3, 0.45]], g = 1 - (1 - f.k(0.24, 0.46)) ** 3, bump = hit.reduce((a: number, h: number) => a + (f.t > h ? Math.exp(-(f.t - h) * 9) : 0), 0), a = f.on(0.24, 1.8, 0.1);
-                f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08)); f.shock(0.24, 0.5, [0.66, 0.05, 0.35], 1, C.azure, 0.22); f.crack(0.24, 0.66, 1.1); f.dust(0.24, 0.66, 1.3);
+                f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach((m, i) => { f.friend(m, 0.5 - i * 0.08); f.row(m, C.azure, a); }); f.shock(0.24, 0.5, [0.66, 0.05, 0.35], 1, C.azure, 0.22); f.crack(0.24, 0.66, 1.1); f.dust(0.24, 0.66, 1.3);
                 f.wall([1.24, 1.3 * (0.35 + 0.65 * g), 0.35], TOWER, 1.34 * (0.35 + 0.65 * g), C.azure, a * (0.92 + bump * 0.5), 0.98); f.circle(-0.3, 1.45, C.azure, a * 0.75, f.t * 0.5); f.rise(-0.3, 2.4, 12, 1.7, C.steel, a * 0.7, 8, 0.7);
                 hit.forEach((h: number, i: number) => { f.star(h, [(at[i] as P3)[0] - 0.02, (at[i] as P3)[1], 0.6], i === 2 ? 1.8 : 1.3, C.steel); f.shock(h, 0.32, [1.3, (at[i] as P3)[1], 0.5], i === 2 ? 0.9 : 0.6, C.white, 1, 0.45); });
             },

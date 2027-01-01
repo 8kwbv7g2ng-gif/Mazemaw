@@ -89,9 +89,9 @@ export const TOBI: Cast = {
             wide: true,
             light: (f, b) =>
             {
-                const t = f.t, crew = f.crew([[-1.05, 1.55], [-1.6, 1.75]], 1.6), dx = f.mates ? 0 : 1.3; if (f.mates) crew.forEach(([x, h], i) => f.friend(x, h, 0.5 - i * 0.08));
+                const t = f.t, crew = f.crew([[-1.05, 1.55], [-1.6, 1.75]], 1.6), dx = crew.some(m => m.shade) ? 0 : 1.3; crew.forEach((m, i) => f.friend(m, 0.5 - i * 0.08));
                 for (let i = 0; i < 16; i++) { const t0 = 1.42 + rnd(i) * 0.55, k = f.k(t0, t0 + 0.75); if (k <= 0 || k >= 1) continue; const x = dx - 1.95 + 1.35 * rnd(i + 5), y = 2.15 - 1.75 * k * k - 0.15 * k, a = clamp(k * 6) * clamp((1 - k) * 4); if (i % 3) f.twinkle([x, y, 0.4], 0.055 + 0.03 * rnd(i + 2), C.sun, a, t * 260 + i * 40); else f.clover([x + Math.sin(t * 5 + i) * 0.05, y, 0.4], 0.085, a, Math.sin(t * 6 + i) * 24); }
-                for (const [x] of crew) { const g = f.on(1.7, 2.75, 0.25); f.glow([x, 0.9, -0.1], 0.75, C.sun, g * 0.75, false, 1.2); f.rise(x, 0.5, 8, 1.6, C.sun, g, x * 10, 1.2); }
+                for (const m of crew) f.bless(m, C.sun, f.on(1.7, 2.75, 0.25));
                 for (let i = 0; i < 4; i++) { const bb = [0.42, 0.7, 0.98, 1.26][i] as number, k = f.k(bb - 0.04, bb + 0.34), s = i % 2 ? -1 : 1; if (k > 0 && k < 1) f.note([s * 0.3 + 0.1, 1.62 + k * 0.28, 0.5], 0.12, i % 2 ? C.rose : C.moss, Math.sin(k * 3.14), k * 6); }
             },
         },

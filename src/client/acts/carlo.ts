@@ -101,7 +101,7 @@ export const CARLO: Cast = {
             light: (f, b) =>
             {
                 const x = 1.32, a = f.on(0.36, 2.45, 0.14), k = f.k(1.2, 1.75); f.circle(x, 0.74, C.sky, a, f.t * 1.6); f.circle(x, 0.5, C.azure, a * 0.8, -f.t * 2.2); f.glow([x, 0.3, 0], 0.9, C.azure, a * 0.5, false, 0.9);
-                f.beam(x, 0.95, 2.4, C.sky, f.on(1.15, 2.4, 0.25) * 0.8); if (k > 0) f.friend(x, 0.55 + 1.1 * (1 - (1 - k) ** 2), 0.75 * a + 0.1, C.steel);
+                f.beam(x, 0.95, 2.4, C.sky, f.on(1.15, 2.4, 0.25) * 0.8); if (k > 0) f.figure(x, 0.55 + 1.1 * (1 - (1 - k) ** 2), 0.75 * a + 0.1, C.steel);
                 for (let i = 0; i < 9; i++) { const q = (f.t * 0.9 + i / 9) % 1, u = i / 9 * 6.283 + f.t; f.flame([x + Math.cos(u) * 0.62 * (1 - q * 0.4), 0.1 + q * 1.5, 0.3 + Math.sin(u) * 0.1], 0.055 * (1 - q * 0.5), C.azure, a * Math.sin(q * 3.14), i); }
             },
         },

@@ -124,3 +124,4 @@ export const CARLO: Cast = {
 };
 /** 骨がはまる秒（マネキンの common.mjs の RISE・SNAP と同じ） */
 const JOIN: [string, number][] = [["ftR", 1.86], ["ftL", 1.9], ["snR", 1.97], ["snL", 2.01], ["thR", 2.09], ["thL", 2.13], ["pelvis", 2.22], ["ribs", 2.32], ["uaR", 2.44], ["uaL", 2.47], ["faR", 2.53], ["faL", 2.56], ["haR", 2.61], ["haL", 2.64], ["skull", 2.86]];
+//FIX// f.friend(x, 0.55 ==> f.figure(x, 0.55

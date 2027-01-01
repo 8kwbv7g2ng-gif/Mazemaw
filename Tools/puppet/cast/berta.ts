@@ -40,4 +40,4 @@ export const BERTA: Cast = {
 //ACTS//
     },
 };
-//FIX// f.friend(-0.95, 1.55, 0.55); f.friend(-1.45, 1.75, 0.45); ==> f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach(([x, h], i) => f.friend(x, h, 0.55 - i * 0.1));
+//FIX// f.friend(-0.95, 1.55, 0.55); f.friend(-1.45, 1.75, 0.45); ==> f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach((m, i) => { f.friend(m, 0.55 - i * 0.1); f.row(m, C.gold, a); });

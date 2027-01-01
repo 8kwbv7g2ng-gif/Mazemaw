@@ -6,6 +6,7 @@ import { type Doll, dollOf, loadDoll } from "./dolls";
 import type { Foe, Shake as Quake } from "./puppet";
 import { Relight } from "./relight";
 import { prefs, SHAKE } from "./settings";
+import { HUD } from "./skin";
 import type { Mark } from "./spells";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
@@ -138,7 +139,7 @@ function mountRig(box: HTMLElement, id: string): boolean
     if (doll === "wait") { still(box, id); return true; }      // 読み込み中：その間は、立ち絵を置いておく（変更前は、何も出ていなかった）。終わったら、もう一度呼ばれる
     if (!doll) { rig = null; return false; }
     const down = box.dataset.down === "1", fresh = !rigRaf || rig !== doll;      // fresh＝止まっていた（前の戦いから離れていた）か、見ている人が替わった
-    rig = doll; doll.mates = Number(box.dataset.mates ?? 0);
+    rig = doll;
     if (fresh) { doll.reset(); if (down) doll.fall(true); }      // もう倒れている人は、倒れる所は見せずに、寝かせておく
     else if (down && !doll.down) quake(() => doll.fall());       // いま倒れた（命の献上など）
     else if (!down && doll.down) quake(() => doll.rise());       // 仲間によみがえらせてもらった
@@ -184,15 +185,19 @@ export function heroTake(name: string): { sec: number; at?: readonly [number, nu
     return { sec, back: Math.max(0, rig.hit(name) - sec), hold: Math.max(0, down - sec), ...(at ? { at: [PLACE.left + at[0] * PLACE.k, PLACE.top + at[1] * PLACE.k] as const } : {}) };
 }
 
-/** 動きを始める。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所、raid＝敵の攻撃を受けている所（自分の番ではない）。相手に当たるまでの秒数を返す（動かないキャラは 0） */
-export function playHero(name: string, at?: [number, number], foes: readonly Mark[] = [], raid = false): number
+/** 動きの相手。at＝ねらった敵の、当てる場所（800×450 の画面の中）、foes＝当たった敵の場所、raid＝敵の攻撃を受けている所（自分の番ではない）、rows＝技の光をもらう仲間が、左の何行目にいるか（上から 0。その行が光る） */
+export interface Party { at?: [number, number] | undefined; foes?: readonly Mark[]; raid?: boolean; rows?: readonly number[] }
+/** 動きを始める。相手に当たるまでの秒数を返す（動かないキャラは 0） */
+export function playHero(name: string, { at, foes = [], raid = false, rows = [] }: Party = {}): number
 {
     const doll = rig;
     if (!doll || !canPlay(name)) return 0;
-    doll.raid = raid;
+    doll.raid = raid; doll.rows = rows.map(k => [HUD.mateLeft, HUD.mateTop + k * HUD.mateStep, HUD.mateW, HUD.mateH]);
     quake(() => doll.play(name, foesOf(at, foes)));
     return doll.hit(name);
 }
+/** いま出ているキャラの、その動きの長さ（秒。動かないキャラは 0） */
+export const heroLong = (name: string): number => rig && canPlay(name) ? rig.long(name) : 0;
 /** 倒れる。寝た姿のまま、体力が戻るまで動かない（起き上がらせるのは mountHero） */
 export function fallHero(): void
 {

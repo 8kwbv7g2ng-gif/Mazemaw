@@ -35,7 +35,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hd{font-family:var(--font-head);font-weight:400}
 /* プレイヤーの表記（hud.ts）。上の帯＝自分、左＝仲間の行。大きさは skin.ts の HUD */
 .topstrip{position:absolute;left:0;top:0;width:800px;height:52px;background:color-mix(in srgb,var(--dark) 78%,transparent);border-bottom:2px solid color-mix(in srgb,var(--ink) 45%,transparent)}
-.pl{position:absolute;z-index:2;font-size:12px;color:var(--text);text-align:left}   /* 振り上げた武器は、帯と行の後ろを通る（文字を隠さない） */
+.pl{position:absolute;z-index:4;font-size:12px;color:var(--text);text-align:left}   /* 振り上げた武器と技の光は、帯と行の後ろを通る（文字を隠さない。変更前 2 で、大きな技のとき、主人公の絵のほうが上になっていた） */
 .pl b{font-family:var(--font-head);font-weight:400;white-space:nowrap}
 .pl small{color:var(--sub);font-size:12px;white-space:nowrap}.pl small.go{color:var(--gold)}.pl small.dn{color:var(--atk)}
 .pl.me{left:8px;top:5px;height:42px;display:flex;align-items:center;gap:8px}
@@ -51,7 +51,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .uiicon{display:block;flex:none;pointer-events:none;overflow:visible}
 .face{position:relative;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--tile);box-shadow:0 0 0 2px var(--ring),0 0 0 3.5px var(--dark);overflow:hidden;pointer-events:none}
 .face>i{position:absolute;inset:0}
-/* left と width は、skin.ts の HUD.mateLeft・mateW と合わせる */
+/* left・width・height は、skin.ts の HUD.mateLeft・mateW・mateH と合わせる */
 .pl.mate{left:8px;width:138px;height:46px;padding:0;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--ink);border-radius:6px;font-family:var(--font-body);cursor:pointer}
 .mate>*{position:absolute;left:43px}.mate .face{left:4px;top:4px}
 .mate>b{top:-1px;width:88px;font-size:13px;line-height:15px;overflow:hidden;text-overflow:ellipsis}
@@ -275,7 +275,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 
 /* ボタンで使うパッシブ */
 /* 2行の文字が、石板の溝の中に収まる大きさ（変更前は 高さ40・行の間 1.15）。下は、足もとの効果（top 260）の手前まで */
-.btn.skill{left:8px;width:112px;height:44px;min-height:0;padding:0;font-size:14px;line-height:.95;z-index:2}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
+.btn.skill{left:8px;width:112px;height:44px;min-height:0;padding:0;font-size:14px;line-height:.95;z-index:4}.btn.skill small{display:block;font-size:12px;font-family:var(--font-body)}
 /* パッシブで安くなったコスト */
 .card .cost.less{border-color:var(--cyan);color:var(--cyan)}
 /* パッシブを選ぶ画面（passiveview.ts。見本は Tools/style-samples/passive-look/ の2回目の1番「焼けた紋章」）。--s＝選びかけにしてからの時間（マイナス）。画面を作り直しても、焼ける動きを続きから見せる。

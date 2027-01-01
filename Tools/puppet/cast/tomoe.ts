@@ -53,4 +53,4 @@ export const TOMOE: Cast = {
 //ACTS//
     },
 };
-//FIX// f.friend(-0.95, 1.72, 0.55); f.glow([-0.95, 1, -0.2], 0.8, C.sky, f.on(0.1, 0.6, 0.3) * 0.6, false, 1.1); ==> if (f.mates) { f.friend(-0.95, 1.72, 0.55); f.glow([-0.95, 1, -0.2], 0.8, C.sky, f.on(0.1, 0.6, 0.3) * 0.6, false, 1.1); }
+//FIX// f.friend(-0.95, 1.72, 0.55); f.glow([-0.95, 1, -0.2], 0.8, C.sky, f.on(0.1, 0.6, 0.3) * 0.6, false, 1.1); ==> f.crew([[-0.95, 1.72]]).forEach(m => { const g = f.on(0.1, 0.6, 0.3); f.friend(m, 0.55); f.row(m, C.sky, g); if (m.shade) f.glow([m.x, 1, -0.2], 0.8, C.sky, g * 0.6, false, 1.1); });

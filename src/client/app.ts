@@ -7,15 +7,15 @@ import {
     type Act, type Ail, type SkillKind,
 } from "../core";
 import floors from "../../data/floors.json";
-import { FIELD, HAND, HUD, INTENT, REEL, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
+import { BEAST, FIELD, HAND, HUD, INTENT, REEL, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
-import { fallHero, hasHero, heroStyle, heroTake, mountHero, playHero, preloadHero, preloadHeroes, preloadStand, tryShake } from "./hero";
-import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml } from "./hud";
+import { fallHero, hasHero, heroLong, heroStyle, heroTake, mountHero, playHero, preloadHero, preloadHeroes, preloadStand, tryShake } from "./hero";
+import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml, rowsOf } from "./hud";
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
 import { type Drawn, bandFor, drawnOf, foeTurnUnseen, wonBack } from "./battlediff";
-import { type Own, type Reply, type Was, ownMove, replyOf, wasOf } from "./special";
+import { type Own, type Reply, type Was, callsBeast, ownMove, replyOf, wasOf } from "./special";
 import { mountBattleFx } from "./battlefx";
 import { beastsCouldWin, beastsStrike, mountBeasts, preloadBeasts } from "./beast";
 import { mountEventArt, preloadEventArt } from "./eventart";
@@ -613,11 +613,11 @@ function touchHtml(v: IntentView, i: number, name: string, x: number, w: number)
     return '<button class="foebtn" data-act="foe" data-i="' + i + '" aria-label="' + esc(name) + "　" + intentLabel(v) + '" style="left:' + x + "px;width:" + w + 'px"></button>' + tipsHtml(v, app.tip === i);
 }
 
-/** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す。data-down＝倒れている、data-mates＝いっしょに戦っている、倒れていない仲間の数（みんなにかかる技の光の数。hero.ts が読む） */
+/** 戦っている人のキャラ。絵がまだ無いキャラは、仮の冒険者を出す。data-down＝倒れている（hero.ts が読む） */
 function heroHtml(pl: number): string
 {
     const run = app.run as Run, id = run.members[pl]?.char ?? "", b = battleOf(run, pl);
-    return hasHero(id) ? '<div class="abs hero" id="hero" data-char="' + id + '" data-down="' + (b && (b.hp[pl] ?? 0) <= 0 ? 1 : 0) + '" data-mates="' + (b ? alive(b).filter(q => q !== pl).length : 0) + '"' + heroStyle(id) + '></div>' : heroSvg();
+    return hasHero(id) ? '<div class="abs hero" id="hero" data-char="' + id + '" data-down="' + (b && (b.hp[pl] ?? 0) <= 0 ? 1 : 0) + '"' + heroStyle(id) + '></div>' : heroSvg();
 }
 
 /** 仮のキャラ（盾と剣を持った冒険者）。右の敵と向かい合う */
@@ -1163,7 +1163,7 @@ function showFoeTurn(): boolean
         if (!app.fx && !won && hp < prev.hp) { app.fx = "－" + (prev.hp - hp); app.fxSub = ""; app.fxSide = "me"; app.fxAct = null; }      // 自分の操作で終わったラウンドでなければ、数字は届かない。体力の差を出す
         // 数字が届いていなくても、攻撃された（攻撃する前に出血などで倒れた敵は、数えない）のに体力が減っていなければ、防いでいる
         const from = prev.ready.foes.filter(i => !prev.early || (foes[i] ?? 0) > 0), took = app.fx ? tookOf() : hp < prev.hp ? "damage" : from.length ? "guard" : "";
-        const reply = replyOf(run.members[who]?.char ?? "", prev.ready, next, who, took, hp), { hit, back, fell } = app.fx ? showFx(reply, from).foe : foesStrike(reply, from);
+        const reply = replyOf(run.members[who]?.char ?? "", prev.ready, next, who, took, hp), { hit, back, fell } = app.fx ? showFx(reply, from, prev.ready.cover).foe : foesStrike(reply, from, prev.ready.cover);
         if (won) { later(Math.max(hit, back) * 1000, () => { stageEl.classList.add("won"); emptyBars(); later(foesFall(0) * 1000, endFoeTurn); }); return; }
         if (!sore) later(Math.max(hit, back) * 1000, hurtFoes);      // 反撃などで減った分
         later(hit * 1000, () =>
@@ -1191,32 +1191,35 @@ let hurtTimer = 0;                                     // 敵の攻撃が当た�
 /** いま浮かべる数字から、敵の攻撃を防いだか、体力が減ったか。毒や出血だけで減ったときも（act は無い）、前からどおり痛がる */
 const tookOf = (): "" | "guard" | "damage" => app.fxAct === "guard" ? "guard" : app.fx.startsWith("－") ? "damage" : "";
 
-/** 数字（ダメージ・守りなど）を浮かべ、自分の番の動き（own）か、敵の攻撃を始める。reply・from＝敵の攻撃を受ける動きと、攻撃してくる敵の番号。返すのは、当たるまでの秒数（own＝自分の攻撃。敵に当たらない動きは 0、show＝自分の技の決まる所。敵に当たらない技も数える、foe＝敵の攻撃） */
-function showFx(reply: Reply = tookOf(), from: readonly number[] = []): { own: number; show: number; foe: Strike }
+/** その仲間たちが、左の何行目にいるか（上から 0。上の帯にいる自分は、数えない） */
+const rowAt = (ps: readonly number[]): number[] => { const rows = rowsOf(app.run as Run, ME); return ps.map(p => rows.indexOf(p)).filter(k => k >= 0); };
+/** 数字（ダメージ・守りなど）を浮かべ、自分の番の動き（own）か、敵の攻撃を始める。reply・from・cover＝敵の攻撃を受ける動きと、攻撃してくる敵の番号と、かばっている仲間。返すのは、当たるまでの秒数（own＝自分の攻撃。敵に当たらない動きは 0、show＝召喚獣の霊が現れるまで（自分の技の決まる所。獣が出てくる技は、帰るまで。動かなければ null）、foe＝敵の攻撃） */
+function showFx(reply: Reply = tookOf(), from: readonly number[] = [], cover: readonly number[] = []): { own: number; show: number | null; foe: Strike }
 {
     const e = document.getElementById("fx"), text = app.fx, mine = app.fxSide === "enemy", still = cut, move = own;
     app.fx = ""; cut = false; own = null;
-    if (!e) return { own: 0, show: 0, foe: NO_STRIKE };
+    if (!e) return { own: 0, show: null, foe: NO_STRIKE };
     if (text || move?.name) window.clearTimeout(hurtTimer);
-    const fight = app.run ? battleOf(app.run, ME) : null, first = move?.foes[0], far = fight && first !== undefined ? aimAt(fight, Math.min(first, foeCount(fight) - 1)) : undefined, sec = move?.name ? playHero(move.name, far, marksOf(move.foes)) : 0, hit = move?.hits ? sec : 0;
-    if (!text) return { own: hit, show: sec, foe: NO_STRIKE };      // 数字の無い動き（ボタンで使うパッシブ）
+    const fight = app.run ? battleOf(app.run, ME) : null, first = move?.foes[0], far = fight && first !== undefined ? aimAt(fight, Math.min(first, foeCount(fight) - 1)) : undefined, sec = move?.name ? playHero(move.name, { at: far, foes: marksOf(move.foes), rows: rowAt(move.gifts) }) : 0, hit = move?.hits ? sec : 0;
+    const show = !move?.name ? null : callsBeast(app.run?.members[ME]?.char ?? "", move.name) ? Math.max(sec, heroLong(move.name) - BEAST.come) : sec;
+    if (!text) return { own: hit, show, foe: NO_STRIKE };      // 数字の無い動き（ボタンで使うパッシブ）
     e.textContent = text; if (app.fxSub) { const sub = document.createElement("small"); sub.textContent = app.fxSub; e.append(sub); }
-    const struck = !mine && !still && (text.startsWith("－") || text === "防いだ！"), foe = struck ? foesStrike(reply, from) : NO_STRIKE;      // struck＝敵の攻撃を受けた
+    const struck = !mine && !still && (text.startsWith("－") || text === "防いだ！"), foe = struck ? foesStrike(reply, from, cover) : NO_STRIKE;      // struck＝敵の攻撃を受けた
     const marks = mine ? marksOf(app.fxFoes) : [], mid = marks.reduce((n, m) => n + m.x, 0) / marks.length;      // 当たった敵の上に出す（何体にも当たったときは、そのまん中）
     const at = marks.length ? { x: Math.min(SIZE.stageW - FIELD.fxW, mid - FIELD.fxW / 2), y: (marks[0] as Mark).foot <= FIELD.many.foot ? FIELD.fxMany : FIELD.fxFoe.y } : mine ? FIELD.fxFoe : Object.keys(app.run?.members ?? {}).length < 2 ? FIELD.fxMe : FIELD.fxMeMates;
     e.style.left = at.x + "px"; e.style.top = at.y + "px"; e.style.animationDelay = (struck ? foe.hit : mine ? hit : 0) + "s";      // 敵に付けた毒などのカードは、カードの名前を自分の所にすぐ出し、敵の印だけを、当たる瞬間に出す
     restart(e);
-    return { own: hit, show: sec, foe };
+    return { own: hit, show, foe };
 }
 
 /** 敵の攻撃を見せる長さ（始めてからの秒数）。hit＝当たるまで、back＝受けて返した攻撃が、敵に当たるまで（返さなければ 0）、fell＝倒れきるまで（倒れなければ 0） */
 interface Strike { hit: number; back: number; fell: number }
 const NO_STRIKE: Strike = { hit: 0, back: 0, fell: 0 };
-/** 敵に攻撃の動きをさせ、大技なら名前の帯を出す。reply＝当たる瞬間に合わせる、自分のキャラの動き（防ぎきったときは「防いだ！」なので、痛がらない）、from＝攻撃してくる敵の番号（受けて返す技を当てる） */
-function foesStrike(reply: Reply, from: readonly number[] = []): Strike
+/** 敵に攻撃の動きをさせ、大技なら名前の帯を出す。reply＝当たる瞬間に合わせる、自分のキャラの動き（防ぎきったときは「防いだ！」なので、痛がらない）、from＝攻撃してくる敵の番号（受けて返す技を当てる）、cover＝かばっている仲間 */
+function foesStrike(reply: Reply, from: readonly number[] = [], cover: readonly number[] = []): Strike
 {
     const take = heroTake(reply === "fall" ? "revive" : reply), foe = foesAttack(take.sec, take.at), call = document.getElementById("call"), hit = Math.max(foe.hit, take.sec);
-    if (reply) hurtTimer = window.setTimeout(() => { if (reply === "fall") fallHero(); else playHero(reply, undefined, reply === "special" ? marksOf(from) : [], true); }, (hit - take.sec) * 1000);
+    if (reply) hurtTimer = window.setTimeout(() => { if (reply === "fall") fallHero(); else playHero(reply, { foes: reply === "special" ? marksOf(from) : [], raid: true, rows: rowAt(cover) }); }, (hit - take.sec) * 1000);
     if (call) { call.textContent = foe.skills.join("・"); if (call.textContent) restart(call); }
     return { hit, back: take.back && hit + take.back, fell: take.hold && hit + take.hold };
 }

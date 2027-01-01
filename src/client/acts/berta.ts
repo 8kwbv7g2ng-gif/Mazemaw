@@ -71,7 +71,7 @@ export const BERTA: Cast = {
             shake: [{ t: 1.02, px: 3, sec: 0.2 }],
             light: (f, b) =>
             {
-                const a = f.on(0.34, 1.75, 0.12), g = 1 - (1 - f.k(0.34, 0.56)) ** 3, bump = Math.exp(-Math.max(0, f.t - 1.02) * 8) * (f.t > 1.02 ? 1 : 0); f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach(([x, h], i) => f.friend(x, h, 0.55 - i * 0.1));
+                const a = f.on(0.34, 1.75, 0.12), g = 1 - (1 - f.k(0.34, 0.56)) ** 3, bump = Math.exp(-Math.max(0, f.t - 1.02) * 8) * (f.t > 1.02 ? 1 : 0); f.crew([[-0.95, 1.55], [-1.45, 1.75]]).forEach((m, i) => { f.friend(m, 0.55 - i * 0.1); f.row(m, C.gold, a); });
                 f.wall([0.98 - bump * 0.05, 1.12, 0.3], KITE, 1.1 * (0.3 + 0.7 * g), C.gold, a * (1 + bump * 0.6), 0.42); f.star(1.02, [1.18, 1.2, 0.6], 1.5); f.rise(-1.2, 1.2, 12, 1.5, C.cream, a * 0.8, 8, 0.7);
                 f.circle(-0.6, 1.25, C.gold, a * 0.7, f.t * 0.6);
             },

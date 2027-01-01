@@ -88,12 +88,15 @@ function mateRow(run: Run, p: number, k: number, name: string, fight: Battle | n
         "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), maxHpOf(m), "", { block: st?.block ?? 0 }) + line + "</button>";
 }
 
+/** 左の行に並ぶ仲間の番号（上から）。me＝上の帯に出ている人 */
+export const rowsOf = (run: Run, me: number): number[] => Object.keys(run.members).map(Number).sort((a, b) => a - b).filter(p => p !== me);
+
 /** 仲間の行が終わる高さ。この下に、地図の凡例などを置く */
 export const matesBottom = (run: Run): number => HUD.mateTop + (Object.keys(run.members).length - 1) * HUD.mateStep;
 
 /** 全員の表記。fight＝いま画面に出ている戦い（地図などでは null） */
 export function hudHtml(run: Run, me: number, nameOf: (p: number) => string, fight: Battle | null): string
 {
-    let k = 0;
-    return '<div class="topstrip"></div>' + Object.keys(run.members).map(Number).sort((a, b) => a - b).map(p => p === me ? selfStrip(run, p, nameOf(p)) : mateRow(run, p, k++, nameOf(p), fight)).join("");
+    const rows = rowsOf(run, me);
+    return '<div class="topstrip"></div>' + Object.keys(run.members).map(Number).sort((a, b) => a - b).map(p => p === me ? selfStrip(run, p, nameOf(p)) : mateRow(run, p, rows.indexOf(p), nameOf(p), fight)).join("");
 }
