@@ -25,7 +25,7 @@ export const DARIO: Cast = {
         ["lids", { on: "head" }],
         ["shield", { on: "item2", flip: true, when: near }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.4 }],
-        ["pauldron", { on: { tilt: "R", at: [545, 430], k: 0.35 } }],
+        ["pauldron", { on: { tilt: "R", at: [545, 430], k: 1 } }],
         ["hammer", { on: "item" }],
         ["hand-f", { on: "handR" }],
         ["fore-f", { on: "R", seg: 1 }],
@@ -35,7 +35,7 @@ export const DARIO: Cast = {
     marks: { eye: [693, 344] },
     sway: { hx: [0, 0, 0.7], hy: [-0.7, 0, 0], pa: [0, 0, 0.3], ca: [-1.4, 0, 0.6], puff: [0.035, 0, 0], ha: [0, 1.4, -0.6], Ru: [0, 1.6, 0], Rf: [0, -1.2, 0], Lu: [0, 1.2, 0], Lf: [0, -1.4, 0] },
     acts: {
-        // 鉄つちで、上からなぐる：いらいらと大またで踏みこみ、鉄つちを頭の上から力いっぱいふり下ろす
+        // 鉄つちで、上からなぐる：いらいらと大またで踏みこみ、盾の腕をうしろへ引いて、鉄つちを頭の上から力いっぱいふり下ろす
         attack: { wide: true, shake: [{ t: 0.31, px: 5, sec: 0.25 }], hits: [[0.31, [1.42, 1.02], 1.5, C.hurt]], trail: [{ item: "item", f: [0.435, 1.087], n: 16, c: C.blush }], light: f => { f.dust(0.31, 0.78, 1); } },
         // 盾をたたいて、衝撃を飛ばす：鉄つちで自分の盾をガーンとたたき、その音と衝撃を、敵へまっすぐ飛ばす
         magic: {

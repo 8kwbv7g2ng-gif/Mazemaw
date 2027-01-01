@@ -25,7 +25,7 @@ export const DARIO: Cast = {
         ["lids", { on: "head" }],
         ["shield", { on: "item2", flip: true, when: near }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.4 }],
-        ["pauldron", { on: { tilt: "R", at: [545, 430], k: 0.35 } }],
+        ["pauldron", { on: { tilt: "R", at: [545, 430], k: 1 } }],
         ["hammer", { on: "item" }],
         ["hand-f", { on: "handR" }],
         ["fore-f", { on: "R", seg: 1 }],
