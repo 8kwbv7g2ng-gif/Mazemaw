@@ -14,6 +14,19 @@ const palm = (q: Pose): boolean => (q.pm ?? 0) > 0.5, grip = (q: Pose): boolean 
 /** 奥の手が笛をにぎっている間だけ、指を笛の手前に描く（離れている間は、体のうしろ） */
 const onFlute = (s: Skeleton): boolean => Math.hypot(s.arm.L.g[0] - s.item.item.p[0], s.arm.L.g[1] - s.item.item.p[1]) < 13;
 
+/** 体をめぐる長い布。首の布と同じに、墨のふちと、明るい面・うらの暗い面でぬる。手前を通る所は体の前、奥を通る所は体のうしろ（変更前は1色の帯を、ぜんぶ体の前に描いていた。ゲームの絵の中では、太い線に見えた） */
+const cloth = (f: Lamp, path: readonly P3[], w: number, deep: number, a: number): void =>
+{
+    const z = (i: number): number => ((path[i] as P3)[2] ?? 0) / deep, near = (i: number): boolean => z(i) + z(i + 1) > 0, n = path.length - 1;
+    for (let i = 0; i < n; i++)
+    {
+        const on = near(i), at = (j: number, up: number): P3 => { const p = path[j] as P3; return [p[0], p[1] + up, on ? 0.5 : -0.3]; }, k = Math.abs(z(i) + z(i + 1)) / 2, top = on ? 7 : 5;
+        f.ribbon([at(i, 0), at(i + 1, 0)], w, on ? blend(C.teal, C.aqua, 0.25 + 0.7 * k) : blend(C.teal, C.ink, 0.5 - 0.2 * k), a, false, top, true);
+        if (on) f.ribbon([at(i, w * 0.42), at(i + 1, w * 0.42)], w * 0.16, C.foam, a * 0.55 * k * k, false, top, true);
+        for (const s of [1, -1]) f.ribbon([at(i, w * s), at(i + 1, w * s)], 0.008, C.ink, a, false, top + 1);
+        for (const j of [i, i + 1]) if (j === 0 || j === n || near(j - 1) !== near(j)) f.dash(at(j, w + 0.006), at(j, -w - 0.006), 0.008, 0.008, C.ink, a, false, top + 1);
+    }
+};
 /** 獣を呼ぶ高い音：笛の先から、音符が3つのぼる */
 const calling = (f: Lamp, b: Body): void =>
 {
@@ -149,3 +162,6 @@ export const MARIN: Cast = {
 //SKIP// calling
 //SKIP// NOTE
 //FIX// at = (u: number, o: number = 0) => [e[0] ==> at = (u: number, o = 0): P3 => [e[0]
+//FIX// h = -0.8 + 1.6 * u; pts.push([c[0] ==> h = -0.84 + 1.36 * u; pts.push([c[0]
+//FIX// f.ribbon(pts, 0.042, s ? C.teal : C.teal) ==> cloth(f, pts, 0.05, R * 0.8, a)
+//FIX// 0.4], 0.11, i ? C.sea ==> 0.4], 0.14, i ? C.sea

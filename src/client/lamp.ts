@@ -215,14 +215,14 @@ export class Lamp
         pts.forEach((_, i) => idx.push(0, i + 1, (i + 1) % pts.length + 1));
         this.flat([[o[0], o[1]], ...pts.map(([x, y]): V => [o[0] + x * cs - y * sn, o[1] + x * sn + y * cs])], idx, p[2] ?? FRONT, z, c, a, add);
     }
-    /** 点の並びにそった帯（布・尾）。w＝太さ（半分。0〜1 の関数でもよい） */
-    ribbon(path: readonly P3[], w: number | ((k: number) => number), c: string, a = 1, add = false, z = 6): void
+    /** 点の並びにそった帯（布・尾）。w＝太さ（半分。0〜1 の関数でもよい）。up＝太さをいつも縦に取る（体にぐるぐる巻いた布は、横へ回りこむ所で細く見える） */
+    ribbon(path: readonly P3[], w: number | ((k: number) => number), c: string, a = 1, add = false, z = 6, up = false): void
     {
         const pts = path.map(p => this.go(p)).filter(p => p !== null), n = pts.length;
         if (n < 2) return;
         const sides = pts.map((q, i): [V, V] =>
         {
-            const u = pts[Math.max(0, i - 1)] as readonly [number, number], v = pts[Math.min(n - 1, i + 1)] as readonly [number, number], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, m: V = [-(v[1] - u[1]) / l, (v[0] - u[0]) / l], h = typeof w === "number" ? w : w(i / (n - 1));
+            const u = pts[Math.max(0, i - 1)] as readonly [number, number], v = pts[Math.min(n - 1, i + 1)] as readonly [number, number], l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1, m: V = up ? [0, 1] : [-(v[1] - u[1]) / l, (v[0] - u[0]) / l], h = typeof w === "number" ? w : w(i / (n - 1));
             return [[q[0] + m[0] * h, q[1] + m[1] * h], [q[0] - m[0] * h, q[1] - m[1] * h]];
         });
         this.band(sides.map(s => s[0]), sides.map(s => s[1]), path[0]?.[2] ?? FRONT, z, c, a, add);
@@ -538,13 +538,17 @@ export class Lamp
             for (const [q, l, w] of [[hour, 0.45, 0.026], [minute, 0.68, 0.018]] as const) this.dash(p, at((90 - q) * D, l), w, w * 0.5, C.white, a, false, 7);
         });
     }
-    /** 音符 */
+    /** 音符。暗い部屋でも形が分かるように、明るめの色でぬって、墨のふちを付ける（変更前は、もとの色だけ。ぼんやりした光に見えた） */
     note(p: P3, s: number, c: string, a: number, tilt = 0): void
     {
         if (a <= 0.02) return;
-        const t = move(p, s * 0.3, s * 0.05), u = move(t, s * 0.05, s * 1.05);
-        this.glow(p, s * 1.6, c, a * 0.5); this.poly(p, Array.from({ length: 12 }, (_, i): V => [Math.cos(i / 12 * TAU) * 0.34, Math.sin(i / 12 * TAU) * 0.24]), c, a, false, 7, 12 * Math.sin(tilt) + 20, s);
-        this.whole(p, () => { this.dash(t, u, s * 0.05, s * 0.05, c, a, false, 7); this.dash(u, move(t, s * 0.42, s * 0.7), s * 0.12, s * 0.04, c, a, false, 7); });
+        const t = move(p, s * 0.3, s * 0.05), u = move(t, s * 0.05, s * 1.05), v = move(t, s * 0.42, s * 0.7), lite = blend(c, C.white, 0.3), edge = 0.009;
+        this.glow(p, s * 1.6, c, a * 0.5);
+        for (const [e, color, z] of [[edge, C.ink, 7], [0, lite, 8]] as const)
+        {
+            this.poly(p, Array.from({ length: 12 }, (_, i): V => [Math.cos(i / 12 * TAU) * (0.34 + e / s), Math.sin(i / 12 * TAU) * (0.24 + e / s)]), color, a, false, z, 12 * Math.sin(tilt) + 20, s);
+            this.whole(p, () => { this.dash(t, u, s * 0.05 + e, s * 0.05 + e, color, a, false, z); this.dash(u, v, s * 0.12 + e, s * 0.04 + e, color, a, false, z); });
+        }
     }
     /** コイン（spin＝回った角度。回って見える） */
     coin(p: P3, r: number, spin: number, a = 1): void

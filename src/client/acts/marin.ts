@@ -1,7 +1,7 @@
 // マリン：部品の付け方と、技の光。動きの数字は Tools/puppet/marin.json から作る（art/puppet/marin_moves.json）。場所は、決まった立ち絵（Tools/character-src/ideas/marin1.webp）の画素
 // 特技は3本ある（special1＝狼、special2＝鷹、special3＝熊）。どれが来るかは、見た目だけの違い
 import { clamp, smooth } from "../bones";
-import { type Lamp, lerp, type P3 } from "../lamp";
+import { blend, type Lamp, lerp, type P3 } from "../lamp";
 import type { Body, Cast, Drape, Pose, Skeleton } from "../puppet";
 import { SKIN } from "../skin";
 
@@ -14,6 +14,19 @@ const palm = (q: Pose): boolean => (q.pm ?? 0) > 0.5, grip = (q: Pose): boolean 
 /** 奥の手が笛をにぎっている間だけ、指を笛の手前に描く（離れている間は、体のうしろ） */
 const onFlute = (s: Skeleton): boolean => Math.hypot(s.arm.L.g[0] - s.item.item.p[0], s.arm.L.g[1] - s.item.item.p[1]) < 13;
 
+/** 体をめぐる長い布。首の布と同じに、墨のふちと、明るい面・うらの暗い面でぬる。手前を通る所は体の前、奥を通る所は体のうしろ（変更前は1色の帯を、ぜんぶ体の前に描いていた。ゲームの絵の中では、太い線に見えた） */
+const cloth = (f: Lamp, path: readonly P3[], w: number, deep: number, a: number): void =>
+{
+    const z = (i: number): number => ((path[i] as P3)[2] ?? 0) / deep, near = (i: number): boolean => z(i) + z(i + 1) > 0, n = path.length - 1;
+    for (let i = 0; i < n; i++)
+    {
+        const on = near(i), at = (j: number, up: number): P3 => { const p = path[j] as P3; return [p[0], p[1] + up, on ? 0.5 : -0.3]; }, k = Math.abs(z(i) + z(i + 1)) / 2, top = on ? 7 : 5;
+        f.ribbon([at(i, 0), at(i + 1, 0)], w, on ? blend(C.teal, C.aqua, 0.25 + 0.7 * k) : blend(C.teal, C.ink, 0.5 - 0.2 * k), a, false, top, true);
+        if (on) f.ribbon([at(i, w * 0.42), at(i + 1, w * 0.42)], w * 0.16, C.foam, a * 0.55 * k * k, false, top, true);
+        for (const s of [1, -1]) f.ribbon([at(i, w * s), at(i + 1, w * s)], 0.008, C.ink, a, false, top + 1);
+        for (const j of [i, i + 1]) if (j === 0 || j === n || near(j - 1) !== near(j)) f.dash(at(j, w + 0.006), at(j, -w - 0.006), 0.008, 0.008, C.ink, a, false, top + 1);
+    }
+};
 /** 獣を呼ぶ高い音：笛の先から、音符が3つのぼる */
 const calling = (f: Lamp, b: Body): void =>
 {
@@ -141,7 +154,7 @@ export const MARIN: Cast = {
             light: (f, b) =>
             {
                 const a = f.on(0.05, 0.96, 0.16), T = f.t, c: P3 = [0.05, 0.82, 0], hit = Math.max(0, 1 - Math.abs(T - 0.3) * 9);
-                if (a > 0.02) { const R = 0.74 * (0.7 + 0.3 * f.k(0.05, 0.18)); f.glow([c[0], c[1], -0.3], R * 1.25, C.foam, a * 0.5, false); f.ring([c[0], c[1], 0.5], R + hit * 0.04, 0.02, C.mint, a * 0.9, { add: false }); f.ring([c[0], c[1], 0.5], R * 0.96, 0.05, C.aqua, a * 0.45, { add: false }); for (const s of [0, 1] as const) { const pts: P3[] = []; for (let i = 0; i <= 26; i++) { const u = i / 26, q = u * 5.4 + T * 9 + s * 3.14, h = -0.8 + 1.6 * u; pts.push([c[0] + Math.cos(q) * R * 0.92 * Math.sqrt(Math.max(0.05, 1 - h * h)), c[1] + h * R * 0.95, Math.sin(q) * R * 0.8]); } f.ribbon(pts, 0.042, s ? C.teal : C.teal); } }
+                if (a > 0.02) { const R = 0.74 * (0.7 + 0.3 * f.k(0.05, 0.18)); f.glow([c[0], c[1], -0.3], R * 1.25, C.foam, a * 0.5, false); f.ring([c[0], c[1], 0.5], R + hit * 0.04, 0.02, C.mint, a * 0.9, { add: false }); f.ring([c[0], c[1], 0.5], R * 0.96, 0.05, C.aqua, a * 0.45, { add: false }); for (const s of [0, 1] as const) { const pts: P3[] = []; for (let i = 0; i <= 26; i++) { const u = i / 26, q = u * 5.4 + T * 9 + s * 3.14, h = -0.84 + 1.36 * u; pts.push([c[0] + Math.cos(q) * R * 0.92 * Math.sqrt(Math.max(0.05, 1 - h * h)), c[1] + h * R * 0.95, Math.sin(q) * R * 0.8]); } cloth(f, pts, 0.05, R * 0.8, a); } }
                 f.star(0.27, [0.8, 1.02, 0.6], 1, C.mint); f.shock(0.27, 0.4, [0.8, 1.02, 0.6], 0.5, C.foam, 1, 0.5);
             },
         },
@@ -152,7 +165,7 @@ export const MARIN: Cast = {
             light: (f, b) =>
             {
                 const e = b.item(0.4);
-                for (let i = 0; i < 2; i++) { const k = (f.t / 5.6 + i / 2) % 1 * 2; if (k < 1) f.note([e[0] + 0.1 + k * 0.3, e[1] + 0.1 + k * 0.55 + Math.sin(k * 9) * 0.03, 0.4], 0.11, i ? C.sea : C.teal, Math.sin(k * 3.14), k * 8); }
+                for (let i = 0; i < 2; i++) { const k = (f.t / 5.6 + i / 2) % 1 * 2; if (k < 1) f.note([e[0] + 0.1 + k * 0.3, e[1] + 0.1 + k * 0.55 + Math.sin(k * 9) * 0.03, 0.4], 0.14, i ? C.sea : C.teal, Math.sin(k * 3.14), k * 8); }
             },
         },
         // 獣を呼ぶ（狼）：高い音を吹くと、狼が風のようにかけて来て、敵にとびかかってかみつく。もどってすわった狼の頭をなでてあげると、ひと声ほえて、帰っていく
