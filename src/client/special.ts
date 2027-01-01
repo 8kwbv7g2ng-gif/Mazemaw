@@ -39,8 +39,12 @@ export const SKILLS: Readonly<Record<string, Skill>> = {
     lotta: { card: (d, s) => !s.dmg && !!(d.coin || d.coinByLuck || d.gl || d.gx || d.power?.coinEach) },            // 大もうけ
     noel: { card: (d, s) => s.dmg && isBetCard(d), once: true },                                                     // 全てを賭ける：体力を賭けて、勝ったとき
 };
+/** 呼んだ獣を、すける霊ではなく、絵の獣のまま見せる人（2027-01-01 ユーザー「あとから精霊が出てこないようにして」）。動きの中で本物の獣が来て、帰っていくので、そのあとに緑の霊が立つと、別の物が出てきたように見える */
+export const ownBeasts = (id: string): boolean => id === "marin";
 /** マリンの獣は、呼ぶたびに変わる（dolls.ts）。カードの名前に獣の名前があるときだけは、その獣にする（special1＝狼、special2＝鷹、special3＝熊） */
 const BEAST: Readonly<Record<string, string>> = { 子狼: "special1", 大鷲: "special2", 天翔ける王: "special2" };
+/** 名前で決まっている獣の、特技の動き（決まっていなければ undefined） */
+export const beastMove = (name: string): string | undefined => BEAST[name];
 /** 呼んだ獣（カルロは、弔いの輪に立つ光の人）が、動きの中に出てきて、終わりに消えるか。召喚獣の霊（beast.ts）は、それが消えてから現れる（いっしょに出ると、重なって、2匹いるように見える） */
 export const callsBeast = (id: string, name: string): boolean => (id === "marin" || id === "carlo") && name.startsWith("special");
 

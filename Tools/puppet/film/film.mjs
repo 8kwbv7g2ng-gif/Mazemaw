@@ -4,7 +4,7 @@
 //   node Tools/puppet/film/film.mjs <出す場所>                         撮る用に、ゲームを組み立てる（src・data・scenes.ts を直したら、もう一度）
 //   node Tools/puppet/film/film.mjs <出す場所> kiri:attack,noa:magic   撮る。<id>_<動き>.mp4 と、表紙の <id>_<動き>.webp ができる（1本 30〜60秒）
 //   node Tools/puppet/film/film.mjs <出す場所> all                     20人の142本を、3つ同時に撮る（30分くらい）
-// 動き：attack・magic・guard・damage・idle・special（マリンは special1＝狼・special2＝鷹・special3＝熊）・revive
+// 動き：attack・magic・guard・damage・idle・special（マリンは special1＝狼・special2＝鷹・special3＝熊、herd＝番の終わりに来る獣）・revive
 import http from "node:http";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -138,7 +138,17 @@ const even = v => Math.round(v / 2) * 2;
 const cut = ([x, y, w], h) => `crop=${even(w * DPR)}:${even(w * DPR * h / W)}:${even(x * DPR)}:${even((y - TOP) * DPR)},scale=${W}:${h}:flags=lanczos,setsar=1`;
 const both = v => `[0:v]split[a][b];[a]${cut(v.near, HN)},pad=${W}:${HN + GAP}:0:0:color=0x120e0d[n];[b]${cut(v.far, HF)}[w];[n][w]vstack`;
 
-for (const [key, { save, act, rand, co }] of Object.entries(scenes))
+/** 撮り始める前の操作（獣を呼んでおくなど）を済ませて、動きが終わって、ひと息つくまで進める */
+async function ready(o, rand, before)
+{
+    if (rand !== undefined) await o.p.evaluate(v => { Math.random = () => v; }, rand);      // 見た目だけのくじ（マリンの獣）を決める
+    if (!before) return;
+    await press(o, before);
+    for (let i = 0, on = false; i < 600; i++) { const r = await o.tick(); if (r[0] && r[0] !== "idle") on = true; else if (on) break; }
+    for (let i = 0; i < 30; i++) await o.tick();
+}
+
+for (const [key, { save, act, before, rand, co }] of Object.entries(scenes))
 {
     const [id, kind] = key.split(":"), at = Date.now(), moves = JSON.parse(readFileSync(ART + "puppet/" + id + "_moves.json", "utf8")).moves, move = moves[kind], file = OUT + "/" + id + "_" + kind;
     // 敵の番の動きは、始まるまでが長い。1回、撮らずに流して、始まる時をさがす
@@ -146,12 +156,12 @@ for (const [key, { save, act, rand, co }] of Object.entries(scenes))
     if (act === "end")
     {
         const o = await open(save);
-        await press(o, act);
+        await ready(o, rand, before); await press(o, act);
         for (; wait < 600; wait++) { const r = await o.tick(); if (r[0] && r[0] !== "idle") break; }
         await o.ctx.close(); wait = Math.max(0, wait - Math.round(LEAD * FPS));
     }
     const o = await open(save), cdp = await o.ctx.newCDPSession(o.p), view = both(co ? CO : VIEW);
-    if (rand !== undefined) await o.p.evaluate(v => { Math.random = () => v; }, rand);      // 見た目だけのくじ（マリンの獣）を決める
+    await ready(o, rand, before);
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-filter_complex", view + "[o]", "-map", "[o]",
         "-c:v", "libx264", "-preset", "medium", "-crf", process.env.CRF ?? "28", "-pix_fmt", "yuv420p", "-profile:v", "high", "-movflags", "+faststart", "-an", file + ".mp4"], { stdio: ["pipe", "inherit", "inherit"] });
     ff.on("exit", c => { if (c) { console.log("ffmpeg が止まった", key, c); process.exit(1); } });      // 止まったのに書き続けると、終わらない

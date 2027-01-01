@@ -157,12 +157,13 @@ export const FIELD = {
  * 召喚獣の霊（beast.ts。2026-12-26 ユーザーが見本 A3 を選んだ。数字は Code の案で、仮）。
  * w・h＝霊を描く範囲／spots＝1体・2体・3体のときの [まん中 x, 上の端 y, 幅]／alpha＝こさ／floor＝現れるときの輪の高さ／come＝現れるまでの秒数／flap＝1秒に羽ばたく回数／frame＝待っている間に描き直す間（ミリ秒）
  * hit＝とびかかってから当たるまで、gap＝次の霊が続くまで、after＝当たってから敵の番へ進むまで（秒）／leapW＝とびかかる姿の幅／fxH＝とびかかる霊を描く高さ／leapWalk＝四つ足の獣の、その幅に掛ける大きさ／leapA＝とびかかる姿のこさ／gone＝当たってから消えるまで（秒）／numY・numStep＝ダメージの数字の高さと、同じ敵に続けて当たったときに上へずらす幅／top＝上の帯の下のはし（羽は、帯のうしろを通る）／px＝こまかさ
+ * run＝絵の獣（マリン）が、左のはしからかけて来て、当たるまでの秒数。霊より遠くから来るので、長い
  * stand＝地面に立つ獣の足もとの高さ（1体・2体・3体のとき）／walkX＝1体のとき、主人公に隠れないように右へずらす幅／breath＝1秒に息をする回数／hero＝光を送る先（主人公の胸）／aidWait・aid＝番が始まってから光を送るまで・送り終わるまで（秒）／halo・haloA・ring＝主人公のうしろの光の半径・こさと、守りの輪の半径／motes・sparks＝送る光の粒・当たって散る粒の数
  */
 export const BEAST = {
     w: 500, h: 262, spots: [[[268, 32, 240]], [[160, 34, 196], [326, 30, 196]], [[156, 48, 166], [290, 14, 166], [386, 48, 166]]] as [number, number, number][][],
     stand: [[205], [205, 205], [204, 196, 205]] as [number[], number[], number[]], walkX: 34, hero: [221, 140] as [number, number], breath: 0.4, aidWait: 0.9, aid: 1.3,
-    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, run: 0.62, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
 };
 /**
  * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／

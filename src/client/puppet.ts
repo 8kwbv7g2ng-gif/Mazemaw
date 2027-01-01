@@ -2,7 +2,7 @@
 // 動きの数字は Tools/puppet/bake.mjs が、ユーザーが選んだマネキンの動き（Tools/pose-guides/all20）から作る。ここでは、部品の絵を骨の線（bones.ts）に沿って曲げ、布・毛束・かばんを物理で遅れてついてこさせ、息と、服のシワを足す。
 // キャラごとの部品の付け方と、技の光は、acts/ に書く。座標は、立ち絵と同じ 260×380 の枠（右・下が＋）。角度は度で、＋が時計回り
 import { add, angle, clamp, follow, joint, len, type Line, limb, locate, mix, near, rot, smooth, spine, type Spot, sub, trackAt, type V, way } from "./bones";
-import { type Ghost, Lamp, M, type P3, type Pet, type Prop } from "./lamp";
+import { type Comer, type Ghost, Lamp, M, type P3, type Pet, type Prop } from "./lamp";
 import { Zoo } from "./pets";
 import { Relight } from "./relight";
 
@@ -31,7 +31,7 @@ type Item = "item" | "item2";
  *  swing＝手からぶら下がって、ふりこのように揺れる物（ランタン。points は 1）。書いた名前の動きの数字（度。0＝真下、＋＝前）があれば、その向きへ強く振る（ランタンでなぐるとき） */
 export interface Drape { from: "body" | "hip" | "head" | "handR" | "handL" | Item; a: V; b: V; via?: V[]; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [Leg, number]; late?: number; flat?: boolean; swing?: string; grow?: string; lay?: boolean; grab?: [Arm, string] }
 /** 部品の付け方。on＝付く骨（legs＝両足の間に張る布。ローブや長いスカートのすそ。帽子・水晶玉・びんなど、手や頭から離れて動く物は { free: 名前, at: 立ち絵での場所（回るときの軸）, from: どこから数えるか }。動きの数字の <名前>_x・_y＝立ち絵からのずれ、_a＝向き、_s＝大きさ、_f＝左右の返り、_h＝縦だけの大きさ、_q＝縦の線だけをさらに回す角度（ななめから見た紙）。肩よろいは { tilt: 腕, at: 肩の場所, k: 腕が上がった分の何割だけ傾くか, slip: 肩が前後に動いた分の何割だけ付いていくか }）、as＝腕の絵が2通りあるときの、もとの絵の関節の名前、seg＝腕や足の線の何番目の区間か（曲がりの深い絵を分けたとき）、fabric＝服のふくらみの大きさ（書いた部品には、シワも出る）、sleeve＝広いそでの、腕の下がわの布が、どれだけ重さで真下へ垂れるか（0〜1）、wrap＝ひざ丈の布の、前の側を、足が深く曲がったときに、どれだけ足の向きに合わせて回すか（0〜1）、bare＝服の中の人（カルロの骨）。服がくずれ落ちても付いていかず、服を着せていくときは、まだ服の無い所にだけ見える、flip＝持ち物のうち、軸まわりに返すと裏返る所（大鎌の刃）、when＝いつ見せるか（q＝動きの数字、s＝いまの形） */
-export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; wrap?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
+export interface Fix { on: "body" | "hip" | "head" | "legs" | Arm | Leg | "handR" | "handL" | Item | Drape | Free | Veil | { tilt: Arm; at: V; k: number; slip?: number }; as?: string; seg?: number; fabric?: number; sleeve?: number; hang?: number; wrap?: number; flip?: boolean; bare?: boolean; when?: (q: Pose, s: Skeleton) => boolean }
 /** 片方の肩と、もう片方の手の間に張って、下へ広げる布（ヨハンの外套）。a・b＝上のふちの左右のはし、foot＝下のふちの高さ（立ち絵の画素）、hang＝[どちらの肩, どちらの手]、long＝広げきったときの長さ（m）。
  *  動きの数字の <名前>（0〜1）＝どれだけ広げているか */
 export interface Veil { veil: string; a: V; b: V; foot: number; hang: [Arm, Arm]; long: number }
@@ -340,6 +340,8 @@ export class Puppet
     }
     /** 敵に攻撃されている所か（キリの特技の、赤い刃を出すか） */
     set raid(on: boolean) { this.lamp.raid = on; }
+    /** 番の終わりに来る獣（マリン。動き herd のときだけ） */
+    set herd(list: readonly Comer[]) { this.lamp.herd = list; }
 
     /** メートルの原点（マネキンが立っている場所のまん中）の、枠での横の場所 */
     private get origin(): number { const hip = this.bone.hip?.[0] as V; return hip[0]; }
@@ -604,8 +606,11 @@ export class Puppet
             const l = cloth ? live ? cloth.line() : this.still(cloth, s) : part.line ? this.lineOf(part.line, s) : null, solid = l || part.legs ? null : this.rigid(fix, s), across = live ? cloth?.across : undefined, flutter = cloth?.d.flutter ?? 0, slack = live ? this.slack.get(part) : undefined;
             if (part.legs) { this.robe(part, s, out, live); this.crumple(part, s, o, out); continue; }
             const n = l ? l.a.length - 1 : 1, wide = fix.on === "body" ? s.puff : 1, late = this.parts.indexOf(part) * 1.7, sag = live ? this.sag.get(part)?.a ?? 0 : 0;
-            for (const q of spots)
+            // 前へ上げた腕の広いそで：腕の上の側は、腕に乗ってうすく、そで口は腕とまっすぐに。下の側は、重さで下へふくらむ（そのまま回すと、そで口の長い側が上に来て、そでを裏返しに付けたように見える）
+            const lift = l && fix.hang ? Math.max(0, Math.cos((l.a[l.a.length - 1] as number) * RAD)) * fix.hang : 0;
+            for (const own of spots)
             {
+                const q: Spot = lift ? [own[0] - (own[2] < 0 ? 0.85 * own[2] * lift : 0), own[1], own[2] * (own[2] < 0 ? 1 - 0.6 * lift : 1 + 0.35 * lift)] : own;
                 const r = l ? follow(l, wide === 1 ? q : [q[0], q[1], q[2] * wide], across) : (solid as (q: Spot) => V)(q);
                 if (sag && l && q[2] > SLEEVE)      // 広いそで：腕より下の布は、根元（肩の側）ほど腕についたまま、先ほど垂れる向きへ回す
                 {
@@ -622,7 +627,7 @@ export class Puppet
                         // 服は、両端（肩・手首など）では体についたまま、間の布だけがふくらむ。中心線より、ふちの方がよく動く
                         const f = Math.sin(far * Math.PI) * (0.35 + 0.65 * clamp(Math.abs(q[2]) / part.half)), a = clamp(Math.round(far * n) - 3, 0, n - 7), turn = ((l.a[a + 7] as number) - (l.a[a] as number)) * RAD / (l.size / n * 7);
                         r[0] += slack.o[0] * f; r[1] += slack.o[1] * f;
-                        squeeze = clamp(turn * q[2]);                                             // 曲げた内側ほど、布が縮んでシワが寄る
+                        squeeze = clamp(turn * q[2]) * (fix.hang ? 0.25 : 1);                     // 曲げた内側ほど、布が縮んでシワが寄る（たっぷりした広いそでは、うすく。こいと、白い布に黒いよごれのように見える）
                         push = (slack.o[0] + slack.o[1] * 0.6) * f;
                     }
                 }
@@ -817,7 +822,7 @@ export class Puppet
         if (act)
         {
             const from = this.data.moves[this.name]?.foe, list = from === undefined ? [] : this.foes;
-            f.blank = from !== undefined && !list.length ? from : null;
+            f.blank = from !== undefined && !list.length ? from : null; f.spots = list;
             act.trail?.forEach(q => this.drawTrail(q));
             for (let i = 0; i < Math.max(1, list.length); i++)      // 敵が何体もいるときは、敵のまわりの光を、1体ずつに描く
             {

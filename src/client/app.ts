@@ -15,7 +15,7 @@ import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml, rowsOf } fr
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
 import { type Drawn, bandFor, drawnOf, foeTurnUnseen, seenPlay, wonBack } from "./battlediff";
-import { type Own, type Reply, type Was, callsBeast, ownMove, replyOf, wasOf } from "./special";
+import { type Own, type Reply, type Was, callsBeast, ownBeasts, ownMove, replyOf, wasOf } from "./special";
 import { mountBattleFx } from "./battlefx";
 import { beastsCouldWin, beastsStrike, mountBeasts, preloadBeasts } from "./beast";
 import { mountEventArt, preloadEventArt } from "./eventart";
@@ -1381,7 +1381,7 @@ function render(): void
     watched = guest ? { who: seen, b: structuredClone(fight) } : null;
     const { own: hit, show, sec } = showFx();      // hit＝自分の攻撃が当たるまで（数字とダメージの動きは、当たる瞬間に出す）
     mountFoes(hit); holdBars(foeBars(), bars, hit); holdBars(ourBars(), ours, sec, true);
-    mountBeasts(stageEl, fight, seen, show);
+    mountBeasts(stageEl, fight, seen, show, p => ownBeasts(app.run?.members[p]?.char ?? ""));
     followRound(fight, seen);
     if (mountBattleFx(stageEl, fight, seen, hit)) document.getElementById("fx")?.classList.remove("on");      // 合成の数字は、合成の動きの中で大きく出す
     mountHandFx(stageEl, fight, seen);

@@ -138,6 +138,7 @@ export function bakeOne(id) {
     const tracks = {}; for (const k of Object.keys(rows[0])) { const t = thin(rows.map(r => r[k]), turns(k) ? LOOSE.turn : /[xyz]$/.test(k) ? LOOSE.place : LOOSE.part); if (t.length > 4 || Math.abs(t[1] - out.rest[k]) > 0.02 || Math.abs(t[3] - out.rest[k]) > 0.02) tracks[k] = t; }
     out.moves[name] = { len: +(to - from).toFixed(3), ...(own.hit === undefined ? {} : { hit: own.hit }), ...(own.at ? { at: own.at } : {}), ...(own.take ? { take: own.take } : {}), ...(own.down ? { down: own.down } : {}), ...(own.every ? { every: own.every } : {}), ...(m.loop && !own.every ? { loop: 1 } : {}), ...(m.foe ? { foe: m.foe } : {}), tracks };
   }
+  for (const [name, { still, hit, foe }] of Object.entries(def.moves ?? {})) if (still) out.moves[name] = { len: still, hit, foe, tracks: {} };      // still＝体は構えのまま。呼んである獣だけが動く（マリンの番の終わり。マネキンの動きは無い）
   return out;
 }
 /** 角度の項目か（体・頭・手・持ち物・足） */

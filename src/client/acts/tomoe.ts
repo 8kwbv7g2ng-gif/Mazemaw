@@ -1,5 +1,5 @@
 // トモエ：部品の付け方と、技の光。動きの数字は Tools/puppet/tomoe.json から作る（art/puppet/tomoe_moves.json）。場所は、決まった立ち絵（Tools/character-src/redraw/tomoe.webp）の画素
-import type { Body, Cast, Drape, Pose } from "../puppet";
+import type { Body, Cast, Drape, Pose, Skeleton } from "../puppet";
 import { SKIN } from "../skin";
 
 const C = SKIN.act;
@@ -7,16 +7,19 @@ const C = SKIN.act;
 const inside = (q: Pose): boolean => (q.slide_f ?? 0) > 0.01, bared = (q: Pose): boolean => (q.hide ?? 1) < 0.5, kept = (q: Pose): boolean => !bared(q);
 /** 奥の腕は、立ち絵では、体のうしろ。構えから動いたら、手前の腕と同じ絵で出す。near＝1なら手だけ、2なら袖ごと、体の手前へ来ている */
 const REST = [142.6, 198.6] as const, out = (q: Pose): boolean => Math.hypot((q.Lwx ?? 0) - REST[0], (q.Lwy ?? 0) - REST[1]) > 5, near = (q: Pose): boolean => out(q) && (q.near ?? 0) > 0.5, front = (q: Pose): boolean => out(q) && (q.near ?? 0) > 1.5;
+/** 奥の腕を前へのばしている（二の腕が、真横に近い）。肩が胸より前へ出るので、付け根の長い絵に替える（短いままだと、胸と腕の間にすき間があく） */
+const level = (s: Skeleton): boolean => { const a = s.arm.L; return a.e[1] - a.s[1] < 0.5 * Math.hypot(a.e[0] - a.s[0], a.e[1] - a.s[1]); };
 const COAT: Drape = { from: "hip", a: [312, 520], b: [288, 880], points: 4, stiff: 170, drag: 7, wind: 55, flutter: 0.8, limit: 12, push: ["fR", 0.35], flat: true };
 
 export const TOMOE: Cast = {
     parts: [
         ["lining", { on: { from: "hip", a: [340, 560], b: [336, 866], points: 3, stiff: 190, drag: 7, wind: 40, flutter: 0.7, limit: 11, flat: true } }],
         ["coat-b", { on: { from: "hip", a: [424, 520], b: [462, 872], points: 4, stiff: 180, drag: 7, wind: 50, flutter: 0.8, limit: 12, push: ["fL", 0.35], flat: true } }],
-        ["upper-b", { on: "L", as: "R", seg: 0, fabric: 0.5, when: out }],
+        ["upper-b", { on: "L", as: "R", seg: 0, fabric: 0.5, when: (q, s) => out(q) && !level(s) }],
+        ["reach-b", { on: "L", as: "R", seg: 0, fabric: 0.5, when: (q, s) => out(q) && level(s) }],
         ["hand-b", { on: "handL", when: q => out(q) && !near(q) }],
         ["fore-b", { on: "L", as: "R", seg: 1, when: q => out(q) && !front(q) }],
-        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, when: q => out(q) && !front(q) }],
+        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1, when: q => out(q) && !front(q) }],
         ["rest-b", { on: "handL", when: q => !out(q) }],
         ["leg-b", { on: "fL", fabric: 0.5 }],
         ["leg-f", { on: "fR", fabric: 0.5 }],
@@ -38,11 +41,11 @@ export const TOMOE: Cast = {
         ["hilt", { on: "item", when: bared }],
         ["fist-b", { on: "handL", as: "R", when: near }],
         ["fore-b", { on: "L", as: "R", seg: 1, when: front }],
-        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, when: front }],
+        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1, when: front }],
         ["hand-f", { on: "handR" }],
         ["fore-f", { on: "R", seg: 1 }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.5 }],
-        ["sleeve-f", { on: "R", seg: 1, fabric: 0.5, sleeve: 0.6 }],
+        ["sleeve-f", { on: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1 }],
     ],
     tall: [58, 354],
     round: { arm: 13, leg: 18, foot: 9 },

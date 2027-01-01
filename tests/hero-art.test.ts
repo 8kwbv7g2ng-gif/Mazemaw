@@ -45,11 +45,11 @@ describe("人形で動く20人の、絵と動きの表", () =>
             for (const [name] of cast.parts) expect(names, id).toContain(name);
         }
     });
-    it("7つの動き（攻撃・魔法・防ぐ・ダメージ・待機・特技・蘇生）がそろっている。マリンの特技は、獣の3種類", () =>
+    it("7つの動き（攻撃・魔法・防ぐ・ダメージ・待機・特技・蘇生）がそろっている。マリンの特技は、獣の3種類と、番の終わりに来る獣（herd）", () =>
     {
         for (const { id, cast, table } of all)
         {
-            const names = ["attack", "damage", "guard", "idle", "magic", "revive", ...(id === "marin" ? ["special1", "special2", "special3"] : ["special"])];
+            const names = ["attack", "damage", "guard", "idle", "magic", "revive", ...(id === "marin" ? ["special1", "special2", "special3", "herd"] : ["special"])];
             expect(Object.keys(table.moves).sort(), id).toEqual([...names].sort());
             for (const n of Object.keys(cast.acts)) expect(names, id).toContain(n);      // 光を書いた動きの名前が、表にある（書きまちがえると、光が出ないまま気づけない）
         }

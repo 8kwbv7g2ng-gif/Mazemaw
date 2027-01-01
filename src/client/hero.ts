@@ -3,6 +3,8 @@
 // 揺らす方：絵は1枚の画像のまま。部品に分けず、決めた範囲だけを少しずらして描く（WebGL）。使えない端末では、止まった絵を出す
 import { STANDS } from "./art/stands";
 import { type Doll, dollOf, loadDoll } from "./dolls";
+import type { Comer } from "./lamp";
+import type { Beast } from "./pets";
 import type { Foe, Shake as Quake } from "./puppet";
 import { Relight } from "./relight";
 import { prefs, SHAKE } from "./settings";
@@ -195,6 +197,17 @@ export function playHero(name: string, { at, foes = [], raid = false, rows = [] 
     doll.raid = raid; doll.rows = rows.map(k => [HUD.mateLeft, HUD.mateTop + k * HUD.mateStep, HUD.mateW, HUD.mateH]);
     quake(() => doll.play(name, foesOf(at, foes)));
     return doll.hit(name);
+}
+/** いま出ているキャラが、いちばん新しく呼んだ獣（マリンだけ） */
+export const lastBeast = (): Beast | undefined => rig?.beast;
+/** 番の終わりに、呼んである獣が来て、敵に当たる（マリン）。marks＝当たる敵の場所、herd の foes＝その番号。見せられなければ false */
+export function playHerd(herd: readonly Comer[], marks: readonly Mark[]): boolean
+{
+    const doll = rig;
+    if (!doll || !canPlay("herd")) return false;
+    doll.herd = herd; doll.raid = false; doll.rows = [];
+    quake(() => doll.play("herd", foesOf(undefined, marks)));
+    return true;
 }
 /** いま出ているキャラの、その動きの長さ（秒。動かないキャラは 0） */
 export const heroLong = (name: string): number => rig && canPlay(name) ? rig.long(name) : 0;

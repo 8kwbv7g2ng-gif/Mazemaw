@@ -54,8 +54,8 @@ const BEAST: Readonly<Record<string, string>> = { special1: "子狼を呼ぶ", s
 /** 仲間にかかる特技は、仲間がいる画面で撮る（左の仲間の枠が光る） */
 const TOGETHER: readonly string[] = ["berta", "vio", "tomoe", "yuno", "carlo"];
 
-/** act＝する操作（film.mjs の press）、rand＝見た目だけのくじの値、co＝仲間がいる画面 */
-interface Scene { save: string; act: string; rand?: number; co?: boolean }
+/** act＝する操作（film.mjs の press）、before＝撮り始める前に、済ませておく操作、rand＝見た目だけのくじの値、co＝仲間がいる画面 */
+interface Scene { save: string; act: string; before?: string; rand?: number; co?: boolean }
 function scene(id: string, kind: string): Scene
 {
     const pas = (b: Battle, fx: string): void => { const s = b.st[0]; if (s) s.pas = [...(s.pas ?? []), passive(fx)]; }, wall = (b: Battle): void => { const s = b.st[0]; if (s) s.block = 60; };
@@ -66,6 +66,7 @@ function scene(id: string, kind: string): Scene
         case "guard": return { save: make(id, { change: wall }), act: "end" };
         case "damage": return { save: make(id), act: "end" };
         case "idle": return { save: make(id), act: "play:idle" };
+        case "herd": return { save: make(id, { hand: ["森の主"], change: b => { b.summons = [{ name: "子狼", a: 9, g: 0, h: 0, turns: 3, owner: 0, max: 3 }, { name: "大鷲", a: 8, g: 0, h: 0, turns: 3, owner: 0, max: 3, aoe: true }]; } }), before: "card0", act: "end", rand: 0.999 };      // マリンの番の終わり：狼・鷹・熊が、順に来る
         case "revive": return { save: make(id, { hp: 2, change: b => pas(b, "endure") }), act: "end" };
     }
     const beast = BEAST[kind], hand = [beast ?? SPECIAL[id] ?? ""];

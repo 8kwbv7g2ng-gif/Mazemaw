@@ -49,6 +49,8 @@ export interface Ghost { sec: number; move?: string; dx: number; dy: number; fro
 export interface Prop { n: string; p: V; a: number; s: number; sx: number; alpha: number; front: boolean; band?: { p: V[]; w: number[] } }
 /** 呼び出した獣（pets.ts）。x・y＝足もとの場所（鷹は、体のまん中） */
 export interface Pet { kind: Beast; x: number; y: number; q: Gait; front: boolean }
+/** 番の終わりに来る獣1頭（マリン）。sec＝当たる秒、foes＝当たる敵の番号（敵全体に当たる獣は、敵の数だけ） */
+export interface Comer { kind: Beast; sec: number; foes: readonly number[] }
 /** 当てる敵。from＝マネキンの的の場所、x・y＝当てる場所、foot＝足もとの高さ、half＝はばの半分 */
 export interface Aim { from: number; x: number; y: number; foot: number; half: number }
 /** 仲間の行の場所（m）：まん中の横と高さ、幅の半分、高さの半分 */
@@ -63,6 +65,9 @@ export class Lamp
     ghosts: Ghost[] = [];
     props: Prop[] = [];
     pets: Pet[] = [];
+    /** 番の終わりに来る獣と、敵の場所（m。書いた場所を移さずに、じかに使う） */
+    herd: readonly Comer[] = [];
+    spots: readonly { x: number; foot: number }[] = [];
     /** いま描いている敵。pass＝何体目か（2体目からは、敵のまわりの光だけを描く。体のまわりの光が、何重にもならないように） */
     aim: Aim | null = null;
     pass = 0;

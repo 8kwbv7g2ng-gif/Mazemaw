@@ -92,6 +92,40 @@ const hawk = (f: Lamp, b: Body): void =>
     }
     f.cut(1.32, [1.7, 1.48, 0.7], [2.08, 1.02, 0.7], 0.042, C.core, 0.26); f.cut(1.35, [1.62, 1.4, 0.7], [1.98, 0.94, 0.7], 0.036, C.core, 0.26);
 };
+/** 番の終わり：呼んである獣が、1頭ずつ左からかけて来て、敵に当たり、そのまま右へ走りぬける（f.herd＝どの獣が、どの敵に、何秒に当たるか）。体は、構えのまま。場所は、敵の本当の場所を、じかに使う */
+const herd = (f: Lamp): void =>
+{
+    for (const { kind, sec, foes } of f.herd)
+    {
+        const to = foes.map(i => f.spots[i]).filter(q => q !== undefined), T = f.t - sec, X = to.reduce((n, q) => n + q.x, 0) / Math.max(1, to.length), low = to[0]?.foot ?? 0, at = (a: number, b: number): number => clamp((T - a) / (b - a));
+        if (!to.length || T < -0.62 || T > 0.5) continue;
+        if (kind === "wolf")
+        {
+            if (T < -0.17) { const k = at(-0.62, -0.17); f.pet("wolf", -3.5 + (X + 2.2) * k, low * k, { run: f.t * 3.4 }); }
+            else if (T < 0) { const k = at(-0.17, 0); f.pet("wolf", X - 1.3 + 0.95 * k, low + 0.6 * Math.sin(k * 1.9), { run: 0.6 + 0.2 * k, leap: clamp(k * 3), tilt: 24 - 20 * k, bite: clamp(k * 2 - 0.8) }); }
+            else if (T < 0.07) f.pet("wolf", X - 0.35 + 0.8 * T, low + 0.57, { run: 0.8, leap: 1, tilt: 4, bite: 1 });      // かみついた瞬間だけ、少し止める
+            else if (T < 0.24) { const k = at(0.07, 0.24); f.pet("wolf", X - 0.29 + 1.25 * k, low + 0.57 * (1 - k * k), { run: 0.8 + 0.3 * k, leap: 1 - k, tilt: 4 - 14 * k, bite: 1 - k }); }
+            else f.pet("wolf", X + 0.96 + 3 * at(0.24, 0.5), low, { run: f.t * 3.4 });
+        }
+        else if (kind === "bear")
+        {
+            const x = T < -0.05 ? -4 + (X + 3.1) * at(-0.62, -0.05) : T < 0.1 ? X - 0.9 + 0.5 * at(-0.05, 0.1) : X - 0.4 + 4.2 * at(0.1, 0.5) ** 1.3;      // どすどすと来て、体ごとぶつかる
+            f.pet("bear", x, low * clamp((x + 3) / (X + 3)), { run: f.t * 2.9 });
+        }
+        else
+        {
+            if (T < -0.2) { const k = at(-0.62, -0.2); f.pet("hawk", -3.2 + (X + 1.7) * k, low + 1.92 - 0.16 * Math.sin(k * 3.14), { tilt: -6 + 22 * k, beat: f.t * 2.9 }); }
+            else if (T < 0) { const k = at(-0.2, 0); f.pet("hawk", X - 1.5 + 1.25 * (k * k * 0.5 + k * 0.5), low + 1.92 - 0.57 * k * k, { tilt: 16 - 60 * smooth(k * 2) + 76 * smooth(k * 2 - 1), open: 62, fold: 0.85 * Math.sin(Math.min(1, k * 1.25) * 3.14) ** 0.6, claw: clamp(k * 2 - 0.8) }); }
+            else if (T < 0.08) f.pet("hawk", X - 0.25 + 0.6 * T, low + 1.35, { tilt: 32, open: 66, claw: 1 });
+            else { const k = at(0.08, 0.5); f.pet("hawk", X - 0.2 + 3.8 * k ** 1.15, low + 1.35 + 0.9 * k, { tilt: 30 - 8 * k, beat: 0.15 + k * 1.2, claw: 1 - clamp(k * 2.5) }); }
+        }
+        if (!foes.includes(f.pass)) continue;                   // ここから下は、当たった敵1体ずつに
+        const z = 0.7;
+        if (kind === "bear") { f.star(sec, [1.9, 1.05, 0.6], 1.7, C.gold); f.dust(sec, 2, 1.3); f.shock(sec, 0.3, [1.86, 1.05, 0.5], 0.6, C.gold); }
+        else for (let i = 0; i < 3; i++) f.cut(sec + i * 0.03, [1.66 + i * 0.13, 1.42 - i * 0.04, z], [2.0 + i * 0.12, 0.94 - i * 0.04, z], 0.045, kind === "hawk" ? C.core : C.white, 0.26);
+        if (kind !== "bear") f.star(sec, [1.9, 1.12, 0.6], 1.2, C.gold);
+    }
+};
 /** 蘇生：子狼がかけて来て、ほおをなめて起こす。抱きしめてもらったら、左へかけて帰る */
 const pup = (f: Lamp): void =>
 {
@@ -144,6 +178,8 @@ export const MARIN: Cast = {
         special2: { wide: true, shake: [{ t: 1.32, px: 3, sec: 0.2 }], hits: [[1.32, [1.88, 1.2], 1.4, C.gold]], light: hawk },
         // 獣を呼ぶ（熊）：高い音を吹くと、大きな熊がどすどすとかけて来て、立ち上がり、前足で敵をたたきつける。もどってすわった熊の頭を、よしよしとなでると、のしのし帰っていく
         special3: { wide: true, shake: [{ t: 1.32, px: 5, sec: 0.25 }, { t: 0.86, px: 2, sec: 0.145 }, { t: 1.02, px: 2, sec: 0.15 }], hits: [[1.32, [1.86, 1.12], 1.7, C.gold]], light: bear },
+        // 番の終わり：呼んである獣が来て、敵に当たる（前は、緑の霊が敵をすりぬけていた）
+        herd: { wide: true, shake: [{ t: 0.62, px: 3, sec: 0.2 }], light: herd },
         // 子狼が、顔をなめて起こす：しずかに倒れる。心配した子狼がかけて来て、ほおをぺろぺろなめると、目をさまして、ぎゅっと抱きしめる
         revive: {
             wide: true,
@@ -159,6 +195,7 @@ export const MARIN: Cast = {
 //OWN// special2
 //OWN// special3
 //OWN// revive
+//OWN// herd
 //SKIP// calling
 //SKIP// NOTE
 //FIX// at = (u: number, o: number = 0) => [e[0] ==> at = (u: number, o = 0): P3 => [e[0]

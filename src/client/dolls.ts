@@ -2,11 +2,14 @@
 // ファイルは src/client/art/puppet/（作り方は Tools/puppet/README.md）。1人ぶんが大きいので、JS には入れず、要る人の分だけを読む
 import index from "./art/puppet/index.json";
 import { CASTS } from "./acts";
+import type { Beast } from "./pets";
 import { type Foe, type Moves, Puppet, type Sheet, type Take } from "./puppet";
 
 /** id → 中身のしるし（Tools/puppet/bake.mjs が書く）。しるしを URL に付けて、作り直したときに、古い物が残らないようにする */
 const INDEX = index as Record<string, string>;
 const url = (id: string, end: string): string => "assets/puppet/" + id + end + "?v=" + INDEX[id];
+/** マリンの特技の番号と、来る獣 */
+export const CALLS: Readonly<Record<string, Beast>> = { special1: "wolf", special2: "hawk", special3: "bear" };
 /** 画面の側の呼び名と、動きの名前がちがう物 */
 const NAMES: Record<string, string> = { cast: "magic" };
 
@@ -42,6 +45,8 @@ export class Doll extends Puppet
         super(cv, CASTS[id] as (typeof CASTS)[string], kit.sheet, kit.moves, kit.art);
         this.kinds = Object.keys(kit.moves.moves).filter(k => /^special\d$/.test(k)); this.kind = this.kinds[0] ?? "";
     }
+    /** いちばん新しく呼んだ獣（呼ばない人は undefined） */
+    get beast(): Beast | undefined { return CALLS[this.kind]; }
     /** 画面の側の呼び名から、動きの名前に */
     private real(name: string): string { return name === "special" && this.kind ? this.kind : NAMES[name] ?? name; }
     override has(name: string): boolean { return super.has(this.real(name)); }
