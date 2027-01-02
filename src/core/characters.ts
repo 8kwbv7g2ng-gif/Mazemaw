@@ -1,4 +1,5 @@
 import data from "../../data/characters.json";
+import type { Goal } from "./unlock";
 import { CARD_DEFS, Card, rarityWeight, roundHalfUp, weightedOrder } from "./cards";
 import type { Rng } from "./rng";
 import chestData from "../../data/cards.json";
@@ -7,18 +8,18 @@ import chestData from "../../data/cards.json";
  * キャラと、役割ごとの専用カード（data/characters.json）。
  * 宝箱・ご褒美・商人に出るカードは、そのキャラの役割の専用カードが多め（exclusivePercent）で、残りは共通。
  */
-export interface CharDef { id: string; name: string; role: string; start: boolean; trait: string; story: string }
-export const CHARACTERS: readonly CharDef[] = data.characters as CharDef[];
+export interface CharDef { id: string; name: string; role: string; start: boolean; trait: string; story: string; unlock?: string; goal?: Goal }
+export const CHARACTERS: readonly CharDef[] = data.characters as unknown as CharDef[];
 export const charDef = (id: string | undefined): CharDef | undefined => CHARACTERS.find(c => c.id === id);
 export const EXCLUSIVE_PERCENT = data.exclusivePercent;
 /** まとめて出す n 枚のうち、ふつうのカードの最大の枚数。1枚ずつ引く宝箱と商人には、効かない */
 export const PLAIN_MAX = data.plainMax;
 
-/** はじめから使えるキャラ。解放条件を数える仕組みがまだ無いので、いまは、この5体だけが解放されている（ほかの15体は、テストプレイを入れると選べる） */
+/** はじめから使えるキャラ。ほかの15体は、条件（data の unlock・goal）を満たすと解放する（unlock.ts） */
 export const PLAYABLE: readonly CharDef[] = CHARACTERS.filter(c => c.start);
 export const isPlayable = (id: string | undefined): id is string => PLAYABLE.some(c => c.id === id);
-/** 画面で、いま選べるか。all＝テストプレイ（設定）を入れていて、解放していないキャラも選べる */
-export const canPick = (id: string | undefined, all: boolean): id is string => all ? charDef(id) !== undefined : isPlayable(id);
+/** 画面で、いま選べるか。all＝テストプレイ（設定）を入れていて、解放していないキャラも選べる。done＝この端末で解放したキャラ */
+export const canPick = (id: string | undefined, all: boolean, done: readonly string[] = []): id is string => all ? charDef(id) !== undefined : isPlayable(id) || (id !== undefined && done.includes(id));
 /** 画面に出す役割の名前（Slayer・Guardian など）。画面では英語だけで出す（2026-12-22 ユーザーの決定。変更前は、日本語の ja を出していた） */
 export const roleName = (role: string): string => (data.roles as Record<string, { name: string }>)[role]?.name ?? "";
 

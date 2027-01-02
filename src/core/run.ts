@@ -12,6 +12,7 @@ import { FloorState, newFloorState } from "./floor";
 import { Rng } from "./rng";
 import { NextFx, applyNext } from "./nextfx";
 import type { EventStep } from "./events";
+import type { CountKey, Tally } from "./unlock";
 
 /**
  * 1回の挑戦（階・位置・デッキ・体力・報酬・乱数）。ただのデータ（JSON にできる）で、保存・通信・照合に使う。
@@ -72,17 +73,19 @@ import type { EventStep } from "./events";
  * 21 …… 数字の無いカード34枚を、合成で強くなるようにした（2026-12-28）。合成したカードは、いままでどおり「合成した回数」だけを持つので、もう合成してあるカードも、読んだときから強くなる。
  *        戦っている人の dbl（この番の攻撃が2倍）が、「はい・いいえ」から「何倍か」の数になった。無くてもよい項目として、pst に parryTurns・tauntTurns（受け流し・かばうが続く、残りの番の数）が増えた。
  *        （20 → 21 の変換：戦いの途中の dbl を、2倍なら2、そうでなければ0にする）
- * 22 …… 1階と2階の敵を、1体ずつ強みのある30体ずつと、ボス3体ずつ（挑戦ごとに1体）に入れかえた（2026-12-26・27 ユーザー決定）。戦いの敵に block（敵の守り）・pw（攻撃の上がり下がり）・t（強みの、いまの数）・
+ * 22 …… キャラの解放の数え（2027-01-02）。Member に tally（この挑戦で、その人がした事の数）と fell1（1階で一度でも倒れた）を、Run に id（挑戦の見分け）を、戦いの状態に tally と dotBy（毒・出血を付けた人）を足した。どれも、無くてもよい。
+ *        （21 → 22 の変換：1階の途中のセーブは、倒れたことがあるかが分からないので、全員を fell1 にする。倒れずに1階をクリアする条件は、この版より後の挑戦から数える）
+ * 23 …… 1階と2階の敵を、1体ずつ強みのある30体ずつと、ボス3体ずつ（挑戦ごとに1体）に入れかえた（2026-12-26・27 ユーザー決定）。戦いの敵に block（敵の守り）・pw（攻撃の上がり下がり）・t（強みの、いまの数）・
  *        ate（飲みこんだカード）・gone（くっついて、いなくなった）、戦いに news（直前の操作で起きたこと）、カードに lock（鍵がかかっている）・tie（糸でつながれている）、
  *        人の ail に lull（眠くて、出せる枚数が減る）、pst に n（この番に出した枚数）が増えた。どれも、無ければ項目ごと無い。じゃまな札（id が junk）が、山札にまざることもある。
- *        （21 → 22 の変換：版の番号だけ。前の版で戦っていた敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。ボスは、次にいどむときから新しい3体の1体になる。
+ *        （22 → 23 の変換：版の番号だけ。前の版で戦っていた敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。ボスは、次にいどむときから新しい3体の1体になる。
  *         前に負けて減っていたボスの体力 bossHp は、そのまま使う。新しいボスの体力より多ければ、満タンから）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
-export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean }
+export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean; tally?: Tally; fell1?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
 export type EventType = "chest" | "reward" | "rest" | "trap" | "shop" | "mystery" | "upgrade" | "merge";
 /** upgrade：イベントでもらった「カードを1枚強くする」を、選んでいるところ（マスではなく、イベントの続き）。1枚ごとに1つ */
@@ -95,6 +98,7 @@ export interface Run
 {
     v: number;
     seed: number;
+    id?: number;                            // 挑戦の見分け（キャラの解放の数えを、2回足さないため）。seed と違い、仲間にも配る。ゲームを動かす側の画面が、乱数で決める（core では決めない）
     rngState: number;                       // 乱数の状態（数値1つ）。続きから遊んでも同じ並びになる
     players: number;
     floorIndex: number;                     // 0 から。3階建てなら 0〜2
@@ -277,6 +281,33 @@ export function settleCoin(run: Run, b: Battle): void
     delete b.coinGain;
 }
 
+/** 挑戦の数え（キャラの解放に使う）を足す */
+export function addTallyTo(m: Member, k: CountKey, n = 1): void
+{
+    m.tally = m.tally ?? {};
+    m.tally[k] = (m.tally[k] ?? 0) + n;
+}
+/** 戦いの中で数えた分を、その人の記録に足す。操作のたびに呼ぶ（コインと同じ） */
+export function settleTally(run: Run, b: Battle): void
+{
+    for (const p of b.ps)
+    {
+        const m = run.members[p], t = b.tally?.[p];
+        if (m && t) for (const k of Object.keys(t) as CountKey[]) addTallyTo(m, k, t[k] as number);
+    }
+    delete b.tally;
+}
+/** 1階で倒れた人を覚える（倒れずに1階をクリアする条件のため）。操作のたびに呼ぶ */
+export function markFell1(run: Run): void
+{
+    if (run.floorIndex !== 0) return;
+    for (const [key, m] of Object.entries(run.members))
+    {
+        const p = Number(key);
+        if (m.hp <= 0 || battleOf(run, p)?.down.includes(p)) m.fell1 = true;
+    }
+}
+
 /**
  * 戦いの結果を、挑戦の状態に書き戻す。
  * 勝ち：体力をそのまま書き戻す。**倒れた人（体力0）は倒れたまま**で、休憩のマスか、次の階の始まりの回復で戻る（2026-12-22 ユーザー決定）。
@@ -286,6 +317,7 @@ export function settleCoin(run: Run, b: Battle): void
 export function settleBattle(run: Run, b: Battle, won: boolean): void
 {
     settleCoin(run, b);
+    settleTally(run, b);
     for (const p of b.ps) { const m = run.members[p]; if (m) m.hp = Math.min(maxHpOf(m), b.hp[p] ?? m.hp); }      // 戦いの間だけ上限が増えるカード（体を張る）があるので、もとの上限にもどす
     if (run.boss === b) run.boss = null;
     else for (const p of b.ps) if (run.solo[p] === b) delete run.solo[p];
@@ -413,6 +445,7 @@ export function nextFloor(run: Run): void
     run.floorIndex++;
     for (const [p, m] of Object.entries(run.members))
     {
+        addTallyTo(m, run.floorIndex === 1 ? "reach2" : "reach3");      // 着いた階（解放の条件。階は3つ）
         m.hp = Math.min(maxHpOf(m), m.hp + P.floorHeal);
         (run.picks[Number(p)] = run.picks[Number(p)] ?? []).push(run.floorIndex + 1);      // 新しい階のパッシブを選ぶ
     }
@@ -667,7 +700,13 @@ export const MIGRATIONS: Record<number, Migration> = {
         for (const [k, b] of Object.entries((old.solo ?? {}) as Record<string, unknown>)) solo[k] = fight(b);
         return { ...old, v: 21, solo, boss: fight(old.boss) };
     },
-    21: old => ({ ...old, v: 22 }),
+    21: old => ({
+        ...old, v: 22,
+        members: old.floorIndex === 0 && isObj(old.members)
+            ? Object.fromEntries(Object.entries(old.members).map(([k, m]) => [k, isObj(m) ? { ...m, fell1: true } : m]))
+            : old.members,
+    }),
+    22: old => ({ ...old, v: 23 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};
