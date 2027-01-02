@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     merchantDef, MERCHANTS, MerchantDef, Tile, skillNow, fxName, Battle, foeCount, foeHp, foeHps, foeSt, intentOf, pickFoe, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, CHARACTERS, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, canPick, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, CHARACTERS, LobbyPlayer, activesOf, assistOf, atkBonus, canPay, payLack, cardCost, charDef, defaultChar, canPick, observe, parseLog, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     backCards, cardLabel, cardNow, effDef, healUp, luckOf, canEnterShop, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -50,6 +50,7 @@ import { ShopPick, ShopScene, prepareArt, shopHtml } from "./shopview";
 import { takeShelf } from "./trades";
 import { tagFit, type Tag } from "./tagfit";
 import { AFTER_BOSS, FOE_TURN, hideBand, showBand } from "./turnband";
+import { showUnlockBand } from "./unlockband";
 import { mountStones } from "./stone";
 import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
 import { musicChanged, playMusic, startMusic } from "./bgm";
@@ -142,6 +143,26 @@ function readSave(): Run | null
 {
     try { const t = localStorage.getItem(SAVE_KEY); if (!t) return null; const r = parseSave(t); return r.ok && r.run.status === "playing" ? r.run : null; } catch { return null; }
 }
+/** この端末で解放したキャラの記録。中身の読み方と、足し合わせ方は core の unlock.ts */
+const UNLOCK_KEY = "mazemaw-unlock";
+let unlocks = parseLog(((): string | null => { try { return localStorage.getItem(UNLOCK_KEY); } catch { return null; } })());
+/** 画面を作り直すたび（＝状態が変わるたび）に、自分の数えを記録に足す。テストプレイ中の分は数えない。解放したら知らせる */
+function trackUnlocks(): void
+{
+    const run = app.run, m = run?.members[ME];
+    if (!run || !m) return;
+    const r = observe(unlocks, run.id ?? run.seed, m.char, m.tally ?? {}, !prefs.test);
+    if (r.log === unlocks) return;
+    unlocks = r.log;
+    try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocks)); } catch { /* 保存できなくても遊べる */ }
+    if (r.newly.length > 0) showUnlockBand(stageEl, r.newly.map(id => charDef(id)?.name ?? ""));
+}
+/** 挑戦の番号（解放の数えの見分け）。無ければ付ける。乱数の種は仲間に配らないので、別の番号を持つ */
+function tag(run: Run): Run
+{
+    run.id ??= crypto.getRandomValues(new Uint32Array(1))[0] as number;
+    return run;
+}
 /** 地図の画面に戻ったときだけ保存する（イベントや戦いの途中は保存しない。続きは、そのマスの手前から） */
 function save(): void { if (app.run) try { localStorage.setItem(SAVE_KEY, serialize(app.run)); } catch { /* 保存できなくても遊べる */ } }
 /** ひとり用の保存だけを消す。みんなの保存（SAVE_MP）は消さない（変更前は消していて、ひとりで遊ぶと「みんなでつづきから」が無くなっていた）。みんなの保存は、次に部屋で始めたときに上書きされる */
@@ -162,7 +183,7 @@ function readMp(): { names: string[]; run: Run } | null
 
 // ---------- 流れ ----------
 /** ひとり用：キャラを選ぶ画面を開く。前の続きは、ここではまだ消さない（「もどる」で戻れるように。消すのは、始めたとき） */
-function chooseSolo(): void { app.run = null; app.chrPas = false; if (!canPick(app.char, prefs.test)) app.char = defaultChar(0); app.view = "chars"; render(); }
+function chooseSolo(): void { app.run = null; app.chrPas = false; if (!canPick(app.char, prefs.test, unlocks.done)) app.char = defaultChar(0); app.view = "chars"; render(); }
 let asked: string | null = null;      // ホストに「これにする」と送って、返事を待っているキャラ
 /** 同時に押して、先に取られたときは、理由を出す（黙って元のキャラのままにしない） */
 function answered(): void
@@ -178,7 +199,7 @@ const lobbyChar = (): string | undefined => app.lobbyNames.find(p => p.i === ME)
 function newGame(): void
 {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
-    app.run = newRun(seed, 1, [app.char]); app.view = "play"; app.me = ME = 0;
+    app.run = tag(newRun(seed, 1, [app.char])); app.view = "play"; app.me = ME = 0;
     const evTest = new URLSearchParams(location.search).get("event") ?? "";      // 確認用：?event=c05 で、始めてすぐ、そのイベントを開く（遊んで直す間だけ。完成したら消す）
     if (eventDef(evTest)) { const at = app.run.floor.pos[ME] as [number, number]; app.run.ev[ME] = { type: "mystery", choices: [], back: at, at, eid: evTest }; app.run.floor.step[ME] = "event"; }
     app.result = null; app.names = []; app.room = null; app.paused = null;
@@ -189,7 +210,7 @@ function newGame(): void
 }
 function resume(run: Run): void
 {
-    app.run = run; app.view = "play"; app.me = ME = 0; app.result = null; app.names = []; app.room = null; app.paused = null; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; app.bmsg = ""; app.mergeMode = false; app.sel = [];
+    app.run = tag(run); app.view = "play"; app.me = ME = 0; app.result = null; app.names = []; app.room = null; app.paused = null; app.log = ["続きから始めた。"]; app.msg = "進みたいマスを押してください（光っているマス）"; app.bmsg = ""; app.mergeMode = false; app.sel = [];
     render();
 }
 
@@ -1303,6 +1324,7 @@ function followTurn(sc: string): void
 
 function render(): void
 {
+    trackUnlocks();      // 演出の途中で return しても、数えは先に足す
     const rewardOf = (p: number): boolean => app.run?.ev[p]?.type === "reward";
     if (!rewardOf(ME)) app.loot = freshLoot();
     if (app.run?.ev[ME]?.type !== "merge") app.pot = { pick: [], msg: "" };
@@ -1323,7 +1345,7 @@ function render(): void
     else if (sc === "credits") h = creditsHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
-    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME, app.status, prefs.test) + (app.chrPas ? charPassivesHtml(app.char) : "");
+    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME, app.status, prefs.test, unlocks) + (app.chrPas ? charPassivesHtml(app.char) : "");
     else if (sc === "result") { h = resultHtml(app.result as EventResult); art = (app.result as EventResult).id; }
     else if (sc === "map")
     {
@@ -1364,7 +1386,7 @@ function render(): void
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" || sc === "keep" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
     mountEventArt(stageEl, art, app.run?.floorIndex ?? 0);
-    if (sc === "chars") { preloadHeroes(canPick(app.char, prefs.test) ? app.char : defaultChar(0), PLAYABLE.map(c => c.id)); CHARACTERS.forEach(c => { preloadStand(c.id); if (canPick(c.id, prefs.test)) preloadCardArt(ownCards(c.id)); }); }      // 切り替えたときに、待たせない
+    if (sc === "chars") { preloadHeroes(canPick(app.char, prefs.test, unlocks.done) ? app.char : defaultChar(0), PLAYABLE.map(c => c.id)); CHARACTERS.forEach(c => { preloadStand(c.id); if (canPick(c.id, prefs.test, unlocks.done)) preloadCardArt(ownCards(c.id)); }); }      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex); preloadItems(); preloadGear(); preloadShops(app.run.floorIndex); }
@@ -1417,7 +1439,7 @@ function roomEvents(resumeRun: Run | null)
             if (room.isHost)
             {
                 const chars: (string | undefined)[] = []; app.lobbyNames.forEach(p => { chars[p.i] = p.char; });
-                const run = resumeRun ?? newRun(crypto.getRandomValues(new Uint32Array(1))[0] as number, app.lobbyNames.length, chars);
+                const run = tag(resumeRun ?? newRun(crypto.getRandomValues(new Uint32Array(1))[0] as number, app.lobbyNames.length, chars));
                 app.run = run; app.view = "play"; app.me = ME = 0; app.paused = null;
                 app.log = [resumeRun ? "続きから始めた。" : "迷宮に入った。みんなで1マスずつ進もう。"]; app.msg = "進みたいマスを押してください（光っているマス）";
                 saveMp(); room.publish(run); render();
@@ -1531,7 +1553,7 @@ function onClick(ev: Event): void
     else if (a === "chrpas" || a === "chrpasclose") { app.chrPas = a === "chrpas"; render(); }
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
-    else if (a === "charok") { if (!canPick(app.char, prefs.test)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
+    else if (a === "charok") { if (!canPick(app.char, prefs.test, unlocks.done)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
     else if (a === "next") dispatch({ t: "next" });
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
