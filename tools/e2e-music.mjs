@@ -42,7 +42,7 @@ try
     /** いま流れている曲（止めかけの曲は数えない）と、出ている音の大きさ（dB） */
     const heard = () => ev(L =>
     {
-        const S = window.__snd, on = S.plays.filter(p => !p.stopped), v = new Float32Array(S.meter?.fftSize ?? 1); S.meter?.getFloatTimeDomainData(v);
+        const S = window.__snd, on = S.plays.filter(p => p.loop && !p.stopped), v = new Float32Array(S.meter?.fftSize ?? 1); S.meter?.getFloatTimeDomainData(v);
         const names = on.map(p => Object.keys(L).find(k => Math.abs(L[k] - p.len) < 0.001) ?? "?"), rms = Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length);
         return { name: names.join("＋"), at: on[0]?.at ?? -1, db: S.ctx?.state === "running" ? Math.round(20 * Math.log10(rms + 1e-9)) : -180, state: S.ctx?.state };
     }, LENS);
@@ -61,7 +61,7 @@ try
     await tap("[data-act=guide]"); h = await until("title");
     ok("1度押すと、タイトルの曲が出る", h.name === "title" && h.db > -50 && h.db < -12, show(h));
     await tap("[data-act=back]"); await tap("[data-act=new]"); await wait(500);
-    ok("キャラを選ぶ画面でも、同じ曲が続く（始めからにならない）", (await heard()).name === "title" && await ev(() => window.__snd.plays.length === 1));
+    ok("キャラを選ぶ画面でも、同じ曲が続く（始めからにならない）", (await heard()).name === "title" && await ev(() => window.__snd.plays.filter(p => p.loop).length === 1));
     await tap("[data-act=char][data-id=noa]"); await tap("[data-act=charok]"); h = await until("map");
     ok("迷宮に入ると、地図の曲", h.name === "map" && h.db > -50, show(h));
     await tap("[data-act=pas]"); await tap("[data-act=pasok]");
@@ -77,7 +77,7 @@ try
     ok("設定の「音楽」「全体の音」を上げると、大きくなる", loud > base + 2, base + " → " + loud + "dB");
     ok("カードの下に、いまの値が出る", await ev(() => document.querySelector(".setcard[data-card=sound] small").textContent === "音楽 10"));
     // 瞬間の音の大きさは、曲の拍で10dB以上ゆれるので、曲ごとの大きさは、その曲のつまみの値を直接読む
-    const level = () => ev(() => Math.round((window.__snd.plays.filter(p => !p.stopped)[0]?.gain?.gain.value ?? -1) * 100) / 100);
+    const level = () => ev(() => Math.round((window.__snd.plays.filter(p => p.loop && !p.stopped)[0]?.gain?.gain.value ?? -1) * 100) / 100);
     const was = await level(); await drag("bgmBattle", 10); await wait(600); const full = await level();
     ok("「戦いの曲」は、はじめは半分。上げると、すぐ大きくなる", was === 0.5 && full === 1, was + " → " + full);
     await drag("bgmMap", 0); await wait(600);

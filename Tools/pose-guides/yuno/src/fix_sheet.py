@@ -26,7 +26,9 @@ SHEETS = {
     dict(box=(788, 742, 1047, 1115), up=(1042, 866), low=(1007, 870), rod=((1080, 861), (1007, 870)), face=981, foot=839),
     dict(box=(1434, 742, 1695, 1115), up=(1688, 856), low=(1652, 862), rod=((1725, 849), (1652, 862)), face=1623, foot=1484)]}}
 W, H, FOOT = 1800, 1980, (460, 1950)      # 1こまの大きさと、うしろ足の先を置く所（立ち絵の画素）
-REF = np.asarray(Image.open(HERE / "0_yuno_side.png")).astype(np.float32)
+INK = HERE.parents[1] / "character-src/repaint"      # 新しい絵柄に塗り直した絵の置き場所
+REF = np.asarray(Image.open(INK / "yuno_side.webp").convert("RGBA")).astype(np.float32)      # 決まった立ち絵（太めの黒い線の絵柄）。Tools/draw-stand/repaint.py が、OLD を同じ場所のまま塗り直した物
+OLD = np.asarray(Image.open(HERE / "0_yuno_side.png")).astype(np.float32)      # 塗り直す前の立ち絵。Muse の絵の色を合わせる見本（同じ絵柄どうしで比べる）
 STAND = (295, 1429, 1237)      # 立ち絵の、うしろ足の場所（x, y）と、足から頭の上までの高さ
 soft = lambda a, b, v: (lambda k: k * k * (3 - 2 * k))(np.clip((v - a) / (b - a), 0, 1))
 to_lab = lambda c: cv2.cvtColor((c / 255).clip(0, 1).astype(np.float32), cv2.COLOR_RGB2LAB)
@@ -149,10 +151,10 @@ def body(job):
     size = round((x1 - x0) * k * thin), round((y1 - y0) * k)
     big = cv2.resize(enlarge(rgb, models), size, interpolation=cv2.INTER_AREA) * .85 + cv2.resize(rgb.astype(np.float32), size, interpolation=cv2.INTER_CUBIC) * .15
     alpha = ((cv2.resize((al * 255).astype(np.float32), size, interpolation=cv2.INTER_CUBIC) - 70) / 120 * 255).clip(0, 255)
-    c, out, solid = to_lab(big), 0, REF[..., 3] > 250
+    c, out, solid = to_lab(big), 0, OLD[..., 3] > 250
     solid[:, 560:] = False      # 立ち絵の、つえと手を見本に入れない
     w = cv2.GaussianBlur(kinds(c), (0, 0), 1.5)
-    for i, ((m, sd), (m1, sd1)) in enumerate(zip(stats(c, alpha > 250), stats(to_lab(REF[..., :3]), solid))):
+    for i, ((m, sd), (m1, sd1)) in enumerate(zip(stats(c, alpha > 250), stats(to_lab(OLD[..., :3]), solid))):
         out = out + (w[..., i] / w.sum(-1))[..., None] * (c + ((c - m) * np.clip(sd1 / np.maximum(sd, 1), .7, 1.5) + m1 - c) * (.8, .9, .9, .5)[i])
     big = cv2.cvtColor(out.astype(np.float32), cv2.COLOR_LAB2RGB).clip(0, 1) * 255
     # うしろ足の先（いちばん下の行にある、左のかたまり）を基準の場所に置く

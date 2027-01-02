@@ -1,0 +1,33 @@
+Open these two image links and look at both images before drawing. If you cannot open them, stop and tell me which one failed; do not guess.
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/style.jpg?v=856dfa5
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/1_attack.png?v=81df526
+
+Image 1: the ART STYLE. Five finished heroes of my own game, in one shared style.
+Image 2: simple 3D dolls that show only the pose, the direction, the held objects, the colors and the size of three new heroes.
+
+Draw these three new heroes for the same game. Make ONE 16:9 image with THREE separate full-body figures side by side, in the same order, at the same places and with the same size differences as in image 2. Leave a clear empty gap between the figures; nothing of one figure touches or overlaps another.
+
+STYLE (most important): put next to image 1, the new heroes must look like finished art in this same style, for the same game, at the same level of detail:
+- fine dark ink outlines with changing thickness, thin inner lines for folds, seams, straps, buckles, cracks and strands of hair;
+- painted anime-style coloring with soft gradients plus clear, darker cel shadows, light coming from the upper left, small highlights on metal, leather, hair and eyes;
+- real, used materials: worn leather, scratched metal, cloth with weight and many folds, wood grain; slightly dark, rich, muted fantasy colors;
+- the same natural adult body proportions (about 7 heads tall; children about 5.5 to 6 heads tall), the same finely drawn faces, eyes and hands with five fingers.
+Do NOT copy the look of the dolls in image 2: no plain round shapes, no thick outline, no dot eyes, no flat colors, no ball hands, no empty surfaces.
+
+DIRECTION: all three face RIGHT, toward an enemy who stands off the right edge of the picture. Almost a side view, like image 1: head, chest, hips and feet point to the right, and we see the hero's right side (the near side). The face is in near profile and is not hidden. Nobody looks at the viewer. No front view.
+
+LEFT FIGURE: a lean young man in his early twenties, a cheerful but sharp-tongued mercenary.
+Look: Short, slightly messy dark crimson hair; amber eyes; a gold drop earring in the near ear; one corner of the mouth raised in a mocking grin. A long, worn red-purple (#8d2f5c) haori coat, plain on the outside, open at the front and split below the waist, over close-fitting black-navy clothes; a gold cloth sash; dark brown leather boots with buckles. Weapon: one big scythe with a long dark wooden handle, two red-purple cloth wraps on the handle, and a curved steel blade whose inner edge is jagged like a saw.
+Pose (same as the doll): leaning forward with the legs wide apart, like a cat about to pounce. The near (right) hand holds the scythe low behind the hips; the handle points down and back to the left, and the blade rises behind the back. The far (left) hand hangs loose in front.
+
+MIDDLE FIGURE: a small, quiet girl who feels no pain.
+Look: Short white hair in a blunt bob; dull dark-red eyes; a blank, emotionless face. Clean cream-white bandages wrap both forearms, both legs down to the feet, and the neck; one loose bandage end hangs from the near arm. She wears a plain black-navy high-collared jacket and a full knee-length black-navy skirt with a dark-red hem and a dark-red belt; simple cloth shoes. Weapon: one very heavy, thick, single-edged iron sword, longer than she is tall, with a small square dark-red guard, a cloth-wrapped grip and cloth strips around the base of the blade; the tip is worn down on one side from being dragged.
+Pose (same as the doll): standing straight and still, feet close together, both arms hanging down. The near (right) hand holds the grip behind her; the blade trails down and back to the left, its tip resting on the ground. She looks slightly down, straight ahead.
+
+RIGHT FIGURE: a huge, silent veteran warrior in his forties, the biggest of the three.
+Look: Shaggy, unkempt red-brown hair and a short beard; a grim, tired stare; bare muscular arms covered with old scars. A sleeveless black-navy tunic with a leather chest strap, a wide leather belt with pouches, black-navy trousers, heavy leather boots with straps; a short, torn red-brown cloak on the back, with a square piece cut out of its hem. Weapon: one very wide, plain iron greatsword with a chipped edge, carried on his back, grip above the near shoulder.
+Pose (same as the doll): leaning forward in a wide stance, head low, glaring at the enemy. The near (right) hand reaches up behind the shoulder and grips the handle of the sword on his back, about to draw it. The far (left) hand is held out in front, half open.
+
+Clothes hide the body properly and fit a game for all ages. Every design is original: do not make anyone look like a character from an existing game, anime or manga.
+BACKGROUND: flat pure green #00FF00 everywhere, also between arms, legs and hair. No floor, no shadow on the ground, no glow or light around the bodies. Do not use this green on the heroes.
+Do NOT draw: the dolls, the heroes of image 1, text, names, numbers, borders, frames, extra arms, legs, fingers or weapons, more than THREE figures. Nothing is cropped: every body, weapon and cloth end is completely inside the picture with some space around it.

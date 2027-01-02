@@ -1,163 +1,232 @@
 #!/usr/bin/env python3
-"""腕と足を開いた1枚の絵（緑背景）と、手・布の絵から、骨組みで動かすための部品の詰め合わせを作る。
-使い方：python3 tools/make-rig-art.py kiri （要 Pillow・NumPy）
-もとの絵：Tools/character-src/<id>_body.webp・<id>_extra.webp
-出力：src/client/art/<id>_rig.webp（部品）、<id>_glow.webp（後ろの光。半分の細かさ）、<id>_rig.json
-切り分ける線は、もとの絵の画素の座標。出力の座標は 260×380 の枠（足もと y=357）"""
-import json, pathlib, sys
+"""決まった立ち絵を部品に切り分けて、骨組みで動かすための詰め合わせを作る。
+使い方：python3 tools/make-rig-art.py <id> [部品を並べた絵の出力先.png] （要 Pillow・NumPy・SciPy。約10秒）
+もとの絵：Tools/character-src/ の、決まった立ち絵（art）と、腕・マント・刀のうしろを描き足した絵。2枚は同じ場所・同じ大きさ
+キリは、切り分ける線をこの中に書いてある（CHARS）。ほかの人は、Tools/puppet/cut.py が作った部品の番号の絵と、Tools/puppet/parts/<id>.json を使う
+出力：src/client/art/puppet/<id>.webp（部品）、<id>_rig.json（部品の場所）。読むのは src/client/puppet.ts
+切り分ける線は、立ち絵の画素の座標。出力の座標は 260×380 の枠で、立ち絵（stands.ts）とまったく同じ場所・同じ大きさになる（部品を曲げずに重ねると、立ち絵に戻る）"""
+import json
+import pathlib
+import sys
+
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
+from scipy import ndimage as nd
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PAD, WIDTH = 10, 1024              # PAD＝光がはみ出す分の余白（出力の座標）
-GLOW_BLUR, GLOW_ALPHA = 4, 0.6
+sys.path[:0] = [str(ROOT / "Tools/draw-stand"), str(ROOT / "Tools/puppet")]
+import game                        # 立ち絵を置く場所と大きさ（身長どおり）
+import layers                      # 部品の番号の絵から、部品を作る
+
+PAD, WIDTH, FINE = 10, 1024, 2.55  # PAD＝光がはみ出す分の余白（出力の座標）、FINE＝出力の座標1あたりの画素数
+CLEAN = 3                          # 隠れた所をうめるとき、重なっている部品のふちから何画素はなれた所の色を使うか（ふちの黒い線を広げない）
+
+# 部品の書き方（座標は立ち絵の画素。奥から手前へ重ねる順番は src/client/rigs.ts の order）
+#   src＝もとの絵（書かなければ art）、poly＝切り出す所、below＝この部品の上に重なっている部品（その分は切り抜いて、うめる）
+#   fill＝隠れた所の描き足し（面は poly、線は pts と wide）。ほかの部品がずれたときに、すき間が見えないようにする。先に書いた物ほど上（もとの絵が、いちばん上）。color を書かなければ、すぐ近くの色をのばす
+#   feather＝ふちを、うすくなじませる画素数、dye＝色を変える所（like の所の色に合わせる）、dim＝全体を暗くする、line＝もとの絵の上に足す線、shift＝同じ絵を別の場所の部品として使うときの、ずらす画素数
+INK, SHADE, CLOTH = "#09090c", "#141417", "#38383b"                                                                   # ふちの黒・布の下の暗がり・黒い布
+SLEEVE = [(306, 290), (308, 256), (322, 236), (346, 228), (372, 236), (388, 256), (392, 290), (350, 300)]           # えり布の下にある、肩の丸み
+ARM = [(300, 270), (306, 262), (318, 253), (330, 247), (350, 244), (370, 247), (384, 256), (400, 270), (414, 286), (426, 299), (424, 312), (412, 345), (398, 368), (385, 388), (379, 386),
+       (373, 394), (363, 410), (352, 418), (354, 430), (359, 446), (360, 460), (365, 468), (366, 480), (363, 492), (363, 508), (367, 530), (370, 548), (373, 562), (368, 569), (345, 573), (322, 571), (317, 560),
+       (311, 530), (304, 500), (296, 478), (302, 468), (297, 442), (292, 424), (299, 408), (303, 390), (286, 379), (276, 366), (272, 352), (286, 332), (299, 318), (303, 300)]
+WRIST = [(324, 576), (326, 548), (364, 548), (366, 576)]                                                            # 巻き布の下にある、手首
+# 手とクナイは、別の部品（クナイを指で回すとき、手は回さない）。クナイは、手の下に隠れた柄を描き足しておく
+FIST = [(325, 566), (321, 584), (316, 602), (314, 615), (318, 624), (326, 634), (335, 638), (340, 643), (350, 644), (357, 649), (363, 650), (369, 647), (371, 636), (373, 622), (375, 614), (381, 618), (387, 623), (389, 612), (385, 599), (379, 587), (372, 575), (367, 566), (345, 570)]
+KNIFE = [[(274, 616), (311, 598), (330, 590), (330, 640), (318, 630), (288, 640)],
+         [(366, 606), (387, 600), (387, 619), (398, 633), (413, 633), (428, 648), (452, 681), (474, 710), (476, 728), (474, 748), (466, 746), (441, 726), (398, 681), (364, 650), (352, 646)]]
+HAFT = [{"pts": [(309, 599), (340, 590), (372, 603), (384, 617)], "wide": 5, "color": "#09090c"}, {"pts": [(312, 629), (336, 634), (366, 651)], "wide": 5, "color": "#09090c"}, {"poly": [(309, 599), (340, 590), (372, 603), (386, 620), (366, 651), (336, 634), (312, 629)], "color": "#262628"}]
+BACK = (160, 30)                                                                                                    # 手前の肩から、奥の肩までの、ずれ
+BAND = [(297, 268), (300, 261), (318, 246), (328, 239), (331, 235), (337, 224), (343, 221), (345, 216), (352, 209), (366, 206), (385, 208), (400, 213)]
+BAND2 = [(400, 283), (390, 272), (382, 264), (374, 256), (362, 249), (350, 246), (340, 246), (330, 249), (318, 255), (308, 264), (300, 270)]
 
 CHARS = {"kiri": {
-    "glow": "#e0a048", "knife": True, "scale": 0.392, "origin": (945, 997), "to": (163, 357),      # もとの絵の origin が、出力の to に来る
-    # 帯・小物・布で隠れたズボンを描き足す範囲
-    "coat": [("up", [(890, 506), (918, 510), (945, 516), (965, 526), (998, 526), (1005, 518), (1019, 510), (1036, 510), (1036, 566), (890, 566)]), ("down", [(880, 331), (886, 316), (905, 296), (1000, 296), (1012, 330), (1002, 354), (992, 370), (974, 379), (960, 375), (942, 364), (922, 350), (902, 337)])],
-    "under": [[(860, 480), (1060, 480), (1060, 576), (1032, 592), (1014, 592), (1006, 572), (1008, 640), (1000, 662), (984, 656), (974, 672), (954, 668), (952, 640), (940, 644), (900, 630), (904, 584), (860, 580)]],
+    "art": "redraw/kiri.webp", "under": "repaint/kiri_under.webp",
     "parts": {
-        "pelvis": {"src": "under", "poly": [(884, 545), (1036, 545), (1030, 610), (990, 668), (958, 700), (930, 668), (890, 610)]},
-        "leg-back": {"src": "under", "poly": [(957, 714), (959, 660), (961, 590), (1044, 590), (1060, 720), (1060, 780), (1100, 940), (1100, 1000), (970, 1000), (955, 780)], "caps": [(1002, 590, 42)]},
-        "leg-front": {"src": "under", "poly": [(957, 716), (961, 660), (960, 590), (874, 590), (840, 740), (850, 800), (825, 1000), (915, 1000), (945, 790)], "caps": [(917, 590, 43)]},
-        "arm-back": {"poly": [(1020, 344), (1040, 344), (1100, 440), (1166, 548), (1158, 556), (1134, 573), (1040, 482), (1020, 456)], "caps": [(1024, 386, 32)]},
-        "hand-back": {"poly": [(1125, 575), (1162, 552), (1200, 570), (1200, 630), (1130, 630)]},
-        # 前に垂れた布は、左右2枚に分ける
-        "sash-l": {"only": "orange", "poly": [(955, 562), (981, 562), (981, 600), (980, 634), (972, 670), (954, 664)]},
-        "sash-r": {"only": "orange", "poly": [(976, 562), (1006, 562), (1008, 640), (1000, 660), (984, 654), (977, 630)]},
-        # 頭は、毛先を抜いた残り。前髪の下には、影になった肌を描いておく
-        "head": {"poly": [(850, 150), (1050, 150), (1050, 285), (1003, 296), (992, 309), (975, 314), (950, 307), (926, 299), (914, 299), (904, 290), (850, 285)], "neck": [(926, 270), (985, 270), (984, 345), (930, 345)],
-                 "skin": [(958, 238), (973, 231), (985, 224), (990, 230), (982, 240), (974, 244), (957, 247), (950, 252), (945, 260), (944, 268), (940, 264), (944, 250)],
-                 "erase": [[(850, 150), (930, 150), (928, 184), (912, 196), (906, 214), (904, 240), (907, 258), (914, 266), (916, 280), (926, 288), (926, 300), (850, 300)],
-                           [(926, 150), (948, 150), (946, 175), (928, 184)], [(1009, 190), (1040, 200), (1040, 290), (1000, 290), (1002, 262), (1006, 235)]]},
-        "hair-nape": {"feather": 2, "poly": [(888, 262), (900, 244), (917, 243), (918, 264), (926, 274), (929, 288), (922, 300), (908, 298), (894, 288)]},
-        "hair-l3": {"feather": 6, "poly": [(866, 234), (895, 229), (930, 230), (934, 244), (916, 244), (916, 262), (904, 262), (884, 270), (866, 258)]},
-        "hair-l2": {"feather": 6, "poly": [(866, 205), (900, 208), (940, 205), (940, 238), (898, 241), (888, 228), (866, 220)]},
-        "hair-l1": {"feather": 6, "poly": [(878, 212), (878, 188), (910, 166), (930, 174), (950, 188), (944, 216), (908, 222), (892, 214)]},
-        "hair-top": {"feather": 6, "poly": [(920, 158), (950, 158), (972, 172), (966, 198), (932, 202), (920, 186)]},
-        "hair-r": {"only": "hair", "feather": 3, "poly": [(980, 184), (1012, 190), (1034, 250), (1034, 290), (999, 290), (999, 262), (996, 240), (988, 214)]},
-        "hair-bang": {"only": "hair", "feather": 5, "poly": [(934, 222), (958, 200), (982, 196), (994, 208), (993, 229), (984, 236), (977, 242), (969, 243), (957, 246), (950, 252), (938, 268), (932, 246)]},
-        "lids": {"lids": [[(947, 253), (951, 248), (960, 248), (969, 252), (975, 259), (968, 264), (957, 263), (950, 259)], [(985, 257), (989, 253), (997, 252), (1001, 256), (1001, 262), (994, 266), (987, 263)]]},
-        # 上着。襟巻きの下と帯の下には、まわりの布の柄を描き足す
-        "torso": {"src": "coat", "poly": [(896, 312), (930, 306), (985, 306), (1006, 326), (1034, 346), (1030, 400), (1023, 452), (1026, 512), (1026, 562), (905, 562), (902, 497), (879, 427), (869, 400), (864, 350), (880, 326)]},
-        "scarf": {"poly": [(896, 286), (912, 300), (926, 298), (950, 306), (975, 312), (992, 298), (1004, 304), (1010, 326), (1016, 336), (1006, 356), (996, 374), (976, 383), (958, 379), (940, 368), (920, 354), (900, 340), (884, 334), (874, 330), (882, 316), (897, 308)]},
-        "belt": {"poly": [(900, 508), (918, 506), (930, 511), (945, 510), (947, 517), (964, 522), (971, 523), (983, 519), (996, 522), (1003, 514), (1018, 505), (1027, 512), (1026, 556), (1003, 561), (996, 566), (983, 568), (970, 564), (962, 576), (940, 570), (902, 560)]},
-        "bag-front": {"poly": [(922, 558), (958, 558), (962, 580), (956, 600), (951, 620), (942, 639), (936, 640), (903, 622), (902, 612), (910, 590), (913, 573)]},
-        "bag-side": {"poly": [(888, 500), (897, 503), (908, 496), (918, 505), (926, 512), (922, 535), (915, 562), (909, 580), (898, 577), (886, 575), (872, 563), (869, 540), (880, 518)]},
-        "bag-strap": {"poly": [(1014, 538), (1024, 534), (1031, 583), (1027, 589), (1020, 588), (1015, 558)]},
-        "bag-back": {"poly": [(1019, 511), (1034, 513), (1048, 565), (1044, 571), (1028, 575), (1024, 552), (1020, 530)]},
-        "hand-front": {"poly": [(700, 556), (728, 546), (766, 560), (770, 630), (700, 630)]},
-        "arm-front": {"poly": [(880, 334), (850, 334), (720, 530), (724, 549), (741, 552), (762, 565), (800, 540), (884, 430), (900, 400)], "caps": [(873, 374, 37)]},
-        # 2枚目の絵。at＝もとの点 → 出力の座標、size＝縮め方
-        "cloth-a": {"src": "extra", "poly": [(150, 140), (495, 140), (470, 330), (420, 480), (330, 720), (180, 920), (150, 920)], "size": 0.225, "at": ((470, 185), (137, 96))},
-        "cloth-b": {"src": "extra", "poly": [(330, 1010), (500, 480), (495, 330), (560, 170), (650, 170), (610, 700), (540, 850), (400, 1010)], "size": 0.225, "at": ((610, 195), (143, 99))},
+        "sword": {"poly": [(186, 62), (212, 42), (230, 46), (344, 204), (360, 198), (370, 206), (352, 218), (344, 224), (333, 240), (318, 248), (302, 266), (296, 270), (276, 248), (306, 231)], "below": ["band", "cape-out"],
+                  "fill": [{"poly": [(312, 258), (344, 218), (374, 236), (374, 282), (336, 290)], "color": "#1c1c20"}]},
+        # マント：金のふちの表と、暗い内側の2枚に分ける。内側は、腕と胴のうしろまでのばす
+        "cape-in": {"poly": [(150, 440), (160, 398), (172, 384), (200, 354), (230, 332), (262, 308), (284, 284), (300, 258), (345, 246), (362, 300), (362, 446), (350, 456), (339, 448), (329, 460), (318, 454), (308, 466), (300, 476), (250, 490), (205, 470)], "below": ["cape-out", "arm-front", "band"],
+                    "fill": [{"poly": [(158, 398), (152, 390), (182, 360), (214, 336), (250, 310), (280, 290), (304, 270), (322, 256), (345, 250), (362, 300), (362, 446), (350, 456), (339, 448), (329, 460), (318, 454), (308, 464), (298, 462), (282, 462), (262, 440), (256, 350), (200, 376), (176, 400)], "color": SHADE}]},
+        "cape-out": {"poly": [(80, 440), (80, 400), (130, 360), (200, 300), (250, 291), (280, 273), (297, 261), (303, 257), (309, 252), (317, 245), (325, 239), (331, 235), (345, 230), (365, 226), (365, 244), (330, 247), (313, 256), (303, 268), (289, 283), (273, 300), (259, 318), (246, 328), (231, 338), (216, 350), (201, 361), (186, 373), (174, 387), (167, 393), (148, 407), (130, 405), (112, 413), (95, 436)]},
+        # 結い髪：束ごとに分け、重なる所は下の束をのばしておく
+        "tail-low": {"poly": [(390, 84), (365, 82), (346, 90), (334, 108), (322, 114), (312, 130), (296, 138), (298, 152), (322, 150), (337, 142), (350, 124), (357, 106), (372, 100), (390, 96)], "below": ["tail-mid"], "fill": [{"poly": [(390, 80), (360, 76), (344, 84), (330, 106), (356, 108), (390, 98)]}]},
+        "tail-mid": {"poly": [(392, 78), (366, 72), (346, 72), (332, 80), (314, 88), (276, 88), (276, 112), (298, 120), (326, 114), (340, 106), (350, 95), (366, 88), (392, 92)], "below": ["tail-top"], "fill": [{"poly": [(392, 72), (346, 66), (326, 82), (350, 96), (392, 92)]}]},
+        "tail-top": {"poly": [(394, 84), (374, 78), (354, 74), (343, 73), (332, 81), (318, 82), (304, 78), (306, 68), (335, 56), (365, 50), (376, 50), (396, 70)]},
+        "tail-bead": {"poly": [(380, 95), (374, 106), (363, 118), (361, 140), (354, 158), (344, 154), (344, 135), (348, 118), (356, 107), (366, 98)]},
+        # 印を結んでいる奥の腕
+        "sign-upper": {"poly": [(514, 264), (534, 284), (544, 330), (574, 367), (564, 384), (556, 388), (564, 400), (556, 410), (552, 424), (558, 440), (572, 452), (588, 458), (566, 484), (540, 474), (520, 446), (500, 420), (500, 300)], "below": ["torso", "scarf", "sign-fore"],
+                       "fill": [{"poly": [(486, 300), (516, 270), (532, 300), (530, 420), (520, 444), (502, 420), (486, 390)]}, {"poly": [(544, 412), (556, 398), (580, 420), (580, 452), (566, 468), (546, 462)], "color": "#e3bfae"}]},
+        "sign-fore": {"poly": [(551, 425), (552, 407), (560, 398), (586, 384), (590, 358), (612, 367), (637, 366), (638, 374), (622, 412), (604, 448), (588, 458), (572, 455), (558, 442)], "below": ["sign-hand"], "fill": [{"poly": [(592, 366), (597, 350), (630, 354), (632, 368), (612, 374)]}]},
+        "sign-hand": {"poly": [(588, 356), (590, 348), (574, 324), (576, 300), (576, 280), (592, 278), (602, 298), (606, 286), (616, 224), (656, 224), (648, 284), (650, 300), (658, 320), (650, 354), (640, 367), (612, 369)]},
+        # 足：上着のすそに隠れた、もものつけ根をのばしておく
+        "leg-back": {"src": "under", "poly": [(444, 700), (436, 740), (430, 766), (436, 782), (428, 804), (438, 813), (424, 823), (430, 840), (414, 862), (420, 874), (414, 905), (420, 935), (432, 985), (418, 1000), (426, 1020), (420, 1032), (430, 1046), (418, 1080), (418, 1112), (610, 1118), (614, 1080), (590, 1052), (548, 1042),
+                                              (516, 1022), (514, 980), (502, 984), (510, 925), (512, 884), (524, 878), (522, 858), (538, 834), (544, 760), (545, 660), (450, 660)], "below": ["leg-front", "skirt-l", "skirt-r"],
+                     "fill": [{"pts": [(449, 766), (445, 736), (443, 704), (438, 650), (446, 600)], "wide": 5, "color": INK}, {"poly": [(440, 700), (434, 640), (444, 592), (468, 566), (496, 562), (509, 600), (520, 635), (531, 668), (470, 780), (446, 766)], "color": SHADE}]},
+        "leg-front": {"src": "under", "poly": [(330, 660), (328, 768), (314, 782), (318, 796), (301, 803), (306, 830), (282, 858), (293, 874), (278, 920), (284, 990), (270, 994), (269, 1040), (276, 1058), (262, 1095), (262, 1151), (384, 1151), (384, 1100), (364, 1080), (354, 1056), (364, 1004), (352, 1000), (362, 966),
+                                               (389, 896), (402, 888), (402, 862), (424, 842), (427, 807), (441, 771), (450, 730), (456, 700), (464, 660)], "below": ["bag", "skirt-l", "skirt-r"],
+                      "fill": [{"pts": [(451, 716), (463, 684), (472, 646), (474, 606)], "wide": 5, "color": INK}, {"pts": [(341, 694), (341, 640), (347, 600)], "wide": 5, "color": INK},
+                               {"poly": [(343, 690), (344, 610), (366, 566), (412, 552), (452, 570), (472, 610), (468, 668), (452, 720)], "color": CLOTH}]},
+        "pelvis": {"poly": [], "fill": [{"poly": [(352, 530), (488, 530), (510, 580), (514, 624), (470, 652), (430, 656), (386, 650), (354, 626)], "color": SHADE}]},                  # 足の付け根の間の、暗がり
+        # 胴：えり布と帯の下も描いておく
+        "torso": {"src": "under", "poly": [(310, 240), (380, 236), (500, 280), (520, 300), (524, 350), (512, 410), (506, 450), (500, 470), (504, 482), (496, 494), (470, 494), (343, 486), (338, 440), (326, 380), (312, 300)], "below": ["scarf", "belt", "pouch", "head"],
+                  "fill": [{"poly": [(322, 262), (340, 226), (400, 208), (470, 214), (512, 262), (518, 320), (470, 340), (330, 300)]}, {"poly": [(345, 470), (497, 478), (490, 544), (350, 544)], "color": SHADE}],
+                  "dye": [{"poly": [(340, 440), (363, 436), (363, 482), (340, 482)], "like": [(372, 430), (430, 408), (436, 424), (376, 452)]}]},
+        "skirt-l": {"src": "under", "poly": [(388, 540), (489, 530), (491, 560), (489, 610), (488, 670), (434, 670), (388, 660)], "below": ["belt", "pouch", "bag"], "fill": [{"pts": [(362, 653), (392, 656), (440, 661)], "wide": 9, "color": INK}, {"pts": [(360, 655), (362, 560)], "wide": 5, "color": INK},
+                    {"poly": [(362, 500), (486, 500), (489, 560), (487, 664), (432, 660), (394, 656), (360, 653)], "color": CLOTH}]},
+        "skirt-r": {"src": "under", "poly": [(486, 540), (492, 520), (498, 520), (506, 560), (540, 654), (538, 670), (485, 670)], "below": ["belt", "skirt-l"], "fill": [{"poly": [(470, 505), (492, 505), (498, 540), (498, 666), (458, 664)], "color": SHADE}]},     # 左は、前の布の下に重なる折り返し
+        "belt": {"src": "under", "poly": [(342, 478), (364, 482), (400, 487), (450, 494), (466, 494), (470, 490), (494, 489), (500, 496), (499, 530), (494, 542), (468, 545), (440, 543), (343, 530)], "below": ["pouch", "bag"], "fill": [{"poly": [(346, 482), (400, 490), (450, 497), (466, 500), (466, 540), (440, 540), (346, 536)]}],
+                 "dye": [{"poly": [(341, 480), (363, 483), (363, 534), (341, 534)], "like": [(400, 494), (446, 500), (446, 512), (400, 506)]}]},
+        "bag": {"src": "under", "poly": [(274, 520), (300, 508), (312, 512), (371, 529), (373, 556), (377, 576), (386, 592), (388, 606), (392, 622), (403, 640), (392, 664), (386, 670), (340, 674), (308, 664), (288, 646), (270, 620), (274, 590)], "below": ["pouch"], "dye": [{"poly": [(310, 516), (370, 531), (376, 575), (386, 592), (390, 616), (394, 640), (352, 640), (318, 629), (290, 638), (284, 618), (304, 604), (322, 602), (334, 566), (320, 561)], "like": [(378, 562), (424, 572), (398, 612), (388, 606)]}], "fill": [{"pts": [(371, 528), (373, 556), (377, 575), (386, 591), (388, 606), (392, 624)], "wide": 5, "color": INK}, {"poly": [(350, 528), (371, 528), (373, 556), (377, 575), (386, 591), (388, 606), (392, 624), (370, 624)]}]},
+        "pouch": {"src": "under", "poly": [[(388, 490), (395, 492), (399, 500), (396, 509), (381, 534), (376, 533), (366, 528), (370, 520), (380, 508), (378, 497)], [(416, 502), (424, 505), (428, 514), (425, 523), (418, 527), (404, 550), (390, 543), (404, 520), (406, 508)],
+                                           [(447, 511), (454, 515), (456, 523), (451, 531), (434, 562), (422, 556), (438, 529), (438, 516)], [(366, 526), (384, 526), (398, 531), (441, 541), (430, 556), (437, 568), (432, 576), (428, 577), (400, 626), (390, 626), (386, 606), (381, 588), (372, 574)]]},
+        # 頭：前髪の下の肌と、えり布の下になる首もとを描いておく
+        "head": {"poly": [(377, 88), (380, 76), (388, 72), (398, 73), (404, 77), (416, 62), (430, 52), (448, 44), (468, 42), (492, 44), (515, 51), (540, 65), (564, 82), (577, 100), (580, 116), (576, 140), (556, 176), (550, 190), (535, 222), (528, 224), (526, 236), (525, 249), (520, 259), (512, 266), (500, 272), (489, 272),
+                          (470, 260), (440, 243), (420, 226), (400, 214), (385, 209), (371, 209), (364, 196), (357, 186), (364, 176), (384, 158), (385, 106), (378, 100)], "below": ["scarf", "hair-bang"],
+                 "fill": [{"poly": [(371, 206), (385, 204), (528, 224), (524, 262), (506, 292), (470, 288), (430, 264), (395, 238), (372, 224)]}, {"poly": [(504, 132), (512, 119), (528, 107), (545, 101), (560, 105), (568, 118), (568, 134), (560, 160), (552, 174), (543, 172), (536, 158), (534, 140), (520, 124)], "color": "#0e0c11"},
+                          {"poly": [(504, 131), (511, 122), (522, 125), (533, 139), (537, 158), (540, 168), (531, 152), (521, 142)], "color": "#f4e2d6"}]},
+        "lids": {"poly": [], "fill": [{"poly": [(493, 144), (500, 142), (512, 143), (522, 148), (524, 156), (520, 163), (511, 162), (502, 157), (496, 151)], "color": "#efd8c9"}], "line": [{"pts": [(494, 147), (502, 154), (511, 159), (521, 159)], "wide": 3, "color": "#141216"}]},
+        "hair-bang": {"poly": [(503, 131), (511, 120), (520, 111), (532, 105), (545, 101), (556, 102), (564, 109), (570, 120), (573, 135), (574, 152), (571, 166), (565, 162), (560, 167), (552, 175), (546, 173), (539, 167), (533, 158), (530, 149), (534, 136), (528, 147), (521, 141), (526, 129), (518, 138), (510, 134), (516, 124), (508, 131)], "feather": 1},
+        "scarf": {"poly": [*BAND, (420, 225), (440, 242), (470, 259), (489, 271), (500, 271), (512, 265), (520, 258), (525, 248), (526, 236), (526, 222), (534, 220), (534, 256), (522, 270), (524, 290), (521, 302), (512, 313), (498, 321), (486, 323), (468, 320), (450, 313), (434, 306), (420, 301), (410, 292), *BAND2]},
+        "band": {"poly": [*BAND, *BAND2]},                                                                      # えり布の、肩にかかる所。もう1枚、腕の上に重ねて、腕のつけ根をかくす
+        "arm-front": {"poly": ARM, "below": ["band", "scarf"], "fill": [{"poly": SLEEVE, "color": CLOTH}]},
+        "knife-front": {"poly": KNIFE, "below": ["fist-front"], "fill": HAFT},
+        "fist-front": {"poly": FIST, "below": ["arm-front"], "fill": [{"poly": WRIST}]},
+        # 奥の手が小刀を抜いたとき：手前の腕の絵の、巻き布と手袋を、奥の腕と同じ紺色に変えて使う
+        "arm-back": {"poly": ARM, "below": ["band", "scarf"], "fill": [{"pts": SLEEVE[:-1], "wide": 5, "color": INK}, {"poly": SLEEVE, "color": CLOTH}], "dim": 0.86, "shift": BACK,
+                     "dye": [{"poly": [(290, 474), (304, 464), (330, 456), (366, 462), (380, 580), (300, 580)], "like": [(560, 402), (586, 388), (630, 372), (600, 446), (572, 450)]}]},
+        "knife-back": {"poly": KNIFE, "below": ["fist-front"], "fill": HAFT, "dim": 0.86, "shift": BACK},
+        "fist-back": {"poly": FIST, "below": ["arm-front"], "fill": [{"poly": WRIST}], "dim": 0.86, "shift": BACK,
+                      "dye": [{"poly": [(312, 540), (390, 540), (386, 596), (372, 612), (354, 624), (330, 618), (314, 604)], "like": [(582, 322), (600, 330), (636, 334), (640, 350), (612, 362)]}]},
     },
 }}
 
-def key(path):
-    """緑の背景を消す。ふちに残った黄緑は、もとの金色へ寄せる"""
-    f = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
-    bg = np.median(f[:20].reshape(-1, 3), axis=0); strong = bg[1] - max(bg[0], bg[2])
-    alpha = np.clip((0.8 - (f[..., 1] - np.maximum(f[..., 0], f[..., 2])) / strong) / 0.72, 0, 1); a = alpha[..., None]
-    c = np.where(a > 0.02, (f - bg * (1 - a)) / np.maximum(a, 0.02), 0)
-    c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0] * 0.8, c[..., 2]))
-    return Image.fromarray(np.dstack([np.clip(c, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
+LUMA, FULL = np.float32([.299, .587, .114]), np.float32(255)
+mult = lambda a: np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3:]])
+over = lambda a, b: a + b * (1 - a[..., 3:] / 255)              # a を b の上に重ねる（どちらも、すけ具合を掛けた色）
+many = lambda polys: polys if isinstance(polys[0], list) else [polys]
 
-def shape(size, polys, caps=()):
-    m = Image.new("L", size); d = ImageDraw.Draw(m)
-    for p in polys: d.polygon(p, fill=255)
-    for x, y, r in caps: d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-    return m
 
-def fill_under(im, polys, up=False):
-    """隠れた所を、同じ列のすぐ下（up なら、すぐ上）の柄を上下に返して埋める"""
-    if up:
-        h = im.height - 1
-        return fill_under(im.transpose(Image.FLIP_TOP_BOTTOM), [[(x, h - y) for x, y in p] for p in polys]).transpose(Image.FLIP_TOP_BOTTOM)
-    a = np.asarray(im).copy(); m = np.asarray(shape(im.size, polys)) > 0
-    for x in np.where(m.any(0))[0]:
-        ys = np.where(m[:, x])[0]; low = ys[-1] + 1
-        n = 0
-        while low + n < a.shape[0] - 1 and a[low + n, x, 3] > 250 and n < 70: n += 1
-        if n < 8: a[ys, x] = 0; continue
-        for y in ys:
-            k = (low - 1 - y) % (2 * n)
-            a[y, x] = a[low + (k if k < n else 2 * n - 1 - k), x]
-    return Image.fromarray(a, "RGBA")
+def stencil(win, draw, soft=0.):
+    """0〜1 のマスク。win＝立ち絵の中の範囲（左・上・右・下）。4倍で描いて縮め、ふちをなめらかにする"""
+    x0, y0, x1, y1 = win
+    m = Image.new("L", ((x1 - x0) * 4, (y1 - y0) * 4))
+    draw(ImageDraw.Draw(m), lambda pts: [((x - x0) * 4, (y - y0) * 4) for x, y in pts])
+    m = np.asarray(m.reduce(4)).astype(np.float32) / 255
+    return nd.gaussian_filter(m, soft) if soft else m
 
-def knife(k):
-    """小刀（右向き。握りの真ん中が原点）。絵が届くまでの仮の形。k＝出力の座標1あたりの画素数"""
-    s = k * 4; W, H = 66, 16; ox, oy = 14, 8                              # 原点は、画像の左上から (14, 8)
-    im = Image.new("RGBA", (round(W * s), round(H * s))); d = ImageDraw.Draw(im)
-    P = lambda pts: [((x + ox) * s, (y + oy) * s) for x, y in pts]
-    line, w = (24, 20, 22, 255), round(1.1 * s)
-    back = [(8 + t * 40, -2.7 - 2.6 * (t ** 2.2)) for t in np.linspace(0, 1, 24)]              # 峰は少し反る
-    edge = [(48 - t * 40, -5.2 + 8.0 * min(1, (t * 3.2) ** 0.6)) for t in np.linspace(0, 1, 40)]
-    d.polygon(P(back + edge), fill=(120, 128, 142, 255))
-    d.polygon(P([(x, y + 1.9) for x, y in back] + edge), fill=(206, 214, 222, 255))            # 刃の側は明るい
-    d.line(P(back + edge + back[:1]), fill=line, width=w, joint="curve")
-    d.rounded_rectangle((*P([(-11, -2.6)])[0], *P([(8, 2.6)])[0]), radius=1.6 * s, fill=(74, 40, 28, 255), outline=line, width=w)
-    for x in range(-8, 7, 4): d.line(P([(x, -2), (x + 2.6, 2)]), fill=(168, 112, 48, 255), width=round(0.9 * s))
-    d.rounded_rectangle((*P([(6.8, -4.6)])[0], *P([(9.4, 4.6)])[0]), radius=0.8 * s, fill=(190, 138, 58, 255), outline=line, width=w)
-    return im.resize((round(W * k), round(H * k)), Image.LANCZOS), -ox, -oy
 
-cid = sys.argv[1]; C = CHARS[cid]
-src = {"body": key(ROOT / f"Tools/character-src/{cid}_body.webp"), "extra": key(ROOT / f"Tools/character-src/{cid}_extra.webp")}
-src["under"] = fill_under(src["body"], C["under"])
-src["coat"] = src["body"]
-for way, poly in C["coat"]: src["coat"] = fill_under(src["coat"], [poly], way == "up")
-K = 1 / C["scale"]                 # 出力の座標1あたりの画素数。体の絵は、もとの細かさのまま使う
-pad = round(PAD * K); parts = []
-for name, p in C["parts"].items():
-    im = src[p.get("src", "body")]
-    if "lids" in p:                                                       # 閉じたまぶた：肌の色と、下のまつ毛の線
-        cut = Image.new("RGBA", im.size); d = ImageDraw.Draw(cut)
-        for q in p["lids"]: d.polygon(q, fill=(238, 180, 112, 255)); d.line(q[4:], fill=(44, 26, 24, 255), width=2, joint="curve")
-        cut = cut.filter(ImageFilter.GaussianBlur(0.4)); p = {**p, "poly": [(0, 0), (im.width, 0), (im.width, im.height), (0, im.height)]}; im = cut
-    m = shape(im.size, [p["poly"]], p.get("caps", ()))
-    if "feather" in p:                                                    # 毛束の内側は、頭となじむように薄くしていく（外側は背景なので、薄くならない）
-        near = Image.composite(Image.new("L", im.size, 255), im.getchannel("A").point(lambda v: 255 if v < 128 else 0), m)
-        soft = near.filter(ImageFilter.MinFilter(p["feather"] * 2 + 1)).filter(ImageFilter.GaussianBlur(p["feather"] / 2)); m = Image.fromarray(np.minimum(np.asarray(soft), np.asarray(m)))
-    m = m.filter(ImageFilter.GaussianBlur(0.7))
-    cut = im.copy(); cut.putalpha(Image.fromarray(np.minimum(np.asarray(m), np.asarray(im.getchannel("A")))))
-    if p.get("only") == "hair":                                            # 髪の色だけ残し、肌と目を抜く
-        c = np.asarray(im).astype(int); o = Image.fromarray((((c[..., 0] < 150) & (c[..., 2] < 90)) | (np.asarray(im)[..., 3] < 200) | (np.indices(c.shape[:2])[0] < 222)).astype(np.uint8) * 255)
-        cut.putalpha(Image.fromarray(np.minimum(np.asarray(o.filter(ImageFilter.GaussianBlur(0.7))), np.asarray(cut.getchannel("A")))))
-    if p.get("only") == "orange":                                          # 布の色とその縁取りだけ残し、後ろのズボンを抜く
-        c = np.asarray(im).astype(int); o = Image.fromarray(((c[..., 0] > 95) & (c[..., 0] - c[..., 2] > 45)).astype(np.uint8) * 255)
-        o = o.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(0.7)); cut.putalpha(Image.fromarray(np.minimum(np.asarray(o), np.asarray(cut.getchannel("A")))))
-    if "erase" in p:
-        d = ImageDraw.Draw(cut); d.polygon(p["skin"], fill=(214, 146, 88, 255))
-        gone = shape(im.size, p["erase"]).filter(ImageFilter.GaussianBlur(0.7)); cut.putalpha(Image.fromarray(np.minimum(255 - np.asarray(gone), np.asarray(cut.getchannel("A")))))
-    if "neck" in p:
-        n = Image.new("RGBA", im.size); ImageDraw.Draw(n).polygon(p["neck"], fill=(38, 34, 37, 255)); n.alpha_composite(cut); cut = n
-    x0, y0, x1, y1 = cut.getbbox(); cut = cut.crop((x0, y0, x1, y1))
-    s = p.get("size", C["scale"]); (ox, oy), (tx, ty) = p.get("at", (C["origin"], C["to"]))
-    w, h = (x1 - x0) * s, (y1 - y0) * s
-    cut = cut.resize((max(1, round(w * K)), max(1, round(h * K))), Image.LANCZOS)
-    box = Image.new("RGBA", (cut.width + pad * 2, cut.height + pad * 2)); box.paste(cut, (pad, pad))
-    parts.append({"n": name, "x": (x0 - ox) * s + tx - PAD, "y": (y0 - oy) * s + ty - PAD, "w": box.width / K, "h": box.height / K, "im": box})
-if C.get("knife"):
-    im, kx, ky = knife(K)
-    box = Image.new("RGBA", (im.width + pad * 2, im.height + pad * 2)); box.paste(im, (pad, pad))
-    parts.append({"n": "knife-front", "x": kx - PAD, "y": ky - PAD, "w": box.width / K, "h": box.height / K, "im": box})
+shape = lambda polys, win, soft=.6: stencil(win, lambda d, at: [d.polygon(at(p), fill=255) for p in many(polys)], soft)
+stroke = lambda l, win: stencil(win, lambda d, at: d.line(at(l["pts"]), fill=255, width=l["wide"] * 4, joint="curve"), .5)
+look = lambda p, win: SRC[p.get("src", "art")][win[1]:win[3], win[0]:win[2]]
+own = lambda p, win: shape(p["poly"], win) * look(p, win)[..., 3] / 255
+
+
+def paint(color, k):
+    """1色（か、色の絵）を、マスク k の濃さで塗った絵"""
+    c = np.float32(ImageColor.getrgb(color)) if isinstance(color, str) else color
+    return np.dstack([np.broadcast_to(c, (*k.shape, 3)), np.broadcast_to(FULL, k.shape)]) * k[..., None]
+
+
+def spread(a, ok):
+    """ok の所の色を、いちばん近い所から外へのばした絵。のばした所は、筋にならないように少しぼかす"""
+    c = a[..., :3][tuple(nd.distance_transform_edt(~ok, return_distances=False, return_indices=True))]
+    return np.where(ok[..., None], a[..., :3], nd.gaussian_filter(c, (3, 3, 0)))
+
+
+def dye(a, d, win):
+    """囲んだ所の色を、like の所の色に合わせる。明るさの差（線・しわ・光）は残す"""
+    m, whole = shape(d["poly"], win, 1.5), SRC["art"]
+    want = whole[(shape(d["like"], (0, 0, WIDE, HIGH), 0) > .5) & (whole[..., 3] > 250), :3]
+    y, light = a[..., :3] @ LUMA, want @ LUMA
+    goal = np.percentile(light, 80)
+    color = want[light > np.median(light)].mean(0) / goal
+    to = np.clip((y / np.percentile(y[(m > .9) & (a[..., 3] > 250)], 80) * goal)[..., None] * color, 0, 255)
+    return np.dstack([a[..., :3] * (1 - m[..., None]) + to * m[..., None], a[..., 3:]])
+
+
+def cut(p):
+    """1つの部品を切り出し、隠れた所をうめる。返すのは、絵（すけ具合を掛けた色）と、その左上の場所"""
+    pts = [q for polys in ([p["poly"]] if p["poly"] else []) + [f.get("poly") or f["pts"] for f in p.get("fill", [])] for one in many(polys) for q in one]
+    win = (max(0, min(x for x, _ in pts) - 8), max(0, min(y for _, y in pts) - 8), min(WIDE, max(x for x, _ in pts) + 8), min(HIGH, max(y for _, y in pts) + 8))
+    a = look(p, win)
+    m = shape(p["poly"], win) if p["poly"] else np.zeros(a.shape[:2], np.float32)
+    if "feather" in p:
+        m = np.minimum(m, nd.gaussian_filter(nd.minimum_filter(m, p["feather"] * 2 + 1), p["feather"]))
+    top = np.max([own(C["parts"][o], win) for o in p["below"]], axis=0) if "below" in p else np.zeros_like(m)
+    for d in p.get("dye", []):
+        a = dye(a, d, win)
+    ok = (m > .98) & (a[..., 3] > 250) & ~nd.binary_dilation(top > .02, iterations=CLEAN)
+    out, near = mult(a) * (m * (1 - top))[..., None], spread(a, ok) if ok.any() else None
+    for f in p.get("fill", []):
+        out = over(out, paint(f.get("color", near), shape(f["poly"], win) if "poly" in f else stroke(f, win)))
+    for l in p.get("line", []):
+        out = over(paint(l["color"], stroke(l, win)), out)
+    out[..., :3] *= p.get("dim", 1)
+    return out, win[:2]
+
+
+def small(a, box, size):
+    """すけ具合を掛けたまま縮める（ふちに、背景の色が混ざらない）"""
+    a = np.dstack([np.asarray(Image.fromarray(a[..., c]).resize(size, Image.LANCZOS, box=box)) for c in range(4)])
+    al = a[..., 3:].clip(0, 255)
+    return Image.fromarray(np.dstack([np.where(al > .5, a[..., :3] * 255 / np.maximum(al, .5), 0), al]).clip(0, 255).round().astype(np.uint8), "RGBA")
+
+
+cid = sys.argv[1]
+if cid in CHARS:                                                 # 切り分ける線を、ここに書いてある人（キリ）
+    C = CHARS[cid]
+    SRC = {k: np.asarray(Image.open(ROOT / "Tools/character-src" / C[k]).convert("RGBA")).astype(np.float32) for k in ("art", "under")}
+    HIGH, WIDE = SRC["art"].shape[:2]
+    full = {n: cut(p) for n, p in C["parts"].items()}
+else:                                                            # 部品の番号の絵がある人（Tools/puppet/cut.py。書き足しは Tools/puppet/parts/<id>.json）
+    spec, _, got = layers.pieces(cid)
+    C = {"parts": {n: {"shift": v[2]} for n, v in got.items()}}
+    full = {n: v[:2] for n, v in got.items()}
+    if spec.get("pets"):                                         # 呼び出す獣の部品も、同じ束に入れる（Tools/puppet/pets.py）。光は付けないので、余白は少しでよい
+        import pets
+        full.update(pets.pieces())
+        C["parts"].update({n: {"pad": 3} for n in pets.bones()})
+_, z, left, top, _ = game.place(cid)
+scale, at = z / game.PX, (left / game.PX, top / game.PX)         # 立ち絵の画素 → 出力の座標
+parts = []
+for name, (a, (left, top)) in full.items():
+    ys, xs, pad = *np.where(a[..., 3] > 2), C["parts"][name].get("pad", round(PAD * FINE))
+    x0, y0, x1, y1 = max(0, int(xs.min()) - 1), max(0, int(ys.min()) - 1), min(a.shape[1], int(xs.max()) + 2), min(a.shape[0], int(ys.max()) + 2)
+    w, h = max(1, round((x1 - x0) * scale * FINE)), max(1, round((y1 - y0) * scale * FINE))
+    box = Image.new("RGBA", (w + pad * 2, h + pad * 2))
+    box.paste(small(a, (x0, y0, x1, y1), (w, h)), (pad, pad))
+    kx, ky, (sx, sy) = (x1 - x0) * scale / w, (y1 - y0) * scale / h, C["parts"][name].get("shift", (0, 0))      # kx・ky＝1画素の大きさ（出力の座標）。丸めた分だけ、1/FINE から少しずれる
+    parts.append({"n": name, "x": (left + x0 + sx) * scale + at[0] - pad * kx, "y": (top + y0 + sy) * scale + at[1] - pad * ky, "w": box.width * kx, "h": box.height * ky, "im": box})
 x = y = row = 0
-for p in sorted(parts, key=lambda p: -p["im"].height):                     # 背の高い順に、左から詰める
-    if x + p["im"].width > WIDTH: x, y, row = 0, y + row, 0
-    p["at"] = (x, y); x += p["im"].width; row = max(row, p["im"].height)
+for p in sorted(parts, key=lambda p: -p["im"].height):           # 背の高い順に、左から詰める
+    if x + p["im"].width > WIDTH:
+        x, y, row = 0, y + row, 0
+    p["at"] = (x, y)
+    x += p["im"].width
+    row = max(row, p["im"].height)
 H = -(-(y + row) // 4) * 4
-sheet, glow = Image.new("RGBA", (WIDTH, H)), Image.new("L", (WIDTH, H))
+sheet = Image.new("RGBA", (WIDTH, H))
 for p in parts:
     sheet.paste(p["im"], p["at"])
-    glow.paste(p["im"].getchannel("A").filter(ImageFilter.GaussianBlur(GLOW_BLUR * K)), p["at"])
-out = ROOT / "src/client/art"
-sheet.save(out / f"{cid}_rig.webp", quality=86, method=6)
-g = Image.new("RGBA", (WIDTH, H), C["glow"]); g.putalpha(glow.point(lambda v: int(v * GLOW_ALPHA)))
-g.resize((WIDTH // 2, H // 2), Image.LANCZOS).save(out / f"{cid}_glow.webp", quality=60, method=6)
-for p in [p for p in parts if p["n"] == "knife-front"]: parts.append({**p, "n": "knife-back"})      # 2本目は、同じ絵を使う
-info = {"parts": [{"n": p["n"], **{k: round(p[k], 2) for k in "xywh"},
-                   "uv": [round(v, 5) for v in (p["at"][0] / WIDTH, p["at"][1] / H, p["im"].width / WIDTH, p["im"].height / H)]} for p in parts]}
+out = ROOT / "src/client/art/puppet"
+sheet.save(out / f"{cid}.webp", quality=88, method=6)
+info = {"scale": round(scale, 6), "at": [round(v, 3) for v in at], "parts": [{"n": p["n"], **{k: round(p[k], 2) for k in "xywh"},
+        "uv": [round(v, 5) for v in (p["at"][0] / WIDTH, p["at"][1] / H, p["im"].width / WIDTH, p["im"].height / H)]} for p in parts]}
 (out / f"{cid}_rig.json").write_text(json.dumps(info, indent=1) + "\n")
-for f in ("rig.webp", "glow.webp", "rig.json"): print(f, (out / f"{cid}_{f}").stat().st_size // 1024, "KB")
+print(cid + ".webp", (out / f"{cid}.webp").stat().st_size // 1024, "KB")
 print((WIDTH, H), [p["n"] for p in parts])
+if len(sys.argv) > 2:                                            # 確かめる絵：部品を1つずつ、もとの細かさで並べる（はみ出し・うめ残しを見る）
+    ims = []
+    for n, (a, _) in full.items():
+        im = Image.fromarray(np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1), 0), a[..., 3]]).clip(0, 255).astype(np.uint8), "RGBA")
+        ims.append((n, im.crop(im.getbbox())))
+    ims.sort(key=lambda v: -v[1].height)
+    page, x, y, row = Image.new("RGBA", (2000, 3000), (230, 60, 200, 255)), 0, 0, 0
+    for n, im in ims:
+        if x + im.width + 12 > page.width:
+            x, y, row = 0, y + row + 26, 0
+        page.alpha_composite(im, (x + 6, y + 18))
+        ImageDraw.Draw(page).text((x + 6, y + 4), n, fill="white")
+        x, row = x + im.width + 12, max(row, im.height)
+    page.crop((0, 0, page.width, min(page.height, y + row + 26))).convert("RGB").save(sys.argv[2])

@@ -1,0 +1,1161 @@
+{
+ "text": "Redraw this character as a finished fantasy game character in a bold inked comic style: clear bold black ink outlines around the whole figure and around every part, thinner black ink lines for folds and seams, fine hatching lines in the shadows, smooth soft painted colors with clear highlights and deep shadows, {mat}, a thin warm rim light along the edges. Keep exactly the same colors: {col}. Keep the same person, the same face and expression, the same hair shape, clothes, items, pose, size and position, and add nothing new. Plain flat {bg} background, no shadow on the ground.",
+ "who": {
+  "noa": {
+   "bg": "green",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a frayed old cloth at the hip, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "col": "strong pure blue armor and blue shield, brown rust, old gold sword guard and gold bands, gray steel blade, dirty cream torn cloth",
+   "grow": 16,
+   "foot": 90
+  },
+  "kiri": {
+   "bg": "green",
+   "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, many fine folds and hatching in the worn dark cloth, stitched aged leather, scratched dark steel throwing knives",
+   "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap and belt, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes, dark gray steel kunai with rings"
+  },
+  "vio": {
+   "bg": "green",
+   "mat": "a calm gentle young face in side profile with a thin soft eyebrow, one clear dark eye with long eyelashes fully visible behind thin round wire glasses, long straight hair with fine strands, a wide-brimmed hat with a big fluffy feather, many folds and hatching in the worn long coat, aged cracked parchment rolls, stitched leather, tall laced boots",
+   "col": "dark navy blue hat and long coat with gold trim and gold star ornaments, red orange feather, black hair, light warm skin, cream parchment maps, dark brown trousers and brown boots"
+  },
+  "yuno": {
+   "bg": "green",
+   "mat": "a soft clean young face with big clear blue eyes and smooth skin, short fluffy hair with fine strands, a thick fluffy white fur scarf, many deep folds in the layered robe, an old stitched leather travel bag with a fluffy white fur ball on top, a gnarled wooden staff with wood grain, one glossy hanging crystal drop",
+   "col": "light brown hair, blue eyes, light skin, white robe and sleeves with teal blue hems, teal blue inner robe, white fur scarf, brown leather bag, brown wooden staff, bright purple crystal drop"
+  },
+  "jack": {
+   "bg": "blue",
+   "mat": "a smirking clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps, one shiny gold coin held up between the fingers",
+   "col": "green top hat and green long coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons and gold coin"
+  }
+ },
+ "jobs": {
+  "yuno": {
+   "who": "yuno",
+   "src": "Tools/pose-guides/yuno/0_yuno_side.png",
+   "cut": "Tools/character-src/repaint/yuno.webp",
+   "sheet": "Tools/character-src/repaint/yuno_side.webp",
+   "clear": true,
+   "wipe": {
+    "0": [
+     [
+      [
+       279.3,
+       334.6
+      ],
+      [
+       290,
+       334.6
+      ],
+      [
+       290,
+       352
+      ],
+      [
+       268,
+       352
+      ],
+      [
+       268,
+       348.6
+      ],
+      [
+       272,
+       348
+      ],
+      [
+       273.4,
+       346
+      ],
+      [
+       274,
+       342.5
+      ],
+      [
+       275,
+       340
+      ],
+      [
+       276,
+       338
+      ],
+      [
+       277,
+       336
+      ]
+     ],
+     [
+      [
+       273.5,
+       170.5
+      ],
+      [
+       281.3,
+       178.6
+      ],
+      [
+       288.5,
+       181.6
+      ],
+      [
+       293,
+       186.2
+      ],
+      [
+       302.6,
+       195
+      ],
+      [
+       312,
+       206.1
+      ],
+      [
+       319.8,
+       216.3
+      ],
+      [
+       324.6,
+       229
+      ],
+      [
+       323.4,
+       239
+      ],
+      [
+       321.2,
+       248
+      ],
+      [
+       320.4,
+       256
+      ],
+      [
+       322,
+       264
+      ],
+      [
+       325,
+       271
+      ],
+      [
+       338,
+       271
+      ],
+      [
+       338,
+       170.5
+      ]
+     ]
+    ]
+   },
+   "line": {
+    "0": [
+     [
+      [
+       286.5,
+       182.8
+      ],
+      [
+       291.5,
+       187
+      ],
+      [
+       301.6,
+       196
+      ],
+      [
+       311,
+       207
+      ],
+      [
+       318.6,
+       217
+      ],
+      [
+       323.2,
+       229
+      ],
+      [
+       322,
+       238.5
+      ],
+      [
+       319.8,
+       248
+      ],
+      [
+       319,
+       256
+      ],
+      [
+       320.5,
+       264
+      ],
+      [
+       323.5,
+       271
+      ]
+     ],
+     [
+      [
+       277.6,
+       335
+      ],
+      [
+       275.6,
+       338.5
+      ],
+      [
+       274,
+       341.5
+      ],
+      [
+       272.6,
+       344
+      ],
+      [
+       271.3,
+       346.6
+      ]
+     ]
+    ]
+   },
+   "fine": {
+    "0": [
+     [
+      260,
+      280,
+      13,
+      0.2
+     ],
+     [
+      290,
+      290,
+      10,
+      0.2
+     ],
+     [
+      222,
+      440,
+      16,
+      0.2
+     ],
+     [
+      227,
+      462,
+      16,
+      0.2
+     ],
+     [
+      232,
+      485,
+      16,
+      0.2
+     ],
+     [
+      237,
+      507,
+      16,
+      0.2
+     ],
+     [
+      242,
+      527,
+      14,
+      0.2
+     ],
+     [
+      346,
+      568,
+      14,
+      0.2
+     ]
+    ]
+   },
+   "erase": [
+    [
+     [
+      473,
+      413
+     ],
+     [
+      486,
+      402
+     ],
+     [
+      492,
+      402
+     ],
+     [
+      482,
+      436
+     ],
+     [
+      461,
+      436
+     ],
+     [
+      465,
+      428
+     ],
+     [
+      470,
+      419
+     ]
+    ]
+   ]
+  },
+  "jack": {
+   "who": "jack",
+   "src": "Tools/character-src/repaint/from/jack.webp",
+   "cut": "Tools/character-src/repaint/jack.webp",
+   "fine": {
+    "0": [
+     [
+      349,
+      188,
+      7,
+      0.3
+     ]
+    ]
+   }
+  },
+  "vio": {
+   "who": "vio",
+   "src": "Tools/character-src/repaint/from/vio.webp",
+   "cut": "Tools/character-src/repaint/vio.webp",
+   "seed": 2,
+   "wipe": {
+    "0": [
+     [
+      [
+       266,
+       421
+      ],
+      [
+       271,
+       413
+      ],
+      [
+       276.4,
+       409
+      ],
+      [
+       276.6,
+       417.5
+      ]
+     ],
+     [
+      [
+       279,
+       417.3
+      ],
+      [
+       279.6,
+       406
+      ],
+      [
+       285,
+       415.5
+      ]
+     ]
+    ]
+   }
+  },
+  "kiri": {
+   "who": "kiri",
+   "src": "Tools/pose-guides/kiri-request/character-side-look.png",
+   "cut": "Tools/character-src/repaint/kiri.webp",
+   "fine": {
+    "0": [
+     [
+      366,
+      158,
+      11,
+      0.2
+     ]
+    ]
+   }
+  },
+  "noa": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/stand.webp",
+   "cut": "Tools/character-src/repaint/noa.webp",
+   "sheet": "Tools/character-src/repaint/noa_stand.webp",
+   "fine": {
+    "0": [
+     [
+      498,
+      242,
+      13,
+      1
+     ]
+    ]
+   },
+   "wipe": {
+    "0": [
+     [
+      [
+       327,
+       581
+      ],
+      [
+       325,
+       585
+      ],
+      [
+       321,
+       595
+      ],
+      [
+       318.5,
+       603
+      ],
+      [
+       314.5,
+       610
+      ],
+      [
+       312.5,
+       620
+      ],
+      [
+       305.5,
+       642
+      ],
+      [
+       300.5,
+       658
+      ],
+      [
+       296.5,
+       672
+      ],
+      [
+       294.5,
+       681
+      ],
+      [
+       292.5,
+       690
+      ],
+      [
+       291,
+       705
+      ],
+      [
+       290,
+       728
+      ],
+      [
+       291,
+       734
+      ],
+      [
+       300,
+       736.5
+      ],
+      [
+       312,
+       740
+      ],
+      [
+       316,
+       742
+      ],
+      [
+       316.5,
+       750
+      ],
+      [
+       317.5,
+       762
+      ],
+      [
+       319,
+       775
+      ],
+      [
+       300,
+       790
+      ],
+      [
+       215,
+       790
+      ],
+      [
+       215,
+       581
+      ]
+     ]
+    ]
+   }
+  },
+  "kiri_body": {
+   "who": "kiri",
+   "src": "Tools/character-src/kiri_body.webp",
+   "sheet": "Tools/character-src/repaint/kiri_body.webp",
+   "fine": {
+    "0": [
+     [
+      381,
+      159,
+      13,
+      0.2
+     ],
+     [
+      423,
+      164,
+      12,
+      0.2
+     ]
+    ]
+   },
+   "mat": "a sharp clean young face with a black cloth mask over nose and mouth, clear bright blue eyes, fine strands in the messy hair, two empty closed fists, many fine folds and hatching in the worn dark cloth, stitched aged leather pouches",
+   "col": "dark brown hair, blue eyes, light warm skin, charcoal gray-brown shirt, mask, scarf and trousers, brown leather strap, belt and pouches, round gold belt buckle, tan torn cloth at the belt, orange brown wrappings on the shins, dark gray shoes"
+  },
+  "kiri_extra": {
+   "who": "kiri",
+   "src": "Tools/character-src/kiri_extra.webp",
+   "sheet": "Tools/character-src/repaint/kiri_extra.webp",
+   "per": 2,
+   "only": [
+    0,
+    1
+   ],
+   "text": "Redraw these two torn strips of worn cloth as finished fantasy game art in a bold inked comic style: clear bold black ink outlines around each strip, thinner black ink lines for folds and torn threads, fine hatching lines in the shadows, smooth soft painted colors with clear highlights and deep shadows. Keep exactly the same colors: dark charcoal gray-brown cloth with thin orange brown edges. Keep the same shape, the same torn edges, size and position, and add nothing new. Plain flat {bg} background, no shadow."
+  },
+  "jack_stance": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_stance.webp",
+   "sheet": "Tools/character-src/repaint/jack_stance.webp",
+   "per": 2,
+   "mat": "a smirking clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      286,
+      177,
+      8,
+      0.3
+     ],
+     [
+      758,
+      178,
+      8,
+      0.3
+     ]
+    ]
+   }
+  },
+  "jack_attack_1": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_1.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_1.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      228,
+      149,
+      8,
+      0.3
+     ],
+     [
+      750,
+      171,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      266,
+      175,
+      8,
+      0.3
+     ],
+     [
+      780,
+      177,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      254,
+      157,
+      8,
+      0.3
+     ],
+     [
+      732,
+      150,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      254,
+      146,
+      8,
+      0.3
+     ],
+     [
+      770,
+      154,
+      8,
+      0.3
+     ]
+    ]
+   }
+  },
+  "jack_attack_2": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_2.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_2.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      264,
+      160,
+      8,
+      0.3
+     ],
+     [
+      691,
+      169,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      252,
+      176,
+      8,
+      0.3
+     ],
+     [
+      774,
+      174,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      254,
+      159,
+      8,
+      0.3
+     ],
+     [
+      756,
+      152,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      270,
+      158,
+      8,
+      0.3
+     ],
+     [
+      807,
+      163,
+      8,
+      0.3
+     ]
+    ]
+   }
+  },
+  "jack_attack_3": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_attack_3.webp",
+   "sheet": "Tools/character-src/repaint/jack_attack_3.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green top hat and green coat, dark green coat lining, dusty pink red scarf, vest and feather, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "fine": {
+    "0": [
+     [
+      243,
+      149,
+      8,
+      0.3
+     ],
+     [
+      743,
+      180,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      268,
+      164,
+      8,
+      0.3
+     ],
+     [
+      773,
+      157,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      249,
+      161,
+      8,
+      0.3
+     ],
+     [
+      732,
+      154,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      274,
+      173,
+      8,
+      0.3
+     ],
+     [
+      802,
+      159,
+      8,
+      0.3
+     ]
+    ]
+   }
+  },
+  "jack_damage_1": {
+   "who": "jack",
+   "src": "Tools/character-src/jack_damage_1.webp",
+   "sheet": "Tools/character-src/repaint/jack_damage_1.webp",
+   "per": 2,
+   "mat": "a clean young face in side profile with a clear green eye, wavy hair with fine strands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+   "col": "green coat, dark green coat lining, dusty pink red scarf and vest, brown hair, light warm skin, dark brown trousers, brown leather boots and belt pouch, gold buttons",
+   "mats": {
+    "0": "a shocked clean young face in side profile with a wide open green eye and a wide open mouth, gasping in surprise, wavy hair with fine strands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+    "2": "a gently smiling clean young face in side profile with a clear green eye and a small soft closed-mouth smile, lips closed, no teeth, wavy hair with fine strands, a tall top hat with a fluffy feather held in both hands, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps",
+    "3": "a gently smiling clean young face in side profile with a half-closed green eye and a small soft closed-mouth smile, lips closed, no teeth, wavy hair with fine strands, a tall top hat with a fluffy feather, a fringed wool scarf, a long tailcoat with brass buttons and many folds and hatching, a buttoned vest, worn wide-cuffed leather boots with straps"
+   },
+   "fine": {
+    "0": [
+     [
+      263,
+      116,
+      8,
+      0.3
+     ],
+     [
+      764,
+      132,
+      8,
+      0.3
+     ]
+    ],
+    "1": [
+     [
+      213,
+      145,
+      8,
+      0.3
+     ],
+     [
+      697,
+      144,
+      8,
+      0.3
+     ]
+    ],
+    "2": [
+     [
+      226,
+      279,
+      8,
+      0.3
+     ],
+     [
+      671,
+      293,
+      8,
+      0.3
+     ]
+    ],
+    "3": [
+     [
+      287,
+      220,
+      8,
+      0.3
+     ],
+     [
+      768,
+      168,
+      8,
+      0.3
+     ]
+    ]
+   }
+  },
+  "noa_1": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/1_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_1_attack.webp",
+   "only": [
+    1,
+    2,
+    3
+   ],
+   "line": {
+    "1": [
+     [
+      [
+       770,
+       232
+      ],
+      [
+       781,
+       231.6
+      ],
+      [
+       780.4,
+       249
+      ],
+      [
+       770,
+       232
+      ]
+     ]
+    ],
+    "2": [
+     [
+      [
+       736.3,
+       250.5
+      ],
+      [
+       767,
+       267.6
+      ],
+      [
+       767.9,
+       272
+      ],
+      [
+       759.7,
+       274.6
+      ],
+      [
+       742.6,
+       266
+      ],
+      [
+       738.7,
+       262
+      ],
+      [
+       736.3,
+       250.5
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "2": [
+     [
+      754.5,
+      266.3,
+      5.2,
+      3.6,
+      28,
+      "#d2f6ff"
+     ]
+    ]
+   },
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "fine": {
+    "0": [
+     [
+      694,
+      206,
+      13,
+      1
+     ]
+    ],
+    "1": [
+     [
+      755,
+      230,
+      13,
+      1
+     ]
+    ]
+   }
+  },
+  "noa_2": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/2_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_2_attack.webp",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "line": {
+    "0": [
+     [
+      [
+       510.3,
+       416
+      ],
+      [
+       515,
+       415.5
+      ],
+      [
+       531,
+       421.5
+      ],
+      [
+       549,
+       430
+      ],
+      [
+       549,
+       440
+      ],
+      [
+       541,
+       438
+      ],
+      [
+       510,
+       428
+      ],
+      [
+       510.3,
+       416
+      ]
+     ]
+    ],
+    "1": [
+     [
+      [
+       414,
+       474.6
+      ],
+      [
+       421.3,
+       476.2
+      ],
+      [
+       432,
+       479
+      ],
+      [
+       442,
+       481.6
+      ]
+     ]
+    ],
+    "3": [
+     [
+      [
+       580.9,
+       133.7
+      ],
+      [
+       595.4,
+       139.8
+      ],
+      [
+       611.2,
+       146.9
+      ],
+      [
+       609.8,
+       154.8
+      ],
+      [
+       601.9,
+       155.8
+      ],
+      [
+       593.3,
+       153.7
+      ],
+      [
+       586.2,
+       147.7
+      ],
+      [
+       580.9,
+       133.7
+      ]
+     ]
+    ]
+   },
+   "keep": {
+    "1": [
+     [
+      [
+       416,
+       470
+      ],
+      [
+       441,
+       473
+      ],
+      [
+       442,
+       488
+      ],
+      [
+       424,
+       487
+      ],
+      [
+       415,
+       480
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "0": [
+     [
+      529.5,
+      427.9,
+      5.2,
+      3.6,
+      22,
+      "#d2f6ff"
+     ]
+    ],
+    "2": [
+     [
+      651.3,
+      197.4,
+      5.2,
+      3.6,
+      32,
+      "#d2f6ff"
+     ]
+    ],
+    "3": [
+     [
+      597,
+      148,
+      5.2,
+      3.6,
+      22,
+      "#d2f6ff"
+     ]
+    ]
+   }
+  },
+  "noa_3": {
+   "who": "noa",
+   "src": "Tools/character-src/noa/3_attack.webp",
+   "sheet": "Tools/character-src/repaint/noa_3_attack.webp",
+   "mat": "heavy plate armor with shiny highlights, dents, scratches and many small brown rust spots, a small glowing white-blue light deep inside the narrow dark eye slit of the helmet, a notched long steel sword, a tall broken shield with riveted gold bands",
+   "line": {
+    "2": [
+     [
+      [
+       452.3,
+       327.7
+      ],
+      [
+       474.7,
+       334.8
+      ],
+      [
+       491.8,
+       342.7
+      ],
+      [
+       489.2,
+       353.2
+      ],
+      [
+       478.6,
+       355
+      ],
+      [
+       468.1,
+       351.9
+      ],
+      [
+       457.6,
+       345.3
+      ],
+      [
+       452.3,
+       327.7
+      ]
+     ]
+    ]
+   },
+   "spot": {
+    "0": [
+     [
+      571.7,
+      347.8,
+      5.2,
+      3.6,
+      18,
+      "#d2f6ff"
+     ]
+    ],
+    "1": [
+     [
+      663.9,
+      145.4,
+      5.2,
+      3.6,
+      20,
+      "#d2f6ff"
+     ]
+    ],
+    "2": [
+     [
+      472.8,
+      343.2,
+      5.2,
+      3.6,
+      20,
+      "#d2f6ff"
+     ]
+    ],
+    "3": [
+     [
+      558.2,
+      194.5,
+      5.2,
+      3.6,
+      15,
+      "#d2f6ff"
+     ]
+    ]
+   }
+  }
+ }
+}

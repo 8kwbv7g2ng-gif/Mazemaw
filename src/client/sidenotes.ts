@@ -69,8 +69,6 @@ function drawNote(c: Ctx, { box: b, turn, pin }: Note, rand: Rand): void
 const TURN = { row: [-0.01, 0.008], key: 0.004, under: 0.012, log: -0.004 } as const;
 /** びょうの位置。side・rowY＝仲間の行の右はしからと上から（名前と体力の棒を隠さない所）、y＝大きい紙の上から */
 const PIN = { side: 7, rowY: 5, y: 4 } as const;
-/** 仲間の行の高さ（style.css の .pl.mate と同じ） */
-const ROW_H = 46;
 /** 紙のまわりに空ける幅（影と傾きの分） */
 const PAD = 12;
 const kept = new Map<string, HTMLCanvasElement>();
@@ -96,7 +94,7 @@ export function mountNotes(): void
     const box = document.getElementById("notes");
     if (!box) return;
     const list = box.dataset.mates ?? "", mates = list ? list.split(",").map(Number) : [], w = HUD.mateW, keyTop = mates.length ? HUD.mateTop + mates.length * HUD.mateStep : SIDE.top;
-    const rows = mates.map((p, i): Note => ({ box: { x: HUD.mateLeft, y: HUD.mateTop + i * HUD.mateStep, w, h: ROW_H }, turn: TURN.row[i % 2] ?? 0, pin: { color: SKIN.allies[p] ?? SKIN.atk, x: w - PIN.side, y: PIN.rowY } }));
+    const rows = mates.map((p, i): Note => ({ box: { x: HUD.mateLeft, y: HUD.mateTop + i * HUD.mateStep, w, h: HUD.mateH }, turn: TURN.row[i % 2] ?? 0, pin: { color: SKIN.allies[p] ?? SKIN.atk, x: w - PIN.side, y: PIN.rowY } }));
     const log = { x: SIDE.logLeft, y: SIDE.top, w: SIDE.logW, h: SIDE.end - SIDE.top };
     box.append(
         column("left:" + list, HUD.mateLeft, w, [...rows, { box: { x: HUD.mateLeft, y: keyTop, w, h: SIDE.end - keyTop }, turn: TURN.key, pin: { color: SKIN.atk, x: w / 2, y: PIN.y } }]),

@@ -2,7 +2,7 @@
 
 使い方：python3 tools/make-cel-art.py   （Pillow・numpy・opencv-python-headless が要る）
 もとの絵：frames.js（こまの一覧）・frames-*.webp。動きを直したら、もう一度流す
-出力：yuno.webp（動かせない端末で出す1枚の絵。260×380 の枠の2倍）・yuno_<動き>.webp（こまを1枚に並べた物）・yuno_idle.webp（待機の1枚。どの動きも始まる、構えのこま）・yuno_cels.json
+出力：yuno_<動き>.webp（こまを1枚に並べた物）・yuno_idle.webp（待機の1枚。どの動きも始まる、構えのこま）・yuno_cels.json
 JSON の場所は、すべて小さくしたこまの画素。cut＝並べた絵の中の x・y・幅・高さと、こまの中の x・y。gem＝宝石、foot＝つえの下の端、feet＝足もと（すその左右の端）
 """
 import json
@@ -78,16 +78,6 @@ def hem(im, l, t):
     return (l + int(on[0]), l + int(on[-1])) if len(on) else (l, l + im.width)
 
 
-def still(move):
-    """動かせない端末で出す、1枚の絵。ほかのキャラと同じ 260×380 の枠（2倍の細かさ）に、足もとを床の高さ（352）にそろえて置く"""
-    i, x, y, w, h, _, _ = move["shots"][0]["cut"]
-    im = Image.open(SRC / move["files"][i]).convert("RGBA").crop((x, y, x + w, y + h))
-    k = 690 / h
-    im, out = shrink(im, round(w * k), 690), Image.new("RGBA", (520, 760))
-    out.paste(im, (220 - round(im.width * .4), 14))
-    return out
-
-
 def once(move):
     """見本の「続けて受ける」分を省く。ゲームでは、敵が何体いても同時に攻撃してくるので、受けるのは1回（2回目からのこまを抜いて、後ろを詰める）"""
     a, b = move.pop("again", 0), move.pop("loop", 0)
@@ -107,7 +97,6 @@ def main():
         save(out, f"yuno_{name}.webp")
         data["moves"][MOVES[name]] = {**{k: v for k, v in move.items() if k not in ("files", "shots")}, "size": list(out.size), "shots": [{"at": s["at"], "cut": c, "gem": small(s["gem"]), "foot": small(s["foot"]), "feet": f} for s, c, f in zip(move["shots"], cuts, feet)]}
         if name == "strike":
-            save(still(move), "yuno.webp", 90)
             im, l, t = first
             idle = Image.new("RGBA", (im.width + 4, im.height + 4))
             idle.paste(im, (2, 2))

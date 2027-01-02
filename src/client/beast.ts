@@ -1,5 +1,6 @@
 // 召喚獣の霊（2026-12-26 ユーザーが見本 A3 を選んだ。Tools/style-samples/summon-look）：主人公のうしろに、すける大きな姿で立つ。
 // 番の終わりに、敵をすりぬけて消え、次の番に、また現れる。絵は tools/make-summon-art.mjs で作る。名前・攻・守・残り番数の札（app.ts の summonsHtml）は、別に出る。守りや回復の獣は、番の始まりに、主人公へ光を送る。
+// マリンの獣だけは、霊を立たせない（2027-01-01 ユーザー「あとから精霊が出てこないようにして」）。札は残し、番の終わりに、特技と同じ絵の獣が左からかけて来て、敵に当たって走りぬける（人形の動き herd。acts/marin.ts）。
 // ルールには関わらない（攻撃は core が計算し終えている）。「動きを減らす」設定の端末では、止まった姿だけを出す
 import bird from "./art/summon/bird.webp";
 import eagle from "./art/summon/eagle.webp";
@@ -14,7 +15,12 @@ import turtle from "./art/summon/turtle.webp";
 import { Battle, Card, effDef, previewPets, summonAtk } from "../core";
 import { calm } from "./backdrop";
 import { type Beast, beastSpot } from "./fightshow";
+import { CALLS } from "./dolls";
+import { lastBeast, playHerd } from "./hero";
+import type { Comer } from "./lamp";
+import type { Beast as Animal } from "./pets";
 import { BEAST, FIELD, HUD, SIZE, SKIN } from "./skin";
+import { beastMove } from "./special";
 import type { Mark } from "./spells";
 
 /**
@@ -42,12 +48,12 @@ function load(name: string): void
 /** そのデッキで呼べる召喚獣の絵を、読んでおく */
 export function preloadBeasts(deck: readonly Card[]): void { for (const c of deck) { const d = effDef(c); load(d?.summon?.name ?? d?.ghost?.name ?? ""); } }
 
-/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻 */
-interface Ghost { key: string; name: string; atk: number; aid: "" | "guard" | "heal"; born: number }
+/** 立っている霊1体。key＝どの召喚獣か（画面を作り直しても、同じ霊の続きから動かすため）、atk＝番の終わりに与えるダメージ、aid＝仲間を助ける獣か（守り・回復）、born＝現れ始めた時刻。hid＝霊を立たせない（マリンの獣）、kind＝番の終わりに来る、絵の獣（呼んだ本人の画面だけ。仲間の画面では、つめあとと数字だけ） */
+interface Ghost { key: string; name: string; atk: number; aid: "" | "guard" | "heal"; born: number; hid: boolean; kind?: Animal | undefined }
 let ghosts: Ghost[] = [], raf = 0, last = 0, who = -1, turn = 0, aided = 0;      // turn＝最後に描いたラウンド、aided＝助ける獣が、光を送り始めた時刻（0＝送っていない）
 let plan: ReturnType<typeof previewPets> = { hits: [], bye: [], won: false }, mates = false;      // plan＝いま番が終わったら、霊がどの敵にいくつ当てるか（core の計算）。mates＝仲間がいるか
-/** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所（敵全体に当たる霊は、敵の数だけ）、bye＝去るときのダメージが当たる場所と、当たるまでの秒数 */
-let leap: { start: number; marks: Mark[][]; bye: Mark[]; byeAt: number } | null = null;
+/** とびかかっている間の情報。start＝始めた時刻、marks＝霊ごとの、当てる場所（敵全体に当たる霊は、敵の数だけ）、bye＝去るときのダメージが当たる場所と、当たるまでの秒数、herd＝絵の獣が来ている（つめあとは、人形の側が描く） */
+let leap: { start: number; marks: Mark[][]; bye: Mark[]; byeAt: number; herd: boolean } | null = null;
 
 const make = (cls: string, x: number, y: number, w: number, h: number): HTMLCanvasElement =>
 {
@@ -58,21 +64,21 @@ const make = (cls: string, x: number, y: number, w: number, h: number): HTMLCanv
 };
 let back: HTMLCanvasElement | null = null, front: HTMLCanvasElement | null = null;      // back＝主人公のうしろ、front＝敵の手前（とびかかる間だけ）
 
-/** 戦闘の画面を作り直すたびに呼ぶ。いまいる召喚獣に合わせて、霊を立たせる */
-export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p: number): void
+/** 戦闘の画面を作り直すたびに呼ぶ。いまいる召喚獣に合わせて、霊を立たせる。wait＝いま始めた動きで、霊が現れるまでの秒数（呼ぶ動きの、決まる所まで待つ）。null＝動きを始めていない（画面を作り直しただけ）。own＝その人の獣は、霊を立たせないか */
+export function mountBeasts(stage: HTMLElement, b: Battle | null | undefined, p: number, wait: number | null = null, own: (owner: number) => boolean = () => false): void
 {
-    const now = performance.now(), count: Record<string, number> = {}, old = p !== who ? [] : leap ? ghosts.filter(g => g.atk <= 0) : ghosts;      // とびかかって消えた霊は、また現れる所から
+    const now = performance.now(), at = now + (wait ?? 0) * 1000, count: Record<string, number> = {}, past = p !== who ? [] : ghosts, old = leap ? past.filter(g => g.atk <= 0) : past;      // とびかかって消えた霊は、また現れる所から
     leap = null; front?.remove();
     const same = b !== null && b !== undefined && p === who;
     if (!same) aided = 0; else if (b.turn > turn && (b.summons ?? []).some(m => m.g > 0 || m.h > 0)) aided = now + BEAST.aidWait * 1000;      // 守りは番の始まり、回復は番の終わりに付く。どちらも、新しいラウンドの画面で見せる
     who = b ? p : -1; turn = b?.turn ?? 0;
     ghosts = (b?.summons ?? []).filter(m => ART[m.name]).map(m =>
     {
-        const base = m.owner + ":" + m.name, k = (count[base] = (count[base] ?? 0) + 1), key = base + ":" + k;
-        return { key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: old.find(g => g.key === key)?.born ?? now };      // 画面を作り直しただけなら、続きから
+        const base = m.owner + ":" + m.name, k = (count[base] = (count[base] ?? 0) + 1), key = base + ":" + k, was = old.find(g => g.key === key)?.born, hid = own(m.owner);
+        return { hid, kind: hid && m.owner === p ? past.find(g => g.key === key)?.kind ?? CALLS[beastMove(m.name) ?? ""] ?? lastBeast() : undefined, key, name: m.name, atk: summonAtk(b as Battle, m), aid: m.g > 0 ? "guard" as const : m.h > 0 ? "heal" as const : "" as const, born: was === undefined ? at : wait === null ? was : Math.min(was, at) };      // 画面を作り直しただけなら、続きから。呼ぶ動きの途中で次のカードを出したら、もう待たない
     });
     if (!b || !ghosts.length) { back?.remove(); return; }
-    ghosts.forEach(g => load(g.name));
+    ghosts.forEach(g => { if (!g.hid) load(g.name); });
     mates = Object.keys(b.st).length > 1; plan = previewPets(b);
     back ??= make("abs beasts", 0, 0, BEAST.w, BEAST.h);
     stage.insertBefore(back, stage.querySelector(".hero") ?? stage.querySelector(".backdrop")?.nextSibling ?? null);      // 主人公より奥
@@ -93,8 +99,11 @@ export function beastsStrike(stage: HTMLElement, markOf: (foe: number) => Mark |
     const to = on.reduce<number[][]>((l, _, i) => { const at = (hits[i] ?? []).map(h => h.i); l.push(at.length ? at : l.at(-1) ?? first); return l; }, []);      // みんな倒れたあとの霊は、前の霊と同じ敵の所へ向かう（数字は出さない）
     const marks = to.map(l => l.map(markOf).filter(m => m !== null));
     if (!on.length || marks.some(l => !l.length) || !back?.isConnected || calm()) return { hit: 0, last: 0, all: 0 };
+    const foes = [...new Set(to.flat())].filter(i => markOf(i)), herd = on.flatMap((g, i): Comer[] => (g.kind ? [{ kind: g.kind, sec: BEAST.run + i * BEAST.gap, foes: (to[i] as number[]).map(n => foes.indexOf(n)).filter(n => n >= 0) }] : []));
+    const came = herd.length > 0 && playHerd(herd, foes.map(markOf).filter(m => m !== null));
+    const late = came ? BEAST.run - BEAST.hit : 0;            // 絵の獣は遠くから来るので、当たるまでが少し長い。ほかの人の霊も、それに合わせて待つ
     const end = BEAST.hit + (on.length - 1) * BEAST.gap, byeAt = end + BEAST.gap, left = [...new Set(bye.map(h => h.i))].flatMap(i => { const m = markOf(i); return m ? [{ i, m, n: bye.reduce((n, h) => n + (h.i === i ? h.n : 0), 0) }] : []; });      // 何体もいっしょに去るときは、敵ごとに1つの数にまとめる
-    leap = { start: performance.now(), marks, bye: left.map(x => x.m), byeAt };
+    leap = { start: performance.now() + late * 1000, marks, bye: left.map(x => x.m), byeAt, herd: came };
     front ??= make("abs beastfx", 0, 0, SIZE.stageW, BEAST.fxH);
     stage.append(front);
     const seen: Record<number, number> = {}, pop = (i: number, n: number, x: number, at: number): void =>      // seen＝同じ敵に、先に当たった数。数字が重ならないように、1つずつ下へずらす
@@ -102,14 +111,14 @@ export function beastsStrike(stage: HTMLElement, markOf: (foe: number) => Mark |
         const e = document.createElement("div"), k = seen[i] ?? 0;
         seen[i] = k + 1;
         e.className = "fx on"; e.textContent = "－" + n;
-        e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + at + "s";
+        e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + (at + late) + "s";
         stage.append(e);
     };
     on.forEach((_, i) => (hits[i] ?? []).forEach((h, j) => pop(h.i, h.n, ((marks[i] as Mark[])[j] ?? (marks[i] as Mark[])[0] as Mark).x, BEAST.hit + i * BEAST.gap)));
     for (const x of left) pop(x.i, x.n, x.m.x, byeAt);
     if (!raf) raf = requestAnimationFrame(loop);
     const last = left.length ? byeAt : end;
-    return { hit: BEAST.hit, last, all: last + BEAST.after };
+    return { hit: BEAST.hit + late, last: last + late, all: last + late + BEAST.after };
 }
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v)), ease = (v: number): number => { const q = clamp(v); return q * q * (3 - 2 * q); }, mix = (a: number, b: number, q: number): number => a + (b - a) * q;
@@ -130,11 +139,12 @@ function sprite(g: CanvasRenderingContext2D, name: string, f: number, x: number,
 const pose = (a: Look, sec: number): number => (1 - Math.cos(sec * a.beat * Math.PI * 2)) / 2 * (a.idle - 1);
 /** 絵の縦と横の比。読み終わるまでは、だいたいの値 */
 const tall = (name: string): number => { const im = images.get(name), a = ART[name]; return im?.naturalWidth && a ? im.naturalHeight / a.rows / (im.naturalWidth / COLS) : 0.857; };
-/** i 番目の霊の場所 [まん中 x, 上の端 y, 幅]。地面に立つ獣は、足もとを床にそろえる */
-function placeOf(i: number): [number, number, number]
+/** 霊の場所 [まん中 x, 上の端 y, 幅]。地面に立つ獣は、足もとを床にそろえる。霊を立たせない獣は、主人公の頭の上（守りと回復の光が、そこから降りてくる） */
+function placeOf(x: Ghost): [number, number, number]
 {
-    const x = ghosts[i] as Ghost, a = ART[x.name] as Look, [cx, y, w0] = beastSpot(i, ghosts.length), w = w0 * a.size;
-    return a.foot ? [cx + (ghosts.length > 1 ? 0 : BEAST.walkX), BEAST.stand[Math.min(ghosts.length, 3) - 1]![i]! - w * tall(x.name) * a.foot, w] : [cx, y + (w0 - w) * 0.45, w];
+    if (x.hid) return [BEAST.hero[0], BEAST.top, 60];
+    const list = ghosts.filter(q => !q.hid), i = list.indexOf(x), n = list.length, a = ART[x.name] as Look, [cx, y, w0] = beastSpot(i, n), w = w0 * a.size;
+    return a.foot ? [cx + (n > 1 ? 0 : BEAST.walkX), BEAST.stand[Math.min(n, 3) - 1]![i]! - w * tall(x.name) * a.foot, w] : [cx, y + (w0 - w) * 0.45, w];
 }
 
 function draw(now: number): void
@@ -146,12 +156,14 @@ function draw(now: number): void
     const t = leap ? (now - leap.start) / 1000 : 0;
     ghosts.forEach((x, i) =>
     {
-        if (!images.get(x.name)?.naturalWidth) x.born = now;                          // 絵を読み終わってから、現れる
-        const a = ART[x.name] as Look, [cx, y, w] = placeOf(i), come = still ? 1 : ease((now - x.born) / 1000 / BEAST.come), order = striking.indexOf(x);
+        if (!x.hid && !images.get(x.name)?.naturalWidth) x.born = Math.max(x.born, now);          // 絵を読み終わってから、現れる（呼ぶ動きを待っているときは、その時刻のまま）
+        if (!still && now < x.born) return;                                           // 呼ぶ動きが終わるのを待っている
+        const a = ART[x.name] as Look, [cx, y, w] = placeOf(x), come = still ? 1 : ease((now - x.born) / 1000 / BEAST.come), order = striking.indexOf(x);
         if (leap && order >= 0 && t > order * BEAST.gap) return;                      // とびかかっている霊は、手前の canvas に描く
+        if (aided && x.aid && !still) light(g, (now - aided) / 1000, cx, y + w * 0.45, x.aid, i);
+        if (x.hid) return;
         const size = w * (still ? 1 : mix(0.8, 1, come) * (a.foot ? 1 : 1 + 0.025 * Math.sin(sec * 2.6 + i)));
         sprite(g, x.name, still ? Math.floor(a.idle / 2) : pose(a, sec + i * 0.37), cx, y + (w - size) * (a.foot ? tall(x.name) * a.foot : 0.45), size, BEAST.alpha * come);
-        if (aided && x.aid && !still) light(g, (now - aided) / 1000, cx, y + w * 0.45, x.aid, i);
         if (come < 1) { g.globalAlpha = 1 - come; g.strokeStyle = SKIN.foeFx.soul[1]; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, BEAST.floor, 16 + 60 * come, 5 + 17 * come, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     });
     g.restore();
@@ -163,11 +175,11 @@ function draw(now: number): void
     const { marks, bye, byeAt } = leap;
     striking.forEach((x, i) =>
     {
-        const q = t - i * BEAST.gap, [cx, y, w] = placeOf(ghosts.indexOf(x)), a = ART[x.name] as Look, hit = marks[i] ?? [], mark = middle(hit);
+        const q = t - i * BEAST.gap, [cx, y, w] = placeOf(x), a = ART[x.name] as Look, hit = marks[i] ?? [], mark = middle(hit);
         if (q <= 0 || !mark) return;
         const go = ease(q / (BEAST.hit + 0.10)), gone = ease((q - BEAST.hit) / BEAST.gone), big = mix(w, a.foot ? BEAST.leapW * BEAST.leapWalk * a.size : BEAST.leapW, go);
-        sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, BEAST.leapA * (1 - gone));
-        hit.forEach((m, j) => cut(f, q - BEAST.hit - j * BEAST.step, m, i));          // 敵全体に当たる霊は、手前から順に、つめあとを付ける
+        if (!x.hid) sprite(f, x.name, a.idle, mix(cx, mark.x + (a.foot ? -14 : 46), go), mix(y, mark.foot - big * (a.foot ? tall(x.name) * a.foot + 0.05 : 0.70), go) - Math.sin(Math.PI * go) * (a.foot ? 20 : 14), big, BEAST.leapA * (1 - gone));
+        if (!x.kind || !leap?.herd) hit.forEach((m, j) => cut(f, q - BEAST.hit - j * BEAST.step, m, i));          // 敵全体に当たる霊は、手前から順に、つめあとを付ける
     });
     bye.forEach((m, j) => cut(f, t - byeAt - j * BEAST.step, m, striking.length));
     f.restore();
