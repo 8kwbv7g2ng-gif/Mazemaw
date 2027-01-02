@@ -15,7 +15,7 @@ P = dict(
     W=6, H=6, HP=40, ENERGY=3, HAND=5, HAND_MAX=10, MERGE_COST=1, MERGE_RATE=1.25,
     TRAP=5, HEAL=12, FLOOR_HEAL=12,
     # マスの割合（スタートとボス以外）。地図の大きさは人数で変える（2人=6×6、3〜4人=7×7）。ボスの最小距離は 横+縦-5
-    TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=3, mystery=3, empty=8),
+    TILE_RATIO=dict(fight=11, chest=7, rest=6, trap=1, mystery=3, empty=10),
     FLOORS=[
         dict(name="1階", solo=dict(name="小鬼", max=37, pat=[(9, "self"), (9, "self"), (16, "self")]),
              boss=dict(name="迷宮の顎", max=123, pat=[(16, "one"), (16, "one"), (11, "all")]), card_scale=1.0),
