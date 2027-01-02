@@ -91,13 +91,6 @@ export const WARES = {
     cloak: "#3f5570", hood: "#87403f",                            // 敷き布の地／敷き布のふち
 } as const;
 
-/**
- * ユノの戦いの光の色（spells.ts）。つえの宝石の紫にそろえる。night＝盾の板の地、blue＝盾のまわりの広い光、deep→mid→soft→pale→white の順に、光の中心へ向かって明るくなる。core＝光の芯と、当たった瞬間のまっ白な光
- * spark＝当たった火花、heat＝体力が減った衝撃、dust＝足もとの土けむり
- * 待機の宝石（cels.ts）：gem＝宝石の中を流れる光、glow＝宝石のまわりの光、star＝キラッと光る星
- */
-export const SPELL = { night: "#3a10a8", blue: "#5a1fff", deep: "#7a3cff", mid: "#a570ff", soft: "#c9a4ff", pale: "#e2d0ff", white: "#f8eeff", core: "#ffffff", spark: "#ffe0ac", heat: "#ff7a66", dust: "#cbbfd6", gem: "#bf99ff", glow: "#854dff", star: "#e0ebff" } as const;
-
 export const FONT = {
     head: "'Yusei Magic', sans-serif",              // 見出し・カード名・数字・ボタン
     body: "'Zen Maru Gothic', sans-serif",          // 説明文・ひとこと・凡例

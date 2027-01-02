@@ -4,4 +4,4 @@
 
 - `noa_idle.png` 待機／`noa_guard.png` 防御／`noa_hurt.png` ダメージ／`noa_death.png` 死亡：各案の主な姿勢を、左から順に並べたもの
 - `src/poses.mjs`：姿勢と時間。`src/main.js`：マネキンを描く（three.js 0.170 が要る）。`run.cjs`・`sheet.py`・`video.py` で画像と動画にする（作業フォルダの場所は書きかえる）
-- `src-compare/`：選んだ動きを、絵の枚数を変えて比べる動画を作る。`chosen.mjs` が選んだ動き（攻撃も含めて、どれも「剣を肩にかつぐ」構えから始まる形にそろえた）。間は、ゲームと同じ `src/client/frames.ts` の計算でつなぐ（`between` を外から使えるようにした写しを `frames.ts` として横に置く。`base.mjs`＝`src/poses.mjs`、`attack.mjs`＝`../noa-attack/src/poses.mjs` の写し）
+- `src-compare/`：選んだ動きを、絵の枚数を変えて比べる動画を作る。`chosen.mjs` が選んだ動き（攻撃も含めて、どれも「剣を肩にかつぐ」構えから始まる形にそろえた）。間は、ゲームと同じ `src/client/frames.ts` の計算でつなぐ（`between` を外から使えるようにした写しを `frames.ts` として横に置く。`base.mjs`＝`src/poses.mjs`、`attack.mjs`＝`../noa-attack/src/poses.mjs` の写し）。`frames.ts` は 2027-01-02 に片づけた（取り出すときは `git show 0163738:<場所>`）

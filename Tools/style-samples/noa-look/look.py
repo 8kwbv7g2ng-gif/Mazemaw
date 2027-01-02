@@ -1,4 +1,5 @@
 # ノアの絵を、AIらしさを減らして背景になじませる見本5つ（ユーザーは1番「光だけ合わせる」を選んだ。ゲームの中では src/client/relight.ts が同じ光を当てる）。opencv・numpy・Pillow が要る
+# 2027-01-02：読み込んでいる tools/make-frame-art.py は片づけた。動かすときは git show 0163738:tools/make-frame-art.py で取り出す
 import sys,numpy as np,cv2
 import importlib.util as U
 from PIL import Image,ImageDraw,ImageFont

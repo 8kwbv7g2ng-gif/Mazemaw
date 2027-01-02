@@ -37,4 +37,4 @@ Do NOT draw: text, numbers, borders, extra arms or legs, a second sword or shiel
 ## src/：立ち絵1枚から待機を作る試作
 
 - `cut.py`：立ち絵を、剣の腕・盾・体に切り分け、隠れていた所を塗り足す（numpy・OpenCV・Pillow が要る）
-- `idle.ts`・`run.cjs`：関節を動かして、動画と静止画にする。ゲームの `src/client/frames.ts` の仕組みを使う（`between` を公開した写しを使った）
+- `idle.ts`・`run.cjs`：関節を動かして、動画と静止画にする。ゲームの `src/client/frames.ts` の仕組みを使う（`between` を公開した写しを使った）。`frames.ts` と `tools/make-frame-art.py` は 2027-01-02 に片づけた（取り出すときは `git show 0163738:<場所>`）。

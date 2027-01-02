@@ -268,9 +268,6 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .hero{left:166px;top:62px;width:111px;height:162px;pointer-events:none;isolation:isolate}
 /* 人形で動くキャラ（puppet.ts）も、立ち絵と同じ枠のまま。描く範囲は、中の絵（canvas）のほうが、枠の外へ広げる */
 .hero.rig{z-index:1}
-/* ユノの光（spells.ts）。うしろの光は背景に重ね（足し合わせると、背景の明るい所で白くとぶ）、手前の光は足し合わせる（plus-lighter が使えないブラウザでは screen）。高さは spells.ts の HIGH と同じ */
-.spell{position:absolute;left:0;top:0;width:800px;height:330px;pointer-events:none}
-.hero~.spell{z-index:1;height:276px;mix-blend-mode:screen;mix-blend-mode:plus-lighter}
 .hero canvas,.hero img{width:100%;height:100%;display:block}
 
 /* ボタンで使うパッシブ */

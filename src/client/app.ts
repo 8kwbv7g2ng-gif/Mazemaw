@@ -8,7 +8,7 @@ import {
 } from "../core";
 import floors from "../../data/floors.json";
 import { BEAST, FIELD, HAND, HUD, INTENT, REEL, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
-import type { Mark } from "./spells";
+import type { Mark } from "./foe";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { fallHero, hasHero, heroLong, heroStyle, heroTake, mountHero, playHero, preloadHero, preloadHeroes, preloadStand, tryShake } from "./hero";
 import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml, rowsOf } from "./hud";

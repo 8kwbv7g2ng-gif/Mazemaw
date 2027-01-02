@@ -67,9 +67,7 @@ python3 Tools/draw-stand/repaint.py - <作業の場所> jack,noa_1              
 途中で止めても、できた絵は作業の場所に残り、次は続きから始まる。塗り直したあとは、動きの部品を組み立て直す：
 
 ```bash
-python3 tools/make-rig-art.py kiri                          # キリ（決まった立ち絵から切り出す。塗り直した絵は使わない）
-python3 tools/make-frame-art.py noa                         # ノア
-python3 Tools/pose-guides/jack-moves/src/build-hand.py      # ジャック（opencv-python-headless が要る）
+python3 tools/make-rig-art.py <id>                          # 人形の部品（順番は Tools/puppet/README.md）
 ```
 
 どれも numpy・Pillow・scipy が要る。
@@ -77,6 +75,8 @@ python3 Tools/pose-guides/jack-moves/src/build-hand.py      # ジャック（ope
 ノアとジャックは、`repaint/` に同じ名前の絵があればそちらを使い、無ければ元の絵を使う（元にもどすには `repaint/` の絵を消して、組み立て直す）。場所も大きさも変えないので、測ってある関節や切り分けの位置は、そのまま使える。向きをそろえるのも、組み立てるときに行う（「動きの絵の向き」）。
 
 ### 新しい動きの絵を足すとき
+
+**2027-01-02：戦いの動きは、全員、立ち絵の部品を動かす人形（`Tools/puppet/`）に替わった。** 動きごとの絵は要らない。前の仕組みのプログラムと絵は片づけたので、この節と「動きの絵の向き」は、そのときの記録（取り出すときは `git show 0163738:<場所>`）。
 
 `repaint.json` の `jobs` に1行足す：`who`（人）、`src`（元の絵。背景は緑か青の1色、または背景なし）、`sheet`（書き出す場所。`repaint/` の下に、元の絵と同じ名前。フォルダは `_` でつなぐ）、`per`（1枚に並べて塗る人数。書かなければ1。立ち絵と線の太さがそろう大きさにする）。立ち絵なら `cut`（描いた大きさの絵を書き出す場所）。背景の無い絵で書き出すなら `clear`（ユノ）。元の絵の抜き残しは `erase`、うまく塗れなかった絵は `seeds`（番号ごと）で直す。
 
