@@ -21,7 +21,7 @@ import type { Comer } from "./lamp";
 import type { Beast as Animal } from "./pets";
 import { BEAST, FIELD, HUD, SIZE, SKIN } from "./skin";
 import { beastMove } from "./special";
-import type { Mark } from "./spells";
+import type { Mark } from "./foe";
 
 /**
  * 召喚獣の名前（data の summon・ghost）と絵。コマは横に5つずつで、はじめの idle 個が待っている動き（行って戻る）、その次がとびかかる姿（tools/make-summon-art.mjs の flier・walker と同じ）。

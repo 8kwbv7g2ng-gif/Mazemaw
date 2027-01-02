@@ -29,8 +29,8 @@ def merged(c, n):
     return dict(c="X" if c.get("xHits") else cost, t=text)
 
 
-# 合成で強くなるように、2026-12-28 に直した34枚（攻撃や守りの数字が無いカード）
-EVO = {"attack": "k16 k64 k66 k339 k342 k343", "defense": "k119 k126 k129 k131 k132 k135 k136 k306 k344 k345 k352", "support": "k10 k32 k33 k149 k151 k157 k159 k161 k162 k164 k307 k309 k310 k311 k313 k362 k363"}
+# 合成で強くなるように直した44枚（攻撃や守りの数字が無いカード）。2026-12-28 に34枚、2027-01-02 に残りの10枚（k84・k242・k179・k182・回復の6枚）
+EVO = {"attack": "k16 k64 k66 k339 k342 k343 k84", "defense": "k119 k126 k129 k131 k132 k135 k136 k306 k344 k345 k352 k242", "support": "k10 k32 k33 k149 k151 k157 k159 k161 k162 k164 k307 k309 k310 k311 k313 k362 k363 k179 k182", "heal": "k227 k229 k231 k232 k233 k322"}
 for r, ids in EVO.items(): data["evo"].append(dict(id=r, ja=JA[r], rows=pos[r], cards=[dict(n=C[i]["name"], p=pos[i], c=C[i].get("cost", 1), m=[merged(C[i], n) for n in (0, 1, 2)]) for i in ids.split()]))
 for r in ROLES:
     chars = []

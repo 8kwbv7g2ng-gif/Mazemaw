@@ -7,6 +7,9 @@
 - 向きは、横向きの立ち絵に合わせた（体は真横、顔は少しだけこちら。`src/poses.js` の `sideways`）。選ばれなかった案は、選んだときの見え方の記録として、斜めのまま残した
 
 ## ゲームに入れた物（2026-12-25。待機・打撃・魔法・ガード・被ダメージ。死亡はまだ）
+
+**2027-01-02：ゲームのユノは人形の動き（`src/client/acts/yuno.ts`）に替わった。** ここに書いた `cels.ts`・`spells.ts`・`art/yuno_*`・`tools/make-cel-art.py` は片づけた。下はそのときの記録（取り出すときは `git show 0163738:<場所>`）。
+
 - 絵：`python3 tools/make-cel-art.py` が、`frames.js`・`frames-*.webp` を半分の細かさにして `src/client/art/yuno_*.webp` に入れる（約4.6MB）。**見本の動きを直したら、これも流す**
 - 絵柄：2026-12-26 に、決まった立ち絵（太めの黒い線・細い斜線。20人とも同じ絵柄）にそろえた。形・時間・表情は変えていない。次の順に流すと、作り直せる
   1. `Tools/draw-stand/` で `python3 repaint.py <モデル> <作業の場所> yuno`：動きのもとの立ち絵（`0_yuno_side.png`）を、同じ場所のまま塗り直す → `Tools/character-src/repaint/yuno_side.webp`

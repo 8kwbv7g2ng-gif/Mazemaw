@@ -9,7 +9,6 @@ import { EASES } from "./ease";
 import type { FoeLook } from "./foelook";
 import { sound } from "./sfx";
 import { FIELD, FOE_SHADE, HUD } from "./skin";
-import type { Mark } from "./spells";
 
 /** 部品1つ。n＝名前、up＝付いている親の番号（−1＝無し）、at＝軸、end＝先（足首・手首。無い部品もある）、x・y＝置く場所、w・h・u・v＝部品の絵の中の大きさと場所（画素）。場所はどれも、体のまん中の足もとが (0, 0) の、舞台の値 */
 interface FoePart { n: string; up: number; at: number[]; end?: number[]; x: number; y: number; w: number; h: number; u: number; v: number }
@@ -31,6 +30,9 @@ export function foeId(f: { id?: string; name: string }): string
 const artOf = (id: string): FoeArt => ART[artId(id)] as FoeArt;
 /** この敵の絵があるか（無いボスは、app.ts の仮の絵を出す） */
 export const hasFoeArt = (id: string | undefined): boolean => id !== undefined && ART[artId(id)] !== undefined;
+
+/** 敵のいる場所（舞台の座標）。x＝体のまん中、edge＝こちらを向いた側の端、foot＝足もと、half＝足もとの幅の半分 */
+export interface Mark { x: number; edge: number; foot: number; half: number }
 
 const AURA = 5;                                    // まわりのうすい光の広がり（舞台の値）
 const FRAME_MS = 33;                               // 約30コマ／秒（docs/quality-bar.md）

@@ -10,7 +10,7 @@ import { Relight } from "./relight";
 import { prefs, SHAKE } from "./settings";
 import { follow, hitOnly, readySounds } from "./sfx";
 import { HUD } from "./skin";
-import type { Mark } from "./spells";
+import type { Mark } from "./foe";
 
 /** 揺れる範囲。座標は 260×380 の絵の中の数値 */
 interface Sway

@@ -110,7 +110,7 @@ export interface Pst
     healT?: boolean;                    // もう、だれかを回復した（光の槍）
     healDraw?: number;                  // 回復カードを出したら引く、残りの枚数（癒しの連鎖）
     healG?: number;                     // 回復カードを出すたびに得る守り（反転の盾）
-    healFree?: number;                  // 次に出す回復カードのコストが0（呪いの囁き）
+    healFree?: number;                  // コストが0になる回復カードの、残りの枚数（呪いの囁き）
     onceLess?: number;                  // 次に出す「1戦1回」のカードのコスト－（育つ祈り）
     reroll?: number;                    // 運まかせがはずれたら、振り直せる回数（イカサマ札）
     buffLess?: number;                  // 次に出すバフカードのコスト－（指揮棒）
@@ -672,7 +672,7 @@ export function cardCost(b: Battle, p: number, c: Card, noArm = false): number
 }
 
 /**
- * 次の1枚だけコストが下がる効果（すり足・指揮棒・育つ祈り・呪いの囁き）のうち、このカードで使った物を消す。cost＝構えたパッシブが無いときのコスト。
+ * 次の1枚だけコストが下がる効果（すり足・指揮棒・育つ祈り・呪いの囁き）のうち、このカードで使った物を消す（呪いの囁きは、合成すると2枚・3枚ぶんになるので、1枚ぶんだけ減らす）。cost＝構えたパッシブが無いときのコスト。
  * 無くてもコストが同じなら、使ったことにしない（もとからコスト0のカードや、ほかの効果で0になったカードで、損をさせないため）
  */
 function spendLess(b: Battle, p: number, c: Card, cost: number): void
@@ -685,6 +685,7 @@ function spendLess(b: Battle, p: number, c: Card, cost: number): void
         if (!n) continue;
         delete t[k];
         if (cardCost(b, p, c, true) <= cost) keep.push([k, n]);                    // 消したまま次を見る（2つとも効いているときに、両方とも「使っていない」にならないように）
+        else if (k === "healFree" && n > 1) keep.push([k, n - 1]);                 // これだけは枚数なので、1枚分だけ減らす
     }
     for (const [k, n] of keep) t[k] = n;
 }
@@ -1516,7 +1517,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
     for (let k = 0; k < (def.fromDisc ?? 0) && s.disc.length > 0 && !stopFull(s, () => true); k++) s.hand.push(s.disc.pop() as Card);      // 弔いの静けさ：捨て札の上は、配列の最後。この番に出したカード（spent）は戻さない（エネルギーのカードを何度も出せて、番が終わらなくなる）
     if (def.drawPerHeal) t.healDraw = (t.healDraw ?? 0) + def.drawPerHeal;
     if (def.healCardG) t.healG = (t.healG ?? 0) + def.healCardG;
-    if (def.healFree) t.healFree = 1;
+    if (def.healFree) t.healFree = (t.healFree ?? 0) + def.healFree;
     if (def.onceLess) t.onceLess = (t.onceLess ?? 0) + def.onceLess;
     if (def.curse) for (const q of targets) { const st = foeSt(b, q); st.curse = (st.curse ?? 0) + def.curse; }
     if (def.poison) for (const q of targets) addPoison(b, p, q, def.poison);

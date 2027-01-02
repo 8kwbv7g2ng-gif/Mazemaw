@@ -39,8 +39,8 @@ describe("カードの文", () =>
         const list = CARD_DEFS.filter(d => /反転回復で、(敵全体に)?\d/.test(d.text)); expect(list.length).toBeGreaterThan(5);
         for (const d of list) for (const n of [0, 1])
         {
-            const c = { id: d.id, a: d.a, g: d.g, n }, base = effDef(c)!.revHeal!;
-            expect(cardLines(c).join(""), d.name).toContain("<b>" + base + "</b>"); expect(cardLines(c, { rev: 99 }).join(""), d.name).toContain('<b class="more">99</b>'); expect(cardLines(c, { rev: base }).join(""), d.name).toContain("<b>" + base + "</b>"); expect(seen(cardLines(c, { rev: 99 })).join(""), d.name).not.toContain("、" + base + "ダメージ");
+            const c = { id: d.id, a: d.a, g: d.g, n }, base = effDef(c)!.revHeal!, up = base + 9;      // （変更前 99。合成した「呪詛の奔流」は120なので、増えた数にならない）
+            expect(cardLines(c).join(""), d.name).toContain("<b>" + base + "</b>"); expect(cardLines(c, { rev: up }).join(""), d.name).toContain('<b class="more">' + up + "</b>"); expect(cardLines(c, { rev: base }).join(""), d.name).toContain("<b>" + base + "</b>"); expect(seen(cardLines(c, { rev: up })).join(""), d.name).not.toContain("、" + base + "ダメージ");
         }
     });
     it("回復の数は、手札では、増える分を足して、倍にした数で出る", () =>

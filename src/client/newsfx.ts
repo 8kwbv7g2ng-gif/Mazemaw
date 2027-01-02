@@ -3,7 +3,7 @@
 import type { Battle } from "../core";
 import { boomFloats, fledFloats, floatsOf, type Float, isFresh, ME_SIDE, type Told } from "./newsplan";
 import { FIELD, HUD, NEWS } from "./skin";
-import type { Mark } from "./spells";
+import type { Mark } from "./foe";
 
 const told: Told = { where: "", stamp: "" };
 
