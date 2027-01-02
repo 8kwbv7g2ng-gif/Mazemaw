@@ -24,8 +24,8 @@ const F = { force: true };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch();
 const errors = [];
-// 適当に遊ぶので、早く全滅すると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
-let wiped = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
+// 適当に遊ぶので、早く全滅したり、1人が先に倒れたりすると、見たい場面が来ないうちに終わることがある。そのときだけ、最初から遊び直す（3回まで）。運に左右されない項目が落ちたら、やり直さない
+let wiped = false, fell = false; const TRY = Number(process.env.TRY || 1), LUCK = ["観戦できた", "押さなくても観戦に入った", "ふちが光った"];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = async p => { await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 }); return bar0(p); };      // 「敵のターン」を見せている間は、前のラウンドの画面なので、終わるまで待つ
 const bar0 = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, "体力" + e.dataset.hp, e.dataset.coin + "コイン", e.dataset.doing].join(" ")).join("|"));      // 画面の言葉ではなく、同じ値を出しているかを比べる（src/client/hud.ts の facts）
@@ -188,6 +188,7 @@ try
     await sleep(600);
     const [hb, gb] = [await bar(host.page), await bar(guest.page)];
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
+    fell = / down(\||$)/.test(hb);      // 1人が先に倒れると、「片方が待って、もう片方が戦う」場面は、もう来ない（敵が手ごわくなって、増えた）
     // キャラの解放の数え：ホストもゲストも、自分の番号の分を端末に覚える（ゲストがホストの分を数えない）
     const kept = await host.page.evaluate(() => { const r = JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run); return { id: r.id, tally: [r.members[0].tally ?? {}, r.members[1].tally ?? {}] }; });
     const mine = u => u.page.evaluate(id => JSON.parse(localStorage.getItem("mazemaw-unlock") ?? "{}").seen?.find(e => e[0] === id)?.[1] ?? null, kept.id);
@@ -230,9 +231,9 @@ finally
 {
     await browser.close(); web.close();
     let bad = 0; for (const [n, c, x] of out) { console.log((c ? "OK  " : "NG  ") + n + (x ? "：" + x : "")); if (!c) bad++; }
-    if (bad && wiped && TRY < 3 && out.every(([n, c]) => c || LUCK.some(k => n.includes(k))))
+    if (bad && (wiped || fell) && TRY < 3 && out.every(([n, c]) => c || LUCK.some(k => n.includes(k))))
     {
-        console.log("--  見たい場面の前に全滅したので、最初から遊び直す（" + (TRY + 1) + "回目）");
+        console.log("--  見たい場面の前に、全滅したか1人が倒れたので、最初から遊び直す（" + (TRY + 1) + "回目）");
         const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, TRY: String(TRY + 1), PORT: String(WEB_PORT + 20), PEER_PORT: String(PEER_PORT + 20) } });      // この回の受付係はまだ動いているので、番号をずらす
         process.exit(again.status ?? 1);
     }

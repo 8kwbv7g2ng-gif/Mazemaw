@@ -1,5 +1,6 @@
 // 1人の戦いを、手札・山札・敵を決めて作る道具（カードの効果のテストで使う）
-import { Action, Battle, Card, Rng, Run, applyAction, beginRound, cardDef, endRound, endTurn, foeHp, newRun, startSoloBattle } from "../../src/core";
+import { Action, Battle, Card, Rng, Run, applyAction, beginRound, cardDef, endRound, endTurn, foeHp, newRun } from "../../src/core";
+import { plainFight } from "./fights";
 
 export type Put = { id?: string; a?: number; g?: number; n?: number };
 export const card = (x: Put): Card => ({ a: x.a ?? cardDef(x.id)?.a ?? 0, g: x.g ?? cardDef(x.id)?.g ?? 0, n: x.n ?? 0, ...(x.id ? { id: x.id } : {}) });
@@ -10,7 +11,7 @@ export interface Fight { b: Battle; s: NonNullable<Battle["st"][number]>; play: 
 /** 1人の戦い。敵は体力300で、ほとんど痛くない（pat で変えられる）。hand＝手札、draw＝山札（最後のカードから引く）、block＝はじめの守り。next＝番を終えて、次の番へ */
 export function fight(hand: Put[], o: { draw?: Put[]; disc?: Put[]; energy?: number; hp?: number; mobs?: number; pas?: string[]; block?: number; pat?: [number, "one" | "all" | "self"][] } = {}): Fight & { r: Run; merge: (x: number, y: number) => void }
 {
-    const r = newRun(3, 1), b = startSoloBattle(r, 0), pat = o.pat ?? [[1, "self"]];
+    const r = newRun(3, 1), b = plainFight(r, 0), pat = o.pat ?? [[1, "self"]];
     b.enemy.hp = b.enemy.max = 300; b.enemy.pat = pat;
     if (o.mobs) b.mobs = Array.from({ length: o.mobs }, () => ({ name: "的", max: 300, hp: 300, pat })); else delete b.mobs;
     b.hp[0] = r.members[0]!.hp = o.hp ?? 40;

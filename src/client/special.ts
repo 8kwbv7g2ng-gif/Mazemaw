@@ -3,12 +3,12 @@
 // 特技を出すカードの分け方は、Code の案（仮）。「その人が得意なカードを出したとき」に、その人らしい技が出るようにした
 import {
     type Action, type ActiveFx, type Battle, type Card, type CardDef, type Note,
-    alive, effDef, foeSt, intentOf, isBetCard, isBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, liveFoes, nextAtkOf, passiveSum, skillNow,
+    actsOf, alive, effDef, foeSt, isBetCard, isBuffCard, isHealCard, isHurtCard, isInstant, isLuckCard, isReviveCard, isStatusCard, liveFoes, nextAtkOf, passiveSum, skillNow, victimsOf,
 } from "../core";
 import { hasReel } from "./fightshow";
 
 // ---------- 自分の番 ----------
-/** 出したカードが、敵の体力を減らしたか（dmg）・狙った敵が、もう出血していたか（bled） */
+/** 出したカードで、敵を攻撃したか（dmg）・狙った敵が、もう出血していたか（bled） */
 interface Shown { dmg: boolean; bled: boolean }
 /**
  * 特技を出すとき。card＝このカードなら出す、button＝ボタンで使うパッシブ（すぐ効く物は押したとき、構える物は、効くカードを出したとき）。
@@ -81,9 +81,9 @@ const STILL: Own = { name: "", foes: [], hits: false, once: false, gifts: [] };
 export function ownMove(id: string, was: Was | null, now: Battle | null, me: number, fx: Note["fx"], spent: boolean): Own
 {
     if (now && (now.hp[me] ?? 0) <= 0) return STILL;                    // 命の献上：自分が倒れる（倒れる動きは hero.ts が始める）
-    const skill = SKILLS[id], on = fx?.side === "enemy", hit = fx?.foes ?? [];
-    if (!was) return on ? { ...STILL, name: fx.act === "cast" ? "cast" : "attack", foes: hit, hits: hit.length > 0 } : STILL;      // 敵に当てるアイテム
-    const d = effDef(was.card), s: Shown = { dmg: on && /－\d/.test(fx.text), bled: was.bled };
+    const skill = SKILLS[id], hit = fx?.act ? fx.foes ?? [] : [], on = fx?.side === "enemy" || hit.length > 0;      // hit＝攻撃した敵。敵にかわされても、守りで全部止められても入っている（core の watchBlow）ので、当たったときと同じ動きで斬りかかる。くじがはずれたときは、入っていない
+    if (!was) return on ? { ...STILL, name: fx?.act === "cast" ? "cast" : "attack", foes: hit, hits: hit.length > 0 } : STILL;      // 敵に当てるアイテム
+    const d = effDef(was.card), s: Shown = { dmg: hit.length > 0, bled: was.bled };
     if (was.skill) return skill?.button === was.skill && isInstant(was.skill) ? { ...STILL, name: "special", gifts: giftsOf(id, was, now, me) } : STILL;      // 構えるだけのボタンでは、まだ動かない
     // 毒などを付けただけのカードは、付けた敵に向ける
     const ail = !!d && !s.dmg && isStatusCard(d), foes = s.dmg ? hit : ail ? [was.foe, ...(d.aoe && now ? liveFoes(now).filter(i => i !== was.foe) : [])] : [], hits = foes.length > 0;
@@ -107,7 +107,7 @@ export interface Ready
 }
 export function readyOf(b: Battle, who: number): Ready
 {
-    const s = b.st[who], v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(s?.pas, k), foes = liveFoes(b).filter(i => { const it = intentOf(b, i); return it.dmg > 0 && it.victims.includes(who); });
+    const s = b.st[who], v = (k: Parameters<typeof passiveSum>[1]): number => passiveSum(s?.pas, k), foes = liveFoes(b).filter(i => actsOf(b, i).some(a => a.dmg > 0 && victimsOf(b, i, a).includes(who)));      // 1つの番に2回行動する敵もいる
     const parry = !!b.parry?.includes(who), counter = (b.counter?.[who] ?? 0) > 0, ret = parry && (!!b.parryRet?.includes(who) || v("parryReturn") > 0 || v("parryHit") > 0 || counter);
     return {
         foes, big: foes.length > 1 || foes.some(i => skillNow(b, i) !== null), wall: v("halfPct") > 0 && (s?.block ?? 0) >= v("halfMin"), parry, ret,

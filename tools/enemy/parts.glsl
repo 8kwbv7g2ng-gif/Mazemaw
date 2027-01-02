@@ -24,12 +24,12 @@ uniform int uPart;        // −1＝全部、0〜＝その番号の部品だけ�
 #define XA uJ[18]
 #define XB uJ[19]
 // R＝手前（画面の右）、L＝奥（画面の左）
-const int BACK = 0, ARML = 1, FOREL = 2, ITEML = 3, THL = 4, SHL = 5, THR = 6, SHR = 7, TORSO = 8, HEADP = 9, ARMR = 10, ITEMR = 11, FORER = 12, EXTRA = 13;
+const int BACK = 0, ARML = 1, FOREL = 2, ITEML = 3, THL = 4, SHL = 5, THR = 6, SHR = 7, TORSO = 8, HEADP = 9, ARMR = 10, ITEMR = 11, FORER = 12, EXTRA = 13, MORE = 14, MORE2 = 15, MORE3 = 16, MORE4 = 17, MORE5 = 18;
 
 vec2 R; float rP, rMark, rGroove;                      // 固い物（骨・鉄・布など）の、いちばん近い所
 float S, sRaw, sP, sMark, sGroove, sMat;               // はだ（つなぎ目をなめらかに溶かす）
 float gK;                                              // いま扱っている部品の大きさ（頭などを縮めて使うとき）
-int gHead;                                             // 小鬼の頭を付ける部品（頭が2つある敵は、2つ目を別の部品にする）
+int gHead;                                             // 小鬼の頭・兜を付ける部品（頭が2つある敵は、2つ目を別の部品にする）
 
 bool on(int k) { return uPart < 0 || uPart == k; }
 void begin() { R = vec2(9.0, 0.0); S = 9.0; sRaw = 9.0; sMat = 13.0; rP = rMark = rGroove = sP = sMark = sGroove = 0.0; gK = 1.0; gHead = HEADP; }
@@ -275,14 +275,14 @@ void headSkull(vec3 h, float jaw)
 /** かぶと。kind：0＝つつ形、1＝とさか付き、2＝とがった顔当て */
 void headHelm(vec3 h, int kind, float mt)
 {
-    if (!on(HEADP) || far(length(h) - 0.62, HEADP)) return;
+    if (!on(gHead) || far(length(h) - 0.62, gHead)) return;
     vec3 m = vec3(abs(h.x), h.yz); float w = 0.160 - 0.15 * max(h.y - 0.06, 0.0), z = kind == 2 ? h.z + 0.30 * max(0.06 - m.x, 0.0) * step(h.z, 0.0) : h.z + 0.12 * max(0.05 - m.x, 0.0);
     float d = max(length(vec2(h.x, z * 0.93)) - w, abs(h.y + 0.01) - 0.185) - 0.012; d = smax(d, ell(h - vec3(0.0, -0.05, 0.0), vec3(0.23, 0.26, 0.25)), 0.03);
-    float full = d; float slit = max(abs(h.y - 0.028 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.019, max(h.z + 0.02, 0.012 - m.x)); d = max(d, -slit); put(full + 0.040, 7.0, HEADP); glow(m, vec3(0.062, 0.030 + (kind == 2 ? 0.02 : 0.0), -0.118), 0.026, HEADP);
+    float full = d; float slit = max(abs(h.y - 0.028 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.019, max(h.z + 0.02, 0.012 - m.x)); d = max(d, -slit); put(full + 0.040, 7.0, gHead); glow(m, vec3(0.062, 0.030 + (kind == 2 ? 0.02 : 0.0), -0.118), 0.026, gHead);
     float bar = min(max(abs(h.x) - 0.014, abs(h.y + 0.05) - 0.13), abs(h.y + 0.004 - (kind == 2 ? 0.35 * m.x : 0.0)) - 0.010); d -= 0.010 * smoothstep(0.004, -0.004, bar) * step(h.z, 0.0);
     d += 0.012 * smoothstep(0.009, 0.005, length(vec2(mod(m.x - 0.02, 0.034) - 0.017, mod(h.y + 0.17, 0.034) - 0.017))) * step(h.y, -0.055) * step(-0.14, h.y) * step(h.z, -0.06) * step(0.03, m.x);
-    if (put(d * 0.8, mt, HEADP)) rGroove = smoothstep(0.006, 0.0, abs(h.y + 0.175));
-    if (kind == 1) put(max(max(abs(h.x) - 0.012, abs(length(h.yz - vec2(0.02, 0.0)) - 0.205) - 0.045 - 0.012 * sin(atan(h.y, h.z) * 40.0)), -h.y + 0.05) * 0.7, 17.0, HEADP);
+    if (put(d * 0.8, mt, gHead)) rGroove = smoothstep(0.006, 0.0, abs(h.y + 0.175));
+    if (kind == 1) put(max(max(abs(h.x) - 0.012, abs(length(h.yz - vec2(0.02, 0.0)) - 0.205) - 0.045 - 0.012 * sin(atan(h.y, h.z) * 40.0)), -h.y + 0.05) * 0.7, 17.0, gHead);
 }
 /** けものの頭。len＝鼻づらの長さ、m0＝13 はだ・6 骨、gape＝口の開き */
 void headBeast(vec3 h, float len, float ear, float m0, float gape, int part)
@@ -361,13 +361,14 @@ void tower(vec3 p, vec3 c, float a, vec2 sz, float m, int part)
     if (put(max(abs(z) - 0.018, o) * 0.75, m, part)) rGroove = smoothstep(0.010, 0.0, abs(o + 0.045)); put(max(abs(z) - 0.030, abs(o + 0.022) - 0.020) * 0.75, 11.0, part); put(max(abs(z + 0.012) - 0.024, min(abs(q.x), abs(q.y - 0.06)) - 0.024) * 0.75 + max(o, 0.0), 11.0, part);
     put(length(vec3(abs(q.x) - sz.x * 0.45, abs(q.y - 0.06) - sz.y * 0.38, z + 0.02)) - 0.020, 11.0, part);
 }
-/** 手さげのランタン */
-void lanternIn(vec3 p, vec3 c, float k, int part)
+/** 手さげのランタン。fire＝中の火の部品（灯だけを消す敵のために、分けられる） */
+void lamp0(vec3 p, vec3 c, float k, int part, int fire)
 {
-    if (!on(part) || far(length(p - c) - 0.36 * k, part)) return; vec3 q = (p - c) / k; float a = atan(q.z, q.x), r = length(q.xz);
+    if (!on(part) && !on(fire)) return; float f = length(p - c) - 0.36 * k; if (f > 0.14) { put(f, 13.0, part); put(f, 13.0, fire); return; } vec3 q = (p - c) / k; float a = atan(q.z, q.x), r = length(q.xz);
     float d = max(length(vec2(r - 0.080, mod(a + 0.3, 1.0472) * 0.080 - 0.042)) - 0.009, abs(q.y) - 0.11); d = min(d, min(box(vec3(r, abs(q.y) - 0.12, 0.0), vec3(0.092, 0.012, 0.02)) - 0.006, capsule(q, vec3(0, 0.13, 0), vec3(0, 0.19, 0), 0.046, 0.016))); d = min(d, length(vec2(length(q.xy - vec2(0.0, 0.245)) - 0.042, q.z)) - 0.008);
-    put(d * k, 11.0, part); put((length(q * vec3(1.25, 0.85, 1.25)) - 0.055) * k, 10.0, part);
+    put(d * k, 11.0, part); put((length(q * vec3(1.25, 0.85, 1.25)) - 0.055) * k, 10.0, fire);
 }
+void lanternIn(vec3 p, vec3 c, float k, int part) { lamp0(p, c, k, part, part); }
 /** 鎖。a→b */
 void chain(vec3 p, vec3 a, vec3 b, float r, int part)
 {

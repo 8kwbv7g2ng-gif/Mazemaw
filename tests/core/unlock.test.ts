@@ -1,8 +1,10 @@
 // キャラの解放（条件は 2026-12-22 ユーザー決定。data/characters.json の unlock と goal）。
 // ルールの側が「した事の数」を数える所と、端末の記録に足し合わせる所を確かめる。
 import { describe, expect, it } from "vitest";
-import { CHARACTERS, CountKey, Rng, Run, SAVE_VERSION, Tally, applyAction, canPick, charDef, emptyLog, endRound, endTurn, goalView, newRun, nextFloor, observe, parseLog, parseSave, playCard, serialize, startBossBattle, startSoloBattle, useBattleItem, viewFor, addPoison, joinBattle } from "../../src/core";
+import { CHARACTERS, CountKey, Rng, Run, SAVE_VERSION, Tally, applyAction, canPick, charDef, emptyLog, endRound, endTurn, goalView, newRun, nextFloor, observe, parseLog, parseSave, playCard, serialize, startBossBattle, useBattleItem, viewFor, addPoison, joinBattle, foeHp, foeHps, defeated, type Battle } from "../../src/core";
 import { HIT, Put, card, fight } from "./one-fight";
+import { plainFight, seedWith } from "./fights";
+import { T, boss, hit, meet, next, upTo, use } from "./meet";
 
 /** 出る目を、順番に決めた乱数（成功率より小さい目なら、当たり） */
 class Rolls extends Rng
@@ -175,15 +177,15 @@ describe("地図と階で数える", () =>
     };
     it("ボスを倒す：ボス・1階のボス・一度も倒れずに1階をクリア、を数える", () =>
     {
-        const r = newRun(5, 1, ["yuno"]); beatBoss(r);
+        const r = newRun(seedWith("z13"), 1, ["yuno"]); beatBoss(r);                // 体が1つのボス（2体で1組のボスは、両方を倒すまで終わらない）
         expect(tallyOf(r)).toEqual({ kill: 1, boss: 1, boss1: 1, clean1: 1 });
-        const s = newRun(6, 1, ["yuno"]); s.floorIndex = 1; beatBoss(s);
+        const s = newRun(seedWith("z23", 1, 1), 1, ["yuno"]); s.floorIndex = 1; beatBoss(s);
         expect(tallyOf(s)).toEqual({ kill: 1, boss: 1 });
     });
     it("1階で一度でも倒れたら、倒れずにクリアにならない", () =>
     {
-        const r = newRun(5, 2, ["yuno", "yuno"]);
-        const b = startSoloBattle(r, 1); b.hp[1] = 1; b.enemy.pat = [[99, "one"]];
+        const r = newRun(seedWith("z13"), 2, ["yuno", "yuno"]);
+        const b = plainFight(r, 1); b.hp[1] = 1; b.enemy.pat = [[99, "one"]];
         expect(applyAction(r, 1, { t: "end" }).ok).toBe(true);
         expect([r.members[1]!.fell1, r.members[0]!.fell1]).toEqual([true, undefined]);
         beatBoss(r);
@@ -199,5 +201,74 @@ describe("地図と階で数える", () =>
         expect(b.ok && b.run.members[0]!.fell1).toBeUndefined();
         const again = parseSave(serialize((a as { run: Run }).run));
         expect(again.ok && again.run.members[0]!.fell1).toBe(true);
+    });
+    it("版22のセーブ（解放の数えはあるが、1・2階の敵は前のまま）を読むと、数えも、戦いの途中の敵も、そのまま残る", () =>
+    {
+        const r = newRun(5, 1, ["kiri"]); plainFight(r, 0); r.id = 77; r.members[0]!.tally = { kill: 3, rest: 1 }; r.floor.step[0] = "event";
+        const foe = r.solo[0]!.enemy, was = JSON.parse(serialize(r)) as Record<string, unknown>; was.v = 22;
+        const now = parseSave(JSON.stringify(was)); if (!now.ok) throw new Error(now.reason);
+        expect([now.run.v, now.run.id, now.run.members[0]!.tally, now.run.members[0]!.fell1]).toEqual([SAVE_VERSION, 77, { kill: 3, rest: 1 }, undefined]);
+        expect(now.run.solo[0]!.enemy).toEqual(foe);
+        endTurn(now.run.solo[0]!, 0); now.run.solo[0]!.enemy.hp = 1; now.run.solo[0]!.st[0]!.done = false; now.run.solo[0]!.st[0]!.hand = [card(HIT)];
+        expect(applyAction(now.run, 0, { t: "card", i: 0 }).ok).toBe(true); expect(tallyOf(now.run).kill).toBe(4);      // 続きから、ふつうに数えられる
+    });
+});
+
+describe("強みのある敵でも、倒した数を正しく数える", () =>
+{
+    const kills = (b: Battle, p = 0): number => b.tally?.[p]?.kill ?? 0;
+    it("反撃で倒した敵は、反撃した人の分。攻撃を受けただけなら、数えない", () =>
+    {
+        const b = meet("a20", 2); b.enemy.pat = [[5, "all"]]; b.enemy.hp = 4; b.counter = { 1: 9 }; next(b, 99);
+        expect([kills(b, 0), kills(b, 1)]).toEqual([0, 1]);
+        const c = meet("a20"); c.enemy.pat = [[5, "one"]]; next(c, 99); expect(kills(c)).toBe(0);
+    });
+    it("分かれる敵（こけ玉）：分かれただけでは数えず、分かれた2体を、それぞれ数える", () =>
+    {
+        const b = meet("a16"); hit(b, Math.ceil(b.enemy.max / 2)); expect(b.mobs!.length).toBe(1); expect(kills(b)).toBe(0);
+        hit(b, 99, 0); expect(kills(b)).toBe(1); hit(b, 99, 1); expect(kills(b)).toBe(2); expect(defeated(b)).toBe(true);
+    });
+    it("くっついて1体になる敵（歯ころ）：いなくなったほうは、倒していないので数えない", () =>
+    {
+        const b = meet(["a1", "a1"]); upTo(b, T("a1").at!); expect(foeHp(b, 1).gone).toBe(true); expect(kills(b)).toBe(0);
+        hit(b, 999); expect(kills(b)).toBe(1);
+    });
+    it("とけて、ひとりでに倒れた敵（ろうの子）は、立っている全員の分。倒れている人には付けない", () =>
+    {
+        const b = meet("a6", 3); b.enemy.hp = 1; b.hp[2] = 0; b.down.push(2); next(b, 99);
+        expect(defeated(b)).toBe(true); expect([0, 1, 2].map(p => kills(b, p))).toEqual([1, 1, 0]);
+    });
+    it("はじける敵（ふくれ胞子）：はじけて巻きこんだ敵も、倒した人の分", () =>
+    {
+        const b = meet(["a17", "a17"]); foeHp(b, 1).hp = 1; hit(b, 999, 0); expect(foeHps(b)).toEqual([0, 0]); expect(kills(b)).toBe(2);
+    });
+    it("立ち上がる敵（灯角の鹿・組みなおし骨）：本当に倒れたときに、1回だけ数える", () =>
+    {
+        const deer = meet("b28"); let n = 0;
+        while (!defeated(deer) && n++ < 9) { expect(kills(deer)).toBe(0); hit(deer, 999); }
+        expect(n).toBeGreaterThan(1); expect(kills(deer)).toBe(1);
+        const bone = meet("b2"); hit(bone, 999); expect(bone.enemy.id).toBe("b2h"); expect(kills(bone)).toBe(0); hit(bone, 999); expect([defeated(bone), kills(bone)]).toEqual([true, 1]);
+    });
+    it("いっしょにくずれた敵（大あごの歯）も、とどめを刺した人の分", () =>
+    {
+        const b = boss("z11", 2); hit(b, Math.ceil(b.enemy.max / 2)); expect([foeHps(b).filter(n => n > 0).length, kills(b)]).toEqual([3, 0]);
+        b.enemy.hp = 1; hit(b, 99, 0, 1); expect([defeated(b), kills(b, 0), kills(b, 1)]).toEqual([true, 0, 3]);
+    });
+    it("逃げた敵（あばら烏）は、数えない", () =>
+    {
+        const b = meet("b27"); while (!defeated(b) && b.turn < 12) { next(b, 0); b.hp[0] = 40; }
+        expect(foeHp(b, 0).t?.fled).toBe(true); expect(kills(b)).toBe(0);
+    });
+    it("かわされた攻撃（火食い蛾）では、数えない。次に当たって倒れたら、数える", () =>
+    {
+        const b = meet("a8"); b.enemy.hp = 1; hit(b, 9); expect([b.enemy.hp, kills(b)]).toEqual([1, 0]); hit(b, 9); expect(kills(b)).toBe(1);
+    });
+    it("2体で1組のボス（首なし騎士）：倒した体を1つずつ数え、ボスを倒した数は、両方が倒れてから", () =>
+    {
+        const b = boss("z12"); hit(b, 999, 0); expect([kills(b), defeated(b)]).toEqual([1, false]); hit(b, 999, 1); expect([kills(b), defeated(b)]).toEqual([2, true]);
+    });
+    it("つながった敵に分かれたダメージ（胞子かぶり）で倒れた敵も、当てた人の分", () =>
+    {
+        const b = meet(["b7", "b10"]); foeHp(b, 1).hp = 2; use(b, { a: 20 }, 0); expect(foeHp(b, 1).hp).toBeLessThanOrEqual(0); expect(kills(b)).toBe(1);
     });
 });

@@ -12,9 +12,9 @@ import phantom from "./art/summon/phantom.webp";
 import pup from "./art/summon/pup.webp";
 import snake from "./art/summon/snake.webp";
 import turtle from "./art/summon/turtle.webp";
-import { Battle, Card, effDef, previewPets, summonAtk } from "../core";
+import { Battle, Card, PetHit, effDef, previewPets, summonAtk } from "../core";
 import { calm } from "./backdrop";
-import { type Beast, beastSpot } from "./fightshow";
+import { type Beast, beastSpot, hitText } from "./fightshow";
 import { CALLS } from "./dolls";
 import { lastBeast, playHerd } from "./hero";
 import type { Comer } from "./lamp";
@@ -97,25 +97,26 @@ export function beastsStrike(stage: HTMLElement, markOf: (foe: number) => Mark |
 {
     const on = ghosts.filter(g => g.atk > 0), { hits, bye } = plan, first = (hits[0] ?? []).map(h => h.i);
     const to = on.reduce<number[][]>((l, _, i) => { const at = (hits[i] ?? []).map(h => h.i); l.push(at.length ? at : l.at(-1) ?? first); return l; }, []);      // みんな倒れたあとの霊は、前の霊と同じ敵の所へ向かう（数字は出さない）
-    const marks = to.map(l => l.map(markOf).filter(m => m !== null));
+    const spare = markOf(first[0] ?? 0), at = (i: number): Mark | null => markOf(i) ?? spare;                                            // 攻撃の間に分かれて増えた敵は、まだ絵が無いので、もとの敵の所へ
+    const marks = to.map(l => l.map(at).filter(m => m !== null));
     if (!on.length || marks.some(l => !l.length) || !back?.isConnected || calm()) return { hit: 0, last: 0, all: 0 };
-    const foes = [...new Set(to.flat())].filter(i => markOf(i)), herd = on.flatMap((g, i): Comer[] => (g.kind ? [{ kind: g.kind, sec: BEAST.run + i * BEAST.gap, foes: (to[i] as number[]).map(n => foes.indexOf(n)).filter(n => n >= 0) }] : []));
-    const came = herd.length > 0 && playHerd(herd, foes.map(markOf).filter(m => m !== null));
+    const foes = [...new Set(to.flat())].filter(i => at(i)), herd = on.flatMap((g, i): Comer[] => (g.kind ? [{ kind: g.kind, sec: BEAST.run + i * BEAST.gap, foes: (to[i] as number[]).map(n => foes.indexOf(n)).filter(n => n >= 0) }] : []));
+    const came = herd.length > 0 && playHerd(herd, foes.map(at).filter(m => m !== null));
     const late = came ? BEAST.run - BEAST.hit : 0;            // 絵の獣は遠くから来るので、当たるまでが少し長い。ほかの人の霊も、それに合わせて待つ
-    const end = BEAST.hit + (on.length - 1) * BEAST.gap, byeAt = end + BEAST.gap, left = [...new Set(bye.map(h => h.i))].flatMap(i => { const m = markOf(i); return m ? [{ i, m, n: bye.reduce((n, h) => n + (h.i === i ? h.n : 0), 0) }] : []; });      // 何体もいっしょに去るときは、敵ごとに1つの数にまとめる
+    const end = BEAST.hit + (on.length - 1) * BEAST.gap, byeAt = end + BEAST.gap, left = [...new Set(bye.map(h => h.i))].flatMap(i => { const m = at(i), all = bye.filter(h => h.i === i), n = all.reduce((x, h) => x + h.n, 0); return m ? [{ m, h: n > 0 ? { i, n } : all[0] }] : []; });      // 何体もいっしょに去るときは、敵ごとに1つの数にまとめる
     leap = { start: performance.now() + late * 1000, marks, bye: left.map(x => x.m), byeAt, herd: came };
     front ??= make("abs beastfx", 0, 0, SIZE.stageW, BEAST.fxH);
     stage.append(front);
-    const seen: Record<number, number> = {}, pop = (i: number, n: number, x: number, at: number): void =>      // seen＝同じ敵に、先に当たった数。数字が重ならないように、1つずつ下へずらす
+    const seen: Record<number, number> = {}, pop = (h: PetHit | undefined, x: number, sec: number): void =>      // seen＝同じ所に、先に出した数。数字が重ならないように、1つずつ下へずらす
     {
-        const e = document.createElement("div"), k = seen[i] ?? 0;
-        seen[i] = k + 1;
-        e.className = "fx on"; e.textContent = "－" + n;
-        e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + (at + late) + "s";
+        const e = document.createElement("div"), k = seen[x] ?? 0;
+        seen[x] = k + 1;
+        e.className = "fx on"; e.textContent = hitText(h);
+        e.style.cssText = "width:" + FIELD.fxW + "px;left:" + Math.min(SIZE.stageW - FIELD.fxW, x - FIELD.fxW / 2) + "px;top:" + (BEAST.numY + k * BEAST.numStep) + "px;animation-delay:" + (sec + late) + "s";
         stage.append(e);
     };
-    on.forEach((_, i) => (hits[i] ?? []).forEach((h, j) => pop(h.i, h.n, ((marks[i] as Mark[])[j] ?? (marks[i] as Mark[])[0] as Mark).x, BEAST.hit + i * BEAST.gap)));
-    for (const x of left) pop(x.i, x.n, x.m.x, byeAt);
+    on.forEach((_, i) => (hits[i] ?? []).forEach((h, j) => pop(h, ((marks[i] as Mark[])[j] as Mark).x, BEAST.hit + i * BEAST.gap)));
+    for (const x of left) pop(x.h, x.m.x, byeAt);
     if (!raf) raf = requestAnimationFrame(loop);
     const last = left.length ? byeAt : end;
     return { hit: BEAST.hit + late, last: last + late, all: last + late + BEAST.after };

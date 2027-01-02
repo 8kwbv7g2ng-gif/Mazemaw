@@ -27,7 +27,9 @@
 //      （混ぜると、版12の人の画面には、合成したカードの文が前のままで、文と違うことが起きて見えるため）
 // 版14：キャラの解放の数え（Member.tally）を足した。配る状態が、セーブの版22の形になった。版13の相手とは遊ばせず、「ページを開き直して」と知らせる
 //      （混ぜると、版13の人は配られた状態を読めずに、途中で止まるため）
-export const PROTOCOL_VERSION = 14;
+// 版15：1階と2階の敵を、強みのある新しい敵に入れかえた。道具を選ぶ操作（pick）を足した。配る状態も、セーブの版23の形になった。版14の相手とは遊ばせず、「ページを開き直して」と知らせる
+//      （混ぜると、版14の人は配られた状態を読めず、敵の絵や強みも分からないまま止まるため）
+export const PROTOCOL_VERSION = 15;
 
 import { ACTS } from "./actions";
 import type { Action, EventResult, Note } from "./actions";
@@ -75,6 +77,7 @@ export function parseAction(x: unknown): Action | null
         case "keep": return x.i === null || int(x.i) ? { t: "keep", i: x.i as number | null } : null;
         case "passive": return typeof x.id === "string" && x.id.length > 0 && x.id.length <= 20 ? { t: "passive", id: x.id } : null;
         case "skill": { const k = ACTIVES.find(n => n === x.k); return k ? { t: "skill", k } : null; }
+        case "pick": return int(x.i) && x.i >= 0 && (x.k === 0 || x.k === 1) ? { t: "pick", i: x.i, k: x.k } : null;
         case "event":
             if (x.c === "up") return int(x.i) && x.i >= 0 ? { t: "event", c: "up", i: x.i } : null;      // どのカードかが無い操作は、受け取らない
             if (x.c === "merge") return int(x.i) && int(x.j) && x.i >= 0 && x.j >= 0 ? { t: "event", c: "merge", i: x.i, j: x.j } : null;
@@ -112,6 +115,9 @@ function parseNote(x: unknown): Note | undefined
     }
     const ev = parseResult(x.ev);
     if (ev) n.ev = ev;
+    if (int(x.boom)) n.boom = Math.max(0, Math.min(999, x.boom as number));
+    const fled = Array.isArray(x.fled) ? x.fled.filter(i => int(i) && (i as number) >= 0 && (i as number) < 10).slice(0, 10) as number[] : [];
+    if (fled.length) n.fled = fled;
     return n;
 }
 

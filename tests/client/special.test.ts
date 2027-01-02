@@ -1,8 +1,9 @@
 // 戦いで、いつ、どの動きを出すか（src/client/special.ts）。本物のルール（core の applyAction）でカードを出して、選ばれた動きを確かめる
 import { describe, expect, it } from "vitest";
 import { callsBeast, ownMove, type Own, type Ready, readyOf, replyOf, SKILLS, wasOf } from "../../src/client/special";
-import { type Drawn, wonBack } from "../../src/client/battlediff";
-import { type Action, type Battle, type Card, type Note, type PlayerBattle, applyAction, beginRound, CHARACTERS, cardDef, effDef, foeHps, newBattle, newRun, Rng } from "../../src/core";
+import { type Drawn, cameAt, drawnOf, wonBack } from "../../src/client/battlediff";
+import { type Action, type Battle, type Card, type Note, type PlayerBattle, applyAction, beginRound, bossesFor, CHARACTERS, cardDef, defeated, effDef, endRound, enemiesFor, foeHps, newBattle, newRun, Rng } from "../../src/core";
+import { boss, meet } from "../core/meet";
 import people from "../../data/characters.json";
 import passives from "../../data/passives.json";
 
@@ -61,9 +62,22 @@ describe("自分の番の動き", () =>
         expect(stage("yuno", ["速攻"]).play()).toMatchObject({ name: "cast", foes: [0], hits: true });
         expect(stage("yuno", [G(5)]).play()).toMatchObject({ name: "", foes: [], hits: false });
     });
+    it("敵にかわされても、守りで全部止められても、当たったときと同じ動きで斬りかかる（変更前は、キャラが立ったままだった）", () =>
+    {
+        const wall = (b: Battle): void => { b.enemy.block = 999; }, moth = (b: Battle): void => { b.enemy.id = "a8"; b.enemy.t = { dodge: 9 }; }, bled = (b: Battle): void => { b.bleed = [{ dmg: 2, turns: 3 }]; };
+        for (const [change, text] of [[wall, "防がれた"], [moth, ""]] as const)
+        {
+            expect(stage("yuno", [A(6)], { change }).play()).toMatchObject({ name: "attack", foes: [0], hits: true, note: { fx: { text } } });
+            expect(stage("yuno", ["速攻"], { change }).play()).toMatchObject({ name: "cast", foes: [0], hits: true });
+            expect(stage("zakuro", ["傷口をえぐる"], { change: b => { bled(b); change(b); } }).play()).toMatchObject({ name: "special", foes: [0], hits: true });
+            expect(stage("yuno", [G(5)], { change }).play()).toMatchObject({ name: "", foes: [], hits: false });
+        }
+    });
     it("敵に当てるアイテムは、攻撃の動き。カードを出していなくても動く", () =>
     {
         const { b } = stage("vio", []);
+        expect(ownMove("vio", null, b, 0, { text: "", side: "me", act: "hit", foes: [0] }, false)).toMatchObject({ name: "attack", foes: [0], hits: true });      // かわされた
+        expect(ownMove("vio", null, b, 0, { text: "－9", side: "me", act: "hurt" }, false).name).toBe("");                                                       // 敵の攻撃を受けた知らせでは、動かない
         expect(ownMove("vio", null, b, 0, { text: "－8", side: "enemy", act: "hit", foes: [0] }, false)).toMatchObject({ name: "attack", foes: [0], hits: true });
         expect(ownMove("vio", null, b, 0, { text: "守り ＋8", side: "me" }, false).name).toBe("");
     });
@@ -175,5 +189,28 @@ describe("敵の攻撃を受けたときの動き", () =>
     {
         const { b } = stage("noa", [], { foes: 3, change: x => { x.mobs![0]!.hp = 0; } });
         expect(foeHps(b)).toEqual([500, 0, 500]); expect(readyOf(b, 0).foes).toEqual([0, 2]);
+    });
+    it("1・2階のどの敵の、どの番でも、攻撃してくる敵がいると見た番だけ、本当に攻撃される（2回行動する敵も、強みで行動が変わる敵も）", () =>
+    {
+        const kinds = [0, 1].flatMap(f => [...enemiesFor(f).map(e => () => meet(e.id)), ...bossesFor(f).map(e => () => boss(e.id))]); let twice = 0;
+        expect(kinds).toHaveLength(66);
+        for (const go of kinds)
+        {
+            const b = go();
+            for (let k = 0; k < 9 && !defeated(b); k++)
+            {
+                b.hp[0] = 40; const from = readyOf(b, 0).foes, name = b.enemy.name + " " + b.turn, r = endRound(b, new Rng(3 + k));
+                if (from.some(i => i < foeHps(b).length)) twice++;
+                expect(r.attacked?.includes(0) ?? false, name).toBe(from.length > 0);
+                if (!defeated(b)) beginRound(b, new Rng(9), {});
+            }
+        }
+        expect(twice).toBeGreaterThan(200);
+    });
+    it("攻撃してきた敵：番の初めに毒などで先に倒れた敵は、入れない。やり返されて倒れた敵は、攻撃したあとなので入れる", () =>
+    {
+        const { b } = stage("noa", [], { foes: 3 }), prev = { ...drawnOf(b, 0), early: true }, next = structuredClone(b); next.mobs![0]!.hp = 0;
+        expect(cameAt(prev, next)).toEqual([0, 2]); expect(cameAt({ ...prev, early: false }, next)).toEqual([0, 1, 2]);
+        expect(cameAt(prev, null)).toEqual([]); expect(cameAt({ ...prev, early: false }, null)).toEqual([0, 1, 2]);
     });
 });

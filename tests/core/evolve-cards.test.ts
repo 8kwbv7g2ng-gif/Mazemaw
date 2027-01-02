@@ -1,8 +1,9 @@
 // 数字の無いカードを、合成で強くした見直し（2026-12-28 に34枚、2027-01-02 に残りの10枚）の確かめ。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。いまの data で「どのカードも、合成すると強くなる」ことは、numbers.test.ts で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, mergeCard, newRun, startSoloBattle } from "../../src/core";
+import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, mergeCard, newRun } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, card, fight, lost } from "./one-fight";
 
@@ -12,7 +13,7 @@ const hits = (n: number): [number, "self"][] => [[n, "self"]];
 /** 仲間が1人いる戦い（0番の番）。敵は、毎番8の攻撃を1人にする */
 function pair(hand: Put[]): Fight & { mate: Fight["s"] }
 {
-    const r = newRun(3, 2), b = startSoloBattle(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
+    const r = newRun(3, 2), b = plainFight(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
     b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[8, "one"]]; delete b.mobs; b.hp[0] = 40;
     const s = b.st[0]!, mate = b.st[1]!; s.hand = hand.map(card); s.draw = []; s.disc = []; s.energy = 9; s.block = 0; s.pas = []; mate.done = false; mate.hand = []; mate.draw = []; mate.pas = [];
     const play = (i = 0): string => { const res = applyAction(r, 0, { t: "card", i }); if (!res.ok) throw new Error(res.reason); return res.note.msg; };

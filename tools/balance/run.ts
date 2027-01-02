@@ -26,7 +26,7 @@ export interface RunLog
     merges: Record<string, number>;                                        // カードごとの、合成した回数（特別な合成は「k1+k2」。戦いの中と、錬金の釜の両方）
     wear: (string | null)[][]; did: Record<string, number>;               // 終わったときの武器・防具（人ごと）と、全員が宝箱・休憩・罠・買い物をした回数（coin は使ったコイン）
 }
-export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; gift?: Card[]; build?: string }
+export interface RunOpt { players: number; chars?: string[]; skill: Skill; rating: Rating; pick?: (char: string, floor: number, rng: Rng) => string; maxSteps?: number; onEnd?: (run: Run) => void; onEvent?: (id: string) => void; wear?: (string | null)[]; gift?: Card[]; build?: string; until?: number; from?: Run; stop?: (run: Run, log: RunLog) => boolean }      // until＝その階に着いたら終わる（1 なら、1階だけを速く測る）／from＝この途中の状態から始める／stop＝真になったら、そこで終わる
 
 const key = (x: number, y: number): string => x + "," + y;
 /** いま進むべき隣のマス。goal に合うマスのうち、いちばん近いものへの最初の一歩 */
@@ -181,8 +181,8 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
 export function playRun(seed: number, o: RunOpt): RunLog
 {
     const brain = new Rng(seed ^ 0x2f6e2b1), log: RunLog = { won: false, floor: 0, bossSeen: 0, rounds: [], fights: [], plays: 0, loop: null, stuck: false, chars: [], passives: [], decks: [], coins: [], hpAtFloor: [], merges: {}, wear: [], did: {} };
-    const chars = o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
-    const run = newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
+    const chars = o.from ? Object.values(o.from.members).map(m => m.char) : o.chars ?? Array.from({ length: o.players }, () => brain.pick(CHARACTERS).id);
+    const run = o.from ?? newRun(seed, o.players, chars);                              // 最初のデッキが役割で変わるので、キャラは作るときに渡す（変更前は、あとから入れ替えていた）
     if (o.wear) for (const p of chars.keys()) { const m = run.members[p] as Member; m.weapon = o.wear[0] ?? null; m.armor = o.wear[1] ?? null; }
     if (o.gift) for (const p of chars.keys()) (run.members[p] as Member).deck.push(...o.gift.map(c => ({ ...c })));      // はじめから持たせるカード（合成した形の強さを、クリア率で見るため）
     log.chars = chars;
@@ -199,13 +199,14 @@ export function playRun(seed: number, o: RunOpt): RunLog
         }
     };
     let idle = 0, floor = -1;
-    for (let step = 0; step < (o.maxSteps ?? 6000) && run.status === "playing"; step++)
+    const until = o.until ?? 99;
+    for (let step = 0; step < (o.maxSteps ?? 6000) && run.status === "playing" && run.floorIndex < until && !o.stop?.(run, log); step++)
     {
         if (run.floorIndex !== floor) { floor = run.floorIndex; log.hpAtFloor.push(run.floor.players.reduce((n, p) => n + (run.members[p] as Member).hp, 0) / o.players); }
         let moved = false;
         for (const p of run.floor.players)
         {
-            if (run.status !== "playing") break;
+            if (run.status !== "playing" || o.stop?.(run, log)) break;
             const sc = sceneOf(run, p), before = run.rngState + JSON.stringify(run.floor.pos[p]) + sc + run.floor.round + (battleOf(run, p)?.turn ?? "");
             if (sc === "passive")
             {
@@ -243,7 +244,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
                     });
                     const n = playTurn(() => (battleOf(run, p) === b ? b : null), p, o.skill, c, brain, (a: Act) =>
                     {
-                        const h = b.st[p]?.hand ?? [], key = a.t === "merge" ? mergeKey(h[a.a], h[a.b]) : "", ok = act(p)(a.t === "skill" ? { t: "skill", k: a.k } : a);
+                        const h = b.st[p]?.hand ?? [], key = a.t === "merge" ? mergeKey(h[a.a], h[a.b]) : "", ok = act(p)(a);
                         if (ok && key) log.merges[key] = (log.merges[key] ?? 0) + 1;
                         return ok;
                     });
@@ -260,7 +261,7 @@ export function playRun(seed: number, o: RunOpt): RunLog
         idle = moved ? 0 : idle + 1;
         if (idle > 6) { log.stuck = true; break; }
     }
-    if (run.status === "playing") log.stuck = true;
+    if (run.status === "playing" && run.floorIndex < until && !o.stop?.(run, log)) log.stuck = true;
     o.onEnd?.(run);
     log.won = run.status === "won"; log.floor = run.floorIndex; log.bossSeen = run.floor.bossFinder === null ? 0 : 1;
     for (let p = 0; p < o.players; p++) { const m = run.members[p] as Member; log.passives.push(m.passives); log.decks.push(m.deck.map(c => c.id ?? "")); log.coins.push(m.coin); log.wear.push([m.weapon, m.armor]); }
