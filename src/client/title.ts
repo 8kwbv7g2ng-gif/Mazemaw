@@ -24,13 +24,14 @@ const mpNote = (m: MpSaved): string => m.names.length + "人・" + (m.run.floorI
 /**
  * タイトル。「迷宮の口」（2026-12-24 ユーザーが5案から選んだ。見本は Tools/style-samples/title-look/ の1番）。
  * 背景の門は backdrop.ts の "title"。続きが両方あるときの並びは見本に無いので、いちばん上の段を2つに分けた（仮）。
+ * note＝版の番号の前に出す言葉（確認用のアドレスで開いたことが、始める前に分かるように）
  */
-export function titleHtml(solo: Run | null, mp: MpSaved | null): string
+export function titleHtml(solo: Run | null, mp: MpSaved | null, note = ""): string
 {
     const saved = (solo ? stoneBtn(0, "resume", "つづきから", true, "ひとり・" + soloNote(solo)) : "") + (mp ? stoneBtn(1, "mpresume", "みんなでつづきから", true, mpNote(mp)) : ""), first = !saved;      // 続きが無ければ、遊ぶボタンのほうを金色にする
     return '<div class="title">' + logoSvg(SIZE.logoW) + '<div class="col">' + (saved ? '<div class="row">' + saved + "</div>" : "") + stoneBtn(2, "new", "ひとりで遊ぶ", first) + stoneBtn(3, "menu", "みんなで遊ぶ", first) + "</div>" +
         '<div class="links"><button data-act="guide">あそびかた</button><button data-act="credits">クレジット</button></div>' +
-        '<div class="ver">版 ' + APP_VERSION + "</div></div>";
+        '<div class="ver">' + note + "版 " + APP_VERSION + "</div></div>";
 }
 
 /** 前の続きが消えるときだけ出す確認。消えるほうを金色にしない（勢いで押さないように） */

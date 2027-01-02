@@ -212,6 +212,16 @@ try
         ok("遊びの途中でページを開き直すと「つづきから」が出る", (await page.$("[data-act=resume]")) !== null);
         if (await page.$("[data-act=resume]")) { await page.click("[data-act=resume]", F); ok("つづきから、地図の画面に戻る", (await screen()) === "map"); }
     }
+    // 確認用の近道（アドレスに ?floor=2）：2階から始まり、いつもの続きには触らない。近道を消すときに、ここも消す
+    const usual = await saved("mazemaw-save");
+    await page.goto("http://127.0.0.1:" + PORT + "/index.html?floor=2", { waitUntil: "load" }); await page.waitForTimeout(300);
+    ok("近道のアドレス：タイトルに「確認用」と出て、いつもの続きは出ない", usual !== null && /確認用/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")) && (await page.$("[data-act=resume]")) === null);
+    if (shots) await page.screenshot({ path: shots + "/3-floor2-title.png" });
+    await page.click("[data-act=new]", F); await page.click("[data-act=charok]", F);
+    for (let k = 0; k < 2; k++) { if (shots) await page.screenshot({ path: shots + "/3-floor2-passive" + (k + 1) + ".png" }); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F); }
+    ok("近道のアドレス：パッシブを2つ選ぶと、2階の地図から始まる", (await screen()) === "map" && await page.evaluate(() => document.getElementById("stage").textContent.replace(/\s/g, "").includes("2階／3階建て")), await screen());
+    if (shots) await page.screenshot({ path: shots + "/3-floor2-map.png" });
+    ok("近道で遊んでも、いつもの続きは変わらない", (await saved("mazemaw-save")) === usual && (await saved("mazemaw-save-floor2")) !== null);
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e.stack).slice(0, 400)); }
 finally

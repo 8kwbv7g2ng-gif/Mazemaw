@@ -6,6 +6,7 @@ import {
     backCards, cardLabel, cardNow, effDef, healUp, luckOf, canEnterShop, cardRefusal, cardStop, isStuck, junkCard, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
+import { skipFirstFloor } from "../core/shortcut";
 import floors from "../../data/floors.json";
 import { FIELD, HAND, HUD, INTENT, NEWS, REEL, SIDE, SKIN, SIZE, TAGS, UNWATCH_TOP } from "./skin";
 import type { Mark } from "./spells";
@@ -133,8 +134,10 @@ interface App
     fled: number[];               // 飛んで逃げて、戦いを終わらせた敵の番号（見せ終わったら空）
 }
 
-const SAVE_KEY = "mazemaw-save";
-const SAVE_MP = "mazemaw-save-mp";
+/** 確認用の近道（2026-12-27 ユーザー決定）：ページのアドレスに ?floor=2 を付けると、2階から始まる。遊んで直す間だけ。完成したら、SHORTCUT を使う所と src/core/shortcut.ts を消す */
+const SHORTCUT = new URLSearchParams(location.search).get("floor") === "2";
+const SAVE_KEY = "mazemaw-save" + (SHORTCUT ? "-floor2" : "");      // 近道で遊んでも、いつもの続きが消えないように、保存を分ける
+const SAVE_MP = "mazemaw-save-mp" + (SHORTCUT ? "-floor2" : "");
 const NAME_KEY = "mazemaw-name";
 let ME = 0;
 const app: App = { keep: null, up: { open: false, pick: null }, pot: { pick: [], msg: "" }, run: null, view: "title", ask: null, me: 0, names: [], room: null, lobbyNames: [], char: defaultChar(0), chrPas: false, status: "", paused: null, flashBoss: false, bossAnnounced: -1, watch: null, noAuto: false, ready: null, pile: null, askEnd: false, myName: "", code: "", msg: "", log: [], mergeMode: false, target: 0, struck: 0, sel: [], bmsg: "", loot: freshLoot(), result: null, tip: null, fx: "", fxSub: "", fxSide: "enemy", fxAct: null, fxFoes: [], boom: undefined, fled: [], shop: null, look: null, inv: false, memo: null, invFor: 0, invTab: 0, pickTile: null, pickWith: undefined, useSel: null, pas: null, pasAt: 0 };
@@ -181,14 +184,23 @@ function answered(): void
 /** 部屋で、自分が選んでいるキャラ。前の挑戦の続きでは、選べないので無い */
 const lobbyChar = (): string | undefined => app.lobbyNames.find(p => p.i === ME)?.char;
 
+/** 新しい挑戦を作る（ひとり用と、部屋のホスト） */
+function freshRun(players: number, chars: readonly (string | undefined)[]): Run
+{
+    const run = newRun(crypto.getRandomValues(new Uint32Array(1))[0] as number, players, chars);
+    if (SHORTCUT) skipFirstFloor(run);
+    return run;
+}
+/** 始めたときに、地図の横に出す言葉 */
+const enterLog = (text: string): string[] => [SHORTCUT ? "確認用：2階から始めた。1階で手に入るくらいのカード・武器・防具・コインを、もう持っている。" : text];
+
 function newGame(): void
 {
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
-    app.run = newRun(seed, 1, [app.char]); app.view = "play"; app.me = ME = 0;
+    app.run = freshRun(1, [app.char]); app.view = "play"; app.me = ME = 0;
     const evTest = new URLSearchParams(location.search).get("event") ?? "";      // 確認用：?event=c05 で、始めてすぐ、そのイベントを開く（遊んで直す間だけ。完成したら消す）
     if (eventDef(evTest)) { const at = app.run.floor.pos[ME] as [number, number]; app.run.ev[ME] = { type: "mystery", choices: [], back: at, at, eid: evTest }; app.run.floor.step[ME] = "event"; }
     app.result = null; app.names = []; app.room = null; app.paused = null;
-    app.log = ["迷宮に入った。1マスずつ進もう。"];
+    app.log = enterLog("迷宮に入った。1マスずつ進もう。");
     app.msg = "進みたいマスを押してください（光っているマス）";
     app.bmsg = ""; app.mergeMode = false; app.sel = [];
     save(); render();
@@ -1304,7 +1316,7 @@ function render(): void
     followTurn(sc);
     stageEl.dataset.screen = sc;
     let h = "", art: string | null = null;           // art：奥に絵を出す ？イベント
-    if (sc === "title") h = titleHtml(readSave(), readMp());
+    if (sc === "title") h = titleHtml(readSave(), readMp(), SHORTCUT ? "確認用：2階から始まる　" : "");
     else if (sc === "guide") h = guideHtml((c, left, top) => cardHtml(c, -1, false, { left, top, act: "noop" }));
     else if (sc === "credits") h = creditsHtml();
     else if (sc === "menu") h = menuHtml();
@@ -1400,9 +1412,9 @@ function roomEvents(resumeRun: Run | null)
             if (room.isHost)
             {
                 const chars: (string | undefined)[] = []; app.lobbyNames.forEach(p => { chars[p.i] = p.char; });
-                const run = resumeRun ?? newRun(crypto.getRandomValues(new Uint32Array(1))[0] as number, app.lobbyNames.length, chars);
+                const run = resumeRun ?? freshRun(app.lobbyNames.length, chars);
                 app.run = run; app.view = "play"; app.me = ME = 0; app.paused = null;
-                app.log = [resumeRun ? "続きから始めた。" : "迷宮に入った。みんなで1マスずつ進もう。"]; app.msg = "進みたいマスを押してください（光っているマス）";
+                app.log = resumeRun ? ["続きから始めた。"] : enterLog("迷宮に入った。みんなで1マスずつ進もう。"); app.msg = "進みたいマスを押してください（光っているマス）";
                 saveMp(); room.publish(run); render();
             }
             else { app.view = "play"; app.paused = null; app.run = null; render(); }
