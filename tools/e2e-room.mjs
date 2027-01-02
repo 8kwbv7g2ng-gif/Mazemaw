@@ -106,6 +106,14 @@ try
     ok("選んだキャラが、両方の部屋の画面に出る", true);
     if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/room-lobby.png" });
 
+    // テストプレイを入れた人は、解放していないキャラも部屋で選べる（ホストの側にも、そのキャラが出る）。確かめたら、ジャックに戻す
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=set]", F); await guest.page.click("[data-card=play]", F); await guest.page.click("[data-set=test][data-i='1']", F); await guest.page.click("[data-do=close]", F);
+    await guest.page.click("[data-act=char][data-id=zakuro]", F); await guest.page.click("[data-act=charok]", F);
+    for (const u of [host, guest]) await u.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト（ザクロ）"), null, { timeout: 15000 });
+    ok("テストプレイを入れたゲストは、解放していないキャラを選べて、ホストの部屋にも出る", true);
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F); await guest.page.click("[data-act=charok]", F);
+    await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト（ジャック）"), null, { timeout: 15000 });
+
     await host.page.click("[data-act=go]", F);
     // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });
@@ -180,6 +188,11 @@ try
     await sleep(600);
     const [hb, gb] = [await bar(host.page), await bar(guest.page)];
     ok("しばらく遊んだあとも、2人の画面の「体力と状態」が一致する", hb === gb, hb + " ≠ " + gb);
+    // キャラの解放の数え：ホストもゲストも、自分の番号の分を端末に覚える（ゲストがホストの分を数えない）
+    const kept = await host.page.evaluate(() => { const r = JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run); return { id: r.id, tally: [r.members[0].tally ?? {}, r.members[1].tally ?? {}] }; });
+    const mine = u => u.page.evaluate(id => JSON.parse(localStorage.getItem("mazemaw-unlock") ?? "{}").seen?.find(e => e[0] === id)?.[1] ?? null, kept.id);
+    const got = [await mine(host), await mine(guest)], same = (a, b) => a !== null && Object.keys({ ...a, ...b }).every(k => (a[k] ?? 0) === (b[k] ?? 0));
+    ok("解放の数えは、ホストもゲストも、自分の分だけを覚える", same(got[0], kept.tally[0]) && same(got[1], kept.tally[1]), JSON.stringify({ kept: kept.tally, got }));
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
     const sc = await screen(host.page);
     if (sc === "end") { wiped = true; ok("（全滅かクリアで終わったので、切断の試験は省略）", true); }

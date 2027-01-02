@@ -19,4 +19,5 @@ export * from "./nextfx";
 export * from "./enemies";
 export * from "./skills";
 export * from "./characters";
+export * from "./unlock";
 export * from "./passives";

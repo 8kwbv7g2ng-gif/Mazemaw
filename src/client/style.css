@@ -662,6 +662,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .chrstory b,.chrcardname{font-weight:400;font-size:13px;line-height:16px;color:var(--gold)}.chrstory b{margin-right:8px}
 .chrcardname{left:22px;top:175px}
 .chrcards{left:24px;top:192px;width:220px;padding:0;justify-content:flex-start;transform-origin:0 0;transform:scale(var(--hand-rest))}
+.chrhidden{display:grid;place-items:center;width:104px;height:136px;background:var(--dark);border:3px dashed var(--sub);border-radius:10px;font-family:var(--font-head);font-size:40px;color:var(--sub)}      /* まだ使えないキャラの、伏せた札。大きさはカード（104×136）と同じ */
 /* パッシブの一覧 */
 .over.chrpasview{background:var(--dark)}
 .chrpastitle{left:18px;top:14px;font-size:24px;line-height:36px;color:var(--gold)}.chrpastitle small{margin-left:16px;font-family:var(--font-body);font-size:13px;color:var(--sub)}
@@ -681,8 +682,20 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .chrt.on{border-color:var(--cyan);box-shadow:0 0 10px var(--cyan);translate:0 -4px;z-index:3}
 .chrt.taken{cursor:default}.chrt.taken>i{opacity:.35}   /* ほかの人が選んだ札。だれが選んだかは読めるように、名前は薄くしない */
 /* まだ使えないキャラ。押すと説明が出るので、opacity .4 までは薄くせず、破線の枠と錠前で見分ける */
-.chrlock{background:var(--dark);border:1.5px dashed var(--sub);color:var(--sub)}
-.chrlock>i{filter:brightness(.5) saturate(.6)}.chrlock .uiicon{position:absolute;right:4px;top:3px}
+/* まだ使えないキャラは、黒い影だけにする。影が暗い地に埋もれないように、札の地は明るくする（変更前は --dark の地に、暗くした顔） */
+.chrlock{background:color-mix(in srgb,var(--sub) 60%,var(--tile));border:1.5px dashed var(--sub);color:var(--sub)}
+.chrlock>i{top:-15px;filter:brightness(0)}.chrlock .uiicon{position:absolute;right:4px;top:3px}
+.chrstage.locked .hero{filter:brightness(0)}
+.chrtest{left:160px;top:16px;font-size:12px;line-height:16px;color:var(--gold)}
+/* まだ使えないキャラの、解放の条件（右の名前の下）。下の決定ボタン（top 244）にかからない高さに収める */
+.chrgoal{padding:5px 9px;font-size:13px;line-height:19px;background:color-mix(in srgb,var(--dark) 72%,transparent);border:1.5px solid var(--ink);border-radius:6px}
+.chrgoal>b{display:block;font-weight:400;font-size:13px;color:var(--gold)}
+.chrgoal .now{color:var(--sub)}.chrgoal .now b{font-weight:400;font-size:18px;color:var(--gold)}
+/* キャラを解放した知らせ（unlockband.ts。仮の見た目）：持ち物などの画面（.over は 9）より手前 */
+.unlockband{position:absolute;left:0;right:0;top:52px;height:66px;z-index:12;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;opacity:0;font-family:var(--font-head);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--dark) 94%,transparent) 20% 80%,transparent);animation:unlockband 3.6s}
+.unlockband small{font-size:15px;color:var(--text)}.unlockband b{font-weight:400;font-size:28px;line-height:1.2;color:var(--gold)}
+@keyframes unlockband{0%{opacity:0;transform:translateY(var(--rise,-10px))}8%,84%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.unlockband{--rise:0px}}
 
 /* ？イベント：絵を画面いっぱいに出し、右の板に文と選択肢を重ねる（eventart.ts・app.ts の evPanel） */
 .evart{position:absolute;inset:0;background:var(--paper) center/cover no-repeat;pointer-events:none}

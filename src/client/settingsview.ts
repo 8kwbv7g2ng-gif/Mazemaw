@@ -20,11 +20,13 @@ export interface SettingsHost
     quitText(): string;                              // 中断したらどうなるか（ひとりか、ホストか、仲間かで違う）
     quit(): void;
     changed(key: PrefKey): void;
+    playing(): boolean;                              // 挑戦の途中か（途中でなければ、「中断する」は出さない）
 }
 
 let pane: HTMLElement | null = null, host: SettingsHost | null = null;
 let open = "view";              // 開いているカード。はじめは、いま効く項目が多い「画面」。前に開いたカードを覚えておく
 let tip = "", asking = false;   // tip＝下のひとこと（最後に触った項目の説明）、asking＝「中断する？」と聞いているところ
+let playing = false;            // 挑戦の途中に開いたか（キャラを選ぶ画面で開いたときは false）
 
 // ---------- 覚える・効かせる ----------
 /** 端末に覚えた設定を読んで、効かせる。最初に1回だけ呼ぶ */
@@ -102,6 +104,7 @@ function gist(c: Category): string
     if (c.id === "sound") return "音楽 " + prefs.bgm;
     if (c.id === "view") return "明るさ " + prefs.bright;
     if (c.id === "control") { const r = c.rows.find(x => x.kind === "pick" && x.key === "play"); return r?.kind === "pick" ? r.options[prefs.play] ?? "" : ""; }
+    if (c.id === "play") return prefs.test ? "テスト中" : "ふつう";
     const n = host?.party().length ?? 1;
     return n > 1 ? n + "人いる" : "ひとり";
 }
@@ -112,10 +115,11 @@ function draw(): void
     if (!pane || !host) return;
     const was = document.activeElement as HTMLElement | null, spot = was && pane.contains(was) ? ["set", "i", "card", "do"].filter(k => was.dataset[k] !== undefined).map(k => "[data-" + k + '="' + was.dataset[k] + '"]').join("") : "";
     const c = current();
-    pane.innerHTML = '<div class="abs hd settitle">設定</div><div class="abs setlead">カードを選ぶと、中身が開く。ゲームは止まらない</div><button type="button" class="setreset" data-do="reset">「' + c.name + "」をはじめの値にもどす</button>" + boxArt() +
+    pane.innerHTML = '<div class="abs hd settitle">設定</div><div class="abs setlead">カードを選ぶと、中身が開く' + (playing ? "。ゲームは止まらない" : "") + '</div><button type="button" class="setreset" data-do="reset">「' + c.name + "」をはじめの値にもどす</button>" + boxArt() +
         '<div class="setrows' + (c.rows.length > ROOMY_MAX ? " many" : "") + '">' + c.rows.map(r => '<div class="setrow' + (waitOf(r) ? " off" : "") + '" data-row="' + nameOf(r) + '"><span>' + r.label + "</span>" + control(r) + "</div>").join("") + "</div>" + ruleArt() + '<div class="settip" role="status">' + esc(tip || c.hint) + "</div>" +
         CATEGORIES.map((k, i) => '<button type="button" class="setcard" data-card="' + k.id + '" aria-pressed="' + (k.id === c.id) + '" style="left:' + (106 + i * 102) + "px;--r:" + (i - 2) * 4 + "deg;--y:" + Math.abs(i - 2) * 5 + 'px"><b>' + k.name + "</b>" + uiIcon(k.icon, 46, 0.85) + "<small>" + gist(k) + "</small></button>").join("") +
-        '<button type="button" class="btn" data-do="quit" style="left:652px;top:312px;width:136px;height:46px">中断する</button><button type="button" class="btn go" data-do="close" style="left:652px;top:368px;width:136px;height:56px">ゲームにもどる</button>' +
+        (playing ? '<button type="button" class="btn" data-do="quit" style="left:652px;top:312px;width:136px;height:46px">中断する</button>' : "") +
+        '<button type="button" class="btn go" data-do="close" style="left:652px;top:368px;width:136px;height:56px">' + (playing ? "ゲームにもどる" : "もどる") + "</button>" +
         (asking ? '<div class="setask"><div class="askbox" role="alertdialog" aria-label="中断する？"><h4>中断する？</h4><p>' + esc(host.quitText()) + '</p><button type="button" class="btn flow" data-do="leave">タイトルへ</button><button type="button" class="btn flow go" data-do="stay">つづける</button></div></div>' : "");
     mountStones(pane);
     if (spot) pane.querySelector<HTMLElement>(spot)?.focus({ preventScroll: true });
@@ -179,11 +183,12 @@ function onPaneInput(ev: Event): void
 
 // ---------- 開く・閉じる ----------
 export const settingsOpen = (): boolean => pane !== null;
+export const settingsPlaying = (): boolean => playing;
 
 export function openSettings(stage: HTMLElement, h: SettingsHost): void
 {
     if (pane) return;
-    host = h; tip = ""; asking = false;
+    host = h; tip = ""; asking = false; playing = h.playing();
     pane = document.createElement("div");
     pane.className = "settings"; pane.dataset.keep = "1";
     pane.setAttribute("role", "dialog"); pane.setAttribute("aria-label", "設定");

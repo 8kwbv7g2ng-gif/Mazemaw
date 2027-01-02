@@ -11,7 +11,7 @@ import { fxName, fxText } from "./skills";
 import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
-import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, settleCoin, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, settleCoin, settleTally, markFell1, addTallyTo, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { POT_ID } from "./map";
 import { MEMO_MARKS, MemoMark, enterShop, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
 
@@ -88,7 +88,8 @@ export function applyAction(run: Run, p: number, a: Action): ActResult
     if (r.ok)
     {
         syncCarried(run); markTrod(run.floor);
-        for (const b of [run.boss, ...Object.values(run.solo)]) if (b) settleCoin(run, b);
+        for (const b of [run.boss, ...Object.values(run.solo)]) if (b) { settleCoin(run, b); settleTally(run, b); }
+        markFell1(run);
     }
     return r;
 }
@@ -374,6 +375,7 @@ function win(run: Run, b: Battle): string
     {
         settleBattle(run, b, true);
         winPassives(run, b);
+        tallyBoss(run, b);
         offerKeep(run, b);
         finishBoss(fs);
         for (const q of fs.players) for (const e of [run.ev[q], ...(run.after[q] ?? [])]) if (e?.type === "upgrade") upgradeCard((run.members[q] as Member).deck);      // もらった強化を選ぶ前に階が終わった人は、損をしないように、自動で強くする
@@ -393,6 +395,14 @@ function win(run: Run, b: Battle): string
     const prize = b.prize ? outcomeText(runSteps(run, p, b.prize)) : "";                            // イベントの戦いの分
     if (prize) (run.ev[p] as PendingEvent).extra = prize;
     return coin + " " + currencyName + "を手に入れた。" + (relic ? "レリック「" + relic.name + "」を見つけた！" : "") + prize;
+}
+
+/** ボスに勝ったときの数え（キャラの解放）。boss・boss1 は戦いに入っていた人、clean1 は1階で一度も倒れなかった全員（階が進むのは、このあとの「次の階へ」） */
+function tallyBoss(run: Run, b: Battle): void
+{
+    for (const q of b.ps) { const m = run.members[q]; if (m) { addTallyTo(m, "boss"); if (run.floorIndex === 0) addTallyTo(m, "boss1"); } }
+    if (run.floorIndex !== 0) return;
+    for (const [key, m] of Object.entries(run.members)) if (!m.fell1 && m.hp > 0 && !b.down.includes(Number(key))) addTallyTo(m, "clean1");
 }
 
 /** 戦いに勝つたびのパッシブ（コイン・回復）。ボス戦でも、入っていた全員に効く */
@@ -435,6 +445,7 @@ function doEvent(run: Run, p: number, c: string, i: number, j: number): ActResul
     const done = (msg: string, kind?: "chest" | "rest" | "trap"): ActResult =>
     {
         let text = msg;
+        if (kind === "rest" || kind === "chest") addTallyTo(run.members[p] as Member, kind);      // 休憩所に立ち寄った・宝箱を開けた（キャラの解放）
         if (kind) { const m = run.members[p] as Member, base = income(run, kind) + (kind === "chest" ? perkSum(m, "chestCoin") : 0), coin = kind === "chest" ? Math.floor((base * (100 + passiveSum(m.passives, "chestCoinPct")) + 50) / 100) : base; if (coin) { gainCoin(run, p, coin); text += "（+" + coin + " " + currencyName + "）"; } }
         close(run, p); return yes({ msg: text, log: text });
     };
@@ -473,7 +484,7 @@ function doEvent(run: Run, p: number, c: string, i: number, j: number): ActResul
         const msg = r.coin + " " + currencyName + "を払って、体力が " + (m.hp - before) + " 回復した。";
         return yes({ msg, log: msg });
     }
-    if (c === "heal") return done("体力を " + restHeal(run, p) + " 回復した。", "rest");
+    if (c === "heal") { addTallyTo(run.members[p] as Member, "restHeal"); return done("体力を " + restHeal(run, p) + " 回復した。", "rest"); }
     if (c === "up")                                                  // i＝デッキの何番目のカードか
     {
         const was = (run.members[p] as Member).deck[i], u = restUpgrade(run, p, i);
