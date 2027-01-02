@@ -52,15 +52,14 @@ describe("20人の動きの、音の表", () =>
     {
         for (const { who, move, cues, m } of each) if (move === "revive") { expect(cues.some(c => c[0] < (m.down ?? 0)), who).toBe(true); expect(cues.some(c => c[0] > (m.down ?? 0) + 0.2), who).toBe(true); }
     });
-    it("防ぐ・ダメージは、全員同じ1つの音。倒れるときの音も同じ。足音は無い", () =>
+    it("ダメージは、全員同じ1つの音。倒れるときの音も同じ。防ぐは、人ごと。足音は無い", () =>
     {
-        const strip = (cues: readonly (readonly unknown[])[]): string => JSON.stringify(cues.map(c => c.slice(1)));
         for (const id of ids)
         {
-            const guard = CUES[id]?.guard ?? [], damage = CUES[id]?.damage ?? [];
-            expect(strip(guard), id).toBe(strip([[0, "guard"]])); expect(guard[0]?.[0], id).toBe(moves[id]?.guard?.hit);
+            const damage = CUES[id]?.damage ?? [];
             expect(damage, id).toEqual(CUES.kiri?.damage); expect(CUES[id]?.revive?.[0], id).toEqual(damage[0]);
         }
+        expect(new Set(ids.map(id => JSON.stringify(CUES[id]?.guard))).size).toBe(ids.length);
         expect(names).not.toContain("step");
     });
     it("マリンの獣は、来た順に、当たる瞬間に鳴る", () =>

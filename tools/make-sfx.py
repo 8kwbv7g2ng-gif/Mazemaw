@@ -70,7 +70,6 @@ SOUNDS = {
     "hurt": ([L("fist/hit14.mp3.flac", hi=3600), L("kenney/cloth2.ogg", at=.03, db=-9)], dict(most=.5)),                               # まともに受ける
     # ---- 受ける音 ----
     "clang": ([L("sword/sword_clash.10.ogg"), L("sword/sword_clash.3.ogg", rate=.85, db=-5), L("shield/impact.8.ogg", db=-7)], dict(level=-1)),      # 刃で受ける
-    "guard": ([L("shield/impact.8.ogg", rate=.85, hi=3000, down=.2), L("fist/hit22.mp3.flac", db=-3, lo=100, hi=2600), L("metal/wood_hit_08.ogg", db=-3)], dict(most=.4)),      # 防ぐ（全員同じ。盾・刃・素手・魔法の壁の、どれでもおかしくない、こもった音）
     "block": ([L("shield/impact.6.ogg"), L("shield/impact.10.ogg", rate=.9, db=-2), L("metal/metal_hit_04.ogg", db=-12)], dict()),      # 盾で受ける
     "ring": ([L("tiny/metal-hammer-hit-02.wav", cut=(0, 1.2), down=.6), L("shield/impact.10.ogg", rate=.8, db=-4), L("drums/kick4.ogg", db=-9, cut=(0, .4), down=.2)], dict(room=-15)),      # 盾を、鉄つちでガーン
     "tink": ([L("r100/bell_02.ogg", rate=1.2), L("kenney/metalLatch.ogg", db=-5)], dict(level=-7, room=-14)),                           # つば鳴り・小さな金具
@@ -121,6 +120,7 @@ SOUNDS = {
     "flute": ([note(0, SEMI["G5"], .07, -3), note(.075, SEMI["A5"], .34)], dict(level=-5, mark=.08, room=-12)),                        # 笛をひとふき
     "tune": ([note(0, 1, .13), note(.15, SEMI["F5"], .13), note(.3, SEMI["A5"], .14), note(.46, SEMI["C6"], .13), note(.61, SEMI["A5"], .42)], dict(level=-6, mark="head", room=-12)),      # 笛のひと節
     "call": ([note(0, 1, .17), note(.19, SEMI["A5"], .2), note(.41, SEMI["D6"], .55)], dict(level=-5, mark="head", room=-11)),          # 笛で呼ぶ
+    "splash": ([L("slime/splash_04.ogg", cut=(0, .85), down=.3, lo=90)], dict(level=-6)),
     "wind": ([L("wind/short_wind_sound.wav", rate=1.35, cut=(.5, 2.1), up=.25, down=.5), L("r200/air_02.ogg", rate=.55, db=-13)], dict(level=-6, mark=.3)),
     "heart": ([L("heart/heartbeat.mp3_.flac", cut=(.18, .82), rate=1.15, down=.15), L("drums/kick8.ogg", db=-8, cut=(0, .25), at=.06, down=.15)], dict(level=-2, mark=.07)),      # どくん
     # ---- 獣 ----
