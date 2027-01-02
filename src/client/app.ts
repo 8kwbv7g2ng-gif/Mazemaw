@@ -745,7 +745,8 @@ function selfHtml(b: Battle, pl: number, hp: number, block: number, name: string
     if (shade?.onceAoe) tag("「1戦1回」を出すと全体に" + shade.onceAoe, SKIN.atk, "「1戦1回」で全体に" + shade.onceAoe);
     if (t?.healDraw) tag("回復カードで引く（あと" + t.healDraw + "枚）", SKIN.gold, "回復で引く");
     if (t?.healG) tag("回復カードで守り＋" + t.healG, SKIN.def, "回復で守り＋" + t.healG);
-    if (t?.healFree) tag("次の回復カード コスト0", SKIN.gold, "回復 コスト0");
+    const free = t?.healFree ?? 0;                                                           // 「呪いの囁き」を合成するか、続けて出すと、2枚・3枚のコストが0になる
+    if (free) tag("次の回復カード" + (free > 1 ? free + "枚" : "") + " コスト0", SKIN.gold, "回復" + (free > 1 ? "×" + free : "") + " コスト0");
     if (t?.onceLess) tag("次の「1戦1回」 コスト－" + t.onceLess, SKIN.gold, "1戦1回 コスト－" + t.onceLess);
     // 運まかせの見直しで足した分。成功率の上乗せは、変更前は、画面のどこにも出なかった（カードの成功率にも入れて見せる。cardtext.ts）
     const luck = luckOf(b, pl), only = nextLuckOf(b, pl), back = b.st[pl]?.held ?? [];
