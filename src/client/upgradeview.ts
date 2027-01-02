@@ -9,8 +9,8 @@ export interface UpgradeScene { deck: readonly Card[]; pick: number | null; rest
 
 /** 一覧の左のはしと幅（スクロールの棒が出ても、列が減らない幅にする）。仲間がいるときは、左の仲間の行をよける */
 export const LIST = { solo: { left: 14, w: 580 }, party: { left: 154, w: 462 } } as const;
-/** 右の欄：左のはしと幅、大きなカードの場所、数字・ボタン・案内の高さの位置 */
-export const SIDE = { left: 622, w: 166, cardLeft: 631, cardTop: 80, num: 290, ok: 318, no: 370, hint: 150 } as const;
+/** 右の欄：左のはしと幅、大きなカードの場所、数字（2行でも入る高さ numH）・ボタン・案内の高さの位置（変更前は cardTop 80・num 290。2行の数字が、ボタンにくっついていた） */
+export const SIDE = { left: 622, w: 166, cardLeft: 631, cardTop: 74, num: 283, numH: 34, ok: 318, no: 370, hint: 150 } as const;
 
 export function upgradeHtml(s: UpgradeScene): string
 {
@@ -22,8 +22,8 @@ export function upgradeHtml(s: UpgradeScene): string
     };
     const list = groupCards(s.deck.filter(c => canUpgrade(c))), was = s.pick === null ? undefined : s.deck[s.pick], now = was && canUpgrade(was) ? upgraded(was) : null;
     const at = (top: number, h: number): string => 'style="left:' + SIDE.left + "px;top:" + top + "px;width:" + SIDE.w + "px;height:" + h + 'px"';
-    // 攻撃と守りの両方が増えるカードは、1行に入らないので、2行に分ける
-    const num = (b: Card, a: Card): string => '<div class="abs upnum' + (b.a && b.g ? " two" : "") + '" ' + at(SIDE.num, 26) + ">" + upgradeText(b, a).replace("、", "<br>") + "</div>";
+    // 攻撃と守りの両方のように、2つの数字が増えるカードは、1行に入らないので、2行に分ける
+    const num = (b: Card, a: Card): string => { const t = upgradeText(b, a); return '<div class="abs upnum' + (t.includes("、") ? " two" : "") + '" ' + at(SIDE.num, SIDE.numH) + ">" + t.replace("、", "<br>") + "</div>"; };
     const side = ro ? '<button class="btn go" data-act="unwatch" ' + at(UNWATCH_TOP, SIZE.minTap) + ">観戦をやめる</button>"
         : (was && now ? '<div class="bigs">' + cardHtml(now, -1, false, { left: SIDE.cardLeft, top: SIDE.cardTop, act: "noop" }) + "</div>" + num(was, now)
             : '<div class="abs uphint" ' + at(SIDE.hint, 100) + ">カードを押すと、<br>強くした後の姿が、<br>ここに出る</div>") +
@@ -31,5 +31,5 @@ export function upgradeHtml(s: UpgradeScene): string
         '<button class="btn" data-act="' + (s.rest ? "upclose" : "skip") + '" ' + at(SIDE.no, SIZE.minTap) + ">" + (s.rest ? "休憩にもどる" : "強くしない") + "</button>";
     return '<div class="lootdim"></div><div class="abs hd upttl" style="left:' + box.left + "px;top:60px;width:" + box.w + 'px">' + (ro ? s.who + " が選んでいる" : "強くするカードを選ぼう" + (s.more ? "（あと " + (s.more + 1) + "枚）" : "")) + "</div>" +
         '<div class="upbag" data-scroll="up' + (s.who ?? "") + '" style="left:' + box.left + "px;width:" + box.w + 'px">' + list.map(cell).join("") + "</div>" + side +
-        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? s.who + " が選んでいる所を観戦中（見るだけ）" : "攻撃と守りの数字が増える。1枚につき1回だけ。合成したカードと、もう強くしたカードは、ここに出ない。") + "</div>";
+        '<div class="bar" style="bottom:6px;height:30px;padding:4px 12px;font-size:12px">' + (ro ? s.who + " が選んでいる所を観戦中（見るだけ）" : "選んだカードが、少し強くなる。1枚につき1回だけ。合成したカードと、もう強くしたカードは、ここに出ない。") + "</div>";
 }

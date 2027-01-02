@@ -4,7 +4,7 @@ import floors from "../../data/floors.json";
 import gear from "../../data/gear.json";
 import { plainFight } from "./fights";
 import {
-    type ActExtra, type CardDef, type EnemySpec, type FoeDef, CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, SPIRIT, allFoeDefs, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, isBuffCard, isHealCard, newRun, priceFor, rarityOf, roleCardIds, roundHalfUp, sellPrice, soloHpPercent, startSoloBattle, starterDeck,
+    type ActExtra, type Card, type CardDef, type EnemySpec, type FoeDef, CARD_DEFS, FAV_DISCOUNT, GearDef, PASSIVES, RELICS, SPIRIT, allFoeDefs, applyAction, bossHpPercent, costOf, doneText, enemyPercent, gearList, isBuffCard, isHealCard, newRun, priceFor, rarityOf, roleCardIds, roundHalfUp, sellPrice, canUpgrade, upgradeText, upgraded, soloHpPercent, startSoloBattle, starterDeck,
 } from "../../src/core/index";
 
 /*
@@ -16,6 +16,15 @@ const numbers = (o: unknown): number[] => (typeof o === "number" ? [Math.abs(o)]
 const inText = (t: string): number[] => (t.replace(/\d+(倍|番目|回出せる)/g, "").match(/\d+/g) ?? []).map(Number);
 /** 合成して能力が変わったあとの、カードの中身と文（段ごと）。変わらない項目は、もとのカードのまま */
 const steps = (d: CardDef): { n: number; at: CardDef; set: Partial<CardDef> }[] => (d.evolve ?? []).map(({ n, text, set }) => ({ n, at: { ...d, ...set, text, evolve: undefined }, set }));
+/** 「強くする」で強くしたあとの、カードの中身と文（攻撃や守りの数字が増えないカードだけにある） */
+const upped = (d: CardDef): { at: CardDef; set: Partial<CardDef> }[] => (d.up ? [{ at: { ...d, ...d.up.set, text: d.up.text, evolve: undefined, up: undefined }, set: d.up.set }] : []);
+/** 合成・強くしたあとの形を、全部（said＝どの形か） */
+const forms = (d: CardDef): { said: string; at: CardDef; set: Partial<CardDef> }[] => [...steps(d).map(s => ({ ...s, said: "合成" + s.n + "回" })), ...upped(d).map(s => ({ ...s, said: "強くした" }))];
+/** 強くすると、合成1回では変わらない所が良くなるカードと、その理由。合成すると、その分は無くなる（合成できあがりは、選ぶ前に画面で見える） */
+const ASIDE: Record<string, string> = {
+    狂戦士の咆哮: "合成は、攻撃が2倍→3倍。間の数（2.5倍）は作らず、失う体力を減らす", 完全回避: "合成は、次の番もつづく。間の数が無いので、コストを下げる", 庇い流し: "合成は、次の番もつづく。間の数が無いので、カードを1枚引く",
+    返し技: "合成は、コスト3→2。強くするだけで同じにならないように、カードを1枚引く", いっせいの合図: "合成は、召喚獣が2回行動する。間の数が無いので、引く枚数を増やす",
+};
 /** 数字がコードの決まりの側にあるもの（id：文に出てもよい数） */
 const KNOWN: Record<string, number[]> = { k269: [30] };                              // 賭場の常連の「最大＋30％」
 
@@ -25,7 +34,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     {
         const bad = CARD_DEFS.flatMap(d =>
         {
-            const have = new Set([...numbers(d), d.g + (d.selfG ?? 0), 1, (d.drawAll ?? 0) + (d.drawSolo ?? 0), (d.energy ?? 0) + (d.giveEnergy ?? 0), ...(d.evolve ? [2] : []), ...(KNOWN[d.id] ?? [])]);   // 1＝「1枚」「1回」など／守りの連鎖の「自分は」と、世話焼き・水晶の覗き見などの「1人なら」は、全員の分との合計／「2回で」は合成の回数
+            const have = new Set([...numbers({ ...d, up: undefined }), d.g + (d.selfG ?? 0), 1, (d.drawAll ?? 0) + (d.drawSolo ?? 0), (d.energy ?? 0) + (d.giveEnergy ?? 0), ...(d.evolve ? [2] : []), ...(KNOWN[d.id] ?? [])]);   // 1＝「1枚」「1回」など／守りの連鎖の「自分は」と、世話焼き・水晶の覗き見などの「1人なら」は、全員の分との合計／「2回で」は合成の回数
             return inText(d.text).filter(n => !have.has(n)).map(n => d.id + " " + d.name + "：" + n + "「" + d.text + "」");
         });
         expect(bad.join("\n")).toBe("");
@@ -33,15 +42,15 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     it("カード：文には、攻撃のあるカードだけ {a}、守りのあるカードだけ {g} が1つずつある（数が抜けたり、無い効果が出たりしない）。どの文も「。」で終わる", () =>
     {
         const count = (t: string, k: string): number => t.split(k).length - 1;
-        const bad = CARD_DEFS.flatMap(d => [d, ...steps(d).map(s => s.at)])
+        const bad = CARD_DEFS.flatMap(d => [d, ...forms(d).map(s => s.at)])
             .filter(d => count(d.text, "{a}") !== (d.a > 0 ? 1 : 0) || count(d.text, "{g}") !== (d.g > 0 ? 1 : 0) || !d.text.endsWith("。")).map(d => d.id + " " + d.name + "「" + d.text + "」");
         expect(bad.join("\n")).toBe("");
     });
-    it("カード：合成したあとの文も、中身の数字と合っている。変わった数字は、必ず文に出ている（文か中身の、片方だけの直し忘れに気づくため）", () =>
+    it("カード：合成したあと・強くしたあとの文も、中身の数字と合っている。変わった数字は、必ず文に出ている（文か中身の、片方だけの直し忘れに気づくため）", () =>
     {
-        const bad = CARD_DEFS.flatMap(d => steps(d).flatMap(({ n, at, set }) =>
+        const bad = CARD_DEFS.flatMap(d => forms(d).flatMap(({ said: form, at, set }) =>
         {
-            const have = new Set([...numbers(at), 1, (at.drawAll ?? 0) + (at.drawSolo ?? 0), (at.energy ?? 0) + (at.giveEnergy ?? 0), ...(KNOWN[d.id] ?? [])]), said = inText(at.text), who = d.id + " " + d.name + "（合成" + n + "回）：";
+            const have = new Set([...numbers(at), 1, (at.drawAll ?? 0) + (at.drawSolo ?? 0), (at.energy ?? 0) + (at.giveEnergy ?? 0), ...(KNOWN[d.id] ?? [])]), said = inText(at.text), who = d.id + " " + d.name + "（" + form + "）：";
             const { cost, stay, ...shown } = set;                                                             // コストは、カードの左上の玉に出る。「この番と次の番」は、2という数字では書かない
             return [...said.filter(x => !have.has(x)).map(x => who + "文の " + x + " が中身に無い「" + at.text + "」"),
                 ...numbers(shown).filter(x => x >= 2 && !(x === 99 && at.text.includes("戦いの間")) && !((at.text.match(/\d+/g) ?? []) as string[]).includes(String(x))).map(x => who + "中身の " + x + " が文に無い「" + at.text + "」"),
@@ -69,6 +78,47 @@ describe("説明文の数字と、効果の数字が合っている", () =>
                 if (!up) out.push(d.id + " " + d.name + "（合成" + k + "回）：前の段と同じ");
             }
             return out;
+        });
+        expect(bad.join("\n")).toBe("");
+    });
+    it("いま出るカードは、どの階の強さで手に入れても、全部「強くする」で強くできる。攻撃か守りの数字が増えるカードには、強くしたときの中身（up）は使わない", () =>
+    {
+        const now = CARD_DEFS.filter(d => !d.retired), bad = floors.floors.flatMap(({ cardScale: k }) => now.flatMap(d =>
+        {
+            const c: Card = { a: roundHalfUp(d.a * k), g: roundHalfUp(d.g * k), n: 0, id: d.id }, u = upgraded(c), more = u.a > c.a || u.g > c.g;
+            return !canUpgrade(c) || !!u.up === more || (more && upgradeText(c, u) === "") ? [d.id + " " + d.name + "（×" + k + "）"] : [];
+        }));
+        expect(bad).toEqual([]);
+        expect(now.filter(d => d.up && roundHalfUp(d.a * floors.player.mergeRate) > d.a).map(d => d.name)).toEqual([]);      // 数字が増えるカードに up を書いても使われないので、書きまちがい
+    });
+    it("強くしたときの中身：伸びは、数字のあるカードと同じ1.25倍か、＋1（コストと、自分が失う体力は－1）。「回復 10→13」の書き方（note）も、変わった数字と合っている", () =>
+    {
+        const flat = (o: object, path = ""): [string, number][] => Object.entries(o).flatMap(([k, x]) => (typeof x === "number" ? [[path + k, x] as [string, number]] : x && typeof x === "object" ? flat(x as object, path + k + ".") : []));
+        const bad = CARD_DEFS.filter(d => d.up).flatMap(d =>
+        {
+            const was = new Map(flat({ ...d, evolve: undefined, up: undefined, cost: d.cost ?? 1 })), up = d.up!, note = up.note.replace(/[＋－倍％]/g, ""), out: string[] = [], seen: string[] = [];
+            for (const [key, x] of flat(up.set))
+            {
+                const old = was.get(key) ?? 0, pair = old + "→" + x, less = /(^|\.)(cost|hurt)$/.test(key); if (x === old) continue;
+                if (less ? x !== old - 1 : x !== old + 1 && x !== roundHalfUp(old * floors.player.mergeRate)) out.push("伸びが決まりと違う：" + key + " " + pair);
+                if (!/burst$/.test(key) && !note.split(/[、 ]/).includes(pair)) out.push("note に無い：" + pair);      // 亡霊が去るときのダメージは、2行に入らないので、カードの文だけに出す
+                seen.push(pair);
+            }
+            if (!seen.length) out.push("もとと同じ");
+            for (const p of note.match(/\d+→\d+/g) ?? []) if (!seen.includes(p)) out.push("中身に無い note：" + p);
+            if (!/^[^、]+ [^、]+(、[^、]+)?$/.test(up.note)) out.push("note の形：" + up.note);
+            return out.map(t => d.id + " " + d.name + "：" + t);
+        });
+        expect(bad.join("\n")).toBe("");
+    });
+    it("強くした形は、合成1回の形より強くない（合成する意味が無くならないように）。合成1回とは別の所が良くなるカードは、理由を書いた一覧（ASIDE）だけ", () =>
+    {
+        type Nums = Map<string, number>; const nums = (o: object): Nums => new Map(Object.entries(o).flatMap(([k, x]): [string, number][] => typeof x === "number" ? [[k, x]] : x && typeof x === "object" ? [...nums(x)].map(([q, y]) => [k + "." + q, y]) : []));
+        const bad = CARD_DEFS.filter(d => d.up && steps(d).length).flatMap(d =>
+        {
+            const plain = { ...d, evolve: undefined, up: undefined, cost: d.cost ?? 1 }, [was, up, one] = [plain, { ...plain, ...d.up!.set }, { ...plain, ...steps(d)[0]!.set }].map(nums) as [Nums, Nums, Nums], at = (m: Nums, k: string): number => m.get(k) ?? 0;
+            const over = [...up.keys()].filter(k => at(up, k) !== at(was, k) && Math.sign(at(up, k) - at(was, k)) * (at(up, k) - at(one, k)) > 0), left = [...one.keys()].some(k => at(one, k) !== at(up, k));
+            return over.length && !(d.name in ASIDE) ? [d.id + " " + d.name + "：合成1回より良い " + over.join("・")] : !over.length && d.name in ASIDE ? [d.name + "：ASIDE に書かなくてよい"] : left ? [] : [d.id + " " + d.name + "：合成1回と同じ"];
         });
         expect(bad.join("\n")).toBe("");
     });

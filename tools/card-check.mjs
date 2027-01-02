@@ -1,4 +1,4 @@
-// 全部のカードを、実際のブラウザに並べて、文字の重なり・はみ出しが無いかを調べる。カードの文章や見た目を変えたら走らせる。
+// 全部のカードを、実際のブラウザに並べて、文字の重なり・はみ出しが無いかを調べる。カードの文章や見た目を変えたら走らせる。「強くする」画面の右の欄の数字（「回復 10→13」）が、欄に入るかも見る。
 // 使い方：npm run build && node tools/card-check.mjs   （CI の npm run check には含めない。SHOTS=フォルダ を付けると、全カードの画像を出す）
 import http from "node:http";
 import { readFileSync, existsSync, mkdtempSync, mkdirSync } from "node:fs";
@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const tmp = mkdtempSync(join(tmpdir(), "mazemaw-cards-")), PORT = Number(process.env.PORT || 8177), shots = process.env.SHOTS || "";
-await build({ stdin: { contents: 'export { cardHtml } from "./src/client/cardview"; export { CARD_DEFS } from "./src/core";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "iife", globalName: "CARDS", outfile: join(tmp, "c.js"), logLevel: "error" });
+await build({ stdin: { contents: 'export { cardHtml } from "./src/client/cardview"; export { upgradeHtml } from "./src/client/upgradeview"; export { CARD_DEFS, canUpgrade } from "./src/core";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "iife", globalName: "CARDS", outfile: join(tmp, "c.js"), logLevel: "error" });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 const web = http.createServer((req, res) =>
 {
@@ -27,13 +27,13 @@ try
     await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" });
     await page.addScriptTag({ path: join(tmp, "c.js") });
     if (shots) mkdirSync(shots, { recursive: true });
-    // 合成0〜2回、武器・防具の＋なし・あり（ありのときは、運まかせの成功率も、いちばん長い100にする）の、6通りで調べる。big＝ご褒美などで出る大きいカード（字の大きさの決まりが別なので、手札の大きさと両方を見る）
-    for (const big of ["", " bigs"]) for (const n of [0, 1, 2]) for (const plus of [0, 12])
+    // 合成0〜2回と、休憩で強くした形（up があるカードだけ）、武器・防具の＋なし・あり（ありのときは、運まかせの成功率も、いちばん長い100にする）の、8通りで調べる。big＝ご褒美などで出る大きいカード（字の大きさの決まりが別なので、手札の大きさと両方を見る）
+    for (const big of ["", " bigs"]) for (const n of [0, 1, 2, "up"]) for (const plus of [0, 12])
     {
         const got = await page.evaluate(async ({ n, plus, big }) =>
         {
             const C = window.CARDS, stage = document.getElementById("stage"), grow = v => Math.round(v * 1.5 ** n);
-            const list = [...C.CARD_DEFS.map(d => ({ id: d.id, a: grow(d.a), g: grow(d.g), n })), { a: grow(6), g: 0, n }, { a: 0, g: grow(5), n }, { a: grow(6), g: grow(5), n }];
+            const list = n === "up" ? C.CARD_DEFS.filter(d => d.up).map(d => ({ id: d.id, a: d.a, g: d.g, n: 1, up: true })) : [...C.CARD_DEFS.map(d => ({ id: d.id, a: grow(d.a), g: grow(d.g), n })), { a: grow(6), g: 0, n }, { a: 0, g: grow(5), n }, { a: grow(6), g: grow(5), n }];
             stage.innerHTML = '<div class="cards" style="position:absolute;left:0;top:0;width:1600px;background:var(--dark);z-index:50">' + list.map(c => '<div class="one' + big + '">' + C.cardHtml(c, 0, false, { left: 0, top: 0, ba: plus, bg: plus, pct: plus ? 100 : undefined }) + "</div>").join("") + "</div>";
             stage.style.cssText += ";overflow:visible;transform:none;position:absolute;left:0;top:0";      // 舞台の枠で切れないように（この点検の間だけ）
             await document.fonts.ready;
@@ -70,9 +70,23 @@ try
             });
             return { bad, sizes, count: list.length };
         }, { n, plus, big });
-        total += got.count; bad.push(...got.bad.map(t => (big ? "大きいカード・" : "") + "合成" + n + "・＋" + plus + "　" + t)); for (const k in got.sizes) sizes[k] = (sizes[k] ?? 0) + got.sizes[k];
+        total += got.count; bad.push(...got.bad.map(t => (big ? "大きいカード・" : "") + (n === "up" ? "強くした形" : "合成" + n) + "・＋" + plus + "　" + t)); for (const k in got.sizes) sizes[k] = (sizes[k] ?? 0) + got.sizes[k];
         if (shots && !plus && !big) await page.screenshot({ path: shots + "/cards-" + n + ".png", fullPage: true });
     }
+    // 「強くする」画面で、どのカードを選んでも、右の欄の数字が、欄の幅と高さに入るか（階が上がって大きくなった数でも見る。1.8倍＝3階）
+    const notes = await page.evaluate(() =>
+    {
+        const C = window.CARDS, stage = document.getElementById("stage"), bad = []; let count = 0;
+        for (const k of [1, 1.8]) for (const d of C.CARD_DEFS)
+        {
+            const c = { id: d.id, a: Math.round(d.a * k), g: Math.round(d.g * k), n: 0 }; if (!C.canUpgrade(c)) continue;
+            stage.innerHTML = C.upgradeHtml({ deck: [c], pick: 0, rest: true, who: null, party: false, more: 0 }); count++;
+            const e = stage.querySelector(".upnum"), r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect().width, h = (e.querySelectorAll("br").length + 1) * parseFloat(getComputedStyle(e).lineHeight), b = e.getBoundingClientRect();
+            if (!e.textContent || w > b.width || h > b.height) bad.push("強くする画面の数字　" + d.name + "（" + e.textContent + "）：欄に入らない " + w.toFixed(0) + "×" + h + "／" + b.width.toFixed(0) + "×" + b.height.toFixed(0));
+        }
+        return { bad, count };
+    });
+    total += notes.count; bad.push(...notes.bad);
 }
 finally { await browser.close(); web.close(); }
 console.log("説明の文字の大きさ（枚数）", sizes);

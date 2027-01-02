@@ -35,6 +35,7 @@ const browser = await chromium.launch();
 const errors = [];
 const screen = p => p.evaluate(() => document.getElementById("stage").dataset.screen);
 const bar = p => p.evaluate(() => [...document.querySelectorAll(".pl")].map(e => [e.dataset.p, e.dataset.hp, e.dataset.coin, e.dataset.doing].join("/")).sort().join("|"));
+const HEAL = JSON.parse(readFileSync("data/cards.json", "utf8")).cards.find(c => c.name === "手当て");      // 効果だけのカードの見本（数と文は、いまの data から取る）
 /** ホストが持っている、ゲストのデッキ（保存から読む） */
 const deck = u => u.page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem("mazemaw-save-mp")).run).members[1].deck);
 const has = (u, q) => u.page.waitForSelector(q, { state: "attached", timeout: 8000 });
@@ -82,8 +83,16 @@ try
     ok("待っている人は、選んでいる所を観戦できる（押せない）", (await host.page.$("[data-act=uppick],[data-act=upok],[data-act=skip]")) === null);
 
     await guest.page.click(".upbag .t-atk", F); await guest.page.click("[data-act=upok]", F);
-    await has(guest, "[data-act=potpick]"); await sleep(300); const two = await plus();
+    await guest.page.waitForFunction(() => document.querySelector(".upbag") && !document.querySelector(".upnum"), null, { timeout: 8000 }); await sleep(300); const two = await plus();
     ok("2枚目は、選んだ攻撃のカードが強くなる", two.length === 2 && two.some(c => c.a > 0), JSON.stringify(two));
+
+    // 攻撃や守りの数字が無いカード（手当て）も選べる。効果の数字が、少しだけ増える（合成1回の強さではない）
+    await guest.page.click(".upbag .t-mix", F); await has(guest, ".upnum"); const plain = t => (t ?? "").replace(/\s|[\u2060\u200b]/g, "");
+    const note = await guest.page.textContent(".upnum"), big = plain(await guest.page.textContent(".bigs .card .tx"));
+    ok("効果だけのカードも、前と後の数字が出る", note === HEAL.up.note, note); ok("大きく出るカードの文も、強くした後の文", big.includes(plain(HEAL.up.text)), big);
+    await shot(guest, "guest-effect");
+    await guest.page.click("[data-act=upok]", F); await has(guest, "[data-act=potpick]"); await sleep(300); const three = await plus();
+    ok("効果だけのカードも、ホストの側で強くなる（合成したカードとは別の印が付く）", three.length === 3 && three.filter(c => c.id === HEAL.id && c.up === true).length === 1 && three.filter(c => c.up).length === 1, JSON.stringify(three));
     const n0 = (await deck(host)).length;
     for (let k = 0; k < 2; k++) await guest.page.click(".upbag .t-def.mg-can, .upbag .t-def.mg-mate", F);
     await shot(guest, "guest-pot"); await guest.page.click("[data-act=potok]", F); await has(guest, "[data-act=evnext]"); await sleep(300);

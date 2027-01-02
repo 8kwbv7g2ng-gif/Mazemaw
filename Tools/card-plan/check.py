@@ -18,7 +18,7 @@ def sig(c):
     """効果の組（数字は見ない）。「守り○を得る」が付いただけのちがいは、同じと数える"""
     s = set()
     for k, v in c.items():
-        if k in ("id", "name", "text", "cost", "a", "g", "by", "pair", "once", "mergeOnly", "starter", "retired", "mark"): continue
+        if k in ("id", "name", "text", "cost", "a", "g", "by", "pair", "once", "mergeOnly", "starter", "retired", "mark", "up"): continue      # up（休憩で強くしたとき）は、数字が少し増えるだけなので、効果の組には入れない
         if k == "evolve": s |= {"evolve." + p for st in v for p in st["set"]}
         elif k == "power": s |= {"power." + p for p in v}
         elif k in ("onHit", "onMiss"): s |= {k + "." + p for p in v}

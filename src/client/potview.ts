@@ -26,7 +26,7 @@ export function potHtml(s: PotScene): string
     };
     const at = (top: number, h: number): string => 'style="left:' + SIDE.left + "px;top:" + top + "px;width:" + SIDE.w + "px;height:" + h + 'px"';
     const side = ro ? '<button class="btn go" data-act="unwatch" ' + at(UNWATCH_TOP, SIZE.minTap) + ">観戦をやめる</button>"
-        : (made && x && y ? '<div class="bigs">' + cardHtml(made, -1, false, { left: SIDE.cardLeft, top: SIDE.cardTop, act: "noop" }) + '</div><div class="abs pottx" ' + at(SIDE.num - 1, MADE_H) + "><span>" + cardLabel(x) + "</span> と <span>" + cardLabel(y) + "</span></div>"
+        : (made && x && y ? '<div class="bigs">' + cardHtml(made, -1, false, { left: SIDE.cardLeft, top: SIDE.cardTop, act: "noop" }) + '</div><div class="abs pottx" ' + at(SIDE.num + (SIDE.numH - MADE_H) / 2, MADE_H) + "><span>" + cardLabel(x) + "</span> と <span>" + cardLabel(y) + "</span></div>"
             : '<div class="abs uphint" ' + at(SIDE.hint, 100) + ">カードを2枚押すと、<br>できあがりが、<br>ここに出る</div>") +
         '<button class="btn' + (made ? " go" : " dim") + '" data-act="' + (made ? "potok" : "noop") + '" ' + at(SIDE.ok, 46) + ">合成する</button>" +
         '<button class="btn" data-act="skip" ' + at(SIDE.no, SIZE.minTap) + ">合成しない</button>";

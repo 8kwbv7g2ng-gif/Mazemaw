@@ -17,6 +17,10 @@ describe("カードの一覧（デッキ・山札・捨て札）", () =>
     {
         expect(groupCards([card(9, 0), card(9, 0, undefined, 1)]).map(e => e.n)).toEqual([1, 1]);
     });
+    it("「強くする」で強くした効果だけのカードと、合成したカードも、まとめない（どちらも「＋」が付くが、中身が違う）", () =>
+    {
+        const made = card(0, 0, "k5", 1), up: Card = { ...made, up: true }; expect(groupCards([made, up, { ...up }]).map(e => [e.c.up ?? false, e.n])).toEqual([[false, 1], [true, 2]]);
+    });
     it("山札の順番が変わっても、並びは同じ（引く順番が分からない）", () =>
     {
         const deck = CARD_DEFS.slice(0, 20).map(d => card(d.a, d.g, d.id));
