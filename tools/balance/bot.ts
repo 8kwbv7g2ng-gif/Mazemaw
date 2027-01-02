@@ -67,7 +67,7 @@ function ahead(tr: Trait, t: FoeState, x: number): FoeState
         case "janken": case "beat": return { ...t, hits: 0, cards: 0 };                      // 勝てる・合わせられる分は、threat でまとめて割り引く
         case "coil": return { ...t, lv: (t.lv ?? 0) + x };
         case "flute": return { ...t, lv: ((t.lv ?? 0) + x) % (n + 1) };
-        case "bellows": return { ...t, was: x <= 1 ? t.took ?? 0 : 12 };
+        case "bellows": return { ...t, was: x === 0 ? t.was ?? 0 : x === 1 ? t.took ?? 0 : 12 };      // はく番に当てた分は、次の攻撃を強くしない（変更前は、強くなると思いこんで、はく番にも攻めなかった）
         case "charge": return { ...t, trip: -9 };
         case "march": return { ...t, lv: ((t.lv ?? 0) + x) % n };
         case "choice": { const { pick: _, ...rest } = t; return x ? rest : t; }
@@ -259,13 +259,16 @@ function worth(b: Battle, c: Ctx): number
     let left = 0, inc = 0, soft = 0, curse = 0;                                          // 残りの敵の体力／1番に来るダメージ／弱体・しびれで減る分
     const rough = Math.max(1, Math.min(8, live.reduce((n, i) => n + foeHp(b, i).hp + again(b, i), 0) / c.dpt + 0.5));
     const each = c.dpt / 3 / c.hits;                                          // 攻撃1回の、おおよその大きさ
+    // ためた一撃（次の攻撃＋・敵に付けた「次に受けるダメージ＋」）は、使わないなら、無いのと同じ。25番をこえたら、少しずつ数えなくする。
+    // 数え続けると、「もう勝てる」と思いこんで、ためるだけで攻めない（かわす蛾の前と、息ぶくろの前で、5700番より長く続いた。2027-01-02）
+    const fresh = Math.max(0, 1 - Math.max(0, b.turn - 25) / 20);
     for (const i of live)
     {
         const f = foeHp(b, i), st = foeSt(b, i), avg = threat(b, i, rough) * calmed(b, i, c.dpt), po = st.poison ?? 0;
         let d = 0;
         for (let k = 0; k < Math.min(po, Math.ceil(rough)); k++) d += po - k;
         for (const x of st.bleed ?? []) d += x.dmg * Math.min(x.turns, rough + 0.5);
-        left += Math.max(1, toFell(b, i, c.dpt, each, rough) - d * 0.9 - (st.vulnNext ?? 0) * 1.5); inc += avg;
+        left += Math.max(1, toFell(b, i, c.dpt, each, rough) - d * 0.9 - (st.vulnNext ?? 0) * 1.5 * fresh); inc += avg;
         curse += (st.curse ?? 0) * Math.min(2.5, 5 * c.rev) / live.length;      // 呪いの刻印：1番に出す反転回復の枚数だけ
         soft += Math.min(st.weak ?? 0, rough) * avg * 0.28 + (st.stun ?? 0) * avg * 0.9 + Math.min(Math.max(0, (b.half ?? 0) - 1), rough) * avg * 0.4;
         v -= avg * 0.4;                                                       // 敵の数を1体減らすと、来るダメージが減る
@@ -335,13 +338,16 @@ function worth(b: Battle, c: Ctx): number
         left += 2 * to.max * f.max * (tr.toPct ?? 100) / ((foeDef(f.id)?.max ?? f.max) * 100); inc += 2 * to.pat.reduce((n, x) => n + x[0], 0) / to.pat.length;
     }
     if (live.every(i => (foeHp(b, i).t?.dodge ?? 0) > 0)) once *= 0.3;       // 最初の攻撃をかわす敵には、ためた一撃が、かわされて消える
-    if (b.turn > 25) once *= Math.max(0, 1 - (b.turn - 25) / 20);             // ためたまま使わないなら、無いのと同じ（攻撃カードが1枚だけのデッキが、かわす蛾の前で、次の攻撃＋だけを5900番もためつづけた。2027-01-02）
+    once *= fresh;
     if (live.every(i => foeDef(foeHp(b, i).id)?.trait?.k === "cap")) once = Math.min(once, 15);      // 1つの番に減る量に上限がある敵には、ためた一撃がむだになる（ためるほど、もうすぐ勝てると思いこんで、攻めなくなった）
     once = Math.min(once, Math.max(...live.map(i => foeHp(b, i).hp + (foeHp(b, i).block ?? 0))));                                          // ためた一撃で減らせるのは、1体の、いまの体力まで（起き上がった後の分は減らせない。これが無いと、ためすぎた人が、もう勝った気になって、攻めなくなる）
-    const need = Math.max(0, left - once) / (c.dpt + more), turns = Math.max(0.3, need) + need * Math.max(0, b.turn - 25) * 0.05;      // 25番をこえたら、少しずつあせる（人は、守るだけの番を何十回も続けない。変更前は、負けない相手の前で、いつまでも待つことがあった）
-    const hurt = Math.max(inc * 0.12, c.dpt * 0.15, inc * 0.75 - save);        // 守りを足しても、長引けば少しは損をする
+    const need = Math.max(0, left - once) / (c.dpt + more);
+    const cost = Math.max(0.3, need) * Math.max(inc * 0.12, c.dpt * 0.15, inc * 0.75 - save);        // 守りを足しても、長引けば少しは損をする
+    // 25番をこえたら、少しずつあせる（人は、守るだけの番を何十回も続けない。変更前は、負けない相手の前で、いつまでも待つことがあった）。
+    // あせる分は、守りを足しても減らない数で数える。守りで減る数で数えていたときは、攻めと守りの値打ちが同じ割合で上がり、「守りの亀」を出すほうを5900番も選び続けた（2027-01-02）
+    const hurry = need * Math.max(0, b.turn - 25) * 0.05 * Math.max(inc * 0.75, c.dpt * 0.15);
     // 「1度だけ立ち上がる」は、これから受けそうなダメージの分だけの値打ち。いつも同じ値打ちにすると、使わずに勝つのを惜しんで、弱い敵を残して待ち続ける
-    return v - turns * hurt + Math.min(soft, turns * hurt * 0.8) + Math.min(last, turns * hurt * 0.6);
+    return v - cost - hurry + Math.min(soft, cost * 0.8) + Math.min(last, cost * 0.6);
 }
 
 /** いま番を終えたら、どれくらい良いか（ほかの人は、もう番を終えたとみなす） */
