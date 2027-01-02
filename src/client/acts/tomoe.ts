@@ -5,8 +5,8 @@ import { SKIN } from "../skin";
 const C = SKIN.act;
 /** 刀を抜いている間。inside＝刃の先が、さやの中（出し入れしている途中） */
 const inside = (q: Pose): boolean => (q.slide_f ?? 0) > 0.01, bared = (q: Pose): boolean => (q.hide ?? 1) < 0.5, kept = (q: Pose): boolean => !bared(q);
-/** 奥の腕は、立ち絵では、体のうしろ。構えから動いたら、手前の腕と同じ絵で出す。near＝1なら手だけ、2なら袖ごと、体の手前へ来ている */
-const REST = [142.6, 198.6] as const, out = (q: Pose): boolean => Math.hypot((q.Lwx ?? 0) - REST[0], (q.Lwy ?? 0) - REST[1]) > 5, near = (q: Pose): boolean => out(q) && (q.near ?? 0) > 0.5, front = (q: Pose): boolean => out(q) && (q.near ?? 0) > 1.5;
+/** 奥の腕は、立ち絵では、体のうしろ。構えから動いたら、手前の腕と同じ絵で出す。near＝柄をにぎる手だけを、体の手前に出す。袖は、いつも体のうしろ（2027-01-02 ユーザー「奥にあるはずの腕が体の前に来ている時がある」。変更前は、抜く時と納める時に、袖ごと手前へ出していた） */
+const REST = [142.6, 198.6] as const, out = (q: Pose): boolean => Math.hypot((q.Lwx ?? 0) - REST[0], (q.Lwy ?? 0) - REST[1]) > 5, near = (q: Pose): boolean => out(q) && (q.near ?? 0) > 0.5;
 /** 奥の腕を前へのばしている（二の腕が、真横に近い）。肩が胸より前へ出るので、付け根の長い絵に替える（短いままだと、胸と腕の間にすき間があく） */
 const level = (s: Skeleton): boolean => { const a = s.arm.L; return a.e[1] - a.s[1] < 0.5 * Math.hypot(a.e[0] - a.s[0], a.e[1] - a.s[1]); };
 const COAT: Drape = { from: "hip", a: [312, 520], b: [288, 880], points: 4, stiff: 170, drag: 7, wind: 55, flutter: 0.8, limit: 12, push: ["fR", 0.35], flat: true };
@@ -18,8 +18,8 @@ export const TOMOE: Cast = {
         ["upper-b", { on: "L", as: "R", seg: 0, fabric: 0.5, when: (q, s) => out(q) && !level(s) }],
         ["reach-b", { on: "L", as: "R", seg: 0, fabric: 0.5, when: (q, s) => out(q) && level(s) }],
         ["hand-b", { on: "handL", when: q => out(q) && !near(q) }],
-        ["fore-b", { on: "L", as: "R", seg: 1, when: q => out(q) && !front(q) }],
-        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1, when: q => out(q) && !front(q) }],
+        ["fore-b", { on: "L", as: "R", seg: 1, when: out }],
+        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1, when: out }],
         ["rest-b", { on: "handL", when: q => !out(q) }],
         ["leg-b", { on: "fL", fabric: 0.5 }],
         ["leg-f", { on: "fR", fabric: 0.5 }],
@@ -40,8 +40,6 @@ export const TOMOE: Cast = {
         ["hilt", { on: { free: "hilt", at: [391, 553], from: "world" }, when: kept }],
         ["hilt", { on: "item", when: bared }],
         ["fist-b", { on: "handL", as: "R", when: near }],
-        ["fore-b", { on: "L", as: "R", seg: 1, when: front }],
-        ["sleeve-b", { on: "L", as: "R", seg: 1, fabric: 0.5, sleeve: 0.6, hang: 1, when: front }],
         ["hand-f", { on: "handR" }],
         ["fore-f", { on: "R", seg: 1 }],
         ["upper-f", { on: "R", seg: 0, fabric: 0.5 }],
