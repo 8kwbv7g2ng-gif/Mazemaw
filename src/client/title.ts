@@ -65,11 +65,12 @@ export function guideHtml(card: (c: Card, left: number, top: number) => string):
         "</div><div>カードは、押すか、上へ持ち上げて離すと出る。1回の番で使えるエネルギーは" + floors.player.energy + "。<br>地図では分かれて進み、ボスが見つかったら合流しよう。</div>" + btn("back", "もどる", true));
 }
 
-/** クレジット。表記が要る物だけ（docs/assets-licenses.md の一覧と同じにする）。音楽は、要る決まりは無いが、AI で作ったことが分かるように載せる */
+/** クレジット。表記が要る物だけ（docs/assets-licenses.md の一覧と同じにする）。音楽と効果音は、要る決まりは無いが、どうやって作ったかが分かるように載せる */
 const CREDITS: readonly [string, string, string][] = [
     ["文字", "Yusei Magic（The Yusei Magic Project Authors）", "SIL Open Font License 1.1"],
     ["文字", "Zen Maru Gothic（The Zen Maru Gothic Project Authors）", "SIL Open Font License 1.1"],
     ["音楽", "AI の Magenta RealTime 2（Google DeepMind）で作成", "モデルは CC BY 4.0"],
+    ["効果音", "OpenGameArt の素材（rubberduck・qubodup・StarNinjas・Kenney・artisticdude ほか）から作成", "CC0 1.0"],
     ["通信", "PeerJS・peerjs-js-binarypack", "MIT License"],
     ["通信", "webrtc-adapter", "BSD 3-Clause License"],
     ["通信", "eventemitter3・sdp", "MIT License"],

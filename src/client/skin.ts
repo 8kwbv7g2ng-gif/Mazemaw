@@ -48,6 +48,15 @@ export const SKIN = {
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
     },
+    act: {                  // 味方の技の光・けむり・ほこり（lamp.ts・acts/）。ユーザーが選んだマネキンの動画（Tools/pose-guides/all20）の163色を、近い色どうしまとめた物
+        white: "#ffffff", core: "#fffdf2", cream: "#fff3c4", gold: "#ffd27a", sun: "#ffd25a", amber: "#ffb04a", brass: "#e0a02c", wood: "#a9743a", bark: "#84593b",      // 白・金・木。core＝当たった印の星の芯、gold＝当てた星
+        blush: "#ffe3e3", coral: "#ffb0a0", hurt: "#ff9a7a", ember: "#ff6a4a", crimson: "#ff3a4a", blood: "#d81f3a", brick: "#c4462e", maroon: "#8c2f3a", wine: "#4a0c1c", wrap: "#d8a0a8", rose: "#d05a8a",      // 赤。hurt＝受けた星、wrap＝包帯
+        mist: "#e9fbff", steel: "#cfe6ff", sky: "#8fd4ff", azure: "#3aa8ff", haze: "#8fa6d8", navy: "#5a78b8", sea: "#1c6fa8",      // 青。steel＝刃が通ったあとの光
+        mint: "#c9fff6", foam: "#8ff0e4", aqua: "#36c9bc", teal: "#0f8f88", sprout: "#c9ffb0", fern: "#a8e890", leaf: "#57b56a", moss: "#3f8a5a", pine: "#2a7a42",      // 水と緑。pine＝ノエルのえり巻きの地（立ち絵と同じ緑）
+        lilac: "#d9b8ff", wisteria: "#b88cff", amethyst: "#b45cff", violet: "#a23bff", iris: "#7a2ad6", grape: "#7a35b8", dusk: "#4b1f8f", plum: "#3d1466",      // 紫
+        dust: "#cfc3cf", smoke: "#4a4660", shade: "#34324c", night: "#1d1b2e", ink: "#241a26", crack: "#241a26", pool: "#100f1a", abyss: "#0c0716",      // けむりと影。dust＝床のほこり、shade＝速く動いたあとの残像、ink＝物のふち
+        paper: ["#e2574c", "#f2c34d", "#4a9a5a", "#4f86c6", "#f3eee2", "#c86ab0"],      // 紙ふぶき
+    },
     mark: {                 // 敵の頭の上の印（intent.ts。仮）。出血・毒・弱体の色は、状態異常のマーク（ail）と同じにする（変更前は別の色で、印の「弱体」とマークの「毒」が同じ紫に見えた）
         blade: "#d9d4e2",       // 武器の刃
         bladeDark: "#8f889e",   // 刃の影・柄
@@ -106,7 +115,7 @@ export const UNWATCH_TOP = 368;
  * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、skillTop＝ボタンで使うパッシブの高さの位置、foeMid＝敵のまん中、
  * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
  */
-export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbLeft: 28, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
+export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbLeft: 28, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, mateH: 46, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /** 地図の画面の左右のバー。top・end＝上と下の高さ（上は、上の帯のすぐ下。変更前 70）、logLeft・logW＝右の「出来事」、logFade＝古い文ほど薄くする量（1つごと。変更前 0.09。紙の上では、薄い文字が読みにくい）。左の位置と幅は HUD の mateLeft・mateW */
 export const SIDE = { top: 58, end: 396, logLeft: 652, logW: 136, logFade: 0.05 } as const;
@@ -148,12 +157,13 @@ export const FIELD = {
  * 召喚獣の霊（beast.ts。2026-12-26 ユーザーが見本 A3 を選んだ。数字は Code の案で、仮）。
  * w・h＝霊を描く範囲／spots＝1体・2体・3体のときの [まん中 x, 上の端 y, 幅]／alpha＝こさ／floor＝現れるときの輪の高さ／come＝現れるまでの秒数／flap＝1秒に羽ばたく回数／frame＝待っている間に描き直す間（ミリ秒）
  * hit＝とびかかってから当たるまで、gap＝次の霊が続くまで、after＝当たってから敵の番へ進むまで（秒）／leapW＝とびかかる姿の幅／fxH＝とびかかる霊を描く高さ／leapWalk＝四つ足の獣の、その幅に掛ける大きさ／leapA＝とびかかる姿のこさ／gone＝当たってから消えるまで（秒）／numY・numStep＝ダメージの数字の高さと、同じ敵に続けて当たったときに上へずらす幅／top＝上の帯の下のはし（羽は、帯のうしろを通る）／px＝こまかさ
+ * run＝絵の獣（マリン）が、左のはしからかけて来て、当たるまでの秒数。霊より遠くから来るので、長い
  * stand＝地面に立つ獣の足もとの高さ（1体・2体・3体のとき）／walkX＝1体のとき、主人公に隠れないように右へずらす幅／breath＝1秒に息をする回数／hero＝光を送る先（主人公の胸）／aidWait・aid＝番が始まってから光を送るまで・送り終わるまで（秒）／halo・haloA・ring＝主人公のうしろの光の半径・こさと、守りの輪の半径／motes・sparks＝送る光の粒・当たって散る粒の数
  */
 export const BEAST = {
     w: 500, h: 262, spots: [[[268, 32, 240]], [[160, 34, 196], [326, 30, 196]], [[156, 48, 166], [290, 14, 166], [386, 48, 166]]] as [number, number, number][][],
     stand: [[205], [205, 205], [204, 196, 205]] as [number[], number[], number[]], walkX: 34, hero: [221, 140] as [number, number], breath: 0.4, aidWait: 0.9, aid: 1.3,
-    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, run: 0.62, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
 };
 /**
  * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／

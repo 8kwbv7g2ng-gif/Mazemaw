@@ -1,13 +1,14 @@
 // 骨組みでキャラを動かす。部品の絵を細かい網に分け、関節に沿ってなめらかに曲げる（WebGL）。
 // 体の動きは「決まった姿勢のつなぎ」（motions）、足は地面に置いた位置からひざの曲げを逆算、布・毛束・かばんは物理で遅れてついてくる。服のシワは描くときに足す
 import { EASES, type Ease } from "./ease";
-
 import { Relight } from "./relight";
 
 export interface PartImage { n: string; x: number; y: number; w: number; h: number; uv: number[] }
 
-/** 部品の曲がり方。a＝根元、b＝先（絵の座標）。joints＝曲がる所（根元からの距離）、soft＝曲がりのなめらかさ */
-export interface Chain { a: [number, number]; b: [number, number]; joints: number[]; soft: number }
+/** 部品の曲がり方。a＝根元、b＝先（絵の座標）。joints＝曲がる所（根元からの距離）、soft＝曲がりのなめらかさ。
+ *  via＝絵の中で、もう曲がっている所（ひじ）。書くと、a→via→b と折れた線に沿って絵を読み、そこで曲がる（joints は書かない）。
+ *  flat＝横の線を回さずに、ずらす（上着のすそのように、幅の広い布。回すと、つけ根の左右がずれて、すき間ができる） */
+export interface Chain { a: [number, number]; b: [number, number]; via?: [number, number]; joints?: number[]; soft?: number; flat?: boolean }
 
 /** 1つの姿勢。角度は度。＋は時計回り（体は右へ傾く） */
 export interface Pose
@@ -15,31 +16,35 @@ export interface Pose
     hx: number; hy: number; pel: number;               // 腰の位置（右・下が＋）と傾き
     lean: number; twist: number; puff: number;         // 上体の傾き、肩の回し（＋で左の肩が前へ出る）、胸のふくらみ
     head: number;
-    af: number; afe: number; afw: number;              // 左に見える腕：肩（0＝真下）・ひじ・手首
-    ab: number; abe: number; abw: number;              // 右に見える腕
-    kf: number; kb: number;                            // 左・右に見える手の小刀の向き（腕の向きから測る。0＝腕の先へまっすぐ）
+    af: number; afe: number;                           // 左に見える腕：肩（0＝真下）・ひじ（0＝まっすぐ）
+    ab: number; abe: number; abw: number;              // 右に見える腕。abw は、印を結んだ手の手首
+    kf: number; kb: number;                            // 左・右に見える手の小刀の向き（腕の向きから測る。0＝腕の先へまっすぐ）。手首ごと回る
     ffx: number; ffy: number; ffa: number;             // 左に見える足：地面での位置と、足首の角度
     bfx: number; bfy: number; bfa: number;             // 右に見える足
-    held: number;                                      // 0.5 より大きい間は、武器を抜いて手に持っている（show で絵を選ぶのに使う）
+    held: number;                                      // 0.5 より大きい間は、右に見える手も小刀を抜いて持っている（show で絵を選ぶのに使う）
 }
-export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, afw: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0, held: 0 };
+export const REST: Pose = { hx: 0, hy: 0, pel: 0, lean: 0, twist: 0, puff: 0, head: 0, af: 0, afe: 0, ab: 0, abe: 0, abw: 0, kf: 0, kb: 0, ffx: 0, ffy: 0, ffa: 0, bfx: 0, bfy: 0, bfa: 0, held: 0 };
 
 export interface Key { t: number; ease: Ease; p: Partial<Pose> }
-export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number]; slash?: { hand: "front" | "back"; t: [number, number] }[] }   // hit＝当たる瞬間、ghost＝残像を出す間、slash＝刃の軌跡を出す間
+export interface Motion { len: number; keys: Key[]; hit?: number; ghost?: [number, number]; slash?: { hand: "front" | "back"; t: [number, number] }[]; steps?: { foot: "ffy" | "bfy"; t: [number, number]; up: number }[] }   // hit＝当たる瞬間、ghost＝残像を出す間、slash＝刃の軌跡を出す間、steps＝足を運ぶ間（弧をえがいて、up まで持ち上げる。床の上を滑らせない）
 
 export interface RigSpec
 {
     order: string[];                                   // 奥から手前へ
     chains: Record<string, Chain>;
-    hip: [number, number]; knee: { ff: number; bf: number };      // 腰の中心、ひざまでの距離
+    hip: [number, number];                             // 腰の中心
+    tall: [number, number];                            // 頭のてっぺんと、足の裏の高さ（光を当てるときに使う）
+    soles: { ff: [number, number]; bf: [number, number] };        // 足首から、足の裏のまん中まで（足もとの影を置く）
+    turn: { front: [number, number]; back: [number, number] };    // 肩を回した（twist）ときに、左・右に見える腕のつけ根が動く大きさ。＋のとき・−のとき
     // 遅れてついてくる物（布・毛束・かばん）。from＝どこに付くか、points＝曲がる所の数（1 なら曲がらずに振れる）、down＝いつも真下へ垂れる、keep＝体の前へ回り込まない、limit＝1か所で曲がってよい角度（度）
-    cloths: { n: string; from: "body" | "hip" | "head"; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number }[];
+    // push＝足に押されて動く布（足の名前と、ももが上がった角度の何割だけ付いていくか）、late＝風の当たるずれ（秒。書かなければ、並びの順に .7 ずつ。重なった布は、同じ数にそろえる）
+    cloths: { n: string; from: "body" | "hip" | "head"; points: number; stiff: number; drag: number; wind: number; flutter?: number; down?: boolean; keep?: boolean; limit?: number; push?: [string, number]; late?: number }[];
     // 服：fabric は、体の速さに遅れてふくらむ大きさ。ここに書いた部品には、曲げた所のシワと、動きで流れるシワも出る
     fabric: Record<string, number>;
     same: Record<string, string>;                      // 別の部品とまったく同じに動く部品（まぶた＝頭）
-    grips?: Record<string, "hand-front" | "hand-back">;   // 手の代わりに出す絵（武器を握った手）。chains の a＝手首、b＝ひじから先の向き
     show?: Record<string, (p: Pose) => boolean>;       // いつ見せるか。書かなかった部品は、いつも見せる
     base: Pose;                                        // 構えの姿勢。どの動きも、ここから始まりここへ戻る
+    sway: Partial<Record<keyof Pose, [number, number, number]>>;  // 待機の揺れの大きさ。3つの波（息・少し遅れた息・左右の足への重心の移り）に掛ける
     motions: Record<string, Motion>;
 }
 
@@ -49,53 +54,87 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
 const smooth = (v: number): number => { const x = clamp(v, 0, 1); return x * x * (3 - 2 * x); };
 const rot = (x: number, y: number, r: number): V => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
 
-const HAND = 13;                  // 手首から、小刀を握る所までの長さ
 const ARC_SEC = 0.13;             // 刃の軌跡が消えるまでの秒数
 const CELL = 6;                   // 網の目の大きさ（絵の座標）
 const BLINK_SEC = 0.15;
 const SAMPLES = 48;
+const BLADE = 0.45;               // 手首から刃先までのうち、刃の軌跡が始まる所
 
-/** 曲げた部品の、根元からの距離ごとの位置と向き */
-interface Curve { c: Chain; len: number; u: V; pos: V[]; ang: number[]; wide: number }
+/** 曲げた部品の、根元からの距離ごとの位置と向き。across＝横の線の向き（flat の布だけ。ほかは、その場所の ang で回る） */
+interface Curve { c: Chain; len: number; u: V; pos: V[]; ang: number[]; wide: number; across?: number }
 
 /** 服のたるみ。体の速さに遅れてついてくる、ばね1つ分の状態 */
 interface Slack { o: V; v: V; was: V | null }
 
+const dist = (a: V, b: V): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+/** a から b への向き。真下が 0、＋は左（絵の奥の方）へ振れた角度 */
+const tilt = (a: V, b: V): number => Math.atan2(a[0] - b[0], b[1] - a[1]);
+/** 絵の中での、部品の先の方（ひじから先）の向き */
+const lower = (c: Chain): number => tilt(c.via ?? c.a, c.b);
+/** 絵の中での、部品の根元の方（二の腕）の向き */
+const upper = (c: Chain): number => tilt(c.a, c.via ?? c.b);
+
+/** 絵に描かれたとおりの腕の角度。構えを、立ち絵とまったく同じ形にするときに使う */
+export function asDrawn(c: Record<string, Chain>): Pose
+{
+    const way = (n: string): number => lower(c[n] as Chain) / RAD, turn = (a: number): number => ((a + 540) % 360) - 180, front = c["arm-front"] as Chain, up = upper(front) / RAD;
+    const kf = turn(way("hand-front") - way("arm-front"));
+    return { ...REST, af: up, afe: turn(way("arm-front") - up), kf, kb: kf, ab: way("sign-upper"), abe: turn(way("sign-fore") - way("sign-upper")), abw: turn(way("sign-hand") - way("sign-fore")) };
+}
+
 function bend(c: Chain, at: V, base: number, deltas: number[], stretch = 1, wide = 1): Curve
 {
-    const dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], len = Math.hypot(dx, dy), u: V = [dx / len, dy / len];
+    const mid = c.via ?? c.b, l1 = dist(c.a, mid), len = l1 + dist(mid, c.b), u: V = [(mid[0] - c.a[0]) / l1, (mid[1] - c.a[1]) / l1], soft = c.soft ?? 8;
+    const joints = c.via ? [l1] : c.joints ?? [], turn = joints.map((_, i) => (deltas[i] ?? 0) + (c.via ? lower(c) - upper(c) : 0));
     const pos: V[] = [at], ang: number[] = [], step = len / SAMPLES;
     for (let i = 0; i <= SAMPLES; i++)
     {
         const s = i * step;
         let a = base;
-        c.joints.forEach((j, k) => { a += (deltas[k] ?? 0) * smooth((s - j) / c.soft + 0.5); });
+        joints.forEach((j, k) => { a += (turn[k] as number) * smooth((s - j) / soft + 0.5); });
         ang.push(a);
         if (i < SAMPLES) { const d = rot(u[0], u[1], a), p = pos[i] as V; pos.push([p[0] + d[0] * step * stretch, p[1] + d[1] * step * stretch]); }
     }
     return { c, len, u, pos, ang, wide };
 }
 
-/** もとの絵の点が、曲げたあとどこへ行くか */
-function warp(k: Curve, x: number, y: number): V
+const drawn = new Map<Chain, Curve>();            // 絵のままの線（via のある部品だけ）
+/** もとの絵の点が、部品の線に沿ってどこにあるか（根元からの距離と、線からの離れ方） */
+function locate(c: Chain, x: number, y: number): V
 {
-    const rx = x - k.c.a[0], ry = y - k.c.a[1];
-    const s = rx * k.u[0] + ry * k.u[1], n = (-rx * k.u[1] + ry * k.u[0]) * k.wide;
-    const q = clamp(s / k.len, 0, 1) * SAMPLES, i = Math.min(SAMPLES - 1, Math.floor(q)), f = q - i;
-    const p0 = k.pos[i] as V, p1 = k.pos[i + 1] as V, a = (k.ang[i] as number) * (1 - f) + (k.ang[i + 1] as number) * f;
-    const over = s < 0 ? s : s > k.len ? s - k.len : 0;
-    const d = rot(over * k.u[0] - n * k.u[1], over * k.u[1] + n * k.u[0], a);
-    return [p0[0] + (p1[0] - p0[0]) * f + d[0], p0[1] + (p1[1] - p0[1]) * f + d[1]];
+    const k = drawn.get(c) ?? bend(c, c.a, 0, []), step = k.len / SAMPLES;
+    if (!c.via) { const rx = x - c.a[0], ry = y - c.a[1]; return [rx * k.u[0] + ry * k.u[1], ry * k.u[0] - rx * k.u[1]]; }
+    drawn.set(c, k);
+    let best: V = [0, 0], least = Infinity;
+    for (let i = 0; i < SAMPLES; i++)             // 折れた線は、いちばん近い所を探す
+    {
+        const p = k.pos[i] as V, d = rot(k.u[0], k.u[1], k.ang[i] as number), rx = x - p[0], ry = y - p[1], n = ry * d[0] - rx * d[1];
+        const along = rx * d[0] + ry * d[1], s = clamp(along, i ? 0 : -Infinity, i < SAMPLES - 1 ? step : Infinity), off = Math.hypot(n, along - s);
+        if (off < least) { least = off; best = [i * step + s, n < 0 ? -off : off]; }
+    }
+    return best;
 }
+
+/** 線に沿った場所（locate の答え）が、曲げたあとどこへ行くか */
+function follow(k: Curve, s: number, side: number): V
+{
+    const n = side * k.wide, q = clamp(s / k.len, 0, 1) * SAMPLES, i = Math.min(SAMPLES - 1, Math.floor(q)), f = q - i;
+    const p0 = k.pos[i] as V, p1 = k.pos[i + 1] as V, a = (k.ang[i] as number) * (1 - f) + (k.ang[i + 1] as number) * f;
+    const over = s < 0 ? s : s > k.len ? s - k.len : 0, l = rot(over * k.u[0], over * k.u[1], a), w = rot(-n * k.u[1], n * k.u[0], k.across ?? a);
+    return [p0[0] + (p1[0] - p0[0]) * f + l[0] + w[0], p0[1] + (p1[1] - p0[1]) * f + l[1] + w[1]];
+}
+const warp = (k: Curve, x: number, y: number): V => { const [s, n] = locate(k.c, x, y); return follow(k, s, n); };
 
 /** 布：つながった点を、元の形へ戻る力・空気の抵抗・風で動かす */
 class Cloth
 {
     private pts: { p: V; v: V }[] = [];
     private was: V | null = null;
+    private base = 0;
     constructor(private c: Chain, private n: number, private stiff: number, private drag: number, private wind: number, private back: number, private down: boolean, private limit: number) { }
-    step(dt: number, at: V, base: number, t: number): void
+    step(dt: number, at: V, base: number, t: number, push = 0): void
     {
+        this.base = base; base += push;
         const c = this.c, seg = (i: number): V => rot((c.b[0] - c.a[0]) * i / this.n, (c.b[1] - c.a[1]) * i / this.n, this.down ? 0 : base);
         if (!this.pts.length) for (let i = 0; i <= this.n; i++) { const o = seg(i); this.pts.push({ p: [at[0] + o[0], at[1] + o[1]], v: [0, 0] }); }
         const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]) / this.n;
@@ -140,20 +179,30 @@ class Cloth
         }
         const len = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]);
         const ch: Chain = { ...c, joints: angs.slice(1).map((_, i) => (i + 1) * len / this.n), soft: len / this.n * 1.6 };
-        return bend(ch, this.pts[0]?.p as V, angs[0] as number, angs.slice(1).map((a, i) => a - (angs[i] as number)));
+        return { ...bend(ch, this.pts[0]?.p as V, angs[0] as number, angs.slice(1).map((a, i) => a - (angs[i] as number))), c, across: c.flat ? this.base : undefined };
     }
 }
 
+const SHORT = 0.985, LONG = 1.06;    // 足の絵を、縮めて・のばしてよい割合。立っているときの小さな揺れでは、ひざを曲げずに、これで合わせる
 /** 足：地面での位置から、ももとすねの角度を逆算する（ひざは右＝前へ曲がる） */
-function leg(c: Chain, knee: number, hip: V, foot: V, footAngle: number): Curve
+function leg(c: Chain, hip: V, foot: V, footAngle: number): Curve
 {
-    const len = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]), l1 = knee, l2 = len - knee;
-    const dx = foot[0] - hip[0], dy = foot[1] - hip[1], real = Math.hypot(dx, dy), stretch = Math.max(1, Math.min(1.06, real / len));
-    const d = clamp(real / stretch, Math.abs(l1 - l2) + 1, len - 0.01);
-    const rest = Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), dir = Math.atan2(dy, dx);
-    const h = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
-    const thigh = dir - h - rest;
-    return bend(c, hip, thigh, [k, footAngle * RAD - (thigh + k)], stretch);
+    const len = dist(c.a, c.b), l1 = c.joints?.[0] ?? len / 2, l2 = len - l1;
+    const solve = (to: V): Curve =>
+    {
+        const real = dist(hip, to), stretch = clamp(real / len, SHORT, LONG), d = clamp(real / stretch, Math.abs(l1 - l2) + 1, len);
+        const h = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+        const thigh = tilt(hip, to) - h - tilt(c.a, c.b);
+        return bend(c, hip, thigh, [k, footAngle * RAD - (thigh + k)], stretch);
+    };
+    let to = foot, k = solve(to);
+    for (let i = 0; i < 2; i++)                   // ひざを丸く曲げると、角ばった計算より足先が少しずれる。その分をねらい直して、床の同じ所に置く
+    {
+        const end = k.pos[SAMPLES] as V;
+        to = [to[0] + foot[0] - end[0], to[1] + foot[1] - end[1]];
+        k = solve(to);
+    }
+    return k;
 }
 
 const VERT = "attribute vec2 p;attribute vec2 q;attribute vec4 m;uniform vec4 view;varying vec2 v;varying vec4 k;void main(){v=q;k=m;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
@@ -186,9 +235,6 @@ const curve = (p0: V, p1: V, p2: V, p3: V, f: number): V =>
 const ARC_VERT = "attribute vec2 p;attribute vec2 e;uniform vec4 view;varying vec2 v;void main(){v=e;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}";
 const ARC_FRAG = "precision mediump float;varying vec2 v;void main(){float a=v.y*smoothstep(0.,.75,v.x);vec3 c=mix(vec3(1.,.66,.27),vec3(1.,.97,.88),smoothstep(.35,.95,v.x));gl_FragColor=vec4(c*a,a)*.95;}";
 
-/** 足首から、足の裏のまん中までのずれ */
-const SOLE = [6, 31] as const;
-
 export class Rig
 {
     private gl: WebGLRenderingContext;
@@ -196,7 +242,7 @@ export class Rig
     private prog: WebGLProgram;
     private plain: WebGLProgram;
     private tex: WebGLTexture[];
-    private grid: { x: number; y: number }[][] = [];
+    private grid: V[][] = [];                        // 網の点の、部品の線に沿った場所（locate の答え）
     private curves: Record<string, Curve> = {};
     private slack: Record<string, Slack> = {};
     private hidden = new Set<string>();
@@ -221,7 +267,7 @@ export class Rig
     {
         const g = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: true });
         if (!g) throw new Error("WebGL が使えない");
-        this.relight = new Relight(g, () => canvas.offsetWidth, [(18 - view[1]) / view[3], (356 - view[1]) / view[3]]);
+        this.relight = new Relight(g, () => canvas.offsetWidth, [(spec.tall[0] - view[1]) / view[3], (spec.tall[1] - view[1]) / view[3]]);
         this.gl = g; this.prog = this.link(VERT, FRAG); this.plain = this.link(VERT, PLAIN);
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -237,10 +283,10 @@ export class Rig
         const uv: number[] = [], idx: number[] = [];
         this.parts.forEach(p =>
         {
-            const pts: { x: number; y: number }[] = [], base = uv.length / 2, COLS = clamp(Math.round(p.w / CELL), 4, 14), ROWS = clamp(Math.round(p.h / CELL), 4, 36);
+            const pts: V[] = [], base = uv.length / 2, COLS = clamp(Math.round(p.w / CELL), 4, 20), ROWS = clamp(Math.round(p.h / CELL), 4, 36), chain = spec.chains[spec.same[p.n] ?? p.n] as Chain;
             for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++)
             {
-                pts.push({ x: p.x + p.w * c / COLS, y: p.y + p.h * r / ROWS });
+                pts.push(locate(chain, p.x + p.w * c / COLS, p.y + p.h * r / ROWS));
                 uv.push((p.uv[0] as number) + (p.uv[2] as number) * c / COLS, (p.uv[1] as number) + (p.uv[3] as number) * r / ROWS);
                 if (r < ROWS && c < COLS) { const i = base + r * (COLS + 1) + c; idx.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1); }
             }
@@ -313,8 +359,8 @@ export class Rig
     {
         const t = this.time, b = this.spec.base, br = Math.sin(t * 2.1), br2 = Math.sin(t * 2.1 - 0.7), sw = Math.sin(t * 1.05);
         // 待機：息を吸うと胸が上がり、肩→腕→頭の順に少し遅れて動く。重心は左右の足へゆっくり移る
-        const idle: Pose = { ...b, hx: b.hx + sw * 4.5, hy: b.hy - br * 2.8, pel: b.pel + sw * 1.6, lean: b.lean - br * 2 + sw * 1.1, puff: b.puff + br * 0.035, twist: b.twist + br2 * 0.08,
-            head: b.head + br2 * 2.2 - sw * 1.6, af: b.af + br2 * 3.6, afe: b.afe - br2 * 6, ab: b.ab + br2 * 3.2, abe: b.abe - br2 * 5.5, afw: b.afw + sw * 3, abw: b.abw - sw * 3 };
+        const idle = { ...b };
+        for (const [k, [now, late, shift]] of Object.entries(this.spec.sway) as [keyof Pose, [number, number, number]][]) idle[k] += now * br + late * br2 + shift * sw;
         const m = this.motion;
         if (!m) return idle;
         const out = { ...idle }, keys = m.keys, now: Partial<Pose> = {};
@@ -332,6 +378,7 @@ export class Rig
             now[k] = val;
         }
         this.now = now;
+        for (const s of m.steps ?? []) out[s.foot] -= s.up * Math.sin(Math.PI * clamp((this.mt - s.t[0]) / (s.t[1] - s.t[0]), 0, 1));
         return out;
     }
 
@@ -354,49 +401,44 @@ export class Rig
         const side = (q: V, d: number): V => { const a = onBody(q), o = rot(d, 0, top); return [a[0] + o[0], a[1] + o[1]]; };
         const headAng = top * 0.35 + p.head * RAD, neck = side(ch("head").a, p.twist * 4);
         const head = bend(ch("head"), neck, headAng, []);
+        const legs: Record<string, Curve> = {
+            "leg-front": leg(ch("leg-front"), onHip(ch("leg-front").a), [ch("leg-front").b[0] + p.ffx, ch("leg-front").b[1] + p.ffy], p.ffa),
+            "leg-back": leg(ch("leg-back"), onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
+        };
         const cl = this.cloths;
         sp.cloths.forEach((c, i) =>
         {
-            const a = ch(c.n).a;
-            if (c.from === "head") cl[c.n]?.step(dt, warp(head, a[0], a[1]), headAng, this.time + i * 0.7);
-            else if (c.from === "hip") cl[c.n]?.step(dt, onHip(a), pel * 0.8, this.time + i * 0.7);
-            else cl[c.n]?.step(dt, side(a, p.twist * 6), top * 0.5, this.time + i * 0.7);
+            const a = ch(c.n).a, t = this.time + (c.late ?? i * 0.7), push = c.push ? (legs[c.push[0]]?.ang[0] ?? 0) * c.push[1] : 0;
+            if (c.from === "head") cl[c.n]?.step(dt, warp(head, a[0], a[1]), headAng, t);
+            else if (c.from === "hip") cl[c.n]?.step(dt, onHip(a), pel * 0.8, t, push);
+            else cl[c.n]?.step(dt, side(a, p.twist * 6), top * 0.5, t);
         });
         // 腕の角度は、真下を 0 として数える（もとの絵で腕が開いていても、同じ数値で同じ姿勢になる）
-        const tilt = (c: Chain): number => Math.atan2(c.a[0] - c.b[0], c.b[1] - c.a[1]);
-        const curves: Record<string, Curve> = {
-            torso,
-            head,
-            "arm-front": bend(ch("arm-front"), side(ch("arm-front").a, p.twist * (p.twist > 0 ? 24 : 7)), top * 0.5 + p.af * RAD - tilt(ch("arm-front")), [p.afe * RAD]),
-            "arm-back": bend(ch("arm-back"), side(ch("arm-back").a, -p.twist * (p.twist > 0 ? 15 : 3)), top * 0.5 + p.ab * RAD - tilt(ch("arm-back")), [p.abe * RAD]),
-            "leg-front": leg(ch("leg-front"), sp.knee.ff, onHip(ch("leg-front").a), [ch("leg-front").b[0] + p.ffx, ch("leg-front").b[1] + p.ffy], p.ffa),
-            "leg-back": leg(ch("leg-back"), sp.knee.bf, onHip(ch("leg-back").a), [ch("leg-back").b[0] + p.bfx, ch("leg-back").b[1] + p.bfy], p.bfa),
+        const joint = (n: string, [up, down]: [number, number], a: number, e: number): Curve =>
+        {
+            const c = ch(n);
+            return bend(c, side(c.a, p.twist * (p.twist > 0 ? up : down)), top * 0.5 + a * RAD - upper(c), [e * RAD - lower(c) + upper(c)]);
         };
+        const [bu, bd] = sp.turn.back, curves: Record<string, Curve> = { ...legs, torso, head, "arm-front": joint("arm-front", sp.turn.front, p.af, p.afe), "arm-back": joint("arm-back", [-bu, -bd], p.ab, p.abe) };
         for (const n of Object.keys(cl)) curves[n] = (cl[n] as Cloth).curve();
-        const sole = (n: string, dx: number, dy: number): [number, number, number] => [ch(n).b[0] + dx + SOLE[0], ch(n).b[1] + SOLE[1], Math.max(0, -dy)];
-        this.feet = [sole("leg-front", p.ffx, p.ffy), sole("leg-back", p.bfx, p.bfy)];
+        const sole = (n: string, [x, y]: V, dx: number, dy: number): [number, number, number] => [ch(n).b[0] + dx + x, ch(n).b[1] + y, Math.max(0, -dy)];
+        this.feet = [sole("leg-front", sp.soles.ff, p.ffx, p.ffy), sole("leg-back", sp.soles.bf, p.bfx, p.bfy)];
         curves.pelvis = bend(ch("pelvis"), onHip(ch("pelvis").a), pel * 0.6, []);
         curves.belt = bend(ch("belt"), onHip(ch("belt").a), pel + lean * 0.12, []);
-        // 手は腕の先（手首）につく
-        for (const [hand, arm, w] of [["hand-front", "arm-front", p.afw], ["hand-back", "arm-back", p.abw]] as const)
+        /** 部品の先に付く部品。向き（真下が 0）で回す */
+        const link = (n: string, on: Curve, dir: number): void => { const c = ch(n); curves[n] = bend(c, warp(on, c.a[0], c.a[1]), dir - upper(c), []); };
+        for (const [hand, arm, k] of [["hand-front", "arm-front", p.kf], ["hand-back", "arm-back", p.kb]] as const)
         {
-            const a = curves[arm] as Curve, at = warp(a, ch(hand).a[0], ch(hand).a[1]);
-            curves[hand] = bend(ch(hand), at, (a.ang[SAMPLES] as number) + w * RAD, []);
+            const a = curves[arm] as Curve;
+            link(hand, a, (a.ang[SAMPLES] as number) + upper(a.c) + k * RAD);      // 手は小刀を握っているので、小刀の向きに合わせて、手首ごと回る
+            const h = curves[hand] as Curve, cut = this.motion?.slash?.find(s => hand === "hand-" + s.hand && this.mt >= s.t[0] && this.mt <= s.t[1]);
+            if (cut) this.arc.push({ a: [...h.pos[Math.round(SAMPLES * BLADE)] as V], b: [...h.pos[SAMPLES] as V], t: this.time, id: cut.t[0] });
         }
-        for (const [n, hand] of Object.entries(sp.grips ?? {}))
-        {
-            const h = curves[hand] as Curve, c = ch(n), arm = ch(hand === "hand-front" ? "arm-front" : "arm-back");     // 絵ごとに手の向きが違うので、ひじから先の向きに合わせて回す
-            curves[n] = bend(c, h.pos[0] as V, (h.ang[0] as number) + Math.atan2(arm.b[1] - arm.a[1], arm.b[0] - arm.a[0]) - Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), []);
-        }
+        // 印を結んでいる腕は、ひじが深く曲がっているので、二の腕・ひじから先・手を、別の絵にしてつなぐ
+        curves["sign-upper"] = joint("sign-upper", [-bu, -bd], p.ab, 0);
+        link("sign-fore", curves["sign-upper"], top * 0.5 + (p.ab + p.abe) * RAD);
+        link("sign-hand", curves["sign-fore"] as Curve, top * 0.5 + (p.ab + p.abe + p.abw) * RAD);
         this.hidden = new Set(Object.entries(sp.show ?? {}).filter(([, on]) => !on(p)).map(([n]) => n));
-        for (const [n, arm, k] of [["knife-front", "arm-front", p.kf], ["knife-back", "arm-back", p.kb]] as const)
-        {
-            const a = curves[arm] as Curve, c = ch(arm), dir = (a.ang[SAMPLES] as number) + Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]), end = warp(a, c.b[0], c.b[1]);
-            const grip: V = [end[0] + Math.cos(dir) * HAND, end[1] + Math.sin(dir) * HAND], r = dir + k * RAD;
-            curves[n] = bend(ch(n), grip, r, []);
-            const cut = this.motion?.slash?.find(s => n === "knife-" + s.hand && this.mt >= s.t[0] && this.mt <= s.t[1]);
-            if (cut) this.arc.push({ a: [grip[0] + Math.cos(r) * 14, grip[1] + Math.sin(r) * 14], b: [grip[0] + Math.cos(r) * 48, grip[1] + Math.sin(r) * 48], t: this.time, id: cut.t[0] });
-        }
         this.arc = this.arc.filter(q => this.time - q.t < ARC_SEC);
         for (const [n, to] of Object.entries(sp.same)) curves[n] = curves[to] as Curve;
         for (const [n, gain] of Object.entries(sp.fabric))
@@ -422,10 +464,9 @@ export class Rig
         {
             const cv = this.curves[part.n] as Curve, cloth = sp.cloths.find(c => c.n === part.n), flutter = cloth?.flutter ?? 0, slack = this.slack[part.n], wrinkle = slack !== undefined || flutter > 0;
             const half = Math.max(8, Math.min(part.w, part.h) * 0.28), step = cv.len / SAMPLES, hide = this.hidden.has(part.n) || (part.n === "lids" && !shut);
-            for (const q of this.grid[k] as { x: number; y: number }[])
+            for (const [s, n] of this.grid[k] as V[])
             {
-                const r: V = hide ? [-999, -999] : warp(cv, q.x, q.y);
-                const rx = q.x - cv.c.a[0], ry = q.y - cv.c.a[1], s = rx * cv.u[0] + ry * cv.u[1], n = -rx * cv.u[1] + ry * cv.u[0], far = clamp(s / cv.len, 0, 1.1);
+                const r: V = hide ? [-999, -999] : follow(cv, s, n), far = clamp(s / cv.len, 0, 1.1);
                 let squeeze = 0, push = 0;
                 if (flutter)
                 {

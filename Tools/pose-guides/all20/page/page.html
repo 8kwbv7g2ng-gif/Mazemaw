@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>20人の動き</title>
+<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、本物の戦いの画面の短い動画で見て、音も聞いて選ぶページ。前の答えで直したトモエの腕と、人ごとにもどした防ぐの音を、直す前と見くらべられる。20人の音を聞いて、気になる音に印を付け、本体への入れ方を選んで、答えをコピーして送る。役割ごとの色の帯と、手描き風の文字。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f6ecd9;--dim:#e0d4bf;--lamp:#ffc766;--dark:#2a1c0c;--night:#1c1715}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--night);color:var(--ink);font:500 16px/1.7 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,h3,h4{font-family:"Yusei Magic","Zen Maru Gothic",sans-serif;font-weight:400;line-height:1.25;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,50px)}h2{font-size:clamp(27px,3.6vw,38px)}h3{font-size:clamp(24px,2.7vw,30px)}h4{font-size:21px;color:var(--lamp)}
+h1 span{display:inline-block}
+p{margin:0;max-width:44em;text-wrap:pretty}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.pad{padding-inline:max(4vw,16px)}.wrap{max-width:1180px;margin-inline:auto}
+header{background:linear-gradient(#1c1715cc,#1c1715a6 55%,#1c1715f2),url(img/bg.webp) center 62%/cover;padding-block:clamp(22px,3vw,40px) clamp(16px,2vw,24px)}
+header .wrap{display:grid;gap:10px}header h1,header p{text-shadow:0 1px 8px #000,0 0 2px #000}
+/* 人の並び（押すと、その人へ）。8つ目は、20人の音へ */
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:8px}
+nav a{display:grid;grid-template:var(--nh,150px) auto/minmax(0,1fr);overflow:hidden;justify-items:center;align-items:end;gap:4px;color:inherit;text-decoration:none;border-radius:10px;padding:6px 2px 8px;background:linear-gradient(#0000 34%,var(--c));font:400 17px/1.2 "Yusei Magic",sans-serif;white-space:nowrap}
+nav a:hover{background:linear-gradient(#0000,var(--c) 60%)}
+nav img{height:calc(var(--h)*100%);max-width:none;width:auto;translate:calc((.5 - var(--x))*100%);filter:drop-shadow(0 2px 3px #000a)}
+nav svg{width:min(64%,84px);align-self:center;color:var(--lamp)}
+section{background:var(--c);padding-block:clamp(26px,3.6vw,48px)}
+section>.wrap{display:grid;gap:clamp(30px,4vw,54px)}
+.top{display:grid;gap:8px}
+/* 1枚ぶん：左に動画、右に説明と質問 */
+article,.hear{display:grid;grid-template:"play who" auto "play info" 1fr/minmax(0,7fr) minmax(0,5fr);gap:14px clamp(18px,3vw,38px);align-items:start}
+.who{grid-area:who;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}.who img{width:72px;height:72px;border-radius:50%;background:#0005;box-shadow:0 0 0 2px var(--lamp)}
+.who q{display:block;quotes:"「" "」";font-weight:700;line-height:1.45}.who small{font-size:14px;color:var(--dim);display:block;line-height:1.4}
+.play{grid-area:play;display:grid;gap:10px}.info{grid-area:info;display:grid;gap:14px}
+.keep{font-size:15px;line-height:1.55;color:var(--dim)}
+/* 動画は、上＝近くで見たところ、下＝敵まで入れたところ、の2段が1本に入っている */
+.vid{all:unset;box-sizing:border-box;cursor:pointer;display:block;position:relative;aspect-ratio:1056/974;width:100%;border-radius:14px;overflow:hidden;background:#15110f}
+.vid:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.vid video{width:100%;height:100%;display:block;object-fit:contain}
+.vid.stop::after{content:"";position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#120e0dcc;box-shadow:0 0 0 3px var(--lamp)}
+.vid.stop::before{content:"";position:absolute;z-index:1;left:calc(50% - 10px);top:calc(50% - 17px);border:solid transparent;border-width:17px 0 17px 27px;border-left-color:var(--lamp)}
+.vid i{position:absolute;left:10px;top:10px;font:400 17px/1 "Yusei Magic",sans-serif;background:#120e0dd9;border-radius:8px;padding:7px 11px}
+.chips{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.chips button{min-height:48px;border:2px solid #fff5;border-radius:10px;background:#0004;padding:2px 0;font-weight:700;font-size:15px;line-height:1.15;white-space:nowrap}
+.chips small{display:block;font-size:inherit;line-height:1.1}
+.chips button[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:var(--dark)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools button{flex:1 1 auto;min-height:48px;border:2px dashed #fff5;border-radius:10px;background:none;font-weight:700;padding:2px 12px;display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.2}
+.tools .loud{border:2px solid var(--lamp);color:var(--lamp);flex-grow:2}.tools svg{width:24px;height:24px;flex:none}
+.tools button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);border-style:solid;color:var(--dark)}.tools .loud[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp)}
+.tools button:disabled{opacity:.45;cursor:default}
+.when{font-size:15px;line-height:1.5;color:var(--dim);margin-top:4px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:7px}
+legend{padding:0;margin-bottom:8px;font:400 20px/1.3 "Yusei Magic",sans-serif}
+.pick{display:flex;align-items:center;gap:11px;min-height:48px;border-radius:10px;background:#0005;font-weight:700;line-height:1.35;cursor:pointer;padding:7px 12px}
+.pick input{appearance:none;width:18px;height:18px;margin:0;border:2px solid currentColor;border-radius:50%;flex:none}
+.pick:has(:checked){background:var(--lamp);color:var(--dark)}
+.pick input:checked{background:radial-gradient(var(--dark) 0 45%,#0000 50%)}
+.pick:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}.pick input:focus-visible{outline:0}
+.rec{flex:none;font-style:normal;display:inline-block;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:var(--lamp);color:var(--dark);border-radius:99px;padding:5px 11px;margin-left:auto;white-space:nowrap}
+.pick:has(:checked) .rec{background:var(--dark);color:var(--lamp)}
+input[type=text]{min-height:48px;border-radius:10px;border:2px solid #fff6;background:#0004;padding:0 14px;font-size:16px;width:100%}
+input::placeholder{color:var(--dim);opacity:1}
+/* そのまま入れた待機を、3つ並べる */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.three figure{margin:0;display:grid;gap:8px}.three figcaption{font-weight:700;line-height:1.45}
+/* 20人の音 */
+.faces{grid-area:who;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.faces button{border:2px solid #0000;border-radius:12px;background:var(--c);padding:4px 0 5px;font:400 15px/1.2 "Yusei Magic",sans-serif;display:grid;justify-items:center;gap:2px;position:relative;white-space:nowrap}
+.faces img{width:48px;height:48px;border-radius:50%;background:#0004}
+.faces button[aria-pressed=true]{background:var(--lamp);color:var(--dark)}
+.faces .mark::after,.ring button[aria-pressed=true]::after{content:"";position:absolute;right:-3px;top:-4px;width:17px;height:17px;border-radius:50%;background:radial-gradient(#fff 0 28%,#ff7a59 32%);box-shadow:0 0 0 2px #33271f}
+/* 鳴る順に並べた、音の言葉。鳴った瞬間に光る */
+.ring{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 4px;align-items:center}
+.ring li{display:flex;align-items:center;gap:4px}.ring li+li::before{content:"";border:solid transparent;border-width:6px 0 6px 9px;border-left-color:var(--dim);opacity:.7}
+.ring button{position:relative;min-height:44px;border-radius:10px;border:2px solid #fff3;background:#0005;padding:2px 11px;font:400 19px/1.2 "Yusei Magic",sans-serif}
+.ring button.on{background:var(--ink);border-color:var(--ink);color:var(--dark)}
+.ring button[aria-pressed=true]{border-color:#ff7a59}
+/* このあと */
+.go{display:grid;gap:10px}
+.go .pick{align-items:flex-start;gap:14px;padding:13px 16px;font-weight:500;line-height:1.6}.go .pick input{margin-top:4px}.go .rec{margin:0 0 0 10px;vertical-align:1px}
+.go b{font-size:17px}.go span span{display:block}
+@media(min-width:1000px){.go{grid-template-columns:repeat(5,minmax(0,1fr))}.go .pick{flex-direction:column;gap:8px;line-height:1.55;position:relative}.go b{display:block;line-height:1.4;margin-bottom:4px}.go .rec{position:absolute;right:12px;top:14px}}
+/* 下の帯 */
+#bar{position:fixed;inset:auto 0 0 0;z-index:5;background:#120e0df7;border-top:2px solid var(--lamp);padding:10px max(4vw,16px) max(10px,env(safe-area-inset-bottom))}
+#bar .wrap{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#bar p{font-size:15px;line-height:1.4}
+#bar button,dialog button{font-weight:700;border-radius:10px;min-height:48px;padding:4px 20px;border:2px solid var(--lamp);background:var(--lamp);color:var(--dark);line-height:1.25;flex:none}
+dialog{border:2px solid var(--lamp);border-radius:16px;background:#251e1b;color:var(--ink);width:min(680px,calc(100vw - 32px));max-height:86vh;overflow:auto;padding:20px}
+dialog::backdrop{background:#000a}dialog[open]{display:grid;gap:12px}dialog form{display:flex;flex-wrap:wrap;gap:8px}dialog #jump{background:none;color:var(--lamp)}
+textarea{width:100%;height:44vh;border-radius:10px;border:2px solid #fff5;background:#0005;color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic",sans-serif;padding:12px;resize:vertical}
+@media(max-width:860px){.three{grid-template-columns:minmax(0,1fr);max-width:520px}article{grid-template:"who" "play" "info"/minmax(0,1fr)}.hear{grid-template:"who" "play" "info"/minmax(0,1fr)}nav{--nh:112px}.faces{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:560px){nav{grid-template-columns:repeat(4,minmax(0,1fr));--nh:104px}.faces{grid-template-columns:repeat(5,minmax(0,1fr))}.faces img{width:40px;height:40px}.chips{grid-template-columns:repeat(var(--m),minmax(0,1fr))}.who img{width:60px;height:60px}.tools button{padding:2px 9px}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style></head><body>
+<header class="pad"><div class="wrap">
+<h1><span>トモエの腕と、</span><span>防ぐの音を直しました</span></h1>
+<p>前の答えの2つを直して、本体に入れるお願い（PR）にも足しました。いつも遊ぶページには、まだ出ていません。</p>
+<p>はじめから、おすすめに印を付けてあります。ちがう所だけ変えて、さいごに下の「答えをコピー」を押し、チャットに貼ってください。</p>
+<nav aria-label="見たい所へ進む" id="nav"></nav></div></header>
+<main id="main"></main>
+<div id="bar"><div class="wrap"><p id="left"></p><button id="copy">答えをコピー</button></div></div>
+<dialog id="out" aria-labelledby="ot"><h4 id="ot">答えをコピーしました</h4><p id="oh">この文を、チャットに貼って送ってください。</p><textarea id="ans" readonly aria-label="答え"></textarea><form method="dialog"><button id="shut">とじる</button><button id="jump">さいごの質問へ</button></form></dialog>
+<script>{
+const D=/*DATA*/null;
+const KEY='mazemaw-move-6',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p])),mv=(p,f)=>by[p].moves.find(m=>m.f==f),[ASK,GO]=D.ask;
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.2v5.6h4l5.4 4.4V4.8L7 9.2z"/><path d="M15.4 8.8c1.9 1.7 1.9 4.7 0 6.4M18 6c3.6 3.3 3.6 8.7 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// 質問1つ1つ。alts＝押すと、その案の動画（音つき）が流れる質問（答えの番号＝alts の番号）
+const Q=D.fix.map(x=>({...x,best:x.best??1})),now=x=>+(S[x.key]?.v||x.best);
+const altOf=x=>x.alts[now(x)-1],snd=p=>p.moves.filter(m=>m.ring.length&&!m.alt);      // 20人の音には、聞きくらべの案（alt）を出さない
+// 動画の台。key＝質問の名前・'idle-だれ'（そのまま入れた待機）・'sound'。p＝だれ、f＝どの動き、old＝直す前（oldSound＝直す前にも、音がある）
+const T=Object.fromEntries([...Q.map(x=>[x.key,{p:x.id,f:x.alts?altOf(x):x.moves[0],oldSound:x.oldSound}]),...D.idles.map(i=>['idle-'+i,{p:i,f:'idle'}]),['sound',{p:P[0].id,f:snd(P[0])[0].f}]]);
+const was=t=>t.p+'_'+t.f,file=t=>t.old?'b/'+was(t):`r/${t.p}_${t.f}`,kind=m=>m.kind+(m.sub?`（${m.sub}）`:'');
+const text=(id,l,h)=>`<input type="text" id="${id}" aria-label="${l}" placeholder="${h}" autocomplete="off">`;
+const vid=(k,l)=>`<button class="vid" data-k="${k}" aria-label="${l}の動画を、止める・動かす"><video muted loop playsinline preload="none"></video><i hidden>直す前</i></button>`;
+const chips=(k,ms)=>`<div class="chips" role="group" aria-label="動きを選ぶ" style="--n:${ms.length};--m:${ms.length<4?ms.length:4}">${ms.map(m=>`<button data-k="${k}" data-f="${m.f}">${m.sub?`${m.kind}<small>${m.sub}</small>`:m.kind.replace('番の終わり','番の<small>終わり</small>')}</button>`).join('')}</div>`;
+const pick=(n,i,t,rec)=>`<label class="pick"><input type="radio" name="${n}" id="${n}-${i}" value="${i}"><span>${t}</span>${rec?'<span class="rec">おすすめ</span>':''}</label>`;
+$('nav').innerHTML=[...new Set(Q.map(x=>x.id))].map(i=>by[i]).map(p=>`<a href="#${Q.find(x=>x.id==p.id).key}" style="--c:${p.c};--h:${p.ih};--x:${p.ix}"><img src="img/${p.id}.webp" alt="">${p.name}</a>`).join('')+`<a href="#sound" style="--c:#5c4419">${ICON}20人の音</a>`;
+const card=x=>`<article id="${x.key}"><div class="who"><img src="img/f_${x.id}.webp" alt=""><div><h3>${x.title}</h3><small>前の答え</small><q>${x.said}</q></div></div>
+<div class="play">${vid(x.key,x.title)}${x.alts?'':chips(x.key,x.moves.map(f=>mv(x.id,f)))}<div class="tools"><button class="loud" data-k="${x.key}">${ICON}<span></span></button><button class="slow" data-k="${x.key}" aria-pressed="false">ゆっくり</button>${x.alts?'':`<button class="old" data-k="${x.key}" aria-pressed="false">直す前を${x.oldSound?'聞く':'見る'}</button>`}</div></div>
+<div class="info"><p>${x.did}</p>${x.alts?'':'<div class="say" aria-live="polite"></div>'}<fieldset><legend>${x.q}</legend>${x.opts.map((t,i)=>pick(x.key,i+1,x.alts?`案${i+1}　${t}`:t,i+1==x.best)).join('')}</fieldset>${text(x.key+'-t',x.title+'へのひとこと','ひとこと（なくてもよい）')}${x.keep?`<p class="keep">${x.keep}</p>`:''}</div></article>`;
+const band=[];for(const x of Q){const c=by[x.id].c;if(band.at(-1)?.c!=c)band.push({c,l:[]});band.at(-1).l.push(x)}
+$('main').innerHTML=band.map((b,i)=>`<section class="pad" style="--c:${b.c}"><div class="wrap">${i?'':'<div class="top"><h2>直した所</h2><p>動画は、上が近くで見たところ、下が敵まで入れたところです。動画を押すと、止めたり動かしたりできます。</p></div>'}${b.l.map(card).join('')}</div></section>`).join('')
++(D.idles.length?`<section class="pad" style="--c:#1c1715"><div class="wrap" style="gap:18px" id="idles"><div class="top"><h2>入れた待機</h2><p>前に選んだ待機は、そのまま入れました。音はありません。</p></div><div class="three">${D.idles.map(i=>`<figure>${vid('idle-'+i,by[i].name+'の待機')}<figcaption>${by[i].name}「${mv(i,'idle').name}」</figcaption></figure>`).join('')}</div></div></section>`:'')
++`<section class="pad" style="--c:#33271f"><div class="wrap" style="gap:18px" id="sound"><div class="top"><h2>20人の音</h2><p>人と動きを選んで、「音を出す」を押してください。「シュッ」「ズバッ」のような言葉は、鳴る音を順番に並べたもので、鳴った瞬間に光ります。気になる音は、その言葉を押すと印が付いて、答えに入ります。</p></div>
+<div class="hear"><div class="faces" role="group" aria-label="人を選ぶ">${P.map(p=>`<button data-p="${p.id}" style="--c:${p.c}"><img src="img/f_${p.id}.webp" alt="" loading="lazy">${p.name}</button>`).join('')}</div>
+<div class="play">${vid('sound','20人の音')}<div class="tools"><button class="loud" data-k="sound">${ICON}<span></span></button><button class="slow" data-k="sound" aria-pressed="false">ゆっくり</button></div><ul class="ring" id="ring" aria-label="鳴る音の言葉"></ul><div id="chips"></div></div>
+<div class="info"><div class="say" id="heard"></div><fieldset><legend>${ASK.q}</legend>${ASK.opts.map(([t,d],i)=>pick('ask-sound',i+1,`${t}<br><span style="font-weight:500;font-size:15px">${d}</span>`,!i)).join('')}</fieldset>${text('ask-sound-t','音へのひとこと','ひとこと（だれの、どの動きの、どの音）')}</div></div></div></section>`
++`<section class="pad" style="--c:#1c1715" id="go"><div class="wrap" style="gap:18px"><div class="top"><h2>${GO.q.split('、').map((w,i,l)=>`<span style="display:inline-block">${w}${i<l.length-1?'、':''}</span>`).join('')}</h2><p>${GO.note}</p></div><div class="go" role="radiogroup" aria-label="${GO.q}">${GO.opts.map(([t,d],i)=>`<label class="pick"><input type="radio" name="ask-go" id="ask-go-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<i class="rec">おすすめ</i>'}<span>${d}</span></span></label>`).join('')}</div>${text('ask-go-t','このあとへのひとこと','ほかの考えがあれば')}</div></section>`;
+// 動画：見えている所だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない。音は、押した1本だけ
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='',tag='?7';      // tag＝動画の名前のうしろに付ける印（回の番号）。前の回に見た、同じ名前の古い動画がブラウザに残っていても、新しい方を読む
+for(const t of Object.values(T))t.held=calm;
+const mute=t=>t.old?!t.oldSound:!mv(t.p,t.f).ring.length;      // 音の無い動画（直す前の大半・待機）
+const run=k=>{const t=T[k],b=box(k),v=b.firstChild,src=file(t);if(!near.has(k)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
+ if(v.dataset.s!=src){v.poster=`r/${t.p}_${t.f}.webp${tag}`;v.dataset.s=src;v.src=src+'.mp4'+tag}v.playbackRate=v.defaultPlaybackRate=t.slow?.33:1;v.muted=loud!=k;b.classList.toggle('stop',t.held);b.lastChild.hidden=!t.old;
+ if(seen.has(k)&&!t.held)(v.loop=true,v.play()).catch(e=>{if(e.name!='NotAllowedError')return;if(!v.muted){loud='';tools();run(k)}else{t.held=true;b.classList.add('stop')}});else v.pause()};
+// 印を付けると読めない所では、付けずに読み直す
+$('main').addEventListener('error',e=>{if(!tag||!e.target.matches('video'))return;tag='';for(const k in T)box(k).firstChild.dataset.s='';for(const k of near)run(k)},true);
+const watch=(set,o)=>new IntersectionObserver(l=>l.forEach(e=>{set[e.isIntersecting?'add':'delete'](e.target.dataset.k);run(e.target.dataset.k)}),o),ioNear=watch(near,{rootMargin:'120% 0px'}),ioSeen=watch(seen,{threshold:.35});
+const tools=()=>document.querySelectorAll('.tools button').forEach(b=>{const k=b.dataset.k,t=T[k];if(b.matches('.loud')){const no=mute(t);b.disabled=no;b.setAttribute('aria-pressed',loud==k);b.lastChild.textContent=no?'この動画は、音なし':loud==k?'音を消す':'音を出す'}else if(b.matches('.slow'))b.setAttribute('aria-pressed',!!t.slow);else{b.disabled=!D.old.includes(was(t));b.setAttribute('aria-pressed',!!t.old);b.textContent=t.old?'直したあとに、もどす':t.oldSound?'直す前を聞く':'直す前を見る'}});
+const said=(m,el)=>{el.innerHTML=`<h4>${m.name}</h4><p>${m.say.replace(/。?$/,'。')}</p>${m.f.startsWith('idle')?'':`<p class="when">出るとき：${m.when}</p>`}`};
+// 表示を、いまの答えに合わせる
+const show=x=>{const a=$(x.key),t=T[x.key];a.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==t.f));const say=a.querySelector('.say');say&&said(mv(t.p,t.f),say);$(x.key+'-'+now(x)).checked=true;$(x.key+'-t').value=S[x.key]?.t||''};
+const marks=()=>S.marks||={},hear=()=>{const t=T.sound,p=by[t.p],ms=snd(p),m=mv(t.p,t.f);$('chips').innerHTML=chips('sound',ms);$('chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==t.f));
+ document.querySelectorAll('.faces button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.p==t.p);b.classList.toggle('mark',Object.entries(marks()).some(([k,l])=>k.startsWith(b.dataset.p+'_')&&l.length))});
+ const l=marks()[t.p+'_'+t.f]||[];$('ring').innerHTML=m.ring.map(([,,w],i)=>`<li><button data-r="${i}" aria-pressed="${l.includes(i)}">${w}</button></li>`).join('');said({...m,name:`${p.name}の${kind(m)}「${m.name}」`},$('heard'))};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}$('left').textContent=S['ask-go']?.v?'さいごの質問まで、決まりました':`「${GO.q}」が、まだです`};
+const put=()=>{for(const x of Q){if(x.alts)T[x.key].f=altOf(x);show(x)}for(const a of D.ask){const g=S['ask-'+a.id]||{},v=g.v||(a==ASK?1:0);if(v)$(`ask-${a.id}-${v}`).checked=true;$(`ask-${a.id}-t`).value=g.t||''}hear();tools();save()};
+const go=(k,f)=>{const t=T[k];t.f=f;t.held=false;if(t.old&&!D.old.includes(was(t)))t.old=false;if(loud==k&&mute(t))loud='';tools();run(k)};
+$('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k??'sound',t=T[k];
+ if(b.matches('.vid')){t.held=!t.held;run(k)}
+ else if(b.matches('.loud')){const on=loud!=k,last=loud;loud=on?k:'';if(on){t.slow=t.held=false;if(last)box(last).firstChild.muted=true;box(k).firstChild.currentTime=0}tools();run(k)}
+ else if(b.matches('.slow')){t.slow=!t.slow;t.held=false;if(t.slow&&loud==k)loud='';tools();run(k)}
+ else if(b.matches('.old')){t.old=!t.old;t.held=false;if(loud==k&&mute(t))loud='';tools();run(k)}
+ else if(b.dataset.f){go(k,b.dataset.f);k=='sound'?hear():show(Q.find(x=>x.key==k))}
+ else if(b.dataset.p){const ms=snd(by[b.dataset.p]);t.p=b.dataset.p;go('sound',(ms.find(m=>m.f==t.f)||ms.find(m=>m.kind==mvKind)||ms[0]).f);hear()}
+ else if(b.dataset.r){const n=t.p+'_'+t.f,i=+b.dataset.r,l=marks()[n]||[];marks()[n]=l.includes(i)?l.filter(j=>j!=i):[...l,i].sort((a,c)=>a-c);const v=box('sound').firstChild;v.currentTime=Math.max(0,mv(t.p,t.f).ring[i][0]-.25);t.held=false;run('sound');hear();save();$('ring').querySelector(`[data-r="${i}"]`).focus()}
+ mvKind=mv(T.sound.p,T.sound.f).kind});
+let mvKind='攻撃';      // 人を替えても、同じ種類の動きを見せるため（マリンの特技は、狼・鷹・熊に分かれている）
+$('main').addEventListener('input',e=>{const t=e.target,r=t.type=='radio',k=r?t.name:t.id.slice(0,-2),x=Q.find(q=>q.key==k);S[k]={...S[k],[r?'v':'t']:r?t.value:t.value.trim()};
+ if(r&&x?.alts){if(loud&&loud!=k)box(loud).firstChild.muted=true;loud=k;go(k,altOf(x));tools();const v=box(k).firstChild;v.currentTime=0;v.loop=seen.has(k);v.play().catch(()=>{})}save()});
+// ↑ 案を選ぶと、その音ではじめから流す。スマホでは、選ぶ所が動画より下にあるので、動画が画面の外でも、1回だけ流す（押した操作の中で流さないと、音が出ない）
+// 鳴った瞬間に、その音の言葉を光らせる
+const beat=()=>{const v=box('sound').firstChild;if(seen.has('sound')&&!v.paused){const m=mv(T.sound.p,T.sound.f).ring;[...$('ring').children].forEach((li,i)=>{const [a,z]=m[i]||[9e9];li.firstChild.classList.toggle('on',v.currentTime>=a-.02&&v.currentTime<Math.max(z+.22,a+.3))})}requestAnimationFrame(beat)};
+const answer=()=>{const out=['動きの答え・6回目（トモエの腕と防ぐの音）'],tail=(g,v)=>(g?.v?'':'（おすすめのまま）')+(g?.t?'／'+g.t:'');
+ for(const x of Q){const v=now(x);out.push(`${x.title}：${x.alts?`案${v}「${x.opts[v-1]}」`:x.opts[v-1].replace(/（[^）]*ひとこと[^）]*）$/,'')}${tail(S[x.key])}`)}
+ const g=S['ask-sound'],v=+(g?.v||1);out.push(`音：${v}「${ASK.opts[v-1][0]}」${tail(g)}`);
+ const l=Object.entries(marks()).flatMap(([n,is])=>{const i=n.indexOf('_'),p=n.slice(0,i),m=mv(p,n.slice(i+1));return m?is.filter(i=>m.ring[i]).map(i=>`${by[p].name}の${kind(m)}「${m.ring[i][2]}」（${m.ring[i][1].toFixed(1)}秒）`):[]});if(l.length)out.push('気になる音：'+l.join('、'));
+ const h=S['ask-go'];out.push(`このあと：${h?.v?`${h.v}「${GO.opts[h.v-1][0]}」`:'まだ選んでいない'}${h?.t?'／'+h.t:''}`);return out.join('\n')};
+$('copy').onclick=async()=>{const t=answer();$('ans').value=t;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}const no=!S['ask-go']?.v;$('ot').textContent=ok?'答えをコピーしました':'下の文を長押しして、コピーしてください';$('oh').textContent=no?`「${GO.q}」が、まだ選ばれていません。選んでから、もう一度コピーするのがおすすめです。このまま送っても、大丈夫です。`:'この文を、チャットに貼って送ってください。';$('jump').hidden=!no;$('out').showModal();if(!ok){$('ans').focus();$('ans').select()}};
+$('jump').onclick=()=>setTimeout(()=>$('go').scrollIntoView());
+document.querySelectorAll('.vid').forEach(b=>{ioNear.observe(b);ioSeen.observe(b)});requestAnimationFrame(beat);
+// 新しい版に替わったときも、書きかけの答えを残す（K が違う＝前の回の答えなので、使わない）
+const start=d=>{if(d?.K==KEY&&d.S)S=d.S;put()};
+self.claude?.hot?.snapshot?.(()=>({S,K:KEY}));
+self.claude?.hot?.ready?self.claude.hot.ready(start):start(self.claude?.hot?.data);
+}</script></body></html>

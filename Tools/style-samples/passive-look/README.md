@@ -55,7 +55,7 @@ node Tools/style-samples/passive-look/src/run.cjs <絵> <出す場所>
 ```
 
 - `src/make-objects.mjs`：物・絵札・コマの下地（`tools/card-art/` の道具を使う）
-- `src/make-poses.mjs`：キリの姿（`src/client/rig.ts` の骨組みを使う）
+- `src/make-poses.mjs`：キリの姿（`src/client/rig.ts` の骨組みを使う。2026-12-26 にゲームのキリの絵が替わったので、作り直すと、見本とは違う新しい絵のキリになる）
 - `src/make-scenes.mjs` と `src/scenes/`：背景（`tools/make-event-art.mjs` の道具を使う）
 - `src/samples.ts`：5案の画面の組み立て。`src/run.cjs`：本物の画面に重ねて撮る
 
