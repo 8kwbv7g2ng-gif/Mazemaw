@@ -693,7 +693,8 @@ function battleHtml(pl: number = ME): string
     const s = b.st[pl], blk = s?.block ?? 0, en = s?.energy ?? 0, myHp = b.hp[pl] ?? 0;
     const actX = prefs.left ? SIZE.stageW - ACT_LEFT - ACT_W : ACT_LEFT;
     const orbX = prefs.left ? SIZE.stageW - ORB_LEFT - HUD.orb : ORB_LEFT, preview = ro ? "" : mergePreview(b, pl);      // できあがりの見本が出ている間は、同じ場所の「2つの道具」を出さない
-    return hud(b) + heroHtml(run.members[pl]?.char ?? "") + (isCaged(b, pl) ? cageHtml(HUD.heroMid) : "") +
+    const caged = isCaged(b, pl);
+    return hud(b) + (caged ? cageHtml(HUD.heroMid, "back") : "") + heroHtml(run.members[pl]?.char ?? "") + (caged ? cageHtml(HUD.heroMid, "front") : "") +
         selfHtml(b, pl, myHp, blk, ro ? nameOf(pl) : "あなた") + energyOrb(en, orbX) + pilesHtml(s?.draw.length ?? 0, discOf(s).length, orbX + HUD.orb / 2, actX + ACT_W / 2) +
         (ro ? "" : skillHtml(b, pl)) + foesHtml(b, pl) + (preview ? "" : toolsHtml(b, targetFoe(b), !ro && !s?.done)) +
         summonsHtml(b) +

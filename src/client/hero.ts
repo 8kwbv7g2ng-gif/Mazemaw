@@ -155,7 +155,7 @@ function rigLoop(now: number): void
         if (gaps.length >= 20)
         {
             const mid = gaps.sort((a, b) => a - b)[10] as number, cv = rig.canvas;
-            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); }
+            if (mid > FRAME_MS + SLOW_MS && !cv.dataset.small) { cv.dataset.small = "1"; cv.width = Math.round(cv.width / 2); cv.height = Math.round(cv.height / 2); rig.draw(); }      // 大きさを変えると絵が消えるので、すぐに描き直す（変更前は、次のこままで、キャラが一瞬消えた）
             gaps = [];
         }
     }

@@ -315,6 +315,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 .btn.tool[data-act=noop]{pointer-events:none}
 /* 影は飾りではなく、明るい背景の上で、骨の棒の形が見分けられるようにするため */
 .cage{pointer-events:none;filter:drop-shadow(0 3px 4px var(--dark))}
+/* 後ろの棒は暗くして、奥にあることを見せる。手前の棒は、キャラ（.hero.rig は1、ジャックは6）と同じ重なりにして、あとに置いた分だけ手前に出す（上げすぎると、影が下の体力の棒にかかる） */
+.cage.back{filter:brightness(.62)}.cage.front{z-index:1}.hero[data-char="jack"]~.cage.front{z-index:6}
 
 /* ボタンで使うパッシブ */
 /* 2行の文字が、石板の溝の中に収まる大きさ（変更前は 高さ40・行の間 1.15）。下は、足もとの効果（top 260）の手前まで */
