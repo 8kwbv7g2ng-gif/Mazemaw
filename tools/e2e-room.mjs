@@ -106,6 +106,14 @@ try
     ok("選んだキャラが、両方の部屋の画面に出る", true);
     if (process.env.SHOTS) await host.page.screenshot({ path: process.env.SHOTS + "/room-lobby.png" });
 
+    // テストプレイを入れた人は、解放していないキャラも部屋で選べる（ホストの側にも、そのキャラが出る）。確かめたら、ジャックに戻す
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=set]", F); await guest.page.click("[data-card=play]", F); await guest.page.click("[data-set=test][data-i='1']", F); await guest.page.click("[data-do=close]", F);
+    await guest.page.click("[data-act=char][data-id=zakuro]", F); await guest.page.click("[data-act=charok]", F);
+    for (const u of [host, guest]) await u.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト（ザクロ）"), null, { timeout: 15000 });
+    ok("テストプレイを入れたゲストは、解放していないキャラを選べて、ホストの部屋にも出る", true);
+    await guest.page.click("[data-act=chars]", F); await guest.page.click("[data-act=char][data-id=jack]", F); await guest.page.click("[data-act=charok]", F);
+    await host.page.waitForFunction(() => document.querySelector(".over")?.textContent.includes("ゲスト（ジャック）"), null, { timeout: 15000 });
+
     await host.page.click("[data-act=go]", F);
     // 始めると、まず自分のパッシブを選ぶ。先に選んだ人から地図に出る
     for (const u of [host, guest]) await u.page.waitForFunction(() => document.getElementById("stage").dataset.screen === "passive", null, { timeout: 15000 });

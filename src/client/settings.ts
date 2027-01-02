@@ -11,6 +11,7 @@ export interface Prefs
     play: number; end: number; left: boolean;
     help: boolean; speed: number; color: boolean;
     turn: number; watch: boolean;
+    test: boolean;      // テストプレイ：解放していないキャラも選べる（確かめ用）
 }
 export type PrefKey = keyof Prefs;
 
@@ -22,6 +23,7 @@ export const START: Readonly<Prefs> = {
     play: 0, end: 1, left: false,
     help: true, speed: 1, color: false,
     turn: 1, watch: false,
+    test: false,
 };
 
 /** 選ぶ設定の番号。app.ts などで、数字のまま比べないように名前を付ける */
@@ -68,6 +70,7 @@ export const CATEGORIES: readonly Category[] = [
         { key: "left", kind: "toggle", label: "左きき用の並び", help: "戦いの、合成とターン終了のボタンを、左に置く" },
         { id: "keys", kind: "open", label: "キーの一覧", text: "見る", help: "パソコンのキーボードで使えるキー", wait: "まだ使えない：いま使えるキーは、設定を開く・閉じる Esc だけ" }] },
     { id: "play", name: "遊び方", icon: "scroll", hint: "薄い項目は、これから使えるようになる", rows: [
+        { key: "test", kind: "toggle", label: "テストプレイ", help: "オン：解放していないキャラも、選んで遊べる（確かめ用）" },
         { key: "help", kind: "toggle", label: "説明の文", help: "オフにしても、光る印と「受けるダメージ」は残る", wait: "まだ使えない：練習の戦いと説明の文ができたら、使えるようになる" },
         { key: "speed", kind: "pick", label: "戦いの速さ", options: ["ゆっくり", "ふつう", "はやい"], help: "攻撃などの動きの速さ。自分の画面だけに効く", wait: "まだ使えない：全員の動きができてから" },
         { key: "color", kind: "toggle", label: "色を形でも示す", help: "攻撃・守り・仲間を、色だけでなく形の印でも見分ける", wait: "まだ使えない：形の印を描いてから" },
