@@ -138,10 +138,12 @@ const tests = {
     },
     async burst()
     {
-        const max = 40 + UP[1], p = await open("burst"), bar = () => p.evaluate(() => document.querySelector(".hp.big:not(.foe) span")?.textContent ?? ""), was = await bar(), b = await (await p.$(".card.hand")).boundingBox();
-        await p.mouse.move(b.x + 25, b.y + 60); await p.mouse.down(); await p.mouse.move(610, 150, { steps: 8 }); await p.mouse.up(); let s = was;      // 持ち上げて出す（押して出すと、2回めの押しで、勝つ所の見せ方をとばしてしまう）
-        for (const t = Date.now(); Date.now() - t < 6000 && s === was; s = await bar()) await p.waitForTimeout(50);
-        const lost = Number(saves.burstBy); ok("最後の敵がはじけて勝つとき、上限が増えていても、減った分だけ減って見える", was === max + "／" + max && s === (max - lost) + "／" + max, was + " → " + s); await shot(p, "burst");
+        const max = 40 + UP[1], left = max - Number(saves.burstBy), p = await open("burst");
+        // 体力の棒の数を、変わるたびに、画面の中で書きとめる（外から何度も見にいくと、機械が混んでいるときに、途中の数を見のがす）
+        await p.evaluate(() => { const now = () => document.querySelector(".hp.big:not(.foe) span")?.textContent ?? "", seen = window.seenHp = [now()]; new MutationObserver(() => { if (now() !== seen.at(-1)) seen.push(now()); }).observe(document.querySelector("#stage"), { childList: true, subtree: true, characterData: true }); });
+        await p.click(".card.hand >> nth=0", F); await p.waitForTimeout(900); await shot(p, "burst");      // 1回だけ押す（play は、出るまで押すので、2回めの押しで、勝つ所の見せ方をとばしてしまう）
+        await until(p, x => x.screen !== "battle", 8000); const s = (await p.evaluate(() => window.seenHp)).filter(x => x).join(" → ");
+        ok("最後の敵がはじけて勝つとき、上限が増えていても、減った分だけ減って見える", s === max + "／" + max + " → " + left + "／" + max, s);
     },
     async skip()
     {
