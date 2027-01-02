@@ -1,8 +1,8 @@
 import floors from "../../data/floors.json";
-import { Battle, allDone, bossBody, cardStop, defeated, foeCount, foeHp, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, useBattleItem, usePassive, cardCost, ghostOf } from "./battle";
+import { Battle, allDone, bossBody, cardStop, defeated, foeCount, foeHp, endRound, endTurn, mergeInHand, playCard, pickFoe, foeHps, useBattleItem, usePassive, canPay, payLack, ghostOf, healUp } from "./battle";
 import { ACTIVES, ActiveFx, activesOf, maxHpOf, passiveDef, passiveSum } from "./passives";
-import { MERGE_NO, baseName, canMerge, doneText, effDef, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
-import type { Card } from "./cards";
+import { MERGE_NO, baseName, canMerge, doneText, effDef, healText, isAttack, mergeAt, mergeText, upgradeCard, upgradeText } from "./cards";
+import type { Card, CardDef } from "./cards";
 import { bossHpAfterLoss } from "./enemies";
 import { allDown } from "./run";
 import { CURSED_CHEST_ID, CURSED_CHEST_PERCENT, TIE_PERCENT, cardLabel, choiceBlock, eventDef, eventsFor, outcomeText, runChoice, runSteps, tieOf } from "./events";
@@ -11,7 +11,7 @@ import { fxName, fxText } from "./skills";
 import { gearDef, isBattleUse, perkSum } from "./gear";
 import { dotDamage } from "./pressure";
 import { gainCoin, income, openShop, buy, sell, currencyName } from "./shop";
-import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, startBossBattle, startSoloBattle, trapHit } from "./run";
+import { Member, PendingEvent, Run, addCard, battleOf, canFight, gainRelic, joinRunBattle, nextBattleRound, nextFloor, pendingFloor, pickPassive, restHeal, restPay, restUpgrade, withRng, keepMerged, keepsMerged, offerKeep, rewardChoices, settleBattle, settleCoin, startBossBattle, startSoloBattle, trapHit } from "./run";
 import { POT_ID } from "./map";
 import { actsOf, allFled, lostHp, stateOf, stolenFrom, traitOf } from "./traits";
 import { MEMO_MARKS, MemoMark, enterShop, finishBoss, farMoves, finishEvent, markTrod, move, nextRound, publicView, itemTargets, reach, retreat, spectators } from "./floor";
@@ -87,7 +87,11 @@ function syncCarried(run: Run): void
 export function applyAction(run: Run, p: number, a: Action): ActResult
 {
     const r = applyInner(run, p, a);
-    if (r.ok) { syncCarried(run); markTrod(run.floor); }
+    if (r.ok)
+    {
+        syncCarried(run); markTrod(run.floor);
+        for (const b of [run.boss, ...Object.values(run.solo)]) if (b) settleCoin(run, b);
+    }
     return r;
 }
 
@@ -276,7 +280,8 @@ export function cardRefusal(b: Battle, p: number, i: number): string
     if (stop === "lull") return "眠くて、この番は、もうカードを出せない。ターン終了を押そう。";
     if (stop === "name") return "「" + baseName(c as Card) + "」は、名前を刻まれたので、この番は使えない。" + (c?.id === undefined && !c?.n ? "合成すると名前が変わって、使える。" : "");
     if (stop === "lure") return "さそい灯に目をうばわれている。番の最初の1枚は、攻撃のカードだけ。";
-    return c && s.energy < cardCost(b, p, c) ? "エネルギーが足りない。ターン終了を押そう。" : "";
+    const lack = c ? payLack(b, p, c) : "";                                 // エネルギー・コイン・守り・成功率が足りない
+    return lack ? lack + "。" + (s.hand.some(x => canPay(b, p, x) && !cardStop(b, p, x)) ? "" : "ターン終了を押そう。") : "";      // ほかに出せるカードがあるのに「ターン終了を」と言うと、損をさせてしまう
 }
 
 /** 最後の敵が、倒れるときにはじけた（ふくれ胞子）こと。戦いが終わると、戦いの記録ごと消えて、体力が減ったわけが分からなくなるので、結果（Note の boom と文）に入れておく */
@@ -293,7 +298,7 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const s = b.st[p], why = cardRefusal(b, p, i);
     if (!s || why) return no(why);
     const c = s.hand[i];
-    const was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c));
+    const was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c)), up = healUp(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
     const lost = was.map((h, k) => (h > 0 ? lostHp(b, k, h) : 0)), dealt = lost.reduce((n, x) => n + x, 0), def = effDef(c);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
@@ -302,14 +307,26 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
         if (!defeated(b) && allDone(b)) return resolveRound(run, b, p);
     }
     const crit = dealt > 0 && s.pst?.crit ? "大当たり！ " : "";           // 強運：ダメージが2倍になった
-    const text = dealt > 0 ? crit + "－" + dealt : s.block > g0 ? "守り ＋" + (s.block - g0) : def ? def.name : "";
+    const miss = !!def?.gamble && !!s.pst?.missed, gotG = s.block > g0 ? "守り ＋" + (s.block - g0) : "", luckText = def?.gamble ? luckSay(def, !miss) : "", redo = s.pst?.redo ? "振り直した！ " : "";
+    const gold = b.coinGain?.[p] ?? 0, goldText = gold ? "　" + currencyName + " " + (gold > 0 ? "＋" : "－") + Math.abs(gold) : "";      // 増えた・払ったコイン（パッシブの分も）。財布の数は、上の帯で変わる
+    const text = dealt > 0 ? crit + "－" + dealt : gotG || (miss ? "はずれ…" : def?.gamble && !isAttack(c) ? "当たり！" : def ? def.name : "");      // はずれた攻撃は「はずれ…」（変更前は、カードの名前が、敵の所に浮かんだ）
     const foes = lost.flatMap((x, k) => (x > 0 ? [k] : [])).sort((x, y) => Number(y === aim) - Number(x === aim));
     const full = s.pst?.full && !defeated(b) ? "手札がいっぱい（" + floors.player.handMax + "枚まで）　" : "";      // 頭に置く。後ろだと、説明の長いカードで帯からはみ出して読めない
-    const note: Note = { msg: full + (def ? def.name + "：" : "") + (dealt > 0 ? crit + dealt + " ダメージ！" : s.block > g0 ? "守り ＋" + (s.block - g0) : def?.gamble && c.a ? "はずれ…" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : def ? doneText(def.text) : "") + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && c.a) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
+    const out = s.pst?.auto ?? [], auto = !def?.autoplay ? "" : out.length ? out.map(x => "「" + cardLabel(x) + "」").join("") + "が出た！ " : "攻撃カードが、もう残っていなかった。";      // 狂乱：何が出たかを言う（狙いも中身も選べないので、言わないと何が起きたか分からない）
+    const said = def ? healText(def.text, def, up) : (c.g > 0 ? "{g}。" : "") + (c.a > 0 ? "{a}。" : "");      // ふつうの「防御」などは文を持たないので、形だけ渡す。渡さないと、守りを得られない番に出したとき、何も起きなかった理由が出ない
+    const note: Note = { msg: full + (def ? def.name + "：" : "") + auto + redo + (dealt > 0 ? crit + dealt + " ダメージ！" : miss ? "はずれ…" + (gotG && " " + gotG) : gotG ? gotG : def?.gamble ? "当たり！" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : auto ? "" : doneText(said)) + luckText + goldText + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && isAttack(c) && !gotG) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
     const boom = boomOf(b);
     if (boom) { note.msg += "　" + boom.text; note.boom = boom.n; }
     if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + (boom ? boom.text + "。" : "") + got; }
     return yes(note);
+}
+
+/** 運まかせの、当たり・はずれで起きたことの文（ダメージ・守り・コインは、数が別に出るので入れない）。カードの文には、両方が書いてあって、どちらが起きたか分からないため */
+function luckSay(def: CardDef, hit: boolean): string
+{
+    const x: { draw?: number; energy?: number; luck?: number; hold?: boolean } = (hit ? def.onHit : def.onMiss) ?? {};
+    const say = (x.draw ? "カードを" + x.draw + "枚引いた。" : "") + (x.energy ? "エネルギー" + x.energy + "を得た。" : "") + (x.luck ? "成功率＋" + x.luck + "％。" : "") + (x.hold ? "次の番、手札に戻る。" : "");
+    return say ? " " + say : "";
 }
 
 function doMerge(run: Run, p: number, i: number, j: number): ActResult
@@ -388,7 +405,7 @@ function resolveRound(run: Run, b: Battle, p: number): ActResult
 /** 戦いに勝った。ひとりの戦いならご褒美の選びへ、ボス戦なら階の終わり。返すのは、手に入れた物の文（ボス戦は空） */
 function win(run: Run, b: Battle): string
 {
-    for (const q of b.ps) { const n = b.coinGain?.[q] ?? 0; if (n > 0) gainCoin(run, q, n); const m = run.members[q]; if (m && b.gl?.[q]) m.gl = Math.min(30, (m.gl ?? 0) + (b.gl[q] as number)); if (m && b.gx?.[q]) m.gx = true; }        // カードで増えたコイン（金のさいころ・福の神）
+    for (const q of b.ps) { const m = run.members[q]; if (m && b.gl?.[q]) m.gl = Math.min(30, (m.gl ?? 0) + (b.gl[q] as number)); if (m && b.gx?.[q]) m.gx = true; }
     const fs = run.floor;
     if (b.kind === "boss")
     {
@@ -400,8 +417,7 @@ function win(run: Run, b: Battle): string
         run.solo = {}; run.ev = {}; run.after = {};    // 階が終わった。途中だった出来事は、そのまま閉じる
         return "";
     }
-    const p = b.ps[0] as number, m = run.members[p] as Member, stolen = Math.min(m.coin, stolenFrom(b, p)), taken = stolen ? stolen + " " + currencyName + "をぬすまれた。" : "";
-    m.coin -= stolen;                                                       // 逃げた敵が持っていった分（倒した敵の分は、カードのコインといっしょに、上で返っている）
+    const p = b.ps[0] as number, m = run.members[p] as Member, stolen = stolenFrom(b, p), taken = stolen ? stolen + " " + currencyName + "をぬすまれた。" : "";      // 逃げた敵が持っていった分。財布からは、ぬすまれたときに、もう引いてある
     if (allFled(b))                                                         // 1体も倒せずに、逃げられた：ごほうびは無く、マスは済みになる
     {
         settleBattle(run, b, true);
@@ -415,7 +431,7 @@ function win(run: Run, b: Battle): string
     if (m.hp > 0) m.hp = Math.min(maxHpOf(m), m.hp + perkSum(m, "winHeal"));   // 傷薬の瓶・涙じみの杖など
     // レリックは最後に引く。いま落ちた金の指輪などが、この勝ちから効いてしまわないように
     const relic = withRng(run, rng => rng.int(100)) < RELIC_DROP_PERCENT ? gainRelic(run, p) : undefined;
-    const coin = base + Math.max(0, b.coinGain?.[p] ?? 0) + passiveSum(m.passives, "winCoin");      // カードとパッシブで増えた分（上でもう渡した）も入れた、この戦いの合計
+    const coin = base + passiveSum(m.passives, "winCoin");      // 勝ったことでもらう分だけ。戦いの中でカードが増やしたコインは、そのとき財布に入れて、もう見せている（変更前は、ここにまとめて入れた）
     run.ev[p] = { type: "reward", choices, back: [...(fs.pos[p] as [number, number])] as [number, number], coin, ...(relic ? { relic: relic.id } : {}) };
     const prize = b.prize ? outcomeText(runSteps(run, p, b.prize)) : "";                            // イベントの戦いの分
     if (prize) (run.ev[p] as PendingEvent).extra = prize;

@@ -27,14 +27,14 @@ try
     await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" });
     await page.addScriptTag({ path: join(tmp, "c.js") });
     if (shots) mkdirSync(shots, { recursive: true });
-    // 合成0〜2回、武器・防具の＋なし・ありの、6通りで調べる
-    for (const n of [0, 1, 2]) for (const plus of [0, 12])
+    // 合成0〜2回、武器・防具の＋なし・あり（ありのときは、運まかせの成功率も、いちばん長い100にする）の、6通りで調べる。big＝ご褒美などで出る大きいカード（字の大きさの決まりが別なので、手札の大きさと両方を見る）
+    for (const big of ["", " bigs"]) for (const n of [0, 1, 2]) for (const plus of [0, 12])
     {
-        const got = await page.evaluate(async ({ n, plus }) =>
+        const got = await page.evaluate(async ({ n, plus, big }) =>
         {
             const C = window.CARDS, stage = document.getElementById("stage"), grow = v => Math.round(v * 1.5 ** n);
             const list = [...C.CARD_DEFS.map(d => ({ id: d.id, a: grow(d.a), g: grow(d.g), n })), { a: grow(6), g: 0, n }, { a: 0, g: grow(5), n }, { a: grow(6), g: grow(5), n }];
-            stage.innerHTML = '<div class="cards" style="position:absolute;left:0;top:0;width:1600px;background:var(--dark);z-index:50">' + list.map(c => '<div class="one">' + C.cardHtml(c, 0, false, { left: 0, top: 0, ba: plus, bg: plus }) + "</div>").join("") + "</div>";
+            stage.innerHTML = '<div class="cards" style="position:absolute;left:0;top:0;width:1600px;background:var(--dark);z-index:50">' + list.map(c => '<div class="one' + big + '">' + C.cardHtml(c, 0, false, { left: 0, top: 0, ba: plus, bg: plus, pct: plus ? 100 : undefined }) + "</div>").join("") + "</div>";
             stage.style.cssText += ";overflow:visible;transform:none;position:absolute;left:0;top:0";      // 舞台の枠で切れないように（この点検の間だけ）
             await document.fonts.ready;
             const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
@@ -69,9 +69,9 @@ try
                 if (say.length) bad.push(at(".nm").textContent + "（" + (t?.textContent ?? "") + "）：" + say.join("／"));
             });
             return { bad, sizes, count: list.length };
-        }, { n, plus });
-        total += got.count; bad.push(...got.bad.map(t => "合成" + n + "・＋" + plus + "　" + t)); for (const k in got.sizes) sizes[k] = (sizes[k] ?? 0) + got.sizes[k];
-        if (shots && !plus) await page.screenshot({ path: shots + "/cards-" + n + ".png", fullPage: true });
+        }, { n, plus, big });
+        total += got.count; bad.push(...got.bad.map(t => (big ? "大きいカード・" : "") + "合成" + n + "・＋" + plus + "　" + t)); for (const k in got.sizes) sizes[k] = (sizes[k] ?? 0) + got.sizes[k];
+        if (shots && !plus && !big) await page.screenshot({ path: shots + "/cards-" + n + ".png", fullPage: true });
     }
 }
 finally { await browser.close(); web.close(); }

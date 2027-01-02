@@ -3,7 +3,7 @@ import { CARD_DEFS, type PetHit } from "../core";
 import { BEAST, REEL } from "./skin";
 
 /** 絵のある召喚獣の名前。data に新しい召喚獣を足したら、ここと beast.ts の絵にも足す（tests/client/beast.test.ts が、足し忘れを見つける） */
-export const BEASTS = ["子狼", "大鷲", "亀", "鳥", "森の主", "天翔ける王", "守護獣", "亡霊", "笛の獣"] as const;
+export const BEASTS = ["子狼", "大鷲", "亀", "鳥", "森の主", "天翔ける王", "守護獣", "亡霊", "笛の獣", "子蛇"] as const;
 export type Beast = typeof BEASTS[number];
 
 /** 何体いるかで、立つ場所と大きさを変える [まん中 x, 上の端 y, 幅] */

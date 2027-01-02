@@ -23,6 +23,8 @@ try
 {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
+    // 毎回同じ種で始める（カードの配り方も同じになる）。変更前は毎回ちがう種だったので、100回に1回ほど、最初の手札に守りのカードが1枚も無く、下の「2回押す」で押すカードが見つからずに止まった
+    await page.addInitScript(() => { const real = crypto.getRandomValues.bind(crypto); crypto.getRandomValues = a => { real(a); if (a instanceof Uint32Array) a.fill(1); return a; }; });
     const load = async () => { await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "load" }); await page.waitForTimeout(300); };
     const ev = f => page.evaluate(f), screen = () => ev(() => document.getElementById("stage").dataset.screen);
     const tap = s => page.click(s, F), tip = () => ev(() => document.querySelector(".settip").textContent);

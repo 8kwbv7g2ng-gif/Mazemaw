@@ -17,7 +17,7 @@ export function traitFight(id: string, seed: number): TraitFight
     const e = foeDef(id)!, log: number[][] = [], boss = bossFloor(id), floor = boss >= 0 ? boss : FLOORS.findIndex(f => enemiesFor(f).some(x => x.id === id));
     const b: Battle = boss >= 0 ? newBossBattle(boss, 1, [0], e) : newBattle("solo", e, [0], FOE_PCT[Math.min(floor, 1)]);
     if (e.pair || MATE[id]) { const mate = foeDef(MATE[id] ?? e.pack ?? "a20")!; b.mobs = [{ id: mate.id, name: mate.name, max: mate.max, hp: mate.max, pat: mate.pat.map(x => [x[0], x[1]]) } satisfies Foe]; }
-    if (e.trait?.k === "thief") b.purse = { 0: 50 };                                        // ぬすまれるコイン
+    if (e.trait?.k === "thief") b.coinGain = { 0: 50 };                                      // ぬすまれるコイン
     const r = runFight(seed, starterDeck(), b, HP[Math.min(floor, 1)], log);
     return { id, seed, ...r, log };
 }

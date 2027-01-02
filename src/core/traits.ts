@@ -4,7 +4,7 @@
 // 強みの無い敵（3階の敵、floors.json の仮の敵）は、どの関数も、強みを足す前と同じ結果になる。
 // ここには、入口と、1階の敵の強みを置く。2階の敵の強みは traits2.ts、型と共通の道具は foekit.ts
 import type { Battle, Foe, PlayerBattle, Target } from "./battle";
-import { Card, junkCard, roundHalfUp } from "./cards";
+import { Card, isAttack, junkCard, roundHalfUp } from "./cards";
 import { FoeDef, Trait, foeDef } from "./enemies";
 import { alive, allFoes, defeated, foeHp, foeSt, liveFoes, loseHp } from "./field";
 import { FoeAct, FoeState, HurtBy, News, REST, TraitView, age, graded, bornFoe, byHp, isHit, nip, part, plain, plainAct, rowName, say, scaled, share, stateOf, stepOf, total, traitOf } from "./foekit";
@@ -113,8 +113,8 @@ export function actsOf(b: Battle, i: number): FoeAct[]
     const lamp = lampOf(b, i), weak = (st.weak ?? 0) > 0, calm = f.t?.calm === b.turn;
     return (f.t?.twice === b.turn ? list.concat(encore(b, i, list)) : list).map(a =>
     {
-        const d = a.dmg > 0 && lamp > 0 ? a.dmg + Math.max(1, roundHalfUp(lamp / a.n)) : a.dmg;          // 灯りの分は、何回も当てる攻撃では、分けて足す（1回ごとに全部足すと、強くなりすぎる）
-        return { ...a, dmg: weak ? weaken(d) : d, ...(calm && a.big ? { big: false, name: rowName(b, i) } : {}) };      // 弱体＝弱まる
+        const d = a.dmg > 0 && lamp > 0 ? a.dmg + Math.max(1, roundHalfUp(lamp / a.n)) : a.dmg, full = weak ? weaken(d) : d;          // 灯りの分は、何回も当てる攻撃では、分けて足す（1回ごとに全部足すと、強くなりすぎる）
+        return { ...a, dmg: b.half ? Math.floor(full / 2) : full, ...(calm && a.big ? { big: false, name: rowName(b, i) } : {}) };      // 弱体＝弱まる／half＝母なる壁（カード）で、半分になっている番
     });
 }
 /** 帰らずの運び屋：この番に選べる2つの道具を、それぞれ使ったときの行動（0＝1つめ、1＝2つめ）。選べない敵なら空 */
@@ -344,7 +344,8 @@ function joinFoes(b: Battle): void
     if (c.weak) a.weak = Math.max(a.weak ?? 0, c.weak);
     if (c.stun) a.stun = Math.max(a.stun ?? 0, c.stun);
     if (c.vuln) a.vuln = (a.vuln ?? 0) + c.vuln;
-    delete c.bleed; delete c.poison; delete c.weak; delete c.stun; delete c.vuln; delete c.vulnNext;
+    if (c.curse) a.curse = (a.curse ?? 0) + c.curse;
+    delete c.bleed; delete c.poison; delete c.weak; delete c.stun; delete c.vuln; delete c.vulnNext; delete c.curse;
     o.hp = 0; o.gone = true;
     say(b, { k: "join", i });
 }
@@ -373,6 +374,10 @@ export const grabCost = (b: Battle, p: number): number => liveFoes(b).filter(i =
 
 // ---- 人の番のあいだ ----
 
+/** かがり火の巨像が半分になって、床が燃えているか */
+const burning = (f: Foe): boolean => traitOf(f)?.k === "fires" && !!f.t?.half;
+/** カードを1枚出すたびに、燃える床で減る体力（出す前に、手札の数を出すため） */
+export const floorHurt = (b: Battle): number => liveFoes(b).filter(i => burning(foeHp(b, i))).length;
 /** カードを出したとき（効果の前）：錠の順番、鐘の枚数、燃える床 */
 export function noteCard(b: Battle, p: number, c: Card): void
 {
@@ -384,11 +389,11 @@ export function noteCard(b: Battle, p: number, c: Card): void
         if (tr.k === "lock" && (t.lock ?? 0) < 3)
         {
             const now = t.lock ?? 0;
-            if (now === 1 ? c.g > 0 : c.a > 0) t.lock = now + 1;                                // 攻撃 → 守り → 攻撃
+            if (now === 1 ? c.g > 0 : isAttack(c)) t.lock = now + 1;                                // 攻撃 → 守り → 攻撃
             if (t.lock === 3) say(b, { k: "open", i });
         }
         if (tr.k === "bell") { t.cards = (t.cards ?? 0) + 1; if (t.cards >= (tr.n ?? 1)) { t.cards -= tr.n ?? 1; t.ring = true; say(b, { k: "ring", i }); } }
-        if (tr.k === "fires" && t.half) { const n = loseHp(b, p, 1); if (n) say(b, { k: "floor", i, p, n }); }
+        if (burning(f)) { const n = loseHp(b, p, 1); if (n) say(b, { k: "floor", i, p, n }); }
         note2(b, i, p, c, tr, t);
     }
 }
@@ -428,8 +433,8 @@ export function beforeHit(b: Battle, i: number, a: FoeAct): void
 /** 手札の左はしを食べる。食べられたら true。さいごの攻撃カードは食べない（食べられると、もう攻撃できず、倒してカードを取りもどすこともできなくなる） */
 function swallow(b: Battle, i: number, p: number): boolean
 {
-    const s = b.st[p] as PlayerBattle, f = foeHp(b, i), few = s.hand.concat(s.draw, s.disc, s.spent ?? []).filter(c => c.a > 0).length <= 1;
-    const at = s.hand.findIndex(c => !isJunk(c) && !(few && c.a > 0)), c = s.hand[at];
+    const s = b.st[p] as PlayerBattle, f = foeHp(b, i), few = s.hand.concat(s.draw, s.disc, s.spent ?? [], s.held ?? []).filter(isAttack).length <= 1;
+    const at = s.hand.findIndex(c => !isJunk(c) && !(few && isAttack(c))), c = s.hand[at];
     if (!c) return false;
     s.hand = s.hand.filter((_, k) => k !== at);
     f.ate = [...(f.ate ?? []), { p, c: plain(c) }];

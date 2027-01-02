@@ -1,12 +1,13 @@
 /**
  * 強さの試算（カード・パッシブ・敵）。本物のルールで、機械にたくさん遊ばせる。
  *   npm run balance -- runs  [--players 1,2,3,4] [--skill mid,good] [--n 400] [--foe 100]   最初から最後まで遊んだときのクリア率（--chars でキャラごと、--only kiri,jack でそのキャラだけ。--until 1 で、1階だけを速く。--foes で、1階で会った相手ごとの結果。--wear w5,a6 で、全員がはじめから武器 w5・防具 a6 を着け、買い替えない。無しは -）
- *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）
+ *   npm run balance -- cards [--n 60] [--only k1,k2]                                        カード1枚ごとの強さ（ふつうの攻撃カードなら何点ぶんか）。--plus 1 なら、1回合成した形で測る（山札に足す枚数は --copies。もとは2枚）。--runs 100 なら、それを1枚はじめから持って、最初から最後まで遊んだときのクリア率
  *   npm run balance -- passives [--n 120]                                                   パッシブ1つごとの強さ
  *   npm run balance -- gear [--n 120] [--only w15,a13]                                      武器・防具1つごとの強さ（ふつうの「攻撃＋」なら、いくつ分か）。--runs 300 なら、それだけを着けて、最初から最後まで遊んだときのクリア率
  *   npm run balance -- foes [--n 40] [--floor 1] [--skill mid] [--group] [--old]           敵1体ごとの手ごわさ（--group で、その敵が入った群れ。--old で、入れかえる前の1・2階の敵）
  *   npm run balance -- bosses [--n 60] [--floor 2] [--players 1,2,3,4] [--only z21] [--cache f]   ボス1体ごとの手ごわさ。通しで遊んで、その階のボスに会った所の状態を集め、そこから、どのボスとも1回ずつ戦う（--cache で、集めた状態をファイルに取っておくと、数値を変えながら速く測れる）
- *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか
+ *   npm run balance -- engine [--n 60]                                                      引く・エネルギーのカードばかり集めて、1番が終わらなくなるか（--plus 2 なら、全部を2回合成した形で）
+ * runs・cards に --build self を付けると、そのキャラのビルド（data/characters.json の build）のカードを先に取って、デッキを組む（--build kiri なら、だれでもキリのビルドを組む）。
  * どれも --patch ファイル で「数値を変えたら」を試せる（data/ は変えない）。--out ファイル で、細かい結果を JSON に書く。
  * 種が決まっているので、同じ指定なら、いつも同じ結果になる。
  */
@@ -16,10 +17,10 @@ import { cpus } from "node:os";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SKILLS, fight } from "./bot";
-import { FightLog, Rating, RunLog, playRun, rate } from "./run";
+import { BUILD_FIRST, FightLog, Rating, RunLog, buildSet, playRun, rate } from "./run";
 import { applyPatch, readPatch } from "./patch";
 import {
-    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, bossesFor, foeDef, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions,
+    Battle, CARD_DEFS, CHARACTERS, Card, CardDef, PASSIVES, Rng, beginRound, canPay, cardCost, cardDef, cardsForChar, charDef, effDef, endRound, endTurn, enemiesFor, floorEnemy, bossesFor, foeDef, joinBattle, newBattle, newBossBattle, newSoloBattle, passiveOptions, mergeCard,
     GearDef, allFoeDefs, battlePerks, bonusOf, effectText, newRun, type Run, startBossBattle, startSoloBattle, bossOf, equipPerks, gearDef, gearList, tierOf, playCard, recipeFor, roleCardIds, roundHalfUp, starterDeck, upgradeCard,
 } from "../../src/core/index";
 
@@ -29,10 +30,12 @@ const num = (k: string, d: number): number => Number(opt(k, String(d)));
 const SCALE = [1, 1.4, 1.8];
 const RATING_FILE = "tools/balance/rating.json";
 const rating: Rating = existsSync(RATING_FILE) ? JSON.parse(readFileSync(RATING_FILE, "utf8")) as Rating : {};
+/** --build：そのキャラのビルドのカードを、先に取る（self＝自分のビルド、kiri など＝そのキャラのビルド）。ビルドで組んだときの強さを見るため */
+const BUILD = opt("build", "");
 const mean = (l: number[]): number => l.reduce((n, x) => n + x, 0) / Math.max(1, l.length);
 
 // ---- 挑戦を最初から最後まで ----
-interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[]; wear?: (string | null)[]; until?: number }
+interface RunJob { t: "run"; players: number; skill: string; seed: number; chars?: string[]; wear?: (string | null)[]; gift?: Card[]; until?: number }
 // ---- 1つの戦いだけで比べる ----
 /** 比べるための戦いの条件。階・役割・相手・種が同じなら、足すカード／パッシブ以外は、すべて同じになる */
 interface FightJob { t: "fight"; key: string; floor: number; char: string; mate: string; boss: boolean; seed: number; add: Card[]; pas?: string; bare?: boolean; patch?: { id: string; set: Record<string, unknown> }; wear?: Wear }
@@ -51,11 +54,11 @@ type Job = RunJob | FightJob | FoeJob | ReachJob | BossJob;
 const PICKS = [3, 8, 13], WEAPON = [0, 2, 3], ARMOR = [0, 1, 2], UPS = [1, 3, 5], HP = [34, 32, 32];   // その階に来たころの、おおよその持ち物（通しの試算の平均から）
 function deckFor(char: string, floor: number, rng: Rng): Card[]
 {
-    const d = starterDeck(charDef(char)?.role);
+    const d = starterDeck(charDef(char)?.role), want = buildSet(char, BUILD), v = (c: Card, sc: number): number => rate(c, rating, sc) + (c.id !== undefined && want.has(c.id) ? BUILD_FIRST : 0);
     for (let k = 0; k < (PICKS[floor] as number); k++)
     {
         const f = k < 3 ? 0 : k < 8 ? Math.min(1, floor) : floor, sc = SCALE[f] as number;
-        const o = cardsForChar(char, 3, sc, rng).sort((x, y) => rate(y, rating, sc) - rate(x, rating, sc));
+        const o = cardsForChar(char, 3, sc, rng).sort((x, y) => v(y, sc) - v(x, sc));
         d.push(o[rng.int(4) ? 0 : 1] as Card);
     }
     for (let k = 0; k < (UPS[floor] as number); k++) upgradeCard(d);
@@ -146,7 +149,7 @@ if (PART)
     if (foe !== 100) applyPatch({ soloHp: [foe, foe, foe], soloHit: [foe, foe, foe], bossHp: [foe, foe, foe], bossHit: [foe, foe, foe] });
     process.on("message", (jobs: Job[]) =>
     {
-        const out = jobs.map(j => (j.t === "foe" ? foeFight(j) : j.t === "reach" ? reach(j) : j.t === "boss" ? bossFight(j) : j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}), ...(j.until ? { until: j.until } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
+        const out = jobs.map(j => (j.t === "foe" ? foeFight(j) : j.t === "reach" ? reach(j) : j.t === "boss" ? bossFight(j) : j.t === "run" ? playRun(j.seed, { players: j.players, skill: SKILLS[j.skill]!, rating, ...(j.chars ? { chars: j.chars } : {}), ...(j.wear ? { wear: j.wear } : {}), ...(j.gift ? { gift: j.gift } : {}), ...(BUILD ? { build: BUILD } : {}), ...(j.until ? { until: j.until } : {}) }) : j.patch ? withPatch(j.patch, () => oneFight(j)) : oneFight(j)));
         process.send!(out);
     });
 }
@@ -193,6 +196,12 @@ async function runs(): Promise<void>
         for (const { r, players } of all) for (const x of r.fights) if (x.floor === num("floor", 1) - 1) { const k = x.kind === "boss" ? "★" + x.foes.split("+")[0] + "・" + players + "人（入ったのは平均{n}人）" : x.foes.includes("+") ? "群れ" + (x.foes.split("+").length) + "体" : x.foes.replace(/[ＡＢＣ]$/, ""); at.set(k, [...(at.get(k) ?? []), x]); }
         for (const [k, l] of [...at].sort((x, y) => mean(x[1].map(z => z.lost)) - mean(y[1].map(z => z.lost)))) console.log("   減 " + mean(l.map(x => x.lost)).toFixed(1).padStart(5) + "　勝 " + (100 * mean(l.map(x => +x.win))).toFixed(0).padStart(3) + "%　" + mean(l.map(x => x.turns)).toFixed(1) + "番　" + k.replace("{n}", mean(l.map(x => x.n)).toFixed(1)) + "（" + l.length + "回）");
     }
+    if (argv.includes("--merges"))                                             // どのカードを、何回合成したか（合成しても得にならないカードは、機械が選ばないので、出てこない）
+    {
+        const n = new Map<string, number>(), name = (k: string): string => k.split("+").map(x => cardDef(x)?.name ?? "ふつうのカード").join("＋");
+        for (const { r } of all) for (const [k, v] of Object.entries(r.merges)) n.set(k, (n.get(k) ?? 0) + v);
+        console.log("合成した回数（" + all.length + "回の挑戦で）：" + [...n].sort((x, y) => y[1] - x[1]).map(([k, v]) => name(k) + v).join(" "));
+    }
     if (argv.includes("--chars"))
     {
         const by: Record<string, { n: number; w: number }> = {}, ps: Record<string, { n: number; w: number }> = {};
@@ -237,11 +246,14 @@ async function bossesAll(): Promise<void>
 function ownersOf(d: CardDef): string[]
 {
     if (d.by) return [d.by];
+    if (BUILD) { const mine = CHARACTERS.filter(c => buildSet(c.id, "self").has(d.id)).map(c => c.id); if (mine.length) return mine; }      // ビルドで測るときは、そのカードをビルドに入れているキャラだけに持たせる
     const roles = [...new Set(CHARACTERS.map(c => c.role))];
     let r = roles.filter(x => roleCardIds(x).includes(d.id) || starterDeck(x).some(c => c.id === d.id));
     if (!r.length) r = roles.filter(x => { const ids = roleCardIds(x); return ids.some(a => ids.some(b => recipeFor({ a: 0, g: 0, n: 0, id: a }, { a: 0, g: 0, n: 0, id: b }) === d.id)); });
     return CHARACTERS.filter(c => r.includes(c.role)).map(c => c.id);
 }
+/** 同じカードを、n 回合成した形（合成すると能力が変わるカードも、数字のあるカードも） */
+const plused = (c: Card, n: number): Card => { let m = c; for (let k = 0; k < n; k++) m = mergeCard(m, c); return m; };
 const PLAIN = [[8, 0], [0, 8], [5, 5], [10, 0], [0, 10]];                           // 効果のない、ふつうのカード（data/cards.json の chestPool）
 /** 測るカード1つ。patch は「数字をこう変えたら」（tune の候補）。無ければ、いまの数字のまま */
 interface Trial { key: string; def: CardDef; patch?: Record<string, unknown> }
@@ -249,7 +261,7 @@ const REF = [2, 6, 10, 15, 21, 30, 45];                                         
 interface Row { key: string; id: string; name: string; cost: number; once: boolean; merge: boolean; eq: number[]; avg: number; raw: number[] }
 async function measure(trials: Trial[], n: number): Promise<{ rows: Row[]; ref: Record<string, number[][]> }>
 {
-    const jobs: FightJob[] = [], copies = num("copies", 2);
+    const jobs: FightJob[] = [], copies = num("copies", 2), plus = num("plus", 0);
     const push = (key: string, chars: string[], mk: (f: number) => Card, patch?: FightJob["patch"]): void =>
     {
         for (let f = 0; f < 3; f++) for (let s = 0; s < n; s++) for (const boss of [false, true])
@@ -264,7 +276,7 @@ async function measure(trials: Trial[], n: number): Promise<{ rows: Row[]; ref: 
     {
         const o = ownersOf(d), a = Number(patch?.a ?? d.a), g = Number(patch?.g ?? d.g);
         groups.set(o.join(), o);
-        push(key, o, f => ({ a: roundHalfUp(a * (SCALE[f] as number)), g: roundHalfUp(g * (SCALE[f] as number)), n: 0, id: d.id }), patch ? { id: d.id, set: patch } : undefined);
+        push(key, o, f => plused({ a: roundHalfUp(a * (SCALE[f] as number)), g: roundHalfUp(g * (SCALE[f] as number)), n: 0, id: d.id }, plus), patch ? { id: d.id, set: patch } : undefined);
     }
     for (const [k, o] of groups) for (const a of REF) push("ref:" + a + ":" + k, o, f => ({ a: roundHalfUp(a * (SCALE[f] as number)), g: 0, n: 0 }));
     if (argv.includes("--plain")) for (const [k, o] of groups) for (const [a, g] of PLAIN) push("plain:" + a + "/" + g + ":" + k, o, f => ({ a: roundHalfUp((a as number) * (SCALE[f] as number)), g: roundHalfUp((g as number) * (SCALE[f] as number)), n: 0 }));
@@ -366,11 +378,28 @@ async function gearRuns(n: number): Promise<void>
     save(rows);
 }
 
+/**
+ * カードを1枚だけ、はじめから持たせて（--plus なら、合成した形で）、1人で最初から最後まで遊ばせたときのクリア率。
+ * 機械は、同じ特別なカードを2枚そろえることが少ないので、「合成できたら、どれだけ楽になるか」は、こうして持たせないと、クリア率に出てこない
+ */
+async function cardRuns(n: number): Promise<void>
+{
+    applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
+    const only = opt("only", "").split(",").filter(x => x), defs = CARD_DEFS.filter(d => !d.retired && !d.starter && (!only.length || only.includes(d.id))), base = new Map<string, number>(), jobs: RunJob[] = [];
+    const push = (chars: string[], gift?: Card): number => { const at = jobs.length; for (let s = 1; s <= n; s++) jobs.push({ t: "run", players: 1, skill: "mid", seed: s + num("seed", 0), chars: [chars[s % chars.length] as string], ...(gift ? { gift: [gift] } : {}) }); return at; };
+    const at = defs.map(d => { const o = ownersOf(d); if (!base.has(o.join())) base.set(o.join(), push(o)); return push(o, plused({ a: d.a, g: d.g, n: 0, id: d.id }, num("plus", 0))); });
+    const res = await pool<RunLog>(jobs), win = (i: number): number => 100 * mean(res.slice(i, i + n).map(r => +r.won));
+    const rows = defs.map((d, i) => ({ id: d.id, name: d.name, merge: !!d.mergeOnly, win: win(at[i] as number), none: win(base.get(ownersOf(d).join()) as number) }));      // none＝同じキャラ・同じ種で、何も足さなかったとき
+    for (const r of [...rows].sort((x, y) => y.win - y.none - x.win + x.none)) console.log((r.id + "　").slice(0, 5) + r.name + "　" + r.win.toFixed(0) + "%（足さないとき " + r.none.toFixed(0) + "%）");
+    console.log("平均　" + mean(rows.map(r => r.win)).toFixed(1) + "%（足さないとき " + mean(rows.map(r => r.none)).toFixed(1) + "%）　" + rows.length + "枚 × " + n + "回");
+    save(rows);
+}
+
 /** 引く・エネルギーのカードだけを狙って集め、1つの番が終わらなくならないか・1番の最大ダメージを見る */
 function engine(): void
 {
     applyPatch(readPatch(argv.includes("--patch") ? opt("patch", "") : undefined));
-    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + 1.1 * ((d.energy ?? 0) + (d.giveEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
+    const n = num("n", 60), want = (c: Card): number => { const d = cardDef(c.id); return d ? (d.draw ?? 0) + (d.drawAttack ?? 0) * 0.9 + (d.drawIfBleed ?? 0) * 0.7 + (d.drawPerBleed ?? 0) * 0.5 + (d.power?.atkDraw ? 2 : 0) + ((d.drawPerBuff ?? 0) + (d.drawPerEnergy ?? 0) + (d.drawPerStatus ?? 0) + (d.drawPerFollow ?? 0) + (d.drawPerHeal ?? 0) + (d.drawPerSummon ?? 0) + (d.drawIfDisc?.n ?? 0) + (d.drawIfPoison ?? 0) + (d.drawIfGamble ?? 0) + (d.drawIfLuck?.n ?? 0) + (d.onHit?.draw ?? 0)) * 0.7 + (d.onMiss?.draw ?? 0) * 0.4 + (d.drawHeal ?? 0) + (d.fromDisc ?? 0) + (d.revive ? 0.5 : 0) + 1.1 * ((d.energy ?? 0) + (d.energyIfBleed ?? 0) + (d.cliff?.energy ?? 0) * 0.5 + (d.giveEnergy ?? 0) + (d.energyPerSkill ?? 0) * 0.7 + ((d.buffLess ?? 0) + (d.onceLess ?? 0) + +!!d.healFree) * 0.5 + ((d.energyPerSummon ?? 0) + (d.onHit?.energy ?? 0)) * 0.7 + (d.onMiss?.energy ?? 0) * 0.4 + (d.power?.missEnergy ?? 0) - (d.cost ?? 1)) + (d.free ? 3 : 0) : 0; };
     let worst = 0;
     for (const ch of CHARACTERS)
     {
@@ -379,14 +408,15 @@ function engine(): void
         {
             const rng = new Rng(s * 31 + 7), deck = starterDeck(ch.role);
             for (let k = 0; k < num("picks", 20); k++) deck.push(cardsForChar(ch.id, 3, 1.4, rng).sort((x, y) => want(y) - want(x))[0] as Card);
+            if (num("plus", 0)) deck.forEach((c, i) => { deck[i] = plused(c, num("plus", 0)); });
             const b = newBattle("boss", { name: "的", max: 1e7, pat: [[1, "one"]] }, [0]);
-            joinBattle(b, 0, deck, rng, 40, [1, 2, 3].map(f => rng.pick(passiveOptions(ch.id, f)).id)); beginRound(b, rng, {});
+            joinBattle(b, 0, deck, rng, 40, [1, 2, 3].map(f => rng.pick(passiveOptions(ch.id, f)).id), 60); beginRound(b, rng, {});      // コイン60＝コインを払うカード（ロッタ）も、出せるように
             for (let t = 0; t < 8; t++)
             {
                 let k = 0;
                 for (; k < 300; k++)
                 {
-                    const st = b.st[0]!, c = st.hand.map((x, i) => ({ i, x, v: want(x), cost: cardCost(b, 0, x) })).filter(x => x.cost <= st.energy && !effDef(x.x)?.hpHits).sort((x, y) => y.v - y.cost * 0.5 - x.v + x.cost * 0.5)[0];
+                    const st = b.st[0]!, c = st.hand.map((x, i) => ({ i, x, v: want(x), cost: cardCost(b, 0, x) })).filter(x => canPay(b, 0, x.x) && !effDef(x.x)?.hpHits).sort((x, y) => y.v - y.cost * 0.5 - x.v + x.cost * 0.5)[0];
                     if (!c || !playCard(b, 0, c.i, rng)) break;
                 }
                 most = Math.max(most, k);
@@ -402,4 +432,4 @@ function engine(): void
     console.log(worst ? "★ 終わらない番がある" : "終わらない番は、無かった");
 }
 
-if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "foes") await foesAll(); else if (cmd === "bosses") await bossesAll(); else if (cmd === "cards") await cards(); else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }
+if (!PART) { if (cmd === "runs") await runs(); else if (cmd === "foes") await foesAll(); else if (cmd === "bosses") await bossesAll(); else if (cmd === "cards") { const n = num("runs", 0); if (n) await cardRuns(n); else await cards(); } else if (cmd === "trials") await trials(); else if (cmd === "passives") await passives(); else if (cmd === "gear") { const n = num("runs", 0); if (n) await gearRuns(n); else await gearAll(); } else if (cmd === "engine") engine(); else throw new Error("知らない指定：" + cmd); }

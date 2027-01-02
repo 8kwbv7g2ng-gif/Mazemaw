@@ -2,8 +2,8 @@
 // 数字は、強さの調整で変わるので、できるだけデータから読む
 import { describe, expect, it } from "vitest";
 import {
-    type Battle, type Card, type Note, type Run, PROTOCOL_VERSION, actsOf, applyAction, barsOf, cardRefusal, cardStop, cagedOf, defeated, enemiesFor, endRound, foeCount, foeHp, foeHps, goalOf, intentOf, isCaged, junkCard, liveFoes, mateOf, mergeInHand, newRun, orbOf, parseAction, parseMsg, parseSave,
-    previewHits, roadOf, serialize, setBossLeft, skillNow, startBossBattle, startSoloBattle, traitView,
+    type Battle, type Card, type Note, type Run, PROTOCOL_VERSION, actsOf, applyAction, barsOf, canPay, cardDef, cardRefusal, cardStop, cagedOf, coinNow, defeated, enemiesFor, endRound, foeCount, foeHp, foeHps, goalOf, intentOf, isCaged, junkCard, liveFoes, mateOf, mergeInHand, newRun, orbOf, parseAction, parseMsg, parseSave,
+    previewHits, roadOf, serialize, setBossLeft, settleCoin, skillNow, startBossBattle, startSoloBattle, traitView,
 } from "../../src/core";
 import { D, T, boss, dmgOf, hit, meet, next, news, rng, st, upTo, use } from "./meet";
 
@@ -150,13 +150,13 @@ describe("2階の敵の強み：手札にいたずら", () =>
         expect(applyAction(r, 0, { t: "card", i: 1 }).ok).toBe(true); expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true);
         const none = meet("b30"); st(none).hand = [card(0, 5), junkCard(), card(6, 0, { lock: true })]; expect(cardStop(none, 0, st(none).hand[0]!)).toBeNull(); st(none).hand = [card(0, 5), card(6)]; st(none).energy = 0; expect(cardStop(none, 0, st(none).hand[0]!)).toBeNull();
     });
-    it("あばら烏：守りをぬけるたびに、コインをぬすむ（持っている分まで）。倒すと2倍で返り、逃げられると、なくなる。逃げた戦いは、ごほうびが無い", () =>
+    it("あばら烏：守りをぬけるたびに、コインをぬすむ（持っている分まで。財布からは、その場で減る）。倒すと2倍で返り、逃げられると、なくなる。逃げた戦いは、ごほうびが無い", () =>
     {
-        const { r, b } = fight("b27"), t = T("b27"), m = r.members[0]!; m.coin = 100; b.purse = { 0: 100 }; const pay = (): void => { st(b).block = 0; b.hp[0] = 40; applyAction(r, 0, { t: "end" }); };
-        pay(); expect(m.coin).toBe(100); expect(b.enemy.t?.loot).toEqual({ 0: t.n }); st(b).block = 99; applyAction(r, 0, { t: "end" }); expect(b.enemy.t?.loot).toEqual({ 0: t.n });
+        const { r, b } = fight("b27"), t = T("b27"), m = r.members[0]!; m.coin = 100; settleCoin(r, b); const pay = (): void => { st(b).block = 0; b.hp[0] = 40; applyAction(r, 0, { t: "end" }); };
+        pay(); expect(m.coin).toBe(100 - t.n!); expect(b.enemy.t?.loot).toEqual({ 0: t.n }); st(b).block = 99; applyAction(r, 0, { t: "end" }); expect(m.coin).toBe(100 - t.n!); expect(b.enemy.t?.loot).toEqual({ 0: t.n });
         const back = JSON.parse(JSON.stringify(r)) as Run, bb = back.solo[0]!; st(bb).hand = [card(999)]; st(bb).energy = 3; expect(applyAction(back, 0, { t: "card", i: 0 }).ok).toBe(true); expect(back.members[0]!.coin).toBeGreaterThanOrEqual(100 + t.n!); expect(back.ev[0]?.type).toBe("reward");
         for (let k = 0; k < 9 && r.solo[0]; k++) pay(); expect(r.solo[0] ?? null).toBeNull(); expect(m.coin).toBe(100 - t.n! * (t.turns! - 2)); expect(r.ev[0]).toBeUndefined(); expect(b.turn).toBe(t.turns);
-        const poor = fight("b27"); poor.b.purse = { 0: 3 }; poor.r.members[0]!.coin = 3; st(poor.b).block = 0; applyAction(poor.r, 0, { t: "end" }); expect(poor.b.enemy.t?.loot).toEqual({ 0: 3 });
+        const poor = fight("b27"); poor.r.members[0]!.coin = 3; settleCoin(poor.r, poor.b); st(poor.b).block = 0; applyAction(poor.r, 0, { t: "end" }); expect(poor.b.enemy.t?.loot).toEqual({ 0: 3 }); expect(poor.r.members[0]!.coin).toBe(0);
     });
     it("あばら烏：逃げて戦いが終わったら、どの敵が逃げたかを、結果に付ける（飛んで行く所を、本人の画面で見せるため）。倒したときは付けない", () =>
     {
@@ -167,9 +167,11 @@ describe("2階の敵の強み：手札にいたずら", () =>
         expect(sent(note)).toEqual([0]); expect(sent({ msg: "", fled: [2, -1, 1.5, "0", 99] })).toEqual([2]); expect(sent({ msg: "", fled: "0" })).toBeUndefined();
         const won = fight("b27"); st(won.b).hand = [card(999)]; st(won.b).energy = 3; const got = applyAction(won.r, 0, { t: "card", i: 0 }); expect(got.ok && got.note.fled).toBeUndefined();
     });
-    it("あばら烏：戦いに入ったときのコインを覚える。ほかの敵のときは、覚えない", () =>
+    it("あばら烏：ぬすまれたコインは、もう払えない。取り返したら、また払える（コインを払うカード）", () =>
     {
-        const r = newRun(5, 1); r.floorIndex = 1; r.members[0]!.coin = 55; expect(startSoloBattle(r, 0, false, [], D("b27")).purse).toEqual({ 0: 55 }); const q = newRun(5, 1); q.floorIndex = 1; expect(startSoloBattle(q, 0, false, [], D("b3")).purse).toBeUndefined();
+        const { r, b } = fight("b27"), m = r.members[0]!, pay = { a: 11, g: 0, n: 0, id: "k381" }, cost = cardDef("k381")!.payCoin!; m.coin = cost; settleCoin(r, b); expect(canPay(b, 0, pay)).toBe(true);
+        st(b).block = 0; b.hp[0] = 40; applyAction(r, 0, { t: "end" }); expect(m.coin).toBe(0); expect(canPay(b, 0, pay)).toBe(false); st(b).hand = [pay]; expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(false);
+        hit(b, 999); expect(b.coinGain).toEqual({ 0: cost * 2 }); expect(coinNow(b, 0)).toBe(cost * 2);
     });
 });
 

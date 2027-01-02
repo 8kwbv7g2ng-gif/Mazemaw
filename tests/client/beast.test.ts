@@ -1,4 +1,4 @@
-// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）
+// 召喚獣の霊と、運まかせのくじの計算（fightshow.ts）。霊がどの敵に、いくつ当てるかは、core の previewPets（tests/core/heal-cards.test.ts）
 import { describe, expect, it } from "vitest";
 import { BEASTS, beastSpot, hasReel, hitText, missText, reelOf, stopsAt } from "../../src/client/fightshow";
 import { BEAST } from "../../src/client/skin";

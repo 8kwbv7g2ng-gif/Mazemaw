@@ -1,9 +1,9 @@
 // 2階（あばらの通路）の敵の強み。戦いの流れからの入口は traits.ts で、そこから、ここの関数を呼ぶ。型と共通の道具は foekit.ts。
 // 関数の名前の後ろの 2 は「2階の分」。強みの種類（trait の k）が2階のものでなければ、何もしない（1階と3階の敵の動きは変わらない）
 import type { Battle, Foe, PlayerBattle } from "./battle";
-import { Card, baseName, isStuck } from "./cards";
+import { Card, baseName, isAttack, isStuck } from "./cards";
 import { FoeDef, Trait, foeDef } from "./enemies";
-import { alive, allFoes, foeHp, foeSt, isLow, liveFoes, loseHp } from "./field";
+import { alive, allFoes, coinNow, foeHp, foeSt, isLow, liveFoes, loseHp } from "./field";
 import { FoeAct, FoeState, HurtBy, REST, TraitView, age, bornFoe, byHp, graded, isHit, plain, plainAct, rowName, say, scaled, share, stateOf, stepOf, traitOf, turnInto } from "./foekit";
 import type { Rng } from "./rng";
 import type { Skill } from "./skills";
@@ -45,7 +45,7 @@ export const cagedOf = (b: Battle): number[] => withTrait(b, "cage").flatMap(i =
 export const isCaged = (b: Battle, p: number): boolean => cagedOf(b).includes(p);
 /** おりの中で効く守り（％）。おりの敵がいなければ 100 */
 export const cagedGuard = (b: Battle, p: number): number => (isCaged(b, p) ? traitOf(foeHp(b, withTrait(b, "cage")[0] as number))?.g ?? 100 : 100);
-/** その人から、いま持っていかれているコイン（まだ戦っている敵と、逃げた敵の分） */
+/** その人から、ぬすまれたままのコイン（まだ戦っている敵と、逃げた敵の分）。財布からは、ぬすまれたときに、もう引いてある */
 export const stolenFrom = (b: Battle, p: number): number => allFoes(b).reduce((n, i) => n + (foeHp(b, i).t?.loot?.[p] ?? 0), 0);
 /** 逃げた敵しか残らなかった（1体も倒していない）戦いか。ごほうびは出ない */
 export const allFled = (b: Battle): boolean => allFoes(b).every(i => { const { t } = foeHp(b, i); return !!t?.fled || !!t?.minion; });
@@ -188,10 +188,12 @@ function wake(b: Battle, i: number, percent: number): void
 {
     const f = foeHp(b, i), s = foeSt(b, i);
     f.hp = Math.max(1, share(f.max, percent));
-    delete s.bleed; delete s.poison; delete s.weak; delete s.stun; delete s.vuln; delete s.vulnNext; delete f.block;
+    delete s.bleed; delete s.poison; delete s.weak; delete s.stun; delete s.vuln; delete s.vulnNext; delete s.curse; delete f.block;
     say(b, { k: "raise", i });
 }
 
+/** 人のコインを、敵が n 取る（負なら返す）。財布は、操作のあとに、この分だけ変わる（run.ts の settleCoin） */
+function takeCoin(b: Battle, p: number, n: number): void { b.coinGain = b.coinGain ?? {}; b.coinGain[p] = (b.coinGain[p] ?? 0) - n; }
 /** 本当に倒れたとき：出てきた敵がいっしょにくずれる、ぬすまれたコインが返る、骨ひろいが骨をつぎ足す */
 export function die2(b: Battle, i: number, tr: Trait | undefined, t: FoeState): void
 {
@@ -199,7 +201,7 @@ export function die2(b: Battle, i: number, tr: Trait | undefined, t: FoeState): 
     if (tr?.k === "link" || tr?.k === "coffin" || tr?.k === "ball") for (const k of young(b)) if (k !== i) foeHp(b, k).hp = 0;
     if (tr?.k === "thief" && t.loot)
     {
-        for (const [q, n] of Object.entries(t.loot)) { b.coinGain = b.coinGain ?? {}; b.coinGain[Number(q)] = (b.coinGain[Number(q)] ?? 0) + n; say(b, { k: "loot", i, p: Number(q), n: n * 2 }); }      // ぬすまれた分は、まだ引いていないので、同じ数だけ足せば、2倍になって返ったのと同じ
+        for (const [q, n] of Object.entries(t.loot)) { takeCoin(b, Number(q), -n * 2); say(b, { k: "loot", i, p: Number(q), n: n * 2 }); }
         delete t.loot;
     }
     for (const k of withTrait(b, "scavenge"))
@@ -247,7 +249,7 @@ export function spawn2(b: Battle): void
     for (const i of withTrait(b, "link")) { const t = stateOf(foeHp(b, i)); if (!t.spent && liveFoes(b).length === 1) { t.spent = true; hatch(b, i, 0); say(b, { k: "sprout", i }); } }
 }
 /** 敵の体に付いているもの（新しい体になるときに、消す） */
-const SORES = ["bleed", "poison", "weak", "stun", "vuln", "vulnNext", "block"] as const;
+const SORES = ["bleed", "poison", "weak", "stun", "vuln", "vulnNext", "curse", "block"] as const;
 /** 敵 i から、もう1体が出てくる（行動するのは、wait 番あとから）。前に出てきて倒れたものがいれば、その場所を使う（長い戦いで、並びがのび続けないように） */
 function hatch(b: Battle, i: number, wait: number): void
 {
@@ -275,8 +277,8 @@ export function dealt2(b: Battle, rng: Rng, draw: (p: number) => void): void
 {
     for (const i of withTrait(b, "lost")) for (const p of alive(b))
     {
-        const s = st(b, p), big = (c: Card): number => Math.max(c.a, c.g), few = s.hand.filter(c => c.a > 0).length <= 1;       // 手札の、さいごの攻撃は取らない（攻撃できない番が続かないように）
-        const at = s.hand.reduce((m, c, k) => (isStuck(c) || big(c) <= 0 || (few && c.a > 0) || (m >= 0 && big(c) <= big(s.hand[m] as Card)) ? m : k), -1), c = s.hand[at];
+        const s = st(b, p), big = (c: Card): number => Math.max(c.a, c.g), few = s.hand.filter(isAttack).length <= 1;       // 手札の、さいごの攻撃は取らない（攻撃できない番が続かないように）
+        const at = s.hand.reduce((m, c, k) => (isStuck(c) || big(c) <= 0 || (few && isAttack(c)) || (m >= 0 && big(c) <= big(s.hand[m] as Card)) ? m : k), -1), c = s.hand[at];
         if (!c) continue;
         if (s.draw.length === 0) { s.draw = rng.shuffle(s.disc); s.disc = []; }
         if (s.draw.length === 0) continue;                                                    // もどす先に1枚も無いと、同じカードをまた引くだけ
@@ -315,8 +317,13 @@ export function after2(b: Battle, p: number, c: Card): void
     for (const i of liveFoes(b))
     {
         const f = foeHp(b, i), tr = traitOf(f), t = f.t ?? {};
-        if (tr?.k === "riposte" && c.a > 0) say(b, { k: "slash", i, p, n: sting(b, p, scaled(f, tr.dmg ?? 0)) });
-        if (tr?.k === "chain") { const n = Math.floor(((t.took ?? 0) - (t.mark ?? 0)) * (tr.pct ?? 0) / 100); if (n > 0) say(b, { k: "chain", i, p, n: sting(b, p, n) }); }
+        if (tr?.k === "riposte" && isAttack(c)) say(b, { k: "slash", i, p, n: sting(b, p, scaled(f, tr.dmg ?? 0)) });
+        if (tr?.k === "chain")
+        {
+            const n = Math.floor(((t.took ?? 0) - (t.mark ?? 0)) * (tr.pct ?? 0) / 100);
+            t.mark = t.took ?? 0;                                                             // ここまでは返した。狂乱は、中で出たカードの分が先に返るので、外のカードの分で、もう1度返さないように
+            if (n > 0) say(b, { k: "chain", i, p, n: sting(b, p, n) });
+        }
     }
 }
 /** 人の番に返ってくるダメージ。守りで防ぐと、その分の守りが減る。これだけでは倒れない。返すのは、減った体力 */
@@ -348,8 +355,8 @@ export function landed(b: Battle, i: number, p: number, d: number, times: number
     if (tr.k === "suckup") { f.max += d; f.hp += d; say(b, { k: "suckup", i, n: d }); }
     if (tr.k === "thief")
     {
-        const t = stateOf(f), n = Math.min((tr.n ?? 0) * times, (b.purse?.[p] ?? 0) - stolenFrom(b, p));
-        if (n > 0) { t.loot = { ...t.loot, [p]: (t.loot?.[p] ?? 0) + n }; say(b, { k: "steal", i, p, n }); }
+        const t = stateOf(f), n = Math.min((tr.n ?? 0) * times, coinNow(b, p));
+        if (n > 0) { takeCoin(b, p, n); t.loot = { ...t.loot, [p]: (t.loot?.[p] ?? 0) + n }; say(b, { k: "steal", i, p, n }); }
     }
 }
 

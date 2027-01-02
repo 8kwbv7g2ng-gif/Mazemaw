@@ -355,17 +355,17 @@ describe("敵の強み：全体の決まり", () =>
         const pets = (b: Battle, ...atk: number[]): Battle => { for (const a of atk) addSummon(b, 0, { name: "大鷲", a, turns: 9 }); return b; };
         it("かわす・守り・半分・通せんぼを入れた、本当に減る数。もとの戦いは変えない", () =>
         {
-            const moth = pets(meet("a8"), 10, 10), was = JSON.stringify(moth); expect(previewPets(moth)).toEqual({ hits: [{ i: 0, n: 0, miss: true }, { i: 0, n: 10 }], won: false }); expect(JSON.stringify(moth)).toBe(was);
-            const knight = pets(upTo(meet("a12"), 2), 3, 9), g = knight.enemy.block!; expect(previewPets(knight).hits).toEqual([{ i: 0, n: 0 }, { i: 0, n: 12 - g }]);
-            expect(previewPets(pets(meet("a14"), 10)).hits).toEqual([{ i: 0, n: 5 }]);
-            expect(previewPets(pets(meet(["a8", "a3"]), 4)).hits).toEqual([{ i: 1, n: 4 }]);                                  // かみしめ扉が、前の敵をかばう
+            const moth = pets(meet("a8"), 10, 10), was = JSON.stringify(moth); expect(previewPets(moth)).toEqual({ hits: [[{ i: 0, n: 0, miss: true }], [{ i: 0, n: 10 }]], bye: [], won: false }); expect(JSON.stringify(moth)).toBe(was);
+            const knight = pets(upTo(meet("a12"), 2), 3, 9), g = knight.enemy.block!; expect(previewPets(knight).hits).toEqual([[{ i: 0, n: 0 }], [{ i: 0, n: 12 - g }]]);
+            expect(previewPets(pets(meet("a14"), 10)).hits).toEqual([[{ i: 0, n: 5 }]]);
+            expect(previewPets(pets(meet(["a8", "a3"]), 4)).hits).toEqual([[{ i: 1, n: 4 }]]);                                  // かみしめ扉が、前の敵をかばう
         });
         it("毒が先に入る。倒したら次の敵へ向かい、みんな倒れたあとの獣は、攻撃しない", () =>
         {
             const b = pets(meet(["a20", "a7"]), 10, 99, 99); b.enemy.hp = 12; b.poison = 5;
-            expect(previewPets(b)).toEqual({ hits: [{ i: 0, n: 10 }, { i: 1, n: 99 }], won: true });
-            b.enemy.hp = 5; expect(previewPets(b).hits.map(x => x.i)).toEqual([1, 1]);                                 // 毒で倒れた敵は、とばす
-            b.mobs![0]!.hp = 0; expect(previewPets(b)).toEqual({ hits: [], won: false });                                    // 毒だけで勝つときは、獣の攻撃は無い
+            expect(previewPets(b)).toEqual({ hits: [[{ i: 0, n: 10 }], [{ i: 1, n: 99 }], []], bye: [], won: true });
+            b.enemy.hp = 5; expect(previewPets(b).hits.map(l => l.map(x => x.i))).toEqual([[1], [1], []]);                                 // 毒で倒れた敵は、とばす
+            b.mobs![0]!.hp = 0; expect(previewPets(b)).toEqual({ hits: [[], [], []], bye: [], won: false });                                    // 毒だけで勝つときは、獣の攻撃は無い
         });
         it("どの敵でも、「勝つ」という予告と、かわされた数が、番の終わりに本当に起きることと同じ", () =>
         {
@@ -377,7 +377,7 @@ describe("敵の強み：全体の決まり", () =>
                     b.hp[0] = 40; st(b).block = 60; const want = previewPets(b), r = endRound(b, rng); wins += Number(want.won);
                     if (want.won) { expect(defeated(b), e.id).toBe(true); expect(r.damage, e.id).toEqual({}); }              // 敵が行動する前に、戦いが終わる
                     if (!want.won && defeated(b)) expect(["melt", "thief"], e.id).toContain(e.trait!.k);                              // 獣のほかで戦いが終わるのは、自分でとける敵と、飛んで逃げる敵だけ
-                    expect((b.news ?? []).filter(x => x.k === "dodge").length, e.id).toBe(want.hits.filter(x => x.miss).length);
+                    expect((b.news ?? []).filter(x => x.k === "dodge").length, e.id).toBe([...want.hits.flat(), ...want.bye].filter(x => x.miss).length);
                     if (!defeated(b)) beginRound(b, rng, {});
                 }
                 expect(wins, e.id).toBeLessThanOrEqual(1);
