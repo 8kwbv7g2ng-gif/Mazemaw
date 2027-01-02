@@ -91,7 +91,8 @@ try
         return n[Math.floor(Math.random() * n.length)];
     };
     let shot = { passive: 0, map: 0, battle: 0, event: 0, result: 0, floorclear: 0, end: 0 };
-    for (let game = 0; game < 6 && endings.length < GAMES; game++)
+    const must = ["map", "battle", "event"], met = () => must.every(x => seen.has(x));
+    for (let game = 0; game < 6 && (endings.length < GAMES || !met()); game++)      // イベントに出会わないうちに倒れて終わったら、出会うまで、もう1回遊ぶ（GAMES=1 で分けて走らせると、たまにある）
     {
         await page.click("[data-act=new],[data-act=again]", F);
         const chars = await page.$$(".chr"); await chars[game % chars.length].click(F); await page.click("[data-act=charok]", F);      // キャラを順に変えて遊ぶ
@@ -117,7 +118,8 @@ try
                 if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
-                    const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F);      // 合わない2枚なら、合成をやめる
+                    // 合わせられる組み合わせが手札に無いと、合成に入らない。そのまま押すと、1枚目が出て、2枚目が無くなることがある
+                    if (await page.$("[data-act=merge].on")) { const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F); }      // 合わない2枚なら、合成をやめる
                 }
                 for (let k = 0; k < 4; k++)
                 {
@@ -143,7 +145,7 @@ try
         if (steps >= 600) ok("1回の遊びが600手以内に終わる", false, "game " + game + " last=" + last);
         if (game === 0 || pots) console.log("錬金の釜で合成した回数（ここまで）：" + pots);      // 運で出会わないこともあるので、数だけ出す
     }
-    ok("地図・戦闘・イベントの画面を通った", ["map", "battle", "event"].every(x => seen.has(x)), [...seen].join(","));
+    ok("地図・戦闘・イベントの画面を通った", met(), [...seen].join(","));
     ok("どの画面のボタンにも石板の絵が付いている", bare.size === 0, bare.size ? [...bare].join(",") : [...seen].join(","));
     ok("最後まで遊べた（全滅かクリア）", endings.length >= 1, endings.join(" / "));
     ok("階の最初に、パッシブを選んだ", picked >= endings.length && picked > 0, "選んだ数 " + picked + "・ボタンで使った数 " + used);
@@ -255,6 +257,16 @@ try
         ok("遊びの途中でページを開き直すと「つづきから」が出る", (await page.$("[data-act=resume]")) !== null);
         if (await page.$("[data-act=resume]")) { await page.click("[data-act=resume]", F); ok("つづきから、地図の画面に戻る", (await screen()) === "map"); }
     }
+    // 確認用の近道（アドレスに ?floor=2）：2階から始まり、いつもの続きには触らない。近道を消すときに、ここも消す
+    const usual = await saved("mazemaw-save");
+    await page.goto("http://127.0.0.1:" + PORT + "/index.html?floor=2", { waitUntil: "load" }); await page.waitForTimeout(300);
+    ok("近道のアドレス：タイトルに「確認用」と出て、いつもの続きは出ない", usual !== null && /確認用/.test(await page.evaluate(() => document.querySelector(".ver")?.textContent ?? "")) && (await page.$("[data-act=resume]")) === null);
+    if (shots) await page.screenshot({ path: shots + "/3-floor2-title.png" });
+    await page.click("[data-act=new]", F); await page.click("[data-act=charok]", F);
+    for (let k = 0; k < 2; k++) { if (shots) await page.screenshot({ path: shots + "/3-floor2-passive" + (k + 1) + ".png" }); await page.click("[data-act=pas]", F); await page.click("[data-act=pasok]", F); }
+    ok("近道のアドレス：パッシブを2つ選ぶと、2階の地図から始まる", (await screen()) === "map" && await page.evaluate(() => document.getElementById("stage").textContent.replace(/\s/g, "").includes("2階／3階建て")), await screen());
+    if (shots) await page.screenshot({ path: shots + "/3-floor2-map.png" });
+    ok("近道で遊んでも、いつもの続きは変わらない", (await saved("mazemaw-save")) === usual && (await saved("mazemaw-save-floor2")) !== null);
 }
 catch (e) { ok("途中で止まらずに終わる", false, String(e.stack).slice(0, 400)); }
 finally

@@ -1,8 +1,9 @@
 // 運まかせのカードの見直し（2026-12-27）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, Card, Rng, addBonus, applyAction, atkBonus, beginRound, canPay, endRound, endTurn, foeHp, joinBattle, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle } from "../../src/core";
+import { Battle, Card, Rng, addBonus, applyAction, atkBonus, beginRound, canPay, endRound, endTurn, foeHp, joinBattle, mergeCard, newRun, parseSave, playCard, serialize } from "../../src/core";
 import { LUCK_CAP, LUCK_MAX, addLuck, cardNow, chanceNow, handAttack, luckOf, nextLuckOf, payLack } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -173,7 +174,7 @@ describe("運まかせの見直し：コインを増やし、その場で使う�
 
     it("増えたコインは、その場で財布に入る（勝つ前でも。負けても残る）。はずれたら、当たったときのコインは入らない", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; m.coin = 4; m.passives = s.pas = ["jack-3A"];
+        const r = newRun(3, 1), b = plainFight(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; m.coin = 4; m.passives = s.pas = ["jack-3A"];
         const play = (id: string, luck: number): string => { b.luck = { 0: luck }; s.hand = [card({ id })]; s.energy = 9; const x = applyAction(r, 0, { t: "card", i: 0 }); if (!x.ok) throw new Error(x.reason); return x.note.msg; };
         expect(play("k264", 0)).toContain("コイン ＋2"); expect([m.coin, s.pst!.coin, b.coinGain]).toEqual([6, 6, undefined]);
         play("k271", 100); expect(m.coin).toBe(18); play("k271", -100); expect(m.coin).toBe(18);
@@ -181,12 +182,12 @@ describe("運まかせの見直し：コインを増やし、その場で使う�
     });
     it("毎番のコイン（貯めて増やす）も、番の始まりに財布に入る", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; s.hand = [card({ id: "k272" })]; s.energy = 9;
+        const r = newRun(3, 1), b = plainFight(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; s.hand = [card({ id: "k272" })]; s.energy = 9;
         applyAction(r, 0, { t: "card", i: 0 }); expect(m.coin).toBe(0); applyAction(r, 0, { t: "end" }); expect([m.coin, s.pst!.coin]).toEqual([2, 2]);
     });
     it("戦いの途中で仲間からもらったコインも、持っているコインに数える", () =>
     {
-        const r = newRun(3, 2), b = startSoloBattle(r, 0), m = r.members[0]!; m.coin += 30; b.st[0]!.hand = [card(WALL)]; applyAction(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.pst!.coin).toBe(m.coin);
+        const r = newRun(3, 2), b = plainFight(r, 0), m = r.members[0]!; m.coin += 30; b.st[0]!.hand = [card(WALL)]; applyAction(r, 0, { t: "card", i: 0 }); expect(b.st[0]!.pst!.coin).toBe(m.coin);
     });
     it("大儲け：コイン＋8のあと、この戦いで増やしたコインと同じだけ、もう一度（30まで）。払った分は、引かない", () =>
     {
@@ -218,7 +219,7 @@ describe("運まかせの見直し：コインを増やし、その場で使う�
     });
     it("賭場の女王：この挑戦中の勝率＋20％と、次のギャンブルマスの報酬2倍を、勝ったときにもらう", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 5; delete b.mobs; s.hand = [card({ id: "k288" }), card(HIT)]; s.energy = 9;
+        const r = newRun(3, 1), b = plainFight(r, 0), m = r.members[0]!, s = b.st[0]!; b.enemy.hp = b.enemy.max = 5; delete b.mobs; s.hand = [card({ id: "k288" }), card(HIT)]; s.energy = 9;
         applyAction(r, 0, { t: "card", i: 0 }); applyAction(r, 0, { t: "card", i: 0 }); expect([m.gl, m.gx]).toEqual([20, true]);
     });
 });
@@ -241,7 +242,7 @@ describe("運まかせの見直し：体力を賭ける（ノエル）", () =>
     {
         const duo = (v: number): (number | undefined)[] =>
         {
-            const r = newRun(3, 2), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; delete b.mobs; b.ps = [0, 1]; joinBattle(b, 1, [], new Rng(1), 30); b.hp[0] = 20; b.hp[1] = 30; b.st[0]!.hand = [card({ id: "k275" })]; b.st[0]!.energy = 9;
+            const r = newRun(3, 2), b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; delete b.mobs; b.ps = [0, 1]; joinBattle(b, 1, [], new Rng(1), 30); b.hp[0] = 20; b.hp[1] = 30; b.st[0]!.hand = [card({ id: "k275" })]; b.st[0]!.energy = 9;
             cast({ b }, 0, v); return [b.hp[0], b.hp[1], 300 - foeHp(b, 0).hp];
         };
         expect(duo(WIN)).toEqual([20, 26, 20]); expect(duo(LOSE)).toEqual([20, 26, 0]);
@@ -276,14 +277,14 @@ describe("運まかせの見直し：知らせとセーブ", () =>
     {
         const said = (id: string): [string, string, string | undefined] =>
         {
-            const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.luck = { 0: -100 }; b.st[0]!.hand = [card({ id })]; b.st[0]!.energy = 9;
+            const r = newRun(3, 1), b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.luck = { 0: -100 }; b.st[0]!.hand = [card({ id })]; b.st[0]!.energy = 9;
             const x = applyAction(r, 0, { t: "card", i: 0 }); if (!x.ok) throw new Error(x.reason); return [x.note.msg, x.note.fx!.text, x.note.fx!.side];
         };
         expect(said("k259")).toEqual(["手品：はずれ… 守り ＋6", "守り ＋6", "me"]); expect(said("k13")).toEqual(["賭けの一撃：はずれ…", "はずれ…", "enemy"]); expect(said("k255")[0]).toBe("福引き：はずれ… 成功率＋20％。");
     });
     it("戻るカード・振り直し・増やしたコインなどは、セーブしても残る", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; s.hand = [card({ id: "k248" })]; s.energy = 9; b.enemy.hp = b.enemy.max = 300; cast({ b }, 0, WIN); Object.assign(s.pst!, { coinUp: 7, missN: 2, luckNext: 35, reroll: 1 });
+        const r = newRun(3, 1), b = plainFight(r, 0), s = b.st[0]!; s.hand = [card({ id: "k248" })]; s.energy = 9; b.enemy.hp = b.enemy.max = 300; cast({ b }, 0, WIN); Object.assign(s.pst!, { coinUp: 7, missN: 2, luckNext: 35, reroll: 1 });
         const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason); const q = back.run.solo[0]!.st[0]!; expect(ids(q.held)).toEqual(["k248"]); expect(q.pst).toMatchObject({ coinUp: 7, missN: 2, luckNext: 35, reroll: 1 });
         endTurn(back.run.solo[0]!, 0); endRound(back.run.solo[0]!, new Rng(1)); beginRound(back.run.solo[0]!, new Rng(1), {}); expect(ids(q.hand)).toContain("k248");
     });

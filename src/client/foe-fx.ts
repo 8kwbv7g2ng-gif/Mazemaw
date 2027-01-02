@@ -231,6 +231,30 @@ const DRAW: Record<FxKind, (g: G, u: number, o: Spot) => void> = {
     {
         for (let i = 0; i < o.n * 2; i++) { const v = (u - rnd(i) * 0.12) / 0.88, e = out(v), side = i % 2 ? 1 : -1; g.globalAlpha = 1; puff(g, o.x + side * (8 + 74 * rnd(i, 1)) * e * o.s, o.low + 4 - (4 + 26 * rnd(i, 2)) * e * o.s, (9 + 17 * v) * o.s, o.c[i % 3 ? 1 : 0], 0.5 * hump(v, 0.1, 0.25)); }
     },
+    /** 天井から降ってくる、がれき。0.34 で、さいしょの1つが当たる */
+    rocks(g, u, o)
+    {
+        for (let i = 0; i < o.n; i++)
+        {
+            const late = i / o.n * 0.36, v = (u - late) / 0.34; if (v <= 0) continue;
+            const R = (9 + 9 * rnd(i, 2)) * o.s, x = o.x + (i ? (rnd(i) - 0.5) * 140 * o.s : 0), low = o.p.floor + 4 + 9 * rnd(i, 1) - R * 0.7, after = lim((u - late - 0.34) / 0.3), y = v < 1 ? low - (1 - v * v) * (low + 60) : low - 12 * after * (1 - after) * 4, turned = rnd(i, 3) * 6 + (v < 1 ? v * 2.4 : 2.4 + after * 0.8) * (i % 2 ? 1 : -1);
+            const rim = (k: number, from: number, to: number): [number, number][] => Array.from({ length: to - from + 1 }, (_, j) => { const b = turned + (from + j) / 7 * TAU, q = R * k * (0.78 + 0.34 * rnd(i, 5 + (from + j) % 7)); return [x + Math.cos(b) * q, y + Math.sin(b) * q]; });
+            g.globalAlpha = 1 - lim((u - 0.8) / 0.2); poly(g, rim(1, 0, 6), o.c[1], SKIN.dark, 2); poly(g, [...rim(0.86, 3, 6), [x, y]], o.c[0]);
+        }
+    },
+    /** 巻きついて、しめ上げる縄。0.4 で、いちばんきつくなる */
+    bind(g, u, o)
+    {
+        const n = Math.max(2, o.n), pulse = u > 0.4 ? Math.abs(Math.sin((u - 0.4) * 17)) * 4 * (1 - u) : 0; g.lineCap = "round";
+        for (let i = 0; i < n; i++)
+        {
+            const e = out((u - i * 0.03) / 0.36), R = (mix(84, 31, e) - pulse) * o.s, y = o.y + ((i + 0.5) / n - 0.5) * 92 * o.s, tilt = i % 2 ? 0.2 : -0.14, spin = e * 5 + i;
+            g.globalAlpha = lim(u / 0.1) * (1 - lim((u - 0.76) / 0.24));
+            for (const [w, color] of [[10, SKIN.dark], [6.6, o.c[1]]] as const) { g.strokeStyle = color; g.lineWidth = w * o.s; g.beginPath(); g.ellipse(o.x, y, R, R * 0.3, tilt, -0.25, Math.PI + 0.25); g.stroke(); }      // 手前の半分だけを描く。奥は、体に隠れる
+            g.strokeStyle = o.c[0]; g.lineWidth = 1.6 * o.s;
+            for (let j = 0; j < 9; j++) { const a = (j / 9 * Math.PI + spin) % Math.PI, c = Math.cos(tilt), s = Math.sin(tilt), X = Math.cos(a) * R, Y = Math.sin(a) * R * 0.3; g.beginPath(); g.moveTo(o.x + X * c - Y * s - 2.4 * o.s, y + X * s + Y * c - 2.6 * o.s); g.lineTo(o.x + X * c - Y * s + 2.4 * o.s, y + X * s + Y * c + 2.6 * o.s); g.stroke(); }      // より合わせた筋
+        }
+    },
 };
 
 /** 全部出し終わるまでの秒数 */

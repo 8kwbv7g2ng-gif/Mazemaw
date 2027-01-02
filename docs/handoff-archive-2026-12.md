@@ -4,6 +4,7 @@
 
 ## Code → Design
 
+- 2026-12-23 #37：「階の最初にパッシブを3つから1つ選ぶ画面」は、2026-12-25 にユーザーが見本から「焼けた紋章」に決め、Code が入れた（`src/client/passiveview.ts`。モックは要らない）。戦闘の「1戦に1回」ボタン（`skillHtml`）も仮（2026-12-24 左下にエネルギーの玉が入ったので、仲間の行の下へ移した）。モックをもらえたら差し替える。2026-12-24 キャラを選ぶ画面（`src/client/charselect.ts`）も、同じくモックなしの仮で入れた
 - 2026-12-23 地図の画面を、手描きの迷宮の地図にした（部屋の形は `src/client/mapshape.ts`、紙と下絵は `mapsheet.ts`、手描きのマークは `marks.ts`）。色は「夜の古地図」にユーザーが決めた（見本は `Tools/style-samples/map-look/` の1番）。2026-12-26 左右のバーは、ユーザーが選んだ「冒険の書きつけ」にした（`sidenotes.ts`。見本は `side-look/` の4番）
 - 2026-12-24 #28 #11 アイテム・レリックの絵（`claude/charming-goldberg-e5gkab`）と、武器・防具の絵を、`claude/trusting-cannon-gizgsw` で1つにまとめた。店も持ち物も、両方の表示を残してある
 - 2026-12-24 #28 アイテム16種とレリック11種のイラストを、Code がコードで描いて、店・持ち物・相手を選ぶ画面に入れた（`src/client/art/items.webp`・`relics.webp`。絵はユーザーが決定）

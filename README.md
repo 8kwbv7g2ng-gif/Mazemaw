@@ -25,6 +25,8 @@ npm run build && npm run e2e:upgrade   # ブラウザ2つで、強くするカ�
 npm run build && npm run e2e:keep   # ボスに勝ったあと、その戦いで合成したカードを1枚だけ残せるか・画面に重なりが無いかを確かめる（Playwright が要る）
 ```
 
+確認用のアドレス：ゲームのアドレスのうしろに `?floor=2` を付けて開くと、2階から始まる（`src/core/shortcut.ts`。いつもの続きは消えない。完成したら消す）
+
 - `src/core/`：ルール（画面にも Node にも頼らない。移しやすい形）
 - `src/client/`：ブラウザの画面
 - `data/`：カード・敵・数値（JSON）。`Tools/balance_sim.py` と同じ数値（テストが照合）

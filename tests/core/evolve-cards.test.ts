@@ -1,8 +1,9 @@
 // 数字の無いカードを、合成で強くした見直し（2026-12-28 に34枚、2027-01-02 に残りの10枚）の確かめ。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。いまの data で「どのカードも、合成すると強くなる」ことは、numbers.test.ts で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, maxHpIn, mergeCard, newRun, startSoloBattle } from "../../src/core";
+import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, maxHpIn, mergeCard, newRun } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, card, fight, lost } from "./one-fight";
 
@@ -12,7 +13,7 @@ const hits = (n: number): [number, "self"][] => [[n, "self"]];
 /** 仲間が1人いる戦い（0番の番）。敵は、毎番8の攻撃を1人にする */
 function pair(hand: Put[]): Fight & { mate: Fight["s"] }
 {
-    const r = newRun(3, 2), b = startSoloBattle(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
+    const r = newRun(3, 2), b = plainFight(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
     b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[8, "one"]]; delete b.mobs; b.hp[0] = 40;
     const s = b.st[0]!, mate = b.st[1]!; s.hand = hand.map(card); s.draw = []; s.disc = []; s.energy = 9; s.block = 0; s.pas = []; mate.done = false; mate.hand = []; mate.draw = []; mate.pas = [];
     const play = (i = 0): string => { const res = applyAction(r, 0, { t: "card", i }); if (!res.ok) throw new Error(res.reason); return res.note.msg; };
@@ -166,7 +167,7 @@ describe("合成で強くなる：特別な合成でできるカード9枚と、
     it("聖女の奇跡：増えた上限は、その戦いの間ずっと残り、戦いが終わると、もとに戻る", () =>
     {
         const t = fight([{ id: "k227", n: 1 }], { energy: 9, pat: hits(5) }); t.play(); for (let k = 0; k < 3; k++) t.next(); expect([t.b.hp[0], maxHpIn(t.b, 0)]).toEqual([35, 50]);
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; s.hand = [card({ id: "k227", n: 1 }), card(HIT)]; s.energy = 9; b.enemy.hp = 1; delete b.mobs;
+        const r = newRun(3, 1), b = plainFight(r, 0), s = b.st[0]!; s.hand = [card({ id: "k227", n: 1 }), card(HIT)]; s.energy = 9; b.enemy.hp = 1; delete b.mobs;
         expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(b.hp[0]).toBe(50); expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(r.members[0]!.hp).toBe(40);
     });
     it("天翔ける王・守護獣の群れ：毎番の攻撃・守り・回復が増える。戦いの間、ずっといる", () =>

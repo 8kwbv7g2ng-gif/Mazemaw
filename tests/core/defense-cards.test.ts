@@ -1,8 +1,9 @@
 // 守りのカードの見直し（2026-12-26）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Rng, applyAction, battleOf, beginRound, cardCost, cardKind, endRound, foeSt, intentOf, isAttack, joinBattle, maxHpIn, newRun, previewHits, startSoloBattle } from "../../src/core";
+import { Rng, applyAction, battleOf, beginRound, cardCost, cardKind, endRound, foeSt, intentOf, isAttack, joinBattle, maxHpIn, newRun, previewHits } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, WALL, card, fight, lost } from "./one-fight";
 
@@ -59,7 +60,7 @@ describe("守りの見直し：守りの数で殴る・守りを使う（ノア�
         const t = fight([{ id: "k345" }], { hp: 38 }); t.play(); expect([t.b.hp[0], maxHpIn(t.b, 0)]).toEqual([48, 50]);
         for (const [hp, left] of [[38, 40], [20, 30]] as const)
         {
-            const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; r.members[0]!.hp = b.hp[0] = hp; s.hand = [card({ id: "k345" }), card(HIT)]; b.enemy.hp = 1; delete b.mobs;
+            const r = newRun(3, 1), b = plainFight(r, 0), s = b.st[0]!; r.members[0]!.hp = b.hp[0] = hp; s.hand = [card({ id: "k345" }), card(HIT)]; b.enemy.hp = 1; delete b.mobs;
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(b.hp[0]).toBe(hp + 10);
             expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(battleOf(r, 0)).toBeFalsy(); expect(r.members[0]!.hp).toBe(left);
         }
@@ -129,7 +130,7 @@ describe("守りの見直し：かばう・仲間（ベルタ）", () =>
     /** 仲間が1人いる戦い（0番の番） */
     function pair(hand: { id: string }[]): Fight & { mate: Fight["s"] }
     {
-        const r = newRun(3, 2), b = startSoloBattle(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
+        const r = newRun(3, 2), b = plainFight(r, 0); joinBattle(b, 1, [], new Rng(9), 40);
         b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[8, "one"]]; delete b.mobs; b.hp[0] = 40;
         const s = b.st[0]!, mate = b.st[1]!; s.hand = hand.map(card); s.draw = draw.map(card); s.disc = []; s.energy = 9; s.block = 0; s.pas = []; mate.done = false; mate.hand = []; mate.draw = draw.map(card); mate.pas = [];
         const fine = (i: number): string => { const res = applyAction(r, 0, { t: "card", i }); if (!res.ok) throw new Error(res.reason); return res.note.msg; };

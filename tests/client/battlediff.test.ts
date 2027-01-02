@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ailsOf, ailsText } from "../../src/client/ails";
 import { ailsGained, energyGain, mergeOf, playedOf, seenPlay, snap } from "../../src/client/battlediff";
 import { Battle, PlayerBattle, beginRound, endRound, mergeInHand, newBattle, playCard, useBattleItem } from "../../src/core/battle";
+import { foeCount } from "../../src/core/field";
+import { lostHp } from "../../src/core/traits";
 import { Card, cardDef } from "../../src/core/cards";
 import { Rng } from "../../src/core/rng";
 import { useFixedNumbers } from "../core/fixed";
+import { meet } from "../core/meet";
 import floors from "../../data/floors.json";
 
 useFixedNumbers();
@@ -146,6 +149,20 @@ describe("観戦している人がしたこと", () =>
         const f = fight([A(6), C("k36")]); f.b.mobs = [{ name: "的", max: 500, hp: 500, pat: [[1, "one"]] }];
         expect(see(f, 0, 0, 1)).toMatchObject({ foe: 1, fx: { foes: [1] } });
         expect(see(f, 0, 0, 1)).toMatchObject({ foe: 1, fx: { side: "me" } });
+    });
+    it("分かれる敵を攻撃しても、減った数が合う。かわされた・守りで全部止められたときも、本人の画面と同じ知らせになる", () =>
+    {
+        const foe = (id: string, c: Card, set?: (b: Battle) => void): { seen: ReturnType<typeof seenPlay>; lost: number; n: number } =>
+        {
+            const b = meet(id), rng = new Rng(7); b.st[0]!.hand = [c]; b.st[0]!.energy = 9; set?.(b);
+            const before = structuredClone(b), hp = b.enemy.hp; playCard(b, 0, 0, rng, 0);
+            return { seen: seenPlay(before, b, 0), lost: lostHp(b, 0, hp), n: foeCount(b) };
+        };
+        const moss = foe("a16", A(30));
+        expect(moss.n).toBe(2); expect(moss.lost).toBe(30); expect(moss.seen?.fx).toEqual({ text: "－30", side: "enemy", act: "hit", foes: [0] });
+        expect(foe("a8", A(6)).seen).toMatchObject({ foe: 0, fx: { side: "me", act: "hit", foes: [0] } });
+        expect(foe("a5", A(6), b => { b.enemy.block = 99; }).seen?.fx).toEqual({ text: "防がれた", side: "enemy", act: "hit", foes: [0] });
+        expect(foe("a5", G(5), b => { b.enemy.block = 99; }).seen?.fx).toEqual({ text: "守り ＋5", side: "me" });
     });
     it("ほかの人が出したとき・合成したとき・番が変わったとき・何もしていないときは、動かない", () =>
     {

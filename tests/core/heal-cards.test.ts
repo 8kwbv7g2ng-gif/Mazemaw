@@ -1,8 +1,9 @@
 // 回復のカードの見直し（2026-12-27）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, healText, mergeCard, newRun, parseSave, playCard, serialize, startSoloBattle, summonAtk, useBattleItem } from "../../src/core";
+import { Battle, Rng, applyAction, beginRound, canPay, cardCost, cardDef, endRound, endTurn, foeHp, foeSt, joinBattle, healText, mergeCard, newRun, parseSave, playCard, serialize, summonAtk, useBattleItem } from "../../src/core";
 import { backCards, cardNow, handAttack, payLack, previewPets, usePassive } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -12,7 +13,7 @@ const PRAY: Put = { id: "k185" }, REV: Put = { id: "k217" };
 /** 2人の戦い（1人の戦いの部屋に、もう1人を足す）。攻撃をほとんどしない敵で、体力は300 */
 function pair(mine: Put[], mateHp = 40): Battle
 {
-    const r = newRun(3, 2), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; delete b.mobs;
+    const r = newRun(3, 2), b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; delete b.mobs;
     b.ps = [0, 1]; joinBattle(b, 1, [], new Rng(1), 40); b.hp[1] = mateHp; if (mateHp <= 0) b.down = [1];
     const s = b.st[0]!; s.hand = mine.map(card); s.draw = []; s.energy = 9; s.done = false; b.st[1]!.done = false;
     return b;
@@ -213,7 +214,7 @@ describe("回復の見直し：4人とも使うカード", () =>
     it("朝の祈り：コスト0で、エネルギー2。1戦に1回だけ", () => { const t = fight([{ id: "k374" }], { energy: 0 }); expect(canPay(t.b, 0, t.s.hand[0]!)).toBe(true); t.play(); expect([t.s.energy, t.s.spent ?? [], t.s.disc.length]).toEqual([2, [], 0]); });
     it("途中で保存しても、回復した量・「1戦1回」の数・獣の力・刻印は消えない", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; delete b.mobs; s.energy = 9; s.hand = [PRAY, { id: "k207" }, { id: "k369" }].map(card);
+        const r = newRun(3, 1), b = plainFight(r, 0), s = b.st[0]!; b.enemy.hp = b.enemy.max = 300; delete b.mobs; s.energy = 9; s.hand = [PRAY, { id: "k207" }, { id: "k369" }].map(card);
         for (let i = 0; i < 3; i++) expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true);
         const back = parseSave(serialize(r)); if (!back.ok) throw new Error(back.reason);
         const c = back.run.solo[0]!; expect([c.st[0]!.pst!.healSum, c.st[0]!.pst!.onceN, c.summons![0]!.aoe, c.curse]).toEqual([4, 1, true, 5]);

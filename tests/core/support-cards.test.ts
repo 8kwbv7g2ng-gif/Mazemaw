@@ -1,8 +1,9 @@
 // 補助のカードの見直し（2026-12-26）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, PASSIVES, Rng, beginRound, canPay, cardCost, cardKind, endRound, endTurn, foeHp, foeSt, joinBattle, newRun, playCard, previewHits, startSoloBattle } from "../../src/core";
+import { Battle, PASSIVES, Rng, beginRound, canPay, cardCost, cardKind, endRound, endTurn, foeHp, foeSt, joinBattle, newRun, playCard, previewHits } from "../../src/core";
 import { grdBonus, handAttack, nextAtkOf } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, WALL, card, fight, lost } from "./one-fight";
 
@@ -13,7 +14,7 @@ const fxOf = (id: string, k: string): number => (PASSIVES.find(p => p.id === id)
 /** 2人の戦い（1人の戦いの部屋に、もう1人を足す）。攻撃をほとんどしない敵で、体力は300 */
 function pair(mine: Put[], mate: Put[], pas: string[] = [], matePas: string[] = []): Battle
 {
-    const r = newRun(3, 2), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; delete b.mobs;
+    const r = newRun(3, 2), b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; b.enemy.pat = [[1, "self"]]; delete b.mobs;
     b.ps = [0, 1]; b.hp[1] = 40; joinBattle(b, 1, [], new Rng(1), 40, matePas);
     for (const [p, l, ps] of [[0, mine, pas], [1, mate, matePas]] as const) { const s = b.st[p]!; s.hand = l.map(card); s.draw = []; s.energy = 9; s.pas = [...ps]; s.done = false; }
     return b;
@@ -33,7 +34,7 @@ describe("補助の見直し：バフを重ねる（ヴィオ）", () =>
     it("采配の一突き：戦いの間に増えた攻撃が、3倍でのる。武器などで、はじめから付いている分は、1倍のまま", () =>
     {
         const t = fight([{ id: "k356" }, { id: "k31" }, { id: "k31" }], { energy: 9 }); t.play(1); t.play(1); expect(handAttack(t.b, 0, 0)).toBe(6 + 8); t.play(); expect(lost(t.b)).toBe(6 + 12);
-        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.enemy.hp = b.enemy.max = 300; delete b.mobs; b.bonus = { 0: { a: 3, g: 0 } };
+        const r = newRun(3, 1), b = plainFight(r, 0); b.enemy.hp = b.enemy.max = 300; delete b.mobs; b.bonus = { 0: { a: 3, g: 0 } };
         joinBattle(b, 0, [], new Rng(1), 40, ["vio-1C"]); const s = b.st[0]!; s.done = false; s.energy = 9; s.hand = [card({ id: "k31" }), card({ id: "k356" })];
         playCard(b, 0, 0); expect(handAttack(b, 0, 0)).toBe(6 + 4); playCard(b, 0, 0); expect(300 - b.enemy.hp).toBe(6 + 3 + 6);
     });
@@ -41,7 +42,7 @@ describe("補助の見直し：バフを重ねる（ヴィオ）", () =>
     {
         const b = pair([{ id: "k31" }, { id: "k32" }, { id: "k144" }], []); playCard(b, 0, 0); playCard(b, 0, 0); expect([b.bonus![0], b.bonus![1]]).toEqual([{ a: 2, g: 2 }, { a: 2, g: 2 }]);
         playCard(b, 0, 0); expect([b.bonus![0], b.bonus![1]]).toEqual([{ a: 4, g: 4 }, { a: 4, g: 4 }]);
-        const r = newRun(3, 1), c = startSoloBattle(r, 0); c.bonus = { 0: { a: 3, g: 5 } }; joinBattle(c, 0, [], new Rng(1), 40, ["vio-1B"]);
+        const r = newRun(3, 1), c = plainFight(r, 0); c.bonus = { 0: { a: 3, g: 5 } }; joinBattle(c, 0, [], new Rng(1), 40, ["vio-1B"]);
         const s = c.st[0]!; s.done = false; s.energy = 9; s.hand = [card({ id: "k32" }), card({ id: "k144" })]; playCard(c, 0, 0); playCard(c, 0, 0); expect(c.bonus![0]).toEqual({ a: 3 + fxOf("vio-1B", "auraAtk"), g: 5 + 2 + 2 });
         expect(cardKind(card({ id: "k144" }))).toBe("skill");
     });
@@ -232,7 +233,7 @@ describe("補助の見直し：4人とも使うカード・ひとりのとき", 
     });
     it("戦いの始まりの守りの＋（防具）は、増えた分として数えない。いままでの戦いの記録（項目が無い）でも、そのまま読める", () =>
     {
-        const r = newRun(3, 1), b = startSoloBattle(r, 0); b.bonus = { 0: { a: 0, g: 4 } }; joinBattle(b, 0, [], new Rng(1), 40, ["vio-1C"]); expect(b.st[0]!.pst!.g0).toBe(4);
+        const r = newRun(3, 1), b = plainFight(r, 0); b.bonus = { 0: { a: 0, g: 4 } }; joinBattle(b, 0, [], new Rng(1), 40, ["vio-1C"]); expect(b.st[0]!.pst!.g0).toBe(4);
         const s = b.st[0]!; s.done = false; s.energy = 9; s.hand = [card({ id: "k144" })]; playCard(b, 0, 0); expect([b.bonus![0]!.g, grdBonus(b, 0)]).toEqual([4, 4]);
         const old = JSON.parse(JSON.stringify(b)) as Battle; delete old.st[0]!.pst!.g0; delete old.st[0]!.pst!.bufN; old.st[0]!.hand = [card({ id: "k148" })]; old.st[0]!.energy = 9; expect(handAttack(old, 0, 0)).toBe(10); expect(playCard(old, 0, 0)).toBe(true);
     });

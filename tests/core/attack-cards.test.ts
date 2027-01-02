@@ -1,8 +1,9 @@
 // 攻めのカードの見直し（2026-12-25）で足した効果の確かめ。4人のビルドは、builds.test.ts で見る。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Battle, Rng, beginRound, cardCost, costText, endRound, endTurn, foeHp, foeSt, newRun, rarityOf, startSoloBattle } from "../../src/core";
+import { Battle, Rng, beginRound, cardCost, costText, endRound, endTurn, foeHp, foeSt, newRun, rarityOf } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
+import { plainFight } from "./fights";
 import { useFixedNumbers } from "./fixed";
 import { HIT, WALL, card, fight, lost } from "./one-fight";
 
@@ -43,7 +44,7 @@ describe("攻めの見直し：新しい効果", () =>
     {
         const t = fight([{ id: "k296" }, { id: "k296" }, { id: "k296" }, HIT], { energy: 9 });
         t.play(); expect(lost(t.b)).toBe(5); t.play(); expect(lost(t.b)).toBe(5 + 9); t.play(1); t.play(); expect(lost(t.b)).toBe(5 + 9 + 5 + 13); expect(t.b.hp[0]).toBe(37);
-        expect(startSoloBattle(newRun(3, 1), 0).st[0]!.pst?.hurtN).toBeUndefined();
+        expect(plainFight(newRun(3, 1), 0).st[0]!.pst?.hurtN).toBeUndefined();
     });
     it("鈍い目覚め：画面のカードに出す攻撃（handAttack）は、いま出したときのダメージと同じ", () =>
     {

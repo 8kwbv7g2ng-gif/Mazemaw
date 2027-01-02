@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandFor, drawnOf, foeTurnUnseen } from "../../src/client/battlediff";
+import { bandFor, drawnOf, foeTurnUnseen, hpsMeanwhile } from "../../src/client/battlediff";
 import { Battle, PlayerBattle, addSummon, beginRound, endRound, endTurn, foeSt, newBattle } from "../../src/core/battle";
 import { Rng } from "../../src/core/rng";
 import { useFixedNumbers } from "../core/fixed";
@@ -39,6 +39,14 @@ describe("敵のターンを見せるか", () =>
         expect(drawnOf(a, 0).early).toBe(false);
         foeSt(a, 0).poison = 2; expect(drawnOf(a, 0).early).toBe(true);
         addSummon(c, 0, { name: "獣", a: 3, turns: 2 }); expect(drawnOf(c, 0).early).toBe(true);
+    });
+    it("敵の番の間は、減ったあとの体力を、前の画面の棒に入れる。別の敵に変わった所・いなくなった所・もどってきた所・増えた所は、次の画面まで待つ", () =>
+    {
+        const { b, next } = fight(1), foe = (id: string, hp: number, more = {}) => ({ id, name: id, max: 40, hp, pat: [[0, "self"]] as [number, "self"][], ...more });
+        b.mobs = [foe("a1", 30), foe("a1", 30), foe("a16", 20), foe("z12h", 0)]; b.enemy.id = "a20"; foeSt(b, 0).poison = 3;
+        const prev = drawnOf(b, 0), was = b.enemy.hp; next();
+        b.mobs = [foe("a1b", 60), foe("a1", 0, { gone: true }), foe("a16", 26), foe("z12h", 20), foe("a16b", 10)];
+        expect(hpsMeanwhile(prev, b)).toEqual([was - 3, undefined, undefined, 26, undefined, undefined]);
     });
 });
 
