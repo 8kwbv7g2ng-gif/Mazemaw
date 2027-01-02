@@ -117,7 +117,8 @@ try
                 if (cards.length >= 2 && await page.$("[data-act=merge]:not(.dim)") && Math.random() < 0.3)      // エネルギーが無いと合成に入れず、1枚目がそのまま出て、2枚目が無くなることがある
                 {
                     await page.click("[data-act=merge]", F);
-                    const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F);      // 合わない2枚なら、合成をやめる
+                    // 合わせられる組み合わせが手札に無いと、合成に入らない。そのまま押すと、1枚目が出て、2枚目が無くなることがある
+                    if (await page.$("[data-act=merge].on")) { const c2 = await page.$$(".card.hand"); await press(c2[0]); const c3 = await page.$$(".card.hand"); await press(c3[1]); const go = await page.$("[data-act=mergeok]"); if (go) await go.click(F); else if (await page.$("[data-act=merge].on")) await page.click("[data-act=merge]", F); }      // 合わない2枚なら、合成をやめる
                 }
                 for (let k = 0; k < 4; k++)
                 {
