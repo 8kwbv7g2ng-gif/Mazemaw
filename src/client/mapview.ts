@@ -116,15 +116,6 @@ function around(c: CanvasRenderingContext2D, shape: MapShape, floorIndex: number
     }
 }
 
-/** 通路の塗り。途中で闇に消える道は、先に向かって透明にする */
-function fade(c: CanvasRenderingContext2D, h: Hall, color: string): string | CanvasGradient
-{
-    if (!h.open) return color;
-    const g = c.createLinearGradient(h.a[0], h.a[1], h.b[0], h.b[1]);
-    g.addColorStop(0, color); g.addColorStop(0.52, color); g.addColorStop(0.96, color + "00");
-    return g;
-}
-
 /** 2つの色を混ぜる（t＝0 で a、1 で b） */
 const mix = (a: string, b: string, t: number): string => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
@@ -140,14 +131,14 @@ function rooms(c: CanvasRenderingContext2D, scene: MapScene): void
     };
     c.save(); c.lineJoin = "round"; c.lineCap = "round";
     // 紙ににじんだ、うすいインク
-    c.globalAlpha = 0.30; c.strokeStyle = SKIN.dark; c.lineWidth = 8; for (const p of [...spotPaths, ...hallPaths.filter((_, i) => !(halls[i] as Hall).open)]) c.stroke(p);
+    c.globalAlpha = 0.30; c.strokeStyle = SKIN.dark; c.lineWidth = 8; for (const p of [...spotPaths, ...hallPaths]) c.stroke(p);
     c.globalAlpha = 1;
     const hallStamp = (h: Hall, part: string, draw: (g: CanvasRenderingContext2D) => void): void =>
-        stamp(c, part + h.a.join() + ">" + h.b.join() + h.open, (h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, shape.ts * 0.62 + 6, draw);
+        stamp(c, part + h.a.join() + ">" + h.b.join(), (h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, shape.ts * 0.62 + 6, draw);
     const spotStamp = (s: Spot, part: string, draw: (g: CanvasRenderingContext2D) => void): void => stamp(c, part + s.x + "," + s.y + s.known + (colors[s.x + "," + s.y] ?? ""), s.cx, s.cy, s.r * 1.45 + 8, draw);
     halls.forEach(h => hallStamp(h, "wall", g =>
     {
-        const pen = new Pen(g, fade(g, h, SKIN.ink), seeded(h.a[0], h.b[1], 43)), n = h.pts.length / 2;
+        const pen = new Pen(g, SKIN.ink, seeded(h.a[0], h.b[1], 43)), n = h.pts.length / 2;
         for (const side of [h.pts.slice(0, n), h.pts.slice(n)]) { pen.line(side, 4.6, 1, 0, false); if (h.a[0] < h.b[0]) pen.line(side.map(([x, y]) => [x + 0.8, y - 0.9] as const), 1.4, 0.6, 0.4, false); }
     }));
     spots.forEach((s, i) => spotStamp(s, "rim", g =>
@@ -156,7 +147,7 @@ function rooms(c: CanvasRenderingContext2D, scene: MapScene): void
         pen.line(around(rims[i] as Pt[], rand, 0.2), 4.4, a, 0, false);
         pen.line(around(rims[i] as Pt[], rand, 2.4), 0.9, a * 0.7, 0.35, false);      // もう1回、軽くなぞった線
     }));
-    halls.forEach((h, i) => hallStamp(h, "floor", g => { g.fillStyle = fade(g, h, SKIN.tile); g.fill(hallPaths[i] as Path2D); if (!h.open) new Pen(g, mix(SKIN.tile, SKIN.ink, 0.35), seeded(h.a[0], h.b[1], 44)).hatch(closedPoints(h.pts), -0.8, 3.4, 1, 0.5); }));
+    halls.forEach((h, i) => hallStamp(h, "floor", g => { g.fillStyle = SKIN.tile; g.fill(hallPaths[i] as Path2D); new Pen(g, mix(SKIN.tile, SKIN.ink, 0.35), seeded(h.a[0], h.b[1], 44)).hatch(closedPoints(h.pts), -0.8, 3.4, 1, 0.5); }));
     spots.forEach((s, i) => spotStamp(s, "fill", g =>
     {
         const p = spotPaths[i] as Path2D, rim = rims[i] as Pt[], rand = seeded(s.x, s.y, 42), color = s.known ? colors[s.x + "," + s.y] ?? SKIN.tile : SKIN.dark, tilt = -0.75 + (rand() - 0.5) * 0.5;

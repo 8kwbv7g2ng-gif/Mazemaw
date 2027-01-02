@@ -11,8 +11,8 @@ export const arc = (cx: number, cy: number, rx: number, ry: number, from: number
 
 /** 部屋1つ。cx・cy は、升目から少しずらした中心（きっちり並ぶと、地図ではなく表に見える） */
 export interface Spot { x: number; y: number; cx: number; cy: number; r: number; pts: Pt[]; known: boolean }
-/** 通路1本。open は、まだ行っていない先へ続く道（途中で闇に消える） */
-export interface Hall { a: Pt; b: Pt; hw: number; pts: Pt[]; open: boolean }
+/** 通路1本 */
+export interface Hall { a: Pt; b: Pt; hw: number; pts: Pt[] }
 export interface MapShape { ts: number; spots: Spot[]; halls: Hall[] }
 
 /** 場所などの数をいくつか渡すと、いつも同じ並びを返す乱数 */
@@ -95,13 +95,12 @@ function hallOutline(rand: Rand, a: Pt, b: Pt, hw: number, bend: number): Pt[]
 }
 
 /** 1マスの大きさに対する、部屋と通路の寸法。room＝部屋の半径（隣との間に、通路と壁の線が見える大きさ）、fog＝未知の部屋（少し小さくして、まだの部屋と分かるように）、
- *  hall＝通路の幅の半分、stub＝行っていない隣への、途中までの道の長さ（隣の部屋の手前で消える） */
-const PLAN = { room: 0.36, fog: 0.33, hall: 0.13, stub: 0.74 };
+ *  hall＝通路の幅の半分 */
+const PLAN = { room: 0.36, fog: 0.33, hall: 0.13 };
 
 /**
  * 階の状態から、描く部屋と通路を作る。(gx, gy) は升目 (0,0) の左上、ts は1マスの大きさ。
- * 描くのは shown のマスだけ。まだ見えない部屋を、通路や形で漏らさない。
- * 入ったことのある部屋からは、行っていない隣へも途中までの道を描く（隣があることは、その部屋に立ったときに画面に出ている。壁で閉じると、行き止まりに見えてしまう）。
+ * 壁のほかは、全部描く（地図の全体の形は、はじめから見える）。中身が分からない部屋は known＝false にして、色も印も出さない。
  */
 export function mapShape(fs: FloorState, floorIndex: number, gx: number, gy: number, ts: number): MapShape
 {
@@ -113,17 +112,12 @@ export function mapShape(fs: FloorState, floorIndex: number, gx: number, gy: num
         if (!shown(fs, x, y)) continue;
         const rand = seeded(floorIndex, x, y, 2), c = center(x, y), known = visible(fs, x, y) !== "fog", r = ts * (known ? PLAN.room : PLAN.fog);
         spots.push({ x, y, cx: c[0], cy: c[1], r, pts: roomOutline(rand, c[0], c[1], r, floorIndex), known });
-        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const)
+        for (const [dx, dy] of [[1, 0], [0, 1]] as const)      // 右と下だけ見れば、どの通路も1回ずつになる
         {
             const X = x + dx, Y = y + dy;
             if (!open(X, Y)) continue;
-            const there = shown(fs, X, Y), hw = ts * PLAN.hall, turn = seeded(floorIndex, x + X, y + Y, 3);
-            if (there && dx + dy > 0) halls.push({ a: c, b: center(X, Y), hw, pts: hallOutline(turn, c, center(X, Y), hw, ts * 0.07), open: false });
-            else if (!there && tiles[y]?.[x]?.seen)
-            {
-                const e: Pt = [c[0] + dx * ts * PLAN.stub, c[1] + dy * ts * PLAN.stub];
-                halls.push({ a: c, b: e, hw, pts: hallOutline(turn, c, e, hw, ts * 0.05), open: true });
-            }
+            const hw = ts * PLAN.hall;
+            halls.push({ a: c, b: center(X, Y), hw, pts: hallOutline(seeded(floorIndex, x + X, y + Y, 3), c, center(X, Y), hw, ts * 0.07) });
         }
     }
     return { ts, spots, halls };

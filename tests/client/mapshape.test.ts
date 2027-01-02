@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arc, mapShape, ringKind } from "../../src/client/mapshape";
-import { move, moves, newFloorState, publicView, shown } from "../../src/core/floor";
+import { move, moves, newFloorState, publicView, visible } from "../../src/core/floor";
 import { Rng } from "../../src/core/rng";
 
 /** 何歩か歩いた階 */
@@ -28,16 +28,16 @@ describe("地図の形", () =>
         }
     });
 
-    it("まだ見えないマスを描かない。通路が、見えない部屋まで届かない", () =>
+    it("はじめから、壁のほかの全部の部屋と、その間の通路を描く。中身の分からない部屋は known にしない", () =>
     {
         for (let seed = 1; seed <= 30; seed++)
         {
-            const fs = walked(seed, seed % 12), ts = 50, s = mapShape(fs, 0, 0, 0, ts);
-            for (const p of s.spots) expect(shown(fs, p.x, p.y)).toBe(true);
-            for (const h of s.halls) if (h.open) expect(Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1])).toBeLessThan(ts * 0.8);
-            // 途中で消える道は、入ったことのある部屋からだけ出る（休憩所は、入る前から見えるが、まわりの道は教えない）
-            const from = s.halls.filter(h => h.open).map(h => s.spots.find(p => p.cx === h.a[0] && p.cy === h.a[1]));
-            for (const p of from) expect(p && fs.map.tiles[p.y]?.[p.x]?.seen).toBe(true);
+            const fs = walked(seed, seed % 12), s = mapShape(fs, 0, 0, 0, 50);
+            const cells = fs.map.tiles.flatMap((row, y) => row.flatMap((t, x) => t.type === "wall" ? [] : [[x, y] as const]));
+            expect(s.spots.map(p => [p.x, p.y])).toEqual(cells);
+            const open = (x: number, y: number): boolean => cells.some(([a, b]) => a === x && b === y);
+            expect(s.halls.length).toBe(cells.reduce((n, [x, y]) => n + (open(x + 1, y) ? 1 : 0) + (open(x, y + 1) ? 1 : 0), 0));
+            for (const p of s.spots) expect(p.known).toBe(visible(fs, p.x, p.y) !== "fog");
         }
     });
 

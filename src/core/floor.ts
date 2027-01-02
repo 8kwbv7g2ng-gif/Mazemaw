@@ -215,15 +215,22 @@ export function visible(fs: FloorState, x: number, y: number): Seen
     return t && (t.seen || t.known || t.type === "rest") ? t.type : "fog";
 }
 
-/**
- * 画面に描くマスか。壁は描かない。見たことのあるマスと、誰かが踏んだマスの隣だけを描き、それ以外は、真っ暗なまま（描かない）。進むと、周りが少しずつ広がる。
- * 隣は、離れたあとも「？」のまま残す（変更前は、いま誰かが隣にいる間だけで、離れると消えた。道が無くなったように見えるため。#80）。踏んだ人（trod）から分かるので、セーブと通信の形は変わらない。
- */
+/** 画面に描くマスか。壁のほかは、はじめから全部描く（どこにマスがあるかは、地図の全体が見える。中身は visible が "fog" にして隠す。2027-01-02 ユーザー決定） */
 export function shown(fs: FloorState, x: number, y: number): boolean
 {
     const t = tileAt(fs, x, y);
+    return t !== undefined && t.type !== "wall";
+}
+
+/**
+ * 近くまで来て、分かっているマスか。見たことのあるマスと、誰かが踏んだマスの隣。移動系のアイテムの行き先は、この中だけ
+ * （地図の全体が見えるようになる前の、見える範囲と同じ。アイテムの強さを変えないため）。踏んだ人（trod）から分かるので、セーブと通信の形は変わらない。
+ */
+export function scouted(fs: FloorState, x: number, y: number): boolean
+{
+    const t = tileAt(fs, x, y);
     if (!t || t.type === "wall") return false;
-    if (t.seen || t.known || t.type === "rest") return true;                         // 休憩所は、はじめから地図に見える（2026-12-22 ユーザー決定）
+    if (t.seen || t.known || t.type === "rest") return true;
     const stood = (a: number, b: number): boolean => !!tileAt(fs, a, b)?.trod?.length || fs.players.some(p => fs.pos[p]?.[0] === a && fs.pos[p]?.[1] === b);      // いまいる所も数える（踏んだ印が付くのは、操作が通ったあとなので）
     return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([a, b]) => stood(x + a, y + b));
 }
@@ -278,13 +285,13 @@ export function startPos(fs: FloorState): [number, number]
     return [0, 0];
 }
 
-/** 「行き先のマスを選ぶ」アイテム（移動系）で、選べるマスの一覧（"x,y"）。見えているマスだけ */
+/** 「行き先のマスを選ぶ」アイテム（移動系）で、選べるマスの一覧（"x,y"）。分かっているマス（scouted）だけ */
 export function itemTargets(fs: FloorState, from: [number, number], use: string, range: number): Set<string>
 {
     const out = new Set<string>();
     const open = (x: number, y: number): boolean => { const t = tileAt(fs, x, y); return t !== undefined && t.type !== "wall"; };
-    if (use === "move" || use === "moveWith") { for (const [k, v] of reach(fs, from, range)) { const [x, y] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && shown(fs, x, y)) out.add(k); } }
-    else if (use === "jump") { for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as [number, number][]) { const x = from[0] + a, y = from[1] + b; if (open(x, y) && shown(fs, x, y)) out.add(x + "," + y); } }
+    if (use === "move" || use === "moveWith") { for (const [k, v] of reach(fs, from, range)) { const [x, y] = k.split(",").map(Number) as [number, number]; if (v.d > 0 && scouted(fs, x, y)) out.add(k); } }
+    else if (use === "jump") { for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as [number, number][]) { const x = from[0] + a, y = from[1] + b; if (open(x, y) && scouted(fs, x, y)) out.add(x + "," + y); } }
     else if (use === "warpSeen") { for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) { const t = tileAt(fs, x, y); if (t && t.type !== "wall" && t.seen && !(x === from[0] && y === from[1])) out.add(x + "," + y); } }
     return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shown, isDoneFor, markTrod } from "../../src/core";
+import { shown, scouted, isDoneFor, markTrod } from "../../src/core";
 import type { Tile, TileType } from "../../src/core";
 import { Rng, allWaiting, canJoinBoss, canMove, farMoves, finishBoss, finishEvent, joinBoss, move, moves, newFloorState, nextRound, publicView, retreat, spectators, visible, FloorState } from "../../src/core";
 
@@ -262,17 +262,13 @@ describe("floor（保存・通信）", () =>
 
 describe("floor（見える範囲）", () =>
 {
-    it("最初に描くのは、スタートと、その隣の通路だけ。遠いマスは描かない", () =>
+    it("はじめから、壁のほかは全部描く。遠いマスの中身は分からない", () =>
     {
-        const fs = fresh(); const [sx, sy] = fs.map.start;
-        let n = 0;
-        for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (shown(fs, x, y)) n++;
-        const rests = fs.map.tiles.flat().filter(t => t.type === "rest" && !t.seen).length;     // 休憩所は、はじめから見える
-        const restNear = moves(fs, 0).filter(([a, b]) => fs.map.tiles[b]![a]!.type === "rest").length;
-        expect(n).toBe(1 + moves(fs, 0).length + rests - restNear);
-        expect(shown(fs, sx, sy)).toBe(true);
-        const far = [fs.map.boss[0], fs.map.boss[1]] as [number, number];
-        expect(shown(fs, far[0], far[1])).toBe(false);
+        const fs = fresh();
+        for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) expect(shown(fs, x, y)).toBe(fs.map.tiles[y]![x]!.type !== "wall");
+        const [bx, by] = fs.map.boss;
+        expect(visible(fs, bx, by)).toBe("fog");
+        expect(scouted(fs, bx, by)).toBe(false);      // 移動系のアイテムでは、まだ行けない
     });
     it("一度見えた隣は、離れても残る。中身は秘密のまま。仲間に配る地図でも同じ（#80）", () =>
     {
@@ -281,13 +277,13 @@ describe("floor（見える範囲）", () =>
             const rng = new Rng(seed), fs = fresh(2, seed), was = new Set<string>();
             for (let i = 0; i < 12; i++)
             {
-                for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (shown(fs, x, y)) was.add(x + "," + y);
+                for (let y = 0; y < fs.map.h; y++) for (let x = 0; x < fs.map.w; x++) if (scouted(fs, x, y)) was.add(x + "," + y);
                 const [x, y] = rng.pick(moves(fs, 0)); move(fs, 0, x, y); fs.step[0] = "move"; markTrod(fs);
                 const v = publicView(fs);
                 for (const k of was)
                 {
                     const [a, b] = k.split(",").map(Number) as [number, number];
-                    expect(shown(fs, a, b)).toBe(true); expect(shown(v, a, b)).toBe(true); expect(visible(v, a, b)).toBe(visible(fs, a, b));
+                    expect(scouted(fs, a, b)).toBe(true); expect(scouted(v, a, b)).toBe(true); expect(visible(v, a, b)).toBe(visible(fs, a, b));
                     if (visible(fs, a, b) === "fog") expect(v.map.tiles[b]![a]!.type).toBe("empty");
                 }
             }

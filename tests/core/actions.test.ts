@@ -9,7 +9,7 @@ import type { EnemySpec } from "../../src/core/battle.js";
 import { useFixedNumbers } from "./fixed";
 import { plainFight, plainFoe, seedWith } from "./fights";
 import { rarityOf, weightedOrder } from "../../src/core/cards.js"; import { EventDef, TIES, TIE_PERCENT, choiceBlock, choicesFor, runChoice, stepsText, tieOf } from "../../src/core/events.js"; import { endRound } from "../../src/core/battle.js"; import { cardDef } from "../../src/core/cards.js"; import { CHARACTERS, roleCardIds } from "../../src/core/characters.js";
-import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardLabel, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, isStuck, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
+import { MAX_FLOOR, starterDeck, PLAIN_MAX, cardLabel, bossHpAfterLoss, eventsFor, maxHpIn, maxHpOf, addNext, joinRunBattle, endTurn, beginRound, runSteps, useBattleItem, revealAround, visible, currencyName, cardPrice, effDef, newBossBattle, cardKind, canMerge, chestCards, nextFloor, rewardChoices, CARD_DEFS, enemiesFor, isStuck, skillNow, skillById, guardAgainst, intent, joinBattle, Rng, MEMO_MARKS, EVENTS, eventDef, Action, Run, applyAction, battleOf, shown, scouted, watchable, defeated, moves, newRun as newRunWithPick, passiveOptions, sceneOf, serialize, viewFor, parseSave, canMove, gearList, gearDef, makeStock, enemyPercent, dotDamage, pressureNote, startSoloBattle, startBossBattle, restHeal, trapHit, priceFor, itemTargets, playCard, reach, openShop, MERCHANTS, GOOD_GROUPS, groupOf, relicDef, sellPrice, Tile, buyBlock, shopSlots, passiveSum, RELICS, RELIC_DROP_PERCENT } from "../../src/core";
 
 useFixedNumbers();                                                                 // ルールの確かめなので、決まった数字で見る（強さの調整に左右されない）
 
@@ -745,8 +745,8 @@ describe("use（マップで使うアイテム）", () =>
         const r = three(); r.members[0]!.items = ["m1"];
         const [sx, sy] = r.floor.pos[0]!;
         const reachable = [...reach(r.floor, [sx, sy], 3).entries()].filter(([, v]) => v.d >= 2).map(([k]) => k.split(",").map(Number) as [number, number]);
-        const seen = reachable.find(([x, y]) => shown(r.floor, x, y));
-        const unseen = reachable.find(([x, y]) => !shown(r.floor, x, y));
+        const seen = reachable.find(([x, y]) => scouted(r.floor, x, y));
+        const unseen = reachable.find(([x, y]) => !scouted(r.floor, x, y));
         if (unseen) expect(applyAction(r, 0, { t: "use", i: 0, x: unseen[0], y: unseen[1] }).ok).toBe(false);
         expect(applyAction(r, 0, { t: "use", i: 0, x: sx, y: sy }).ok).toBe(false);          // いまのマス
         expect(applyAction(r, 0, { t: "use", i: 0, x: 99, y: 99 }).ok).toBe(false);
