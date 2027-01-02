@@ -17,7 +17,7 @@ const STAGE = process.env.STAGE === "1", TEST = 14, LOOK = 600;      // 試し�
 const entry = `import { FoeActor } from "./src/client/foe"; import { FOE_ART } from "./src/client/art/foe"; import { motionsOf, styleOf } from "./src/client/foes"; import { drawFx } from "./src/client/foe-fx"; import { FIELD, HUD } from "./src/client/skin"; import { allFoeDefs } from "./src/core/enemies";
 const load=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u}); window.art={...FOE_ART,...Object.fromEntries(allFoeDefs().filter(f=>f.art).map(f=>[f.id,{...FOE_ART[f.art],name:f.name}]))}; window.motionsOf=motionsOf; window.styleOf=styleOf; window.drawFx=drawFx; window.skin={FIELD,HUD};
 window.make=async(id,m)=>new FoeActor(id,await load(window.art[id].url),m); window.ok=1;`;
-const js = (await build({ stdin: { contents: entry, resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".webp": "dataurl" }, logLevel: "error" })).outputFiles[0].text;
+const js = (await build({ stdin: { contents: entry, resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".webp": "dataurl", ".mp3": "empty" }, logLevel: "error" })).outputFiles[0].text;
 const browser = await chromium.launch(), page = await browser.newPage();
 page.on("pageerror", e => { console.log("NG  " + e.message); process.exitCode = 1; });
 await page.setContent("<body></body>"); await page.addScriptTag({ content: js }); await page.waitForFunction("window.ok");

@@ -223,15 +223,16 @@ async function duo()
 
 try
 {
-    // 5つは別々の画面なので、同時に進める
-    const run = (name, f) => f().catch(e => ok(name + "が最後まで動く", false, String(e).slice(0, 300)));
+    // 4つは別々の画面なので、同時に進める。止まったときは、どの行で待っていたかも出す
+    const run = (name, f) => f().catch(e => ok(name + "が最後まで動く", false, String(e).slice(0, 300) + "（" + (/e2e-hand\.mjs:(\d+)/.exec(e.stack)?.[1] ?? "？") + " 行め）"));
     await Promise.all([
         run("マウスの確かめ", async () => { const p = await open("マウス", false); await solo(p); await mouse(p); }),
         run("指の確かめ", async () => { const p = await open("指", true); await solo(p); await touch(p, ""); }),
         run("2人の確かめ", duo),
-        run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); }),
         run("手札を残す確かめ", async () => { const p = await open("残す", false); await solo(p, { id: "k305", a: 0, g: 2, n: 0 }); await stay(p); }),
     ]);
+    // 1こまずつ数える確かめは、ほかの画面と同時に動かさない（変更前は、上の4つと同時。重いと、数えるこまが足りずに、ゲームは正しくても落ちた）
+    await run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); });
     await run("捨て札から戻す確かめ", async () => { const p = await open("戻す", false); await solo(p, { id: "k317", a: 0, g: 4, n: 0 }); await back(p); });
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }

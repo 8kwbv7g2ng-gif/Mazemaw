@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { allFoeDefs, foeDef, type FoeDef } from "../src/core";
-import { type FoeMotion, motionsOf, styleOf } from "../src/client/foes";
+import { type FoeMotion, landsAt, motionsOf, styleOf } from "../src/client/foes";
 import { MORE1 } from "../src/client/foe-moves1";
 import { MORE2 } from "../src/client/foe-moves2";
 
@@ -57,6 +57,11 @@ describe("敵の絵", () =>
             expect(m.idle!.loop).toBe(true); expect(m.down!.stay).toBe(true);
             expect(m.attack!.hit).toBeGreaterThan(0); expect(m.attack!.hit).toBeLessThanOrEqual(0.35);
         }
+    });
+    it("倒れる動きには、体が床に着く秒がある（その瞬間に、音を鳴らす）。床に落ちずに消える白い息だけは、無い", () =>
+    {
+        expect(all.filter(e => landsAt(motionsOf(e.id).down) === undefined).map(e => e.name)).toEqual(["白い息"]);
+        for (const e of all) expect(landsAt(motionsOf(e.id).down) ?? 0, e.name).toBeLessThan(motionsOf(e.id).down!.len);
     });
     it("大技・ためる構え・倒れ方は、1体ずつ専用。大技は0.4〜0.9秒で当たり、光を出して、立ち姿へ戻る", () =>
     {

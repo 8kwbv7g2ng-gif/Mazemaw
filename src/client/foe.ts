@@ -4,7 +4,7 @@
 import { enemiesFor, enemyIds, foeDef } from "../core/enemies";
 import { FOE_ART } from "./art/foe";
 import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
-import { changeOf, motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
+import { changeOf, landsAt, motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
 import type { FoeLook } from "./foelook";
 import { sound } from "./sfx";
@@ -541,11 +541,18 @@ function settle(f: OnStage): void
     f.show.now = f.show.next; f.show.next = null;
     hang(f.box, f.actor, f.k); f.actor.pop(); paint(f);
 }
+/** 倒れる動きを始めて、床に着く瞬間に、倒れる音を鳴らす。床に落ちずに消える敵では、鳴らさない（変更前は、白い息が消え始めた瞬間に、ドサッと鳴っていた） */
+function topple(f: OnStage): void
+{
+    const m = f.actor.motionOf("down"), floor = landsAt(m);
+    f.actor.fall(false); flash(f, m); wake();
+    if (floor !== undefined) sound("fall", floor, 0.8, 0.95);
+}
 /** 前の姿が倒れてから、新しい姿がふくらんで現れる（骨の山になる・まゆが破れて蛾になる・棺が落ちて主が起きる）。wait＝倒れ始めるまでの秒数（自分の攻撃が当たる瞬間） */
 function change(slot: number, show: Show, wait: number): void
 {
     const { next } = show, now = (): OnStage | undefined => { const f = foes.get(slot); return f?.show === show && show.next === next ? f : undefined; };      // とちゅうで画面を作り直しても、続きを出す。戦いが終わったら、何もしない
-    window.setTimeout(() => { const f = now(); if (!f) return; f.actor.fall(false); flash(f, f.actor.motionOf("down")); wake(); }, wait * 1000);
+    window.setTimeout(() => { const f = now(); if (f) topple(f); }, wait * 1000);
     window.setTimeout(() => { const f = now(); if (f) { settle(f); wake(); } }, (wait + show.now.motionLength("down")) * 1000);
 }
 
@@ -557,12 +564,7 @@ function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
     f.hp = 0; settle(f);
     for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i]?.who === f.actor && (flashes[i]?.t ?? 0) < 0) flashes.splice(i, 1);      // 攻撃する前に、出血などで倒れた：まだ出していない光は出さない
     const lying = f.actor.motionLength("down") + LIE_SEC, sec = lying + FADE_SEC;
-    window.setTimeout(() =>
-    {
-        const m = f.actor.motionOf("down");
-        f.actor.fall(false); flash(f, m); wake();
-        sound("fall", m?.fx?.find(q => q.k === "dust")?.t ?? 0, 0.8, 0.95);      // ほこりの立つ所が、床に着く所
-    }, wait * 1000);
+    window.setTimeout(() => topple(f), wait * 1000);
     el.animate([{ opacity: 1 }, { opacity: 1, offset: lying / sec }, { opacity: to }], { duration: sec * 1000, delay: wait * 1000, fill: "both" });
     return wait + sec;
 }

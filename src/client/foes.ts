@@ -460,5 +460,7 @@ export function motionsOf(id: string): Record<string, FoeMotion>
     const s = STYLES[id] ?? DEFAULT, { idle, hurt, down } = BODIES[s.body], attack = ATTACKS[s.attack];
     return { idle: withAlso(idle, s.also), hurt: withAlso(hurt, s.also, -2.5), down: DOWNS[id] ?? DOWNS1[id] ?? DOWNS2[id] ?? down ?? BODIES.man.down as FoeMotion, attack: s.shot ? { ...attack, fx: s.shot } : attack, act: act(s.glow ?? "bone"), ...SKILLS[id], ...SKILLS1[id], ...SKILLS2[id], ...MORE1[id], ...MORE2[id] };
 }
+/** 倒れる動きで、体が床に着く秒（はじめのほこりが立つ所）。床に落ちずに消える敵（白い息）は undefined */
+export const landsAt = (m: FoeMotion | null | undefined): number | undefined => m?.fx?.find(q => q.k === "dust")?.t;
 /** 戦いの途中で、その姿に変わったときの見せ方（fall・rise。無ければ、その場でふくらんで現れる） */
 export const changeOf = (id: string): "fall" | "rise" | undefined => CHANGES2[id];

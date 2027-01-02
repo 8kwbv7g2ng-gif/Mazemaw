@@ -313,7 +313,7 @@ body{display:flex;align-items:center;justify-content:center;font-family:var(--fo
 /* 影は飾りではなく、明るい背景の上で、骨の棒の形が見分けられるようにするため */
 .cage{pointer-events:none;filter:drop-shadow(0 3px 4px var(--dark))}
 /* 棒の前と後ろはユーザー決定、暗さは仮。後ろの棒は暗くして、奥にあることを見せる（影は付けない。キャラの絵のすぐ後ろで、にじんで見えるため）。
-   手前の棒は、攻撃の間のキャラ（puppet.ts の mounted が3にする）と同じ重なりにして、あとに置いた分だけ手前に出す。低いと、攻撃のたびに、キャラがおりの外へ抜け出て見える。下の体力の棒（2）に影がかからないように、影は下の骨の所で切る */
+   手前の棒は、攻撃の間のキャラ（puppet.ts の mounted が3にする）と同じ重なりにして、あとに置いた分だけ手前に出す。低いと、攻撃のたびに、キャラがおりの外へ抜け出て見える（攻撃の間も手前のままなのは仮）。下の体力の棒（2）に影がかからないように、影は下の骨の所で切る */
 .cage.back{filter:brightness(.62)}.cage.front{z-index:3;clip-path:inset(-12px -12px 0)}
 
 /* ボタンで使うパッシブ */
