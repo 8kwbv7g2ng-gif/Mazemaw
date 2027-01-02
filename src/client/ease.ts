@@ -1,4 +1,4 @@
-// 動きの緩急。キャラ（rig.ts）と敵（foe.ts）の、姿勢から姿勢への移り方。画面の部品には頼らない（テストから動きの表を読めるように）
+// 動きの緩急。敵（foe.ts・foes.ts・foe-moves.ts）の、姿勢から姿勢への移り方。画面の部品には頼らない（テストから動きの表を読めるように）
 export type Ease = "in" | "out" | "both" | "line" | "snap" | "swing";
 
 export const EASES: Record<Ease, (x: number) => number> = {

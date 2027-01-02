@@ -126,7 +126,7 @@ def sheet(name):
     """立ち絵と同じ絵が、緑の背景に置いてある「動きのもとの絵」の向きをそろえる。設定は、立ち絵の物をそのまま使う"""
     s = SHEET[name]
     a = np.asarray(Image.open(HERE.parent / f"character-src/repaint/{name}.webp").convert("RGB")).astype(np.float32)
-    al = 1 - np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - 24) / 120, 0, 1)[..., None]                 # 緑の消し方は、部品に分ける道具（tools/make-frame-art.py）と同じ
+    al = 1 - np.clip((a[..., 1] - np.maximum(a[..., 0], a[..., 2]) - 24) / 120, 0, 1)[..., None]                 # 緑の消し方は、前の動きで部品に分けていた道具（tools/make-frame-art.py。2027-01-02 に片づけた）と同じ
     rgb = np.clip((a - np.array(GREEN) * (1 - al)) / np.maximum(al, .02), 0, 255) * (al > .02)
     im = Image.fromarray(np.dstack([rgb, al * 255]).round().astype(np.uint8))
     im = turned(im, scaled(WHO[s["who"]], s["size"], s["at"])).crop((PAD, 0, PAD + im.width, im.height))
