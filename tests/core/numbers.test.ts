@@ -20,8 +20,6 @@ const steps = (d: CardDef): { n: number; at: CardDef; set: Partial<CardDef> }[] 
 const upped = (d: CardDef): { at: CardDef; set: Partial<CardDef> }[] => (d.up ? [{ at: { ...d, ...d.up.set, text: d.up.text, evolve: undefined, up: undefined }, set: d.up.set }] : []);
 /** 合成・強くしたあとの形を、全部（said＝どの形か） */
 const forms = (d: CardDef): { said: string; at: CardDef; set: Partial<CardDef> }[] => [...steps(d).map(s => ({ ...s, said: "合成" + s.n + "回" })), ...upped(d).map(s => ({ ...s, said: "強くした" }))];
-/** 強くしたときの伸びが、決まり（1.25倍か＋1）より大きいカードと、その理由 */
-const BIGGER: Record<string, string> = { 柳の舞: "主な効果（受け流し）に数字が無く、反撃5の1.25倍（6）では、強くした意味がほとんど無いため" };
 /** 強くすると、合成1回では変わらない所が良くなるカードと、その理由。合成すると、その分は無くなる（合成できあがりは、選ぶ前に画面で見える） */
 const ASIDE: Record<string, string> = {
     狂戦士の咆哮: "合成は、攻撃が2倍→3倍。間の数（2.5倍）は作らず、失う体力を減らす", 完全回避: "合成は、次の番もつづく。間の数が無いので、コストを下げる", 庇い流し: "合成は、次の番もつづく。間の数が無いので、カードを1枚引く",
@@ -102,7 +100,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
             for (const [key, x] of flat(up.set))
             {
                 const old = was.get(key) ?? 0, pair = old + "→" + x, less = /(^|\.)(cost|hurt)$/.test(key); if (x === old) continue;
-                if (less ? x !== old - 1 : x !== old + 1 && x !== roundHalfUp(old * floors.player.mergeRate) && !(d.name in BIGGER)) out.push("伸びが決まりと違う：" + key + " " + pair);
+                if (less ? x !== old - 1 : x !== old + 1 && x !== roundHalfUp(old * floors.player.mergeRate)) out.push("伸びが決まりと違う：" + key + " " + pair);
                 if (!/burst$/.test(key) && !note.split(/[、 ]/).includes(pair)) out.push("note に無い：" + pair);      // 亡霊が去るときのダメージは、2行に入らないので、カードの文だけに出す
                 seen.push(pair);
             }

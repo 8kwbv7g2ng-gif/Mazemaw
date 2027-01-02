@@ -133,7 +133,7 @@
 {"id":"k128","a":0,"g":6,"taunt":true,"cost":1},
 {"id":"k129","a":0,"g":0,"parry":true,"energyIfBig":1,"cost":1,"once":true,"evolve":[{"n":1,"text":"","set":{"stay":2,"energyIfBig":3}},{"n":2,"text":"","set":{"stay":3,"energyIfBig":4}}]},
 {"id":"k130","a":0,"g":0,"parry":true,"draw":1,"cost":1},
-{"id":"k131","a":0,"g":0,"parry":true,"counter":10,"cost":2,"evolve":[{"n":1,"text":"","set":{"counter":13,"cost":1}},{"n":2,"text":"","set":{"counter":22,"cost":0}}],"up":{"set":{"counter":12},"text":"","note":"反撃 10→12"}},
+{"id":"k131","a":0,"g":0,"parry":true,"counter":10,"cost":2,"evolve":[{"n":1,"text":"","set":{"counter":13,"cost":1}},{"n":2,"text":"","set":{"counter":22,"cost":0}}],"up":{"set":{"cost":1},"text":"","note":"コスト 2→1"}},
 {"id":"k132","a":0,"g":0,"parryAll":true,"once":true,"cost":3,"evolve":[{"n":1,"text":"","set":{"stay":2}},{"n":2,"text":"","set":{"stay":3}}],"up":{"set":{"cost":2},"text":"","note":"コスト 3→2"}},
 {"id":"k133","a":0,"g":4,"parryVuln":5,"cost":1},
 {"id":"k134","a":0,"g":0,"lowGuard":10,"cost":1},

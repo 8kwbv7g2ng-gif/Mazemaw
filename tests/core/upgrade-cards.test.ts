@@ -10,7 +10,7 @@ import { HIT, card, fight, lost } from "./one-fight";
 
 /** 手当て（回復12 → 強くすると15）と、強くしたもの */
 const HEAL = card({ id: "k5" }), HEAL_UP: Card = { ...HEAL, n: 1, up: true };
-/** 柳の舞（コスト2・反撃10 → 強くすると12。合成1回なら、コスト1・反撃13） */
+/** 柳の舞（コスト2・反撃10 → 強くすると、コスト1。合成1回なら、コスト1で、反撃も13） */
 const WILLOW = card({ id: "k131" }), WILLOW_UP: Card = { ...WILLOW, n: 1, up: true };
 /** 1人の挑戦で、休憩にいる */
 function rest(deck: Card[]): Run { const r = newRun(5, 1); r.members[0]!.deck = deck; r.ev[0] = { type: "rest", choices: [], back: [0, 0] }; r.floor.step[0] = "event"; return r; }
@@ -62,7 +62,7 @@ describe("効果だけのカードを強くしてから、合成する", () =>
         const once = mergeCard(WILLOW, WILLOW), twice = mergeCard(once, WILLOW); expect([once, twice]).toEqual([{ ...WILLOW, n: 1 }, { ...WILLOW, n: 2 }]);
         for (const [x, y] of [[WILLOW_UP, WILLOW], [WILLOW, WILLOW_UP], [WILLOW_UP, WILLOW_UP]] as const) expect(mergeCard(x, y)).toEqual(once);
         expect([mergeCard(once, WILLOW_UP), mergeCard(mergeCard(WILLOW_UP, WILLOW), WILLOW)]).toEqual([twice, twice]);
-        expect([WILLOW, WILLOW_UP, once, twice].map(c => [effDef(c)!.cost, effDef(c)!.counter])).toEqual([[2, 10], [2, 12], [1, 13], [0, 22]]);      // 強くした形は、合成1回より弱い
+        expect([WILLOW, WILLOW_UP, once, twice].map(c => [effDef(c)!.cost, effDef(c)!.counter])).toEqual([[2, 10], [1, 10], [1, 13], [0, 22]]);      // 強くした形は、合成1回より弱い
     });
     it("特別な合成の材料にもなる。できるカードは、いつもと同じ", () =>
     {

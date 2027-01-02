@@ -198,9 +198,12 @@ async function runs(): Promise<void>
     }
     if (argv.includes("--merges"))                                             // どのカードを、何回合成したか（合成しても得にならないカードは、機械が選ばないので、出てこない）
     {
-        const n = new Map<string, number>(), name = (k: string): string => k.split("+").map(x => cardDef(x)?.name ?? "ふつうのカード").join("＋");
-        for (const { r } of all) for (const [k, v] of Object.entries(r.merges)) n.set(k, (n.get(k) ?? 0) + v);
-        console.log("合成した回数（" + all.length + "回の挑戦で）：" + [...n].sort((x, y) => y[1] - x[1]).map(([k, v]) => name(k) + v).join(" "));
+        const name = (k: string): string => k.split("+").map(x => cardDef(x)?.name ?? "ふつうのカード").join("＋");
+        for (const [t, of] of [["合成した回数", (r: RunLog) => r.merges], ["「強くする」で強くした回数", (r: RunLog) => r.ups]] as const)
+        {
+            const n = new Map<string, number>(); for (const { r } of all) for (const [k, v] of Object.entries(of(r))) n.set(k, (n.get(k) ?? 0) + v);
+            console.log(t + "（" + all.length + "回の挑戦で）：" + [...n].sort((x, y) => y[1] - x[1]).map(([k, v]) => name(k) + v).join(" "));
+        }
     }
     if (argv.includes("--chars"))
     {
