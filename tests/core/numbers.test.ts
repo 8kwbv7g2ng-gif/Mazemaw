@@ -51,9 +51,7 @@ describe("説明文の数字と、効果の数字が合っている", () =>
     });
     it("いま出るカードは、合成すると必ず強くなる：攻撃か守りの数字があるか、合成したあとの中身が決めてある。段が進むほど、どの数字も下がらない（コストと、自分が失う体力だけは、上がらない）", () =>
     {
-        // 特別な合成でしかできない9枚と、「呪いの囁き」は、まだ強くならない（2026-12-28 の見直しの対象外）。直したら、ここからも消す
-        const later = ["k84", "k179", "k182", "k227", "k229", "k231", "k232", "k233", "k242", "k322"];
-        expect(CARD_DEFS.filter(d => !d.retired && !d.a && !d.g && !d.evolve).map(d => d.id)).toEqual(later);
+        expect(CARD_DEFS.filter(d => !d.retired && !d.a && !d.g && !d.evolve).map(d => d.id + " " + d.name)).toEqual([]);      // 特別な合成でしかできないカードも。例外は無い（変更前は、そのうちの9枚と「呪いの囁き」が、まだ強くならなかった）
         const flat = (o: object, path = ""): [string, number][] => Object.entries(o).flatMap(([k, x]) => (typeof x === "number" || typeof x === "boolean" ? [[path + k, Number(x)] as [string, number]] : x && typeof x === "object" ? flat(x as object, path + k + ".") : []));
         const bad = CARD_DEFS.filter(d => !d.retired).flatMap(d =>
         {

@@ -72,7 +72,7 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     drawHeal?: number;          // 山札から、回復カードだけを引く
     drawPerHeal?: number;       // この番、回復カードを出すたびに1枚引く（この枚数まで）
     healCardG?: number;         // この番、回復カードを出すたびに守り
-    healFree?: boolean;         // この番、次に出す回復カードのコストが0
+    healFree?: number;          // この番、次に出す回復カードの、何枚のコストが0になるか（変更前は1枚だけ。合成すると増える）
     onceLess?: number;          // この番、次に出す「1戦1回」のカードのコスト－
     ifOnceHand?: number;        // 手札に「1戦1回」のカードがあれば、ダメージ＋
     guardPerOnce?: { g: number; max: number };             // この戦いで使った「1戦1回」のカード1枚につき、守り＋（max まで）
