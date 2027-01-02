@@ -138,21 +138,21 @@
  "map": {
   "boxByPlayers": {
    "2": [
-    8,
-    6
-   ],
-   "3": [
     9,
     7
    ],
+   "3": [
+    10,
+    7
+   ],
    "4": [
-    9,
+    10,
     7
    ]
   },
   "grow": {
-   "loopPercent": 15,
-   "newestBias": 60
+   "loopPercent": 25,
+   "newestBias": 30
   },
   "mysteryByPlayers": {
    "2": 3,
@@ -162,9 +162,9 @@
   "shopMax": 3,
   "shopMin": 1,
   "sizeByPlayers": {
-   "2": 24,
-   "3": 30,
-   "4": 30
+   "2": 36,
+   "3": 45,
+   "4": 45
   },
   "tileRatio": {
    "chest": 7,

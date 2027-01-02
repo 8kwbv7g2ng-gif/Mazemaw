@@ -40,6 +40,7 @@ describe("floor（1マスずつ進む）", () =>
     it("動いたら、その番は動けない。済んだ人は wait", () =>
     {
         const fs = fresh(); const [sx, sy] = fs.map.start;
+        fs.map.tiles[sy]![sx + 1]!.type = "fight";      // 空きのマスだと番が終わらないので、戦いにしておく
         expect(move(fs, 0, sx + 1, sy)).not.toBeNull();
         expect(fs.step[0]).not.toBe("move");
         expect(move(fs, 0, sx + 2, sy)).toBeNull();

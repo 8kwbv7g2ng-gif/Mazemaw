@@ -92,7 +92,7 @@ describe("map", () =>
         const shape = (seed: number) => genFloorMap(new Rng(seed), 3).tiles.map(r => r.map(t => (t.type === "wall" ? "#" : ".")).join("")).join("/");
         const shapes = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(shape));
         expect(shapes.size).toBeGreaterThanOrEqual(7);
-        for (const s of shapes) expect(s.split("#").length - 1).toBeGreaterThanOrEqual(30);
+        for (const s of shapes) expect(s.split("#").length - 1).toBeGreaterThanOrEqual(20);
     });
     it("マスの種類の数が、割合どおり（スタートとボス以外）", () =>
     {

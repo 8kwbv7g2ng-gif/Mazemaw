@@ -310,6 +310,7 @@ describe("actions（宝箱は人数分・戦闘か出来事まで進む）", () 
         let found: [number, number] | null = null;
         for (let y = 0; y < r.floor.map.h && !found; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "chest") { found = [x, y]; break; }
         const [x, y] = found!;
+        r.floor.map.tiles[y]![x]!.eid = "";      // まれに出る呪いの宝箱（くじ）にしない
         const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [x + a, y + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
         for (let p = 0; p < players; p++) r.floor.pos[p] = [nb[0], nb[1]];
         return { r, x, y };
@@ -873,7 +874,7 @@ describe("carry（倒れた仲間を運ぶ）", () =>
         for (let y = 0; y < r.floor.map.h && !t; y++) for (let x = 0; x < r.floor.map.w; x++) if (r.floor.map.tiles[y]![x]!.type === "fight") { t = [x, y]; break; }
         const nb = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).map(([a, b]) => [t![0] + a, t![1] + b] as [number, number]).find(([a, b]) => r.floor.map.tiles[b]?.[a] && r.floor.map.tiles[b]![a]!.type !== "wall")!;
         r.floor.pos[0] = nb; act(r, 0, { t: "move", x: t![0], y: t![1] });
-        const b = battleOf(r, 0)!; b.hp[0] = 1; b.enemy.pat = [[99, "self"]]; b.st[0]!.block = 0;
+        const b = plainFight(r, 0); b.hp[0] = 1; b.enemy.pat = [[99, "self"]]; b.st[0]!.block = 0;
         act(r, 0, { t: "end" });
         expect(r.status).toBe("playing"); expect(r.members[0]!.hp).toBe(0); expect(battleOf(r, 0) ?? null).toBeNull();
         expect(r.floor.step[0]).toBe("wait");
