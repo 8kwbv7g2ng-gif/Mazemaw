@@ -1385,6 +1385,7 @@ function resolveCard(b: Battle, p: number, c: Card, def0: CardDef | undefined, f
         healTo(low, hv(def.heal)); given += hv(def.heal);
         if (def.healBuffAtk || def.healBuffDef) addBonus(b, low, up(def.healBuffAtk), up(def.healBuffDef));   // 回復するたびバフ：回復した人に
     }
+    if (def.maxHpAll) for (const q of alive(b)) { const u = b.st[q]; if (u) { const w = pstOf(u); w.maxUp = (w.maxUp ?? 0) + def.maxHpAll; } }      // 合成した聖女の奇跡：回復の前に増やす（増えた分も、すぐ回復で埋まるように）
     if (def.healAll) { for (const q of alive(b)) healTo(q, hv(def.healAll)); given += hv(def.healAll); }
     if (def.healHalf)                                                        // 大いなる癒し：減っているほど、たくさん戻る
     {

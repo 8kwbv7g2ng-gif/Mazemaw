@@ -1,7 +1,7 @@
 // 数字の無いカードを、合成で強くした見直し（2026-12-28 に34枚、2027-01-02 に残りの10枚）の確かめ。
 // 効果の数字は、強さの調整に左右されないように、決まった数字（fixed/numbers.json）で見る。いまの data で「どのカードも、合成すると強くなる」ことは、numbers.test.ts で見る。
 import { beforeAll, describe, expect, it } from "vitest";
-import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, mergeCard, newRun, startSoloBattle } from "../../src/core";
+import { Card, Rng, applyAction, beginRound, cardCost, cardDef, effDef, endRound, foeSt, intentOf, joinBattle, maxHpIn, mergeCard, newRun, startSoloBattle } from "../../src/core";
 import { handAttack } from "../../src/core/battle";
 import { useFixedNumbers } from "./fixed";
 import { Fight, HIT, Put, card, fight, lost } from "./one-fight";
@@ -155,6 +155,20 @@ describe("合成で強くなる：特別な合成でできるカード9枚と、
         const solo = (n: number): number[] => { const t = fight([{ id: "k229", n }], { energy: 9, mobs: 1 }); t.play(); for (let k = 0; k < 3; k++) t.next(); return [lost(t.b), lost(t.b, 1), t.b.summons!.length]; };
         expect(each(solo)).toEqual([[(8 * 3 + 8) * 2, 8 * 2, 0], [(20 * 3 + 10) * 2, 10 * 2, 0], [(30 * 3 + 20) * 2, 20 * 2, 0]]);
     });
+    it("聖女の奇跡：合成すると、戦いの間だけ、全員の体力の上限も増える。先に上限を増やしてから回復するので、満タンで出しても、増えた分だけ体力が増える", () =>
+    {
+        const got = (n: number, hp = 40, pas: string[] = []): unknown[] => { const t = fight([{ id: "k227", n }], { hp, pas }); t.play(); return [t.b.hp[0], maxHpIn(t.b, 0), t.s.block]; };
+        expect(each(n => got(n))).toEqual([[40, 40, 0], [50, 50, 0], [56, 56, 0]]); expect(each(n => got(n, 30))).toEqual([[40, 40, 0], [50, 50, 0], [56, 56, 0]]); expect(each(n => got(n, 10))).toEqual([[30, 40, 0], [34, 50, 0], [38, 56, 0]]);
+        expect(each(n => got(n, 40, ["yuno-3B"]))).toEqual([[40, 40, 20], [50, 50, 14], [56, 56, 12]]);      // 満ちる癒し：増えた上限も超えた分だけ、守りになる
+        const t = pair([{ id: "k227", n: 1 }]); t.b.hp[1] = 12; t.play(); expect([0, 1].map(p => [t.b.hp[p], maxHpIn(t.b, p)])).toEqual([[50, 50], [36, 50]]);      // 仲間も、1人ずつ
+        const d = pair([{ id: "k227", n: 1 }]); d.b.hp[1] = 0; d.b.down = [1]; d.play(); expect([d.b.hp[1], maxHpIn(d.b, 1)]).toEqual([20, 40]);                  // このカードで起きた人は、回復も上限も受けない
+    });
+    it("聖女の奇跡：増えた上限は、その戦いの間ずっと残り、戦いが終わると、もとに戻る", () =>
+    {
+        const t = fight([{ id: "k227", n: 1 }], { energy: 9, pat: hits(5) }); t.play(); for (let k = 0; k < 3; k++) t.next(); expect([t.b.hp[0], maxHpIn(t.b, 0)]).toEqual([35, 50]);
+        const r = newRun(3, 1), b = startSoloBattle(r, 0), s = b.st[0]!; s.hand = [card({ id: "k227", n: 1 }), card(HIT)]; s.energy = 9; b.enemy.hp = 1; delete b.mobs;
+        expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(b.hp[0]).toBe(50); expect(applyAction(r, 0, { t: "card", i: 0 }).ok).toBe(true); expect(r.members[0]!.hp).toBe(40);
+    });
     it("天翔ける王・守護獣の群れ：毎番の攻撃・守り・回復が増える。戦いの間、ずっといる", () =>
     {
         const king = (n: number): number[] => { const t = fight([{ id: "k231", n }], { energy: 9, mobs: 1 }); t.play(); for (let k = 0; k < 4; k++) t.next(); return [lost(t.b), lost(t.b, 1), t.b.summons!.length]; };
@@ -170,11 +184,11 @@ describe("合成で強くなる：特別な合成でできるカード9枚と、
     {
         expect(each(n => { const t = fight([{ id: "k242", n }], { pat: hits(6) }); t.play(); const left = t.s.energy; t.next(); return [left, t.b.hp[0], lost(t.b)]; })).toEqual([[0, 40, 12], [1, 40, 18], [2, 40, 24]]);
     });
-    it("呪いの囁き：引く枚数と、コストが0になる回復カードの枚数が増える。失う体力は変わらない。続けて2枚出すと、枚数は足される", () =>
+    it("呪いの囁き：引く枚数と、コストが0になる回復カードの枚数が増える。続けて2枚出すと、枚数は足される", () =>
     {
         const HEAL: Partial<Card> = { id: "k39" };                                  // コスト2の回復カード
         const got = (n: number): unknown[] => { const t = fight([{ id: "k322", n }, HEAL, HEAL, HEAL, HEAL], { energy: 9, draw }); t.play(); const seen = [t.b.hp[0], t.s.hand.length]; for (let k = 0; k < 4; k++) { t.play(); seen.push(t.s.energy); } return seen; };
-        expect(each(got)).toEqual([[38, 4 + 1, 9, 7, 5, 3], [38, 4 + 2, 9, 9, 7, 5], [38, 4 + 3, 9, 9, 9, 7]]);
+        expect(each(got)).toEqual([[40, 4 + 1, 9, 7, 5, 3], [40, 4 + 2, 9, 9, 7, 5], [40, 4 + 3, 9, 9, 9, 7]]);
         const t = fight([{ id: "k322" }, { id: "k322", n: 1 }, HIT, HEAL], { energy: 9 }); t.play(); t.play(); expect(t.s.pst?.healFree).toBe(3); t.play(); expect([t.s.energy, t.s.pst?.healFree]).toEqual([8, 3]);      // ほかのカードでは減らない
         t.play(); expect([t.s.energy, t.s.pst?.healFree]).toEqual([8, 2]); t.next(); expect(t.s.pst?.healFree).toBeUndefined();                       // 使わずに残った分は、番が変わると消える
     });

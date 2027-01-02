@@ -58,7 +58,7 @@ describe("回復の見直し：回復を積み上げる（ユノ）", () =>
     });
     it("呪いの囁き：この番、次に出す回復カードのコストが0になる。ほかのカードでは使わない。もとからコスト0になっているカードでは、使ったことにしない", () =>
     {
-        const t = fight([{ id: "k322" }, HIT, { id: "k39" }, REV], { energy: 9 }); t.play(); expect([t.b.hp[0], t.s.energy]).toEqual([38, 9]);
+        const t = fight([{ id: "k322" }, HIT, { id: "k39" }, REV], { energy: 9 }); t.play(); expect([t.b.hp[0], t.s.energy]).toEqual([40, 9]);      // 体力は失わない（変更前は1失った。何度も出すうちに積み重なり、入れないほうが勝てるカードだった）
         t.play(); expect(t.s.energy).toBe(8); expect(cardCost(t.b, 0, t.s.hand[0]!)).toBe(0); t.play(); expect(t.s.energy).toBe(8); t.play(); expect(t.s.energy).toBe(7);
         const u = fight([{ id: "k322" }], { energy: 9 }); u.play(); u.next(); expect(cardCost(u.b, 0, card({ id: "k39" }))).toBe(2);
         const v = fight([{ id: "k375" }, { id: "k322" }, { id: "k187" }], { energy: 9 }); v.play(); v.play(); v.play(); expect([v.s.pst?.onceLess, v.s.pst?.healFree].filter(x => x)).toEqual([1]);      // 育つ祈りだけで0になるので、片方は残る

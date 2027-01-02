@@ -126,6 +126,9 @@ export function makeCtx(b: Battle): Ctx
     return { dpt, inc, w: Math.min(1.1, Math.max(0.2, inc * 0.75 / dpt)), hits: atk ? hits / atk : 1, atkShare: all ? atk / all : 0.5, heal: all ? heal / all : 0, hurt: all ? hurt / all : 0, rev: all ? rev / all : 0, onces, healSum, revPerOnce, bet };
 }
 
+/** 戦いの間だけの体力（聖女の奇跡・体を張るで、もとの上限より上にある分）。戦いが終わると消える */
+const extraHp = (b: Battle, p: number): number => Math.max(0, (b.hp[p] ?? 0) - maxHpIn(b, p) + (b.st[p]?.pst?.maxUp ?? 0));
+
 const LOST = -400, WON = 2;                                                    // 勝つ点は小さくする。大きいと「体力を1にしてでも、いま倒す」ようになり、次の戦いを考えない
 /**
  * 番を終えて敵が動いたあとの、戦いの良さ（大きいほど良い）。体力1を1点とする。
@@ -141,7 +144,7 @@ function worth(b: Battle, c: Ctx): number
         const hp = b.hp[p] ?? 0;
         if (hp <= 0 || b.down.includes(p)) { v -= 45; continue; }
         const near = c.inc / Math.max(1, up.length) * 1.3;
-        v += hp - Math.max(0, near - hp) * 0.9;
+        v += hp - extraHp(b, p) - Math.max(0, near - hp) * 0.9;               // 戦いの間だけの体力は、下で数える（変更前は、ふつうの体力と同じ。もう勝てる番に、わざわざ使っていた）
         v += coinNow(b, p) * COIN + Math.min(20, b.gl?.[p] ?? 0) * 0.1 + (b.gx?.[p] ? 1 : 0);      // コインは、払う・もらうの両方を見る（変更前は、この戦いで増えた分 × 0.25、20まで）
         v -= (b.st[p]?.pst?.used.length ?? 0) * 1.5;                           // 1戦に1回の力は、使いどきを選ぶ
     }
@@ -164,6 +167,7 @@ function worth(b: Battle, c: Ctx): number
         soft += Math.min(st.weak ?? 0, rough) * avg * 0.28 + (st.stun ?? 0) * avg * 0.9 + Math.min(Math.max(0, (b.half ?? 0) - 1), rough) * avg * 0.4;
         v -= avg * 0.4;                                                       // 敵の数を1体減らすと、来るダメージが減る
     }
+    for (const p of up) soft += extraHp(b, p);                                // これから受けそうなダメージの分だけの値打ち
     let more = curse, once = 0, save = 0, last = 0;                                       // 1番ごとのダメージの＋／1回きりのダメージ／1番ごとに防ぐ分
     const n0 = up.length, energy = c.dpt / 3 / n0;                            // エネルギー1で出せるダメージ
     for (const p of up)

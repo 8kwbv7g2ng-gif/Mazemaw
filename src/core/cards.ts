@@ -27,6 +27,7 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     keepBlock?: boolean;        // 番の終わりに残った守りが、次の番の始まりに消えない
     guardPct?: number;          // この番、これから得る守りが、何％になるか
     maxHp?: number;             // この戦いの間、体力の上限＋。同じだけ、体力も回復する
+    maxHpAll?: number;          // この戦いの間、立っている人みんなの、体力の上限＋。先に上限を増やしてから、カードの回復をする（合成した聖女の奇跡）
     drawIfBlock?: { min: number; n: number };          // 守りがこの数以上なら引く（このカードで守りを得たあとに見る）
     drawIfHit?: number;         // 前の番に敵の攻撃を受けていれば引く（守りで防ぎきっても、受けたことに数える）
     energyPerHit?: number;      // 前の番に受けた敵の攻撃1回につき、エネルギー1（この数まで）
