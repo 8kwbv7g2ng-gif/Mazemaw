@@ -49,6 +49,8 @@ const foeSpot = p => p.evaluate(() => { const f = [...document.querySelectorAll(
 const wait = (p, ms) => p.waitForTimeout(ms);
 /** 大きくなる動きが終わるまで待つ（同時に走らせると遅くなるので、決まった時間では待たない） */
 const grown = p => p.waitForFunction(() => ((document.querySelector(".card.lift") ?? document.querySelector(".card.hand:hover"))?.getBoundingClientRect().width ?? 0) / document.getElementById("stage").getBoundingClientRect().width * 800 > 134, null, { timeout: 3000 }).catch(() => {});
+/** 持ち上げたカードが、手札へ戻り終わるまで待つ（これも、決まった時間では待たない。混んでいると、戻る動きが遅れて終わる） */
+const landed = p => p.waitForFunction(() => !document.querySelector(".holding,.card.out"), null, { timeout: 3000 }).catch(() => {});
 const shot = async (p, name) => { if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/hand-" + name + ".png" }); };
 
 /** マウス：パソコン */
@@ -63,12 +65,12 @@ async function mouse(p)
     await move(...a); await grown(p);
     ok("乗せると大きく見え、説明の文字が 12 以上になる", (await look(p)).big > 130 && await p.evaluate(() => { const e = document.querySelector(".card.hand:hover"), t = e.querySelector(".ln"); return parseFloat(getComputedStyle(t).fontSize) * e.getBoundingClientRect().width / e.offsetWidth / (document.getElementById("stage").getBoundingClientRect().width / 800) >= 12; }));
     await shot(p, "hover");
-    await drag(d, [400, 300]); const s1 = await look(p); await p.mouse.up(); await wait(p, 300); const s2 = await look(p);
+    await drag(d, [400, 300]); const s1 = await look(p); await p.mouse.up(); await landed(p); const s2 = await look(p);
     ok("線より下で離すと、出ずに手札へ戻る", s1.held === 1 && s1.hidden === 1 && s2.held === 0 && s2.hidden === 0 && s2.hand === s0.hand, JSON.stringify([s1, s2]));
-    await drag(d, [400, 180]); await p.keyboard.press("Escape"); await p.mouse.up(); await wait(p, 300); const s3 = await look(p);
-    ok("Esc で、持ち上げるのをやめられる（設定は開かない）", s3.hand === s0.hand && s3.held === 0 && (await p.$(".settings")) === null);
-    await drag(d, [400, 180]); await p.mouse.click(...at(400, 180), { button: "right" }); await p.mouse.up(); await wait(p, 300);
-    ok("右クリックでも、やめられる", (await look(p)).hand === s0.hand && (await look(p)).held === 0);
+    await drag(d, [400, 180]); await p.keyboard.press("Escape"); await p.mouse.up(); await landed(p); const s3 = await look(p);
+    ok("Esc で、持ち上げるのをやめられる（設定は開かない）", s3.hand === s0.hand && s3.held === 0 && (await p.$(".settings")) === null, JSON.stringify(s3));
+    await drag(d, [400, 180]); await p.mouse.click(...at(400, 180), { button: "right" }); await p.mouse.up(); await landed(p); const sr = await look(p);
+    ok("右クリックでも、やめられる", sr.hand === s0.hand && sr.held === 0, JSON.stringify(sr));
     await drag(d, [400, 180]); const s4 = await look(p); await shot(p, "guard"); await p.mouse.up(); await wait(p, 60);
     const s5 = await look(p), flying = await p.evaluate(() => document.querySelectorAll(".ghost.hand").length); await wait(p, 900);
     ok("線より上で離すと1枚だけ出て、捨て札へ飛んでいく", s4.bar.includes("離すと") && s5.hand === s0.hand - 1 && s5.disc === 1 && s5.held === 0 && flying === 1 && await p.evaluate(() => document.querySelectorAll(".ghost").length === 0), JSON.stringify([s4, s5, flying]));
@@ -83,7 +85,7 @@ async function mouse(p)
     // エネルギーを使い切ってから、もう1枚
     const e1 = await find(p, ""); await p.mouse.click(...at(...e1)); await wait(p, 900);
     const s6 = await look(p); ok("短く押しても、いままでどおり出る", s6.hand === s0.hand - 3, s6.hand + "枚");
-    await drag(await find(p, ""), [400, 180]); const s7 = await look(p); await p.mouse.up(); await wait(p, 350); const s8 = await look(p);
+    await drag(await find(p, ""), [400, 180]); const s7 = await look(p); await p.mouse.up(); await landed(p); const s8 = await look(p);
     ok("エネルギーが足りないと、理由が出て、手札へ戻る", s7.bar.includes("エネルギーが足りない") && s8.hand === s6.hand && s8.held === 0 && s8.hidden === 0, s7.bar);
     await p.click("[data-act=end]", F); const y = await p.$("[data-act=endyes]"); if (y) await y.click(F);
     const s9 = await p.evaluate(() => ({ foe: document.getElementById("stage").classList.contains("foeturn"), fly: document.querySelectorAll(".ghost.hand .card").length, seen: [...document.querySelectorAll(".ghost.hand .card")].every(e => getComputedStyle(e).opacity === "1" && e.getBoundingClientRect().width > 5) }));      // 濃さだけでは、重ねごと隠れていても気づけない
@@ -159,7 +161,7 @@ async function back(p)
     ok("どのカードが戻るかは、捨て札の一覧に書いてあるとおり", got.length === 2 && got.every(n => told.includes(n)), told + " → " + got.join("・"));
 }
 
-/** 山札から勝手に出るカード（狂乱）：まん中に並べて見せる間も、そのうちに番を終えても、大事な文字を隠さない */
+/** 山札から勝手に出るカード（狂乱）：まん中に並べて見せる間も、そのうちに番を終えても、大事な文字を隠さない。数えた結果を返す */
 async function frenzy(p)
 {
     await wait(p, 1300);
@@ -179,9 +181,20 @@ async function frenzy(p)
         };
         frame();
     });
-    await playName(p, "狂乱"); await p.waitForFunction(() => window.log.rest > 2, null, { polling: "raf" }); await shot(p, "frenzy");
+    await playName(p, "狂乱"); await p.waitForFunction(() => window.log.rest > 2, null, { polling: "raf", timeout: 4000 }).catch(() => {}); await shot(p, "frenzy");      // 重くて3こま数えられないときは、下で測り直す
     await p.click("[data-act=end]", F); await p.waitForSelector("#stage:not(.foeturn)", { timeout: 6000 });
-    const log = await p.evaluate(() => window.log), x = JSON.stringify(log);
+    return p.evaluate(() => window.log);
+}
+/** 狂乱を、数え終わるまで測る。ほかの確かめと同時に走らせて重いと、数えるこまが足りないので、そのときだけ測り直す（5回まで）。文字に重なったときは、測り直さない */
+async function frenzies()
+{
+    let log = { font: 0, rest: 0, over: 0, band: 0, hid: 0 };
+    for (let k = 0; k < 5 && !log.over && !log.hid && (log.rest < 3 || log.band < 3); k++)
+    {
+        const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 });
+        log = await frenzy(p); await p.context().close();
+    }
+    const x = JSON.stringify(log);
     ok("勝手に出たカードは、3枚が並び、説明の文字が 10 以上で読める", log.font > 9.95, x);
     ok("並んだカードは、自分と敵の体力の数字を隠さない", log.rest > 2 && log.over === 0, x);
     ok("並んでいるうちに番を終えても、「敵のターン」の帯の文字を隠さない", log.band > 2 && log.hid === 0, x);
@@ -232,7 +245,7 @@ try
         run("手札を残す確かめ", async () => { const p = await open("残す", false); await solo(p, { id: "k305", a: 0, g: 2, n: 0 }); await stay(p); }),
     ]);
     // 1こまずつ数える確かめは、ほかの画面と同時に動かさない（変更前は、上の4つと同時。重いと、数えるこまが足りずに、ゲームは正しくても落ちた）
-    await run("狂乱の確かめ", async () => { const p = await open("狂乱", false); await solo(p, { id: "k16", a: 0, g: 0, n: 0 }); await frenzy(p); });
+    await run("狂乱の確かめ", frenzies);
     await run("捨て札から戻す確かめ", async () => { const p = await open("戻す", false); await solo(p, { id: "k317", a: 0, g: 4, n: 0 }); await back(p); });
     ok("エラーが出ていない", errors.length === 0, errors.slice(0, 3).join(" | "));
 }
