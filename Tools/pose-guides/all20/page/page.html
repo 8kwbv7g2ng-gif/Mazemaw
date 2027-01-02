@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>20人の動き</title>
-<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、本物の戦いの画面の短い動画で見て、音も聞いて選ぶページ。前の答えで直したノア・ダリオ・トモエの腕と、ダメージ・防ぐの音を、直す前と見くらべられる。キリの攻撃の音は、5つの案を聞きくらべて選べる。20人の音を聞いて、気になる音に印を付け、本体への入れ方を選んで、答えをコピーして送る。役割ごとの色の帯と、手描き風の文字。">
+<meta name="claude:search" content="ゲーム Mazemaw の20人の動きを、本物の戦いの画面の短い動画で見て、音も聞いて選ぶページ。前の答えで直したトモエの腕と、人ごとにもどした防ぐの音を、直す前と見くらべられる。20人の音を聞いて、気になる音に印を付け、本体への入れ方を選んで、答えをコピーして送る。役割ごとの色の帯と、手描き風の文字。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -93,8 +93,8 @@ textarea{width:100%;height:44vh;border-radius:10px;border:2px solid #fff5;backgr
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style></head><body>
 <header class="pad"><div class="wrap">
-<h1><span>腕と音を、</span><span>直しました</span></h1>
-<p>前の答えの、ノア・ダリオ・トモエの腕と、音を直しました。選んだ待機（キリ・ベルタ・ヴィオ）も入れてあります。本体に入れるお願い（PR）も作りました。いつも遊ぶページには、まだ出ていません。</p>
+<h1><span>トモエの腕と、</span><span>防ぐの音を直しました</span></h1>
+<p>前の答えの2つを直して、本体に入れるお願い（PR）にも足しました。いつも遊ぶページには、まだ出ていません。</p>
 <p>はじめから、おすすめに印を付けてあります。ちがう所だけ変えて、さいごに下の「答えをコピー」を押し、チャットに貼ってください。</p>
 <nav aria-label="見たい所へ進む" id="nav"></nav></div></header>
 <main id="main"></main>
@@ -102,7 +102,7 @@ textarea{width:100%;height:44vh;border-radius:10px;border:2px solid #fff5;backgr
 <dialog id="out" aria-labelledby="ot"><h4 id="ot">答えをコピーしました</h4><p id="oh">この文を、チャットに貼って送ってください。</p><textarea id="ans" readonly aria-label="答え"></textarea><form method="dialog"><button id="shut">とじる</button><button id="jump">さいごの質問へ</button></form></dialog>
 <script>{
 const D=/*DATA*/null;
-const KEY='mazemaw-move-5',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p])),mv=(p,f)=>by[p].moves.find(m=>m.f==f),[ASK,GO]=D.ask;
+const KEY='mazemaw-move-6',$=i=>document.getElementById(i),P=D.people,by=Object.fromEntries(P.map(p=>[p.id,p])),mv=(p,f)=>by[p].moves.find(m=>m.f==f),[ASK,GO]=D.ask;
 let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 const ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.2v5.6h4l5.4 4.4V4.8L7 9.2z"/><path d="M15.4 8.8c1.9 1.7 1.9 4.7 0 6.4M18 6c3.6 3.3 3.6 8.7 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 // 質問1つ1つ。alts＝押すと、その案の動画（音つき）が流れる質問（答えの番号＝alts の番号）
@@ -121,14 +121,14 @@ const card=x=>`<article id="${x.key}"><div class="who"><img src="img/f_${x.id}.w
 <div class="info"><p>${x.did}</p>${x.alts?'':'<div class="say" aria-live="polite"></div>'}<fieldset><legend>${x.q}</legend>${x.opts.map((t,i)=>pick(x.key,i+1,x.alts?`案${i+1}　${t}`:t,i+1==x.best)).join('')}</fieldset>${text(x.key+'-t',x.title+'へのひとこと','ひとこと（なくてもよい）')}${x.keep?`<p class="keep">${x.keep}</p>`:''}</div></article>`;
 const band=[];for(const x of Q){const c=by[x.id].c;if(band.at(-1)?.c!=c)band.push({c,l:[]});band.at(-1).l.push(x)}
 $('main').innerHTML=band.map((b,i)=>`<section class="pad" style="--c:${b.c}"><div class="wrap">${i?'':'<div class="top"><h2>直した所</h2><p>動画は、上が近くで見たところ、下が敵まで入れたところです。動画を押すと、止めたり動かしたりできます。</p></div>'}${b.l.map(card).join('')}</div></section>`).join('')
-+`<section class="pad" style="--c:#1c1715"><div class="wrap" style="gap:18px" id="idles"><div class="top"><h2>入れた待機</h2><p>前に選んだ待機は、そのまま入れました。音はありません。</p></div><div class="three">${D.idles.map(i=>`<figure>${vid('idle-'+i,by[i].name+'の待機')}<figcaption>${by[i].name}「${mv(i,'idle').name}」</figcaption></figure>`).join('')}</div></div></section>`
++(D.idles.length?`<section class="pad" style="--c:#1c1715"><div class="wrap" style="gap:18px" id="idles"><div class="top"><h2>入れた待機</h2><p>前に選んだ待機は、そのまま入れました。音はありません。</p></div><div class="three">${D.idles.map(i=>`<figure>${vid('idle-'+i,by[i].name+'の待機')}<figcaption>${by[i].name}「${mv(i,'idle').name}」</figcaption></figure>`).join('')}</div></div></section>`:'')
 +`<section class="pad" style="--c:#33271f"><div class="wrap" style="gap:18px" id="sound"><div class="top"><h2>20人の音</h2><p>人と動きを選んで、「音を出す」を押してください。「シュッ」「ズバッ」のような言葉は、鳴る音を順番に並べたもので、鳴った瞬間に光ります。気になる音は、その言葉を押すと印が付いて、答えに入ります。</p></div>
 <div class="hear"><div class="faces" role="group" aria-label="人を選ぶ">${P.map(p=>`<button data-p="${p.id}" style="--c:${p.c}"><img src="img/f_${p.id}.webp" alt="" loading="lazy">${p.name}</button>`).join('')}</div>
 <div class="play">${vid('sound','20人の音')}<div class="tools"><button class="loud" data-k="sound">${ICON}<span></span></button><button class="slow" data-k="sound" aria-pressed="false">ゆっくり</button></div><ul class="ring" id="ring" aria-label="鳴る音の言葉"></ul><div id="chips"></div></div>
 <div class="info"><div class="say" id="heard"></div><fieldset><legend>${ASK.q}</legend>${ASK.opts.map(([t,d],i)=>pick('ask-sound',i+1,`${t}<br><span style="font-weight:500;font-size:15px">${d}</span>`,!i)).join('')}</fieldset>${text('ask-sound-t','音へのひとこと','ひとこと（だれの、どの動きの、どの音）')}</div></div></div></section>`
 +`<section class="pad" style="--c:#1c1715" id="go"><div class="wrap" style="gap:18px"><div class="top"><h2>${GO.q.split('、').map((w,i,l)=>`<span style="display:inline-block">${w}${i<l.length-1?'、':''}</span>`).join('')}</h2><p>${GO.note}</p></div><div class="go" role="radiogroup" aria-label="${GO.q}">${GO.opts.map(([t,d],i)=>`<label class="pick"><input type="radio" name="ask-go" id="ask-go-${i+1}" value="${i+1}"><span><b>${i+1}　${t}</b>${i?'':'<i class="rec">おすすめ</i>'}<span>${d}</span></span></label>`).join('')}</div>${text('ask-go-t','このあとへのひとこと','ほかの考えがあれば')}</div></section>`;
 // 動画：見えている所だけ読みこんで動かす。「動きを減らす」設定の人には、押すまで動かさない。音は、押した1本だけ
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='',tag='?5';      // tag＝動画の名前のうしろに付ける印（回の番号）。前の回に見た、同じ名前の古い動画がブラウザに残っていても、新しい方を読む
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,seen=new Set,near=new Set,box=k=>document.querySelector(`.vid[data-k="${k}"]`);let loud='',tag='?6';      // tag＝動画の名前のうしろに付ける印（回の番号）。前の回に見た、同じ名前の古い動画がブラウザに残っていても、新しい方を読む
 for(const t of Object.values(T))t.held=calm;
 const mute=t=>t.old?!t.oldSound:!mv(t.p,t.f).ring.length;      // 音の無い動画（直す前の大半・待機）
 const run=k=>{const t=T[k],b=box(k),v=b.firstChild,src=file(t);if(!near.has(k)){v.pause();if(v.dataset.s){v.removeAttribute('src');v.dataset.s='';v.load()}return}
@@ -162,7 +162,7 @@ $('main').addEventListener('input',e=>{const t=e.target,r=t.type=='radio',k=r?t.
 // ↑ 案を選ぶと、その音ではじめから流す。スマホでは、選ぶ所が動画より下にあるので、動画が画面の外でも、1回だけ流す（押した操作の中で流さないと、音が出ない）
 // 鳴った瞬間に、その音の言葉を光らせる
 const beat=()=>{const v=box('sound').firstChild;if(seen.has('sound')&&!v.paused){const m=mv(T.sound.p,T.sound.f).ring;[...$('ring').children].forEach((li,i)=>{const [a,z]=m[i]||[9e9];li.firstChild.classList.toggle('on',v.currentTime>=a-.02&&v.currentTime<Math.max(z+.22,a+.3))})}requestAnimationFrame(beat)};
-const answer=()=>{const out=['動きの答え・5回目（腕と音）'],tail=(g,v)=>(g?.v?'':'（おすすめのまま）')+(g?.t?'／'+g.t:'');
+const answer=()=>{const out=['動きの答え・6回目（トモエの腕と防ぐの音）'],tail=(g,v)=>(g?.v?'':'（おすすめのまま）')+(g?.t?'／'+g.t:'');
  for(const x of Q){const v=now(x);out.push(`${x.title}：${x.alts?`案${v}「${x.opts[v-1]}」`:x.opts[v-1].replace(/（[^）]*ひとこと[^）]*）$/,'')}${tail(S[x.key])}`)}
  const g=S['ask-sound'],v=+(g?.v||1);out.push(`音：${v}「${ASK.opts[v-1][0]}」${tail(g)}`);
  const l=Object.entries(marks()).flatMap(([n,is])=>{const i=n.indexOf('_'),p=n.slice(0,i),m=mv(p,n.slice(i+1));return m?is.filter(i=>m.ring[i]).map(i=>`${by[p].name}の${kind(m)}「${m.ring[i][2]}」（${m.ring[i][1].toFixed(1)}秒）`):[]});if(l.length)out.push('気になる音：'+l.join('、'));
