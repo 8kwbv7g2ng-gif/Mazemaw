@@ -59,7 +59,7 @@ export function pilesHtml(draw: number, disc: number, drawMid: number, discMid: 
 
 /** いまの体力。戦いの間は、その戦いの中の数（戦いが終わるまで、run の方の数は変わらない） */
 export const hpOf = (run: Run, p: number): number => battleOf(run, p)?.hp[p] ?? run.members[p]?.hp ?? 0;
-/** 体力の上限。戦いの間は、戦いの間だけ増えた分（聖女の奇跡・体を張る）も入れる（変更前は、ふだんの上限のままで、「75／40」のように出た） */
+/** 体力の上限。戦いの間は、戦いの間だけ増えた分（聖女の奇跡・体を張る）も入れる（変更前は、ふだんの上限のままで、「52／40」のように出た） */
 export const maxOf = (run: Run, p: number): number => { const b = battleOf(run, p); return b?.hp[p] !== undefined ? maxHpIn(b, p) : maxHpOf(run.members[p] ?? {}); };
 /** 点検用の値（tools/e2e-*.mjs が読む）。2人の画面の中身が同じかを、見た目の言葉に頼らずに比べる */
 const facts = (run: Run, p: number): string => ' data-p="' + p + '" data-hp="' + hpOf(run, p) + '" data-coin="' + (run.members[p]?.coin ?? 0) + '" data-doing="' + doingOf(run, p) + '"';

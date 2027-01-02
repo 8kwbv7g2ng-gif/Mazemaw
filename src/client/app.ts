@@ -1126,9 +1126,10 @@ function setBar(e: Element | null, hp: number): void
 {
     const bar = e?.querySelector<HTMLElement>("i"), n = e?.querySelector("span"), max = Number(n?.textContent?.split("／")[1]);
     if (!bar || !n || !max) return;
-    bar.style.width = Math.min(100, Math.max(0, hp) / max * 100) + "%"; n.textContent = Math.max(0, hp) + "／" + max;
+    const now = Math.min(max, Math.max(0, hp));      // 見せている間に、仲間の体力の上限が増えることがある（聖女の奇跡）。棒の上限は、次に作り直すまで前のままなので、「70／65」のように見えないようにする
+    bar.style.width = now / max * 100 + "%"; n.textContent = now + "／" + max;
     const top = e?.matches(".big:not(.foe)") && eye() === ME ? stageEl.querySelector(".pl.me .stat b") : null;
-    if (top) top.textContent = String(Math.max(0, hp));
+    if (top) top.textContent = String(now);
 }
 
 /** 見せるのをやめて、いまの状態の画面へ進む */
@@ -1177,7 +1178,9 @@ const emptyBars = (off: readonly number[]): void => foeBars().forEach(e => { if 
 function showBoom(run: Run, hit: number, foot: Mark | null): void
 {
     if (app.boom === undefined) return;
-    const bar = stageEl.querySelector(".bar"), hp = run.members[ME]?.hp ?? 0;
+    const bar = stageEl.querySelector(".bar"), mine = stageEl.querySelector(".hp.big:not(.foe)"), m = run.members[ME], now = m?.hp ?? 0;
+    // 戦いの間だけ体力の上限が増えていると（聖女の奇跡・体を張る）、勝ったあとの体力は、もう、ふだんの上限まで下げてある。そのまま出すと、もっと減ったように見えるので、いま見えている数から引く
+    const hp = m && mine && now >= maxHpOf(m) ? Math.max(now, barHp(mine) - app.boom) : now;
     tellBoom(stageEl, app.struck, app.boom, hit, foot); app.boom = undefined;
     window.setTimeout(() => { if (falling || foeTurn.length) setBar(stageEl.querySelector(".hp.big:not(.foe)"), hp); }, (hit + NEWS.after + NEWS.boom) * 1000);
     if (bar) bar.textContent = app.msg;
