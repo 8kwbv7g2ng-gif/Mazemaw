@@ -8,6 +8,7 @@ import {
 } from "../../src/core/index";
 import gearRating from "./gear-rating.json";
 import characters from "../../data/characters.json";
+import floors from "../../data/floors.json";
 import { boostFor, choiceBlock, choicesFor, luckFor, type EventStep } from "../../src/core/events";
 
 /** カードの点数（ご褒美・店で選ぶときの目安）。cards の測定結果を渡す。無ければ、珍しさから決める。「守り」は、ふつうのカードの守り1が、攻撃いくつぶんか */
@@ -134,10 +135,13 @@ function stepsWorth(steps: readonly EventStep[], m: Member, luck = 0, gamble = f
     return list(steps);
 }
 
-/** 強くするカードの選び方：数字がいちばん増えるもの（攻撃と守りの増えた分の合計。同じなら前のほう）。無ければ -1 */
-function bestUpgrade(m: Member): number
+/**
+ * 強くするカードの選び方：いちばん強くなるもの（同じなら前のほう）。無ければ -1。攻撃と守りの数字は、増えた分の合計。
+ * 効果だけが強くなるカードは、カードの点（目安）に、数字のあるカードの伸び（1.25倍）と同じ割合を掛けた分とみる（変更前は、強くできなかった）
+ */
+function bestUpgrade(m: Member, rating: Rating): number
 {
-    const gain = (c: Card): number => { const u = upgraded(c); return u.a + u.g - c.a - c.g; };
+    const gain = (c: Card): number => { const u = upgraded(c); return u.up ? rate(c, rating, 1) * (floors.player.mergeRate - 1) : u.a + u.g - c.a - c.g; };
     return m.deck.reduce((k, c, i) => (canUpgrade(c) && (k < 0 || gain(c) > gain(m.deck[k] as Card)) ? i : k), -1);
 }
 
@@ -164,10 +168,10 @@ function eventTurn(run: Run, p: number, o: RunOpt, rng: Rng, act: (a: Action) =>
     if (ev.type === "rest")
     {
         while (m.hp < maxHpOf(m) - 4 && restPay(m) && m.coin >= 10) if (!act({ t: "event", c: "pay" })) break;
-        const up = bestUpgrade(m);
+        const up = bestUpgrade(m, o.rating);
         act(m.hp < maxHpOf(m) * 0.75 || up < 0 ? { t: "event", c: "heal" } : { t: "event", c: "up", i: up }); return;
     }
-    if (ev.type === "upgrade") { const up = bestUpgrade(m); act(up < 0 ? { t: "event", c: "skip" } : { t: "event", c: "up", i: up }); return; }
+    if (ev.type === "upgrade") { const up = bestUpgrade(m, o.rating); act(up < 0 ? { t: "event", c: "skip" } : { t: "event", c: "up", i: up }); return; }
     if (ev.type === "merge") { const two = bestMerge(m, o, scale); act(two ? { t: "event", c: "merge", i: two[0], j: two[1] } : { t: "event", c: "skip" }); return; }
     const def = eventDef(ev.eid);
     if (!def) return;

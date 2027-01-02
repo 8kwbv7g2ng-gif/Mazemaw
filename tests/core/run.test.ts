@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import floors from "../../data/floors.json";
 import { plainFight } from "./fights";
-import { bossesFor, enemiesFor, newBossBattle, CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef, applyAction, Card, effDef } from "../../src/core";
+import { bossesFor, enemiesFor, newBossBattle, CARD_DEFS, MAX_FLOOR, Migration, Rng, SAVE_VERSION, addCard, allDone, canFight, beginRound, defeated, endRound, endTurn, joinRunBattle, battleOf, nextBattleRound, nextFloor, newRun, parseSave, playCard, restHeal, restUpgrade, rewardChoices, serialize, settleBattle, starterDeck, startBossBattle, startSoloBattle, trapHit, merchantDef, applyAction, Card, effDef, junkCard } from "../../src/core";
 
 describe("run（新しい挑戦）", () =>
 {
@@ -121,10 +121,10 @@ describe("run（報酬・イベント）", () =>
         r.members[0]!.deck = [{ a: 4, g: 6, n: 0 }];
         expect(restUpgrade(r, 0, 0)).toEqual({ a: 5, g: 8, n: 1 });          // 両方あるカードは、両方増える
     });
-    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。もう強いカード・数字が増えないカード・無い番号は選べない", () =>
+    it("休憩の強化：効果つきのカードは、効果（id）を残したまま強くなる。もう強いカード・もう出ない効果だけのカード・じゃまな札・無い番号は選べない（いま出る効果だけのカードは、upgrade-cards.test.ts）", () =>
     {
         const r = newRun(6, 1), m = r.members[0]!;
-        m.deck = [{ a: 4, g: 0, n: 0, id: "k1" }, { a: 1, g: 0, n: 0, id: "k55" }, { a: 0, g: 0, n: 0, id: "k2" }, { a: 15, g: 0, n: 1 }];
+        m.deck = [{ a: 4, g: 0, n: 0, id: "k1" }, { a: 0, g: 0, n: 0, id: "k40" }, junkCard(), { a: 15, g: 0, n: 1 }];
         expect(restUpgrade(r, 0, 0)).toEqual({ a: 5, g: 0, n: 1, id: "k1" });
         const before = JSON.stringify(m.deck);
         for (const i of [0, 1, 2, 3, 4, -1, 0.5]) expect(restUpgrade(r, 0, i), "番号" + i).toBeNull();

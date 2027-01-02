@@ -3,8 +3,9 @@ import floors from "../../data/floors.json";
 import recipesData from "../../data/recipes.json";
 import type { Rng } from "./rng";
 
-/** a=攻撃 g=守り n=合成の回数。lock＝敵の鍵がかかっていて、この番は使えない／tie＝敵の糸で、同じ数の付いたもう1枚とつながれている（片方を使うと、もう片方は捨て札へ行く）。どちらも、番が終わると外れる、戦いの間だけの印 */
-export interface Card { a: number; g: number; n: number; id?: string; lock?: boolean; tie?: number }
+/** a=攻撃 g=守り n=合成の回数。lock＝敵の鍵がかかっていて、この番は使えない／tie＝敵の糸で、同じ数の付いたもう1枚とつながれている（片方を使うと、もう片方は捨て札へ行く）。どちらも、番が終わると外れる、戦いの間だけの印。
+ * up＝攻撃や守りの数字が増えないカードを「強くする」で強くした印。n は、数字のあるカードと同じ1になるが、中身は合成1回ではなく、CardDef の up（ひかえめな伸び） */
+export interface Card { a: number; g: number; n: number; id?: string; lock?: boolean; tie?: number; up?: boolean }
 
 /** 効果つきカードの定義（data/cards.json の cards）。a・g は基本の数値。効果は、出したときに battle.ts が行う */
 export interface CardDef { id: string; name: string; a: number; g: number; text: string; hits?: number; guardAll?: boolean; heal?: number; draw?: number; energy?: number; taunt?: boolean; gamble?: { pct: number }; hurt?: number; bleed?: { dmg: number; turns: number }; scaleHand?: number; counter?: number; parry?: boolean; allyAtk?: number; allyDef?: number; charge?: number; nextEnergy?: number; giveEnergy?: number; poison?: number; weak?: number; stun?: number; cost?: number; healAll?: number; revive?: number; reviveAll?: number; sacrifice?: boolean; healBuffAtk?: number; healBuffDef?: number; luck?: number; coin?: number; hurtPct?: number; once?: boolean; power?: { energy?: number; bleedOnAttack?: { dmg: number; turns: number }; atk?: number; splash?: number; endAtk?: number; gAtk?: { min: number; a: number }; grow?: number; counter?: number; rage?: boolean; cut?: number; gAll?: number; assist?: number; last?: boolean; regen?: number; healDmg?: number; healEcho?: boolean; summonG?: number; luckEach?: number; coinEach?: number; hitUp?: number; missEnergy?: number; hurtG?: number; atkDraw?: number; hurtAoe?: number; ramp?: { hurt: number; atk: number }; blockEnergy?: number; allyRamp?: number; restCharge?: number; poisonGuard?: number; echo?: number; onceAoe?: number }; by?: string; lowPct?: number; onHit?: { draw?: number; charge?: number; coin?: number; nextMult?: number; energy?: number; hold?: boolean; heal?: number }; onMiss?: { g?: number; energy?: number; luck?: number; draw?: number; hold?: boolean }; hurtAll?: number; hurtOther?: number; gl?: number; gx?: boolean; summon?: { name: string; a?: number; g?: number; h?: number; turns: number; aoe?: boolean; pack?: number; poison?: number }; ghost?: { name: string; a: number; turns: number; n?: number; burst?: number }; summonAtk?: number; summonTurns?: number; perSummon?: number; revHeal?: number; healIfHurt?: number; reviveIf?: number; ifDown?: number; assist?: number; nextAtkAll?: number; nextAtkOthers?: number; chargeMult?: number; poisonDmg?: number; usePoison?: boolean; ifPoison?: number; afterAlly?: number; blockAtk?: number; useBlock?: boolean; nextAtk?: number; perHandGuard?: number; selfG?: number; othersG?: number; counterMult?: number; parryAll?: boolean; parryRet?: boolean; lowGuard?: number; growG?: number; handHits?: number; killEnergy?: number; bleedBurst?: boolean; perBleed?: number; leech?: boolean; extendBleed?: number; selfAtk?: number; dbl?: number; lowHpMult?: number; free?: boolean; allAttackA?: number; drawAttack?: number; noBlock?: boolean; halfMult?: number; firstMult?: number; growA?: number; growHits?: number; guardToAttack?: boolean; noBlockBonus?: number; hpHits?: boolean; mergeOnly?: boolean; starter?: boolean; pair?: string; aoe?: boolean; chain?: boolean; lostHpAdd?: number; evolve?: { n: number; text: string; set: Partial<CardDef> }[];
@@ -110,6 +111,11 @@ export interface CardDef { id: string; name: string; a: number; g: number; text:
     // ここから下は、合成で強くなるように足した効果（2026-12-28）。evolve の set で使う
     each?: number;              // 「1つにつき」「1枚につき」の数（drawPerBleed・drawPerStatus・energyPerSkill。無ければ1）
     stay?: number;              // このカードの受け流し・かばうが、いくつの番つづくか（出した番も数える。無ければ1）
+    /**
+     * 攻撃や守りの数字が増えないカードを、休憩・イベントの「強くする」で強くしたときの、中身と文（2027-01-02）。note＝何が変わったか（「回復 10→13」）。
+     * evolve（合成）と分けるのは、合成1回は2.5倍で、1枚を強くする伸び（数字のあるカードは1.25倍）としては大きすぎるため。合成1回の中身をそのまま付けると、試算のクリア率が4〜12ポイント上がった（docs/balance.md）
+     */
+    up?: { set: Partial<CardDef>; text: string; note: string };
     retired?: boolean;          // もう出ないカード。前の版で手に入れた人のデッキに残っているので、中身だけ置いておく
     // 敵の作り直し（2026-12-26）で足した効果
     junk?: number;              // 敵が山札にまぜる、じゃまな札（出せない）。引いたとき、エネルギーがこの数だけ減る
@@ -120,10 +126,11 @@ const JUNK: CardDef = (cardsData as unknown as { junk: CardDef }).junk;
 export const junkCard = (): Card => ({ a: 0, g: 0, n: 0, id: JUNK.id });
 const DEF_BY_ID: ReadonlyMap<string, CardDef> = new Map([...CARD_DEFS, JUNK].map(c => [c.id, c]));          // 戦いの計算で何度も引くので、はじめに表にしておく
 export const cardDef = (id: string | undefined): CardDef | undefined => (id === undefined ? undefined : DEF_BY_ID.get(id));
-/** そのカード（合成した回数 n を含む）の、いまの能力。合成で能力が変わるカード（evolve）は、n に応じて上書きする */
+/** そのカード（合成した回数 n を含む）の、いまの能力。合成で能力が変わるカード（evolve）は、n に応じて上書きする。「強くする」で強くした印があれば、合成の段ではなく、その中身（up）を使う */
 export function effDef(c: Card | undefined): CardDef | undefined
 {
     const d = cardDef(c?.id);
+    if (d?.up && c?.up) return { ...d, ...d.up.set, text: d.up.text };
     if (!d || !d.evolve || !c) return d;
     let m: CardDef = { ...d };
     for (const st of d.evolve) if (c.n >= st.n) m = { ...m, ...st.set, text: st.text };
@@ -145,8 +152,8 @@ export const partnersOf = (hand: readonly Card[], i: number): number[] => { cons
 /** 合わない2枚を選んだときの理由 */
 export const MERGE_NO = "その2枚は合成できない。合わせられるのは、同じ種類のカードか、◇の相手だけ";
 
-/** 同じカードか（種類・数値・合成した回数） */
-export const sameCard = (x: Card, y: Card): boolean => x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
+/** 同じカードか（種類・数値・合成した回数・「強くする」の印） */
+export const sameCard = (x: Card, y: Card): boolean => x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n && !x.up === !y.up;
 
 /** 並びから、指定のカードを1枚ずつ抜いた残り。足りなければ null（元の並びは変えない） */
 export function without(deck: readonly Card[], cards: readonly Card[]): Card[] | null
@@ -171,7 +178,7 @@ export function mergeCard(x: Card, y: Card, rate: number = floors.player.mergeRa
     if (rd) return { a: rd.a, g: rd.g, n: 0, id: rd.id };
     const a = x.a + y.a;
     const g = x.g + y.g;
-    const m: Card = { a: roundHalfUp(a * (a > 0 ? rate : 1)), g: roundHalfUp(g * (g > 0 ? rate : 1)), n: x.n + 1 };
+    const m: Card = { a: roundHalfUp(a * (a > 0 ? rate : 1)), g: roundHalfUp(g * (g > 0 ? rate : 1)), n: (x.up ? 0 : x.n) + 1 };      // 「強くする」だけで、まだ合成していないカード（up）は、合成0回から数える。1回ぶんの中身のほうが強いので、印は残さない
     if (x.id !== undefined) m.id = x.id;
     return m;
 }
@@ -212,15 +219,21 @@ export function mergeText(x: Card, y: Card, made: Card): string
     return made.id !== x.id || (made.a === 0 && made.g === 0) ? "「" + (cardDef(made.id)?.name ?? "") + "＋".repeat(made.n) + "」になった！" : v(x) + " ＋ " + v(y) + " → " + v(made);
 }
 
-/** 強くしたカード。攻撃も守りも、同じ割合で増える（変更前は攻撃だけ。2026-12-25 ユーザー決定）。効果つきのカードは、効果（id）を残したまま数字だけが増える */
-export const upgraded = (c: Card, rate: number = floors.player.mergeRate): Card => ({ ...c, a: roundHalfUp(c.a * rate), g: roundHalfUp(c.g * rate), n: 1 });
+/** 強くすると、攻撃か守りの数字が増えるか（数字の無いカードと、1 → 1.25 のように増えないカードは false） */
+const grows = (c: Card, rate: number): boolean => roundHalfUp(c.a * rate) > c.a || roundHalfUp(c.g * rate) > c.g;
 
-/** 強くできるカードか：まだ合成も強化もしていなくて、数字が増えるもの（1 → 1.25 のように増えないものや、数字の無いカードは選べない） */
-export function canUpgrade(c: Card, rate: number = floors.player.mergeRate): boolean
+/**
+ * 強くしたカード。攻撃も守りも、同じ割合で増える（変更前は攻撃だけ。2026-12-25 ユーザー決定）。効果つきのカードは、効果（id）を残したまま数字だけが増える。
+ * 攻撃や守りの数字が増えないカードは、効果の数字が増える（data の up。2027-01-02 ユーザー決定。変更前は、強くできなかった）
+ */
+export function upgraded(c: Card, rate: number = floors.player.mergeRate): Card
 {
-    const u = upgraded(c, rate);
-    return c.n === 0 && (u.a > c.a || u.g > c.g);
+    const u: Card = { ...c, a: roundHalfUp(c.a * rate), g: roundHalfUp(c.g * rate), n: 1 };
+    return !grows(c, rate) && cardDef(c.id)?.up ? { ...u, up: true } : u;
 }
+
+/** 強くできるカードか：まだ合成も強化もしていなくて、数字か効果が強くなるもの（いま出るカードは、全部強くできる。もう出ないカードと、じゃまな札だけが残る） */
+export const canUpgrade = (c: Card, rate: number = floors.player.mergeRate): boolean => c.n === 0 && (grows(c, rate) || !!cardDef(c.id)?.up);
 
 /** デッキの i 番目のカードを強くする（休憩・イベントで、本人が選んだもの）。強くできなければ null */
 export function upgradeAt(d: Card[], i: number): Card | null
@@ -230,17 +243,17 @@ export function upgradeAt(d: Card[], i: number): Card | null
     return d[i] = upgraded(c);
 }
 
-/** 自動で1枚強くする：いちばん弱い攻撃カード。本人が選べないとき（選ぶ前に、仲間がボスを倒して階が終わった）と、試算の見本のデッキに使う。無ければ null */
+/** 自動で1枚強くする：いちばん弱い攻撃カードで、攻撃の数字が増えるもの。本人が選べないとき（選ぶ前に、仲間がボスを倒して階が終わった）と、試算の見本のデッキに使う。無ければ null */
 export function upgradeCard(d: Card[], rate: number = floors.player.mergeRate): Card | null
 {
     let k = -1;
-    d.forEach((c, i) => { if (c.a > 0 && c.g === 0 && canUpgrade(c, rate) && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
+    d.forEach((c, i) => { if (c.a > 0 && c.g === 0 && c.n === 0 && grows(c, rate) && (k < 0 || c.a < (d[k] as Card).a)) k = i; });
     if (k < 0) return null;
     return d[k] = upgraded(d[k] as Card, rate);
 }
 
-/** 強くする前と後の数字（「攻撃 6→8」）。画面と知らせの文で、同じものを使う */
-export const upgradeText = (b: Card, a: Card): string => [b.a ? "攻撃 " + b.a + "→" + a.a : "", b.g ? "守り " + b.g + "→" + a.g : ""].filter(t => t).join("、");
+/** 強くする前と後の数字（「攻撃 6→8」）。攻撃や守りが増えないカードは、効果の変わった所（「回復 10→13」）。画面と知らせの文で、同じものを使う */
+export const upgradeText = (b: Card, a: Card): string => a.up ? cardDef(a.id)?.up?.note ?? "" : [b.a ? "攻撃 " + b.a + "→" + a.a : "", b.g ? "守り " + b.g + "→" + a.g : ""].filter(t => t).join("、");
 
 /** 最初のデッキの1行。id があれば、その役割の専用カード */
 interface StarterRow { a: number; g: number; count: number; id?: string }

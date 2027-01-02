@@ -1,6 +1,6 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Action, ActiveFx, Battle, Card, Note, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeHps, foeSt, isAttack, isInstant, liveFoes, lostHp, mergeCard } from "../core";
+import { Action, ActiveFx, Battle, Card, Note, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeHps, foeSt, isAttack, isInstant, liveFoes, lostHp, mergeCard, sameCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
 import { type Ready, readyOf } from "./special";
@@ -23,7 +23,7 @@ export function snap(b: Battle, who: number): Shot
     return { who, turn: b.turn, people, ails };
 }
 
-const same = (x: Card | undefined, y: Card | undefined): boolean => x !== undefined && y !== undefined && x.id === y.id && x.a === y.a && x.g === y.g && x.n === y.n;
+const same = (x: Card | undefined, y: Card | undefined): boolean => x !== undefined && y !== undefined && sameCard(x, y);
 
 /** 合成：main・sub は前の手札での番号（メインが先）。rest は、残ったカードの前の番号（今の並び順）。できたカードは、今の手札の最後。recipe＝決まった2枚から、新しいカードができた（data/recipes.json） */
 export interface Merge { main: number; sub: number; rest: number[]; made: Card; recipe: boolean }

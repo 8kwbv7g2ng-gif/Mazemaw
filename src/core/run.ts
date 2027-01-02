@@ -80,10 +80,12 @@ import type { CountKey, Tally } from "./unlock";
  *        人の ail に lull（眠くて、出せる枚数が減る）、pst に n（この番に出した枚数）が増えた。どれも、無ければ項目ごと無い。じゃまな札（id が junk）が、山札にまざることもある。
  *        （22 → 23 の変換：版の番号だけ。前の版で戦っていた敵は、data/enemies.json の old にあるので、その戦いは最後まで続けられる。ボスは、次にいどむときから新しい3体の1体になる。
  *         前に負けて減っていたボスの体力 bossHp は、そのまま使う。新しいボスの体力より多ければ、満タンから）
+ * 24 …… 攻撃や守りの数字が増えないカードも、休憩・イベントの「強くする」で強くできるようにした（2027-01-02 ユーザー決定）。カードに up（そうして強くした印）が増えた。無くてもよい項目で、合成すると外れる。
+ *        （23 → 24 の変換：版の番号だけ。n が1で up の無い、効果だけのカードは、前の版で合成したカードなので、合成した強さのまま読む）
  * 形を変えるときは、版を上げ、MIGRATIONS に「1つ前の版 → この版」の変換を足し、何が変わったかをここに書く（CLAUDE.md ルール4）。
  * 版を上げるのは、ほかの変更とまとめて1回にする。
  */
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 export interface Member { deck: Card[]; hp: number; coin: number; weapon: string | null; armor: string | null; items: string[]; relics: string[]; char: string; passives: string[]; hpPlus: number; next: NextFx; gl?: number; gx?: boolean; tally?: Tally; fell1?: boolean }
 export type RunStatus = "playing" | "won" | "lost";
@@ -403,7 +405,7 @@ export function restHeal(run: Run, p: number): number
     return m.hp - before;
 }
 
-/** 休憩・イベント：デッキの i 番目のカードを、25% 強くする（変更前は、いちばん弱い攻撃カードを自動で。2026-12-25 ユーザー決定）。強くしたカード、できなければ null */
+/** 休憩・イベント：デッキの i 番目のカードを、25% 強くする（変更前は、いちばん弱い攻撃カードを自動で。2026-12-25 ユーザー決定）。攻撃や守りの数字が増えないカードは、効果が強くなる（cards.ts の upgraded）。強くしたカード、できなければ null */
 export const restUpgrade = (run: Run, p: number, i: number): Card | null => upgradeAt((run.members[p] as Member).deck, i);
 
 /** イベントで「カードを n 枚強くする」をもらった：いまの出来事のすぐあとに、選ぶ画面を1枚ごとに足す。返すのは、足した数（強くできるカードが足りなければ、その分だけ） */
@@ -707,6 +709,7 @@ export const MIGRATIONS: Record<number, Migration> = {
             : old.members,
     }),
     22: old => ({ ...old, v: 23 }),
+    23: old => ({ ...old, v: 24 }),
     12: old =>
     {
         const members: Record<string, unknown> = {};
