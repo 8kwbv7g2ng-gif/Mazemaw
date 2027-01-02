@@ -22,6 +22,7 @@ const web = http.createServer((req, res) =>
 }).listen(PORT, "127.0.0.1");
 
 const EAGLE = JSON.parse(readFileSync("data/cards.json", "utf8")).cards.find(c => c.summon?.name === "大鷲").summon.a;      // 大鷲の攻撃（強さの調整で変わるので、data から読む）
+const UP = [1, 2].map(k => JSON.parse(readFileSync("data/cards.json", "utf8")).cards.find(c => c.name === "聖女の奇跡").evolve.find(e => e.n === k).set.maxHpAll);      // 合成1回・2回で増える、体力の上限
 const out = [], errors = [], ok = (n, c, x = "") => out.push([n, !!c, x]), browser = await chromium.launch(), F = { force: true };
 async function open(name, reducedMotion = "no-preference")
 {
@@ -127,6 +128,22 @@ const tests = {
         const p = await open("heal"), hp = () => p.evaluate(() => [".hp.big:not(.foe) span", ".pl.me .stat b"].map(q => parseInt(document.querySelector(q).textContent, 10))), at = Date.now(); await play(p); const now = await hp(), sec = Date.now() - at;
         ok("回復：カードを出した瞬間は、体力の棒も、上の帯の数字も、まだ増えない", now.join() === "20,20", now + "（" + sec + "ミリ秒）"); await p.waitForFunction(() => parseInt(document.querySelector(".hp.big:not(.foe) span").textContent, 10) > 20, null, { timeout: 4000 }); const [bar, top] = await hp(), long = Date.now() - at;
         ok("回復：光が届いたら、両方いっしょに増える", bar === top && bar > 20 && long > 1500, [bar, top, long + "ミリ秒"].join()); await shot(p, "heal");
+    },
+    async maxup()
+    {
+        const p = await open("maxup"), want = (40 + UP[0]) + "／" + (40 + UP[0]), now = () => p.evaluate(() => [".hp.big:not(.foe) span", ".pl.me .stat"].map(q => document.querySelector(q).textContent.trim())); await play(p);
+        await p.waitForFunction(w => document.querySelector(".hp.big:not(.foe) span")?.textContent === w, want, { timeout: 5000 }).catch(() => 0); const s = await now(); await shot(p, "maxup");
+        ok("戦いの間だけ体力の上限が増えたら、足もとの棒も、上の帯も、増えた上限で出る", s.join() === [want, want].join(), s.join()); await p.click("[data-act=inv]", F); await p.waitForTimeout(300); const bag = await p.evaluate(() => document.querySelector("#stage").textContent.match(/体力 \d+／\d+/)?.[0]);
+        ok("戦いの途中で開いた「持ち物」の体力も、同じ数", bag === "体力 " + want, String(bag));
+    },
+    async burst()
+    {
+        const max = 40 + UP[1], left = max - Number(saves.burstBy), p = await open("burst");
+        // 体力の棒の数を、変わるたびに、画面の中で書きとめる（外から何度も見にいくと、機械が混んでいるときに、途中の数を見のがす）
+        await p.evaluate(() => { const now = () => document.querySelector(".hp.big:not(.foe) span")?.textContent ?? "", seen = window.seenHp = [now()]; new MutationObserver(() => { if (now() !== seen.at(-1)) seen.push(now()); }).observe(document.querySelector("#stage"), { childList: true, subtree: true, characterData: true }); });
+        await p.click(".card.hand >> nth=0", F); await p.waitForTimeout(900); await shot(p, "burst");      // 1回だけ押す（play は、出るまで押すので、2回めの押しで、勝つ所の見せ方をとばしてしまう）
+        await until(p, x => x.screen !== "battle", 8000); const s = (await p.evaluate(() => window.seenHp)).filter(x => x).join(" → ");
+        ok("最後の敵がはじけて勝つとき、上限が増えていても、減った分だけ減って見える", s === max + "／" + max + " → " + left + "／" + max, s);
     },
     async skip()
     {

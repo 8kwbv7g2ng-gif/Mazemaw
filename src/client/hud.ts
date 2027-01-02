@@ -2,7 +2,7 @@
 // 置き方は Slay the Spire 2 にならった（2026-12-24 ユーザーの指示）。絵・枠・印は自前で描く。大きさなどの細かい所は仮（調整中）。
 // 戦闘の敵の体力も、同じ棒（hpBar）を使う（2026-12-24 ユーザーが選んだ）。
 // どの画面でも、同じ部品を使う（画面ごとに形が違うと、自分の体力を探すことになるため）。
-import { Battle, battleOf, currencyName, isCaged, ITEM_MAX, maxHpOf, picking, Run, sceneOf } from "../core";
+import { Battle, battleOf, currencyName, isCaged, ITEM_MAX, maxHpIn, maxHpOf, picking, Run, sceneOf } from "../core";
 import floors from "../../data/floors.json";
 import { faceHtml } from "./hero";
 import { itemArt } from "./itemart";
@@ -57,7 +57,10 @@ export function pilesHtml(draw: number, disc: number, drawMid: number, discMid: 
     return one("draw", "山札", "これから引くカード。無くなると、捨て札を混ぜて山札にもどす", draw, drawMid) + one("disc", "捨て札", "使ったカードと、番の終わりに手札に残ったカード", disc, discMid);
 }
 
-const hpOf = (run: Run, p: number): number => battleOf(run, p)?.hp[p] ?? run.members[p]?.hp ?? 0;
+/** いまの体力。戦いの間は、その戦いの中の数（戦いが終わるまで、run の方の数は変わらない） */
+export const hpOf = (run: Run, p: number): number => battleOf(run, p)?.hp[p] ?? run.members[p]?.hp ?? 0;
+/** 体力の上限。戦いの間は、戦いの間だけ増えた分（聖女の奇跡・体を張る）も入れる（変更前は、ふだんの上限のままで、「52／40」のように出た） */
+export const maxOf = (run: Run, p: number): number => { const b = battleOf(run, p); return b?.hp[p] !== undefined ? maxHpIn(b, p) : maxHpOf(run.members[p] ?? {}); };
 /** 点検用の値（tools/e2e-*.mjs が読む）。2人の画面の中身が同じかを、見た目の言葉に頼らずに比べる */
 const facts = (run: Run, p: number): string => ' data-p="' + p + '" data-hp="' + hpOf(run, p) + '" data-coin="' + (run.members[p]?.coin ?? 0) + '" data-doing="' + doingOf(run, p) + '"';
 
@@ -71,7 +74,7 @@ function selfStrip(run: Run, me: number, name: string): string
     const relics = m.relics.slice(0, extra ? HUD.relics - 1 : HUD.relics).map(id => itemArt(id, HUD.relic)).join("") + (extra ? "<b>＋" + extra + "</b>" : "");
     return '<div class="pl me"' + facts(run, me) + ">" + face(m.char, me, HUD.face) +
         '<span class="who"><b>★' + esc(name) + '</b><small class="' + toneOf(doing) + '">' + (doing === "move" ? "あなたの番" : WORDS[doing]) + "</small></span>" +
-        '<span class="stat" title="体力">' + uiIcon("heart", HUD.stat) + "<b>" + hpOf(run, me) + "</b><small>／" + maxHpOf(m) + "</small></span>" +
+        '<span class="stat" title="体力">' + uiIcon("heart", HUD.stat) + "<b>" + hpOf(run, me) + "</b><small>／" + maxOf(run, me) + "</small></span>" +
         '<span class="stat" title="' + currencyName + '">' + uiIcon("coin", HUD.stat) + "<b>" + m.coin + "</b></span>" +
         '<button class="bagbar" data-act="inv" data-i="' + me + '" title="持ち物を開く">' + slots + '<span class="got">' + relics + "</span></button></div>" +
         '<button class="btn top" data-act="inv" data-i="' + me + '" style="left:600px;width:62px">持ち物</button>' +
@@ -86,7 +89,7 @@ function mateRow(run: Run, p: number, k: number, name: string, fight: Battle | n
     if (!m) return "";
     const line = st && doing === "battle" ? '<small class="go nums"><i class="pip">' + st.energy + "</i>" + uiIcon("card", 15) + st.hand.length + (shut ? "<em>おり</em>" : "枚") + "</small>" : '<small class="' + toneOf(doing) + '">' + WORDS[doing] + "</small>";
     return '<button class="pl mate' + (doing === "down" || doing === "carried" ? " out" : "") + '" data-act="inv" data-i="' + p + '"' + facts(run, p) + ' title="' + esc(name) + ' の持ち物を見る" style="top:' + (HUD.mateTop + k * HUD.mateStep) + 'px">' + face(m.char, p, HUD.faceMate) + (shut ? shutFace(HUD.faceMate) : "") +
-        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), maxHpOf(m), "", { block: st?.block ?? 0 }) + line + "</button>";
+        "<b>" + esc(name) + "</b>" + hpBar(hpOf(run, p), maxOf(run, p), "", { block: st?.block ?? 0 }) + line + "</button>";
 }
 
 /** 左の行に並ぶ仲間の番号（上から）。me＝上の帯に出ている人 */

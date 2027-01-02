@@ -12,7 +12,7 @@ import { BEAST, FIELD, HAND, HUD, INTENT, NEWS, REEL, SIDE, SKIN, SIZE, TAGS, UN
 import type { Mark } from "./foe";
 import { preloadBackdrop, setStage, wakeBackdrop } from "./backdrop";
 import { fallHero, hasHero, heroLong, heroStyle, heroTake, mountHero, playHero, preloadHero, preloadHeroes, preloadStand, tryShake } from "./hero";
-import { doingOf, energyOrb, hpBar, hudHtml, matesBottom, pilesHtml, rowsOf } from "./hud";
+import { doingOf, energyOrb, hpBar, hpOf, hudHtml, matesBottom, maxOf, pilesHtml, rowsOf } from "./hud";
 import { ailsHtml } from "./ailmarks";
 import { ailsOf, ailsText } from "./ails";
 import { type Drawn, bandFor, cameAt, drawnOf, foeTurnUnseen, hpsMeanwhile, seenPlay, wonBack } from "./battlediff";
@@ -1065,7 +1065,7 @@ function inventoryHtml(): string
             (mine && d?.use ? '<button class="btn flow' + (myTurn ? " go" : " dim") + '" data-act="use" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">使う</button>' : "") +
             (mine ? '<button class="btn flow" data-act="drop" data-i="' + i + '" style="min-height:0;padding:6px 14px;font-size:13px">捨てる</button>' : "") + "</div>"; }).join("") : "<div>アイテムは持っていない。</div>";
         worn = wornHtml(m, "weapon", 8, 157) + wornHtml(m, "armor", 688, 157);      // 中身を上下に動かしても、装備はいつも見えるように、外に置く
-        body = "<div>体力 " + m.hp + "／" + maxHpOf(m) + "　" + currencyName + " " + (m.coin - left.coin) + "</div>" + (nextFxText(m.next) ? "<div>次の戦いで：" + esc(nextFxText(m.next)) + "</div>" : "") +
+        body = "<div>体力 " + hpOf(run, who) + "／" + maxOf(run, who) + "　" + currencyName + " " + (m.coin - left.coin) + "</div>" + (nextFxText(m.next) ? "<div>次の戦いで：" + esc(nextFxText(m.next)) + "</div>" : "") +
             "<div>アイテム（" + m.items.length + "／" + ITEM_MAX + "）" + (relics.length ? "　レリック " + relics.length + "個は、この下に続く" : "") + "</div>" + rows +       // 使うボタンのあるアイテムを、レリックより先に置く（レリックが増えても隠れないように）
             (relics.length ? '<div class="relics">' + relics.map(id => "<div>" + itemArt(id, SIZE.relicBagArt) + "<span><b>" + esc(relicDef(id)?.name ?? "？") + "</b><small>" + sayHtml(relicDef(id)?.text) + "</small></span></div>").join("") + "</div>" : "<div>レリック：まだ無い</div>");
     }
@@ -1126,9 +1126,10 @@ function setBar(e: Element | null, hp: number): void
 {
     const bar = e?.querySelector<HTMLElement>("i"), n = e?.querySelector("span"), max = Number(n?.textContent?.split("／")[1]);
     if (!bar || !n || !max) return;
-    bar.style.width = Math.min(100, Math.max(0, hp) / max * 100) + "%"; n.textContent = Math.max(0, hp) + "／" + max;
+    const now = Math.min(max, Math.max(0, hp));      // 見せている間に、仲間の体力の上限が増えることがある（聖女の奇跡）。棒の上限は、次に作り直すまで前のままなので、「70／65」のように見えないようにする
+    bar.style.width = now / max * 100 + "%"; n.textContent = now + "／" + max;
     const top = e?.matches(".big:not(.foe)") && eye() === ME ? stageEl.querySelector(".pl.me .stat b") : null;
-    if (top) top.textContent = String(Math.max(0, hp));
+    if (top) top.textContent = String(now);
 }
 
 /** 見せるのをやめて、いまの状態の画面へ進む */
@@ -1177,7 +1178,9 @@ const emptyBars = (off: readonly number[]): void => foeBars().forEach(e => { if 
 function showBoom(run: Run, hit: number, foot: Mark | null): void
 {
     if (app.boom === undefined) return;
-    const bar = stageEl.querySelector(".bar"), hp = run.members[ME]?.hp ?? 0;
+    const bar = stageEl.querySelector(".bar"), mine = stageEl.querySelector(".hp.big:not(.foe)"), m = run.members[ME], now = m?.hp ?? 0;
+    // 戦いの間だけ体力の上限が増えていると（聖女の奇跡・体を張る）、勝ったあとの体力は、もう、ふだんの上限まで下げてある。そのまま出すと、もっと減ったように見えるので、いま見えている数から引く
+    const hp = m && mine && now >= maxHpOf(m) ? Math.max(now, barHp(mine) - app.boom) : now;
     tellBoom(stageEl, app.struck, app.boom, hit, foot); app.boom = undefined;
     window.setTimeout(() => { if (falling || foeTurn.length) setBar(stageEl.querySelector(".hp.big:not(.foe)"), hp); }, (hit + NEWS.after + NEWS.boom) * 1000);
     if (bar) bar.textContent = app.msg;
