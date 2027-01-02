@@ -51,6 +51,15 @@ export const SKIN = {
         ember: ["#fff1c2", "#ff8a3c", "#8a2a14"], soul: ["#e6fff6", "#6fe0c0", "#1c5a52"], blood: ["#ffdfe4", "#ff4d68", "#6a1228"],
         dark: ["#3a3244", "#14111a", "#0a080d"], dust: ["#cdbfae", "#8f8174", "#4a4038"], rock: ["#b9b0a8", "#77706f", "#2f2a2e"],
     },
+    act: {                  // 味方の技の光・けむり・ほこり（lamp.ts・acts/）。ユーザーが選んだマネキンの動画（Tools/pose-guides/all20）の163色を、近い色どうしまとめた物
+        white: "#ffffff", core: "#fffdf2", cream: "#fff3c4", gold: "#ffd27a", sun: "#ffd25a", amber: "#ffb04a", brass: "#e0a02c", wood: "#a9743a", bark: "#84593b",      // 白・金・木。core＝当たった印の星の芯、gold＝当てた星
+        blush: "#ffe3e3", coral: "#ffb0a0", hurt: "#ff9a7a", ember: "#ff6a4a", crimson: "#ff3a4a", blood: "#d81f3a", brick: "#c4462e", maroon: "#8c2f3a", wine: "#4a0c1c", wrap: "#d8a0a8", rose: "#d05a8a",      // 赤。hurt＝受けた星、wrap＝包帯
+        mist: "#e9fbff", steel: "#cfe6ff", sky: "#8fd4ff", azure: "#3aa8ff", haze: "#8fa6d8", navy: "#5a78b8", sea: "#1c6fa8",      // 青。steel＝刃が通ったあとの光
+        mint: "#c9fff6", foam: "#8ff0e4", aqua: "#36c9bc", teal: "#0f8f88", sprout: "#c9ffb0", fern: "#a8e890", leaf: "#57b56a", moss: "#3f8a5a", pine: "#2a7a42",      // 水と緑。pine＝ノエルのえり巻きの地（立ち絵と同じ緑）
+        lilac: "#d9b8ff", wisteria: "#b88cff", amethyst: "#b45cff", violet: "#a23bff", iris: "#7a2ad6", grape: "#7a35b8", dusk: "#4b1f8f", plum: "#3d1466",      // 紫
+        dust: "#cfc3cf", smoke: "#4a4660", shade: "#34324c", night: "#1d1b2e", ink: "#241a26", crack: "#241a26", pool: "#100f1a", abyss: "#0c0716",      // けむりと影。dust＝床のほこり、shade＝速く動いたあとの残像、ink＝物のふち
+        paper: ["#e2574c", "#f2c34d", "#4a9a5a", "#4f86c6", "#f3eee2", "#c86ab0"],      // 紙ふぶき
+    },
     mark: {                 // 敵の頭の上の印（intent.ts。仮）。出血・毒・弱体の色は、状態異常のマーク（ail）と同じにする（変更前は別の色で、印の「弱体」とマークの「毒」が同じ紫に見えた）
         blade: "#d9d4e2",       // 武器の刃
         bladeDark: "#8f889e",   // 刃の影・柄
@@ -110,7 +119,7 @@ export const UNWATCH_TOP = 368;
  * pile〜＝山札と捨て札（絵の大きさ・幅・高さの位置）、skillTop＝ボタンで使うパッシブの高さの位置、foeMid＝敵のまん中、
  * heroMid＝戦闘の自分のまん中（変更前 185。左に仲間の行が入ったので、右へ36寄せた。style.css の .hero と合わせる）、bar＝足もとの体力の棒の幅（変更前 160。中央の枠（召喚獣・敵3体の行動）に6重なっていた）
  */
-export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbLeft: 28, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
+export const HUD = { face: 42, faceMate: 34, stat: 24, item: 32, relic: 30, relics: 4, shield: 36, shieldMini: 21, orb: 60, orbLeft: 28, orbTop: 288, mateTop: 58, mateStep: 52, mateLeft: 8, mateW: 138, mateH: 46, pile: 24, pileW: 104, pileTop: 388, skillTop: 214, heroMid: 221, foeMid: 615, bar: 146 } as const;
 
 /** 地図の画面の左右のバー。top・end＝上と下の高さ（上は、上の帯のすぐ下。変更前 70）、logLeft・logW＝右の「出来事」、logFade＝古い文ほど薄くする量（1つごと。変更前 0.09。紙の上では、薄い文字が読みにくい）。左の位置と幅は HUD の mateLeft・mateW */
 export const SIDE = { top: 58, end: 396, logLeft: 652, logW: 136, logFade: 0.05 } as const;
@@ -145,14 +154,14 @@ export const INTENT = { tiers: [6, 10, 14], one: { icon: 46, num: 33, fx: 34, tw
  * oneBar＝1体のときの体力の棒の高さの位置（many.bar は、複数のとき）／
  * big＝部品に分けた絵のあるボス（1階・2階）。foot・bar＝足もとと体力の棒の高さの位置、one＝1つの体のボス、body・head＝2つの体のボスの体と首（mid＝まん中、left・right＝はみ出してよい端、maxH＝高さの上限、bar＝棒の幅、mark＝次の行動の印の [まん中, 下の端]。顔や炎を隠さないように、体の左に出す。null なら頭の上）、goal＝みんなでめざすこと（火の消し方）の札、mini＝ボスから落ちた小さな敵（w＝1体の幅。左から並べる）、
  * march＝とむらいの行列（from・to＝はじめと、墓に着くときの、まん中の場所。k＝絵の大きさ、foot＝足もと、cols＝前のかつぎ手・棺・後ろのかつぎ手の、まん中からのずれ、bars＝かつぎ手と棺の体力の棒の高さの位置、barW＝かつぎ手の棒の幅、mid＝棺の棒と名前のまん中、sub＝棺の絵に対する、かつぎ手2体の絵のずれ、marks＝次の行動の印の [まん中からのずれ, 下の端]、reach＝前のかつぎ手の押す場所を、体の枠からどれだけ左まで広げるか〔はたと、足もとの印まで入れる〕、end＝棺の名前の行の右の端の上限〔状態異常のマークが増えたら、ここで止めて、左へのばす〕）、aide＝棺の主が起きたあとに残っているかつぎ手（left・w＝左の端と1体の幅、maxH＝高さの上限、bar＝棒の幅）／
- * dead＝倒れた敵の濃さ、away＝倒れていて、あとでもどる敵の濃さ（首なし騎士）／orb＝いちばん小さい骨玉の大きさ（1＝体力がいっぱいの玉。骨玉ころがし）／tools＝運び屋が出した2つの道具（left・w＝左の端と幅、top・h・gap＝1つめの高さの位置・高さ・間、shift＝選んでいるほうを敵の側へ寄せる幅。敵が並ぶと、いちばん左の敵の押す場所が 513 から始まるので、寄せたあとの右の端を 507 までにする〔変更前 left 380 で、1 重なった〕。head＝見出しを、1つめのボタンからどれだけ上に出すか、mark＝印の大きさ。敵の説明を左へよける幅〔style.css の .tips:has〕も、left に合わせる）／cage＝人を囲む骨のおり（幅・高さ・上の端。上の骨が顔の手前に来るので、息を吸って背がのびたときも目が見える高さにする。変更前は、棒が人の後ろだったので h 164・top 58）／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
+ * dead＝倒れた敵の濃さ、away＝倒れていて、あとでもどる敵の濃さ（首なし騎士）／orb＝いちばん小さい骨玉の大きさ（1＝体力がいっぱいの玉。骨玉ころがし）／tools＝運び屋が出した2つの道具（left・w＝左の端と幅、top・h・gap＝1つめの高さの位置・高さ・間、shift＝選んでいるほうを敵の側へ寄せる幅。敵が並ぶと、いちばん左の敵の押す場所が 513 から始まるので、寄せたあとの右の端を 507 までにする〔変更前 left 380 で、1 重なった〕。head＝見出しを、1つめのボタンからどれだけ上に出すか、mark＝印の大きさ。敵の説明を左へよける幅〔style.css の .tips:has〕も、left に合わせる）／cage＝人を囲む骨のおり（幅・高さ・上の端。上の骨が顔の手前に来るので、背のいちばん高い人〔ザンク・カルロ〕が息を吸って背がのびたときも、顔が見える高さにする。これより高いと、上の帯にかかる。変更前は h 173・top 49。その前は、棒が人の後ろだったので h 164・top 58）／touch＝押す場所（1体のときの左と幅、gap＝複数のときの左右のすき間。変更前 0）／
  * feet＝体力の棒の下の文字（w＝幅、one・many＝棒の上のはしから名前まで（1体・複数）、tags＝強みの札と状態異常まで、row＝札が2段になるときの1段の高さ）／
  * fxW＝浮かぶ数字の枠の幅／fxFoe・fxMe＝敵の側・自分の側に浮かぶ数字の左と上（敵の側の変更前は、上 80。次の行動の印と重なるので下げた）。fxMany＝敵が複数のときの上（左は、当たった敵に合わせる。変更前は、いつも fxFoe で、となりの敵の横に出た）。1人のときは、キャラに重ならないよう左へ（変更前 100））、fxMeMates＝左に仲間の行があるとき（キャラの上に出す）
  */
 export const FIELD = {
     left: 510, w: 290, one: { x: 615, left: 508, right: 792, maxH: 150 }, many: { foot: 178, maxH: 84, pull: 12, bar: 184, push: 14, lap: 6, over: 16 }, oneBar: 221,
     big: { foot: 219, bar: 225, one: { mid: 684, left: 566, right: 798, maxH: 164, bar: 170, mark: [544, 124] }, body: { mid: 700, left: 596, right: 798, maxH: 160, bar: 146, mark: [640, 160] }, head: { mid: 545, left: 498, right: 592, maxH: 84, bar: 88, mark: null }, mini: { left: 500, w: 54, foot: 236, maxH: 42, bar: 240, gap: 6 }, march: { from: 708, to: 664, k: 0.66, foot: 217, cols: [-68, -5, 60], bars: [222, 243], barW: 52, mid: 672, sub: [[-97.4, 10.2], [79.7, -8.4]], marks: [[-122, 212], [16, 96], [-8, 215]], reach: 100, end: 795 }, aide: { left: 498, w: 56, maxH: 112, bar: 50 }, goal: { left: 496, w: 96, top: 142 } },
-    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, orb: 0.55, tools: { left: 373, w: 126, top: 92, h: 50, gap: 8, shift: 8, head: 20, mark: 26 }, cage: { w: 140, h: 173, top: 49 }, touch: { x: 520, w: 190, gap: 3 }, feet: { w: 290, one: 20, many: 21, tags: 38, row: 20 },
+    boss: [540, 84, 150, 132], horn: { x: 614, y: 92 }, bossHit: [0.23, 0.42], bossFoot: 0.38, dead: 0.25, away: 0.6, orb: 0.55, tools: { left: 373, w: 126, top: 92, h: 50, gap: 8, shift: 8, head: 20, mark: 26 }, cage: { w: 140, h: 176, top: 46 }, touch: { x: 520, w: 190, gap: 3 }, feet: { w: 290, one: 20, many: 21, tags: 38, row: 20 },
     fxW: 170, fxFoe: { x: 530, y: 112 }, fxMany: 124, fxMe: { x: 36, y: 80 }, fxMeMates: { x: 136, y: 80 },
 } as const;
 /**
@@ -164,12 +173,13 @@ export const NEWS = { up: 84, step: 24, stepSmall: 19, max: 3, after: 0.12, apar
  * 召喚獣の霊（beast.ts。2026-12-26 ユーザーが見本 A3 を選んだ。数字は Code の案で、仮）。
  * w・h＝霊を描く範囲／spots＝1体・2体・3体のときの [まん中 x, 上の端 y, 幅]／alpha＝こさ／floor＝現れるときの輪の高さ／come＝現れるまでの秒数／flap＝1秒に羽ばたく回数／frame＝待っている間に描き直す間（ミリ秒）
  * hit＝とびかかってから当たるまで、gap＝次の霊が続くまで、after＝当たってから敵の番へ進むまで（秒）／leapW＝とびかかる姿の幅／fxH＝とびかかる霊を描く高さ／leapWalk＝四つ足の獣の、その幅に掛ける大きさ／leapA＝とびかかる姿のこさ／gone＝当たってから消えるまで（秒）／numY・numStep＝ダメージの数字の高さと、同じ敵に続けて当たったときに上へずらす幅／top＝上の帯の下のはし（羽は、帯のうしろを通る）／px＝こまかさ
+ * run＝絵の獣（マリン）が、左のはしからかけて来て、当たるまでの秒数。霊より遠くから来るので、長い
  * stand＝地面に立つ獣の足もとの高さ（1体・2体・3体のとき）／walkX＝1体のとき、主人公に隠れないように右へずらす幅／breath＝1秒に息をする回数／hero＝光を送る先（主人公の胸）／aidWait・aid＝番が始まってから光を送るまで・送り終わるまで（秒）／halo・haloA・ring＝主人公のうしろの光の半径・こさと、守りの輪の半径／motes・sparks＝送る光の粒・当たって散る粒の数
  */
 export const BEAST = {
     w: 500, h: 262, spots: [[[268, 32, 240]], [[160, 34, 196], [326, 30, 196]], [[156, 48, 166], [290, 14, 166], [386, 48, 166]]] as [number, number, number][][],
     stand: [[205], [205, 205], [204, 196, 205]] as [number[], number[], number[]], walkX: 34, hero: [221, 140] as [number, number], breath: 0.4, aidWait: 0.9, aid: 1.3,
-    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
+    alpha: 0.66, floor: 214, come: 0.5, flap: 0.55, frame: 33, hit: 0.5, run: 0.62, gap: 0.28, step: 0.05, after: 0.4, leapW: 300, leapWalk: 0.72, leapA: 0.8, gone: 0.32, halo: 92, haloA: 0.6, ring: 70, motes: 16, sparks: 24, fxH: 290, numY: 112, numStep: 30, top: 53, px: 1.5,
 };
 /**
  * 運まかせの、くじ（reel.ts。2026-12-26 ユーザーが見本 B5 を選んだ。数字は Code の案で、仮）。big＝もとの攻撃がこれ以上の運まかせのカードに、くじを付ける／x〜h＝描く範囲／stops＝左から順に止まる時刻（見本は 0.6・0.85・1.1。毎回待つので短くした）／

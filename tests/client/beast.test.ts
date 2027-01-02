@@ -36,12 +36,13 @@ describe("召喚獣の霊", () =>
 
 describe("運まかせの、くじ", () =>
 {
-    it("手品の数字の文から、当たりはずれが分かる。強運の2倍も当たり", () =>
+    it("手品の結果の知らせから、当たりはずれが分かる。敵の守りで全部止められても・かわされても、当たりは当たり", () =>
     {
-        expect(reelOf("k259", "－17")).toBe(true);
-        expect(reelOf("k259", "大当たり！ －34")).toBe(true);
-        expect(reelOf("k259", "守り ＋8")).toBe(false);
-        expect(reelOf("k259", "手品")).toBe(false);
+        expect(reelOf("k259", { text: "－17", side: "enemy", act: "cast", foes: [0] })).toBe(true);
+        expect(reelOf("k259", { text: "防がれた", side: "enemy", act: "cast", foes: [0] })).toBe(true);
+        expect(reelOf("k259", { text: "手品", side: "me", act: "cast", foes: [0] })).toBe(true);
+        expect(reelOf("k259", { text: "守り ＋8", side: "me" })).toBe(false);
+        expect(reelOf("k259", { text: "はずれ…", side: "enemy", act: "cast", foes: [] })).toBe(false);
     });
     it("手品のほかは、攻撃50以上の運まかせのカードだけに、くじを付ける", () =>
     {
@@ -49,7 +50,7 @@ describe("運まかせの、くじ", () =>
         expect(named).toEqual(expect.arrayContaining(["手品", "大当たり", "大博打", "命懸けの一撃", "起死回生"]));
         expect(cards.cards.filter(c => hasReel(c.id) && c.name !== "手品").every(c => "gamble" in c && c.a >= 50)).toBe(true);
         for (const n of ["賭けの一撃", "一点張り", "幸運の五連"]) expect(named).not.toContain(n);
-        expect(hasReel(undefined)).toBe(false); expect(reelOf("k13", "－29")).toBeNull();
+        expect(hasReel(undefined)).toBe(false); expect(reelOf("k13", { text: "－29", side: "enemy", act: "cast", foes: [0] })).toBeNull();
     });
     it("はずれたら、カードの名前ではなく「はずれ…」と出す。守りが付いたときは、その数字を出す", () =>
     {

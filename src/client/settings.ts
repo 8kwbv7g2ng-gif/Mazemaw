@@ -45,18 +45,16 @@ export type Row =
 
 export interface Category { id: string; name: string; icon: string; hint: string; rows: readonly Row[] }
 
-const NO_SOUND = "まだ使えない：効果音ができたら、使えるようになる";
-
 /** 設定の項目。1行足すと、画面にも出る */
 export const CATEGORIES: readonly Category[] = [
-    { id: "sound", name: "音", icon: "horn", hint: "音の大きさ。自分の端末だけに効く。薄い項目は、これから", rows: [
+    { id: "sound", name: "音", icon: "horn", hint: "音の大きさ。自分の端末だけに効く", rows: [
         { key: "master", kind: "range", label: "全体の音", help: "ぜんぶの音を、まとめて大きく・小さくする" },
         { key: "bgm", kind: "range", label: "音楽", help: "すべての曲を、まとめて大きく・小さくする。0 で流れない" },
         { key: "bgmTitle", kind: "range", label: "タイトルの曲", help: "タイトルと、キャラを選ぶ画面の曲だけを変える" },
         { key: "bgmMap", kind: "range", label: "地図の曲", help: "地図と、出来事の画面の曲だけを変える" },
         { key: "bgmBattle", kind: "range", label: "戦いの曲", help: "戦いの曲だけを変える。戦いの間に動かすと、すぐ聞き比べられる" },
         { key: "bgmShop", kind: "range", label: "店の曲", help: "商人の店の曲だけを変える" },
-        { key: "se", kind: "range", label: "効果音", help: "斬る・守る・足音など", wait: NO_SOUND },
+        { key: "se", kind: "range", label: "効果音", help: "斬る・守る・魔法・足音など。動かすと、その大きさで1回鳴る。0 で鳴らない" },
         { key: "mute", kind: "toggle", label: "裏では消す", help: "ほかのアプリやタブを見ている間は、音を消す" }] },
     { id: "view", name: "画面", icon: "lantern", hint: "見やすさと、動きの強さ。自分の画面だけに効く", rows: [
         { key: "bright", kind: "range", label: "明るさ", help: "暗くて見えにくいときに、上げる" },

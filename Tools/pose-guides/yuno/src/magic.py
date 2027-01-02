@@ -1,7 +1,7 @@
 """魔法の動き（構え → つえを持ち上げる → 地面を突く → 祈る → 構えに戻る）を作る。ゲームには入らない
 つえは真っすぐ立ったままで、手が上がって下がるだけなので、新しい絵は要らない。服・顔・つえは立ち絵の1枚、腕は、立ち絵の腕と、打撃の絵の「半分上げた腕」「高く上げた腕」（strike.py の 2 と 8）を使う。
 姿勢と時間は、ユーザーが選んだ見本（src/poses.js の攻撃の2番）に合わせる
-使い方：python3 src/magic.py ../../character-src/yuno モデルのフォルダ → frames-magic-*.webp・frames.js。約45秒"""
+使い方：python3 src/magic.py → frames-magic-*.webp・frames.js。約1分"""
 import numpy as np
 import strike as S
 from fix_sheet import soft

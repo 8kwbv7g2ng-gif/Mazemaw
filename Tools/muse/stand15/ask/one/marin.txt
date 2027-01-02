@@ -1,0 +1,25 @@
+Open these two image links and look at both images before drawing. If you cannot open them, stop and tell me which one failed; do not guess.
+Image 1: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/style.jpg?v=856dfa5
+Image 2: https://raw.githubusercontent.com/8kwbv7g2ng-gif/Mazemaw/claude/wonderful-curie-llec16/Tools/muse/stand15/4_heal.png?v=64a7308
+
+Image 1: the ART STYLE. Five finished heroes of my own game, in one shared style.
+Image 2: simple 3D dolls that show only the pose, the direction, the held objects, the colors and the size of each new hero.
+
+Draw ONE new hero for the same game: the hero on the MIDDLE of image 2. Ignore the other two dolls. Make ONE image with ONE full-body figure, large, in the center.
+
+STYLE (most important): put next to image 1, the new hero must look like finished art in this same style, for the same game, at the same level of detail:
+- fine dark ink outlines with changing thickness, thin inner lines for folds, seams, straps, buckles, cracks and strands of hair;
+- painted anime-style coloring with soft gradients plus clear, darker cel shadows, light coming from the upper left, small highlights on metal, leather, hair and eyes;
+- real, used materials: worn leather, scratched metal, cloth with weight and many folds, wood grain; slightly dark, rich, muted fantasy colors;
+- the same natural adult body proportions (about 7 heads tall; children about 5.5 to 6 heads tall), the same finely drawn faces, eyes and hands with five fingers.
+Do NOT copy the look of the dolls in image 2: no plain round shapes, no thick outline, no dot eyes, no flat colors, no ball hands, no empty surfaces.
+
+DIRECTION: the hero faces RIGHT, toward an enemy who stands off the right edge of the picture. Almost a side view, like image 1: head, chest, hips and feet point to the right, and we see the hero's right side (the near side). The face is in near profile and is not hidden. Nobody looks at the viewer. No front view.
+
+THE HERO: a gentle girl raised by the animals of the dungeon.
+Look: Long, dark blue-green hair down to the waist, a little wild; calm sea-colored eyes. A simple, modest, sleeveless blue-green (#57b0a3) dress covering the chest, reaching below the knees, with a blue (#2b5a8e) hem and a blue cloth belt; a very long, thin, pale blue-green scarf cloth that starts at the shoulders and flows behind her; bare feet; small bone and shell beads on a cord at the wrist. One simple wooden flute with small bite marks on it.
+Pose (same as the doll): standing lightly on tiptoe, feet together. Both hands hold the flute in front of the mouth, pointing forward and down to the right; she is playing it. The long cloth drifts behind her to the left, as if under water.
+
+Clothes hide the body properly and fit a game for all ages. Every design is original: do not make anyone look like a character from an existing game, anime or manga.
+BACKGROUND: flat pure blue #0000FF everywhere, also between arms, legs and hair. No floor, no shadow on the ground, no glow or light around the bodies. Do not use this blue on the heroes.
+Do NOT draw: the dolls, the heroes of image 1, text, names, numbers, borders, frames, extra arms, legs, fingers or weapons, more than ONE figure. Nothing is cropped: every body, weapon and cloth end is completely inside the picture with some space around it.

@@ -32,7 +32,7 @@ function rod(d: string, n: number, edge = 4): string
     const [light, bone, dark] = SKIN.foeFx.bone;
     return [[dark, n + edge], [bone, n], [light, n * 0.28]].map(([color, width]) => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round" stroke-linejoin="round"/>').join("");
 }
-/** 人の後ろに描く棒（左から0）。まん中は顔にかかるので、これだけ後ろ。ほかの棒と、上下の骨は手前（2026-12-27 ユーザー決定。変更前は、全部が人の後ろで、おりの前に立っているように見えた） */
+/** 人の後ろに描く棒（左から0）。まん中は顔にかかるので、これだけ後ろ。ほかの棒と、上下の骨は手前（2026-12-27 ユーザー決定。変更前は、全部が人の後ろで、おりの前に立っているように見えた）。棒の太さ・曲がり・後ろの棒の暗さ（style.css）は仮 */
 const BEHIND = 2;
 /** 骨のおり（迷宮の大あばら）。あばら骨の棒が、中の人を囲む。人の絵をはさむように、後ろの分（back）を先に、手前の分（front）をあとに置く */
 export function cageHtml(mid: number, side: "back" | "front"): string

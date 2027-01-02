@@ -1,13 +1,61 @@
 // 敵の強み（1階・2階）と、組み直したカード（勝手に出る・手札を残す・敵みんなへの反撃・攻撃を半分にする など）が重なったときの決まり。
 // 強みだけの確かめは traits.test.ts・traits2.test.ts、カードだけの確かめは *-cards.test.ts
 import { describe, expect, it } from "vitest";
-import { type Battle, type Card, Rng, actsOf, allFoeDefs, applyAction, atkBonus, beginRound, bossesFor, cardDef, cardStop, coinNow, defeated, endRound, enemiesFor, floorHurt, foeHp, foeHps, foeSt, handAttack, isAttack, junkCard, newRun, playCard, previewHits, previewPets, startSoloBattle } from "../../src/core";
+import { type Battle, CARD_DEFS, type Card, Rng, actsOf, allFoeDefs, applyAction, atkBonus, beginRound, bossesFor, cardDef, cardStop, coinNow, defeated, endRound, enemiesFor, floorHurt, foeHp, foeHps, foeSt, handAttack, isAttack, junkCard, newRun, playCard, previewHits, previewPets, startSoloBattle } from "../../src/core";
 import { D, T, boss, hit, meet, news, next, rng, st, use } from "./meet";
 
 const of = (id: string, more: Partial<Card> = {}): Card => ({ a: cardDef(id)!.a, g: cardDef(id)!.g, n: 0, id, ...more });
 const plain = (a: number, g = 0): Card => ({ a, g, n: 0 });
 /** 1・2階の敵と、ボスとの戦い（1番目の番が始まったところ） */
 const all = [0, 1].flatMap(f => [...enemiesFor(f).map(e => ({ id: e.id, go: () => meet(e.id) })), ...bossesFor(f).map(e => ({ id: e.id, go: () => boss(e.id) }))]);
+
+describe("攻撃の結果の知らせ（動きと、浮かぶ文字のもと）", () =>
+{
+    /** 1対1の戦いで、カードを1枚出す（item＝代わりに、そのアイテムを使う） */
+    const act = (id: string, c: Card, set?: (b: Battle) => void, item?: string, seed = 5): { msg: string; fx: unknown; lost: number } =>
+    {
+        const r = newRun(seed, 1), b = startSoloBattle(r, 0, false, [], D(id)), s = st(b); r.floor.step[0] = "event"; s.hand = [{ ...c }]; s.energy = 9; set?.(b);
+        if (item) r.members[0]!.items = [item];
+        const was = b.enemy.hp, x = applyAction(r, 0, item ? { t: "use", i: 0 } : { t: "card", i: 0, e: 0 }); if (!x.ok) throw new Error(x.reason);
+        return { msg: x.note.msg, fx: x.note.fx, lost: was - b.enemy.hp };
+    };
+    const wall = (b: Battle): void => { b.enemy.block = 999; }, idOf = (name: string): string => CARD_DEFS.find(d => d.name === name)!.id;
+    it("敵にかわされた・守りで全部止められたときも、攻撃した敵を知らせる（キャラが斬りかかるように）。文字は、かわされたら出さず、止められたら「防がれた」", () =>
+    {
+        expect(act("a5", plain(6)).fx).toEqual({ text: "－6", side: "enemy", act: "hit", foes: [0] });
+        expect(act("a8", plain(6)).fx).toEqual({ text: "", side: "me", act: "hit", foes: [0] });
+        expect(act("a5", plain(6), wall).fx).toEqual({ text: "防がれた", side: "enemy", act: "hit", foes: [0] });
+        expect(act("a8", plain(6, 5)).fx).toEqual({ text: "守り ＋5", side: "me", act: "hit", foes: [0] });                    // 守りも付く攻撃：かわされても、守りは付く
+        expect(act("a5", of(idOf("速攻")), wall).fx).toMatchObject({ text: "防がれた", side: "enemy", act: "cast" });
+        expect(act("a5", plain(0, 5), wall).fx).toEqual({ text: "守り ＋5", side: "me" });                                    // 攻撃でないカードは、だれも攻撃しない
+        expect(act("a8", plain(6)).msg).toContain("ダメージは与えられなかった");
+    });
+    it("敵みんなへの攻撃：全員にかわされたら、全員。1体だけ守りで止めたら、体力の減った敵だけ", () =>
+    {
+        const wide = of(idOf("大破断")), go = (set?: (b: Battle) => void): unknown =>
+        {
+            const r = newRun(5, 1), b = startSoloBattle(r, 0, false, [], D("a8")); r.floor.step[0] = "event"; st(b).hand = [wide]; st(b).energy = 9;
+            b.mobs = [1, 2].map(() => ({ id: "a8", name: "", max: 90, hp: 90, pat: [], t: { dodge: 1 } })); set?.(b);
+            const x = applyAction(r, 0, { t: "card", i: 0, e: 1 }); return x.ok && x.note.fx;
+        };
+        expect(go()).toMatchObject({ side: "me", foes: [1, 0, 2] });                                                          // ねらった敵が先
+        expect(go(b => { b.mobs![1]!.t = {}; })).toMatchObject({ side: "enemy", foes: [2] });
+    });
+    it("運まかせ：当たったのに全部止められたら、はずれとは別。攻撃した敵が入っている。はずれたら、だれも攻撃していない", () =>
+    {
+        const bet = idOf("福引き"), seen = new Map<string, unknown>();
+        for (let seed = 1; seed < 40; seed++) { const x = act("a5", of(bet), wall, undefined, seed); seen.set(x.msg.includes("はずれ") ? "はずれ" : "当たり", x.fx); }
+        expect(seen.get("当たり")).toMatchObject({ text: "防がれた", side: "enemy", foes: [0] }); expect((seen.get("はずれ") as { foes?: number[] }).foes ?? []).toEqual([]);
+    });
+    it("敵に投げるアイテム：出る数字は、本当に減った体力。かわされる・守りで減る・全部止まる", () =>
+    {
+        const n = 12, go = (id: string, set?: (b: Battle) => void): ReturnType<typeof act> => act(id, plain(1), set, "b3");
+        expect(go("a5")).toMatchObject({ lost: n, fx: { text: "－" + n, side: "enemy", act: "hit", foes: [0] } });
+        const part = go("a5", b => { b.enemy.block = 5; }); expect(part).toMatchObject({ lost: n - 5, fx: { text: "－" + (n - 5), side: "enemy" } }); expect(part.msg).toContain(n - 5 + " ダメージ！");
+        const none = go("a5", wall); expect(none).toMatchObject({ lost: 0, fx: { text: "防がれた", side: "enemy", foes: [0] } }); expect(none.msg).toContain("ダメージは与えられなかった");
+        expect(go("a8")).toMatchObject({ lost: 0, fx: { text: "", side: "me", act: "hit", foes: [0] } });
+    });
+});
 
 describe("敵の強みと、新しいカード", () =>
 {

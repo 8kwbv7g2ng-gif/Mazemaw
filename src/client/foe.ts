@@ -7,6 +7,7 @@ import { drawFx, FX_AREA, fxLength, type FxPlace } from "./foe-fx";
 import { changeOf, motionsOf, styleOf, type FoeMotion, type FoePose, type Fx, type Loose, type Move } from "./foes";
 import { EASES } from "./ease";
 import type { FoeLook } from "./foelook";
+import { sound } from "./sfx";
 import { FIELD, FOE_SHADE, HUD } from "./skin";
 import type { Mark } from "./spells";
 
@@ -556,7 +557,12 @@ function fell(f: OnStage, wait: number, el: HTMLElement, to: number): number
     f.hp = 0; settle(f);
     for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i]?.who === f.actor && (flashes[i]?.t ?? 0) < 0) flashes.splice(i, 1);      // 攻撃する前に、出血などで倒れた：まだ出していない光は出さない
     const lying = f.actor.motionLength("down") + LIE_SEC, sec = lying + FADE_SEC;
-    window.setTimeout(() => { f.actor.fall(false); flash(f, f.actor.motionOf("down")); wake(); }, wait * 1000);
+    window.setTimeout(() =>
+    {
+        const m = f.actor.motionOf("down");
+        f.actor.fall(false); flash(f, m); wake();
+        sound("fall", m?.fx?.find(q => q.k === "dust")?.t ?? 0, 0.8, 0.95);      // ほこりの立つ所が、床に着く所
+    }, wait * 1000);
     el.animate([{ opacity: 1 }, { opacity: 1, offset: lying / sec }, { opacity: to }], { duration: sec * 1000, delay: wait * 1000, fill: "both" });
     return wait + sec;
 }

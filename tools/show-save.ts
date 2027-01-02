@@ -34,4 +34,5 @@ console.log(JSON.stringify({
     big: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("命懸けの一撃")); }, hits), bigmiss: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 200; b.st[0]!.hand.unshift(card("大当たり")); }, j => !hits(j)),
     small: make("jack", 1, b => { b.enemy.hp = b.enemy.max = 60; b.st[0]!.hand.unshift(card("賭けの一撃")); }, hits),
     last: make("jack", 1, b => { b.enemy.hp = 9; trick(b); }, hits),
+    heal: make("yuno", 1, b => { b.hp[0] = 20; b.st[0]!.hand.unshift(card("手当て")); }),
 }));

@@ -76,8 +76,9 @@ async function mouse(p)
     const hp = () => p.evaluate(() => [...document.querySelectorAll(".hp.foe")].map(e => e.textContent).join()), h0 = await hp();
     await drag(await find(p, ".t-atk"), await foeSpot(p)); await wait(p, 120);
     ok("攻撃のカードは手札の上に残り、矢印と、ねらう敵のかぎが出る", await p.evaluate(() => document.querySelectorAll(".holding path").length === 2 && !document.querySelector(".holding .aim").hidden && document.querySelector(".holding .card").getBoundingClientRect().top > document.getElementById("stage").getBoundingClientRect().height * 0.55));
-    await shot(p, "aim"); await p.mouse.up(); await wait(p, 100);
-    ok("敵の上で離すと、その敵に当たる", (await hp()) !== h0 && (await look(p)).hand === s0.hand - 2, h0 + " → " + await hp());
+    await shot(p, "aim"); await p.mouse.up(); await wait(p, 100); const thrown = (await look(p)).hand;
+    for (let i = 0; i < 20 && await hp() === h0; i++) await wait(p, 100);      // 敵の体力の棒は、武器が当たる瞬間に減る（変更前は、離したときに減った）
+    ok("敵の上で離すと、その敵に当たる", (await hp()) !== h0 && thrown === s0.hand - 2, h0 + " → " + await hp());
     await wait(p, 900);
     // エネルギーを使い切ってから、もう1枚
     const e1 = await find(p, ""); await p.mouse.click(...at(...e1)); await wait(p, 900);

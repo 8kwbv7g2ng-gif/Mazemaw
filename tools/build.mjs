@@ -34,6 +34,12 @@ for (const f of ["index.html", "lobby.html"]) copyFileSync("src/client/" + f, "d
 // カードの絵は枚数が多いので、JS に名前を1枚ずつ書かず、フォルダごと写す（場所の決め方は src/client/cardart.ts）
 mkdirSync("dist/assets/cards", { recursive: true });
 for (const f of readdirSync("src/client/art/cards")) if (f.endsWith(".webp")) copyFileSync("src/client/art/cards/" + f, "dist/assets/cards/" + f);
+// 戦闘で動く人の、部品の絵と動きの数字も同じ（場所の決め方は src/client/dolls.ts）
+mkdirSync("dist/assets/puppet", { recursive: true });
+for (const f of readdirSync("src/client/art/puppet")) if (f !== "index.json" && f !== "pets.json") copyFileSync("src/client/art/puppet/" + f, "dist/assets/puppet/" + f);
+// 効果音も同じ（場所の決め方は src/client/sfx.ts）
+mkdirSync("dist/assets/sfx", { recursive: true });
+for (const f of readdirSync("src/client/sfx")) if (f.endsWith(".mp3")) copyFileSync("src/client/sfx/" + f, "dist/assets/sfx/" + f);
 // パッシブの紋章も同じ（場所の決め方は src/client/crest.ts）
 mkdirSync("dist/assets/crests", { recursive: true });
 for (const f of readdirSync("src/client/art/crests")) if (f.endsWith(".webp")) copyFileSync("src/client/art/crests/" + f, "dist/assets/crests/" + f);

@@ -2,7 +2,7 @@
 つえは立てたままで、腕の形もほとんど変わらないので、新しい絵は要らない。服・腕・顔・つえは、立ち絵の1枚だけを使う
 続けて攻撃されても変に見えないように、すがった姿（AGAIN）と、すがったまま次を受けて .6 秒あと（LOOP）を、まったく同じ姿にしてある。AGAIN から LOOP までのこまは、2回目からの分。1回だけなら飛ばし、続くならその回数だけくり返す
 もとの見本は、ユーザーが選んだ被ダメージの3番（src/poses.js）
-使い方：python3 src/hurt.py ../../character-src/yuno モデルのフォルダ → frames-hurt-*.webp・frames.js。約30秒"""
+使い方：python3 src/hurt.py → frames-hurt-*.webp・frames.js。約1分"""
 import numpy as np
 import strike as S
 from fix_sheet import soft

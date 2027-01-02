@@ -1,8 +1,9 @@
 // 戦闘の画面の「前」と「今」の状態を比べて、合成・エネルギーの増えた分・付いた状態異常を見つける（動きは battlefx.ts）。
 // 操作の結果（Note）は操作した本人にしか届かない。状態の差から見つければ、仲間がくれたエネルギーも、観戦している人の合成も、同じように見せられる。
-import { Battle, Card, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeSt, mergeCard } from "../core";
+import { Action, ActiveFx, Battle, Card, Note, canMerge, cardCost, cardDef, effDef, foeCount, foeHp, foeHps, foeSt, isAttack, isInstant, liveFoes, lostHp, mergeCard } from "../core";
 import floors from "../../data/floors.json";
 import { ailsOf } from "./ails";
+import { type Ready, readyOf } from "./special";
 
 /** disc＝捨て札（いちばん上は、並びの最後）。spent＝この番に出したカード（番の終わりに捨て札へ行く）。costs＝手札を出すのに要るエネルギー。パッシブで変わるので、出す前の数を写しておく。redrew＝手札を全部引き直すパッシブを、使ったか。held＝次の番の始まりに、手札に戻るカード（当たった「大当たり」など）。auto＝いま出したカードの効果で、山札から勝手に出たカード（狂乱）。stay＝残した手札が、番の終わりに捨てられない（軽い足取り） */
 export interface Person { hand: Card[]; disc: Card[]; spent: Card[]; held: Card[]; costs: number[]; energy: number; played: number; done: boolean; redrew: boolean; auto: Card[]; stay: boolean }
@@ -85,6 +86,24 @@ export function ailsGained(prev: Shot, now: Shot): { key: string; fresh: boolean
     return Object.entries(now.ails).filter(([k, n]) => n > (prev.ails[k] ?? 0)).map(([key]) => ({ key, fresh: prev.ails[key] === undefined }));
 }
 
+/** 観戦している人が出したカード（または、すぐ効くボタンのパッシブ）と、狙った敵と、その結果。結果は、本人に届く知らせ（core の Note）と同じ形 */
+export interface Seen { act: Action; foe: number; fx: NonNullable<Note["fx"]> }
+/** 見ている人が、前と今の間にしたこと。していなければ null。prev は、描いたときの写し（今の戦いと、別の入れもの） */
+export function seenPlay(prev: Battle, now: Battle, who: number): Seen | null
+{
+    const a = snap(prev, who), b = snap(now, who), s = prev.st[who], t = now.st[who];
+    if (!s || !t || prev.turn !== now.turn) return null;
+    const k = (t.pst?.used ?? []).find(u => !(s.pst?.used ?? []).includes(u) && isInstant(u as ActiveFx)) as ActiveFx | undefined;
+    if (k) return { act: { t: "skill", k }, foe: 0, fx: { text: "", side: "me" } };
+    const i = playedOf(a, b, who), c = s.hand[i], def = effDef(c), lost = foeHps(prev).map((h, n) => (h > 0 ? lostHp(now, n, h) : 0)), dealt = lost.reduce((x, n) => x + n, 0);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため（core の doCard と同じ）
+    if (i < 0) return null;
+    const swung = dealt === 0 && !!c && isAttack(c), block = (x: Battle, n: number): number => foeHp(x, n).block ?? 0;      // swung＝攻撃したのに、敵の体力が減らなかった
+    const held = swung ? lost.flatMap((_, n) => (block(now, n) < block(prev, n) ? [n] : [])) : [], away = swung && !held.length ? (now.news ?? []).flatMap(x => (x.k === "dodge" ? [x.i] : [])) : [];      // held＝守りで全部止めた敵、away＝かわした敵
+    const foes = dealt > 0 ? lost.flatMap((n, f) => n > 0 ? [f] : []).sort((x, y) => (lost[y] as number) - (lost[x] as number)) : held.length ? held : away, foe = foes[0] ?? ailsGained(a, b).map(x => parseInt(x.key, 10))[0] ?? liveFoes(now)[0] ?? 0;      // 狙った敵は分からないので、いちばん減った敵か、状態異常が付いた敵とみなす
+    const act = def ? "cast" : "hit", aimed = foes.length ? { act, foes } as const : {};
+    return { act: { t: "card", i, e: foe }, foe, fx: dealt > 0 || held.length ? { text: dealt > 0 ? "－" + dealt : "防がれた", side: "enemy", ...aimed } : { text: t.block > s.block ? "守り ＋" + (t.block - s.block) : def?.name ?? "", side: "me", ...aimed } };
+}
+
 /** 今の手札が、どこから来たか */
 export const DRAWN = -1, MADE = -2, BACK = -3, HELD = -4;
 /** 手札の動き。from は、今の手札1枚ずつの、前の手札での番号（DRAWN＝引いた、MADE＝合成でできた、BACK＝捨て札から戻した、HELD＝前の番に出したカードが戻った）。gone は、手札から無くなったカードの前の番号。played は、そのうち出したカード（無ければ -1） */
@@ -127,13 +146,13 @@ export function handMoves(prev: Shot | null, now: Shot, p: number): HandMoves
 // ルール（core）は、ターンを終えると、敵の行動と次のラウンドの始まりまで一度に進める。画面では分けて見せたいので、間に敵の番があったかを、ここで見つける。
 /** だれの番か。mates＝自分は動けないが、仲間が動ける番（倒れている・観戦している） */
 export type Side = "me" | "mates" | "foe";
-/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣）、foes＝描いた敵の種類と体力 */
-export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean; foes: { id: string | undefined; hp: number }[] }
+/** 画面に描いた戦い。who＝見ている人、foe＝ここまでのラウンドは、敵の番を見せ終わった、hp＝見ている人の体力、early＝敵の体力が、敵の行動より先に減る（出血・毒・召喚獣）、foes＝描いた敵の種類と体力、ready＝その人の、敵の攻撃を受ける用意 */
+export interface Drawn { who: number; round: number; foe: number; hp: number; early: boolean; foes: { id: string | undefined; hp: number }[]; ready: Ready }
 
 export function drawnOf(b: Battle, who: number): Drawn
 {
     const sick = Array.from({ length: foeCount(b) }, (_, i) => i).some(i => foeHp(b, i).hp > 0 && ((foeSt(b, i).bleed ?? []).length > 0 || (foeSt(b, i).poison ?? 0) > 0));
-    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0),
+    return { who, round: b.turn, foe: b.turn, hp: b.hp[who] ?? 0, early: sick || (b.summons ?? []).some(m => m.a > 0), ready: readyOf(b, who),
         foes: Array.from({ length: foeCount(b) }, (_, i) => ({ id: foeHp(b, i).id, hp: foeHp(b, i).hp })) };
 }
 
@@ -149,6 +168,12 @@ export const hpsMeanwhile = (prev: Drawn, now: Battle): (number | undefined)[] =
 
 /** 前に描いた戦いのあと、まだ見せていない敵の番があるか。now＝今の戦い（終わっていれば null）、lost＝見ている人が、その戦いで倒れて終わった */
 export const foeTurnUnseen = (prev: Drawn, now: Battle | null, lost: boolean): boolean => now ? now.turn > prev.foe : lost && prev.hp > 0 && prev.foe === prev.round;
+
+/** 敵の番に、攻撃してきた敵の番号。攻撃する前に、出血などで倒れた敵は数えない。now＝次のラウンドの戦い（終わっていれば null） */
+export const cameAt = (prev: Drawn, now: Battle | null): number[] => prev.ready.foes.filter(i => !prev.early || (now !== null && i < foeCount(now) && foeHp(now, i).hp > 0));
+
+/** まだ見せていない敵の番に、やり返して（反撃・倍返しなど）勝ったか。敵の攻撃を見せてから倒したいので、見分ける。出血・毒・召喚獣・鉄壁の拳などは、敵が動くより先に効くので、それで勝ったのかもしれないときは数えない */
+export const wonBack = (prev: Drawn): boolean => prev.foe === prev.round && prev.ready.back && !prev.ready.chip && !prev.early && prev.ready.foes.length > 0;
 
 /** 今の戦いを描いたときに出す帯。ラウンドが変わっていなければ null。途中から見始めた観戦や、途中から戦いに入って待っている間は、出さない（区切りではないため） */
 export function bandFor(prev: Drawn | null, now: Battle, who: number, me: number): Side | null

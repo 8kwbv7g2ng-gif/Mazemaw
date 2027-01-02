@@ -1,4 +1,5 @@
 // 敵の強みのうち、戦いの画面に描くもの（src/client/traitart.ts）：運び屋が出した2つの道具と、骨のおり
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { foeDef, hurtFoe, toolsOf } from "../../src/core";
 import { cageHtml, toolsHtml } from "../../src/client/traitart";
@@ -45,5 +46,11 @@ describe("骨のおり（迷宮の大あばら）", () =>
     {
         const box = (side: "back" | "front"): string => cageHtml(200, side).match(/style="[^"]*" width="\d+" height="\d+"/)![0];
         expect(box("back")).toBe(box("front")); expect(box("back")).toContain("left:" + (200 - FIELD.cage.w / 2) + "px"); expect(cageHtml(200, "back")).toContain("cage back"); expect(cageHtml(200, "front")).toContain("cage front");
+    });
+    it("手前の棒は、キャラが攻撃して前へ出ている間も、キャラより手前（低いと、攻撃のたびに、おりの外へ抜け出て見える）", () =>
+    {
+        const read = (file: string): string => readFileSync(new URL("../../src/client/" + file, import.meta.url), "utf-8"), num = (text: string, at: RegExp): number => Number(at.exec(text)?.[1] ?? NaN);
+        const front = num(read("style.css"), /\.cage\.front\{z-index:(\d+)/), acting = num(read("puppet.ts"), /zIndex = this\.wide \? "(\d+)"/);
+        expect(acting).toBeGreaterThan(0); expect(front).toBeGreaterThanOrEqual(acting);
     });
 });

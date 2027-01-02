@@ -291,6 +291,22 @@ function boomOf(b: Battle): { n: number; text: string } | null
     return x ? { n, text: foeHp(b, x.i).name + (n ? "がはじけて " + n + " ダメージ" : "がはじけた（守りで防いだ）") } : null;
 }
 
+/** こちらの攻撃の結果。dealt＝敵の体力が減った合計、foes＝当てた敵の番号（ねらった敵が先）、held＝守りで、全部止められた */
+interface Blow { dealt: number; foes: number[]; held: boolean }
+/** 攻撃する前の、敵の体力と守りを写しておき、当てたあとに、結果を数える。aim＝ねらった敵、wide＝敵全体への攻撃 */
+function watchBlow(b: Battle, aim: number, wide = false): () => Blow
+{
+    const wallOf = (k: number): number => foeHp(b, k).block ?? 0, was = foeHps(b), walls = was.map((_, k) => wallOf(k)), up = was.flatMap((h, k) => (h > 0 ? [k] : []));
+    return () =>
+    {
+        const lost = was.map((h, k) => (h > 0 ? lostHp(b, k, h) : 0)), dealt = lost.reduce((n, x) => n + x, 0);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため
+        const held = dealt > 0 ? [] : up.filter(k => wallOf(k) < (walls[k] ?? 0));
+        // 体力が減らなくても（かわされた・守りで全部止まった）、キャラの動きは当たったときと同じなので、ねらった敵を入れておく
+        const foes = dealt > 0 ? lost.flatMap((x, k) => (x > 0 ? [k] : [])) : held.length ? held : wide ? up : [aim];
+        return { dealt, foes: foes.sort((x, y) => Number(y === aim) - Number(x === aim)), held: held.length > 0 };
+    };
+}
+
 function doCard(run: Run, p: number, i: number, e?: number): ActResult
 {
     const b = battleOf(run, p);
@@ -298,9 +314,9 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const s = b.st[p], why = cardRefusal(b, p, i);
     if (!s || why) return no(why);
     const c = s.hand[i];
-    const was = foeHps(b), aim = pickFoe(b, e), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c)), up = healUp(b, p, effDef(c));
+    const blow = watchBlow(b, pickFoe(b, e), !!effDef(c)?.aoe), g0 = s.block, burn = s.ail?.burn ?? 0, ghost = c && ghostOf(b, p, effDef(c)), up = healUp(b, p, effDef(c));
     if (!c || !withRng(run, rng => playCard(b, p, i, rng, e))) return no("そのカードは出せない");
-    const lost = was.map((h, k) => (h > 0 ? lostHp(b, k, h) : 0)), dealt = lost.reduce((n, x) => n + x, 0), def = effDef(c);      // 合計の差で数えないのは、分かれて増えた敵の体力が、引かれてしまうため
+    const { dealt, foes, held } = blow(), def = effDef(c), hits = isAttack(c);
     if (def?.sacrifice)                                                // 命の献上：この階では、もう蘇生できない。自分が抜けて、残りが全員終えていたら、番を進める
     {
         const fs = run.floor; fs.noRevive = [...(fs.noRevive ?? []), p];
@@ -309,12 +325,13 @@ function doCard(run: Run, p: number, i: number, e?: number): ActResult
     const crit = dealt > 0 && s.pst?.crit ? "大当たり！ " : "";           // 強運：ダメージが2倍になった
     const miss = !!def?.gamble && !!s.pst?.missed, gotG = s.block > g0 ? "守り ＋" + (s.block - g0) : "", luckText = def?.gamble ? luckSay(def, !miss) : "", redo = s.pst?.redo ? "振り直した！ " : "";
     const gold = b.coinGain?.[p] ?? 0, goldText = gold ? "　" + currencyName + " " + (gold > 0 ? "＋" : "－") + Math.abs(gold) : "";      // 増えた・払ったコイン（パッシブの分も）。財布の数は、上の帯で変わる
-    const text = dealt > 0 ? crit + "－" + dealt : gotG || (miss ? "はずれ…" : def?.gamble && !isAttack(c) ? "当たり！" : def ? def.name : "");      // はずれた攻撃は「はずれ…」（変更前は、カードの名前が、敵の所に浮かんだ）
-    const foes = lost.flatMap((x, k) => (x > 0 ? [k] : [])).sort((x, y) => Number(y === aim) - Number(x === aim));
+    const stopped = hits && !miss && held, text = dealt > 0 ? crit + "－" + dealt : stopped ? "防がれた" : gotG || (miss ? "はずれ…" : def?.gamble && !hits ? "当たり！" : def ? def.name : "");      // はずれた攻撃は「はずれ…」（変更前は、カードの名前が、敵の所に浮かんだ）
+    // 攻撃のカードなら、体力が減らなくても、攻撃した敵を知らせる（キャラが斬りかかるように）。くじがはずれたときは、だれも攻撃していない
+    const fx: Note["fx"] = dealt > 0 || (hits && !(miss && gotG)) ? { text, side: dealt > 0 || stopped || miss ? "enemy" : "me", act: def ? "cast" : "hit", foes: dealt > 0 || !miss ? foes : [] } : { text, side: "me" };
     const full = s.pst?.full && !defeated(b) ? "手札がいっぱい（" + floors.player.handMax + "枚まで）　" : "";      // 頭に置く。後ろだと、説明の長いカードで帯からはみ出して読めない
     const out = s.pst?.auto ?? [], auto = !def?.autoplay ? "" : out.length ? out.map(x => "「" + cardLabel(x) + "」").join("") + "が出た！ " : "攻撃カードが、もう残っていなかった。";      // 狂乱：何が出たかを言う（狙いも中身も選べないので、言わないと何が起きたか分からない）
     const said = def ? healText(def.text, def, up) : (c.g > 0 ? "{g}。" : "") + (c.a > 0 ? "{a}。" : "");      // ふつうの「防御」などは文を持たないので、形だけ渡す。渡さないと、守りを得られない番に出したとき、何も起きなかった理由が出ない
-    const note: Note = { msg: full + (def ? def.name + "：" : "") + auto + redo + (dealt > 0 ? crit + dealt + " ダメージ！" : miss ? "はずれ…" + (gotG && " " + gotG) : gotG ? gotG : def?.gamble ? "当たり！" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : auto ? "" : doneText(said)) + luckText + goldText + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx: dealt > 0 || (def?.gamble && isAttack(c) && !gotG) ? { text, side: "enemy", act: def ? "cast" : "hit", foes } : { text, side: "me" } };
+    const note: Note = { msg: full + (def ? def.name + "：" : "") + auto + redo + (dealt > 0 ? crit + dealt + " ダメージ！" : miss ? "はずれ…" + (gotG && " " + gotG) : gotG ? gotG : def?.gamble ? "当たり！" : ghost ? "亡霊" + ((ghost.n ?? 1) > 1 ? "が" + ghost.n + "体" : "が") + "現れた。いっしょに戦ってくれる。" : auto ? "" : doneText(said)) + luckText + goldText + (burn ? "　やけどで " + burn + " ダメージ" : ""), fx };
     const boom = boomOf(b);
     if (boom) { note.msg += "　" + boom.text; note.boom = boom.n; }
     if (defeated(b)) { const got = win(run, b); if (got) note.log = "戦いに勝った！ " + (boom ? boom.text + "。" : "") + got; }
@@ -665,10 +682,11 @@ function doBattleItem(run: Run, p: number, i: number, use: string, amount: numbe
 {
     const b = battleOf(run, p), m = run.members[p] as Member;
     if (!b || defeated(b)) return no("これは、戦闘中に使うアイテム");
-    const aim = pickFoe(b);
+    const blow = watchBlow(b, pickFoe(b));
     if (m.hp <= 0 || !useBattleItem(b, p, use, amount)) return no("いまは使えない（自分の番のあいだだけ）");
     m.items.splice(i, 1);
-    const note: Note = { msg: name + "を使った。" + ({ healSelf: "体力が回復した。", buffAtk: "攻撃が強くなった。", buffDef: "守りが強くなった。", hitEnemy: amount + " ダメージ！", energy: "エネルギーが増えた。" } as Record<string, string>)[use], fx: use === "hitEnemy" ? { text: "－" + amount, side: "enemy", act: "hit", foes: [aim] } : use === "healSelf" ? { text: "＋" + amount, side: "me" } : undefined };
+    const { dealt, foes, held } = blow();                              // 敵の強みや守りで、書いてある数より小さくなることがある（変更前は、いつも書いてある数を出していた）
+    const note: Note = { msg: name + "を使った。" + ({ healSelf: "体力が回復した。", buffAtk: "攻撃が強くなった。", buffDef: "守りが強くなった。", hitEnemy: dealt > 0 ? dealt + " ダメージ！" : "ダメージは与えられなかった。", energy: "エネルギーが増えた。" } as Record<string, string>)[use], fx: use === "hitEnemy" ? { text: dealt > 0 ? "－" + dealt : held ? "防がれた" : "", side: dealt > 0 || held ? "enemy" : "me", act: "hit", foes } : use === "healSelf" ? { text: "＋" + amount, side: "me" } : undefined };
     const boom = boomOf(b);
     if (boom) { note.msg += "　" + boom.text; note.boom = boom.n; }
     note.log = note.msg;

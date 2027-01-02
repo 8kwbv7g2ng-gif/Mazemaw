@@ -1,4 +1,4 @@
-// 確認用の近道：1階を終えたころの、よくある持ち物で、2階から始める（2026-12-27 ユーザー決定。ページのアドレスに ?floor=2 を付けたときだけ使う）。
+// 確認用の近道：1階を終えたころの、よくある持ち物で、2階から始める（ページのアドレスに ?floor=2 を付けたときだけ使う。近道を作ることは 2026-12-27 ユーザー決定、配る物は仮）。
 // 遊んで直す間だけの物。要らなくなったら、このファイル・data/shortcut.json・tests/core/shortcut.test.ts と、app.ts の SHORTCUT を使う所を消せば無くなるように、ほかのルールからは呼ばない
 import gift from "../../data/shortcut.json";
 import { type Card, rarityOf } from "./cards";
