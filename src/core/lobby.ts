@@ -1,4 +1,4 @@
-import { defaultChar, isPlayable, PLAYABLE } from "./characters";
+import { charDef, defaultChar, PLAYABLE } from "./characters";
 import { LobbyMsg, StartMsg, LobbyPlayer, PROTOCOL_VERSION } from "./protocol";
 
 export const MAX_PLAYERS = 4;
@@ -34,8 +34,11 @@ export class Lobby
     /** 入ってきた人の、はじめのキャラ。番号から決まるキャラが先に選ばれていたら、空いているキャラにする（部屋は4人までで、選べるキャラは5人なので、必ず空きがある） */
     private freeChar(i: number): string { return [defaultChar(i), ...PLAYABLE.map(c => c.id)].find(c => !this.taken(c, "")) ?? defaultChar(i); }
 
-    /** キャラを選ぶ。同じキャラは2人で選べず、早い者勝ち（2026-12-24 ユーザーの決定）。ほかの人が選んでいるキャラや、選べないキャラの id が届いたら、いまのままにする */
-    pick(id: string, char: string | undefined): void { const s = this.slots.find(x => x?.id === id); if (s && isPlayable(char) && !this.taken(char, id)) s.char = char; }
+    /**
+     * キャラを選ぶ。同じキャラは2人で選べず、早い者勝ち（2026-12-24 ユーザーの決定）。ほかの人が選んでいるキャラや、無いキャラの id が届いたら、いまのままにする。
+     * 解放しているかは、ここでは見ない：解放は端末ごとの話で、部屋を作った側には分からないので、選ぶ画面で止める（テストプレイを入れた人は、全員を選べる）
+     */
+    pick(id: string, char: string | undefined): void { const s = this.slots.find(x => x?.id === id), c = charDef(char); if (s && c && !this.taken(c.id, id)) s.char = c.id; }
 
     leave(id: string): void { const i = this.slots.findIndex(s => s?.id === id); if (i > 0) this.slots[i] = null; }
 

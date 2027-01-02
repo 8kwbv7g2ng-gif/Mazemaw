@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS, defaultChar, isPlayable, Lobby, MAX_PLAYERS, newRun, parseMsg, PLAYABLE, PROTOCOL_VERSION, roleName } from "../../src/core";
+import { canPick, CHARACTERS, defaultChar, isPlayable, Lobby, MAX_PLAYERS, newRun, parseMsg, PLAYABLE, PROTOCOL_VERSION, roleName } from "../../src/core";
 
 describe("lobby（部屋の顔ぶれ）", () =>
 {
@@ -115,6 +115,13 @@ describe("キャラを選ぶ", () =>
         expect(new Set(PLAYABLE.map(c => c.role)).size).toBe(5);
         expect(CHARACTERS.filter(c => isPlayable(c.id)).length).toBe(5); expect(isPlayable(undefined)).toBe(false);
     });
+    it("テストプレイを入れると、解放していないキャラも選べる。無い id は選べない", () =>
+    {
+        expect(CHARACTERS.filter(c => canPick(c.id, false)).map(c => c.id)).toEqual(PLAYABLE.map(c => c.id));
+        expect(CHARACTERS.filter(c => canPick(c.id, true)).length).toBe(20);
+        expect(canPick("なぞ", true)).toBe(false); expect(canPick(undefined, true)).toBe(false);
+        for (const c of CHARACTERS) expect(newRun(5, 1, [c.id]).members[0]!.char, c.id).toBe(c.id);
+    });
     it("役割の名前は、決めた英語で出る（2026-12-22 ユーザーの決定）", () =>
         expect(PLAYABLE.map(c => roleName(c.role))).toEqual(["Slayer", "Guardian", "Tactician", "Cleric", "Wildcard"]));
     it("選んだキャラで始まる。選んでいない人は、番号から決まるキャラ", () =>
@@ -146,11 +153,17 @@ describe("キャラを選ぶ", () =>
             expect(l.players()[0]!.char).toBe(c.id); expect(new Set(charsOf(l)).size).toBe(4);
         }
     });
-    it("選べないキャラ・知らない id・知らない人は、無視する", () =>
+    it("知らない id・知らない人は、無視する", () =>
     {
         const l = new Lobby("H"); l.join("a", "A");
-        for (const c of ["zakuro", "なぞ", "", undefined]) l.pick("a", c);
+        for (const c of ["なぞ", "", undefined]) l.pick("a", c);
         l.pick("x", "jack"); expect(charsOf(l)).toEqual(["kiri", "noa"]);
+    });
+    it("解放していないキャラも、部屋では受け取る（止めるのは、各自の選ぶ画面）。あとから入る人は、別のキャラになる", () =>
+    {
+        const l = new Lobby("H"); l.join("a", "A"); l.pick("a", "zakuro"); expect(charsOf(l)).toEqual(["kiri", "zakuro"]);
+        l.pick("host", "zakuro"); expect(charsOf(l)).toEqual(["kiri", "zakuro"]);      // 早い者勝ちは、同じ
+        l.pick("host", "kanna"); l.join("b", "B"); l.join("c", "C"); expect(new Set(charsOf(l)).size).toBe(4);
     });
     it("前の挑戦の続きでは、キャラを付けない（セーブのキャラを使う）", () =>
     {

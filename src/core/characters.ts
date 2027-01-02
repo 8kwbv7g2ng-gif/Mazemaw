@@ -14,9 +14,11 @@ export const EXCLUSIVE_PERCENT = data.exclusivePercent;
 /** まとめて出す n 枚のうち、ふつうのカードの最大の枚数。1枚ずつ引く宝箱と商人には、効かない */
 export const PLAIN_MAX = data.plainMax;
 
-/** キャラ選択の画面で選べるキャラ。いまは、はじめから使える5体だけ（ほかの15体は、絵と、解放条件を数える仕組みがまだ無い） */
+/** はじめから使えるキャラ。解放条件を数える仕組みがまだ無いので、いまは、この5体だけが解放されている（ほかの15体は、テストプレイを入れると選べる） */
 export const PLAYABLE: readonly CharDef[] = CHARACTERS.filter(c => c.start);
 export const isPlayable = (id: string | undefined): id is string => PLAYABLE.some(c => c.id === id);
+/** 画面で、いま選べるか。all＝テストプレイ（設定）を入れていて、解放していないキャラも選べる */
+export const canPick = (id: string | undefined, all: boolean): id is string => all ? charDef(id) !== undefined : isPlayable(id);
 /** 画面に出す役割の名前（Slayer・Guardian など）。画面では英語だけで出す（2026-12-22 ユーザーの決定。変更前は、日本語の ja を出していた） */
 export const roleName = (role: string): string => (data.roles as Record<string, { name: string }>)[role]?.name ?? "";
 
