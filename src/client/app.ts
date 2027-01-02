@@ -2,7 +2,7 @@
 // ひとり用と、仲間との通信（部屋を作った人＝ホストがルールを動かし、状態を全員に配る）の、両方をここで扱う。
 import {
     bossSpec, isCaged, merchantDef, MERCHANTS, MerchantDef, Tile, fxName, Battle, actsOf, foeCount, foeDef, foeHp, foeSt, hiddenNow, pickFoe, traitView, victimsOf, wallOf, MEMO_MARKS, eventDef, choiceBlock, choicesFor, boostFor, luckFor, stepsText, nextFxText, EventChoice, EventDef, EventResult, relicDef, isBattleUse, itemTargets, farMoves, gearDef, effectText, ownerPlus, wornPlus, tierOf, TIER_NAMES, sellPrice, ITEM_MAX, GearDef, pressureNote, currencyName, Action, Note, Card, chestLoot, watchable, MAX_FLOOR, PendingEvent, Run, Scene, applyAction, battleOf, moves, newRun, parseSave, sceneOf, serialize, visible, alive, isDoneFor, GearKind, Good, Member, FAV_DISCOUNT, buyBlock, costOf,
-    ActiveFx, CHARACTERS, LobbyPlayer, activesOf, assistOf, atkBonus, cardCost, charDef, defaultChar, isPlayable, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
+    ActiveFx, CHARACTERS, LobbyPlayer, activesOf, assistOf, atkBonus, cardCost, charDef, defaultChar, canPick, ownCards, PLAYABLE, grdBonus, maxHpIn, maxHpOf, nextAtkOf, nextLuckOf, passiveDef, passiveOptions, pendingFloor, picking, previewHits, restAmount, restPay, summonAtk,
     backCards, cardLabel, cardNow, effDef, healUp, luckOf, canEnterShop, cardRefusal, cardStop, isStuck, junkCard, MERGE_NO, POT_ID, canMerge, canUpgrade, keepsMerged, mergeCard, partnersOf,
     type Act, type Ail, type SkillKind,
 } from "../core";
@@ -62,7 +62,7 @@ import { Ask, askHtml, creditsHtml, guideHtml, titleHtml } from "./title";
 import { musicChanged, playMusic, startMusic } from "./bgm";
 import { trackOf } from "./music";
 import { END, PLAY, prefs, TURN } from "./settings";
-import { closeSettings, escSettings, loadPrefs, openSettings, settingsOpen } from "./settingsview";
+import { closeSettings, escSettings, loadPrefs, openSettings, settingsOpen, settingsPlaying } from "./settingsview";
 import { sfxChanged, startSfx } from "./sfx";
 import { esc } from "./text";
 import restArt from "./art/rest.webp";      // たき火（tools/make-event-art.mjs で描いた）
@@ -173,7 +173,7 @@ function readMp(): { names: string[]; run: Run } | null
 
 // ---------- 流れ ----------
 /** ひとり用：キャラを選ぶ画面を開く。前の続きは、ここではまだ消さない（「もどる」で戻れるように。消すのは、始めたとき） */
-function chooseSolo(): void { app.run = null; app.chrPas = false; if (!isPlayable(app.char)) app.char = defaultChar(0); app.view = "chars"; render(); }
+function chooseSolo(): void { app.run = null; app.chrPas = false; if (!canPick(app.char, prefs.test)) app.char = defaultChar(0); app.view = "chars"; render(); }
 let asked: string | null = null;      // ホストに「これにする」と送って、返事を待っているキャラ
 /** 同時に押して、先に取られたときは、理由を出す（黙って元のキャラのままにしない） */
 function answered(): void
@@ -1334,8 +1334,11 @@ function restart(e: HTMLElement): void { e.classList.remove("on"); void e.offset
 
 /** 設定の画面が、ゲームに聞くこと・知らせること */
 const settingsHost = {
-    party: (): { name: string; color: string }[] => Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
-    myName: (): string => nameOf(ME),
+    // 部屋でキャラを選んでいる間は、挑戦（run）がまだ無いので、部屋の顔ぶれから出す
+    party: (): { name: string; color: string }[] => app.view !== "play" && app.room ? app.lobbyNames.map(p => ({ name: p.name, color: SKIN.allies[p.i] ?? SKIN.ink }))
+        : Object.keys(app.run?.members ?? {}).map(p => ({ name: nameOf(Number(p)), color: SKIN.allies[Number(p)] ?? SKIN.ink })),
+    myName: (): string => app.view !== "play" ? app.lobbyNames.find(p => p.i === ME)?.name ?? "自分" : nameOf(ME),
+    playing: (): boolean => app.view === "play",
     quitText: (): string => app.room ? "あなたが抜けると、全員の遊びが止まる。\nここまでは保存されるので、" + (app.room.isHost ? "" : "ホストの") + "「みんなでつづきから」で再開できる。"
         : ["map", "keep", "floorclear", "passive"].includes(sceneOf(app.run as Run, ME)) ? "ここまで保存してある。\nタイトルの「つづきから」で、続きから遊べる。" : "保存してあるのは、このマスに入る前まで。\nタイトルの「つづきから」で、このマスの手前から始まる。",
     quit: (): void => leaveRoom(),
@@ -1347,6 +1350,7 @@ const settingsHost = {
         else if (key === "master") { musicChanged(); sfxChanged(prefs.bgm === 0); }      // 音楽が鳴っていれば、それで大きさが分かる
         else if (key.startsWith("bgm") || key === "mute") musicChanged();
         else if (key === "turn") { if (prefs.turn !== TURN.off) flashTurn(); }
+        else if (key === "test") render();                    // キャラを選ぶ画面の影と、決めるボタンが変わる
         else if (key === "left" || key === "play" || key === "watch") { app.ready = null; app.noAuto = false; render(); }
     },
 };
@@ -1400,7 +1404,8 @@ function render(): void
     if (showReel() || showFall() || showFoeTurn()) return;
     const sc = currentScene();
     if (sc !== "battle") { app.ready = null; app.askEnd = false; if (app.watch === null) app.pile = null; }
-    if (settingsOpen() && (app.view !== "play" || sc === "end" || app.paused)) closeSettings();
+    // 設定は、挑戦の間と、キャラを選ぶ画面で開ける。画面が入れ替わったら閉じる（ボタンの並びが違うので）
+    if (settingsOpen() && (sc === "end" || app.paused || (app.view !== "play" && app.view !== "chars") || settingsPlaying() !== (app.view === "play"))) closeSettings();
     followTurn(sc);
     stageEl.dataset.screen = sc;
     let h = "", art: string | null = null;           // art：奥に絵を出す ？イベント
@@ -1409,7 +1414,7 @@ function render(): void
     else if (sc === "credits") h = creditsHtml();
     else if (sc === "menu") h = menuHtml();
     else if (sc === "lobby") h = lobbyHtml();
-    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME, app.status) + (app.chrPas ? charPassivesHtml(app.char) : "");
+    else if (sc === "chars") h = charSelectHtml(app.char, app.room ? app.lobbyNames : [], ME, app.status, prefs.test) + (app.chrPas ? charPassivesHtml(app.char) : "");
     else if (sc === "result") { h = resultHtml(app.result as EventResult); art = (app.result as EventResult).id; }
     else if (sc === "map")
     {
@@ -1451,7 +1456,7 @@ function render(): void
     const old = stageEl.querySelector<HTMLElement>("[data-scroll]"), at = old?.scrollTop ?? 0;      // 仲間が動くたびに作り直すので、読んでいた所を覚えておく
     setStage(stageEl, h, inBattle || inShop || inChest || inLoot || sc === "passive" || sc === "keep" ? (app.run as Run).floorIndex : sc === "chars" ? 0 : app.view === "play" ? null : "title", inShop ? "shop" : inChest ? "chest" : "battle");      // キャラ選択の背景は、1階（最初に行く所）
     mountEventArt(stageEl, art, app.run?.floorIndex ?? 0);
-    if (sc === "chars") { preloadHeroes(app.char, PLAYABLE.map(c => c.id)); CHARACTERS.forEach(c => { preloadStand(c.id); if (isPlayable(c.id)) preloadCardArt(ownCards(c.id)); }); }      // 切り替えたときに、待たせない
+    if (sc === "chars") { preloadHeroes(canPick(app.char, prefs.test) ? app.char : defaultChar(0), PLAYABLE.map(c => c.id)); CHARACTERS.forEach(c => { preloadStand(c.id); if (canPick(c.id, prefs.test)) preloadCardArt(ownCards(c.id)); }); }      // 切り替えたときに、待たせない
     const bag = at ? stageEl.querySelector<HTMLElement>("[data-scroll]") : null;
     if (bag && bag.dataset.scroll === old?.dataset.scroll) bag.scrollTop = at;
     if (app.run) { preloadBackdrop(app.run.floorIndex); preloadFoes(app.run.floorIndex, bossSpec(app.run).id); preloadItems(); preloadGear(); preloadShops(app.run.floorIndex); }
@@ -1619,7 +1624,7 @@ function onClick(ev: Event): void
     else if (a === "chrpas" || a === "chrpasclose") { app.chrPas = a === "chrpas"; render(); }
     else if (a === "char") { app.char = t.dataset.id ?? app.char; render(); }
     else if (a === "charback") { app.view = app.room ? "lobby" : "title"; render(); }
-    else if (a === "charok") { if (!isPlayable(app.char)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
+    else if (a === "charok") { if (!canPick(app.char, prefs.test)) return; if (app.room) { app.view = "lobby"; asked = app.char; app.room.pick(app.char); render(); } else { clearSave(); newGame(); } }
     else if (a === "next") dispatch({ t: "next" });
     else if (a === "memomode") { app.memo = app.memo ? null : "danger"; render(); }
     else if (a === "memomark") { app.memo = t.dataset.m ?? "danger"; render(); }
@@ -1692,6 +1697,7 @@ function onEsc(): void
     if (rolling) { endReel(); return; }                                    // くじを、とばす（設定を開くと、その上にくじが重なる）
     if (cancelHand()) return;                                               // 持ち上げているカードを、手札に戻す
     if (app.view === "chars" && app.chrPas) { app.chrPas = false; render(); return; }
+    if (app.view === "chars") { if (settingsOpen()) escSettings(); else if (!app.paused) openSettings(stageEl, settingsHost); return; }
     if (app.view !== "play" || !app.run || app.run.status !== "playing" || app.paused) return;
     if (settingsOpen()) escSettings();
     else if (app.askEnd) { app.askEnd = false; render(); }

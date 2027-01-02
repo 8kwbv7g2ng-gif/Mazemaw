@@ -63,13 +63,13 @@ function wideBox(id: string): string
 }
 export const heroStyle = (id: string): string => wideBox(id) ? ' style="' + wideBox(id) + '"' : "";
 
-/** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す */
-export function faceHtml(id: string, size: number): string
+/** 顔だけの絵。絵がまだ無いキャラは、空の文字を返す。zoom が 1 より小さいと、顔をまん中にしたまま、まわりまで広く写す */
+export function faceHtml(id: string, size: number, zoom = 1): string
 {
     const h = STANDS[id];
     if (!h) return "";
-    const [x, y, r] = h.face, k = size / (r * 2);
-    return '<i style="background:url(' + h.url + ") " + ((h.at[0] - x + r) * k).toFixed(1) + "px " + ((h.at[1] - y + r) * k).toFixed(1) + "px/" + (h.at[2] * k).toFixed(1) + 'px auto no-repeat"></i>';
+    const [x, y, r] = h.face, k = size * zoom / (r * 2), mid = size / 2;
+    return '<i style="background:url(' + h.url + ") " + (mid + (h.at[0] - x) * k).toFixed(1) + "px " + (mid + (h.at[1] - y) * k).toFixed(1) + "px/" + (h.at[2] * k).toFixed(1) + 'px auto no-repeat"></i>';
 }
 
 /** 立ち絵（止まった絵）。大きさは、置く側の CSS で決める。絵がまだ無いキャラは、空の文字を返す */

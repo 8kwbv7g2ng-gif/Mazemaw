@@ -155,14 +155,25 @@ try
     await page.click("[data-act=new]", F);
     ok("「ひとりで遊ぶ」を押すと、キャラを選ぶ画面になる（5人）", (await screen()) === "chars" && (await page.$$(".chr")).length === 5);
     await page.click(".chrlock[data-id=zakuro]", F); if (shots) await page.screenshot({ path: shots + "/2-chars-locked.png" });
-    ok("ほかの15人は「まだ使えない」札で並び、押すと説明だけが出る", await page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); return document.querySelectorAll(".chrlock").length === 15 && document.querySelector(".chrabout").textContent.includes("出血") && b.disabled && b.textContent.includes("まだ使えない"); }));
+    ok("ほかの15人は黒い影の札で並び、押しても名前・得意なこと・物語・カードは出ず、パッシブも開けない", await page.evaluate(() =>
+    {
+        const q = s => document.querySelector(s), b = q("[data-act=charok]"), all = document.getElementById("stage").textContent;
+        return document.querySelectorAll(".chrlock").length === 15 && [...document.querySelectorAll(".chrlock b")].every(e => e.textContent === "？？？") &&
+            q(".chrabout .name").textContent === "？？？" && !all.includes("ザクロ") && !all.includes("出血") &&
+            q(".chrstory").textContent === "物語？？？" && document.querySelectorAll(".chrcards .chrhidden").length === 2 && !q(".chrcards .card") &&
+            q("[data-act=chrpas]").disabled && b.disabled && b.textContent.includes("まだ使えない");
+    }));
     await page.evaluate(() => { const b = document.querySelector("[data-act=charok]"); b.disabled = false; b.click(); });
     ok("「押せない」を外して押しても、始まらない", (await screen()) === "chars");
     ok("札とボタンが、舞台からはみ出さず、重ならない", await page.evaluate(() =>
     {
-        const s = document.getElementById("stage").getBoundingClientRect(), r = [...document.querySelectorAll(".chr,.chrlock,.chrrole,.chrabout,.chrtitle,[data-act=charback],[data-act=charok]")].map(e => e.getBoundingClientRect());
+        const s = document.getElementById("stage").getBoundingClientRect(), r = [...document.querySelectorAll(".chr,.chrlock,.chrrole,.chrabout,.chrtitle,[data-act=chrpas],[data-act=set],[data-act=charback],[data-act=charok]")].map(e => e.getBoundingClientRect());
         return r.every((a, i) => a.top >= s.top && a.bottom <= s.bottom && r.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
     }));
+    // テストプレイ（設定に覚える）を入れると、全員の名前と中身が出る。説明や物語の長さはキャラで違うので、重なりは、この状態で20人とも見る
+    const setTest = async on => { await page.evaluate(on => { const s = JSON.parse(localStorage.getItem("mazemaw-settings") ?? "{}"); localStorage.setItem("mazemaw-settings", JSON.stringify({ ...s, set: { ...s.set, test: on } })); }, on); await page.reload({ waitUntil: "load" }); await page.waitForTimeout(300); await toChars(); };
+    await setTest(true); if (shots) await page.screenshot({ path: shots + "/2-chars-test.png" });
+    ok("テストプレイを入れると、20人とも名前が出て選べる", await page.evaluate(() => document.querySelectorAll(".chr").length === 20 && !document.querySelector(".chrlock") && !document.getElementById("stage").textContent.includes("？？？") && document.querySelector(".chrtest") !== null));
     // 説明の長さはキャラで違うので、20人とも、決定ボタンにかからないことを見る
     ok("20人とも、右の説明が、決定ボタンや「もどる」に重ならない", await page.evaluate(() => [...document.querySelectorAll(".chrt")].map(e => e.dataset.id).every(id =>
     {
@@ -183,6 +194,7 @@ try
         document.querySelector("[data-act=chrpasclose]").click();
         return fine && !document.querySelector(".chrpasview");
     })));
+    await setTest(false); await page.click(".chr[data-id=kiri]", F);      // 使えるキャラを選び直す（選びかけが影のキャラのままだと、パッシブを押せない）
     await page.click("[data-act=chrpas]", F); await page.keyboard.press("Escape");
     ok("パッシブの一覧は、Esc でも閉じる", (await page.$(".chrpasview")) === null && (await screen()) === "chars");
     // 何度も切り替えても、描画の部品が増えすぎて止まることがない（ブラウザが持てる数は16くらい）
